@@ -12,10 +12,10 @@ import { actionsHr } from "../../shared/actions/messages.hr";
 import { retentionMessages as t } from "./messages.hr";
 
 /** The catalogue text for an answer: the page never shows a raw server code. */
-const say = (kind: FailedKind | "invalid" | "stale" | "missingSubject" | "unknown"): string =>
+const say = (kind: FailedKind | "invalid" | "stale" | "missingSubject"): string =>
   ({
     signedOut: t.errors.unauthorized, denied: t.errors.forbidden, unavailable: t.errors.unavailable,
-    invalid: t.errors.invalid, stale: t.errors.stale, missingSubject: t.errors.missingSubject, unknown: t.errors.unknown,
+    invalid: t.errors.invalid, stale: t.errors.stale, missingSubject: t.errors.missingSubject,
   })[kind];
 
 const classLabels = t.classes;
@@ -61,16 +61,18 @@ function useHolds() {
   }, [read]);
   useEffect(load, [load]);
 
-  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, denied: string = t.errors.forbidden) => {
+  const act = async (call: () => Promise<LegalHoldActionOutcome>, done: string, unconfirmed: string, denied: string = t.errors.forbidden) => {
     setBusy(true);
     setActionError(undefined);
     setNote("");
     const out = await call();
     if (out.kind === "ok") setNote(done);
-    else setActionError(out.kind === "denied" ? denied : out.kind === "unknown" && out.why !== undefined ? actionsHr.afterUnknown[out.why] : say(out.kind));
+    else setActionError(out.kind === "denied" ? denied : out.kind === "unknown" ? (out.why === undefined ? unconfirmed : actionsHr.afterUnknown[out.why]) : say(out.kind));
     // A stale answer means the list is out of date; an ok answer changed it, an unknown one may have. Read it again either way.
     if (out.kind === "ok" || out.kind === "stale" || out.kind === "unknown") await read();
     setBusy(false);
+    // For LegalHolds.onPlace: whether the entry was saved. The form keeps the entry until it hears true.
+    return out.kind === "ok";
   };
   // The read keeps the instant; it is written in the person's region only here, so a change of region shows at once.
   const state = useMemo<LegalHoldsState>(
@@ -79,8 +81,8 @@ function useHolds() {
   );
   return {
     state, busy, actionError, note, load,
-    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void act(() => placeLegalHold(input), holdLabels.placed),
-    release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseForbidden),
+    place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => act(() => placeLegalHold(input), holdLabels.placed, t.errors.placeUnconfirmed),
+    release: (id: string, reason: string) => void act(() => releaseLegalHold(id, reason), holdLabels.released, t.errors.releaseUnconfirmed, t.errors.releaseForbidden),
   };
 }
 

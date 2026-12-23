@@ -54,6 +54,8 @@ for (const width of [390, 1280]) {
       }
       await expect(main(page).getByText("Zbroj: predano 1, u pisanju 1.")).toBeVisible();
       await expect(main(page).getByText("Uloga nedostupno")).toHaveCount(0);
+      // The course page came after the theme was set; its colours are measured once it has stopped fading in.
+      await settle(page);
       await axe(page, info, `kolegiji-${width}-${theme}`);
       await follow(page, "Otvori rad");
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${PREDANI_RAD}$`));

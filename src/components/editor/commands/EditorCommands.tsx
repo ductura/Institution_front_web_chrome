@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
-import { toggleFocusMode } from "../layout-prefs/focus-mode";
+import { FocusModeState, toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
@@ -14,7 +14,9 @@ import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
 import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
+import { withBarEntries } from "./bar-entries";
 import { paletteActions } from "./palette";
+import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
@@ -31,6 +33,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const editor = signedOut ? null : localEditor;
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
+  const focusOn = useContext(FocusModeState);
   const toolbar = useRef<HTMLDivElement>(null);
   // Loads the person's shortcut settings and draws again when they change; the key listener reads them on each press.
   const { settings } = useShortcutSettings();
@@ -100,19 +103,12 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const [findDialog, setFindDialog] = useState(false);
   useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
 
-  const own = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
-  // ED-SVI-ALATI: the bar's "⋯" opens this window, so what its Više listed stands here as one group (a name the palette
-  // already runs is not repeated, and one the palette lists as unavailable gives way to the bar's working tool of that
-  // name). It runs after the window has closed and given the focus back, as Više's entries did.
-  const named = (label: string) => label.toLocaleLowerCase("hr");
-  const bar = dialog === "palette" ? moreEntries() : [];
-  const barRuns = new Set(bar.filter((entry) => !entry.disabled).map((entry) => named(entry.label)));
-  const shown = own.filter((action) => !(action.disabled && barRuns.has(named(action.label))));
-  const runnable = new Set([named(t.palette), ...shown.filter((action) => !action.disabled).map((action) => named(action.label))]);
-  const actions = dialog === "palette" ? [...shown, ...bar.filter((entry) => !runnable.has(named(entry.label))).map((entry) => ({
-    id: `bar:${entry.id}`, label: entry.label, hint: entry.hint, disabled: entry.disabled, group: t.allTools.bar,
-    run: () => { setTimeout(entry.run, 0); },
-  }))] : [];
+  const replay = useReplayCommand();
+  // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
+  // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
+  const actions = editor && dialog === "palette"
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette)
+    : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
   const closeFind = () => {
@@ -136,6 +132,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
+      {replay.link}
       <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false, settings)} onClose={close} />

@@ -7,9 +7,12 @@ import type { PublicationInput } from "./publication-model";
 import { publicationOrder } from "./publication-order";
 
 export type Published = { readonly kind: "published"; readonly id: string; readonly publishedAt: string; readonly replaces: string | null };
-/** `unavailable`: the outcome is not known. `notSent`: nothing was published. `unconfirmed`: refused, but an earlier attempt may be published. */
+/**
+ * `unavailable`: nothing was published. The kind `unconfirmed`: the publication may have reached the student, and the
+ * page must not say it did not. The flag `unconfirmed`: this attempt was refused, but an earlier one may be published.
+ */
 export type PublishFailure = {
-  readonly kind: "conflict" | "invalid" | "signedOut" | "notFound" | "notSent" | "unavailable"; readonly unconfirmed?: true;
+  readonly kind: "conflict" | "invalid" | "signedOut" | "notFound" | "unavailable" | "unconfirmed"; readonly unconfirmed?: true;
 };
 export type PublishAnswer = Published | PublishFailure;
 
@@ -27,25 +30,26 @@ function failureOf(status: number, code: string): PublishFailure["kind"] {
     case 409: return "conflict";
     case 400: case 413: case 415: case 422: return "invalid";
     // After an attempt whose outcome is unknown `answerWithKey` throws instead, so this one says nothing was published.
-    case 429: return "notSent";
-    default: return code === "client_rejected" ? "invalid" : "unavailable";
+    case 429: return "unavailable";
+    default: return code === "client_rejected" ? "invalid" : "unconfirmed";
   }
 }
 
-/** Sent again after a lost or unproven answer it repeats the same `requestKey`, so one press never publishes twice. */
-export async function publishAssessment(call: Call, documentId: string, input: PublicationInput): Promise<PublishAnswer> {
+/** Sent again after a lost or unproven answer it repeats the same `requestKey`, so one press never publishes twice.
+ *  `expectedSubmissionId`: the submission the teacher had on screen, null when the work was shown as not submitted (ARH-C1). */
+export async function publishAssessment(call: Call, documentId: string, input: PublicationInput, expectedSubmissionId: string | null): Promise<PublishAnswer> {
   try {
-    const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback };
+    const content = { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback, expectedSubmissionId };
     const keyed = { ...content, order: publicationOrder(documentId, JSON.stringify(content)) };
     const result = await answerWithKey(`teacher.assessment-publication.post:${documentId}`, keyed, (requestKey) =>
       call("teacher.assessment-publication.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),
     { expected: (answer) => proves(answer.body, input) });
     if (result.ok) {
       const b = result.body;
-      return proves(b, input) ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
+      return proves(b, input) ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unconfirmed" };
     }
     return { kind: failureOf(result.status, result.code), ...(result.unconfirmed && { unconfirmed: true }) };
   } catch {
-    return { kind: "unavailable" };
+    return { kind: "unconfirmed" };
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createApi } from "@/client/api";
 import { canonicalizeJcs } from "../../../../../editor-core/src/document/forensics/jcs";
 import { readSubmittedVersion } from "./read";
 import { openPlaces } from "./model";
@@ -30,6 +31,16 @@ describe("teacher read of the submitted revision (NAS-R20-RUTA)", () => {
   it("opens an earlier submission the same way as the live one", async () => {
     const read = await readSubmittedVersion("izmisljeni-rad-0001", 1, callOf(ok(1, CANON, false)));
     expect(read.kind).toBe("document");
+  });
+  it("reads a text submission with and without its kinds (server API 1.432.0), and never shows a deck as text", async () => {
+    // Through the real client, which holds the answer to the contract extract.
+    const read = (body: object) => readSubmittedVersion("izmisljeni-rad-0001", 1, createApi({
+      baseUrl: "https://primjer.invalid",
+      fetchImpl: async () => new Response(JSON.stringify({ revision: 1, current: true, round: 1, ...body }), { status: 200, headers: { "content-type": "application/json" } }),
+    } as never));
+    expect((await read({ document: CANON })).kind).toBe("document");
+    expect((await read({ document: CANON, documentKind: "text", workKind: "text" })).kind).toBe("document");
+    expect(await read({ document: canonicalizeJcs({ schemaVersion: 1, slides: [] }), documentKind: "slides", workKind: "slides" })).toEqual({ kind: "unavailable" });
   });
   it("404 is notFound (someone else's work, a revision that was never submitted), 401 signedOut, other errors unavailable", async () => {
     expect(await readSubmittedVersion("x", 1, callOf({ ok: false, status: 404, code: "not_found" }))).toEqual({ kind: "notFound" });

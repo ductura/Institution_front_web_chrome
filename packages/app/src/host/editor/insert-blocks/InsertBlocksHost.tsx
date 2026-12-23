@@ -8,6 +8,7 @@ import { Button, Dialog } from "@ductura/ui";
 import { useCallback, useState, type ReactNode } from "react";
 
 import { MarkerPalette } from "../../../../../../src/components/editor/addons/MarkerPalette.tsx";
+import { useEscLayer } from "../../../../../../src/components/editor/esc-layers.ts";
 import { TableDialog, type TableValue } from "./TableDialog.tsx";
 import { nearbyBreak, removeManualBreak, type ManualBreak, blocksAvailability, DEFAULT_TABLE, insertPageBreakAfter, insertTable, insertVariant, markerAvailable, paintMarker, selectedTable } from "./insert-blocks-model.ts";
 import { insertBlocksHr as t } from "./messages.hr.ts";
@@ -30,6 +31,7 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
   const [table, setTable] = useState<{ initial: TableValue; editing: boolean } | null>(null);
   const [page, setPage] = useState<(ManualBreak & { selection: Editor["state"]["selection"] }) | null>(null);
   const [markerOpen, setMarkerOpen] = useState(false);
+  useEscLayer(markerOpen && markerAvailable(editor, schemaVersion), () => setMarkerOpen(false));
   const off = availability.enabled ? {} : { disabled: true, hint: availability.reason };
   const editingTable = availability.enabled && selectedTable(editor) !== null;
 

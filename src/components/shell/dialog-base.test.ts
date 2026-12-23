@@ -57,11 +57,11 @@ describe("the shared dialog base (DESIGN-SYSTEM.md §3 and §5)", () => {
     expect(rule(BASE, ".title")).toMatch(/font-size: 14px;\s*font-weight: 600;/);
   });
 
-  it("gives buttons the control radius and the primary the gold with its ink", () => {
+  it("gives buttons the control radius and the primary the action fill (gold; graphite in the light theme) with its ink", () => {
     expect(rule(BASE, ".primary,\n.secondary,\n.quiet")).toContain("border-radius: var(--radius-control);");
     const primary = rule(BASE, ".primary");
-    expect(primary).toContain("background: var(--accent);");
-    expect(primary).toContain("color: var(--accent-ink);");
+    expect(primary).toContain("background: var(--cta-fill, var(--accent));");
+    expect(primary).toContain("color: var(--cta-fill-ink, var(--accent-ink));");
   });
 
   it("marks an error with a shape in the error colours, and keeps its text in the ink", () => {

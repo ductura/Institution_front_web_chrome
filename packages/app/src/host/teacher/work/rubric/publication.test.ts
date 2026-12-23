@@ -55,21 +55,30 @@ const SENT = { id: "p1", rubricVersion: 1, selectedLevels: [{ criterionId: "k1",
 describe("publishAssessment", () => {
   it("is published only when the answer repeats what was sent", async () => {
     const call = callOf(ok(SENT));
-    expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", id: "p1", publishedAt: SENT.publishedAt, replaces: null });
-    expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1" }, body: INPUT });
-    expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT)).kind).toBe("unavailable");
-    expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT)).kind).toBe("unavailable");
-    expect((await publishAssessment(callOf(ok({ ...SENT, publishedAt: "x" })), "d1", INPUT)).kind).toBe("unavailable");
+    expect(await publishAssessment(call, "d1", INPUT, "s1")).toEqual({ kind: "published", id: "p1", publishedAt: SENT.publishedAt, replaces: null });
+    expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1" }, body: { ...INPUT, expectedSubmissionId: "s1" } });
+    expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT, "s1")).kind).toBe("unconfirmed");
+    expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT, "s1")).kind).toBe("unconfirmed");
+    expect((await publishAssessment(callOf(ok({ ...SENT, publishedAt: "x" })), "d1", INPUT, "s1")).kind).toBe("unconfirmed");
+  });
+  it("a work that was not submitted is published as shown without a submission", async () => {
+    const call = callOf(ok(SENT));
+    await publishAssessment(call, "d1", INPUT, null);
+    expect((call.mock.calls[0]![1] as { body: object }).body).toEqual({ ...INPUT, expectedSubmissionId: null, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
   it("maps refusals; a foreign work reads as not found", async () => {
-    const f = (status: number, code = "x") => publishAssessment(callOf({ ok: false, status, code }), "d1", INPUT).then((a) => a.kind);
+    // Each answer is a first attempt: a work of its own, so no earlier unknown attempt shares its key.
+    let work = 0;
+    const f = (status: number, code = "x") => publishAssessment(callOf({ ok: false, status, code }), `refused-${work += 1}`, INPUT, "s1").then((a) => a.kind);
     expect(await f(401)).toBe("signedOut");
     expect(await f(403)).toBe("notFound");
     expect(await f(404)).toBe("notFound");
     expect(await f(409)).toBe("conflict");
     expect(await f(422)).toBe("invalid");
-    expect(await f(503)).toBe("unavailable");
+    expect(await f(503)).toBe("unconfirmed");
+    expect(await f(0, "network")).toBe("unconfirmed");
+    expect(await f(429)).toBe("unavailable");
     expect(await f(0, "client_rejected")).toBe("invalid");
-    expect((await publishAssessment((async () => { throw new Error("x"); }) as unknown as Call, "d1", INPUT)).kind).toBe("unavailable");
+    expect((await publishAssessment((async () => { throw new Error("x"); }) as unknown as Call, "d1", INPUT, "s1")).kind).toBe("unconfirmed");
   });
 });

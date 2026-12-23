@@ -31,10 +31,11 @@ export const topicStudentHr = {
   unchanged: "Taj prijedlog već je zapisan.",
   locked: "Tema je odobrena, nove verzije se ne šalju.",
   forbidden: "Ovu promjenu ne smijete napraviti.",
-  conflict: "Mentor je u međuvremenu odlučio. Prikaz je osvježen.",
+  conflict: "Mentor je u međuvremenu odlučio. Pregledajte odluku.",
   notFound: "Ovaj rad nije dostupan.",
   invalid: "Unos nije valjan. Provjerite ga i pokušajte ponovno.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
-  unknown: "Prijedlog nije zapisan. Pokušajte ponovno.",
+  refused: "Prijedlog nije zapisan. Pokušajte ponovno.",
+  unknown: "Nije potvrđeno je li prijedlog zapisan na poslužitelju. Provjerite stanje prije nego što pokušate ponovno.",
   note: "Prijedlog teme je dogovor s mentorom. Ne ulazi u ocjenu.",
 } as const;

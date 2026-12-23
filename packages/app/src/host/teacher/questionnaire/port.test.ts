@@ -116,6 +116,17 @@ describe("questionnaire port", () => {
     expect((await port.create(course, again)).kind).toBe(kind);
   });
 
+  it("says a write is unconfirmed when its answer is lost, and failed when it was refused", async () => {
+    const { transport, port } = setup();
+    transport
+      .mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(Response.json({ error: "rate_limited" }, { status: 429 }));
+    expect((await port.setState(id, "closed")).kind).toBe("unconfirmed");
+    expect((await port.addSheet(id, [{ questionId: q1, value: "da" }])).kind).toBe("unknown");
+    expect((await port.setState(id, "closed")).kind).toBe("unavailable");
+  });
+
   it("never turns a broken answer, a broken connection or a refused input into an empty list", async () => {
     const { transport, port } = setup();
     transport.mockResolvedValueOnce(Response.json({ questionnaires: "none" })).mockRejectedValueOnce(new TypeError("offline"));

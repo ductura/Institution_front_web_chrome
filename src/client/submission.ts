@@ -1,9 +1,10 @@
 /**
  * The browser side of the student's submission (WEB-22, S: PO-17; B-6, B-8).
  *
- * submission.submit-third.post (the v3 route, SRV #1713; IDE-F3-WEB-PREDAJA-BLOK:
+ * submission.submit-fourth.post (the v4 route, ARH-E4: v3 with up to 5000 AI transfers
+ * and an optional message to the teacher, which the web does not send yet; v3 is
  * v2 and its declaration check, PIL-K-IZJAVA-VRATA, plus the word range's
- * warnings) goes through createApi under `ductus-protocol: 1`
+ * warnings, IDE-F3-WEB-PREDAJA-BLOK) goes through createApi under `ductus-protocol: 1`
  * and sends exactly the document and the revision the student sees, never a
  * time, a hash or text. Every answer maps onto one closed table:
  *
@@ -21,7 +22,7 @@
  *   `nepoznato`, so the page never says the work is not submitted;
  * - 409 `declaration_required` is `izjava` (PIL-K-IZJAVA-VRATA): a warning that
  *   sends the student to step 2, not an error. The extract declares no error
- *   body for v3, so a 409 body is kept only when it is exactly one of the 409
+ *   body for v4, so a 409 body is kept only when it is exactly one of the 409
  *   shapes of submission.submit.post, or `{ status: "declaration_required" }`;
  * - 401 is `session-expired`, the shell's flow for an ended session;
  * - the declared refusals the inventory does not map (`stale_revision`,
@@ -44,7 +45,7 @@ import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, typ
 import { matchesSchema, type Schema } from "./schema-check";
 
 /** The route the student submits through: it checks the declaration (409 declaration_required) and warns about the word range. */
-const SUBMIT_ROUTE = "submission.submit-third.post";
+const SUBMIT_ROUTE = "submission.submit-fourth.post";
 type SubmitSuccess = Extract<ApiResult<typeof SUBMIT_ROUTE>, { ok: true }>;
 export type SubmissionReceipt = SubmitSuccess["body"]["receipt"];
 
@@ -137,7 +138,7 @@ const REFUSALS: Readonly<Record<string, SubmitError>> = {
   client_rejected: "client_rejected",
 };
 const UNKNOWN = { kind: "nepoznato" } as const;
-// The 409 bodies v2 and v3 send: the v1 route's declared ones, and the declaration's (its vectors).
+// The 409 bodies v2 to v4 send: the v1 route's declared ones, and the declaration's (its vectors).
 const REFUSED: Schema = { oneOf: [schemaAt("submission.submit.post", "409"), closed({ status: { const: "declaration_required" } })] };
 /** The server's 409 when the assignment asks for a declaration that is not confirmed (SRV #646). */
 export const DECLARATION_REQUIRED = "declaration_required";

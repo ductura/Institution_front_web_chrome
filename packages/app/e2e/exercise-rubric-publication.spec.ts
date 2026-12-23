@@ -5,8 +5,10 @@ import { skipGuide } from "./fixtures/guide";
 import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
+import { workMilestonesMessages as stages } from "../src/host/teacher/work-milestones/messages.hr";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { me } from "./fixtures/me";
+import { submitted, submittedWork } from "./fixtures/submitted-work";
 
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
@@ -27,24 +29,24 @@ const publishedAt = "2026-10-28T11:00:00.000Z";
 
 type Vector = { route: string; name: string; response?: { body?: Record<string, unknown> } };
 const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as Vector[];
-const teacherProfile = vectors.find(({ route, name }) => route === "profile.me.get" && name === "teacher-without-name")?.response?.body;
 const receiptKeys = vectors.find(({ route, name }) => route === "evidence.open.post" && name === "opened")?.response?.body?.receiptKeys;
 
+// The answer names the publication only, never the submission the request was bound to.
+const answered = ({ expectedSubmissionId: _bound, ...publication }: Record<string, unknown>) => publication;
+
 async function teacherRoutes(page: Page, isPractice: boolean) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...teacherProfile, roles: ["teacher"] } }));
-  await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
-  await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
     documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Ogledna",
-    assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
+    assignmentId: submitted.assignmentId, state: "predano", prevDocumentId: null, nextDocumentId: null,
   } }));
-  await page.route("**/api/v1/institution/assignments/" + ASSIGNMENT, (route) => route.fulfill({ json: {
-    assignmentId: ASSIGNMENT, courseId: COURSE, versionNo: 2, title: "Ogledna vježba",
+  await submittedWork(page);
+  await page.route("**/api/v1/institution/assignments/" + submitted.assignmentId, (route) => route.fulfill({ json: {
+    assignmentId: submitted.assignmentId, courseId: COURSE, versionNo: 2, title: "Ogledna vježba",
     instructions: "Ogledna uputa za vježbu.", workType: "seminar_paper",
     opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, isPractice,
     aiPolicy: "prohibited", aiPurposes: [], evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   } }));
-  await page.route("**/api/v1/teacher/works/" + DOCUMENT + "/rubric", (route) => route.fulfill({ json: {
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/rubric", (route) => route.fulfill({ json: {
     rubricVersion: 3, marks: [{ criterionId: "tema", level: 2, note: NOTE }],
   } }));
 }
@@ -53,11 +55,11 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
   await teacherRoutes(page, true);
   let version = 3;
   const sent: unknown[] = [];
-  await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT + "/rubric", (route) =>
+  await page.route("**/api/v1/teacher/assignments/" + submitted.assignmentId + "/rubric", (route) =>
     route.fulfill({ json: { version, criteria } }));
-  await page.route("**/api/v1/teacher/works/" + DOCUMENT + definitionPath, (route) =>
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
     route.fulfill({ json: { version, criteria } }));
-  await page.route("**/api/v1/teacher/works/" + DOCUMENT + "/rubric-publication", async (route) => {
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + "/rubric-publication", async (route) => {
     expect(route.request().method()).toBe("PUT");
     const body = route.request().postDataJSON();
     sent.push(body);
@@ -65,10 +67,10 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
       version = 4;
       await route.fulfill({ status: 409, json: { code: "conflict" } });
     } else {
-      await route.fulfill({ json: { ...body, publishedAt } });
+      await route.fulfill({ json: { ...answered(body), publishedAt } });
     }
   });
-  await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
   await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
   const form = page.getByRole("region", { name: teacher.heading });
@@ -82,6 +84,7 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
   await level.check();
   await feedback.fill(FEEDBACK);
   await button.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.conflict)).toBeVisible();
   await expect(button).toBeDisabled();
   await form.getByRole("button", { name: teacher.retry }).click();
@@ -89,22 +92,73 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
   await expect(form.getByRole("radio", { name: teacher.skip })).toBeChecked();
   await level.check();
   await button.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.published)).toBeVisible();
   expect(sent).toEqual([
-    { rubricVersion: 3, selectedLevels, feedback: FEEDBACK },
-    { rubricVersion: 4, selectedLevels, feedback: FEEDBACK },
+    { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, expectedSubmissionId: submitted.submissionId },
+    { rubricVersion: 4, selectedLevels, feedback: FEEDBACK, expectedSubmissionId: submitted.submissionId },
   ]);
+});
+
+/** A confirmation stands in the middle of the window, no taller than its content needs. */
+async function expectCentred(page: Page) {
+  const box = await page.locator("dialog[open]").evaluate((dialog) => {
+    const { left, right, top, bottom, height } = dialog.getBoundingClientRect();
+    const inner = Math.max(...[...dialog.children].map((child) => child.getBoundingClientRect().bottom));
+    return { across: Math.abs(left - (innerWidth - right)), down: Math.abs(top - (innerHeight - bottom)), slack: bottom - inner, height };
+  });
+  expect(box.across).toBeLessThanOrEqual(2);
+  expect(box.down).toBeLessThanOrEqual(2);
+  expect(box.slack).toBeLessThan(48);
+  expect(box.height).toBeLessThan(500);
+}
+
+// Below 760 px the work opens as the mobile review, where a dialog fills the screen on purpose.
+for (const width of [1440, 1050]) test(`potvrde objave i etape stoje u sredini prozora (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" }); // The entrance moves the dialog a few pixels.
+  await teacherRoutes(page, true);
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) => route.fulfill({ json: { version: 3, criteria } }));
+  const stage = { id: "00000000-0000-4000-8000-000000000103", title: "Ogledni nacrt", description: "", dueAt: DUE };
+  await page.route("**/api/v1/**/milestones", (route) => route.fulfill({ json: { milestones: [{ ...stage, state: "open" }] } }));
+  await page.route("**/api/v1/**/milestone-states", (route) => route.fulfill({ json: { milestones: [{
+    ...stage, state: "submitted", everSubmitted: true, submittedRevisionId: 1, submittedAt: "2026-10-18T10:00:00.000Z",
+    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
+  }] } }));
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  // Up to 1050 px the tools of a submitted work stand in a drawer, which the teacher opens first.
+  if (width <= 1050) await page.getByRole("button", { name: "Sadržaj i alati" }).click();
+  await openWorkFolds(page);
+
+  const form = page.getByRole("region", { name: teacher.heading });
+  await form.getByLabel(teacher.feedback).fill(FEEDBACK);
+  await form.getByRole("button", { name: teacher.publish }).click();
+  await expectCentred(page);
+  await page.getByRole("dialog").getByRole("button", { name: teacher.cancel }).click();
+
+  for (const [open, title] of [
+    [stages.approveFor(stage.title), stages.approveTitle(stage.title)],
+    [stages.askRevisionFor(stage.title), stages.revisionTitle(stage.title)],
+    [stages.changeFor(stage.title), stages.dialogTitle(stage.title)],
+  ] as const) {
+    await page.getByRole("button", { name: open }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog).toBeVisible();
+    await expectCentred(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je ponovno provjeriti", async ({ page }) => {
   await teacherRoutes(page, false);
-  await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT + "/rubric", (route) =>
+  await page.route("**/api/v1/teacher/assignments/" + submitted.assignmentId + "/rubric", (route) =>
     route.fulfill({ json: { version: 3, criteria } }));
   let status = 404;
-  await page.route("**/api/v1/teacher/works/" + DOCUMENT + definitionPath, (route) =>
+  await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
     route.fulfill({ status, json: { code: status === 404 ? "not_found" : "unavailable" } }));
-  const missing = expectDefinitionResponse(page, DOCUMENT, 404);
-  await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+  const missing = expectDefinitionResponse(page, submitted.documentId, 404);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
   await missing;
   await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
@@ -117,7 +171,7 @@ test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je pon
   await expect(form.getByText(teacher.unavailable)).toBeVisible();
   expect(await form.getByRole("button", { name: teacher.publish }).count()).toBe(0);
   status = 404;
-  const retried = expectDefinitionResponse(page, DOCUMENT, 404);
+  const retried = expectDefinitionResponse(page, submitted.documentId, 404);
   await form.getByRole("button", { name: teacher.retry }).click();
   await retried;
   await expect(form).toHaveCount(0);
@@ -131,15 +185,15 @@ function expectDefinitionResponse(page: Page, documentId: string, status: number
 
 test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ page }) => {
   await teacherRoutes(page, true);
-  await page.route("**/api/v1/institution/assignments/" + ASSIGNMENT, (route) =>
+  await page.route("**/api/v1/institution/assignments/" + submitted.assignmentId, (route) =>
     route.fulfill({ status: 404, json: { code: "not_found" } }));
-  await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT + "/rubric", (route) =>
+  await page.route("**/api/v1/teacher/assignments/" + submitted.assignmentId + "/rubric", (route) =>
     route.fulfill({ status: 404, json: { code: "not_found" } }));
   const outside = "dokument-izmisljene-druge-grupe";
   await page.route("**/api/v1/teacher/works/*" + definitionPath, (route) => {
     const path = new URL(route.request().url()).pathname;
     expect(route.request().method()).toBe("GET");
-    return path === "/api/v1/teacher/works/" + DOCUMENT + definitionPath
+    return path === "/api/v1/teacher/works/" + submitted.documentId + definitionPath
       ? route.fulfill({ json: { version: 3, criteria } })
       : route.fulfill({ status: 404, json: { code: "not_found" } });
   });
@@ -149,10 +203,10 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
     sent.push({ path, body });
-    await route.fulfill({ json: { ...body, publishedAt } });
+    await route.fulfill({ json: { ...answered(body), publishedAt } });
   });
 
-  await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
   await openWorkFolds(page);
   const form = page.getByRole("region", { name: teacher.heading });
   await expect(form.getByRole("radio", { name: teacher.skip })).toBeChecked();
@@ -164,6 +218,7 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
   await form.getByRole("radio", { name: /^Početna razina/ }).check();
   await feedback.fill(FEEDBACK);
   await publish.click();
+  await page.getByRole("dialog").getByRole("button", { name: teacher.confirmSend }).click();
   await expect(form.getByText(teacher.published)).toBeVisible();
 
   const denied = expectDefinitionResponse(page, outside, 404);
@@ -171,8 +226,8 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
   await denied;
   await expect(form).toHaveCount(0);
   expect(sent).toEqual([{
-    path: "/api/v1/teacher/works/" + DOCUMENT + "/rubric-publication",
-    body: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK },
+    path: "/api/v1/teacher/works/" + submitted.documentId + "/rubric-publication",
+    body: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, expectedSubmissionId: submitted.submissionId },
   }]);
 });
 
@@ -308,9 +363,9 @@ for (const locale of ["hr", "en"] as const) {
   test("jezik nastavničke objave i ugrađenih razina " + locale, async ({ page }) => {
     await teacherRoutes(page, true);
     await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale } }));
-    await page.route("**/api/v1/teacher/works/" + DOCUMENT + definitionPath, (route) =>
+    await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
       route.fulfill({ json: { version: 0, criteria: [] } }));
-    await page.goto("/aplikacija/nastavnik/rad/" + DOCUMENT);
+    await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
     await openWorkFolds(page);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const form = page.getByRole("region", { name: copy.teacher, exact: true });

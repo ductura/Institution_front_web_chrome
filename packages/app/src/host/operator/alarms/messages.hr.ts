@@ -25,6 +25,9 @@ export const alarmsMessages = {
     acknowledged: (time: string) => `Potvrđeno ${time}`,
     notAcknowledged: "Nije potvrđeno",
     acknowledge: "Potvrdi alarm",
+    confirmTitle: "Potvrditi alarm?",
+    confirmBody: (kind: string) => `${kind}. Potvrdu vide svi operateri i ovdje se ne može povući.`,
+    confirmConfirm: "Zabilježi potvrdu",
     openIncident: "Otvori incident",
     hasIncident: "Za ovaj alarm postoji incident.",
   },
@@ -82,8 +85,6 @@ export const alarmsMessages = {
     alreadyAcknowledged: "Alarm je već bio potvrđen.",
     incidentOpened: "Incident je otvoren.",
     incidentUpdated: "Bilješka je zapisana na poslužitelju.",
-    denied: "Poslužitelj je odbio radnju: nemate pravo na nju. Ništa nije zapisano.",
     invalid: "Poslužitelj nije prihvatio unos. Provjerite bilješku i poruku. Ništa nije zapisano.",
-    failed: "Radnju nije moguće potvrditi. Ništa nije prikazano kao zapisano; osvježite stranicu i provjerite.",
   },
 } as const;

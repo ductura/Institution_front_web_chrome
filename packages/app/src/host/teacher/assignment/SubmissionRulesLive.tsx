@@ -62,10 +62,10 @@ export default function SubmissionRulesLive({ assignmentId, client }: { assignme
     if (declaration === "mandatory") {
       // The institution's published form keeps the declaration required: back to on, with the reason and the fate of the rest.
       const othersChanged = edit.withdrawal !== saved.withdrawal || edit.lateAllowed !== saved.lateAllowed;
-      const rest = !othersSet ? ` ${l.othersNotSaved}` : othersChanged ? ` ${l.othersSaved}` : "";
+      const rest = others.includes("unconfirmed") ? ` ${l.unconfirmed}` : !othersSet ? ` ${l.othersNotSaved}` : othersChanged ? ` ${l.othersSaved}` : "";
       setEdit({ ...edit, declarationRequired: true });
       setNote({ tone: "alert", text: `${l.declarationMandatory}${rest}` });
-    } else setNote({ tone: "alert", text: l.notSaved });
+    } else setNote({ tone: "alert", text: [...others, declaration].includes("unconfirmed") ? l.unconfirmed : l.notSaved });
     // Read again: one switch may have been saved while the other was not.
     setAttempt((n) => n + 1);
   }

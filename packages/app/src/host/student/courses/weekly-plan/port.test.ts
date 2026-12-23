@@ -54,6 +54,8 @@ describe("writes", () => {
     expect(await saveWeek(C, 2, body, fail(403))).toEqual({ kind: "forbidden" });
     expect(await saveWeek(C, 2, body, fail(404))).toEqual({ kind: "missing" });
     expect(await saveWeek(C, 2, body, fail(422))).toEqual({ kind: "invalid" });
+    expect(await saveWeek(C, 2, body, fail(413))).toEqual({ kind: "invalid" });
+    expect(await saveWeek(C, 2, body, fail(429))).toEqual({ kind: "invalid" });
     expect(await saveWeek(C, 2, body, fail(408))).toEqual({ kind: "unconfirmed" });
     expect(await saveWeek(C, 2, body, vi.fn(async () => { throw new Error("x"); }))).toEqual({ kind: "unconfirmed" });
   });

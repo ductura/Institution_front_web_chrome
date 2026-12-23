@@ -25,17 +25,17 @@ export const ALWAYS_SHOWN_GROUP: PanelGroup = "work";
  * (DEFAULT_HIDDEN_ROW), so an empty list is kept: it means "show all".
  * `order` (ED-70) is the order of LEFT_PARTS when it differs from the default; `hideParts` the parts
  * switched off, in LEFT_PARTS order; `subs` the "Potpoglavlja" choice other than "closed".
- * `scope` (ED-116, right only, "Popisi prvo pokazuju") is kept only as "all"; without it lists open on this chapter.
+ * `scope` (ED-116, right only, "Popisi prvo pokazuju") is kept only as "chapter"; without it lists open on the whole work, as in the sample.
  * `groups` (ED-118, right only) is the order of RIGHT_GROUPS when it differs from the default; `hideGroups`
  * the groups switched off, in RIGHT_GROUPS order. At least one group always stays shown.
  */
 export type LayoutPreferences = Record<Side, {
   layout: PanelLayout; mobile: MobileLayout; dense?: true; hideRow?: RowPart[];
-  order?: LeftPart[]; hideParts?: LeftPart[]; subs?: Exclude<SubMode, "closed">; scope?: "all";
+  order?: LeftPart[]; hideParts?: LeftPart[]; subs?: Exclude<SubMode, "closed">; scope?: "chapter";
   groups?: PanelGroup[]; hideGroups?: PanelGroup[];
 }>;
 /** ED-116: what the comment and review lists of the right panel show first. */
-export const LIST_SCOPES = ["chapter", "all"] as const;
+export const LIST_SCOPES = ["all", "chapter"] as const;
 export type ListScope = (typeof LIST_SCOPES)[number];
 
 export const DEFAULT_PREFERENCES: LayoutPreferences = {
@@ -68,22 +68,22 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
     ...(side === "left" && !isDefaultOrder(ordered) ? { order: ordered } : {}),
     ...(side === "left" && off.length > 0 ? { hideParts: off } : {}),
     ...(side === "left" && (subs === "open" || subs === "active") ? { subs } : {}),
-    ...(side === "right" && scope === "all" ? { scope: "all" as const } : {}),
+    ...(side === "right" && scope === "chapter" ? { scope: "chapter" as const } : {}),
     ...(side === "right" && !isDefaultGroupOrder(groupsOrdered) ? { groups: groupsOrdered } : {}),
     ...(side === "right" && groupsOff.length > 0 ? { hideGroups: groupsOff } : {}),
   };
 }
 
-/** The side with a "Popisi prvo pokazuju" choice; "chapter" leaves no key. */
+/** The side with a "Popisi prvo pokazuju" choice; "all" leaves no key. */
 export function withScope(value: LayoutPreferences[Side], scope: ListScope): LayoutPreferences[Side] {
   const next = { ...value };
-  if (scope === "all") next.scope = "all"; else delete next.scope;
+  if (scope === "chapter") next.scope = "chapter"; else delete next.scope;
   return next;
 }
 
-/** ED-116: true when the person chose that the right panel's lists open on the whole work. */
+/** ED-116: true unless the person chose that the right panel's lists open on the chapter under the cursor. */
 export function listsStartWholeWork(): boolean {
-  return readPreferences().right.scope === "all";
+  return readPreferences().right.scope !== "chapter";
 }
 
 const isDefaultOrder = (order: readonly LeftPart[]) => order.every((part, index) => part === LEFT_PARTS[index]);

@@ -50,6 +50,7 @@ function Body({ editor, onClose }: { editor: Editor; onClose: () => void }) {
         </OglField>
         <OglCheck label={t.matchCase} checked={find.matchCase} onChange={() => find.setMatchCase(!find.matchCase)} />
         <OglCheck label={t.wholeWord} checked={find.wholeWord} onChange={() => find.setWholeWord(!find.wholeWord)} />
+        <OglCheck label={t.ignoreDiacritics} checked={find.ignoreDiacritics} onChange={() => find.setIgnoreDiacritics(!find.ignoreDiacritics)} />
         <div role="status" aria-live="polite">
           {find.query === "" ? null : find.total === 0 ? <OglEmpty>{t.none}</OglEmpty> : <OglTitleRow title={t.found(find.total)} />}
         </div>

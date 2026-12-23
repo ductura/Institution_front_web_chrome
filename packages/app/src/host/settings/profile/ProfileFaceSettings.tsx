@@ -73,7 +73,7 @@ function StatusCard({ port }: { port: PresencePort }) {
       setChosen(saved.status ?? NONE);
       announceFace({ status: saved.status });
       setLine({ tone: "status", text: t.status.saved });
-    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.status.signedOut : t.status.failed });
+    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.status.signedOut : saved.kind === "unconfirmed" ? t.status.unconfirmed : t.status.failed });
   };
 
   const options = [{ value: NONE, label: t.status.options.none }, ...PRESENCE_STATUSES.map((value) => ({ value, label: t.status.options[value] }))];
@@ -162,7 +162,7 @@ function PhotoCard({ port }: { port: PhotoPort }) {
       if (input.current !== null) input.current.value = "";
       announceFace({ photo: saved.photo });
       setLine({ tone: "status", text: t.photo.uploaded });
-    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.photo.signedOut : saved.kind === "refused" ? t.photo.refused : t.photo.failed });
+    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.photo.signedOut : saved.kind === "refused" ? t.photo.refused : saved.kind === "unconfirmed" ? t.photo.unconfirmed : t.photo.failed });
   };
 
   const remove = async () => {
@@ -175,7 +175,7 @@ function PhotoCard({ port }: { port: PhotoPort }) {
       setKept(null);
       announceFace({ photo: null });
       setLine({ tone: "status", text: t.photo.removed });
-    } else setLine({ tone: "alert", text: removed.kind === "signedOut" ? t.photo.signedOut : t.photo.removeFailed });
+    } else setLine({ tone: "alert", text: removed.kind === "signedOut" ? t.photo.signedOut : removed.kind === "unconfirmed" ? t.photo.removeUnconfirmed : t.photo.removeFailed });
   };
 
   const unread = kept === "unavailable" || kept === "signedOut";

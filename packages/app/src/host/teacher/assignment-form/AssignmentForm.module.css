@@ -84,7 +84,7 @@
 .editor > section:first-child { padding-top: 0; border-top: 0; }
 .editor > section > h2, .sample h2, .review > h2 {
   margin: 0;
-  font: 500 1.65rem/1.2 var(--ff-display);
+  font: var(--fw-heading, 500) 1.65rem/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 .fold { padding-top: 0; }
@@ -113,7 +113,7 @@
 }
 .sample :is(p,h2,h3) { margin: 0; }
 .sample :is(h2,h3,strong) { color: var(--ink); }
-.sample h3, .sample .reviewTitle { font: 500 clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
+.sample h3, .sample .reviewTitle { font: var(--fw-heading, 500) clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
 .sample .instructions {
   white-space: pre-wrap;
   max-height: min(15em, 36vh);

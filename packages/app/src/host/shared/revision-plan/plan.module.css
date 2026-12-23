@@ -50,6 +50,11 @@
   border-color: color-mix(in srgb, var(--tone) 27%, var(--divider));
 }
 .root.root > button[aria-expanded="true"] { border-color: var(--tone); }
+/* In the editor's right panel the plan is a row between thin lines, not a card (Daniel, 22 Dec 2026). */
+:global([data-panel-scroll]) .root.root > button[data-bare] {
+  background: transparent; border: 0; border-block: 1px solid var(--edge); border-radius: 0; padding: 13px 6px; color: inherit;
+}
+:global([data-panel-scroll]) .root .item { border-width: 0 0 1px; border-radius: 0; padding: 13px 6px; margin-block: 0; }
 .root > button span { flex: none; font-size: 1.16rem; line-height: 1; font-weight: 500; }
 .root.root button { font-weight: 600; cursor: pointer; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }

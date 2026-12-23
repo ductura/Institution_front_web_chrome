@@ -59,9 +59,9 @@ export async function fetchLegalHolds(options: ApiOptions = {}): Promise<LegalHo
   return { kind: "ok", holds: result.body.holds.filter((h) => h.releasedAt === null).map(toRow) };
 }
 
-function actionFailure(status: number, notFound: "stale" | "missingSubject"): LegalHoldActionOutcome {
-  // 0: the client refused the input before sending (a value the contract does not allow).
-  if (status === 0 || status === 422) return { kind: "invalid" };
+function actionFailure({ status, code }: { status: number; code: string }, notFound: "stale" | "missingSubject"): LegalHoldActionOutcome {
+  // client_rejected: the client refused the input before sending; any other 0 is an answer nobody could read.
+  if (code === "client_rejected" || status === 422) return { kind: "invalid" };
   if (status === 404) return { kind: notFound };
   if (status === 409) return { kind: "stale" };
   return { kind: failed(status) };
@@ -81,7 +81,7 @@ export async function placeLegalHold(
   if (outcome.kind === "done") return { kind: "ok" };
   if (outcome.kind === "unconfirmed") return { kind: "unknown" };
   const why = whyAfterUnknown(outcome);
-  return why === undefined ? actionFailure(outcome.status, "missingSubject") : { kind: "unknown", why };
+  return why === undefined ? actionFailure(outcome, "missingSubject") : { kind: "unknown", why };
 }
 
 /** Releases the hold `id` with a reason. */
@@ -90,5 +90,5 @@ export async function releaseLegalHold(id: string, reason: string, options: ApiO
     params: { holdId: id }, query: undefined, body: { reason: reason.trim() },
   }));
   if (outcome.kind === "done") return { kind: "ok" };
-  return outcome.kind === "unconfirmed" ? { kind: "unknown" } : actionFailure(outcome.status, "stale");
+  return outcome.kind === "unconfirmed" ? { kind: "unknown" } : actionFailure(outcome, "stale");
 }

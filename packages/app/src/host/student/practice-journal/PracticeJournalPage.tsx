@@ -353,7 +353,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
             <Select label={t.fieldHours} disabled={busy} error={fieldError("hours")} value={draft.hours.replace(",", ".")} options={HOUR_STEPS.map((h) => ({ value: String(h), label: String(h).replace(".", ",") }))}
               onChange={(e) => edit({ ...draft, hours: e.target.value })} />
             </div>
-            {draft.date && <p className={styles.daily}>{t.selectedDay} · <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
+            {draft.date && <p className={styles.daily}>{t.selectedDay}: <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
             <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
               onChange={(e) => edit({ ...draft, text: e.target.value })} />
             {noteEl ?? (draft.unconfirmed && <p role="status">{t.unknown}</p>)}

@@ -114,8 +114,8 @@ describe("listedSources", () => {
   };
   it("marks which sources are cited", () => {
     expect(listedSources(doc)).toEqual([
-      { id: id1, entry: "Horvat (2020). Sintetična knjiga", cited: true },
-      { id: id2, entry: "Kovač (2021). Drugi sintetični članak", cited: false },
+      { id: id1, entry: "Horvat (2020). Sintetična knjiga", cited: true, title: "Sintetična knjiga", byline: "Horvat (2020)" },
+      { id: id2, entry: "Kovač (2021). Drugi sintetični članak", cited: false, title: "Drugi sintetični članak", byline: "Kovač (2021)" },
     ]);
   });
   it("is empty without sources", () => expect(listedSources(null)).toEqual([]));

@@ -11,7 +11,6 @@ export const reviewHostHr = {
   returnOpen: "Vrati na doradu",
   returnUnavailable: "Vraćanje na doradu trenutačno nije dostupno.",
   compareOpen: "Usporedi predaje",
-  compareTitle: "Usporedi s …",
   compareNoneSent: "Nema poslanih verzija",
   compareOneSent: "Jedna poslana verzija",
   compareUnavailable: "Usporedba trenutačno nije dostupna.",

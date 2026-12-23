@@ -10,6 +10,9 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    // TypeScript 7 checks side-effect imports by default; the bundler resolves
+    // the CSS ones, so keep the 5.9 behaviour.
+    "noUncheckedSideEffectImports": false,
     "types": ["node"]
   },
   "include": ["src"]

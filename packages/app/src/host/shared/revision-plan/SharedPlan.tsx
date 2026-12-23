@@ -286,7 +286,7 @@ export function SharedPlan(props: Props) {
             onClick={() => { setNotice(""); show(waiting[0]); }}>Pregledaj odgovore ({waiting.length})</button>}
         {reviewing && <div ref={review} className={s.queue} tabIndex={-1} role="group" aria-label="Pregled odgovora" aria-describedby={reviewLabel}>
           <div><span><strong>Predano V{submittedRevision}</strong>
-            <small id={reviewLabel} aria-live="polite" aria-atomic="true">{current ? "Stavka " + current.position + " od " + plan.items.length + " · Za pregled (" + waiting.length + ")" : "Nema više odgovora za pregled."}</small></span>
+            <small id={reviewLabel} aria-live="polite" aria-atomic="true">{current ? "Stavka " + current.position + " od " + plan.items.length + ", za pregled (" + waiting.length + ")" : "Nema više odgovora za pregled."}</small></span>
             <button type="button" data-bare="" disabled={busy} onClick={() => show()}>Sve stavke</button>
             {following && <button type="button" data-bare="" disabled={busy || !!error}
               aria-label={"Preskoči na stavku " + following.position}

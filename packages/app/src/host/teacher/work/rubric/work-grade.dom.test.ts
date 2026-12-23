@@ -11,12 +11,15 @@ import { WorkGrade } from "./WorkGrade";
 import { workGradeHr as t } from "./messages.hr";
 import type { Call } from "../../../shared/work-grade/work-grade-port";
 
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const E = (over: object) => ({ id: "e1", grade: "3", previousGrade: null, reason: null, published: false, justificationId: null, authorId: "u1", recordedAt: "2026-12-01T10:00:00Z", ...over });
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const fail = (status: number) => ({ ok: false, status, code: "x" });
-const state = (current: object | null, history: object[] = current ? [current] : []) => ({ official: false, current, shown: current, history });
+type Entry = ReturnType<typeof E>;
+/** As the server answers: shown is the last published entry. */
+const state = (current: Entry | null, history: Entry[] = current ? [current] : []) => ({ official: false, current, shown: history.findLast((e) => e.published) ?? null, history });
 
 describe("WorkGrade", () => {
   let root: Root | undefined;
@@ -48,7 +51,7 @@ describe("WorkGrade", () => {
     await click(radio(host, t.gradeNames["4"]!));
     await click(radio(host, t.gradeNames["4"]!).closest("div")!.parentElement!.querySelector("input[type=checkbox]")!);
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
-    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1" } });
+    expect(call).toHaveBeenCalledWith("teacher.work-grade.put", { params: { documentId: "d1" }, query: undefined, body: { grade: "4", reason: null, publish: true, expectedSubmissionId: "s1", requestKey: expect.stringMatching(UUID) } });
     expect(host.textContent).toContain(t.saved);
     expect(host.textContent).toContain("objavljeno studentu");
   });
@@ -62,6 +65,16 @@ describe("WorkGrade", () => {
     expect(host.querySelector("[role=status]")!.textContent).toContain("3 (dobar)");
   });
 
+  it("a refused save (409) says it is not saved and what to check, without guessing one cause", async () => {
+    const call = client({ "teacher.work-grade.get": () => ok(state(null)), "teacher.work-grade.put": () => fail(409) });
+    const host = await mount(call);
+    await click(radio(host, t.gradeNames["3"]!));
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
+    expect(host.textContent).toContain("Ocjena nije spremljena na poslužitelju. Osvježite rad i provjerite je li predan");
+    expect(host.textContent).not.toContain("u međuvremenu izmijenjena");
+    expect(host.textContent).not.toContain(t.saved);
+  });
+
   it("a changed grade without a reason is not sent", async () => {
     const call = client({ "teacher.work-grade.get": () => ok(state(E({}))), "teacher.work-grade.put": () => ok(state(E({}))) });
     const host = await mount(call);
@@ -69,6 +82,36 @@ describe("WorkGrade", () => {
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!);
     expect(host.textContent).toContain(t.errors.reasonNeeded);
     expect(call).not.toHaveBeenCalledWith("teacher.work-grade.put", expect.anything());
+  });
+
+  describe("the state line says what the student sees", () => {
+    const status = async (current: Entry | null, history?: Entry[]) =>
+      (await mount(client({ "teacher.work-grade.get": () => ok(state(current, history)) }))).querySelector("[role=status]")!.textContent;
+
+    it("no grade", async () => { expect(await status(null)).toBe(t.none); });
+
+    it("a saved grade that is not published is not called missing", async () => {
+      expect(await status(E({}))).toBe("3 (dobar). Ocjena je spremljena na poslužitelju, student je još ne vidi.");
+    });
+
+    it("a published grade", async () => {
+      expect(await status(E({ published: true }))).toBe("3 (dobar), objavljeno studentu");
+    });
+
+    it("a newer grade that is not published, next to the published one the student still sees", async () => {
+      const first = E({ published: true });
+      const next = E({ id: "e2", grade: "4", previousGrade: "3", reason: "Dorada teksta." });
+      expect(await status(next, [first, next])).toBe(
+        "4 (vrlo dobar), prije: 3 (dobar). Ocjena je spremljena na poslužitelju, student je još ne vidi. Student vidi ranije objavljenu ocjenu: 3 (dobar).");
+    });
+
+    it("an earlier grade the student never saw is not named as seen", async () => {
+      const unseen = E({});
+      const published = E({ id: "e2", grade: "4", previousGrade: "3", reason: "Dorada teksta.", published: true, points: { value: 80, max: 100 } });
+      const saved = E({ id: "e3", grade: "5", previousGrade: "4", reason: "Dorada rasprave." });
+      const text = await status(saved, [unseen, published, saved]);
+      expect(text!.split("Student vidi")[1]).toBe(` ranije objavljenu ocjenu: 4 (vrlo dobar), ${t.points(80, 100)}.`);
+    });
   });
 
   it("an unknown or foreign work reads as not found, a read error as unavailable with a retry", async () => {
@@ -113,7 +156,7 @@ describe("WorkGrade", () => {
       const host = await open(call, shownFixture({ kind: "ready", id: "s1" }));
       await click(radio(host, t.gradeNames["4"]!));
       await click(button(host, t.save)!);
-      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1" } })]]);
+      expect(puts(call)).toEqual([["teacher.work-grade.put", expect.objectContaining({ body: { grade: "4", reason: null, publish: false, expectedSubmissionId: "s1", requestKey: expect.stringMatching(UUID) } })]]);
       expect(host.textContent).toContain(t.saved);
     });
 

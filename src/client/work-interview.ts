@@ -22,13 +22,23 @@ export type InterviewExplanation = Body<ApiResult<"work.interview-explanations.p
 /** The student's read: before the invitation the server answers 403, which is its own state, not an error. */
 export type StudentInterviewOutcome<T> = InterviewOutcome<T> | { readonly kind: "notInvited" };
 
-async function run<T>(request: () => Promise<{ ok: true; body: T } | { ok: false; status: number }>): Promise<InterviewOutcome<T>>;
-async function run<T>(request: () => Promise<{ ok: true; body: T } | { ok: false; status: number }>, forbidden: "notInvited"): Promise<StudentInterviewOutcome<T>>;
-async function run<T>(request: () => Promise<{ ok: true; body: T } | { ok: false; status: number }>, forbidden?: "notInvited"): Promise<StudentInterviewOutcome<T>> {
+type Request<T> = () => Promise<{ ok: true; body: T } | { ok: false; status: number; code: string }>;
+
+/**
+ * An answer after which nothing was written: the request never left, or the server refused it. For a write, every
+ * other failure is "unavailable": the server may have written it, and the page must say so, not that it failed.
+ */
+const refusedWrite = (answer: { status: number; code: string }): boolean =>
+  answer.status === 403 || answer.status === 429 || (answer.status === 0 && answer.code === "client_rejected");
+
+async function run<T>(request: Request<T>, forbidden?: undefined, write?: boolean): Promise<InterviewOutcome<T>>;
+async function run<T>(request: Request<T>, forbidden: "notInvited", write?: boolean): Promise<StudentInterviewOutcome<T>>;
+async function run<T>(request: Request<T>, forbidden?: "notInvited", write = false): Promise<StudentInterviewOutcome<T>> {
   try {
     const answer = await request();
     if (answer.ok) return { kind: "ok", value: answer.body };
     if (answer.status === 403 && forbidden !== undefined) return { kind: forbidden };
+    if (write && refusedWrite(answer)) return { kind: "rejected" };
     switch (answer.status) {
       case 401: return { kind: "signedOut" };
       case 404: return { kind: "notFound" };
@@ -47,19 +57,19 @@ export const readInterview = (documentId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview.get", { params: { documentId }, ...none, body: undefined }));
 
 export const addInterviewQuestion = (documentId: string, input: { paragraphRef: string | null; questionText: string }, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-questions.post", { params: { documentId }, ...none, body: input }));
+  run(() => createApi(options)("work.interview-questions.post", { params: { documentId }, ...none, body: input }), undefined, true);
 
 export const removeInterviewQuestion = (documentId: string, questionId: string, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-questions.delete", { params: { documentId, questionId }, ...none, body: undefined }));
+  run(() => createApi(options)("work.interview-questions.delete", { params: { documentId, questionId }, ...none, body: undefined }), undefined, true);
 
 export const inviteToInterview = (documentId: string, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-invite.post", { params: { documentId }, ...none, body: undefined }));
+  run(() => createApi(options)("work.interview-invite.post", { params: { documentId }, ...none, body: undefined }), undefined, true);
 
 export const setInterviewAppointment = (documentId: string, body: InterviewAppointmentInput, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-appointment.put", { params: { documentId }, ...none, body }));
+  run(() => createApi(options)("work.interview-appointment.put", { params: { documentId }, ...none, body }), undefined, true);
 
 export const markInterviewHeld = (documentId: string, date: string, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-held.post", { params: { documentId }, ...none, body: { date } }));
+  run(() => createApi(options)("work.interview-held.post", { params: { documentId }, ...none, body: { date } }), undefined, true);
 
 export const readInterviewPdf = (documentId: string, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview-pdf.get", { params: { documentId }, ...none, body: undefined }));
@@ -74,8 +84,8 @@ export const sendInterviewExplanation = (documentId: string, input: { questionId
   run(async () => {
     const answer = await answerWithKey(`work.interview-explanations.post:${documentId}`, input, (requestKey) =>
       createApi(options)("work.interview-explanations.post", { params: { documentId }, ...none, body: { ...input, requestKey } }));
-    return !answer.ok && answer.unconfirmed && answer.status !== 401 ? { ok: false, status: 0 } : answer;
-  }, "notInvited");
+    return !answer.ok && answer.unconfirmed && answer.status !== 401 ? { ok: false, status: 0, code: "unconfirmed" } : answer;
+  }, "notInvited", true);
 
 // PIL-K-RAZGOVOR-PRILOG (SRV #644): the owning student's note to the preparation, after the invitation.
 export type InterviewNoteInput = Input<"work.interview-notes.post">["body"];
@@ -84,7 +94,7 @@ export const INTERVIEW_NOTE_MAX_BYTES = 1_048_576;
 
 /** One note, a UTF-8 text or a PDF in Base64; 403 before the invitation, 409 once the interview is held. */
 export const attachInterviewNote = (documentId: string, body: InterviewNoteInput, options?: ApiOptions) =>
-  run(() => createApi(options)("work.interview-notes.post", { params: { documentId }, ...none, body }), "notInvited");
+  run(() => createApi(options)("work.interview-notes.post", { params: { documentId }, ...none, body }), "notInvited", true);
 
 /**
  * PROC-RAZGOVOR-SRV: the assistant's suggestion of questions for the conversation. Nothing is stored by the server;

@@ -154,12 +154,13 @@ describe("DeclarationStep on declaration-v1 (PIL-K-IZJAVA)", () => {
     expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled?izjava=tag-1`);
   });
 
-  it("a technical failure stays as an alert, is never shown as saved and does not open 'Dalje'", async () => {
+  it("a confirmation without an answer stays as an alert, is never shown as saved and does not open 'Dalje'", async () => {
     const s = server(STATE, () => error(503, "unavailable"));
     const view = await show(s.ports);
     await act(async () => view.box().click());
     await settle();
-    expect(view.lines("alert")).toContain(t.confirmTechnical);
+    expect(view.lines("alert")).toContain(t.confirmUnconfirmed);
+    expect(view.lines("alert")).not.toContain(t.confirmTechnical);
     expect(view.box().checked).toBe(false);
     expect(view.next().getAttribute("aria-disabled")).toBe("true");
     expect(mirror).not.toHaveBeenCalledWith(expect.any(String), true);

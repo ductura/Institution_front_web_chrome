@@ -5,9 +5,9 @@ import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
-import { teacherImportMessages } from "./host/admin/isvu/teacher-import/messages.hr.ts";
-import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
-import { thesisReportMessages } from "./host/admin/thesis-overview/report/messages.hr.ts";
+import { teacherImportMessages } from "./host/institution/isvu/teacher-import/messages.hr.ts";
+import { mentorWorkloadMessages } from "./host/institution/mentor-workload/messages.hr.ts";
+import { thesisReportMessages } from "./host/institution/thesis-overview/report/messages.hr.ts";
 import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
 import { popravakMessages } from "./host/lekta/popravak/messages.hr.ts";
@@ -26,8 +26,8 @@ import { archiveText } from "./host/student/portfolio/archive-messages.hr";
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
-import { COURSE_CODES_PATH } from "./host/nastavnik/kolegiji/model";
-import { courseCodesMessages } from "./host/nastavnik/kolegiji/messages.hr";
+import { COURSE_CODES_PATH } from "./host/teacher/kolegiji/model";
+import { courseCodesMessages } from "./host/teacher/kolegiji/messages.hr";
 import { bankPageMessages } from "./host/teacher/comment-bank-page/messages.hr";
 import { groupOverviewMessages } from "./host/teacher/group-overview/messages.hr";
 import { courseAggregateMessages } from "./host/teacher/course-aggregate/messages.hr";
@@ -43,27 +43,28 @@ import { feedbackHistoryText } from "./host/student/feedback-history/messages.hr
 import { announcementMessages } from "./host/institution/announcements/messages.hr";
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
-import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
-import { defaultsMessages } from "./host/admin/institution-config/messages.defaults.hr";
-import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
-import { deletionRequestsMessages } from "./host/admin/deletion-requests/messages.hr";
-import { legalAddendumMessages } from "./host/admin/legal-addendum/messages.hr";
-import { MESSAGES_HR as examTermsMessages } from "./host/admin/faculty-exam-terms/model";
-import { newYearMessages } from "./host/admin/new-year/messages.hr";
+import { facultySettingsMessages } from "./host/institution/faculty-settings/messages.hr";
+import { defaultsMessages } from "./host/institution/institution-config/messages.defaults.hr";
+import { courseOpeningsMessages } from "./host/institution/course-openings/messages.hr";
+import { deletionRequestsMessages } from "./host/institution/deletion-requests/messages.hr";
+import { legalAddendumMessages } from "./host/institution/legal-addendum/messages.hr";
+import { MESSAGES_HR as examTermsMessages } from "./host/institution/faculty-exam-terms/model";
+import { newYearMessages } from "./host/institution/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/messages.hr";
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LEGAL_ADDENDUM_PROPOSALS, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { topologyPageMessages } from "./host/operator/topology/pageMessages.hr";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
 import { ADMIN_GUIDE, TEACHER_GUIDE } from "./host/help/guide";
 import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
-import { adminGuideHr } from "./host/admin/guide/messages.hr";
+import { adminGuideHr } from "./host/institution/guide/messages.hr";
 import { editorRepairMessages } from "./host/operator/editor-repair/messages.hr";
+import { addendumProposalsMessages } from "./host/operator/legal-addendum-proposals/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
 import { MESSAGES_PATH } from "./host/poruke/path";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
@@ -165,7 +166,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LEGAL_ADDENDUM_PROPOSALS, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes.
@@ -183,6 +184,7 @@ export const APP_SWITCH_ACCOUNTS: readonly AccountKind[] = ["operator"];
 export const INFRASTRUCTURE_PERMISSION_ACCOUNTS: readonly AccountKind[] = ["operator"];
 /** LM-POPRAVI-ADMIN-WEB-LOGIKA: the repair switch is the application administrator's (app-admin.lekta-editor-repair.*). */
 export const EDITOR_REPAIR_ACCOUNTS: readonly AccountKind[] = ["app_admin"];
+export const LEGAL_ADDENDUM_PROPOSALS_ACCOUNTS: readonly AccountKind[] = ["operator", "app_admin"];
 /** ops.sessions-live.get for the operator, institution.sessions-live.get for the faculty's administrator; no one else. */
 export const LIVE_SESSIONS_ACCOUNTS: readonly AccountKind[] = ["operator", "institution_admin"];
 /** The network's tools and handbook: the network engineer's and the faculty's administrator's (Daniel 10. 12.), not the operator's. */
@@ -405,6 +407,8 @@ export const PAGES: readonly Page[] = [
   { path: APP_SWITCH, label: appSwitchMessages.title, kind: "pending", roles: [], accounts: APP_SWITCH_ACCOUNTS, current: APP_SWITCH },
   // LM-POPRAVI-ADMIN-WEB-LOGIKA (Daniel 19. 12.): Lekta's repair in the editor per faculty, in the application administrator's interface.
   { path: EDITOR_REPAIR, label: editorRepairMessages.title, kind: "pending", roles: [], accounts: EDITOR_REPAIR_ACCOUNTS, current: EDITOR_REPAIR },
+  // ARH-D3 (D-301): the legal addenda that wait for the platform's lawyer; the server refuses the faculty's administrator (403).
+  { path: LEGAL_ADDENDUM_PROPOSALS, label: addendumProposalsMessages.title, kind: "pending", roles: [], accounts: LEGAL_ADDENDUM_PROPOSALS_ACCOUNTS, current: LEGAL_ADDENDUM_PROPOSALS },
   // OPER-INFRA-DODJELA (Daniel 10. 12.): granting and revoking "infrastruktura", reached from the infrastructure board,
   // so it marks that item; the operator alone (INFRASTRUCTURE_PERMISSION_ACCOUNTS), the server refuses everyone else (403).
   { path: INFRASTRUCTURE_PERMISSION, label: infrastructurePermissionMessages.title, kind: "pending", roles: [], accounts: INFRASTRUCTURE_PERMISSION_ACCOUNTS, current: INFRASTRUCTURE },

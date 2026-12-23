@@ -5,6 +5,7 @@ import { browserTransport } from "../api";
 import { fetchReplayRecord, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
+import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
 import { buildReplayPlayer } from "./replay-player";
 
 export type SubmittedReplayTarget = {
@@ -19,9 +20,10 @@ const unavailable = { kind: "unavailable" } as const;
 const ended = { kind: "signedOut" } as const;
 
 /**
- * Only the currently confirmed submission has a receipt route. The server binds the signed
- * receipt to the stored submission. Check its digest and match the exact bytes already open,
- * then require that head on every reading. Never seek by revision number or show a live fallback.
+ * The server binds the signed receipt to the stored submission: the current one on the work's
+ * own route, an earlier one in the submission history. Check its digest and match the exact
+ * bytes already open, then require that head on every reading. Never seek by revision number
+ * or show a live fallback.
  */
 export async function loadSubmittedReplay(
   target: SubmittedReplayTarget,
@@ -46,19 +48,47 @@ export async function loadTeacherReceiptReplay(
     if ((work.state !== "predano" && work.state !== "nakon_roka") || work.submission.kind !== "potvrdeno") return unavailable;
     const receipt = work.submission.receipt;
     if (receipt.payload.assignmentId !== work.assignmentId) return unavailable;
-    if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId ||
-        await sha256WebCrypto(opened.document) !== receipt.payload.artifactSha256)) return unavailable;
-    return loadReceiptReplay(documentId, revision, receipt, current, fetchImpl, showBeginning);
+    if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId)) return unavailable;
+    return await loadSubmittedVersion(documentId, revision, receipt,
+      { role: "teacher", assignmentId: work.assignmentId, studentId: work.studentId },
+      current, fetchImpl, showBeginning, opened?.document);
   } catch {
     return unavailable;
   }
 }
 
-/** The role-specific read has already confirmed the receipt's assignment. Only the exact
- * head and final canonical document named by that receipt may be played. */
-export async function loadReceiptReplay(
+/**
+ * The submitted version `revision`, given the receipt of the current one, whose assignment the
+ * role-specific read has already confirmed. The current version must still be the whole record.
+ * An earlier one has its own receipt and is the record up to that receipt's head (ARH-R1).
+ */
+export async function loadSubmittedVersion(
+  documentId: string, revision: number, receipt: SubmissionReceipt, scope: HistoryScope, current: () => boolean,
+  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string,
+): Promise<ReplayOutcome> {
+  try {
+    if (!current()) return ended;
+    if (receipt.payload.documentId !== documentId || revision > receipt.payload.revision) return unavailable;
+    const earlier = revision < receipt.payload.revision;
+    let chosen = receipt;
+    if (earlier) {
+      const read = await readEarlierReceipt(documentId, revision, scope, { fetchImpl });
+      if (!current()) return ended;
+      if (read.kind !== "ready") return { kind: read.kind };
+      chosen = read.receipt;
+    }
+    if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
+    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier);
+  } catch {
+    return unavailable;
+  }
+}
+
+/** Only the exact head and final canonical document named by the receipt may be played.
+ * `earlier` says that the record may go on after that head; what follows it is left out. */
+async function loadReceiptReplay(
   documentId: string, revision: number, receipt: SubmissionReceipt, current: () => boolean,
-  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning,
+  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -66,12 +96,13 @@ export async function loadReceiptReplay(
     if (payload.documentId !== documentId || payload.revision !== revision ||
         await sha256WebCrypto(canonicalizeJcs(payload)) !== payloadDigestSha256) return unavailable;
     if (!current()) return ended;
-    const read = await fetchReplayRecord(documentId, current, fetchImpl, payload.evidenceHeadSegmentHash, showBeginning);
+    const head = payload.evidenceHeadSegmentHash;
+    const read = await fetchReplayRecord(documentId, current, fetchImpl, earlier ? undefined : head, showBeginning, earlier ? head : undefined);
     if (!current()) return ended;
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
     const steps = replayStepsFor(record);
-    if (steps === null || record.head?.segmentHash !== payload.evidenceHeadSegmentHash) return unavailable;
+    if (steps === null || record.head?.segmentHash !== head) return unavailable;
     const player = await buildReplayPlayer(record, steps);
     if (!current()) return ended;
     if (!player.ok || player.end !== "complete") return unavailable;

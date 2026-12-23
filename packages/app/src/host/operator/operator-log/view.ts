@@ -1,13 +1,14 @@
 import { matchesIgnoringDiacritics } from "@ductura/ui";
 
 import { operatorLogMessages as t } from "./messages.hr";
+import { kindKey, kindName } from "../kind-names";
 import type { OperatorLogEntry } from "./read";
 
 export type LogRow = {
   readonly id: string;
   readonly seq: number;
   readonly at: string;
-  readonly actionKey: OperatorLogEntry["action"];
+  readonly actionKey: string;
   readonly action: string;
   readonly actor: string;
   /** The institution the entry is about (its id), else null: only entries whose subject is an institution carry one. */
@@ -44,8 +45,8 @@ export function rowsOf(entries: readonly OperatorLogEntry[]): LogRow[] {
         id: String(entry.seq),
         seq: entry.seq,
         at: entry.at,
-        actionKey: entry["action"],
-        action: t.actions[entry["action"]],
+        actionKey: kindKey(t.actions, entry["action"]),
+        action: kindName(t.actions, entry["action"]),
         actor: actorOf(entry),
         institution,
         subjectKey: entry.subjectKind,

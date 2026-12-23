@@ -1,6 +1,7 @@
 // NF-N-OBRAZ-WEB: the bulk publication of prepared levels, over the transport the page gives (createApi's).
 //   teacher.assignment-rubric.get              -> version (the version the marks are published against)
-//   teacher.assessment-publications.post       { rubricVersion, works: [{ documentId, feedback }], requestKey } -> publications, in the order sent
+//   teacher.assessment-publications.post       { rubricVersion, works: [{ documentId, feedback }], expectedSubmissionIds, requestKey } -> publications, in the order sent
+//     expectedSubmissionIds: one per work, the submission the teacher was shown (null: none); one that is no longer current refuses all (409)
 // A state is shown only from an answer that names every work asked, in order (B-6). No network primitive here.
 import type { ApiResult } from "@/client/api";
 import type { ApiCall } from "../../../shared/api-call";
@@ -32,7 +33,7 @@ const refusal = (status: number, code: string): Exclude<ObjavaOutcome, { kind: "
   }
 };
 
-type Body = { rubricVersion: number; works: { documentId: string; feedback: null }[]; requestKey: string };
+type Body = { rubricVersion: number; works: { documentId: string; feedback: null }[]; expectedSubmissionIds: (string | null)[]; requestKey: string };
 type Sent = ApiResult<"teacher.assessment-publications.post">;
 
 /**
@@ -60,11 +61,13 @@ function publishedOf(status: number, answer: unknown, body: Body): ReadonlyMap<s
   return published;
 }
 
-/** Never throws. `documentIds` are the works to publish (1..50, no repeats). */
-export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[], unanswered: Unanswered = { requests: [] }): Promise<ObjavaOutcome> {
+/** Never throws. `documentIds` are the works to publish (1..50, no repeats); `expectedSubmissionIds` follow the same order. */
+export async function publishPrepared(call: ObjavaCall, assignmentId: string, documentIds: readonly string[],
+  expectedSubmissionIds: readonly (string | null)[], unanswered: Unanswered = { requests: [] }): Promise<ObjavaOutcome> {
   const asked = new Set(documentIds);
-  if (documentIds.length < 1 || documentIds.length > OBJAVA_MAX || asked.size !== documentIds.length) return { kind: "greska", code: "invalid" };
-  const works = JSON.stringify([assignmentId, [...asked].sort()]);
+  if (expectedSubmissionIds.length !== documentIds.length || documentIds.length < 1 || documentIds.length > OBJAVA_MAX || asked.size !== documentIds.length) return { kind: "greska", code: "invalid" };
+  // The submissions belong to what is published: the same works with another submission are another publication.
+  const works = JSON.stringify([assignmentId, documentIds.map((id, i) => [id, expectedSubmissionIds[i]]).sort()]);
   const orders = JSON.stringify([...asked].sort().map((id) => [id, publicationOrder(id, works)]));
   const lost = unanswered.requests.find((one) => one.assignmentId === assignmentId && one.orders === orders);
   let request = lost;
@@ -74,7 +77,7 @@ export async function publishPrepared(call: ObjavaCall, assignmentId: string, do
       if (!rubric.ok) return refusal(rubric.status, rubric.code);
       const version = isRecord(rubric.body) ? rubric.body.version : undefined;
       if (typeof version !== "number" || !Number.isInteger(version)) return NOT_SENT;
-      request = { assignmentId, orders, body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })), requestKey: crypto.randomUUID() } };
+      request = { assignmentId, orders, body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })), expectedSubmissionIds: [...expectedSubmissionIds], requestKey: crypto.randomUUID() } };
     }
     const { body } = request;
     const outcome: WriteOutcome<Sent> = await settleWrite(

@@ -160,6 +160,12 @@ describe("teacher", () => {
     expect(document.querySelector("[role=alert]")?.textContent).toBe(t.materialUnconfirmed);
     expect(button(t.reload)).toBeDefined();
   });
+  it("says a removal without an answer is not confirmed, and offers to load the plan again", async () => {
+    await mount(port(), "teacher");
+    await click(t.removeNamed.replace("{title}", "Predavanje 1"));
+    expect(document.querySelector("[data-testid=tjedni-plan-poruka]")?.textContent).toBe(t.removeUnconfirmed);
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toContain(t.reload);
+  });
   it("has no axe violation while editing", async () => {
     await mount(port(), "teacher");
     await click(t.editNamed.replace("{week}", "1. tjedan: Uvod"));

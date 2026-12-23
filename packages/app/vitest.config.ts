@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 import { copiedFrontAliases } from "../../src/components/vitest.alias.ts";
 import { CONTRACT_DATA_INLINE, contractData } from "../../scripts/vitest-contract-data.ts";
 
-const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"];
+const include = ["src/**/*.test.{ts,tsx}", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"];
 
 // WEB-TEST-BRZINA: vmForks builds the jsdom/node environment once per worker
 // instead of once per file (environment setup was ~45 % of the run). These
@@ -13,7 +13,7 @@ const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-r
 const forksOnly = [
   "src/host/editor/image/image-host.test.tsx",
   "src/host/addresses.test.ts",
-  "src/host/admin/thesis-overview/thesis-overview.dom.test.ts",
+  "src/host/institution/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
@@ -42,6 +42,8 @@ const forksOnly = [
   "src/host/editor/source-notebook/notebook.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",
   "src/host/editor/stem/latex-export-menu.test.ts",
+  // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.
+  "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",

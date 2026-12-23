@@ -59,6 +59,7 @@ export const weeklyPlanText = {
   removing: "Uklanjanje…",
   removed: "Materijal je uklonjen.",
   notRemoved: "Materijal nije uklonjen. Pokušajte ponovno.",
+  removeUnconfirmed: "Nije potvrđeno je li materijal uklonjen. Učitajte plan ponovno.",
   problem: {
     weekNumber: "Unesite redni broj tjedna od 1 do 60.",
     weekTaken: "Taj tjedan već postoji; uredite ga.",

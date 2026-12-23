@@ -185,7 +185,7 @@ describe("NF-A-OBAVIJEST-WEB page", () => {
     const cells = [...host!.querySelectorAll("tbody tr td, tbody tr th")].map((c) => c.textContent);
     expect(cells).toContain(t.emailUnknown);
     expect(cells).not.toContain("0");
-    expect(text()).toContain(typeof t.sentEmailUnknown === "function" ? (t.sentEmailUnknown as (n: number) => string)(12) : t.sentEmailUnknown);
+    expect(text()).toContain(t.sentEmailUnknown);
   });
 
   it("an expired session (401) replaces the form with the sign-in message", async () => {

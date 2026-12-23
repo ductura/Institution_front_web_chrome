@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// POST-WEB-NASTAVNIK-ZADANO-IZGLED in the browser: the five teacher defaults over a fake personal port, a saved
+// POST-WEB-NASTAVNIK-ZADANO-IZGLED in the browser: the three teacher defaults over a fake personal port, a saved
 // number of days outside the offered ones, saving and refusal, keyboard order and axe.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
@@ -68,8 +68,15 @@ it("bez odgovora poslužitelja pokazuje zadano: 7 dana, 23:00, ne primaju se", a
   expect(select(t.deadlineHour).value).toBe("23");
   expect(select(t.deadlineHour).options).toHaveLength(24);
   expect(select(t.late).value).toBe("ne_prima");
-  expect(select(t.reviewStart).value).toBe("prvi_neprocitani");
-  expect(select(t.submissionNotify).value).toBe("svaka");
+});
+
+it("početak pregleda i obavijest o predajama ne nude se ni kad su spremljeni: ništa ih ne čita", async () => {
+  const { port, sent } = fakePort([row("teacher.review_start", "popis"), row("teacher.submission_notify", "sazetak")], () => ({ kind: "failed" }));
+  await mount(port);
+  expect(document.body.textContent).not.toContain("Pregled radova počinje");
+  expect(document.body.textContent).not.toContain("Obavijest o predajama");
+  expect(document.querySelectorAll("select, input")).toHaveLength(3);
+  expect(sent).toEqual([]);
 });
 
 it("spremljeni broj dana izvan ponuđenih ostaje kao svoj izbor", async () => {
@@ -90,9 +97,9 @@ it("promjena se sprema na poslužitelju; odbijena ostavlja staru vrijednost i po
   expect(sent).toEqual([[{ key: "teacher.default_deadline_hour", value: 12 }]]);
   expect(select(t.deadlineHour).value).toBe("12");
 
-  await choose(select(t.submissionNotify), "sazetak");
-  expect(sent[1]).toEqual([{ key: "teacher.submission_notify", value: "sazetak" }]);
-  expect(select(t.submissionNotify).value).toBe("svaka");
+  await choose(select(t.late), "prima_s_oznakom");
+  expect(sent[1]).toEqual([{ key: "teacher.default_late", value: "prima_s_oznakom" }]);
+  expect(select(t.late).value).toBe("ne_prima");
   expect(document.body.textContent).toContain(profileHr.region.failed);
 });
 
@@ -100,7 +107,7 @@ it("redoslijed tipkovnicom i axe bez nalaza", async () => {
   const { port } = fakePort([], () => ({ kind: "failed" }));
   await mount(port);
   const order = [...document.querySelectorAll<HTMLElement>("select, input")].map((el) => document.querySelector(`label[for="${el.id}"]`)?.textContent);
-  expect(order).toEqual([t.deadlineDays, t.deadlineHour, t.late, t.reviewStart, t.submissionNotify]);
+  expect(order).toEqual([t.deadlineDays, t.deadlineHour, t.late]);
   const results = await axe.run(host!, { rules: { region: { enabled: false } } });
   expect(results.violations.map((x) => x.id)).toEqual([]);
 }, 15_000);

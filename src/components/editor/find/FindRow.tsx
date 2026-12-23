@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import { type Editor } from "@tiptap/react";
 import { findStatus } from "@ductura/ui";
 
+import { useEscLayer } from "../esc-layers";
 import { useFindReplace } from "../find-replace/use-find-replace";
 import { findRowHr as t } from "./messages.hr";
 import styles from "./FindRow.module.css";
@@ -22,6 +23,8 @@ export function FindRow({ editor, onClose }: { editor: Editor; onClose: () => vo
   const find = useFindReplace(editor);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
+  // Also from the text, while the row stays open beside the writing; closing it brings the focus back to the text itself.
+  useEscLayer(true, onClose, { background: true, returnTo: false });
   const { total, shown, message, canReplace, editable } = find;
 
   const status = findStatus(find.query, shown, total);

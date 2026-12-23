@@ -5,6 +5,7 @@
 // so the page counts recipients only from what the server answers after sending and lists what this session sent.
 import { createApi, type ApiOptions, type ApiResult, type Input } from "@/client/api";
 import { answerWithKey } from "../../shared/actions/request-key";
+import { invalidInput } from "../reads";
 
 export const TITLE_MAX = 120;
 export const BODY_MAX = 4000;
@@ -86,14 +87,13 @@ export async function sendAnnouncement(draft: Draft, options: ApiOptions = {}, s
     return { kind: "unknown" };
   }
   if (result.ok) {
-    const { announcementId, recipientCount, emailSentCount, createdAt } = result.body;
-    const emailCountUnknown = (result.body as { emailCountUnknown?: unknown }).emailCountUnknown === true;
+    const { announcementId, recipientCount, emailSentCount, emailCountUnknown, createdAt } = result.body;
     return { kind: "sent", sent: { announcementId, recipientCount, emailSentCount, ...(emailCountUnknown ? { emailCountUnknown } : {}), createdAt } };
   }
   const earlier = result.unconfirmed ? { unconfirmed: true as const } : {};
   if (result.status === 401) return { kind: "signedOut", ...earlier };
   if (result.status === 403) return { kind: "denied", ...earlier };
-  return [400, 413, 415, 422].includes(result.status) ? { kind: "invalid", ...earlier } : { kind: "unknown" };
+  return invalidInput(result.status) ? { kind: "invalid", ...earlier } : { kind: "unknown" };
 }
 
 /** One row of "sent in this session": the server keeps no list of the administrator's sent notices. */

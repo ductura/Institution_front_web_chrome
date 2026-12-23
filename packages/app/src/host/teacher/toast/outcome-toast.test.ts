@@ -37,7 +37,8 @@ describe("teacher toast (WEB-2164)", () => {
   });
 
   it("holds the prototype texts and no forbidden term (Ductus PRODUCT §5)", () => {
-    expect(teacherToastHr.published).toBe("Zadatak je objavljen. Studenti grupa 2 i 4 dobivaju obavijest.");
+    // A fixed text never names a group or a count: those belong to the real answer.
+    for (const value of Object.values(teacherToastHr)) expect(value).not.toMatch(/\d/);
     for (const value of Object.values(teacherToastHr)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
   });
 });

@@ -48,14 +48,15 @@ import { fileURLToPath } from "node:url";
 
 export const WORKFLOW = ".github/workflows/ci.yml";
 export const GROUPS = ["test", "ui", "preglednik", "app", "sistem"];
-export const KEYS = ["test", "client", "ui", "preglednik", "app", "app-build", "baselines", "sistem", "build"];
+// contract-drift is a key but never a group: it also reads the server's main, so a green run on this tree proves nothing about now.
+export const KEYS = ["test", "client", "ui", "preglednik", "app", "app-build", "baselines", "sistem", "build", "contract-drift"];
 export const BASE_BRANCH = "main";
 /** The two steps of the ui part `checks` that hold the src/client checks (ci.yml). */
 export const CLIENT_STEPS = ["Typecheck of src/client", "Tests of src/client"];
 export const markerName = (tree) => `stablo-${tree}`;
 const SHA = /^[0-9a-f]{40}$/;
 
-/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem"; "ui-baselines" is not "ui". */
+/** The jobs of a group: "app" holds "app (1/6)" ..., "sistem" holds "sistem / sistem (1/3)" ...; "ui-baselines" is not "ui". */
 export function jobsOfGroup(jobs, group) {
   return jobs.filter((j) => j.name === group || j.name.startsWith(`${group} (`) || j.name.startsWith(`${group} / `));
 }

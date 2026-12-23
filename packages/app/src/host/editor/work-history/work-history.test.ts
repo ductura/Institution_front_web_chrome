@@ -4,7 +4,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { requestWorkHistory, WORK_HISTORY_EVENT, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { requestWorkCompare, requestWorkHistory, WORK_HISTORY_EVENT, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { TimeMachinePort, Version } from "../../student/time-machine/model";
@@ -23,6 +23,7 @@ const roots: Root[] = [];
 afterEach(() => {
   act(() => { roots.splice(0).forEach((root) => root.unmount()); });
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
   host = null;
 });
 
@@ -67,7 +68,8 @@ describe("requestWorkHistory", () => {
 });
 
 describe("WorkHistoryHost", () => {
-  it("opens on the request and lists the versions with the comparison of sent ones", async () => {
+  it("opens on the request and lists the versions with the way to the comparison of sent ones", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ versions: [], nextBeforeRevision: null }));
     const port = fakeTimeMachinePort();
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port, client: noComparison }));
     expect(el.querySelector("dialog")).toBeNull();
@@ -76,12 +78,19 @@ describe("WorkHistoryHost", () => {
     expect(el.textContent).toContain(t.listTitle);
     expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent))
       .toEqual([`Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
-    expect(el.textContent).not.toContain(t.compareTitle);
-    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
-    expect(el.textContent).toContain(t.compareTitle);
-    // Without two sent versions there is nothing to choose: the reason is shown instead of the menu.
-    expect(el.textContent).toContain("Za usporedbu su potrebne dvije poslane verzije.");
     expect(el.querySelector("[data-work-history] select")).toBeNull();
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
+    await settle();
+    // The comparison is a window of its own and takes the place of the history.
+    expect(el.querySelector("[data-work-history]")).toBeNull();
+    expect(el.querySelectorAll("dialog[open]")).toHaveLength(1);
+    // Without two sent versions there is nothing to choose: the reason is shown instead of the choices.
+    expect(el.textContent).toContain("Za usporedbu su potrebne dvije poslane verzije.");
+    expect(el.querySelector("select")).toBeNull();
+    // Its way back to the history opens the list again.
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.title)!.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+    expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
   });
 
   it("shows one version only for reading and goes back to the list", async () => {
@@ -100,7 +109,7 @@ describe("WorkHistoryHost", () => {
   it("returns directly to the list after opening version text from a comparison", async () => {
     const el = await mount(createElement(WorkHistoryDialog, {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r",
-      port: fakeTimeMachinePort(), client: noComparison,
+      port: fakeTimeMachinePort(), onCompare: () => {},
       readCurrent: () => ({ kind: "ready" as const, blocks: [] }),
     }));
     await settle();
@@ -125,7 +134,7 @@ describe("WorkHistoryHost", () => {
     const port = fakeTimeMachinePort([version("submission", 17), version("checkpoint", 34)]);
     const read = vi.spyOn(port, "version");
     const el = await mount(createElement(WorkHistoryDialog, {
-      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
     }));
     await settle();
     expect(read).not.toHaveBeenCalled();
@@ -143,7 +152,7 @@ describe("WorkHistoryHost", () => {
     const mismatch = await port.version("dok-1", 1);
     vi.spyOn(port, "version").mockResolvedValue(mismatch);
     const el = await mount(createElement(WorkHistoryDialog, {
-      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
       ...(mode === "comparison" ? { readCurrent: () => ({ kind: "ready" as const, blocks: [] }) } : {}),
     }));
     await settle();
@@ -160,7 +169,7 @@ describe("WorkHistoryHost", () => {
     vi.spyOn(port, "version").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
       .mockResolvedValueOnce({ kind: "signedOut" });
     const el = await mount(createElement(WorkHistoryDialog, {
-      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, client: noComparison,
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
     }));
     await settle();
     const first = () => el.querySelector<HTMLButtonElement>("[data-work-history] li button")!;
@@ -268,23 +277,23 @@ describe("WorkHistoryHost", () => {
     });
   });
 
-  it("offers one menu \"Usporedi s …\" of the sent versions and compares it with the newest sent one", async () => {
-    const sent = (revision: number) => ({ kind: "submission", revision, savedMinute: "2026-11-20T09:15:00.000Z" });
+  it("answers the request for the comparison with two choices of the sent versions, never a later one before an earlier one", async () => {
+    const sent = (revision: number) => ({ kind: "submission", revision, savedMinute: "2026-11-20T09:15:00.000Z", afterDeadline: false });
+    vi.stubGlobal("fetch", async () => Response.json({ versions: [sent(7), sent(5), sent(3)], nextBeforeRevision: null }));
     const calls: string[] = [];
     const client = (async (id: string, input: { query?: { from: string; to: string } }) => {
-      if (id === "work.versions.get") return { ok: true, body: { versions: [sent(7), sent(5), sent(3)], nextBeforeRevision: null } };
+      expect(id).toBe("work.compare.get");
       calls.push(`${input.query!.from}>${input.query!.to}`);
       return { ok: true, body: { from: Number(input.query!.from), to: Number(input.query!.to), blocks: [] } };
     }) as unknown as ComparisonApi;
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client }));
-    await ask();
-    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
-    await settle();
-    const selects = [...el.querySelectorAll("[data-work-history] select")];
-    expect(selects).toHaveLength(1);
-    expect(el.querySelector("label")?.textContent).toBe("Usporedi s …");
-    // The newest sent version is the fixed side, so it is not offered as a choice.
-    expect([...selects[0]!.querySelectorAll("option")].map((o) => o.value)).toEqual(["5", "3"]);
+    await act(async () => { expect(requestWorkCompare()).toBe(true); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    const selects = [...el.querySelectorAll("select")];
+    expect(selects).toHaveLength(2);
+    expect([...el.querySelectorAll("label > span")].map((l) => l.textContent)).toEqual(["Prije", "Poslije"]);
+    // The newest sent version has nothing after it, so it is not offered as the earlier one.
+    expect([...selects[0]!.querySelectorAll("option")].map((o) => o.value)).toEqual(["3", "5"]);
     expect(calls).toEqual(["5>7"]);
     await act(async () => {
       const select = selects[0] as HTMLSelectElement;

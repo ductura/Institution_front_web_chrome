@@ -5,6 +5,7 @@ import { Button, Popover, type PopoverProps } from "@ductura/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
 import { crossReferenceTargets } from "@/editor/cross-references";
+import { useEscLayer } from "../esc-layers";
 import { crossReferenceMessages as t } from "./messages.hr";
 import styles from "./CrossReferenceDialog.module.css";
 
@@ -23,6 +24,7 @@ export function CrossReferenceDialog(props: CrossReferenceDialogProps) {
   const firstOption = useRef<HTMLButtonElement>(null);
   const anchor = useMemo(() => ({ current: props.anchor }), [props.anchor]);
   const targets = crossReferenceTargets(props.document);
+  useEscLayer(true, props.onClose, { popover: true, returnTo: () => props.anchor });
 
   useEffect(() => {
     // Never put initial focus on the destructive action of a broken link.

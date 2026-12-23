@@ -56,12 +56,12 @@ describe("answerObjection", () => {
   it("is recorded only when the answer names this objection in the state asked for with the text sent (B-6)", async () => {
     expect(await answerObjection(call(ok({ objection: ans() })), "a1", OID, { outcome: "answered", text: "Pregledano." })).toMatchObject({ kind: "recorded" });
     const ask = { outcome: "answered", text: "Pregledano." } as const;
-    expect(await answerObjection(call(ok({ objection: ans({ id: "00000000-0000-4000-8000-0000000000b9" }) })), "a1", OID, ask)).toEqual({ kind: "unavailable" });
-    expect(await answerObjection(call(ok({ objection: ans({ answer: "Nešto drugo." }) })), "a1", OID, ask)).toEqual({ kind: "unavailable" });
-    expect(await answerObjection(call(ok({ objection: row() })), "a1", OID, ask)).toEqual({ kind: "unavailable" });
-    expect(await answerObjection(call(ok({ objection: ans({ state: "corrected", correctedPublicationId: P1 }) })), "a1", OID, ask)).toEqual({ kind: "unavailable" });
-    expect(await answerObjection(call(ok({ objection: ans() })), "a1", OID, { outcome: "corrected", text: "Pregledano.", correctedPublicationId: P2 })).toEqual({ kind: "unavailable" });
-    expect(await answerObjection(call(ok({ objection: ans({ state: "corrected", correctedPublicationId: P1 }) })), "a1", OID, { outcome: "corrected", text: "Pregledano.", correctedPublicationId: P2 })).toEqual({ kind: "unavailable" });
+    expect(await answerObjection(call(ok({ objection: ans({ id: "00000000-0000-4000-8000-0000000000b9" }) })), "a1", OID, ask)).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(ok({ objection: ans({ answer: "Nešto drugo." }) })), "a1", OID, ask)).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(ok({ objection: row() })), "a1", OID, ask)).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(ok({ objection: ans({ state: "corrected", correctedPublicationId: P1 }) })), "a1", OID, ask)).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(ok({ objection: ans() })), "a1", OID, { outcome: "corrected", text: "Pregledano.", correctedPublicationId: P2 })).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(ok({ objection: ans({ state: "corrected", correctedPublicationId: P1 }) })), "a1", OID, { outcome: "corrected", text: "Pregledano.", correctedPublicationId: P2 })).toEqual({ kind: "unconfirmed" });
   });
   it("a blank text never reaches the server; refusals are told apart", async () => {
     const c = vi.fn();
@@ -73,6 +73,7 @@ describe("answerObjection", () => {
     expect(await answerObjection(call(bad(401)), "a1", OID, ask)).toEqual({ kind: "signedOut" });
     expect(await answerObjection(call(bad(403, "forbidden")), "a1", OID, ask)).toEqual({ kind: "forbidden" });
     expect(await answerObjection(call(bad(404)), "a1", OID, ask)).toEqual({ kind: "notFound" });
-    expect(await answerObjection(call(bad(503)), "a1", OID, ask)).toEqual({ kind: "unavailable" });
+    expect(await answerObjection(call(bad(503)), "a1", OID, ask)).toEqual({ kind: "unconfirmed" });
+    expect(await answerObjection(call(bad(429)), "a1", OID, ask)).toEqual({ kind: "unavailable" });
   });
 });

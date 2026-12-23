@@ -1,51 +1,90 @@
 "use client";
 
-import { ActionRow, Button, Card, DataTable, Dialog, KeyValueList, Notice, PageFrame, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { Button, Card, Details, Dialog, ListRow, ListRows, Notice, PageFrame } from "@ductura/ui";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { useHost } from "../../context";
+import type { Stamp } from "../../settings/region/region";
 import { useRegion } from "../../settings/region/use-region";
 import pageStyles from "../operator-page.module.css";
-import type { RunData, ToolEntry, ToolId } from "./contract";
+import type { RunData, ToolEntry, ToolId, ToolRun } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
 import { serverToolsSource, type ToolsSource, type ToolsState } from "./read";
-import { resultRows, trailRow, type TrailRow } from "./view";
+import styles from "./ToolsPage.module.css";
+import { resultRows, trailRow } from "./view";
 
-const trailColumns: DataTableColumn<TrailRow>[] = [
-  { id: "started", header: t.columns.started, cell: (row) => row.started, rowHeader: true },
-  { id: "tool", header: t.columns.tool, cell: (row) => row.tool },
-  { id: "outcome", header: t.columns.outcome, cell: (row) => row.outcome },
-  { id: "count", header: t.columns.count, cell: (row) => row.count },
-  { id: "actor", header: t.columns.actor, cell: (row) => row.actor },
-  { id: "runId", header: t.columns.runId, cell: (row) => row.id },
-];
+type SectionProps = {
+  tool: ToolEntry;
+  /** This tool's runs of the trail, newest first. */
+  runs: readonly ToolRun[];
+  truncated: boolean;
+  stamp: Stamp;
+  result: RunData | undefined;
+  onAsk: (tool: ToolEntry) => void;
+};
 
-/** One tool: what it does, whether it changes anything, its button (or why it cannot run) and its last confirmed result. */
-function ToolCard({ tool, result, onAsk }: { tool: ToolEntry; result: RunData | undefined; onAsk: (tool: ToolEntry) => void }) {
+/**
+ * One tool as a section of flat rows: what it does, whether it changes anything with its button (or why it cannot
+ * run), its last run with the outcome in words, the result just confirmed, and its own trail. A tool the server
+ * cannot run has no trail.
+ */
+function ToolSection({ tool, runs, truncated, stamp, result, onAsk }: SectionProps) {
   const text = t.tools[tool.tool];
+  const rows = runs.map((run) => trailRow(run, stamp));
+  const last = rows[0];
+  const id = useId();
   return (
-    <Card title={text.name} level={2}>
-      <p>{text.what}</p>
-      <p>{t.kinds[tool.kind]}</p>
-      {tool.available
-        ? <ActionRow><Button tone={tool.kind === "repair" ? "primary" : "secondary"} onClick={() => onAsk(tool)}>{text.run}</Button></ActionRow>
-        : <p>{t.notRunnable}</p>}
+    <section className={styles.tool} aria-labelledby={id} data-e2="tool-section">
+      <h2 id={id} className={styles.heading}>{text.name}</h2>
+      <p className={styles.what}>{text.what}</p>
+      <ListRows label={`${text.name}: ${t.toolRows}`}>
+        {!tool.available ? <ListRow name={t.kinds[tool.kind]} status={<span className={styles.word}>{t.notRunnable}</span>} />
+          : tool.allowed === false ? <ListRow name={t.kinds[tool.kind]} status={<span className={styles.word}>{t.refused.forbidden}</span>} />
+            : <ListRow name={t.kinds[tool.kind]} action={<Button tone="secondary" onClick={() => onAsk(tool)}>{text.run}</Button>} />}
+        {last !== undefined && result === undefined && <ListRow name={t.lastRun} status={<span className={styles.value}>{last.started}</span>} />}
+        {last !== undefined && result === undefined && <ListRow name={t.columns.outcome} status={<span className={styles.word}>{last.outcome}</span>} />}
+      </ListRows>
       <div role="status" aria-live="polite">
         {result !== undefined && (
-          <section aria-label={`${t.resultTitle}: ${text.name}`} data-e2="tool-result" data-outcome={result.run.outcome ?? undefined}>
-            <h3>{t.resultTitle}</h3>
-            <KeyValueList items={[
-              { id: "outcome", label: t.columns.outcome, value: result.run.outcome === null ? t.outcomes.open : t.outcomes[result.run.outcome] },
-              ...resultRows(result.result),
-              { id: "runId", label: t.columns.runId, value: result.run.runId },
-            ]} />
+          <section className={styles.result} aria-label={`${t.resultTitle}: ${text.name}`} data-e2="tool-result" data-outcome={result.run.outcome ?? undefined}>
+            <h3 className={styles.subheading}>{t.resultTitle}</h3>
+            <ListRows label={`${t.resultTitle}: ${text.name}`}>
+              {[
+                { id: "outcome", label: t.columns.outcome, value: result.run.outcome === null ? t.outcomes.open : t.outcomes[result.run.outcome] },
+                ...resultRows(result.result),
+              ].map((row) => <ListRow key={row.id} name={row.label} status={<span className={styles.value}>{row.value}</span>} />)}
+            </ListRows>
+            <Details className={styles.disclosure} summary={t.details}>
+              <p className={styles.fact}>{t.columns.runId}: {result.run.runId}</p>
+            </Details>
           </section>
         )}
       </div>
-    </Card>
+      {tool.available && (
+        <>
+          <h3 className={styles.subheading}>{t.trailTitle}</h3>
+          {rows.length === 0 ? <p className={styles.empty}>{truncated ? t.trailNotAmongShown : t.trailEmpty}</p> : (
+            <ListRows label={t.trailTable(text.name)}>
+              {rows.map((row) => (
+                <ListRow key={row.id} name={row.started}
+                  meta={(
+                    <>
+                      <span className={styles.fact}>{t.columns.count}: {row.count}</span>
+                      <Details className={styles.disclosure} summary={t.details}>
+                        <p className={styles.fact}>{t.columns.actor}: {row.actor}</p>
+                        <p className={styles.fact}>{t.columns.runId}: {row.id}</p>
+                      </Details>
+                    </>
+                  )}
+                  status={<span className={styles.word}>{row.outcome}</span>} />
+              ))}
+            </ListRows>
+          )}
+        </>
+      )}
+    </section>
   );
 }
-
 /**
  * MI-ALATI-WEB: the network engineer's (and the faculty administrator's) audited tools and their trail. States:
  * loading, not offered, refused, unavailable with a retry, the tools. A run waits for the confirmation in a
@@ -105,12 +144,10 @@ export default function ToolsPage({ source = serverToolsSource }: { source?: Too
         {view.kind === "ready" && (
           <>
             {view.data.tools.map((tool) => (
-              <ToolCard key={tool.tool} tool={tool} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
+              <ToolSection key={tool.tool} tool={tool} runs={view.data.runs.filter((run) => run.tool === tool.tool)} truncated={view.data.truncated}
+                stamp={region} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
             ))}
-            <Card title={t.trailTitle} level={2}>
-              <DataTable caption={t.trailTable} columns={trailColumns} rows={view.data.runs.map((run) => trailRow(run, region))} rowKey={(row) => row.id} empty={t.trailEmpty} />
-              {view.data.truncated && <p>{t.trailTruncated}</p>}
-            </Card>
+            {view.data.truncated && <p>{t.trailTruncated}</p>}
           </>
         )}
       </PageFrame>

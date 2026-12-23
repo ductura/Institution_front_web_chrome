@@ -411,7 +411,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     case "orderedItem":
       // A default level (0, or none) is absent; any other value goes to the validator.
       return ctx.version === 5 && !isEmpty(attrs.level) && attrs.level !== 0
-        ? { type, id, children, level: attrs.level as never }
+        ? ({ type, id, children, level: attrs.level } as DocumentNodeV4)
         : { type, id, children };
     default:
       return { type: type as "quote", id, children };

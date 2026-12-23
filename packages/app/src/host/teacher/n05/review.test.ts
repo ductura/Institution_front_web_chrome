@@ -13,7 +13,9 @@ const mark = async () => ({ kind: "marked" as const, reviewedRevision: 3, review
 type Call = ReturnType<typeof createApi>;
 
 it("marks only the text currently shown and rejects a different server revision", async () => {
-  expect(await confirmReview("a", work, 3, live, load, check, mark)).toEqual({ revision: 3, reviewedAt: date });
+  const write = vi.fn(mark);
+  expect(await confirmReview("a", work, 3, live, load, check, write)).toEqual({ revision: 3, reviewedAt: date });
+  expect(write).toHaveBeenCalledExactlyOnceWith(work.documentId, 3);
   expect(await confirmReview("a", work, 3, live, load, check,
     async () => ({ ...await mark(), reviewedRevision: 4 }))).toBe("stale");
 });

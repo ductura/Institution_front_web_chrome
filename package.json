@@ -9,8 +9,8 @@
     "build": "pnpm --filter @ductura/app run build",
     "dev": "pnpm --filter @ductura/app run dev",
     "start": "pnpm --filter @ductura/app run start",
-    "test": "pnpm run test:helpers && pnpm run test:functional && pnpm run test:editor6e && pnpm run test:editor10e && pnpm run test:editor11e && pnpm run test:mentor && pnpm run test:mentor-timeline && pnpm run test:origin",
-    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\"",
+    "test": "pnpm run test:helpers && pnpm run test:functional && pnpm run test:editor6e && pnpm run test:editor10e && pnpm run test:editor11e && pnpm run test:mentor && pnpm run test:mentor-timeline && pnpm run test:origin && pnpm run test:direct-edit",
+    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\" \"scripts/css-uzora/*.test.mjs\"",
     "test:functional": "playwright test",
     "test:sistem": "playwright test --config playwright.sistem.config.ts",
     "test:editor6e": "playwright test --config src/components/editor/triggers/browser/playwright.config.test.cjs",
@@ -19,6 +19,7 @@
     "test:mentor-timeline": "playwright test --config src/components/editor/mentor/timeline/browser/playwright.config.test.cjs",
     "test:mentor": "playwright test --config src/components/editor/mentor/messages/browser/playwright.config.test.cjs",
     "test:origin": "playwright test --config src/components/editor/origin/browser/playwright.config.test.cjs",
+    "test:direct-edit": "playwright test --config packages/app/src/host/teacher/direct-edit/browser/playwright.config.test.cjs",
     "next:dev": "next dev -p 3000",
     "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -28,6 +29,7 @@
     "mrtvi-kod": "node scripts/mrtvi-kod/cli.mjs",
     "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs",
     "crta:lint": "node scripts/crta-lint/cli.mjs",
+    "css:uzora": "node scripts/css-uzora/cli.mjs",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
@@ -39,7 +41,8 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "knip": "6.56.2",
-    "typescript": "5.9.3",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
     "yaml": "2.9.1"
   },
   "dependencies": {

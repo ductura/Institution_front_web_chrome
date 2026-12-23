@@ -49,6 +49,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "bulletList", group: "writing", label: "Popis", keys: "Mod+Shift+8", writes: true },
   { id: "numberedList", group: "writing", label: "Numerirani popis", keys: "Mod+Shift+7", writes: true, v4: true },
   { id: "link", group: "writing", label: "Poveznica na označeni tekst", keys: "Mod+Shift+K", writes: true, v4: true },
+  { id: "pageBreak", group: "writing", label: "Prijelom stranice", keys: "Mod+Enter", writes: true, v4: true },
   // The prototype order (toolbar2.js KEYS); Odlomak and Naslov 1 to 3 are app shortcuts the prototype does not list.
   { id: "palette", group: "moving", label: "Naredbe: sve na jednom mjestu", keys: "Mod+K", app: true },
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F", app: true },

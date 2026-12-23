@@ -1,8 +1,7 @@
 // ARH-S9b: what the student sees after publications whose answers were lost. Invented ids and texts only.
 import { describe, expect, it } from "vitest";
 
-import type { ObjavaCall } from "../../submissions/objava/contract";
-import { objavaPort } from "../../submissions/objava/port";
+import { objavaPort, type ObjavaTransport } from "../../submissions/objava/port";
 import { publicationOrder } from "./publication-order";
 import type { Call } from "./port";
 import { publishAssessment } from "./publication-port";
@@ -30,7 +29,7 @@ function server() {
     }
     if (state.lose > 0) { state.lose -= 1; throw new TypeError("connection lost"); }
     return { ok: true, status: 200, body: stored.get(requestKey) };
-  }) as unknown as Call & ObjavaCall;
+  }) as unknown as Call & ObjavaTransport;
   return { call, sees, state, keys };
 }
 
@@ -39,29 +38,29 @@ describe("A with a lost answer, then B, then A again publishes A", () => {
     const { call, sees, state } = server();
     const id = `one-${lose}`;
     state.lose = lose;
-    expect((await publishAssessment(call, id, A)).kind).toBe("unavailable");
-    expect((await publishAssessment(call, id, B)).kind).toBe(lose === 1 ? "published" : "unavailable");
+    expect((await publishAssessment(call, id, A, null)).kind).toBe("unconfirmed");
+    expect((await publishAssessment(call, id, B, null)).kind).toBe(lose === 1 ? "published" : "unconfirmed");
     expect(sees.get(id)).toBe(B.feedback);
-    expect((await publishAssessment(call, id, A)).kind).toBe("published");
+    expect((await publishAssessment(call, id, A, null)).kind).toBe("published");
     expect(sees.get(id)).toBe(A.feedback);
   });
   it.each([["B is confirmed", 1], ["B is lost too", 2]])("the bulk one, then one of its works alone, then the bulk one; %s", async (_, lose) => {
     const { call, sees, state } = server();
     const port = objavaPort(call), id = `bulk-${lose}`;
     state.lose = lose;
-    expect((await port.publish("a1", [id, `${id}-other`])).kind).toBe("nepoznato");
-    await publishAssessment(call, id, B);
+    expect((await port.publish("a1", [id, `${id}-other`], [null, null])).kind).toBe("nepoznato");
+    await publishAssessment(call, id, B, null);
     expect(sees.get(id)).toBe(B.feedback);
-    expect((await port.publish("a1", [id, `${id}-other`])).kind).toBe("odgovor");
+    expect((await port.publish("a1", [id, `${id}-other`], [null, null])).kind).toBe("odgovor");
     expect(sees.get(id)).toBe(BULK);
   });
   it("one work, then the bulk one, then the one work", async () => {
     const { call, sees, state } = server();
     state.lose = 1;
-    await publishAssessment(call, "mixed", A);
-    expect((await objavaPort(call).publish("a1", ["mixed"])).kind).toBe("odgovor");
+    await publishAssessment(call, "mixed", A, null);
+    expect((await objavaPort(call).publish("a1", ["mixed"], [null])).kind).toBe("odgovor");
     expect(sees.get("mixed")).toBe(BULK);
-    expect((await publishAssessment(call, "mixed", A)).kind).toBe("published");
+    expect((await publishAssessment(call, "mixed", A, null)).kind).toBe("published");
     expect(sees.get("mixed")).toBe(A.feedback);
   });
 });
@@ -70,7 +69,7 @@ it("two lost bulk publications of different works are both repeated with their o
   const { call, state, keys } = server();
   const port = objavaPort(call);
   state.lose = 2;
-  for (const works of [["first"], ["second"], ["first"], ["second"]]) await port.publish("a1", works);
+  for (const works of [["first"], ["second"], ["first"], ["second"]]) await port.publish("a1", works, [null]);
   expect(keys[0]).not.toBe(keys[1]);
   expect(keys.slice(2)).toEqual(keys.slice(0, 2));
 });
@@ -80,20 +79,20 @@ describe("a refusal says what is known", () => {
     const { call, state } = server();
     const id = `refused-${status}`;
     state.refuse = status;
-    expect(await publishAssessment(call, id, A)).toEqual({ kind });
+    expect(await publishAssessment(call, id, A, null)).toEqual({ kind });
     state.lose = 1;
-    await publishAssessment(call, id, A);
+    await publishAssessment(call, id, A, null);
     state.refuse = status;
-    expect(await publishAssessment(call, id, A)).toEqual({ kind, unconfirmed: true });
+    expect(await publishAssessment(call, id, A, null)).toEqual({ kind, unconfirmed: true });
   });
   it("one work: 429 means not published, but after a lost answer the outcome stays unknown", async () => {
     const { call, state } = server();
     state.refuse = 429;
-    expect(await publishAssessment(call, "limited", A)).toEqual({ kind: "notSent" });
+    expect(await publishAssessment(call, "limited", A, null)).toEqual({ kind: "unavailable" });
     state.lose = 1;
-    await publishAssessment(call, "limited", A);
+    await publishAssessment(call, "limited", A, null);
     state.refuse = 429;
-    expect((await publishAssessment(call, "limited", A)).kind).toBe("unavailable");
+    expect((await publishAssessment(call, "limited", A, null)).kind).toBe("unconfirmed");
   });
 });
 

@@ -3,6 +3,7 @@
 import { sendWithKey } from "../../../shared/actions/request-key";
 import type { ApiCall } from "../../../shared/api-call";
 import { createApi, type Input } from "../../../../../../../src/client/api";
+import { writeOutcome } from "../../../shared/actions/write-outcome";
 import type { MaterialKind, WeekBody, WeeklyPlan } from "./model";
 
 /** The one call the port needs; the real client by default, a recorded one in tests. */
@@ -26,8 +27,7 @@ function failure(reply: { status: number; code?: string } | null | undefined): "
   if (reply.code === "session_expired" || reply.status === 401) return "signedOut";
   if (reply.status === 403) return "forbidden";
   if (reply.status === 404) return "missing";
-  if (reply.status === 422) return "invalid";
-  return "unconfirmed";
+  return writeOutcome({ ok: false, status: reply.status, code: reply.code ?? "unexpected" }).kind === "unconfirmed" ? "unconfirmed" : "invalid";
 }
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

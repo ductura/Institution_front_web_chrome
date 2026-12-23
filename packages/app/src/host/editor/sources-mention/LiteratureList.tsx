@@ -24,6 +24,8 @@ import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
+import { styleNameOf } from "../citation-styles/catalog";
+import { citationStyleText } from "../citation-styles/messages.hr";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
 import { IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
 import { PanelIcon } from "@/components/editor/panels/icons";
@@ -43,7 +45,7 @@ function useDoc(): Doc | null {
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
 function StyleRow({ assignmentId }: { assignmentId: string }) {
   const shown = effectiveStyle(useInstitutionStyle(assignmentId));
-  return <Row icon="Quote" title={t.citationStyle} small={(shown.label ?? shown.note ?? "").toUpperCase()} />;
+  return <Row icon="Quote" title={t.citationStyle} small={shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id)} />;
 }
 
 /**

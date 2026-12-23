@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+// ED-LIJEPLJENJE-TABLICA-GUBI-TEKST: a paste that holds text and tables keeps all of it, in order, as one undo step and
+// one recorded paste that replays to the same document. Every value is invented.
+import { Editor, type JSONContent } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { CanonicalDocumentV4 } from "../document/document/schema";
+import { FIXTURE_V4 } from "../document/document/fixture-v4";
+import { revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
+import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
+import type { JcsJsonValue } from "../document/forensics/jcs";
+import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { EvidenceRecorder, changeOf } from "./capture";
+import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
+import { pastedTables } from "./paste-tables";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+import { SourceObserver, sourceOfChange } from "./source";
+import { StorableInput } from "./storable-input";
+
+const cells = (rows: string[][]) => `<table class="MsoTableGrid"><tbody>${rows.map((row) =>
+  `<tr>${row.map((cell) => `<td style="border:solid"><p class="MsoNormal">${cell}<o:p></o:p></p></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+const WORD = `<html xmlns:w="urn:schemas-microsoft-com:office:word"><body><!--StartFragment--><h1>Naslov</h1>
+<p class="MsoNormal">Prije <b>tablice</b>.</p>${cells([["Grad", "Broj"], ["Prvi", "1"]])}
+<p class="MsoNormal">Između.</p>${cells([["A", "B"], ["C", "D"]])}<p class="MsoNormal">Poslije.</p><!--EndFragment--></body></html>`;
+const WEB = "<h2>Naslov</h2><p>Prije tablice.</p><table><caption>Popis gradova</caption><tr><th>Grad</th><th>Broj</th></tr><tr><td>Prvi</td><td>1</td></tr></table><p>Poslije.</p>";
+
+let editor: Editor;
+afterEach(() => editor?.destroy());
+
+type Doc = CanonicalDocumentV4 | ReturnType<typeof revisionZeroDocumentV5>;
+function open(version: 4 | 5, initial: Doc = version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()) {
+  const observer = new SourceObserver();
+  const recorder = new EvidenceRecorder(undefined, version);
+  const sources: string[] = [];
+  editor = new Editor({
+    element: document.createElement("div"),
+    enableCoreExtensions: V4_CORE_EXTENSIONS,
+    extensions: [...(version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4()), StorableInput, observer.extension],
+    content: (version === 5 ? canonicalToTiptapV5(initial as never) : canonicalToTiptapV4(initial as never)) as JSONContent,
+  });
+  editor.on("transaction", ({ transaction, appendedTransactions }) => {
+    const all = [transaction, ...appendedTransactions];
+    if (!transaction.docChanged) return;
+    const source = sourceOfChange(all, observer.take(all));
+    sources.push(source);
+    recorder.record(changeOf(all, source, sources.length * 1000));
+    recorder.close();
+  });
+  return { sources, recorder, initial };
+}
+function paste(html: string) {
+  editor.view.pasteHTML(html, { type: "paste", isTrusted: true, clipboardData: { getData: () => html } } as unknown as ClipboardEvent);
+}
+const outline = () => editor.getJSON().content!.map((node) => node.type === "table"
+  ? `table:${(node.attrs!.rows as string[][]).map((row) => row.join("|")).join("/")}`
+  : `${node.type}:${(node.content ?? []).map((part) => ("text" in part ? part.text : "")).join("")}`);
+
+async function expectReplay({ recorder, initial }: ReturnType<typeof open>, version: 4 | 5) {
+  expect(recorder.intact).toBe(true);
+  const built = (await recorder.takeSegment({
+    documentId: "rad", sessionId: "sesija", segmentId: "segment", evidenceProfileId: "profil", sequenceFrom: 1, predecessorSegmentHash: null,
+  }))!;
+  const replay = await replayEvidenceSegmentsV2(initial as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(version));
+  expect(replay).toMatchObject({ ok: true, canonicalDocument: new TextDecoder().decode(built.document) });
+  const final = version === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
+  expect(final.ok && final.doc).toEqual(JSON.parse(new TextDecoder().decode(built.document)));
+}
+
+const PASTED = ["heading:Naslov", "paragraph:Prije tablice.", "table:Grad|Broj/Prvi|1", "paragraph:Između.", "table:A|B/C|D", "paragraph:Poslije."];
+
+describe("pasting text with tables", () => {
+  it.each([4, 5] as const)("keeps the text around every table, in order, as one recorded paste on v%i", async (version) => {
+    const opened = open(version);
+    const before = editor.getJSON();
+    paste(WORD);
+    expect(outline()).toEqual(PASTED);
+    expect(editor.getJSON().content![1]!.content![1]).toEqual({ type: "text", text: "tablice", marks: [{ type: "bold" }] });
+    expect(opened.sources).toEqual(["paste"]);
+    const after = editor.getJSON();
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON()).toEqual(before);
+    expect(editor.commands.redo()).toBe(true);
+    expect(editor.getJSON()).toEqual(after);
+    await expectReplay(opened, version);
+  });
+
+  // The places a caret can stand in a real work; the evidence of a paste is written relative to its neighbours.
+  it.each(["start", "middle", "end", "last"] as const)("loses no text and replays when the caret is at the %s", async (place) => {
+    const opened = open(4, FIXTURE_V4);
+    const count = editor.state.doc.childCount;
+    const text = editor.state.doc.firstChild!;
+    editor.commands.setTextSelection({ start: 1, middle: 5, end: 1 + text.content.size, last: editor.state.doc.content.size - 1 }[place]);
+    const written = editor.getText();
+    paste(WORD);
+    const all = outline();
+    expect(all.filter((line) => line.startsWith("table:"))).toHaveLength(3);
+    for (const part of ["Naslov", "Prije tablice.", "Između.", "Poslije."]) expect(all.join("\n")).toContain(part);
+    expect(editor.state.doc.childCount).toBeGreaterThan(count + 3);
+    expect(editor.getText().replace(/\s/gu, "").length).toBeGreaterThan(written.replace(/\s/gu, "").length);
+    expect(opened.sources).toEqual(["paste"]);
+    await expectReplay(opened, 4);
+  });
+
+  it("takes the caption of a web table as its title", () => {
+    open(4);
+    paste(WEB);
+    expect(outline()).toEqual(["heading:Naslov", "paragraph:Prije tablice.", "table:Grad|Broj/Prvi|1", "paragraph:Poslije."]);
+    expect(editor.getJSON().content![2]!.attrs!.title).toBe("Popis gradova");
+  });
+
+  it("keeps the words of two lines in a cell apart", () => {
+    open(4);
+    paste("<table><tr><td>Prvi<br>Drugi</td><td><p>Treći</p><p>Četv<b>rti</b></p></td></tr></table>");
+    expect(outline()).toContain("table:Prvi Drugi|Treći Četvrti");
+  });
+
+  it("keeps the cells as text when the document cannot hold the table", () => {
+    open(4);
+    paste(`<p>Prije.</p><table><tr><td>jedan</td></tr><tr><td>stupac</td></tr></table><table><tr><td>${"x".repeat(1001)}</td><td>dugo</td></tr></table>`);
+    expect(outline().some((line) => line.startsWith("table:"))).toBe(false);
+    for (const part of ["Prije.", "jedan", "stupac", "x".repeat(1001), "dugo"]) expect(editor.getText()).toContain(part);
+  });
+
+  it("says in the cell that a Word picture did not come along", () => {
+    open(4);
+    paste(`<p class="MsoNormal">Prije.</p>${cells([['<img src="file:///a.png" alt="Graf">', "1"]])}`);
+    expect(outline()).toEqual(["paragraph:Prije.", "table:[Slika nije umetnuta – Graf]|1"]);
+  });
+
+  it("leaves the editor's own clipboard and pages without a table alone, and takes no block out of a Word cell", () => {
+    const own = '<div data-atom="table" data-fields="{}"><table><tr><td>a</td><td>b</td></tr></table></div>';
+    expect(pastedTables(own, () => true)).toBe(own);
+    expect(pastedTables("<p>a</p>", () => true)).toBe("<p>a</p>");
+    open(4);
+    paste(`<p class="MsoNormal">Prije.</p>${cells([['<span data-atom="image">a</span>', "b"]])}`);
+    expect(outline()).toEqual(["paragraph:Prije.", "table:a|b"]);
+  });
+});
