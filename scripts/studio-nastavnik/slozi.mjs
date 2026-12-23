@@ -49,6 +49,8 @@ export function slozi() {
   let html = tekst("studio.html");
   html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./studio-nastavnik.css">',
     '<link rel="stylesheet" href="./studio-nastavnik.css">\n<link rel="stylesheet" href="./studio-nastavnik-odstupanja.css">');
+  // Tema iz adrese (?tema=light) postavlja se prije prvog iscrtavanja, pa korisnik svijetle teme ne vidi tamni okvir dok ne stigne studio-init.
+  html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./style.css">', '<script src="./studio/tema.js"></script>\n<link rel="stylesheet" href="./style.css">');
   // Kao review.html: skripta izvora se učitava s CORS-om jer okvir ima neprozirno podrijetlo.
   html = zamijeni("studio.html", html, '<script defer data-studio-script src="./studio/sources.js"></script>',
     '<script crossorigin="anonymous" defer data-studio-script src="./studio/sources.js"></script>');
@@ -79,10 +81,14 @@ export function slozi() {
     "  // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik\n" +
     "  // „Nastavnik” postaje prozor „Više” u stilu prozora uzora (dialog iz style.css), koji core.js i dalje otvara i zatvara svojim #d-teacher.\n" +
     "  const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));\n" +
+    "  const fokus = document.activeElement;\n" +
+    "  let preselio = false;\n" +
     "  g.replaceChildren(n);\n" +
     "  const alati = n.querySelector('.su-alati');\n" +
     "  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');\n" +
     "  const povrat = stari.find(el => el.dataset.sys === 'work-replay');\n" +
+    "  // Fokus se vraća samo ako je upravo fokusirani element premješten; polju u kojem nastavnik piše fokus se ne dira.\n" +
+    "  preselio = !!fokus && stari.some(el => el === fokus || el.contains(fokus));\n" +
     "  for (const el of stari) {\n" +
     "    if (el === meni || (meni && el === povrat)) continue;\n" +
     "    if (el === tipka) { el.querySelectorAll('svg').forEach(s => s.remove()); const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); el.classList.add('su-vise-gumb'); }\n" +
@@ -119,7 +125,9 @@ export function slozi() {
     "    // Esc, X i klik na pozadinu zatvaraju prozor; core.js zatvara izbornik istim klikom na gumb, a fokus se vraća na njega.\n" +
     "    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); tipka.focus(); });\n" +
     "    okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });\n" +
-    "  }");
+    "  }\n" +
+    "  // Premještanje čvora oduzima mu fokus: ako je core.js upravo fokusirao premješteni gumb, vrati ga.\n" +
+    "  if (preselio && fokus.isConnected && document.activeElement !== fokus && !fokus.hidden) fokus.focus({ preventScroll: true });");
 
   // Isto svojstvo tekstnog čvora pod drugim imenom: no-direct-api čita ".data =" kao učitavanje izvora.
   js = zamijeni("js", js, "if (t.data.includes('\u00b7')) t.data = bezTocke(t.data);", "if (t.nodeValue.includes('\u00b7')) t.nodeValue = bezTocke(t.nodeValue);");

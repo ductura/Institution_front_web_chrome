@@ -214,7 +214,7 @@ test("reading a transferred copy does not replace the original paragraph or its 
   await frame.locator(".su-alati").click();
   await expect(frame.locator(".d-local")).toContainText("Otvorena je kopija za čitanje.");
   await frame.locator("[data-sys=release]").click();
-  await expect(frame.locator(".d-local")).toContainText("Pregled rada · bilješke su privatne.");
+  await expect(frame.locator(".d-local")).toContainText("Pregled rada, bilješke su privatne.");
   await expect(frame.locator("[data-sys=release]")).toHaveCount(0);
   await go(16);
   await expect(frame.locator("#dcTranscript")).toHaveValue(draft);
@@ -383,7 +383,7 @@ test("a private passport entry stays private until a comment draft is requested"
   await frame.locator("#wt-linked").selectOption({ index: 2 });
   await click("publish");
   await expect(page.locator("body")).toHaveAttribute("data-notes", /Dogovor o doradi drugog odlomka/);
-  await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi · 1");
+  await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi, 1");
   const download = page.waitForEvent("download");
   await click("export");
   const exported = await readFile(await (await download).path(), "utf8");
@@ -559,7 +559,7 @@ test("preparing a comment directly from the passport does not publish or add a m
   await frame.locator(".wt-stage summary").click();
   await click("prepare-entry");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body: "Nacrt komentara." }]);
-  await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi · 0");
+  await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi, 0");
 });
 
 test("a hint exercise on a submitted paper stays private with no pending student request", async ({ page }) => {

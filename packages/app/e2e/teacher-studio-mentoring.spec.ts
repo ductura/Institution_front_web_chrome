@@ -186,7 +186,7 @@ test("an unanswered closed round preserves the teacher's private answer and allo
   });
   await click("meaning-next");
   await expect(field("meaning")).toHaveValue("");
-  await frame.getByText("Raniji krugovi · 1").click();
+  await frame.getByText("Raniji krugovi, 1").click();
   await expect(frame.locator("details").getByText("Moje čitanje.")).toBeVisible();
   await expect(field("meaning")).toHaveCount(1);
 });

@@ -252,3 +252,39 @@ it("shows the comment row when a paragraph is selected on open and keeps the old
   expect(document.querySelector<HTMLButtonElement>(".d30 .d-head [data-sys=comment]")!.hidden).toBe(old);
   expect(errors).toEqual([]);
 });
+it("restores focus only to a moved header button, never to a field the teacher is typing in", async () => {
+  const { env } = await open({ title: "Rad", blocks });
+  const head = () => document.querySelector(".d30 .d-head")!;
+  const active = () => document.activeElement as HTMLElement | null;
+  // Case 1: core.js focuses the fresh Više button right after redrawing the header; the observer then moves it.
+  env.D30.open(env.D30.entries[0].id);
+  head().querySelector<HTMLButtonElement>("[data-sys=teacher]")!.focus();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(active()).toBe(head().querySelector("[data-sys=teacher]"));
+  // Case 2: focus sits in a text field outside the header when the header is rebuilt: it must stay there.
+  env.D30.open(env.D30.entries[1].id);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const field = document.createElement("input");
+  document.querySelector(".d30")!.append(field);
+  env.D30.open(env.D30.entries[2].id);
+  field.focus();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(active()).toBe(field);
+  field.remove();
+});
+
+it("sets the theme from the address before first paint and accepts only light or dark", () => {
+  const run = (search: string) => {
+    document.documentElement.dataset.theme = "dark";
+    const env = vm.createContext({ document, location: { search } });
+    vm.runInContext(readFileSync(join(dir, "studio/tema.js"), "utf8"), env);
+    return document.documentElement.dataset.theme;
+  };
+  expect(run("?tema=light")).toBe("light");
+  expect(run("?x=1&tema=light")).toBe("light");
+  expect(run("?tema=dark")).toBe("dark");
+  expect(run("")).toBe("dark");
+  expect(run("?tema=%3Cscript%3E")).toBe("dark");
+  expect(run("?tema=lightx")).toBe("dark");
+  document.documentElement.removeAttribute("data-theme");
+});

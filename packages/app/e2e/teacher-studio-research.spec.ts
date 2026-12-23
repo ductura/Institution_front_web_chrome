@@ -82,12 +82,16 @@ test("mentor replay opens from the Više window and returns focus without losing
   const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   const more = frame.getByRole("button", { name: "Više", exact: true });
-  await expect(replay).toBeDisabled();
-  await search.fill("24");
-  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
-  await expect(replay).toBeEnabled();
   // The header holds no replay button any more; the same action is the first row of the Više window.
   await expect(frame.locator(".su-glava > [data-sys=work-replay]")).toHaveCount(0);
+  await more.click();
+  await expect(replay).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await search.fill("24");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await more.click();
+  await expect(replay).toBeEnabled();
+  await page.keyboard.press("Escape");
   for (const width of [375, 1440, 400]) {
     await page.setViewportSize({ width, height: 750 });
     await more.click();
@@ -308,7 +312,7 @@ test("a private argument map reveals indirect dependencies on a cited source", a
   await expect(frame.locator(".rg-paths > g")).toHaveCount(1);
 
   await go(33);
-  await expect(frame.locator(".lit-board-bar")).toContainText("Izravni odlomci · 1 / Posredni · 1");
+  await expect(frame.locator(".lit-board-bar")).toContainText("Izravni odlomci, 1 / Posredni, 1");
   await expect(frame.locator(".lit-lane").filter({ hasText: "Citat u radu" })).toBeVisible();
   await click("lit-mute");
   await expect(frame.locator(".lit-disclaimer")).toBeVisible();
@@ -448,7 +452,7 @@ test("private table imports survive navigation and open the chart's selected sou
   await click("ev-confirm-table");
   await click("ev-cell");
   await frame.locator("#ev-pid").selectOption({ index: 1 });
-  await expect(frame.locator("#ev-token option:checked")).toContainText("9007199254740993 ·");
+  await expect(frame.locator("#ev-token option:checked")).toContainText("9007199254740993,");
   await click("ev-link");
   await frame.locator("#ev-value").fill("9007199254740992");
   await click("ev-set-value");

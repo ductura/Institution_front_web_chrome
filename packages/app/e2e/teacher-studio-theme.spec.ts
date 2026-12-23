@@ -22,6 +22,8 @@ test("an open Studio follows a theme change from the app", async ({ page }) => {
     document.body.appendChild(frame);
   });
   const root = page.frameLocator("iframe").locator("html");
+  // studio.html carries data-theme="dark" statically, so wait for the init message (it sets data-paper) before the theme events.
+  await expect(root).toHaveAttribute("data-paper", "light");
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("app-theme", { detail: "light" })));
   await expect(root).toHaveAttribute("data-theme", "light");

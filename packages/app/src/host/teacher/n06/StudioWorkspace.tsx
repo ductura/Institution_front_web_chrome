@@ -420,7 +420,7 @@ export default function StudioWorkspace(props: Props) {
       <button onClick={onClose}>Na rad</button></div>}
     {mounted && <iframe key={attempt} hidden={!!rehearsal || !!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
-      src={BASE_PATH + "/studio60/studio.html"} />}
+      src={BASE_PATH + "/studio60/studio.html?tema=" + (document.documentElement.dataset.theme === "light" ? "light" : "dark")} />}
     </dialog>
   </>;
 }

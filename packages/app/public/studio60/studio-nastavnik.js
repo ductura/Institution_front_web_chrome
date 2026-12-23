@@ -74,10 +74,14 @@ function zaglavlje() {
   // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik
   // „Nastavnik” postaje prozor „Više” u stilu prozora uzora (dialog iz style.css), koji core.js i dalje otvara i zatvara svojim #d-teacher.
   const stari = [...g.children].filter(el => el.matches('[data-sys=work-replay],[data-sys=teacher],#d-teacher,[data-sys=role]'));
+  const fokus = document.activeElement;
+  let preselio = false;
   g.replaceChildren(n);
   const alati = n.querySelector('.su-alati');
   const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');
   const povrat = stari.find(el => el.dataset.sys === 'work-replay');
+  // Fokus se vraća samo ako je upravo fokusirani element premješten; polju u kojem nastavnik piše fokus se ne dira.
+  preselio = !!fokus && stari.some(el => el === fokus || el.contains(fokus));
   for (const el of stari) {
     if (el === meni || (meni && el === povrat)) continue;
     if (el === tipka) { el.querySelectorAll('svg').forEach(s => s.remove()); const t = el.querySelector('span'); if (t) t.textContent = 'Više'; el.title = 'Više'; el.classList.remove('d-role'); el.classList.add('su-vise-gumb'); }
@@ -115,6 +119,8 @@ function zaglavlje() {
     okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); tipka.focus(); });
     okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });
   }
+  // Premještanje čvora oduzima mu fokus: ako je core.js upravo fokusirao premješteni gumb, vrati ga.
+  if (preselio && fokus.isConnected && document.activeElement !== fokus && !fokus.hidden) fokus.focus({ preventScroll: true });
 }
 new MutationObserver(zaglavlje).observe(ljuska, { childList: true, subtree: true });
 // Tekstovi iz podataka mogu donijeti „·”; u sučelju ga nema.
