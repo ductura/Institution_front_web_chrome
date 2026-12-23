@@ -84,7 +84,7 @@ export function courseStudentsPort(client: () => RosterCall = () => createApi())
         const [d, e, f] = await Promise.all([details(call, a.id).catch(() => null), extensions(call, a.id).catch(() => null), followUp(call, a.id)]);
         return [a.id, { dueAt: a.dueAt, details: d, extensions: e, followUp: f }] as const;
       })));
-      // A failed read (or no list of assignments to read them by) is told apart from "nobody": the screen must not show 0.
+      // A failed read (or no list of assignments to read them by) is not an empty answer: the screen must not show 0.
       const listed = [...new Set(answer.body.students.flatMap((s) => s.assignments.map((w) => w.assignmentId)))].map((id) => facts.get(id));
       const unread: UnreadState[] = [
         ...(listed.some((f) => !f?.details) ? ["late" as const] : []),
