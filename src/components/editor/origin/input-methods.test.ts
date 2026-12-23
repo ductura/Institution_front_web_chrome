@@ -1,4 +1,5 @@
 import { Editor } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,7 +54,7 @@ function writing(withWatch = true) {
     const source = sourceOfChange(all, seen);
     const kind = originOfChange(all, source, withWatch ? watch.composed(seen) : seen.composing);
     kinds.push(kind);
-    tracker.apply(all, kind);
+    tracker.apply(all, kind, undoDepth(state));
   };
 
   const endOfBlock = (): number => state.doc.firstChild!.nodeSize - 1;
