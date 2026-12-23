@@ -12,7 +12,7 @@ import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../s
 import { changeCourseStudent } from "../../institution/reads";
 import { deadlineOf, type Extension, type SubmissionDetail } from "../assignment-facts/model";
 import { details, extensions, followUp, type FollowUp, type FollowUpStudent } from "../assignment-facts/read";
-import { rosterPath, workStatusOf, type CourseStudentsPort, type RosterRead, type RosterWork, type WorkStatus } from "./model";
+import { rosterPath, workStatusOf, type CourseStudentsPort, type RosterRead, type RosterWork, type UnreadState, type WorkStatus } from "./model";
 
 export type RosterCall = ReturnType<typeof createApi>;
 const none = { query: undefined, body: undefined } as const;
@@ -84,9 +84,16 @@ export function courseStudentsPort(client: () => RosterCall = () => createApi())
         const [d, e, f] = await Promise.all([details(call, a.id).catch(() => null), extensions(call, a.id).catch(() => null), followUp(call, a.id)]);
         return [a.id, { dueAt: a.dueAt, details: d, extensions: e, followUp: f }] as const;
       })));
+      // A failed read (or no list of assignments to read them by) is told apart from "nobody": the screen must not show 0.
+      const listed = [...new Set(answer.body.students.flatMap((s) => s.assignments.map((w) => w.assignmentId)))].map((id) => facts.get(id));
+      const unread: UnreadState[] = [
+        ...(listed.some((f) => !f?.details) ? ["late" as const] : []),
+        ...(listed.some((f) => !f?.followUp) ? ["revision" as const] : []),
+      ];
       return {
         kind: "ready",
         data: {
+          ...(unread.length === 0 ? {} : { unread }),
           ...(course === undefined ? {} : { courseName: course.name }),
           students: answer.body.students.map((s) => ({
             studentId: s.studentId,
