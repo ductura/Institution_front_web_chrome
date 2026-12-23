@@ -150,7 +150,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       }
       view.dispatch(tr);
     };
-    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; VARS.forEach((k) => sheet.style.removeProperty(k)); };
+    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; delete sheet.dataset.cover; VARS.forEach((k) => sheet.style.removeProperty(k)); };
     let disposed = false;
     let measuredWidth = 0;
     const measure = () => {
@@ -159,6 +159,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       if (a4) sheet.dataset.paged = "";
       else delete sheet.dataset.paged;
       sheet.dataset.pages = a4 ? "a4" : "paper";
+      // The title page names the work, so the sheet does not draw its own header under it.
+      if (mode === "a4") sheet.dataset.cover = "";
+      else delete sheet.dataset.cover;
       const width = sheet.clientWidth;
       if (!(width > 0)) { plain(); return; }
       measuredWidth = width;
@@ -196,10 +199,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         set("--pg-mr", (paper.right - text.right) / scale + "px");
       }
       // A cover or generated contents is outside ProseMirror. Only include the height
-      // actually preceding the body on the first text page (title, byline etc.).
+      // actually preceding the body on the first text page (a notice; title and byline without a title page).
       const contents = sheet.querySelector("[data-sheet-toc]");
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
-        (a4 ? sheet.querySelector(":scope > h1") : mode === "a4" ? host.nextElementSibling : null)?.getBoundingClientRect().top ?? paper.top + margin * scale;
+        (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });

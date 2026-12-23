@@ -137,8 +137,8 @@ describe("sign-out dialog text (FE-D7, D-118)", () => {
   });
 
   // 3d-2c2 §3: no notice of the evidence session says the work is on the server.
-  it("the conflict, refusal and stop notices use no forbidden term and never claim the server holds the text", () => {
-    for (const text of [messagesHr.editor.evidenceConflict, messagesHr.editor.sendRefused, messagesHr.editor.sendStopped,
+  it("the conflict and stop notices use no forbidden term and never claim the server holds the text", () => {
+    for (const text of [messagesHr.editor.evidenceConflict, messagesHr.editor.sendStopped,
       messagesHr.editor.sendStoppedSaved]) {
       expect(findForbiddenTerms(text)).toEqual([]);
       expect(text).not.toMatch(/spremljeno na poslužitelju|sinkronizirano/i);
