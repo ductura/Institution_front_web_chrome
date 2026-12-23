@@ -1,9 +1,12 @@
 // ARH-S8c: one assignment whose names are not shown, as the server answers it: the first receipt and declaration
 // routes give 503, the later ones give their "withheld" form. Invented people, works and courses only.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
+import { canonicalizeJcs } from "../../../editor-core/src/document/forensics/jcs";
+import { REVISION_ZERO_JCS } from "../../../editor-core/src/document/document/revision-zero";
 import { fakeServer } from "../a11y/fake-server";
 
 type Vector = { route: string; name: string; response: { body: Record<string, unknown> } };
@@ -30,12 +33,23 @@ const SHOWN = [row(1, "izmisljeni-rad-0001", "Demo", "Kompost"), row(2, "izmislj
 export const DOCUMENT = HIDDEN[0]!.documentId;
 export const NAMES = ["Kompost", "Vrt"] as const;
 
+/** The rows of the contract's list, with the revisions of this fixture: two hand-ins without a time and a saved point. */
+const VERSIONS = (() => {
+  const [submission, , checkpoint] = vector("work.versions-second.get", "names-hidden").versions as Record<string, unknown>[];
+  return [{ ...submission, revision: 3 }, { ...checkpoint, revision: 2 }, { ...submission, revision: 1 }];
+})();
+const manuscript = JSON.parse(REVISION_ZERO_JCS);
+export const LIVE = "Ogledni odlomak o gradskim vrtovima.";
+export const EARLIER = "Predani odlomak o gradskim vrtovima.";
+manuscript.nodes[0].children = [{ type: "text", marks: [], text: LIVE }];
+const TEXT = canonicalizeJcs(manuscript);
+
 const MINUTE = "2026-12-15T21:30:00.000Z";
 const unavailable = { status: 503, json: vector("teacher.submission-receipt-second.get", "unavailable") };
 
 export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: number } = {}) {
   await fakeServer(page, "teacher");
-  const seen = { reveals: 0, lists: 0, receiptPdf: 0 };
+  const seen = { reveals: 0, lists: 0, receiptPdf: 0, refused: [] as string[] };
   let hidden = true;
   const rows = () => (hidden ? HIDDEN : SHOWN);
   await page.route("**/api/v1/teacher/access", (r) => r.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
@@ -71,6 +85,10 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
     if (/pdf/.test(r.request().url())) seen.receiptPdf += 1;
     return r.fulfill(unavailable);
   });
+  await page.route(`${student}/submission-history`, (r) => {
+    seen.refused.push("submission-history");
+    return r.fulfill(unavailable);
+  });
   await page.route(`${student}/submission-history-v2`, (r) => r.fulfill({ json: vector("teacher.submission-history-second.get", "withheld") }));
   await page.route(`${assignment}/merlin/roster`, (r) => r.fulfill(unavailable));
   await page.route(`${assignment}/merlin/roster-v2`, (r) => r.fulfill({ json: vector("teacher.merlin-roster-second.get", "withheld") }));
@@ -80,6 +98,28 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
     documentId: DOCUMENT, studentId, studentName: null, assignmentId: ASSIGNMENT, state: "predano",
     prevDocumentId: null, nextDocumentId: HIDDEN[1]!.documentId,
   } }));
+  // The first list of versions is closed while the names are not shown; the second one leaves the hand-in time out.
+  const work = `**/api/v1/works/${DOCUMENT}`;
+  await page.route(`${work}/versions`, (r) => {
+    seen.refused.push("versions");
+    return r.fulfill(unavailable);
+  });
+  await page.route(`${work}/versions-v2`, (r) => r.fulfill({ json: { versions: VERSIONS, nextBeforeRevision: null } }));
+  await page.route(`**/api/v1/live/${DOCUMENT}`, (r) => r.fulfill({
+    contentType: "application/json", body: TEXT, headers: { etag: `"${createHash("sha256").update(TEXT).digest("hex")}"`, "ductus-live-state": "submitted" },
+  }));
+  // What the other screens of this work ask for besides its versions.
+  await page.route(`${work}/compare?*`, (r) => r.fulfill({ json: vector("work.compare.get", "diff") }));
+  await page.route(`${work}/consultation-records`, (r) => r.fulfill({ json: vector("work.consultation-records.get", "empty") }));
+  await page.route(`${work}/consultation-slots`, (r) => r.fulfill({ json: vector("work.consultation-slots.get", "empty") }));
+  await page.route(`${work}/consultation-slot-details`, (r) => r.fulfill({ json: vector("work.consultation-slot-details.get", "empty") }));
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/submission-versions/9`, (r) => r.fulfill({ json: {
+    revision: 9, round: 2, current: true, document: TEXT.replace(LIVE, EARLIER),
+  } }));
+  await page.route(`${work}/interview`, (r) => r.fulfill({ json: vector("work.interview.get", "prepared") }));
+  await page.route(`${work}/milestones`, (r) => r.fulfill({ json: { milestones: [] } }));
+  await page.route("**/api/v1/comments/list", (r) => r.fulfill({ json: { comments: [] } }));
+  await page.route("**/api/v1/revision-requests/list", (r) => r.fulfill({ json: { requests: [] } }));
   await page.route("**/api/v1/evidence/replay", (r) => r.fulfill({ json: {
     replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
     from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},

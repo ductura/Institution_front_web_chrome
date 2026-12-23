@@ -1,12 +1,14 @@
 // ARH-S8c: the teacher's screens of an assignment whose names are not shown, on next start against a fake
 // institution server. Invented data only; no request leaves the browser.
 import { expect, test } from "./fixtures/test";
-import { ASSIGNMENT, DOCUMENT, NAMES, withheldWork } from "./fixtures/withheld-work";
+import { ASSIGNMENT, DOCUMENT, EARLIER, LIVE, NAMES, withheldWork } from "./fixtures/withheld-work";
 import { axe, setTheme } from "./a11y/check";
 import { aiDeclarationMessages as declaration } from "../src/host/teacher/ai-declaration/messages.hr";
+import { HIDDEN_TIME, HIDDEN_TIME_NOTE } from "../../../src/client/hidden-time";
 import { anonymousGradingMessages as grading } from "../src/host/teacher/anonymous-grading/messages.hr";
 import { merlinMessages as merlin } from "../src/host/teacher/merlin/messages.hr";
 import { n07Messages as receipt } from "../src/host/teacher/n07/messages.hr";
+import { consultationMessages as consultation } from "../../../src/components/teacher/consultation-records/messages.hr";
 import { eventLogMessages as log } from "../src/host/teacher/review/event-log/messages.hr";
 import { historyText as history } from "../src/host/teacher/submissions/history/messages.hr";
 
@@ -84,5 +86,57 @@ test("the submission history lists its entries without a time, and the Merlin pa
   await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/merlin`);
   await expect(page.getByTestId("merlin-personal-data")).toHaveText(merlin.noPersonalData);
   await expect(page.getByText(merlin.submittedNoTime, { exact: true }).first()).toBeVisible();
+  // The rows fade in; a contrast read during the fade measures the animation, not the text.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await axe(page, info, "anonimno-merlin");
+});
+
+test("the work opens with its text and its hand-in, and says that the time is not shown", async ({ page }, info) => {
+  const seen = await withheldWork(page);
+  await page.goto(work);
+  const main = page.locator("body");
+  await expect(page.getByText(LIVE).first()).toBeVisible();
+  await expect(main).toContainText(`Predano, ${HIDDEN_TIME}, verzija 3`);
+  await expect(main).not.toContainText(/Još ništa nije poslano|Nije dostupno/);
+  expect(seen.refused).toContain("versions");
+  await axe(page, info, "anonimno-rad");
+
+  await page.getByRole("button", { name: /^Verzija 3/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(HIDDEN_TIME);
+  await dialog.getByRole("button", { name: "Sve predaje" }).click();
+  const round = dialog.getByRole("button", { name: /^Predaja 2/ });
+  await expect(round).toContainText(HIDDEN_TIME);
+  await expect(dialog.getByRole("button", { name: /^Predaja 1/ })).toHaveCount(0);
+  expect(seen.refused).toContain("submission-history");
+  await round.click();
+  await expect(dialog.getByText(EARLIER)).toBeVisible();
+  await expect(dialog).toContainText(`V9, ${HIDDEN_TIME}, samo za čitanje`);
+  await expect(dialog).not.toContainText(/20\d\d/);
+});
+
+test("the comparison offers both hand-ins without a time and still shows the difference", async ({ page }, info) => {
+  const seen = await withheldWork(page);
+  await page.goto(`${work}/usporedba`);
+  const main = page.locator("body");
+  await expect(main).toContainText(`${HIDDEN_TIME}, verzija 3`);
+  await expect(main).toContainText(`${HIDDEN_TIME}, verzija 1`);
+  await expect(page.getByText("Novi odlomak.").first()).toBeVisible();
+  expect(seen.refused).toEqual(["versions"]);
+  await axe(page, info, "anonimno-usporedba");
+});
+
+test("a new consultation record can be tied to a hand-in without a time", async ({ page }) => {
+  const seen = await withheldWork(page);
+  await page.goto(`${work}/konzultacije`);
+  await page.getByRole("button", { name: consultation.new }).click();
+  await expect(page.getByLabel(consultation.version).locator("option").filter({ hasText: HIDDEN_TIME })).toHaveCount(2);
+  expect(seen.refused).toEqual(["versions"]);
+});
+
+test("the review names the deadline and says when the hand-in time is shown", async ({ page }) => {
+  await withheldWork(page);
+  await page.goto(`${work}/pregled`);
+  await expect(page.getByText(HIDDEN_TIME_NOTE).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Nije dostupno");
 });
