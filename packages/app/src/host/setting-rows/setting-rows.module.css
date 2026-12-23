@@ -1,8 +1,10 @@
 /* Settings as rows of a list (DIZAJN-PRAVILA §4/4, §5/3): no card, a 1 px line between rows, the density of the teacher's pages. */
 .dense { --dens-gap: var(--space-3, 12px); --dens-text: 14px; --dens-row: 40px; font-size: var(--dens-text); }
 .dense summary { min-block-size: 44px; margin-block-end: 0; }
-.dense p { margin: 0 0 4px; }
-.dense .line p { margin: 0; }
+/* The space under a note is padding, since .page p already sets the margin. A row, a data-flush bar and the form
+   after the page's first note hold their own space. */
+.dense p { margin: 0; }
+.dense p:not(.line p, [data-flush] p, .dense > p:has(+ div)) { padding-block-end: 4px; }
 .link { display: inline-flex; align-items: center; min-block-size: 44px; }
 /* A group within a section sits closer than two sections do. */
 .dense details { margin-block-start: 0; }
@@ -19,7 +21,7 @@
 .setting :is(button, input, select) { position: relative; z-index: 1; }
 
 .control { display: inline-flex; align-items: center; justify-content: flex-end; inline-size: 88px; min-block-size: 44px; }
-.control[data-wide] { inline-size: 220px; }
+.control[data-wide] { inline-size: var(--control-wide, 220px); }
 .control[data-wide="names"] { inline-size: 420px; }
 .setting.setting > :has(> .control[data-wide="names"]) { gap: var(--dens-gap, 12px); }
 .control:has(input[type="checkbox"]) { inline-size: 44px; }
@@ -36,7 +38,7 @@
   .dense li.setting.setting { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; }
   /* The control keeps its place on the right in every row; an action goes under it. */
   .setting.setting.setting > :has(> .control) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
-  .control[data-wide] { inline-size: 160px; }
+  .control[data-wide] { inline-size: var(--control-wide, 160px); }
   /* A long name breaks into lines instead of being cut off. */
   .control[data-wide="names"] select { block-size: auto; min-block-size: 44px; white-space: normal; }
 }

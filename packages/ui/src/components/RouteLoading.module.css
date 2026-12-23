@@ -1,11 +1,12 @@
 /* VIZ-0: the prototype's loading state (S-02 "učitavanje": .skel bars inside .item frames, in a .po-course panel). */
-.screen {
+/* globals.css is a byte-for-byte port, so its .page stays; this screen's own frame names the .page it replaces. */
+.screen:global(.page):not(:global([data-shell-role] *)) {
   width: 100%;
   max-width: var(--main-w);
   padding: var(--main-pad-top) var(--space-6) var(--space-9);
 }
 
-.screen > * {
+.screen:global(.page):not(:global([data-shell-role] *)) > * {
   max-width: none;
 }
 
@@ -79,7 +80,7 @@
 }
 
 @media (max-width: 640px) {
-  .screen {
+  .screen:global(.page):not(:global([data-shell-role] *)) {
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
 }
