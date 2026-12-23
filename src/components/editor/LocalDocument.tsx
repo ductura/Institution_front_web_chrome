@@ -1104,7 +1104,6 @@ function showsSaverState({ phase, stickyLoad }: LocalDocumentValue): boolean {
 
 const EVIDENCE_TEXT = {
   conflict: t.editor.evidenceConflict,
-  refused: t.editor.sendRefused,
   stopped: t.editor.sendStopped,
 } as const;
 
@@ -1135,7 +1134,9 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
   // A sheet in recovery could not read its local record: that notice comes
   // first, unless the evidence session read it and the server's work differs
   // (a sticky load after a reload, 3d-2c2 §3).
-  const notice = showsSaverState(value) ? evidenceNotice(value.snapshot) : null;
+  // A refused send is said by the save mark and its dialog, which offers the export too; the sheet stays the student's text.
+  const spoken = showsSaverState(value) ? evidenceNotice(value.snapshot) : null;
+  const notice = spoken === "refused" ? null : spoken;
   const alert = phase === "signed-out" ? t.auth.signedOutElsewhere
     : notice ? EVIDENCE_TEXT[notice]
     : phase === "recovery" ? t.editor.recovery : failure ? FAILURE_TEXT[failure] : null;
@@ -1201,8 +1202,9 @@ function chipOf(value: LocalDocumentValue): LocalChip | null {
     // A sticky load says its own state: CONFLICT stays "Sukob" after a reload.
     recoveryRequired: (value.phase === "recovery" && !value.stickyLoad) || failure === "corrupt",
     // DAN-699: a stopped recorder never shows "Spremljeno na uređaju" as if
-    // all were well; its notice says what stays on the device.
-    failed: failure !== null || (showsSaverState(value) && evidenceNotice(value.snapshot) === "stopped"),
+    // all were well; its notice says what stays on the device. A refused send
+    // is no "Spremljeno na uređaju, šalje se" either.
+    failed: failure !== null || (showsSaverState(value) && ["stopped", "refused"].includes(evidenceNotice(value.snapshot) ?? "")),
     saverState: showsSaverState(value) ? value.snapshot?.state ?? null : null,
   });
 }

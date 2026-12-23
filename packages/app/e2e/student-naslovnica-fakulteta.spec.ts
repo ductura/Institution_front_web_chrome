@@ -80,6 +80,26 @@ for (const { unit, last, ...faculty } of FACULTIES.slice(1, 3)) test(`FAK-21: a 
   expect(results.violations).toEqual([]);
 });
 
+for (const width of [1440, 390]) test(`after the title page the work goes straight to the contents at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openWork(page, FACULTIES[2]!);
+  await expect(page.locator("[data-faculty-cover]")).toBeVisible();
+  const sheet = page.locator("main > .sheet");
+  // The header of the plain sheet (kind, title, faculty, course) repeats the title page; only a screen reader keeps the title.
+  await expect(sheet.getByText("Ogledni kolegij", { exact: true }).filter({ visible: true })).toHaveCount(0);
+  const title = await sheet.locator(":scope > h1").boundingBox();
+  expect(title!.height).toBeLessThanOrEqual(1);
+  await expect(sheet.locator(":scope > h1")).toHaveAccessibleName("Ogledni rad o riječnim lukama");
+  const [cover, contents] = await Promise.all([page.locator("[data-paged-cover]").boundingBox(), page.locator("[data-sheet-toc]").boundingBox()]);
+  expect(contents!.y - (cover!.y + cover!.height)).toBeLessThan(width === 390 ? 60 : 40);
+  // Every line of the contents starts at the left, "Literatura" too, which has no page number to push it there.
+  const starts = await page.locator("[data-sheet-toc] button").filter({ hasText: /Uvod|Literatura/u }).evaluateAll((all) => all.map((line) => line.firstElementChild!.getBoundingClientRect().left - line.getBoundingClientRect().left));
+  expect(Math.max(...starts)).toBeLessThan(40);
+  // The save mark of the header says a send that was not received; the paper holds the work only.
+  await expect(sheet.getByRole("button", { name: "Izvezi tekst" })).toHaveCount(0);
+  await expect(page.locator('[data-save="err"], [data-save-dot="err"]').first()).toBeAttached();
+});
+
 for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as const) test(`FAK-21: the person's own choice of ${name} stays`, async ({ page }) => {
   await page.addInitScript((value) => localStorage.setItem("ductura:editor:paged", value), choice);
   await openWork(page, FACULTIES[1]);
