@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { fakeSubmissionsPort } from "../fake-port";
 import TeacherSubmissions from "../TeacherSubmissions";
+import { stubCall } from "../../../shared/api-call-stub";
+import type { HistoryCall } from "./contract";
 import { ASSIGNMENT, fakeHistoryServer, STUDENT } from "./fake-port";
 import { historyMountText, historyText } from "./messages.hr";
 
@@ -49,6 +51,24 @@ describe("TeacherSubmissions with the history", () => {
     expect(text).toContain(historyText.withdrawn);
     expect(text).toContain(`${historyText.submitted} ${historyText.afterDeadline}`);
     expect(host.querySelectorAll(`section[aria-labelledby] ul[aria-label='${historyText.caption}'] > li[data-event]`)).toHaveLength(3);
+  });
+
+  it("a history without names lists the entries newest first, without a time, and says why (ARH-S8c)", async () => {
+    const events = [{ kind: "submission", attempt: 1, revision: 7, receipt: null }, { kind: "withdrawal", attempt: 1, revision: 7, receipt: null }];
+    const plain = fakeHistoryServer();
+    const call = stubCall<HistoryCall>(async (id, input) => {
+      if (id === "teacher.submission-history.get") return { ok: false, status: 503, code: "unavailable" };
+      if (id === "teacher.submission-history-second.get") return { ok: true, status: 200, body: { withheld: true, events } };
+      return plain.call(id, input as never) as never;
+    });
+    await mount({ history: call, names: { [STUDENT]: "Ogledna Studentica" } });
+    await act(async () => { host.querySelector<HTMLButtonElement>(`button[aria-label='${historyMountText.openFor("Ogledna Studentica")}']`)?.click(); });
+    await act(async () => { await Promise.resolve(); });
+    const items = [...host.querySelectorAll(`ul[aria-label='${historyText.caption}'] > li[data-event]`)];
+    expect(items.map((li) => li.getAttribute("data-event"))).toEqual(["withdrawal", "submission"]);
+    expect(items[1]!.textContent).toContain(historyText.withheldMeta(1, 7));
+    expect(items[1]!.textContent).not.toMatch(/20\d\d|nema/);
+    expect(host.textContent).toContain(historyText.withheldNote);
   });
 
   it("without the history port the screen is as before", async () => {

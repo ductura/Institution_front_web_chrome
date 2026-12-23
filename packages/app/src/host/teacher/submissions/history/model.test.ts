@@ -43,6 +43,44 @@ describe("submission history (WEB-1903, LOK-WEB-21)", () => {
     expect(read.events.map((e) => e.id)).toEqual(FAKE_EVENTS.map((e) => (e as { eventId?: string; id?: string }).eventId ?? (e as { id: string }).id));
   });
 
+  const secondBody = (name: string) => (vectors as unknown as { route: string; name: string; response: { body: { events: unknown[] } } }[])
+    .find((v) => v.route === "teacher.submission-history-second.get" && v.name === name)!.response.body;
+  const second = (answer: { status: number; body?: unknown }) => {
+    const asked: string[] = [];
+    const call = stubCall<HistoryCall>(async (id) => {
+      asked.push(id);
+      if (id === "teacher.submission-history.get") return { ok: false, status: 503, code: "unavailable" };
+      return answer.status === 200 ? { ok: true, status: 200, body: answer.body } : { ok: false, status: answer.status, code: "x" };
+    });
+    return { call, asked };
+  };
+
+  it("while the names are hidden the second route gives the entries without time, ids and receipts (ARH-S8c)", async () => {
+    const { call, asked } = second({ status: 200, body: secondBody("withheld") });
+    const read = await readSubmissionHistory(call, ASSIGNMENT, STUDENT);
+    expect(asked).toEqual(["teacher.submission-history.get", "teacher.submission-history-second.get"]);
+    if (read.kind !== "zadrzano") throw new Error(read.kind);
+    expect(read.events).toEqual(secondBody("withheld").events.map((e) => {
+      const { kind, attempt, revision } = e as { kind: string; attempt: number; revision: number };
+      return { kind, attempt, revision };
+    }));
+    expect(read.events.length).toBeGreaterThan(0);
+  });
+
+  it("the second route is asked only after a 503; its refusal is unknown, its shown names are a usual history", async () => {
+    const plain = fakeHistoryServer();
+    const asked: string[] = [];
+    await readSubmissionHistory(stubCall<HistoryCall>(async (id, input) => { asked.push(id); return plain.call(id, input as never) as never; }), ASSIGNMENT, STUDENT);
+    expect(asked).toEqual(["teacher.submission-history.get"]);
+    for (const status of [403, 404, 503]) {
+      expect(await readSubmissionHistory(second({ status }).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "nepoznato" });
+    }
+    expect(await readSubmissionHistory(second({ status: 401 }).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "session-expired" });
+    expect(await readSubmissionHistory(second({ status: 200, body: { withheld: true, events: [{ kind: "submission" }] } }).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "nepoznato" });
+    const shown = await readSubmissionHistory(second({ status: 200, body: secondBody("history") }).call, ASSIGNMENT, STUDENT);
+    expect(shown.kind === "ready" ? shown.events.length : shown.kind).toBe(secondBody("history").events.length);
+  });
+
   it("an empty history is a ready empty list; a broken answer is unknown, never empty", async () => {
     expect(await readSubmissionHistory(fakeHistoryServer([]).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "ready", events: [] });
     expect(await readSubmissionHistory(fakeHistoryServer([{ ...FAKE_EVENTS[0], note: "x" }]).call, ASSIGNMENT, STUDENT)).toEqual({ kind: "nepoznato" });

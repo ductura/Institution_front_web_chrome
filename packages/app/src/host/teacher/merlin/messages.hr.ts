@@ -15,6 +15,7 @@ export const merlinMessages = {
   workType: messagesHr.teacher.assignment.workTypes as Readonly<Record<string, string>>,
   deadlinePassed: "rok je prošao",
   personalData: "Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.",
+  noPersonalData: "Imena studenata nisu prikazana; u datoteci nema imena ni vremena predaje.", // nacrt (ARH-S8c)
   emptyTitle: "Nema predanih radova",
   emptyBody: "Paket se može pripremiti kad bude barem jedan predani rad.",
   rosterTitle: "Popis (CSV)",
@@ -34,6 +35,7 @@ export const merlinMessages = {
     docxSha256: "Otisak .docx",
   },
   submittedAt: (time: string, late: boolean) => `Predano ${time}${late ? ", nakon roka" : ""}`,
+  submittedNoTime: "Predano",
   notSubmitted: "Nije predano",
   yes: "da",
   no: "ne",

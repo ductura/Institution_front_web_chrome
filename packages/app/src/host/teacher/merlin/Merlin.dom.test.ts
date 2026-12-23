@@ -33,7 +33,7 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.restoreAllMocks(); vi.useRealTimers(); });
 
-  async function mount(props: { port?: MerlinPort; focusChooser?: boolean; onChoose?: (id: string) => void }) {
+  async function mount(props: { data?: MerlinData; port?: MerlinPort; focusChooser?: boolean; onChoose?: (id: string) => void }) {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -128,5 +128,13 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     const host = await mount({});
     expect(host.querySelector('[data-testid="merlin-personal-data"]')?.textContent).toBe(t.personalData);
     expect(t.personalData).toBe("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
+  });
+
+  it("while the names are hidden says „Predano” without a time and that the file holds no names (ARH-S8c)", async () => {
+    const hidden: MerlinRow = { ...SENT, familyName: null, givenName: null, submittedMinute: null, afterDeadline: null };
+    const host = await mount({ data: { ...DATA, rows: [hidden] } });
+    expect(host.querySelector('[data-testid="merlin-personal-data"]')?.textContent).toBe(t.noPersonalData);
+    expect(host.textContent).toContain(t.submittedNoTime);
+    expect(host.textContent).not.toMatch(/Predano nema|nakon roka/);
   });
 });

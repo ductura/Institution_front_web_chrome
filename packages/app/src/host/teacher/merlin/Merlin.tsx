@@ -12,7 +12,7 @@ import { SyncOverview } from "./SyncOverview";
 import { merlinMessages as text } from "./messages.hr";
 import styles from "./merlin.module.css";
 import {
-  POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, statusLines,
+  POLL_MS, canDownload, choiceLabel, hasSubmitted, reasonLines, rowCells, rowMeta, statusLines, withoutNames,
   type ExportStatus, type MerlinData, type MerlinPackage, type MerlinPort,
 } from "./model";
 
@@ -144,7 +144,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
               {rows.map(({ key, row, cells }, i) => (
                 <TaskCard key={key} as="li" slot={i % 6} title={row.givenName === null ? cells[0] : `${cells[0]} ${cells[1]}`}
                   leaf={row.submittedMinute === null ? null : leafOf(row.submittedMinute, row.submitted && row.afterDeadline ? "late" : undefined)}
-                  meta={row.submitted ? text.submittedAt(cells[3] ?? text.none, row.afterDeadline === true) : text.notSubmitted}
+                  meta={rowMeta(row)}
                   foot={row.submitted ? <span className={styles.file}>{text.fileLine(cells[5] ?? text.none)}</span> : undefined} />
               ))}
             </TaskCardList>
@@ -156,7 +156,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
             <Button onClick={prepare} busy={preparing}>{ended ? text.prepareAgain : text.prepare}</Button>
             <Button tone="secondary" onClick={() => port.leaveFor(port.csvPath(assignmentId))}>{text.csv}</Button>
           </div>
-          <p className="meta" data-testid="merlin-personal-data">{text.personalData}</p>
+          <p className="meta" data-testid="merlin-personal-data">{withoutNames(data.rows) ? text.noPersonalData : text.personalData}</p>
           <p className="meta">{text.trail}</p>
         </div>
       </Card>
