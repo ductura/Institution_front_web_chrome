@@ -44,14 +44,17 @@ export class Par {
     return b.status === "rejected" ? poruka(b.reason) : null;
   }
 
-  /** Snima obje strane i sparuje elemente. `promjena` kaže je li se ponašanje ili sadržaj promijenio od zadnjeg snimanja. */
-  async snimi() {
+  /**
+   * Snima obje strane i sparuje elemente. `promjena` kaže je li se ponašanje ili sadržaj promijenio od zadnjeg snimanja.
+   * `bezStila` je za ponavljanje već uspoređenog puta: treba samo sparivanje, a stil je najskuplji dio.
+   */
+  async snimi(bezStila = false) {
     const prije = [this.a, this.b];
     // Obje strane čitaju isti popis: svojstvo koje postavlja samo jedna strana upravo je razlika.
     const poznata = [...this.svojstva];
     for (const nova of await Promise.all([this.A.novaSvojstva(poznata), this.B.novaSvojstva(poznata)])) for (const k of nova) this.svojstva.add(k);
     const svojstva = [...this.svojstva].sort();
-    [this.a, this.b] = await Promise.all([this.A.snimi(svojstva), this.B.snimi(svojstva)]);
+    [this.a, this.b] = await Promise.all([this.A.snimi(svojstva, bezStila), this.B.snimi(svojstva, bezStila)]);
     this.promjena = [this.a, this.b].map((s, i) => prije[i] !== undefined && prije[i].ponasanje !== s.ponasanje);
     this.a.nadjeni.forEach((n, i) => { if (n) this.zbroj.korijeni.add(i); });
     const razlike = [];
@@ -97,13 +100,16 @@ export class Par {
     const uzorov = element ? await this.cvor(this.A, element.broj) ?? { ...element, klase: null, odstupanja: [] } : null;
     const zapisi = (vrsta, svojstvo, prije, poslije, cvor = uzorov) => razlike.push({ vrsta, uzor: cvor, nas: null, svojstvo, prije, poslije });
     if (neuspjeh) zapisi("ponašanje", radnja, "izvedivo", neuspjeh);
-    razlike.push(...usporediPokrenute(a.zapis, b.zapis, this.par));
+    // Ako se elementu već razlikuje stil animacije, pokrenuta animacija isti je uzrok.
+    const poStilu = new Set(razlike.filter((r) => r.vrsta === "stil" && /^(::\S+ )?(animation|transition)-/.test(r.svojstvo)).map((r) => r.uzor.broj));
+    razlike.push(...usporediPokrenute(a.zapis, b.zapis, this.par).filter((r) => !poStilu.has(r.uzor?.broj)));
     const fokusPar = a.fokus?.broj ? this.par.get(a.fokus.broj)?.broj : null;
     const istiFokus = a.fokus === null || b.fokus === null ? a.fokus === b.fokus : a.fokus.broj === null || b.fokus.broj === null ? a.fokus.opis === b.fokus.opis : fokusPar === b.fokus.broj;
     if (!istiFokus) zapisi("fokus", "fokus", a.fokus?.opis ?? "nigdje", b.fokus?.opis ?? "nigdje", await this.cvor(this.A, a.fokus?.broj ?? null));
     for (const [vrsta, k, naziv] of [["označeno", "oznaceno", "označeni tekst"], ["pomak", "pomak", "pomak stranice x y"], ["adresa", "mjesto", "adresa"]]) if (a[k] !== b[k]) zapisi(vrsta, naziv, a[k] || "(ništa)", b[k] || "(ništa)", null);
     for (const [vrsta, k] of [["događaj", "dogadaji"], ["konzola", "konzola"]]) for (const [svojstvo, x, y] of visak(a[k], b[k])) zapisi(vrsta, svojstvo, x, y, null);
-    if (razlike.length === 0) razlike = await this.#slike();
+    // Bez promjene elemenata, stila i pomaka slika je ista kao u prošlom koraku; samo platno se mijenja mimo toga.
+    if (razlike.length === 0 && (a.platno || b.platno || this.#zadnjaSlika !== `${a.zbroj} ${a.pomak}`)) { razlike = await this.#slike(); if (razlike.length === 0) this.#zadnjaSlika = `${a.zbroj} ${a.pomak}`; }
     // Radnja koja kod nas ne čini ništa (ili čini ono čega u uzoru nema) jedan je uzrok, a ne popis svega što nedostaje.
     if (radnja && razlike.length > 0 && this.promjena[0] !== this.promjena[1]) {
       const ostalo = razlike.filter((r) => r.vrsta === "konzola");
@@ -112,6 +118,7 @@ export class Par {
     return razlike;
   }
 
+  #zadnjaSlika = null;
   /** Slika hvata ono što elementi ne govore: sadržaj slika, platna i klizače. */
   async #slike() {
     const slikaj = () => Promise.all([this.A.slika(), this.B.slika()]);

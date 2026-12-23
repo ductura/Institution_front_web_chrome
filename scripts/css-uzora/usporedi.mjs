@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { GRANICE, Pokrivenost, istrazi, ponovi } from "./istrazi.mjs";
 import { Nedosegnuto, Par } from "./par.mjs";
 import { Zbirka, primijeniOdstupanja, usporediAnimacije } from "./stablo.mjs";
-import { REPO, Strana } from "./strana.mjs";
+import { REPO, Strana, pripremiAdresu } from "./strana.mjs";
 
 const POLJA = new Set(["uzor", "nas", "korijeni", "sirine", "teme", "stanja", "odstupanja", "omotaci", "nazivi", "kljuc", "istrazi", "preskoci", "granice", "najmanje", "vrijeme"]);
 
@@ -46,7 +46,15 @@ const samoNase = (sve, kljuc) => (kljuc ? Object.fromEntries(Object.entries(sve)
  * @param {any} opis  sadržaj *.usporedba.json
  * @param {{ preglednik: import("@playwright/test").Browser, javi?: (redak: string) => void, poslova?: number, temeljito?: boolean }} alat
  */
-export async function usporedi(opis, { preglednik, javi = () => {}, poslova = zadaniBroj(), temeljito = false }) {
+export async function usporedi(opis, alat) {
+  const strane = [];
+  try {
+    for (const k of ["uzor", "nas"]) strane.push(await pripremiAdresu(opis[k]));
+    return await usporediAdrese({ ...opis, uzor: { ...opis.uzor, adresa: strane[0].adresa }, nas: { ...opis.nas, adresa: strane[1].adresa } }, alat);
+  } finally { for (const s of strane) await s.zatvori(); }
+}
+
+async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zadaniBroj(), temeljito = false }) {
   const o = { korijeni: [["body", "body"]], sirine: [1440, 1250, 1050, 400], teme: ["dark", "light"], stanja: [], odstupanja: [], omotaci: [], nazivi: {}, preskoci: [], istrazi: true, najmanje: 30, ...opis };
   const granice = { ...GRANICE, ...o.granice };
   const sat = o.vrijeme ? Date.parse(o.vrijeme) : Date.now();
@@ -61,7 +69,7 @@ export async function usporedi(opis, { preglednik, javi = () => {}, poslova = za
   const prijavi = (u) => (razlike, gdje) => {
     const ostalo = primijeniOdstupanja(razlike, o.odstupanja, iskoristeno);
     zbirka.dodaj(ostalo, `${ime(u)}, ${gdje}`);
-    return ostalo.length;
+    return ostalo;
   };
   const ime = (u) => `${u.sirina} ${u.tema}${u.mirno ? " smanjeno kretanje" : ""}`;
 
@@ -79,18 +87,20 @@ export async function usporedi(opis, { preglednik, javi = () => {}, poslova = za
       const koraci = stanje.koraci ?? [];
       const nasi = stanje.koraciNas ?? koraci;
       if (koraci.length !== nasi.length) throw new Nedosegnuto("koraci i koraciNas nemaju isti broj koraka");
-      let razlika = prijavi(u)(await par.usporedi(), "početno");
+      let razlika = prijavi(u)(await par.usporedi(), "početno").length;
       if (koraci.length === 0) {
         najmanje = Math.min(najmanje, par.a.vidljivih, par.b.vidljivih);
-        if (par.a.konzola.length > 0) javi(`${ime(u)}: uzor sam javlja greške: ${par.a.konzola.join("; ")}`);
+        for (const t of par.a.konzola) if (t.startsWith("nije učitano")) nije(`uzor: ${t}`, ime(u)); else javi(`${ime(u)}: uzor sam javlja: ${t.slice(0, 160)}`);
         const [a, b] = [await par.A.animacije(), await par.B.animacije()];
-        razlika += prijavi(u)(usporediAnimacije(a.nadjene, samoNase(b.nadjene, o.kljuc), o.kljuc), "pravila");
+        razlika += prijavi(u)(usporediAnimacije(a.nadjene, samoNase(b.nadjene, o.kljuc), o.kljuc), "pravila").length;
         for (const [strana, x] of [["uzora", a], ["našeg zaslona", b]]) for (const list of x.necitljivi) nije(`@keyframes ${strana}: stilski list ${list.split("/").pop()} nije čitljiv`, ime(u));
       }
       // Nakon svakog koraka, ne samo na kraju: pogrešan međukorak inače prođe ako se kraj poklopi.
       for (const [i, korak] of koraci.entries()) {
         const neuspjeh = await par.korak(korak, nasi[i]);
-        razlika += prijavi(u)(await par.usporedi({ radnja: korak.join(" "), neuspjeh }), stanje.ime);
+        razlika += prijavi(u)(await par.usporedi({ radnja: korak.join(" "), neuspjeh }), stanje.ime).length;
+        // Nakon koraka koji kod nas radi drugo, svi ostali bi samo ponavljali istu razliku.
+        if ((neuspjeh || par.promjena[0] !== par.promjena[1]) && i < koraci.length - 1) { nije(`${stanje.ime}: koraci nakon „${korak.join(" ")}”, jer se zasloni ondje razilaze`, ime(u)); break; }
       }
       javi(`${ime(u)}, ${stanje.ime}: ${razlika === 0 ? "bez razlika" : `${razlika} razlika`}`);
     } catch (e) {
@@ -144,7 +154,8 @@ export async function usporedi(opis, { preglednik, javi = () => {}, poslova = za
  */
 export async function pokreniPreglednik() {
   const { chromium } = createRequire(join(REPO, "package.json"))("@playwright/test");
-  const args = ["--disable-smooth-scrolling"];
+  // Djelomično ponovno crtanje ostavlja drukčiji piksel na rubu, ovisno o tome što je prije bilo nacrtano.
+  const args = ["--disable-smooth-scrolling", "--disable-partial-raster"];
   const zadani = process.env.UZOR_PREGLEDNIK;
   if (zadani) return chromium.launch({ executablePath: zadani, args });
   if (existsSync(chromium.executablePath())) return chromium.launch({ args });

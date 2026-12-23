@@ -1,10 +1,10 @@
 // Jedna strana usporedbe (uzor ili naš zaslon): otvaranje, koraci, smirivanje i snimanje stanja.
 // Vrijeme u stranici stoji i pomiče se samo iz koraka, pa ishod ne ovisi o brzini računala.
-import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { animacije, fokusirani, kontrole, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tocka, uvod } from "./popis.mjs";
+import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const VISINA = { 400: 844 };
@@ -12,16 +12,18 @@ const CEKAJ = 30_000;
 /** Koliko vremena stranice prođe nakon svakog koraka. */
 const NAKON_KORAKA = 600;
 
-export function adresa(a, tema) {
-  const s = a.replaceAll("{tema}", tema);
-  if (/^(https?|file):/.test(s)) return s;
-  const [, putanja, ostalo] = /^([^?#]*)(.*)$/s.exec(s);
-  return pathToFileURL(isAbsolute(putanja) ? putanja : join(REPO, putanja)).href + ostalo;
+/** Mrežna adresa ostaje, a lokalna datoteka dobiva svoj poslužitelj. */
+export async function pripremiAdresu({ adresa, mapa }) {
+  if (/^https?:/.test(adresa)) return { adresa, zatvori: async () => {} };
+  const [, putanja, ostalo] = /^([^?#]*)(.*)$/s.exec(adresa);
+  const puna = (p) => (isAbsolute(p) ? p : join(REPO, p));
+  const { osnova, zatvori } = await posluzi(puna(putanja), mapa && puna(mapa));
+  return { adresa: osnova + ostalo, zatvori };
 }
 
 const poruka = (e) => String(e.message ?? e).split("\n")[0];
 /** Greške dviju strana uspoređuju se bez adrese, jer se ona uvijek razlikuje. */
-const bezAdrese = (t) => t.replace(/(https?|file):\/\/[^\s"')]+/g, (x) => x.split(/[?#]/)[0].split("/").pop() || "/").split("\n")[0];
+const bezAdrese = (t) => t.replace(/https?:\/\/[^\s"')]+/g, (x) => x.split(/[?#]/)[0].split("/").pop() || "/").split("\n")[0];
 
 export class Strana {
   #kontekst; #dogadaji = []; #konzola = []; #uTijeku = new Set(); #mis = null; #pocetak = null;
@@ -50,13 +52,14 @@ export class Strana {
       str.on("request", (r) => { if (!["eventsource", "websocket", "media"].includes(r.resourceType())) s.#uTijeku.add(r); });
       for (const kraj of ["requestfinished", "requestfailed"]) str.on(kraj, (r) => s.#uTijeku.delete(r));
       str.on("requestfailed", (r) => s.#konzola.push(`nije učitano: ${bezAdrese(r.url())}`));
+      str.on("response", (r) => { if (r.status() >= 400) s.#konzola.push(`nije učitano (${r.status()}): ${bezAdrese(r.url())}`); });
       str.on("dialog", (d) => { s.#dogadaji.push(`${d.type()}: ${d.message()}`); d.dismiss().catch(() => {}); });
       str.on("filechooser", () => s.#dogadaji.push("izbor datoteke"));
       str.on("download", (d) => { s.#dogadaji.push(`preuzimanje ${d.suggestedFilename()}`); d.cancel().catch(() => {}); });
       str.on("popup", (p) => { s.#dogadaji.push(`novi prozor ${p.url().split("/").pop()}`); p.close().catch(() => {}); });
       if (funkcije) { s.#funkcije = funkcije; await str.coverage.startJSCoverage({ resetOnNavigation: false }); }
       if (strana.priprema) await (await import(pathToFileURL(isAbsolute(strana.priprema) ? strana.priprema : join(REPO, strana.priprema)).href)).default(str, uvjeti);
-      const cilj = adresa(strana.adresa, uvjeti.tema);
+      const cilj = strana.adresa.replaceAll("{tema}", uvjeti.tema);
       const odgovor = await str.goto(cilj, { waitUntil: "load", timeout: CEKAJ });
       if (odgovor && odgovor.status() >= 400) throw new Error(`stranica vraća HTTP ${odgovor.status()}`);
       if (strana.cekaj) await s.#cekaj(strana.cekaj, CEKAJ);
@@ -208,9 +211,9 @@ export class Strana {
   async novaSvojstva(poznata) { return (await Promise.all(this.#okviri().map((f) => f.evaluate(postavljena, poznata)))).flat(); }
 
   /** Sažetak stanja nakon koraka. Brojevi elemenata su `okvir:broj`. */
-  async snimi(svojstva) {
+  async snimi(svojstva, bezStila = false) {
     this.snimljeni = this.#okviri();
-    const okviri = await Promise.all(this.snimljeni.map((f, i) => f.evaluate(popisi, { ...this.popis, svojstva, ...(i === 0 ? {} : { korijeni: ["body"], omotaci: [] }) })));
+    const okviri = await Promise.all(this.snimljeni.map((f, i) => f.evaluate(popisi, { ...this.popis, svojstva, bezStila, ...(i === 0 ? {} : { korijeni: ["body"], omotaci: [] }) })));
     const [glavni] = okviri;
     const puni = (i, broj) => (broj === null ? null : `${i}:${broj}`);
     let [fokus, dubina] = [glavni.fokus && { ...glavni.fokus, broj: puni(0, glavni.fokus.broj) }, 0];
@@ -226,7 +229,7 @@ export class Strana {
       nadjeni: glavni.nadjeni, elemenata: okviri.reduce((z, o) => z + o.elemenata, 0), vidljivih: okviri.reduce((z, o) => z + o.vidljivih, 0), okvira: okviri.length,
       zapis: okviri.flatMap((o, i) => o.zapis.map((z) => ({ ...z, broj: puni(i, z.broj) }))),
       dogadaji: [...this.#dogadaji.splice(0), ...okviri.flatMap((o) => o.dogadaji)].sort(), konzola: this.#konzola.splice(0).sort(),
-      fokus, oznaceno: okviri.map((o) => o.oznaceno).join(""), pomak: glavni.pomak, mjesto: this.mjesto(),
+      fokus, oznaceno: okviri.map((o) => o.oznaceno).join(""), platno: okviri.some((o) => o.platno), pomak: glavni.pomak, mjesto: this.mjesto(),
     };
   }
 
@@ -280,7 +283,7 @@ export class Strana {
     const popis = (await Promise.all(this.#okviri().map((f) => f.evaluate(skripte)))).flat();
     const tekstovi = await Promise.all(popis.map(async (s) => {
       if (s.tekst !== undefined) return s.tekst;
-      try { return s.adresa.startsWith("file:") ? await readFile(fileURLToPath(s.adresa.split(/[?#]/)[0]), "utf8") : await (await this.stranica.request.get(s.adresa)).text(); } catch { return null; }
+      try { return await (await this.stranica.request.get(s.adresa)).text(); } catch { return null; }
     }));
     return { izvori: tekstovi.filter((t) => t !== null), necitljivih: tekstovi.filter((t) => t === null).length };
   }

@@ -117,7 +117,7 @@ export function postavljena(poznata) {
  * Popisuje elemente ispod korijena i pamti stablo u stranici; vraća samo sažetke. Puno stablo i stilovi
  * dohvaćaju se tek kad se sažeci dviju strana razlikuju, jer svi zajedno zauzimaju više od gigabajta.
  */
-export function popisi({ svojstva: postavljena, korijeni, omotaci, odstupanja, nazivi, kljuc }) {
+export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, odstupanja, nazivi, kljuc }) {
   const u = window.__uzor;
   const PRESKOCI = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META", "NOSCRIPT"]);
   // Kutija se uspoređuje zasebno; logička svojstva ponavljaju fizička.
@@ -133,7 +133,7 @@ export function popisi({ svojstva: postavljena, korijeni, omotaci, odstupanja, n
   };
   const cisto = (t) => t.replace(/\s+/g, " ").trim();
   const adresa = (t) => (t.startsWith("data:") ? `data:${zbroj(t)}` : t.split("/").pop());
-  const UVIJEK = /^(display|visibility|opacity|color|cursor|position|overflow-[xy]|z-index|transform|pointer-events|user-select|white-space.*|(font|text|transition|animation|background|list-style|line)-.*)$/;
+  const UVIJEK = /^(display|visibility|opacity|color|animation-name|transform)$/;
   const trazena = new Set(postavljena);
   // `margin-inline` u stilu znači da se čitaju sve fizičke strane te obitelji.
   const obitelji = [...new Set(postavljena.filter((k) => /-(block|inline)(-|$)/.test(k)).map((k) => k.split(/-(?:block|inline)(?:-|$)/)[0]))];
@@ -214,7 +214,7 @@ export function popisi({ svojstva: postavljena, korijeni, omotaci, odstupanja, n
     const n = {
       broj, oznaka: e.tagName.toLowerCase(), id: e.id, klase: [...e.classList], tekst: cisto(tekst), ime: e.getAttribute("aria-label") ?? "", atributi, pomak,
       kutija: [r.x - rx, r.y - ry, r.width, r.height].map((v) => Math.round(v * 100) / 100),
-      sazetak: stil(e), vidljiv: c.visibility === "visible" && r.width > 0 && r.height > 0,
+      sazetak: bezStila ? "" : stil(e), vidljiv: c.visibility === "visible" && r.width > 0 && r.height > 0,
       odstupanja: odstupanja.flatMap((o, i) => (o && e.closest(o) ? [i] : [])),
       djeca: [],
     };
@@ -231,6 +231,7 @@ export function popisi({ svojstva: postavljena, korijeni, omotaci, odstupanja, n
   return {
     elemenata: u.elementi.length, vidljivih: u.stabla.reduce(function broji(z, n) { return n ? n.djeca.reduce(broji, z + (n.vidljiv ? 1 : 0)) : z; }, 0),
     nadjeni: u.stabla.map((s) => s !== null), zbroj: zbroj(JSON.stringify(u.stabla)), ponasanje: zbroj(ponasanje), zapis, dogadaji: u.dogadaji.splice(0),
+    platno: document.querySelector("canvas,video") !== null,
     fokus: aktivan && aktivan !== document.body ? { broj: u.brojevi.get(aktivan) ?? null, opis: u.opisi(aktivan), okvir: aktivan.tagName === "IFRAME" } : null,
     oznaceno: cisto(String(getSelection())).slice(0, 200),
     pomak: `${Math.round(scrollX)} ${Math.round(scrollY)}`,

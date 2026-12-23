@@ -1,0 +1,159 @@
+// Traži preglednik; pokreće se s `pnpm test:uzor-usporedba`, a ne u `test:helpers`. Bez preglednika pada, ne preskače se.
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+
+import { pokreniPreglednik, usporedi, zakljucak } from "../usporedi.mjs";
+
+const STRANICA = `<!doctype html><html lang="hr"><head><style>
+:root{--ink:#111}:root[data-theme=dark]{--ink:#eee}
+body{margin:0;color:var(--ink);font:16px/1.5 sans-serif}
+.traka{display:flex;gap:8px;padding:12px}
+.traka button{padding:4px 10px;border:1px solid;transition:opacity .2s}
+.traka button:hover{opacity:.6}
+.znak{animation:ulaz .3s ease both}
+.znak::before{content:"•";color:red}
+@keyframes ulaz{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.znak{animation:none}}
+@media(max-width:500px){.traka{padding:4px}}
+</style></head><body><div class="traka"><button id="a">Prvi</button><button id="b">Drugi</button><button id="c">Treći</button></div>
+<p class="znak">Tekst <b>rada</b></p><dialog id="d"><p>Prozor</p></dialog>
+<script>document.querySelector("#a").onclick=()=>document.querySelector("#d").showModal()</script></body></html>`;
+
+/** Stranica s ponašanjem koje se samo iz početnog stanja ne vidi. */
+const PONASANJE = `<!doctype html><html lang="hr"><head><style>
+body{margin:0;font:16px/1.5 sans-serif}button{padding:6px 12px;transition:background-color .15s}button:hover{background:#ddd}
+#izbornik{position:absolute;top:60px;border:1px solid}#izbornik button:focus{outline:3px solid blue}
+#poruka{position:fixed;bottom:0}.dugo{height:1500px}
+</style></head><body><button id="otvori" aria-expanded="false">Izbornik</button><button id="skok">Skoči</button><input id="trazi" aria-label="Traži">
+<div id="izbornik" hidden><button id="uredi">Uredi</button><button id="obrisi">Obriši</button></div><ul id="popis"><li>radnja</li><li>pero</li></ul>
+<p>Ovo je dovoljno dugačak odlomak da se u njemu može označiti tekst i na njega kliknuti.</p><div id="poruka"></div><div class="dugo"></div>
+<script>
+const q=(s)=>document.querySelector(s);let toast;
+const zatvori=()=>{q("#izbornik").hidden=true;q("#otvori").setAttribute("aria-expanded","false");q("#otvori").focus()};
+q("#otvori").onclick=()=>{q("#izbornik").hidden=false;q("#otvori").setAttribute("aria-expanded","true");q("#uredi").focus()};
+addEventListener("keydown",(e)=>{if(e.key==="Escape"&&!q("#izbornik").hidden)zatvori();if(e.key==="k"&&e.ctrlKey)q("#trazi").focus()});
+q("#obrisi").onclick=()=>{zatvori();q("#poruka").textContent="Obrisano";clearTimeout(toast);toast=setTimeout(()=>{q("#poruka").textContent=""},3000)};
+q("#skok").onclick=()=>q("#skok").animate([{transform:"translateY(0)"},{transform:"translateY(-9px)"}],{duration:240,easing:"ease-out"});
+q("#trazi").oninput=()=>{for(const l of document.querySelectorAll("#popis li"))l.hidden=!l.textContent.includes(q("#trazi").value)};
+</script></body></html>`;
+
+let mapa;
+let preglednik;
+before(async () => { mapa = mkdtempSync(join(tmpdir(), "usporedba-")); preglednik = await pokreniPreglednik(); });
+after(async () => { await preglednik?.close(); rmSync(mapa, { recursive: true, force: true }); });
+
+let redni = 0;
+async function prema(promijeni, dodatno = {}, stranica = STRANICA) {
+  const broj = redni++;
+  const [uzor, nas] = [join(mapa, `uzor${broj}.html`), join(mapa, `nas${broj}.html`)];
+  writeFileSync(uzor, stranica);
+  writeFileSync(nas, promijeni(stranica));
+  return usporedi({ uzor: { adresa: uzor }, nas: { adresa: nas }, sirine: [1050, 400], istrazi: false, najmanje: 3, ...dodatno }, { preglednik });
+}
+const zamijeni = (a, b) => (t) => { assert.ok(t.includes(a), a); return t.replace(a, b); };
+const istrazeno = (promijeni) => prema(promijeni, { sirine: [1050], teme: ["light"], istrazi: true }, PONASANJE);
+const ima = (r, uzorak) => assert.ok(r.redci.some((x) => uzorak.test(x)), `${uzorak}\n${r.redci.join("\n")}`);
+const jedan = (r, uzorak) => { assert.equal(r.broj, 1, r.redci.join("\n")); assert.match(r.redci[0], uzorak); };
+
+const stanja = [{ ime: "miš", koraci: [["mis", "#b"]] }, { ime: "prozor", koraci: [["klik", "#a"], ["tipka", "Escape"]] }];
+
+test("the original against itself has no differences in any state, every time", async () => {
+  for (let i = 0; i < 3; i++) {
+    const r = await prema((t) => t, { stanja, istrazi: true });
+    assert.deepEqual([r.redci, r.nedosegnuto], [[], []]);
+    assert.ok(r.parova > 100);
+    assert.equal(zakljucak(r).izlaz, 0);
+  }
+});
+
+test("a changed colour is one line, not one line per descendant", async () => {
+  jedan(await prema(zamijeni("--ink:#111", "--ink:#222")), /color: rgb\(17, 17, 17\) → rgb\(34, 34, 34\)/);
+  jedan(await prema(zamijeni("color:red", "color:blue")), /::before color: rgb\(255, 0, 0\) → rgb\(0, 0, 255\)/);
+});
+
+test("a changed spacing is reported with the elements it moves", async () => {
+  const r = await prema(zamijeni("gap:8px", "gap:12px"));
+  ima(r, /gap: 8px → 12px/);
+  ima(r, /^polozaj.*button#b/);
+  assert.equal(r.broj, 2, r.redci.join("\n"));
+});
+
+test("animation duration, easing, keyframes, transition and hover are compared", async () => {
+  jedan(await prema(zamijeni("ulaz .3s", "ulaz .4s")), /animation-duration: 0\.3s → 0\.4s/);
+  jedan(await prema(zamijeni(".3s ease", ".3s linear")), /animation-timing-function: ease → linear/);
+  jedan(await prema(zamijeni("from{opacity:0}", "from{opacity:.2}")), /@keyframes ulaz/);
+  jedan(await prema(zamijeni("opacity .2s", "opacity .5s"), { stanja }), /transition-duration: 0\.2s → 0\.5s/);
+  jedan(await prema(zamijeni("opacity:.6}", "opacity:.7}"), { stanja: stanja.slice(0, 1) }), /opacity: 0\.6 → 0\.7 .*miš/);
+});
+
+test("a missing reduced-motion rule is reported", async () => {
+  const r = await prema(zamijeni("{.znak{animation:none}}", "{}"));
+  assert.ok(r.broj > 0);
+  assert.ok(r.redci.every((x) => x.includes("smanjeno kretanje")), r.redci.join("\n"));
+});
+
+test("a missing button is a difference, and so is one that appears only with us", async () => {
+  ima(await prema(zamijeni('<button id="c">Treći</button>', "")), /nema kod nas: button#c „Treći”/);
+  ima(await prema(zamijeni('<button id="c">', '<button id="x">Novi</button><button id="c">')), /nema u uzoru: button#x „Novi”/);
+});
+
+test("a step that does nothing with us is one line, and a step that cannot be made on the original is not a success", async () => {
+  jedan(await prema(zamijeni("showModal()", "blur()"), { stanja: stanja.slice(1) }), /ponašanje .*klik #a: mijenja zaslon → ne mijenja ništa/);
+  const r = await prema((t) => t, { stanja: [{ ime: "nema ga", koraci: [["klik", "#nema"]] }], sirine: [400], teme: ["light"] });
+  assert.match(r.nedosegnuto[0], /nema ga: korak klik na uzoru/);
+  assert.notEqual(zakljucak(r).izlaz, 0);
+});
+
+test("a page that fails to load, an empty page and a root that is never found are never a success", async () => {
+  const uvjeti = { sirine: [400], teme: ["light"] };
+  const nema = await usporedi({ uzor: { adresa: join(mapa, "nema.html") }, nas: { adresa: join(mapa, "nema.html") }, istrazi: false, ...uvjeti }, { preglednik });
+  assert.equal(zakljucak(nema).izlaz, 3);
+  assert.match(nema.nedosegnuto.join("\n"), /uzor se nije otvorio/);
+  const prazna = await prema(() => "<!doctype html><body></body>", { ...uvjeti, najmanje: 30 }, "<!doctype html><body></body>");
+  assert.match(prazna.nedosegnuto.join("\n"), /uspoređeno je premalo/);
+  const korijen = await prema((t) => t, { ...uvjeti, korijeni: [["body", "body"], [".nema", ".nema"]] });
+  assert.match(korijen.nedosegnuto.join("\n"), /korijen „\.nema” nije nađen/);
+  assert.equal(zakljucak(korijen).izlaz, 3);
+});
+
+test("discovery finds states nobody listed and is stable", async () => {
+  const [a, b] = [await istrazeno((t) => t), await istrazeno((t) => t)];
+  assert.deepEqual([a.redci, a.nedosegnuto], [[], []]);
+  assert.deepEqual(a.pokrivenost, b.pokrivenost);
+  assert.equal(a.koraka, b.koraka);
+  assert.deepEqual(a.pokrivenost.neizvedene, []);
+  assert.ok(a.pokrivenost.ispitano >= 5 && a.pokrivenost.stanja >= 3 && a.pokrivenost.tipke.includes("Control+k"), JSON.stringify(a.pokrivenost));
+});
+
+test("discovery catches a removed handler, a broken Esc, a wrong focus, a changed toast and a changed script animation", async () => {
+  jedan(await istrazeno(zamijeni('q("#obrisi").onclick', "q('#obrisi').onfoo")), /ponašanje button#obrisi.*klik: mijenja zaslon → ne mijenja ništa/);
+  ima(await istrazeno(zamijeni('e.key==="Escape"', 'e.key==="Esc"')), /ponašanje .*Esc.*: mijenja zaslon → ne mijenja ništa/);
+  ima(await istrazeno(zamijeni('q("#uredi").focus()', 'q("#obrisi").focus()')), /fokus .*button#uredi „Uredi” → button#obrisi „Obriši”/);
+  ima(await istrazeno(zamijeni("},3000)", "},9000)")), /ponašanje .*5 s poslije: mijenja zaslon → ne mijenja ništa/);
+  jedan(await istrazeno(zamijeni("duration:240", "duration:300")), /pokret .*button#skok.*skripta: 240ms ease-out .* → 300ms ease-out/);
+  ima(await istrazeno(zamijeni("!l.textContent.includes(", "l.textContent.includes(")), /hidden|upis u input#trazi/);
+});
+
+test("console errors, attributes and images are compared", async () => {
+  const uvjeti = { sirine: [400], teme: ["light"] };
+  ima(await prema(zamijeni("<script>", "<script>console.error('pukla veza');"), uvjeti), /konzola .*samo kod nas: \(nema\) → pukla veza/);
+  ima(await prema(zamijeni('<button id="b">', '<button id="b" title="Opis">'), uvjeti), /atribut .*title: \(nema\) → Opis/);
+  const platno = `${STRANICA}<canvas width="40" height="40"></canvas><script>const c=document.querySelector("canvas").getContext("2d");c.fillStyle="red";c.fillRect(0,0,20,20)</script>`;
+  jedan(await prema(zamijeni('fillStyle="red"', 'fillStyle="blue"'), uvjeti, platno), /slika .*drukčija slika, 400 px/);
+});
+
+test("an agreed deviation is left out, and a stale one is named", async () => {
+  const odstupanja = [{ selektor: "#b", svojstvo: "opacity", razlog: "r" }, { selektor: "#c", svojstvo: "opacity", razlog: "r" }];
+  const r = await prema(zamijeni("opacity:.6}", "opacity:.7}"), { odstupanja, stanja });
+  assert.ok(r.redci.every((x) => !x.includes("button#b")), r.redci.join("\n"));
+  assert.deepEqual(r.neiskoristeno, [odstupanja[1]]);
+});
+
+test("a wrapper the original does not have can be named and is then transparent", async () => {
+  const omotaj = (t) => t.replace('<p class="znak">Tekst <b>rada</b></p>', '<div class="omot"><p class="znak">Tekst <b>rada</b></p></div>').replace("</style>", ".omot{display:contents}</style>");
+  assert.ok((await prema(omotaj)).broj > 0);
+  assert.equal((await prema(omotaj, { omotaci: [{ selektor: ".omot", razlog: "r" }] })).broj, 0);
+});

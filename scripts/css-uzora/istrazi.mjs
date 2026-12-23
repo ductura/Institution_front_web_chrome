@@ -26,14 +26,14 @@ class Radnik {
   async dovedi(stanje) {
     await this.zatvori();
     const par = (this.par = await this.otvori());
-    await par.snimi();
+    await par.snimi(true);
     for (const k of stanje.put) {
       const naUzoru = (await par.A.kontrole()).find((x) => x.kljuc === k.kljuc);
       const nas = naUzoru && par.par.get(naUzoru.broj);
       if (!nas) throw new Nedosegnuto(`put do stanja „${stanje.ime}”: kontrole više nema ${naUzoru ? "kod nas" : "na uzoru"}`);
       const neuspjeh = await par.korak([k.radnja, { broj: naUzoru.broj }, ...k.ulaz], [k.radnja, { broj: nas.broj }, ...k.ulaz]);
       if (neuspjeh) throw new Nedosegnuto(`put do stanja „${stanje.ime}” kod nas: ${neuspjeh}`);
-      await par.snimi();
+      await par.snimi(true);
     }
     this.stanje = stanje;
     this.osnovno = [par.a.ponasanje, par.b.ponasanje];
@@ -232,10 +232,10 @@ export async function ponovi({ otvori, prijavi, stanja, p }) {
         const roditelj = s.put.slice(0, -1);
         const ime = JSON.stringify(roditelj.map((k) => k.kljuc));
         if (gdjeSam !== ime) {
-          await par?.zatvori(); par = null; par = await otvori(); await par.snimi();
+          await par?.zatvori(); par = null; par = await otvori(); await par.snimi(true);
           gdjeSam = ime;
           let ima = true;
-          for (const k of roditelj) { const c = await kontrola(k.kljuc); const nas = c && par.par.get(c.broj); if (!nas) { ima = false; break; } await par.korak([k.radnja, { broj: c.broj }, ...k.ulaz], [k.radnja, { broj: nas.broj }, ...k.ulaz]); await par.snimi(); }
+          for (const k of roditelj) { const c = await kontrola(k.kljuc); const nas = c && par.par.get(c.broj); if (!nas) { ima = false; break; } await par.korak([k.radnja, { broj: c.broj }, ...k.ulaz], [k.radnja, { broj: nas.broj }, ...k.ulaz]); await par.snimi(true); }
           if (!ima) { nema++; gdjeSam = null; continue; }
         }
         const zadnji = s.put.at(-1);
@@ -248,7 +248,7 @@ export async function ponovi({ otvori, prijavi, stanja, p }) {
         const neuspjeh = await par.korak([zadnji.radnja, { broj: c.broj }, ...zadnji.ulaz], [zadnji.radnja, { broj: nas.broj }, ...zadnji.ulaz]);
         prijavi(await par.usporedi({ radnja: "klik", element: c, neuspjeh }), s.ime);
         await par.korak(["tipka", "Escape"]);
-        await par.snimi();
+        await par.snimi(true);
         if (par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) gdjeSam = null;
       } catch (e) { gdjeSam = null; if (!(e instanceof Nedosegnuto)) throw e; p.nedosegnuto.add(`${s.ime}: ${e.message}`); }
     }
