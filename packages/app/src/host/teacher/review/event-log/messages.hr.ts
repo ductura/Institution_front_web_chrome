@@ -9,6 +9,7 @@ export const eventLogMessages = {
   notProof: "Zapisnik je zapis o nastajanju teksta, ne o autorstvu. To nije dokaz autorstva.",
   loading: "Učitavanje zapisnika događaja…",
   unavailable: "Zapisnik događaja trenutačno nije dostupan.",
+  withheld: "Zapisnik događaja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   retry: "Pokušaj ponovno",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty: "Još nema događaja.",

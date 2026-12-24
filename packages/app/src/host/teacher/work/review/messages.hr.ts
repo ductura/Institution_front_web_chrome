@@ -5,7 +5,7 @@ export const reviewMessages = {
   title: "Pregled rada",
   loading: "Učitavam pregled rada…",
   error: "Pregled rada trenutačno nije moguće učitati. Tekst rada i zapis time nisu zahvaćeni.",
-  notFound: "Ova poveznica više ne otvara rad. Otvori ga iz popisa predaja tog zadatka.",
+  notFound: "Ova poveznica više ne otvara rad. Otvorite ga iz popisa predaja tog zadatka.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",
   entry: "Pregled rada (jedno mjesto)",

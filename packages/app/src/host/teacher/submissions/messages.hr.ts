@@ -28,6 +28,7 @@ export const submissionsMessages = {
   styleFailed: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu.",
   replay: "Reprodukcija predane verzije",
   replayLoading: "Provjeravamo zapis predane verzije.",
+  replayWithheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   replayUnavailable: "Zapis nije moguće povezati s ovom predajom. Radna verzija nije prikazana.",
   replayEmpty: "Predana verzija nema zabilježenih promjena.",
   versionChanged: "Predaja se promijenila. Osvježite popis i otvorite novu verziju.",

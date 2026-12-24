@@ -4,6 +4,8 @@
 //   teacher.submission-receipt.get   the signed receipt (readTeacherReceiptOrWithheld, the student's own read and schema check)
 //   teacher.submission-receipt-second.get   only after a 503 of the former: the receipt opens with the students' names
 //   evidence.log-keys.get            the server's public keys the receipt is checked against
+// While the names are not shown the server answers the record itself with 404 (its bytes name the work), so a
+// record that is not found is "withheld" when the receipt says so.
 // A receipt that cannot be read leaves the record readable: the chain is still recomputed, only the signature is
 // then "unavailable". Never throws.
 import { browserTransport, createApi, type ApiOptions } from "@/client/api";
@@ -48,12 +50,18 @@ async function readReceipt(documentId: string, options: ApiOptions): Promise<Rec
   }
 }
 
+/** Whether a record that was not found opens with the students' names: then the receipt of the work is withheld too. */
+export async function recordWithheld(documentId: string, options: ApiOptions = {}): Promise<boolean> {
+  return (await readReceipt(documentId, options)).kind === "withheld";
+}
+
 export function eventLogReader(current: () => boolean = () => true, options: ApiOptions = {}): EventLogCall {
   return async (documentId) => {
     if (documentId.length === 0) return { kind: "unavailable" };
     try {
       const record = await fetchReplayRecord(documentId, current, options.fetchImpl ?? browserTransport);
       if (record.kind === "signedOut") return { kind: "signedOut" };
+      if (record.kind === "notFound" && await recordWithheld(documentId, options)) return { kind: "withheld" };
       if (record.kind !== "ok") return { kind: "unavailable" };
       const receipt = await readReceipt(documentId, options);
       return { kind: "ready", segments: record.record.segments, head: record.record.head, receipt };

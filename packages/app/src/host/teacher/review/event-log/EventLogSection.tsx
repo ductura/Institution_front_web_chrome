@@ -74,6 +74,7 @@ export function EventLogView({ state, onRetry }: { state: EventLogState; onRetry
         <p><b>{t.notProof}</b></p>
         {state.kind === "loading" ? <Skeleton label={t.loading} />
           : state.kind === "signedOut" ? <p role="alert">{t.signedOut}</p>
+          : state.kind === "withheld" ? <p className="note" role="status">{t.withheld}</p>
           : state.kind === "unavailable" ? <>
             <p className="note" role="alert">{t.unavailable}</p>
             <Button onClick={onRetry}>{t.retry}</Button>

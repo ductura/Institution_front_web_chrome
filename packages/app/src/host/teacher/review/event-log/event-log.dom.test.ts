@@ -129,6 +129,15 @@ describe("Zapisnik događaja", () => {
     expect(part().dataset.state).toBe("ready");
   });
 
+  it("held back with the students' names: says when it opens, is no error and offers no other try (ARH-S8c)", async () => {
+    const { el, part } = await mount([{ kind: "withheld" }]);
+    expect(part().dataset.state).toBe("withheld");
+    expect(el.querySelector('[role="status"]')?.textContent).toBe(t.withheld);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector("button")).toBeNull();
+    expect(el.textContent).not.toContain(t.empty);
+  });
+
   it("a chain this browser cannot read is unavailable, not broken", async () => {
     const r = record(1);
     const segments = [r.segments[0]!.replace("ductus-edit-steps-v1", "ductus-edit-steps-v99")];

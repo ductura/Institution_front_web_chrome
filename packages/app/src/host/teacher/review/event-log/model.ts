@@ -21,7 +21,8 @@ export type ReceiptRead =
 
 export type EventLogRead =
   | { readonly kind: "ready"; readonly segments: readonly string[]; readonly head: EvidenceChainHeadV2 | null; readonly receipt: ReceiptRead }
-  | { readonly kind: "signedOut" | "unavailable" };
+  /** "withheld": the record opens when the assignment shows its students' names. */
+  | { readonly kind: "signedOut" | "unavailable" | "withheld" };
 
 export type ChainState =
   | { readonly kind: "intact" | "otherDocument" | "head" | "unavailable" }
@@ -43,7 +44,7 @@ export type EventRow = { readonly id: string; readonly sequence: number; readonl
 /** `signature` is null when the chain does not hold: a signature over a head that is not this one says nothing here. */
 export type EventLog = { readonly chain: ChainState; readonly signature: SignatureState | null; readonly notes: readonly Note[]; readonly rows: readonly EventRow[] };
 
-export type EventLogState = { readonly kind: "loading" | "signedOut" | "unavailable" } | { readonly kind: "ready"; readonly log: EventLog };
+export type EventLogState = { readonly kind: "loading" | "signedOut" | "unavailable" | "withheld" } | { readonly kind: "ready"; readonly log: EventLog };
 
 /** The step formats a segment may name (evidence-segment-v2.ts); a record of any other is not read here. */
 const FORMATS = [
