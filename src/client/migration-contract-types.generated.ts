@@ -107,6 +107,7 @@
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // ARH-S8c: teacher.declaration-fourth.get, teacher.submission-receipt-second.get from Institution_server 427039596 (API 1.437.0).
+// ARH-S8c: teacher.submissions-third.get, teacher.assignment-submissions-second.post, teacher.assignment-overview-second.get, teacher.assignment-follow-up-second.get, teacher.submission-detail-second.get from Institution_server c1bec3628 (API 1.441.0).
 // ARH-S8c: teacher.merlin-roster-second.get, teacher.submission-history-second.get, work.versions-second.get from Institution_server c1bec3628 (API 1.441.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
 // ARH-D3: institution.legal-addendum-proposals.get, institution.legal-addendum-decision.post from Institution_server 2feb76cc9 (API 1.424.0).
@@ -189,6 +190,13 @@ export type MigrationOperations = {
     body: { "versionNo": number };
     success: { status: 200; body: { "readAt": string }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_assignment_id" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "conflict" | "unavailable";
+  };
+  "teacher.assignment-overview-second.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "students": ({ "studentId": string; "givenName": string; "familyName": string; "groupName": string | null; "submitted": false; "requestedMinute": null; "afterDeadline": null; "evidenceRecord": null } | { "studentId": string; "givenName": string; "familyName": string; "groupName": string | null; "submitted": true; "requestedMinute": string; "afterDeadline": boolean; "evidenceRecord": "continuous" | "with_gaps" | null } | { "studentId": string; "givenName": null; "familyName": null; "groupName": string | null; "submitted": false; "requestedMinute": null; "afterDeadline": null; "evidenceRecord": null } | { "studentId": string; "givenName": null; "familyName": null; "groupName": string | null; "submitted": true; "requestedMinute": string; "afterDeadline": boolean; "evidenceRecord": "continuous" | "with_gaps" | null } | { "studentId": string; "givenName": null; "familyName": null; "groupName": null; "submitted": true; "requestedMinute": null; "afterDeadline": null; "evidenceRecord": "continuous" | "with_gaps" | null })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "teacher.assignment-overview.get": {
     params: { "assignmentId": string };
@@ -1254,6 +1262,13 @@ export type MigrationOperations = {
     success: { status: 200; body: { "eligible": true }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "practice_assignment" | "unavailable";
   };
+  "teacher.assignment-submissions-second.post": {
+    params: undefined;
+    query: undefined;
+    body: { "assignmentIds": (string)[] };
+    success: { status: 200; body: { "assignments": ({ "assignmentId": string; "submissions": ({ "studentId": string; "documentId": string | null; "submitted": false; "revision": null; "requestedMinute": null; "afterDeadline": null } | { "studentId": string; "documentId": string | null; "submitted": true; "revision": number; "requestedMinute": string; "afterDeadline": boolean } | { "studentId": string; "documentId": string | null; "submitted": true; "revision": number; "requestedMinute": null; "afterDeadline": null })[] })[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "unauthorized" | "unsupported_media_type" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
+  };
   "teacher.assignment-submissions.post": {
     params: undefined;
     query: undefined;
@@ -1331,12 +1346,26 @@ export type MigrationOperations = {
     success: { status: 200; body: { "filename": "potvrda-predaje.pdf"; "pdfBase64": string }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
+  "teacher.submission-detail-second.get": {
+    params: { "assignmentId": string; "studentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "studentId": string; "revision": number; "late": boolean | null; "document": string }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
   "teacher.submission-detail.get": {
     params: { "assignmentId": string; "studentId": string };
     query: undefined;
     body: undefined;
     success: { status: 200; body: { "studentId": string; "revision": number; "late": boolean; "document": string }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "teacher.submissions-third.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissions": ({ "studentId": string; "documentId": string | null; "submitted": false; "revision": null; "requestedMinute": null; "afterDeadline": null; "submissionId": null } | { "studentId": string; "documentId": string | null; "submitted": true; "revision": number; "requestedMinute": string; "afterDeadline": boolean; "submissionId": string | null } | { "studentId": string; "documentId": string | null; "submitted": true; "revision": number; "requestedMinute": null; "afterDeadline": null; "submissionId": string | null })[] }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "teacher.submissions.get": {
     params: { "assignmentId": string };
@@ -2485,6 +2514,13 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "reviews": ({ "reviewId": string; "byRubric": ({ "key": string; "label": string; "text": string })[]; "moderated"?: boolean; "response"?: string | null; "general": string | null; "submittedAt": string })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.assignment-follow-up-second.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "students": ({ "studentId": string; "noticeReadAt": string | null; "noticeAcknowledgedAt": string; "noticeVersionNo": number; "revisionState": "open" | "responded" | "closed" | "withdrawn"; "revisionChangedAt": string; "openRevisionCount": number } | { "studentId": string; "noticeReadAt": string | null; "noticeAcknowledgedAt": string; "noticeVersionNo": number; "revisionState": null; "revisionChangedAt": null; "openRevisionCount": number } | { "studentId": string; "noticeReadAt": string | null; "noticeAcknowledgedAt": null; "noticeVersionNo": null; "revisionState": "open" | "responded" | "closed" | "withdrawn"; "revisionChangedAt": string; "openRevisionCount": number } | { "studentId": string; "noticeReadAt": string | null; "noticeAcknowledgedAt": null; "noticeVersionNo": null; "revisionState": null; "revisionChangedAt": null; "openRevisionCount": number } | { "studentId": string; "withheld": true; "revisionState": "open" | "responded" | "closed" | "withdrawn" | null; "openRevisionCount": number })[] }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "teacher.assignment-follow-up.get": {
     params: { "assignmentId": string };
