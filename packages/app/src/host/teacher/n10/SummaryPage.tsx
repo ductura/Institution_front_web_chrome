@@ -70,7 +70,6 @@ function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
 }
 
 const KIND_LABEL: Record<ThresholdKind, string> = {
-  typed: originText.kindTyped,
   assistant_inserted: originText.kindAssistantInserted,
   assistant_match: originText.kindAssistantMatch,
   imported_file: originText.kindImportedFile,

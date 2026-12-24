@@ -15,11 +15,13 @@ export const ORIGIN_KINDS = [
 export type OriginKind = (typeof ORIGIN_KINDS)[number];
 
 /**
- * The kinds a faculty may set a threshold for. Not `unknown_input` (D-343): a phone keyboard, a dead key or the
- * device's dictation give it too, so a rule on it would count against the way a person writes. Its share is still shown.
+ * The kinds a faculty may set a threshold for. A threshold only says that there is too much of something, so two kinds
+ * hold none, though their share is still shown. Not `typed` (D-345): it would mark the student who wrote everything in
+ * Ductura. Not `unknown_input` (D-343): a phone keyboard, a dead key or the device's dictation give it too, so a rule on
+ * it would count against the way a person writes.
  */
-export type ThresholdKind = Exclude<OriginKind, "unknown_input">;
-export const holdsThreshold = (kind: OriginKind): kind is ThresholdKind => kind !== "unknown_input";
+export type ThresholdKind = Exclude<OriginKind, "typed" | "unknown_input">;
+export const holdsThreshold = (kind: OriginKind): kind is ThresholdKind => kind !== "typed" && kind !== "unknown_input";
 export const THRESHOLD_KINDS: readonly ThresholdKind[] = ORIGIN_KINDS.filter(holdsThreshold);
 
 /** The kinds a marked range may have in the text: the same closed list. */

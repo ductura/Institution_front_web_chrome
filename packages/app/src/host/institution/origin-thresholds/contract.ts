@@ -3,8 +3,8 @@
 //   institution.origin-thresholds-second.get                -> 200 { thresholds: [{ origin, thresholdPercent, strictness }] }
 //   institution.origin-threshold-second.put     { origin }  { thresholdPercent, strictness } -> 200 { changed }
 //   institution.origin-threshold-second.delete  { origin }  -> 204 (the kind has no threshold)
-// The contract still names a seventh kind, `unknown_input`, which holds no threshold any more (D-343): a server from
-// before may list one, and it is left out here after the answer is checked, so the rest is still shown.
+// The contract still names seven kinds, but `typed` (D-345) and `unknown_input` (D-343) hold no threshold any more: a
+// server from before may list one, and it is left out here after the answer is checked, so the rest is still shown.
 // There are no default thresholds: a kind the server does not list has none. Only the institution
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
@@ -35,7 +35,7 @@ export type WriteRefusal = "signedOut" | "denied" | "invalid" | "notSent" | "unc
 export type ThresholdsRead = { readonly kind: "ready"; readonly thresholds: readonly OriginThreshold[] } | { readonly kind: ReadRefusal };
 export type ThresholdWrite = { readonly kind: "saved" } | { readonly kind: WriteRefusal };
 
-// The contract's seven kinds, not the six shown: a shorter list would refuse the whole answer of an older server.
+// The contract's seven kinds, not the five shown: a shorter list would refuse the whole answer of an older server.
 const KIND: Schema = { anyOf: ORIGIN_KINDS.map((value): Schema => ({ const: value })) };
 const STRICT: Schema = { anyOf: STRICTNESS.map((value): Schema => ({ const: value })) };
 const READ_SCHEMA: Schema = {

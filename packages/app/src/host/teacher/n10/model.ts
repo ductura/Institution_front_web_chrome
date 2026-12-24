@@ -26,7 +26,7 @@ export type VersionsOutcome = { readonly kind: "ready"; readonly versions: reado
  */
 export type ThresholdState = "in_line" | "for_review" | "exceeded";
 export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
-/** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name `unknown_input`. */
+/** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name a kind without a threshold. */
 export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
 export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
@@ -96,8 +96,8 @@ const NO_NOTES: NotesOutcome = { kind: "unavailable" };
  * The comparison in the order of the closed list of origin kinds, so the screen never sorts kinds by their state.
  * An answer naming a kind twice, or a label that contradicts X and Y (in_line is exactly X <= Y), is not usable
  * (`null`), so two states of one kind or a state the numbers do not support never reach the screen. X and Y are
- * kept together or not at all (NF-NAS-6B). A row of `unknown_input` from an older server is left out once the answer
- * is checked: that kind holds no threshold any more (D-343).
+ * kept together or not at all (NF-NAS-6B). A row of `typed` (D-345) or `unknown_input` (D-343) from an
+ * older server is left out once the answer is checked: those kinds hold no threshold any more.
  */
 export function thresholdRows(comparison: readonly ThresholdAnswerRow[]): readonly ThresholdRow[] | null {
   const origins = comparison.map((row) => row.origin);

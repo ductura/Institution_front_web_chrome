@@ -10,7 +10,6 @@ export const thresholdMessages = {
   lead: "Fakultet za ove vrste podrijetla teksta može upisati prag u postotcima. Nema zadanih pragova: vrsta bez upisanog praga u sažetku nema oznaku.",
   notice: "Prag nije ocjena studenta i ne blokira predaju. Student vidi isto što i nastavnik.",
   kinds: {
-    typed: originText.kindTyped,
     assistant_inserted: originText.kindAssistantInserted,
     assistant_match: originText.kindAssistantMatch,
     imported_file: originText.kindImportedFile,
