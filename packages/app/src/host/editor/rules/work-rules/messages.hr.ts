@@ -31,6 +31,6 @@ export const workRulesHr = {
   none: "Nema takvog fakulteta.",
   done: "Natrag",
   saved: "Pravila rada su promijenjena. Tekst rada ostaje isti.",
-  failed: { notServed: "Ta pravila još nisu dostupna. Izbor nije promijenjen.", notYours: "Pravila ovog rada ne možete mijenjati.", failed: "Izbor nije spremljen. Pokušajte ponovno." },
+  failed: { notServed: "Ta pravila još nisu dostupna. Izbor nije promijenjen.", notYours: "Pravila ovog rada ne možete mijenjati.", failed: "Pravila nisu promijenjena. Pokušajte ponovno." },
   kinds: { graduate: "Diplomski rad", final: "Završni rad", doctoral: "Doktorski rad", specialist: "Specijalistički rad", seminar: "Seminarski rad", project: "Projektni rad", article: "Članak", any: "Opća pravila fakulteta" },
 } as const;
