@@ -3,7 +3,7 @@
 // state for the rehearsal, the top bar and step 3. The server is the VIZ "puno" scenario over the
 // contract's vectors, with the declaration, the withdrawal and the mentor's proof requests answered
 // per test. Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
@@ -78,6 +78,8 @@ async function openWorkTab(page: Page, width: number) {
   await page.getByRole("tab", { name: /^Rad/ }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
   await submitLink(page).scrollIntoViewIfNeeded();
+  // The tab's entries fade in; axe must not measure their contrast half way.
+  await settle(page);
 }
 
 for (const width of [390, 1280]) {
