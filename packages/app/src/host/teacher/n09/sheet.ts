@@ -51,6 +51,27 @@ export function originsBefore(history: readonly ParagraphHistoryEntry[], index: 
 
 export type SheetPiece = { kind: "plain" | "inserted" | "removed"; text: string; pasted: boolean } | { kind: "caret" };
 
+const WORD = /[\p{L}\p{M}\p{N}]/u;
+
+/**
+ * The pieces that follow a struck out word with no space between them ("odlukedonošenje"). The stylesheet sets them apart; the
+ * text of the work gets no character it does not have.
+ */
+export function apartPieces(all: readonly (readonly SheetPiece[] | null)[]): ReadonlySet<SheetPiece> {
+  const apart = new Set<SheetPiece>();
+  let struck = false;
+  for (const pieces of all) {
+    if (pieces === null) { struck = false; continue; }
+    for (const piece of pieces) {
+      if (piece.kind === "caret" || piece.text === "") continue;
+      const chars = [...piece.text];
+      if (struck && piece.kind !== "removed" && WORD.test(chars[0]!)) apart.add(piece);
+      struck = piece.kind === "removed" && WORD.test(chars[chars.length - 1]!);
+    }
+  }
+  return apart;
+}
+
 /**
  * The pieces of each text of a paragraph (null for an inline atom, which has none), cut at the shown change and wherever
  * pasted text begins or ends. The caret stands after what the change put in, or after what it took out.

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { n09Messages as m } from "./messages.hr";
 import {
-  DEFAULT_SPEED, keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, sessionAt, sessionDate, sessionMinutes, sessionSpans, SPEEDS, sourceTag, stepDelay, stepsIn,
+  DEFAULT_SPEED, keyAction, followingStep, parseSpeed, playable, precedingStep, realTimeOffered, sessionAt, sessionDate, sessionDay, sessionMinutes, sessionSpans, SPEEDS, sourceTag, speedLabel, stepDelay, stepsIn,
 } from "./model";
 
 describe("N-09 model", () => {
   it("plays key by key at 120 / speed ms and supports all nine replay speeds (2× by default)", () => {
     expect(SPEEDS).toEqual([0.5, 1, 2, 4, 8, 16, 32, 64, 128]);
     expect(SPEEDS.map((s) => stepDelay(s))).toEqual([240, 120, 60, 30, 15, 7.5, 3.75, 1.875, 0.9375]);
+    expect(SPEEDS.slice(0, 3).map(speedLabel)).toEqual(["0,5×", "1×", "2×"]);
     expect(parseSpeed("8")).toBe(8);
     expect(parseSpeed("1")).toBe(1);
     expect(parseSpeed("5")).toBe(DEFAULT_SPEED);
@@ -17,11 +18,11 @@ describe("N-09 model", () => {
     expect(realTimeOffered).toBe(false);
   });
   it("names sources as the prototype does", () => {
-    expect(sourceTag("editor")).toEqual({ text: "utipkano", typed: true });
+    expect(sourceTag("editor")).toEqual({ text: "upisano", typed: true });
     expect(sourceTag("paste")).toEqual({ text: "zalijepljeno", typed: false });
     // PASTE-IZVOR: the outside class is the editor's observation and carries the note that it proves no authorship.
     expect(sourceTag("paste", "word")).toEqual({ text: "zalijepljeno, editor opazio: uređivač teksta (nije dokaz autorstva)", typed: false });
-    expect(sourceTag("editor", "web")).toEqual({ text: "utipkano", typed: true });
+    expect(sourceTag("editor", "web")).toEqual({ text: "upisano", typed: true });
     expect(sourceTag("unattributed").typed).toBe(false);
   });
   it("steps over changes from 1 and stops at both ends", () => {
@@ -126,6 +127,7 @@ describe("N-09 model", () => {
       expect(sessionMinutes(sessions[2]!)).toBe(100);
       expect(sessionDate(sessions[0]!.startedAt)).toBe("14. 10. 2026.");
       expect(sessionDate(sessions[2]!.startedAt)).toBe("16. 10. 2026.");
+    expect(sessionDay(sessions[2]!.startedAt)).toBe("16. 10.");
     });
     it("words a row of the list, and keeps the old note for a record with no sessions", () => {
       expect(m.sessionRow(2, "15. 10. 2026.", "manje od minute, promjena 3")).toBe("Sesija 2: 15. 10. 2026., manje od minute, promjena 3");

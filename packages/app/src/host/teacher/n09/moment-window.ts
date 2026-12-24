@@ -41,8 +41,8 @@ export function momentWindow(
     ...gaps.filter(falls).map((after) => ({ order: after + 0.5, row: { entry: "gap", after } as MomentRow })),
   ].sort((a, b) => a.order - b.order).map(({ row }) => row);
   return {
-    before: rows(groups.slice(from, at), (after) => after > low && after < step),
-    after: rows(groups.slice(at + 1, to + 1), (after) => after >= step && after < high),
+    before: rows(groups.slice(from, at), (after) => after >= low && after < step),
+    after: rows(groups.slice(at + 1, to + 1), (after) => after >= step && after <= high),
     atStart,
     atEnd,
   };

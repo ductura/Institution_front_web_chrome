@@ -222,7 +222,7 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 var(--ff-heading, Newsreader, var(--ff-manuscript)); }
+.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 var(--ff-brand); }
 .wordmark { padding-top: 4px; letter-spacing: -.048em; }
 @media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }

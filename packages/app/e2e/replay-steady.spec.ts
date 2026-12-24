@@ -51,18 +51,19 @@ test("whole work crosses all sessions unless the reader opts in to a pause", asy
   await page.goto(path + "?promjena=0");
   const player = page.locator("[data-rp-window]");
   const play = player.locator("[data-play]");
-  const slider = player.getByLabel("Pomak kroz cijeli rad");
+  const slider = player.getByLabel("Položaj u zapisu");
   await expect(slider).toHaveAttribute("aria-valuetext", "Promjena 0 od 5");
   await play.click();
   await expect(slider).toHaveValue("5", { timeout: 15000 });
   await expect(play).toHaveAttribute("aria-pressed", "false");
-  const settings = player.getByRole("button", { name: "Postavke reprodukcije" });
+  const settings = player.getByRole("button", { name: "Postavke", exact: true });
   for (const width of [1440, 1024, 844, 768, 390]) {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
     await expect(settings).toBeVisible();
     await expect.poll(() => player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   }
   await settings.click();
+  await player.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
   const pause = page.getByLabel("Zastani između sesija");
   await expect(pause).not.toBeChecked();
   await pause.check();

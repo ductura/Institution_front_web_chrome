@@ -403,20 +403,19 @@ test("NZ-16: choosing another assignment opens its export with the focus on the 
 for (const width of [390, 1280]) {
   for (const theme of ["dark", "light"] as const) {
     test(`axe: roster, code, team and export, ${width} px, ${theme}`, async ({ page }) => {
-      const setTheme = () => page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       const noScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
 
       await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-      await setTheme();
+      await setTheme(page, theme);
       await page.getByLabel("Stanje").selectOption("late");
       await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2"]);
       expect(await axe(page)).toEqual([]);
       await noScroll();
 
       await openCourse(page);
-      await setTheme();
+      await setTheme(page, theme);
       const card = page.getByRole("region", { name: COURSE_NAME });
       await expect(card).toContainText("Vrijedi do 1. 12. 2099. u 23:59.");
       await openMore(page);
@@ -441,7 +440,7 @@ for (const width of [390, 1280]) {
       await noScroll();
 
       await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/merlin`);
-      await setTheme();
+      await setTheme(page, theme);
       await page.getByRole("button", { name: "Pripremi paket za Merlin" }).click();
       await expect(page.getByTestId("merlin-status")).toContainText("Paket je spreman.", { timeout: 10_000 });
       expect(await axe(page)).toEqual([]);

@@ -11,7 +11,7 @@ type Route = "student.assignments.get" | "student.mentored-assignments.get";
 type None = { params: undefined; query: undefined; body: undefined };
 const NONE: None = { params: undefined, query: undefined, body: undefined };
 
-/** The two reads, as createApi() or serverApi() gives them. */
+/** The two reads, as createApi() gives them. */
 export type AssignmentsApi = <Id extends Route>(id: Id, input: None) => Promise<ApiResult<Id>>;
 
 type Assignments = ApiResult<"student.assignments.get">;

@@ -61,7 +61,7 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
   return (
     <OglModal title={t.dialogTitle} onClose={onClose} error={message}>
       <OglField name={t.title}>
-        <input type="text" value={title} onChange={(event) => edit(setTitle)(event.target.value)} />
+        <input type="text" data-work-text="" value={title} onChange={(event) => edit(setTitle)(event.target.value)} />
         {nearLimit(titleLength) ? <small>{t.counter(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small> : null}
       </OglField>
       <div className={oglStyles.grid2}>
@@ -77,11 +77,11 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
       <OglCheck label={t.header} checked={header} onChange={() => edit(setHeader)(!header)} />
       <More summary={t.more}>
         <OglField name={t.cells}>
-          <textarea value={cells} rows={6} spellCheck={false} data-table-cells="" onChange={(event) => write(event.target.value)} />
+          <textarea data-work-text="" value={cells} rows={6} spellCheck={false} data-table-cells="" onChange={(event) => write(event.target.value)} />
           <small>{t.cellsHint}</small>
         </OglField>
         <OglField name={t.source}>
-          <input type="text" value={source} placeholder={t.sourcePlaceholder} onChange={(event) => edit(setSource)(event.target.value)} />
+          <input type="text" data-work-text="" value={source} placeholder={t.sourcePlaceholder} onChange={(event) => edit(setSource)(event.target.value)} />
           {nearLimit(sourceLength) ? <small>{t.counter(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small> : null}
         </OglField>
       </More>

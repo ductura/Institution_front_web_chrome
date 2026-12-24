@@ -39,7 +39,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.goto(path + "?promjena=2");
     const player = page.locator("[data-rp-window]");
-    const slider = player.getByLabel("Pomak kroz cijeli rad");
+    const slider = player.getByLabel("Položaj u zapisu");
     await expect(slider).toHaveValue("2");
     await page.keyboard.press("Escape");
     const resume = page.getByRole("button", { name: "Nastavi od promjene 2", exact: true });

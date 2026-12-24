@@ -22,6 +22,16 @@ export type Labels = {
 export const nodesOf = (doc: ExportDocument): readonly DocumentNodeV4[] => doc.nodes as readonly DocumentNodeV4[];
 export const sourcesOf = (doc: ExportDocument): readonly DocumentSource[] => ("sources" in doc ? doc.sources : []);
 
+const plainTitle = (title: string): string => title.trim().replace(/\s+/gu, " ").toLocaleLowerCase("hr");
+
+/** The work ends with its own chapter for the literature, so the list goes under it without another title (DAN-1680). */
+export function endsWithLiterature(doc: ExportDocument): boolean {
+  const last = nodesOf(doc).findLast((node) => node.type === "heading");
+  if (last === undefined) return false;
+  const title = plainTitle(last.children.map((child) => (child.type === "text" ? child.text : "")).join(""));
+  return t.bibliographyTitles.some((own) => plainTitle(own) === title);
+}
+
 export function labelsOf(doc: ExportDocument): Labels {
   const headings = new Map<string, string>();
   const numbers = new Map<string, number>();

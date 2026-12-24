@@ -1,15 +1,17 @@
 "use client";
 
-// "Prati promjene" (REP-5): opened by a click or Enter on a paragraph of the sheet. Replays only that paragraph, lists its
-// changes (a click jumps to one) and goes back to the whole work. Only what the record holds is shown: no time, no invented names.
+// "Prati promjene" (REP-5): opened by a click or Enter on a paragraph of the sheet, in the rows of the prototype's dialogs.
+// Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
+// holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { SentenceTrail } from "./SentenceTrail";
-import { changeKindOf, shorten } from "./display";
 import { displayMessages as d } from "./display.messages.hr";
-import { DisplayDialog } from "./DisplayDialog";
-import styles from "./Display.module.css";
+import { kindClass, kindTitle, type LookKind } from "./kinds";
+import { KindIcon } from "./KindIcon";
+import { brief } from "./panel-model";
+import { ReplayDialog } from "./ReplayDialog";
 
-export type ParagraphChange = { index: number; removed: string; inserted: string; pasted: boolean; annotation?: string | null };
+export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null };
 
 export function ParagraphDialog({ ordinal, trail, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
   trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
@@ -21,33 +23,37 @@ export function ParagraphDialog({ ordinal, trail, changes, isScoped, narrowed, o
   onOnly: () => void; onWhole: () => void; onJump: (index: number) => void; onClose: () => void;
 }) {
   return (
-    <DisplayDialog id="rp-paragraph" title={d.paragraphTitle(ordinal)} onClose={onClose}>
-      <div className={styles.choices}>
+    <ReplayDialog id="rp-paragraph" title={d.paragraphTitle(ordinal)} onClose={onClose}>
+      <ul className="popis">
         {!isScoped && (
-          <button type="button" className={styles.option} data-act="only" disabled={changes.length === 0} onClick={onOnly}>
-            <b>{d.paragraphOnly}</b><span>{d.paragraphOnlyNote}</span>
-          </button>
+          <li><button type="button" className="red" data-act="only" disabled={changes.length === 0} onClick={onOnly}>
+            <span className="ik"><KindIcon name="tree" /></span><b>{d.paragraphOnly}</b><small>{d.paragraphOnlyNote}</small>
+          </button></li>
         )}
         {narrowed && (
-          <button type="button" className={styles.option} data-act="whole" onClick={onWhole}>
-            <b>{d.paragraphWhole}</b><span>{d.paragraphWholeNote}</span>
-          </button>
+          <li><button type="button" className="red" data-act="whole" onClick={onWhole}>
+            <span className="ik"><KindIcon name="work" /></span><b>{d.paragraphWhole}</b><small>{d.paragraphWholeNote}</small>
+          </button></li>
         )}
-      </div>
+      </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
-      <h3 className={styles.groupTitle}>{d.paragraphChanges}</h3>
-      {changes.length === 0 ? <p className={styles.note}>{d.paragraphNone}</p> : (
-        <ul className={styles.changes}>
-          {changes.map((c) => (
-            <li key={c.index}>
-              <button type="button" className={styles.option} onClick={() => onJump(c.index)}>
-                <b>{d.paragraphChange(c.index)}</b>
-                <span>{c.annotation ?? d.kind[changeKindOf(c.removed, c.inserted, c.pasted)]}{shorten(c.removed !== "" ? c.removed : c.inserted, 40) !== "" ? `: ${shorten(c.removed !== "" ? c.removed : c.inserted, 40)}` : ""}</span>
-              </button>
-            </li>
-          ))}
+      <h3 className="pod">{d.paragraphChanges}</h3>
+      {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
+        <ul className="popis" data-changes="">
+          {changes.map((c) => {
+            const gone = c.inserted.trim() === "";
+            return (
+              <li key={c.index}>
+                <button type="button" className="red" onClick={() => onJump(c.index)}>
+                  <span className={`ik ${kindClass(c.kind)}`}><KindIcon name={c.kind} /></span>
+                  <b className={kindClass(c.kind)}>{c.annotation ?? kindTitle(c.kind)}</b>{" "}<i>{c.index}</i>{" "}
+                  <small className={gone ? "izvod van" : "izvod"}>{brief(gone ? c.removed : c.inserted, 64)}</small>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </DisplayDialog>
+    </ReplayDialog>
   );
 }

@@ -91,7 +91,7 @@ function requestMeta(request: MentorshipRequest) {
 }
 
 /**
- * TODO(ugovor): this server page (src/app) has no transport yet; the app host
+ * TODO(ugovor): this server page has no transport yet; the app host
  * (packages/app, teacher/mentorships) passes createApi, which sends
  * mentorship.request-approve.post and mentorship.request-decline.post.
  */

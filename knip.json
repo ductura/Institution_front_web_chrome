@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": [
-    "src/_cekanje/**",
     "packages/ui/**",
     "packages/app/src/host/editor/**",
     "src/components/editor/**",
@@ -14,8 +13,7 @@
     ".": {
       "entry": [
         "scripts/**/*.{mjs,js,ts}",
-        "e2e/**/*.{ts,mjs,js}",
-        "src/_cekanje/**/*.{ts,tsx}"
+        "e2e/**/*.{ts,mjs,js}"
       ],
       "project": [
         "scripts/**/*.{mjs,js,ts}",

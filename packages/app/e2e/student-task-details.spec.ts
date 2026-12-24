@@ -80,6 +80,7 @@ for (const width of [320, 390, 1280]) {
       await expect(page.getByTestId("my-submissions")).toBeAttached();
       await fits(page);
       await page.goto("/aplikacija/student/nastavi-pisati");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.locator(`main a[href="${workspace}${T1}"]`).click();
       await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
       await fits(page);

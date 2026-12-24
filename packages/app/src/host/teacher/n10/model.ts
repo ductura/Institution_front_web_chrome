@@ -6,7 +6,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
-import { ORIGIN_KINDS, type OriginKind } from "../../shared/provenance/origin";
+import { ORIGIN_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { matchText } from "../../shared/provenance/match-messages.hr";
 import { percentHr } from "../../shared/provenance/origin-model";
 import { n10Messages as text } from "./messages.hr";
@@ -25,9 +25,9 @@ export type VersionsOutcome = { readonly kind: "ready"; readonly versions: reado
  * „izmjereno X % prema pravilu Y %”. A row keeps X and Y only when both are sent.
  */
 export type ThresholdState = "in_line" | "for_review" | "exceeded";
-export type ThresholdRow = { readonly origin: OriginKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
-/** A row as the contract gives it: the label, and X and Y when the server sends them. */
-export type ThresholdAnswerRow = ThresholdRow;
+export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
+/** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name a kind without a threshold. */
+export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
 export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
@@ -96,13 +96,15 @@ const NO_NOTES: NotesOutcome = { kind: "unavailable" };
  * The comparison in the order of the closed list of origin kinds, so the screen never sorts kinds by their state.
  * An answer naming a kind twice, or a label that contradicts X and Y (in_line is exactly X <= Y), is not usable
  * (`null`), so two states of one kind or a state the numbers do not support never reach the screen. X and Y are
- * kept together or not at all (NF-NAS-6B).
+ * kept together or not at all (NF-NAS-6B). A row of `typed` (D-345) or `unknown_input` (D-343) from an
+ * older server is left out once the answer is checked: those kinds hold no threshold any more.
  */
 export function thresholdRows(comparison: readonly ThresholdAnswerRow[]): readonly ThresholdRow[] | null {
   const origins = comparison.map((row) => row.origin);
   if (new Set(origins).size !== origins.length) return null;
   if (comparison.some((row) => !labelAgrees(row))) return null;
-  return [...comparison]
+  return comparison
+    .filter((row): row is ThresholdRow => holdsThreshold(row.origin))
     .sort((a, b) => ORIGIN_KINDS.indexOf(a.origin) - ORIGIN_KINDS.indexOf(b.origin))
     .map(({ origin, state, measuredPercent: x, thresholdPercent: y }) =>
       (x === undefined || y === undefined ? { origin, state } : { origin, state, measuredPercent: x, thresholdPercent: y }));

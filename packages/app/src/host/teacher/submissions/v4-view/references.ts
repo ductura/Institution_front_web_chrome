@@ -2,14 +2,14 @@
 // of a submitted document. Pure: derived from the submitted document each time, nothing is stored or sent. The
 // style is the caller's (work-style.ts reads the one kept at the submission); without it the default (FPZG) is used.
 import {
-  deriveBibliography, deriveFootnoteNotes, formatCitation, type Bibliography,
+  deriveBibliography, deriveFootnoteNotes, formatCitation, type Bibliography, type CitationStyle,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type {
-  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4,
+  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, CitationNodeV3, DocumentNodeV4, InlineNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "../work-style";
-import { v4ViewMessages as text } from "./messages.hr";
+import { joinedCitations, withVia } from "../../../editor/sources-mention/citation-text";
 
 export type References = {
   /** The in-text form of each citation atom (identity of the node in the document). */
@@ -35,9 +35,25 @@ function inlineBlocks(nodes: readonly DocumentNodeV4[]): Inlines[] {
   });
 }
 
+/** The text of every citation of one block, as the student's sheet shows it. */
+export function citationTexts<T extends { readonly type: string }>(
+  children: readonly T[], bibliography: Bibliography, style: CitationStyle,
+): Map<T, string> {
+  type Citation = T & CitationNodeV3;
+  const isCitation = (node: T | undefined): node is Citation => node?.type === "citation";
+  const cited = children.filter(isCitation);
+  const lines = cited.map((node) => {
+    const line = formatCitation(node, bibliography, style);
+    return line === undefined ? null : withVia(line, node.via);
+  });
+  const touches = children.flatMap((node, i) => isCitation(node) ? [isCitation(children[i - 1])] : []);
+  const texts = joinedCitations(lines, touches);
+  return new Map(cited.map((node, i) => [node, texts[i]!]));
+}
+
 /**
  * The citations, footnotes and literature of a v3 or v4 document. A citation of a source the document does not list is
- * shown as `citationOrphan`; a source cited more than once is listed once. In the footnote system citations and
+ * marked as missing; a source cited more than once is listed once. In the footnote system citations and
  * footnotes share one numbering and the notes hold the text of both, as in the student's editor.
  */
 export function referencesOf(
@@ -70,10 +86,10 @@ export function referencesOf(
       .forEach((atom, i) => footnoteNumbers.set(atom, i + 1));
     return { citations, footnoteNumbers, chapterNumbers, footnotes: notes.map((note) => note.text), literature };
   }
+  for (const { children } of blocks) citationTexts(children, bibliography, style).forEach((line, atom) => citations.set(atom, line));
   const footnotes: string[] = [];
   for (const atom of atoms) {
-    if (atom.type === "citation") citations.set(atom, formatCitation(atom, bibliography, style) ?? text.citationOrphan);
-    else if (atom.type === "footnote") {
+    if (atom.type === "footnote") {
       footnotes.push(atom.text);
       footnoteNumbers.set(atom, footnotes.length);
     }

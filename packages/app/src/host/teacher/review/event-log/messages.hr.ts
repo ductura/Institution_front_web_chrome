@@ -41,7 +41,7 @@ export const eventLogMessages = {
   colSteps: "Broj koraka",
   more: "Prikaži starije",
   sources: {
-    editor: "utipkano",
+    editor: "upisano",
     paste: "zalijepljeno (izvor nije opažen)",
     cut: "izrezano",
     drop: "povučeno i ispušteno (izvor nije opažen)",

@@ -1,6 +1,7 @@
 // ARH-D3: /ustanova/pravni-dodatak over a fake institution server (page.route). What is in force per language, the versions
 // with their state, and a new proposal after a confirmation; a refusal never loses the written text. Invented data only.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -213,7 +214,7 @@ test("leaving with written text asks first, also when the form is closed", async
   expect(await serious(page)).toEqual([]);
   // The safe answer has the focus, so Enter never discards the text.
   await expect(dialog.getByRole("button", { name: "Ostani na stranici" })).toBeFocused();
-  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await setTheme(page, "light");
   expect(await serious(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Ostani na stranici" }).click();
   await expect(page).toHaveURL(new RegExp(`${ADDRESS}$`));

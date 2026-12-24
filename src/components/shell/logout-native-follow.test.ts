@@ -22,7 +22,7 @@ function sources(dir: string): string[] {
 }
 
 /** A source takes part in signing out when it posts the logout or renders a sign-out control. */
-const SIGN_OUT = /\b(signOut|signOutHere|postLogout)\(|<(LocalLogout|ShellLogout|ShellSignOut|SignOutDialogButton)\b|\bafterSignOut\s*=/;
+const SIGN_OUT = /\b(signOut|signOutHere|postLogout)\(|<(LocalLogout|ShellLogout|SignOutDialogButton)\b|\bafterSignOut\s*=/;
 
 /**
  * Leaving without the route: allowed only where the page's session already
@@ -66,7 +66,6 @@ describe("every confirmed sign-out follows the logout route natively (INT-20c)",
     expect(files.map(([file]) => file)).toEqual(expect.arrayContaining([
       "packages/app/src/host/SignOut.tsx",
       "packages/app/src/host/editor/save-status/EditorSessionControls.tsx",
-      "src/components/shell/ShellSignOut.tsx",
       "src/components/editor/LocalDocument.tsx",
       "src/client/api.ts",
     ]));

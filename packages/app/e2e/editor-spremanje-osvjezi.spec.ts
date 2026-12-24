@@ -77,6 +77,43 @@ test("typed text is sent to the server and is there after a reload in a fresh br
   await fresh.close();
 });
 
+// The slash's /provjera puts the "to be checked" mark into the text, and the mark is part of the evidence like any text.
+test("the mark from /provjera is sent to the server and is there after a reload in a fresh browser", async ({ page, browser, baseURL }) => {
+  const stored = { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") };
+  const commits: string[] = [];
+  await serve(page, stored, commits);
+  const editor = await open(page);
+  await expect(editor).not.toContainText("[?]");
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  // The browser reports a moved caret a moment after the key; an Enter before that splits the paragraph at the old place.
+  await expect.poll(() => editor.evaluate((el) => {
+    const { anchorNode, anchorOffset } = getSelection()!;
+    const rest = document.createRange();
+    rest.selectNodeContents(el.querySelector("p")!);
+    rest.setStart(anchorNode!, anchorOffset);
+    return rest.toString();
+  })).toBe("");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/provjera");
+  await expect(page.getByRole("dialog", { name: "Naredbe" }).getByRole("option", { selected: true })).toContainText("/provjera");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(TYPED);
+  const line = `[?] ${TYPED}`;
+  await expect(editor.locator("p", { hasText: line })).toHaveCount(1);
+  await expect(editor).not.toContainText("/provjera");
+  const holds = (document: string) => Buffer.from(document, "base64").toString("utf8").includes(line);
+  await expect.poll(() => commits.some(holds), { timeout: 30_000 }).toBe(true);
+
+  stored.document = [...commits].reverse().find(holds)!;
+  const fresh = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+  const again = await fresh.newPage();
+  await serve(again, stored, []);
+  await expect((await open(again)).locator("p", { hasText: line })).toHaveCount(1);
+  await fresh.close();
+});
+
 // PERF-8: the save's hashing really runs in the evidence worker of `next start`, under the loader's own CSP. If the
 // build renamed the loader (the CSP route would miss it) or the worker failed, the page would fall back to its own
 // thread without a word; here the worker must load with WORKER_LOADER_CSP, answer the save and still be alive.
