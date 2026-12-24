@@ -142,3 +142,54 @@ test("the width handle is on the sheet only while the picture is chosen (ED-OKVI
   await text.click();
   await expect(handle).toBeHidden();
 });
+
+for (const [kind, width] of [["mouse", 1440], ["touch", 390], ["touch", 768]] as const) {
+  test.describe(`the width handle dragged by ${kind} at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, ...(kind === "touch" ? { hasTouch: true, isMobile: true } : {}) });
+
+    test("two drags in a row: the picture stays chosen and the handle stays on it", async ({ page }) => {
+      const editor = await openPicture(page);
+      const picture = editor.locator("[data-image]").getByRole("img");
+      const handle = editor.locator("[data-image-resize]");
+      await picture.scrollIntoViewIfNeeded();
+      if (kind === "touch") await picture.tap(); else await picture.click();
+      await expect(handle).toBeVisible();
+      const touch = kind === "touch" ? await page.context().newCDPSession(page) : null;
+      const drag = async (by: number) => {
+        await handle.scrollIntoViewIfNeeded();
+        const box = (await handle.boundingBox())!;
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        if (!touch) {
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + by, y, { steps: 5 });
+          await page.mouse.up();
+          return;
+        }
+        // A real touch, so the browser places its own caret and mouse events after it as on a phone.
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        // A finger rests before it moves: long enough for the browser to take it for a long press.
+        await page.waitForTimeout(700);
+        for (const part of [0.25, 0.5, 0.75, 1]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + by * part, y }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      const now = async () => Number(await handle.getAttribute("aria-valuenow"));
+      let before = await now();
+      for (const by of [-30, -20]) {
+        await drag(by);
+        await expect.poll(now).toBeLessThan(before);
+        before = await now();
+        // The late mouse and selection events of the gesture have passed.
+        await page.waitForTimeout(400);
+        await expect(handle).toBeVisible();
+        expect(await now()).toBe(before);
+      }
+      // The selection is the picture itself, not only the focus on the handle.
+      await handle.evaluate((element) => { (element as HTMLElement).blur(); });
+      await expect(handle).toBeVisible();
+      // A click in the text still lets the picture go.
+      await editor.locator("p").first().click();
+      await expect(handle).toBeHidden();
+    });
+  });
+}

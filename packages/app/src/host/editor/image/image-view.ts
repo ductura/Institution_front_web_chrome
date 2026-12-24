@@ -139,12 +139,13 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       inset: `${(-100 * crop.top) / down}% auto auto ${(-100 * crop.left) / across}%`,
     });
   };
-  const save = (width: number) => {
+  /** `select`: the picture is chosen afterwards even if the gesture took the selection away. */
+  const save = (width: number, select = chosen()) => {
     const at = getPos();
     if (!view.editable || at === undefined || view.state.doc.nodeAt(at) !== node || Number(node.attrs.widthPercent) === width) return;
     const tr = view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width });
     // The new width replaces the node, which would drop the selection and the handle with it.
-    view.dispatch(chosen() ? tr.setSelection(NodeSelection.create(tr.doc, at)) : tr);
+    view.dispatch(select ? tr.setSelection(NodeSelection.create(tr.doc, at)) : tr);
   };
   handle.addEventListener("keydown", (event) => {
     if (!view.editable || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -162,6 +163,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     event.stopPropagation();
     save(clampWidth(next));
   });
+  // A press on the handle would put the caret beside the picture (a mouse at once, a finger with its long press).
+  for (const press of ["mousedown", "touchstart"]) handle.addEventListener(press, (event) => { if (event.cancelable) event.preventDefault(); });
   handle.addEventListener("pointerdown", (event) => {
     const full = dom.clientWidth;
     if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
@@ -196,7 +199,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       reset();
-      if (e.type === "pointerup" && !reflowed()) save(width);
+      if (e.type === "pointerup" && !reflowed()) save(width, true);
     };
     cancel = reset;
     win?.addEventListener("resize", onResize);
@@ -257,7 +260,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   return {
     dom,
     update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
-    stopEvent: (event) => event.target === handle && event.type === "keydown",
+    // The handle's own keys and gestures: ProseMirror would read a press on it as a click beside the picture.
+    stopEvent: (event) => event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type),
     ignoreMutation: () => true,
     destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },
   };
