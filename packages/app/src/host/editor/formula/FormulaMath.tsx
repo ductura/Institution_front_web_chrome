@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 
-import "katex/dist/katex.min.css";
 import styles from "./FormulaDialog.module.css";
 import { FormulaHtml } from "./FormulaHtml.tsx";
 import { renderTex } from "./render.ts";

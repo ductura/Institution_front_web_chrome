@@ -3,7 +3,7 @@
 // compares a time with a deadline. This module makes no network call; the page that mounts the
 // screen passes the port (src/client/teacher-submissions.ts).
 import type { SubmissionsRead, SubmittedRow, VersionRead } from "../../../../../../src/client/teacher-submissions.ts";
-import { deriveBibliography, deriveFootnoteNotes, formatCitation } from "../../../../../editor-core/src/document/citation/index.ts";
+import { deriveBibliography, deriveFootnoteNotes } from "../../../../../editor-core/src/document/citation/index.ts";
 import { validateVersionedDocument } from "../../../../../editor-core/src/document/document/validate.ts";
 import {
   isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type InlineNode,
@@ -11,7 +11,7 @@ import {
 import { validateDocumentV4, validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { submissionsMessages as text } from "./messages.hr";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "./work-style";
-import { v4ViewMessages } from "./v4-view/messages.hr";
+import { citationTexts } from "./v4-view/references";
 
 export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletItem" | "quote"; readonly text: string; readonly runs?: readonly InlineNode[] };
 export type DocumentView =
@@ -80,12 +80,11 @@ function citedBlocks(parsed: Record<string, unknown>, { style, footnotes }: Refe
   const doc: CanonicalDocumentV2 = outcome.doc;
   const bibliography = deriveBibliography(doc, style);
   let note = 0;
-  const blocks = doc.nodes.map((node) => legacyBlock(node.type, node.children.map((child): InlineNode =>
-    child.type === "citation"
-      ? footnotes
-        ? { type: "text", text: ` [${++note}]`, marks: [] }
-        : { type: "text", text: formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan, marks: [] }
-      : child)));
+  const blocks = doc.nodes.map((node) => {
+    const texts = citationTexts(node.children, bibliography, style);
+    return legacyBlock(node.type, node.children.map((child): InlineNode =>
+      child.type === "citation" ? { type: "text", text: footnotes ? ` [${++note}]` : texts.get(child)!, marks: [] } : child));
+  });
   const literature = bibliography.entries.map((entry) => entry.text);
   if (!footnotes) return { kind: "ready", blocks, literature };
   const notes = deriveFootnoteNotes(doc as unknown as CanonicalDocumentV3, style).map((entry) => entry.text);
