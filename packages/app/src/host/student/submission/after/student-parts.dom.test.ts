@@ -34,6 +34,7 @@ const type = (text: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   act.reply.mockResolvedValue(null);
+  act.refresh.mockResolvedValue(true);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -90,6 +91,20 @@ describe("the student's submitted work", () => {
     expect($(".fr-sidebody").textContent).toContain("Komentare trenutačno nije moguće učitati");
     press("osvjezi");
     expect(act.refresh).toHaveBeenCalled();
+  });
+
+  it("says so when another try did not read everything either", async () => {
+    start(screenOf("Tekst", { unread: { text: false, standing: false, comments: true, tasks: false } }));
+    press("panel:remarks");
+    press("osvjezi");
+    await Promise.resolve();
+    expect($("#notice").textContent).toBe("");
+    for (const answer of [() => Promise.resolve(false), () => Promise.reject(new Error("offline"))]) {
+      $("#notice").textContent = "";
+      act.refresh.mockImplementationOnce(answer);
+      press("osvjezi");
+      await vi.waitFor(() => expect($("#notice").textContent).toBe("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije."));
+    }
   });
 
   it("leads to the rest of the submission and out of the work from the menu", () => {

@@ -111,8 +111,12 @@ describe("the student's submitted work", () => {
   it("says that the text cannot be read and reads it again on request", async () => {
     const readable = api.answer;
     api.answer = { ok: false, status: 503, code: "unavailable" };
-    await mount(workOf(7));
+    await mount({ ...workOf(7), standing: null, unread: ["due", "conclusion"] });
     await until(() => host.querySelector("#material [role=alert]") !== null);
+    expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
+    await act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });
+    await until(() => host.querySelector("#notice")!.textContent !== "");
+    expect(host.querySelector("#notice")!.textContent).toBe("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.");
     expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
     api.answer = readable;
     await act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });

@@ -20,7 +20,8 @@ export type StudentActions = {
   readonly screen: () => StudentScreen;
   /** Null when the reply was sent, otherwise why not. */
   readonly reply: (thread: string, text: string) => Promise<string | null>;
-  readonly refresh: () => void;
+  /** Reads again what could not be read; false when something is still missing. */
+  readonly refresh: () => Promise<boolean>;
   readonly saveConclusion: () => void;
   readonly openEditor: () => void;
   /** Withdrawal, attachments, grade, instructions and how the work came about: what the prototype has no place for. */
@@ -84,6 +85,10 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
     const t = linked(id); if (!t.length) return;
     dlg(h(chapterName(id)) + ", komentari", `<div class="fr-stack">${t.map(commentBox).join("")}</div>`, B("dismiss", "Zatvori", "", "soft"));
   }
+  async function ponovno() {
+    const read = await act.refresh().catch(() => false);
+    if (!read && body.contains(kit.popup)) message("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.", true);
+  }
   async function salji(id: string) {
     const text = nacrti[id]?.trim();
     if (!text || sending.has(id)) return;
@@ -132,7 +137,7 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
       if (a === "odustani") { delete nacrti[k]; osvjezi(k); }
       if (a === "salji") void salji(k);
       if (a === "stavka") kit.locateAnchor(s().tasks[Number(k)]?.anchor);
-      if (a === "osvjezi") act.refresh();
+      if (a === "osvjezi") void ponovno();
       if (a === "shared") { if (kit.popup.open) kit.popup.close(); act.saveConclusion(); }
       if (a === "nastavi") dlg("Nastavi pisati", `<div class="fr-stack"><p>Otvara se editor s tekstom verzije ${kit.data().revision} i popisom izmjena uz njega.</p><p class="fr-fine">Predana verzija ${kit.data().revision} ostaje zaključana. Kad završiš, predaješ novu verziju.</p></div>`,
         B("dismiss", "Odustani", "", "soft") + B("editor", "Otvori editor", "SquarePen", "primary"));
