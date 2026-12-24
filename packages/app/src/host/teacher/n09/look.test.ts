@@ -16,6 +16,8 @@ describe("the kinds of a change", () => {
 
   it("names a change by what it did, and an accepted suggestion or a restored version first", () => {
     expect(kind({}, "", "a")).toBe("type");
+    expect(kind({ source: "keyless-input" }, "", "a")).toBe("add");
+    expect(kind({ source: "unknown" }, "", "a")).toBe("add");
     expect(kind({}, "a", "b")).toBe("replace");
     expect(kind({}, "a", "")).toBe("delete");
     expect(kind({}, "", "")).toBe("format");
@@ -28,8 +30,8 @@ describe("the kinds of a change", () => {
   it("gives a new empty paragraph a kind of its own, and only a change that wrote nothing", () => {
     const changes = [1, 2, 3].map((index) => ({ index, source: "typed" })) as unknown as Parameters<typeof lookKinds>[0];
     const kinds = lookKinds(changes, new Map([[3, { removed: "", inserted: "a" }]]), new Set([2, 3]));
-    expect([...kinds.values()]).toEqual(["format", "paragraph", "type"]);
-    expect(kindCounts(kinds)).toEqual([{ kind: "type", count: 1 }, { kind: "paragraph", count: 1 }, { kind: "format", count: 1 }]);
+    expect([...kinds.values()]).toEqual(["format", "paragraph", "add"]);
+    expect(kindCounts(kinds)).toEqual([{ kind: "add", count: 1 }, { kind: "paragraph", count: 1 }, { kind: "format", count: 1 }]);
   });
 
   it("has a word of its own for every kind, so a colour never stands alone", () => {

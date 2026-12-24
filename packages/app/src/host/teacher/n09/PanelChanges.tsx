@@ -33,7 +33,8 @@ const COVERED = 36;
 const FOLLOW_AT = 0.3;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
-export const groupTitle = (kind: PinKind): string => TITLE[kind];
+/** The one name of a group, for the list, the search, the card and its facts. Only the editor's own source is called typing. */
+export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (g.untyped ? pm.kindAdded : TITLE[g.kind]);
 
 export type ChangesProps = {
   groups: readonly ChangeGroup[];
@@ -94,7 +95,7 @@ function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], 
 export function PanelChanges(props: ChangesProps) {
   const { current, filter, kinds, spans, chapterOf, sent } = props;
   const groups = useMemo(() => (filter === undefined || filter.size === 0 ? props.groups
-    : props.groups.filter((g) => filter.has(kinds?.get(g.first) ?? lookOfPin(g.kind)))), [props.groups, kinds, filter]);
+    : props.groups.filter((g) => filter.has(kinds?.get(g.first) ?? lookOfPin(g)))), [props.groups, kinds, filter]);
   const at = groupIndexAt(groups, current);
   const items = useMemo(() => itemsOf(groups, spans ?? [], chapterOf, sent), [groups, spans, chapterOf, sent]);
   /** Where each row starts, counted with the fixed heights, and the whole height last. */
@@ -193,7 +194,7 @@ export function PanelChanges(props: ChangesProps) {
     );
     const { g } = item;
     const here = item.at === at;
-    const look = kinds?.get(g.first) ?? lookOfPin(g.kind);
+    const look = kinds?.get(g.first) ?? lookOfPin(g);
     const chapter = g.blockId === null ? null : chapterOf?.(g.blockId) ?? null;
     const place = pm.place(chapter, ordinalOf(g));
     const where = [place, ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");

@@ -252,6 +252,9 @@ body .rp-uzor:focus{outline:0}
    so they are neutral. */
 .rp-uzor .k-odl, .rp-izvan.k-odl, .rp-izvan .k-odl, .rp-uzor .k-obl, .rp-izvan.k-obl, .rp-izvan .k-obl, .rp-uzor .k-stud, .rp-izvan.k-stud, .rp-izvan .k-stud, .rp-uzor .k-vrac, .rp-izvan.k-vrac, .rp-izvan .k-vrac{--k:var(--sub)}
 
+/* Text added by a source other than the editor is never called typing, so it does not wear the colour of typing either. */
+.rp-uzor .k-dod, .rp-izvan.k-dod, .rp-izvan .k-dod{--k:var(--sub)}
+
 /* The way back to another page is a real link; it looks as the prototype's button. */
 .rp-uzor .zatvori, .rp-izvan.zatvori, .rp-izvan .zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}
 
@@ -266,7 +269,7 @@ body .rp-uzor:focus{outline:0}
    change, with a hairline that keeps a single change visible. */
 .rp-uzor .traka svg, .rp-izvan.traka svg, .rp-izvan .traka svg{position:absolute;top:26px;left:0;width:100%;height:4px;overflow:hidden;stroke:none}
 .rp-uzor .traka path, .rp-izvan.traka path, .rp-izvan .traka path{fill:var(--k);stroke:var(--k);stroke-width:1.5;vector-effect:non-scaling-stroke}
-.rp-uzor .traka path.k-utip, .rp-izvan.traka path.k-utip, .rp-izvan .traka path.k-utip{stroke:none}
+.rp-uzor .traka path.k-utip, .rp-izvan.traka path.k-utip, .rp-izvan .traka path.k-utip, .rp-uzor .traka path.k-dod, .rp-izvan.traka path.k-dod, .rp-izvan .traka path.k-dod{stroke:none}
 .rp-uzor .traka path.k-odl, .rp-izvan.traka path.k-odl, .rp-izvan .traka path.k-odl, .rp-uzor .traka path.k-obl, .rp-izvan.traka path.k-obl, .rp-izvan .traka path.k-obl{opacity:.28;stroke:none}
 .rp-uzor .traka path.tiho, .rp-izvan.traka path.tiho, .rp-izvan .traka path.tiho{opacity:.18}
 .rp-uzor .petlja, .rp-izvan.petlja, .rp-izvan .petlja{min-width:6px}

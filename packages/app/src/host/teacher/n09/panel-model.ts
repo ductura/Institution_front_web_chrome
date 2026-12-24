@@ -17,6 +17,8 @@ export type ChangeGroup = {
   last: number;
   kind: PinKind;
   annotation?: string;
+  /** Text was added, but the record does not say that it was typed. */
+  untyped?: true;
   /** The paragraph the group is in (the first one the change touched), or null for a change that names none. */
   blockId: string | null;
   session: number | null;
@@ -72,6 +74,7 @@ export function groupChanges(
     const session = span !== undefined && c.index >= span.first ? span.number : null;
     const text = texts.get(c.index);
     const kind = pinKindOf(c, text);
+    const untyped = kind === "type" && c.source !== "editor" ? true : undefined;
     const blockId = c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
     // Never merge an attributed event into neighbouring keystrokes, even when only one letter changed.
@@ -81,12 +84,12 @@ export function groupChanges(
       before.inserted += text?.inserted ?? "";
       continue;
     }
-    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1 && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last)) {
+    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.untyped === untyped && before.blockId === blockId && before.session === session && before.last === c.index - 1 && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last)) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";
     } else {
-      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
+      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
     }
   }
   return groups;

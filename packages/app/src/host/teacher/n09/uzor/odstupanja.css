@@ -39,6 +39,9 @@ button:active:not(:disabled){scale:none}
    so they are neutral. */
 .k-odl,.k-obl,.k-stud,.k-vrac{--k:var(--sub)}
 
+/* Text added by a source other than the editor is never called typing, so it does not wear the colour of typing either. */
+.k-dod{--k:var(--sub)}
+
 /* The way back to another page is a real link; it looks as the prototype's button. */
 .zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}
 
@@ -53,7 +56,7 @@ button:active:not(:disabled){scale:none}
    change, with a hairline that keeps a single change visible. */
 .traka svg{position:absolute;top:26px;left:0;width:100%;height:4px;overflow:hidden;stroke:none}
 .traka path{fill:var(--k);stroke:var(--k);stroke-width:1.5;vector-effect:non-scaling-stroke}
-.traka path.k-utip{stroke:none}
+.traka path.k-utip,.traka path.k-dod{stroke:none}
 .traka path.k-odl,.traka path.k-obl{opacity:.28;stroke:none}
 .traka path.tiho{opacity:.18}
 .petlja{min-width:6px}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Transform } from "@tiptap/pm/transform";
 
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
-import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
 import { expect, type Page } from "./test";
 
@@ -48,6 +48,24 @@ export async function annotatedReplay(): Promise<ReplayFixture> {
       authorRole: "teacher", beforeRevision: 5, anchor: { nodeId: String(v4Start.firstChild!.attrs.nodeId),
         quote: OWN_TEXT, prefix: "", suffix: "", startHint: 0, endHint: OWN_TEXT.length } } },
     resolutions: { [hash]: { kind: "keep_local", conflictBaseRevision: 4 } },
+  } };
+}
+
+/** An invented source and the record of a work that cites it in both paragraphs, then types after the second citation. */
+export const CITED_SOURCE = {
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Ogledni izvor", year: 2021,
+  authors: [{ kind: "person", family: "Ogledić", given: "Ana" }], place: "Zagreb", publisher: "Ogledni nakladnik",
+} as const;
+const cite = (locator: string): V4Edit => state => state.tr.setDocAttribute("sources", [CITED_SOURCE])
+  .insert(state.doc.content.size - 1, state.schema.nodes.citation!.create({ sourceId: CITED_SOURCE.id, locator }));
+export async function citedReplay(): Promise<ReplayFixture> {
+  const built = await buildRecordV4([
+    [append(OWN_TEXT), cite("7")],
+    [state => splitAtV4(state.doc.content.size - 1)(state), append("Drugi ogledni odlomak."), cite("12")],
+    [append(" Završni vlastiti unos.")],
+  ]);
+  return { workId: V4_DOCUMENT_ID, total: 8, record: {
+    startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
   } };
 }
 

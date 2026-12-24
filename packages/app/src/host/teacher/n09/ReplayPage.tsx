@@ -231,6 +231,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
   const chapters = useMemo(() => chaptersOf(finalNodes), [finalNodes]);
+  const finishedWork = useMemo(() => ({ nodes: finalNodes, sources: replaySources(finalDocument) }), [finalNodes, finalDocument]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
@@ -1330,7 +1331,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           else { setScoped(null); setOnly(null); seek(change); }
         }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} onSelection={followSelection}
+      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
