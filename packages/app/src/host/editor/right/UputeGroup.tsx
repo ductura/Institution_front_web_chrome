@@ -60,7 +60,7 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
     window.addEventListener(HELP_CHANGED, heard);
     return () => window.removeEventListener(HELP_CHANGED, heard);
   }, []);
-  useReportGroupCount("review",summary?.blocking ?? 0);
+  useReportGroupCount("review", summary?.places ?? 0);
 
   return <div data-upute="">
     <h3>{t.task}</h3>

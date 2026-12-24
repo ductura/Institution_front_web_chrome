@@ -1,19 +1,21 @@
 // ED-CIJELI B24/B42 (prototype app.js `panelUpute`): the lines of the "Upute" group, as pure texts.
+import { placesWord } from "../praznine/holes";
 import type { Finding } from "../../../../../../src/components/editor/review/checks";
 
-export type UputeSummary = { readonly blocking: number; readonly warnings: number };
+export type UputeSummary = { readonly places: number; readonly warnings: number };
 
-/** Prototype: only the `block` findings stop the submission; here those are the marks left for later (`required`). */
+/** The prototype counts findings that stop the submission. Here none does (D-129 is not built): the marks left for later (`required`) are only counted. */
 export function uputeSummary(open: readonly Finding[]): UputeSummary {
-  const blocking = open.filter((f) => f.severity === "required").length;
-  return { blocking, warnings: open.length - blocking };
+  const places = open.filter((f) => f.severity === "required").length;
+  return { places, warnings: open.length - places };
 }
 
 export const uputeHr = {
   task: "Zadatak",
   checks: "Provjere u tekstu",
   requirementsNote: "Zahtjevi fakulteta su u lijevom panelu, pod Zahtjevi rada.",
-  blocks: (n: number) => (n === 0 ? "Ništa ne blokira predaju" : n === 1 ? "1 stavka blokira predaju" : `${n} stavki blokira predaju`),
+  places: (n: number) => (n === 0 ? "Nema oznaka za dopunu" : `${n} ${placesWord(n)} za dopunu`),
+  neverHolds: "Ne zaustavljaju predaju.",
   warnings: (n: number) => (n === 1 ? "1 upozorenje" : `${n} upozorenja`),
   openChecks: "Otvori provjere",
   underline: "Što se podcrtava u tekstu",
@@ -26,5 +28,5 @@ export const uputeHr = {
 } as const;
 
 export function summaryLine(s: UputeSummary): string {
-  return `${uputeHr.requirementsNote} ${uputeHr.blocks(s.blocking)}, ${uputeHr.warnings(s.warnings)}.`;
+  return `${uputeHr.requirementsNote} ${uputeHr.places(s.places)}, ${uputeHr.warnings(s.warnings)}. ${uputeHr.neverHolds}`;
 }
