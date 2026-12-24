@@ -19,7 +19,7 @@ import { FOOTNOTE_STYLE_ID, SERVER_STYLE_IDS } from "./catalog";
 
 const ROOT = new URL("../../../../../../config/", import.meta.url);
 const SHARED: Readonly<Record<string, string>> = {
-  "citation-examples/examples.json": "0a651f78a0e005b1c6c027baaaace0ea4f2a49627b2fe10ec1ad260afc9fd8c9",
+  "citation-examples/examples.json": "3a7eea31dfbf1ebcdb9dac4da93ac50b95aea634bccbcc404dbd5ee0cde4d1df",
   "faculties/fpzg/citation.json": "8a9378a020a7af2d532a54295d0ecab66e9a872d35ea873751a3d84166ff1ae8",
   "citation-styles/apa.json": "6ed2ebf52e8a46fea1a14501ffc5bbc4c87fe7ee134db04cfa736a7f06cf0428",
   "citation-styles/chicago.json": "fea6015abf3071d0871ccb928ca1ff7643844aa4cfa3bf036a1cfb979b2a16ac",
