@@ -28,7 +28,7 @@ describe("previewImport", () => {
   it("sends the file as base64 and keeps the blocks with their marks, without empty ones", async () => {
     const { api, calls } = fake({ ok: true, status: 201, body: PREVIEW_BODY });
     const r = await previewImport(D, file("rad.docx", 3), api);
-    expect(calls).toEqual([{ id: "work.imports.post", input: { params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx" } } }]);
+    expect(calls).toEqual([{ id: "work.imports.post", input: { params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } } }]);
     expect(r).toEqual({ kind: "preview", preview: {
       importId: I, manifestSha256: SHA, format: "docx", fileName: "rad.docx", words: 5, expiresAt: PREVIEW_BODY.expiresAt,
       blocks: [
@@ -36,6 +36,22 @@ describe("previewImport", () => {
         { type: "paragraph", children: [text("Prvi "), text("odlomak", ["bold"]), text(" teksta.")] },
       ],
     } });
+  });
+  it("keeps the key for the same file after a lost answer, and takes a new one for other bytes, another name or after a refusal", async () => {
+    const lost = fake({ ok: false, status: 503, code: "unavailable" });
+    const refused = fake({ ok: false, status: 422, code: "invalid_document" });
+    const bytes = (value: number, name: string) => new File([new Uint8Array([value])], name);
+    const keyOf = async (sent: File, by = lost) => {
+      await previewImport(D, sent, by.api);
+      return (by.calls.at(-1) as { input: { body: { requestKey: string } } }).input.body.requestKey;
+    };
+    const first = await keyOf(bytes(1, "a.docx"));
+    expect(await keyOf(bytes(1, "a.docx"))).toBe(first);
+    const otherBytes = await keyOf(bytes(2, "a.docx"));
+    const otherName = await keyOf(bytes(2, "b.docx"));
+    expect(new Set([first, otherBytes, otherName]).size).toBe(3);
+    expect(await keyOf(bytes(2, "b.docx"), refused)).toBe(otherName);
+    expect(await keyOf(bytes(2, "b.docx"))).not.toBe(otherName);
   });
   it("refuses a wrong type, an empty or a file over 2 MB before any call", async () => {
     const { api, calls } = fake({ ok: true, status: 201, body: PREVIEW_BODY });

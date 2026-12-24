@@ -82,7 +82,7 @@ for (const width of [390, 1280]) {
     expect(await serious(page)).toEqual([]);
     await form.getByRole("button", { name: "Otvori incident" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Incident je otvoren." })).toBeVisible();
-    expect(writes[1]).toEqual({ path: "/ops/incidents", body: { institutionId: null, alarmId: ALARM, state: "investigating", note: "Ogledna bilješka operatera", publicMessage: "Radimo na otklanjanju smetnje." } });
+    expect(writes[1]).toEqual({ path: "/ops/incidents", body: { institutionId: null, alarmId: ALARM, state: "investigating", note: "Ogledna bilješka operatera", publicMessage: "Radimo na otklanjanju smetnje.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
 
     const incidents = page.getByRole("list", { name: "Incidenti" });
     await expect(incidents).toContainText("Radimo na otklanjanju smetnje.");

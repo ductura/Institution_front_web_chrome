@@ -14,6 +14,16 @@ describe("sample-paper motion in ogl-base.css", () => {
     expect(css).toMatch(/\[data-foot-meter\] > i \{ transition: width \.2s; \}/u);
   });
 
+  it("takes the sample's colour change and press for buttons, disclosure rows and links", () => {
+    const sample = readFileSync(join(__dirname, "../../../../public/ogledni-rad/editor.css"), "utf8");
+    const motion = "background .16s,color .16s,opacity .16s,border-color .16s";
+    expect(sample).toContain(`transition:${motion}`);
+    expect(sample).toContain("button:active{filter:brightness(.91)}");
+    const rule = /:where\(button, summary, a:not\(\.ProseMirror \*\)\) \{\s*transition: ([^;]+);/u.exec(css);
+    expect(rule?.[1]?.replaceAll(", ", ",")).toBe(motion);
+    expect(css).toContain(":where(:active) { filter: brightness(.91); }");
+  });
+
   it("switches transitions, animations and smooth scrolling off for reduced motion", () => {
     const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(block).toContain("transition: none !important");

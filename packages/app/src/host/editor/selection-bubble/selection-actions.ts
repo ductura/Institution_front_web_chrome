@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback } from "react";
 
 import { changeSelectionCase } from "@/components/editor/commands/case-transform";
-import { moveParagraphInEditor } from "../../../../../editor-core/src/outline/index.ts";
+import { duplicateBlocksInEditor, moveParagraphInEditor, removeBlocksInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { convertBlock, insertHole } from "@/components/editor/toolbar-menu";
@@ -20,7 +20,9 @@ import { askComment } from "../comments/ask-comment";
 import { prepareFootnoteText } from "../footnote/footnote-model";
 import { parseStash, stashAdd } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
+import { tableInUse } from "../table/table-edit";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { isBlockAction } from "./selection-action-event";
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 
@@ -43,6 +45,9 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
 
   return useCallback((id: string) => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
+    // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
+    const table = isBlockAction(id) ? tableInUse(editor) : null;
+    if (table) editor.commands.setNodeSelection(table.target.pos);
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
     const toClipboard = async (cut: boolean) => {
@@ -106,6 +111,14 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
       case "moveParagraphDown":
         // ED-OGL-3 "Pomakni odlomak": one cut and insert that keeps the block's id.
         if (!moveParagraphInEditor(editor, id === "moveParagraphUp" ? "up" : "down")) toast(t.paragraphEdge, "error");
+        return;
+      // ED-POB-81: the same for every block the selection touches, a selected table or picture too.
+      case "duplicateBlock":
+        if (!duplicateBlocksInEditor(editor)) toast(t.failed, "error");
+        return;
+      case "removeBlock":
+        if (removeBlocksInEditor(editor)) toast(t.blockRemoved);
+        else toast(t.failed, "error");
         return;
       case "cut":
       case "copy":

@@ -73,7 +73,7 @@ async function place() {
   });
   await act(async () => { control(t.holds.subject).closest("form")!.requestSubmit(); });
   await settle();
-  expect(sent).toEqual([{ subjectType: "work", subjectId: "w-1", caseReference: "K-1" }]);
+  expect(sent).toEqual([{ subjectType: "work", subjectId: "w-1", caseReference: "K-1", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
 }
 
 describe("the place form on the data retention page", () => {

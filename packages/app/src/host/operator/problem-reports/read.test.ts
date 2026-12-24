@@ -70,4 +70,23 @@ describe("eskalacija prijave u incident", () => {
     await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status: 500 }) })).resolves.toEqual({ kind: "unconfirmed" });
     await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unconfirmed" });
   });
+
+  it("ponovna eskalacija iste prijave nakon nepoznatog ishoda nosi isti ključ, druga prijava i odbijanje novi", async () => {
+    const keys: string[] = [];
+    const send = (reference: string, status: number) => escalateReport(reference, "x", { baseUrl, fetchImpl: async (_url, init) => {
+      keys.push((JSON.parse(String(init?.body)) as { requestKey: string }).requestKey);
+      return Response.json({}, { status });
+    } });
+    await send("PR-00000000B1", 503); await send("PR-00000000B1", 422); await send("PR-00000000B1", 503); await send("PR-00000000B2", 503);
+    expect(keys[1]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it("a refusal after a lost answer stays unconfirmed: the first attempt may have opened the incident", async () => {
+    const send = (reference: string, status: number) => escalateReport(reference, "x", { baseUrl, fetchImpl: async () => Response.json({}, { status }) });
+    for (const [reference, status] of [["PR-00000000C1", 422], ["PR-00000000C2", 403], ["PR-00000000C3", 401]] as const) {
+      await expect(send(reference, 503)).resolves.toEqual({ kind: "unconfirmed" });
+      await expect(send(reference, status)).resolves.toMatchObject({ kind: "refused", status, unconfirmed: true });
+    }
+  });
 });

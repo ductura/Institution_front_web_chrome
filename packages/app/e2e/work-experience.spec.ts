@@ -82,6 +82,8 @@ async function keepTheme(page: Page, theme: Theme) {
   await page.addInitScript((value) => {
     localStorage.setItem("ductura.theme", value);
     localStorage.setItem("ductus.sheetTheme", value);
+    // The sample is the plain sheet, without the title page a work opens with (FAK-21).
+    localStorage.setItem("ductura:editor:paged", "2");
   }, theme);
 }
 

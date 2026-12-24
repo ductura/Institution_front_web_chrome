@@ -43,5 +43,6 @@ export const coverageMessages = {
   requestSent: "Zahtjev za ustanovu {name} je na listi čekanja. Šalje se samo naziv ustanove, ništa o osobi.",
   requestInvalid: "Naziv ustanove nije prihvaćen, pa zahtjev nije poslan.",
   requestTooMany: "Previše zahtjeva u kratkom roku. Pokušajte ponovno malo kasnije.",
+  requestUnconfirmed: "Nije poznato je li zahtjev zaprimljen. Pokušajte ponovno; isti zahtjev neće se zapisati dvaput.",
   requestUnavailable: "Zahtjev trenutačno nije moguće poslati. Pokušajte ponovno kasnije.",
 } as const;

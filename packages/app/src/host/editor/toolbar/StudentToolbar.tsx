@@ -66,7 +66,7 @@ import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
-import { keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
+import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
 import { PagedSheet } from "../paged/PagedSheet";
 import { useLastEdit } from "../writing-view/last-edit";
@@ -90,6 +90,7 @@ import { readAloudHr } from "../read-aloud/messages.hr";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog";
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
+import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
@@ -406,8 +407,12 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
   return state;
 }
 
+/** Menu entries that need an assignment's work: its mentor, its history, its submission or the help about them. */
+const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
+  "history", "self-note", "next-change", "prev-change", "ask-variant"]);
+
 /** The student's toolbar, bound to the local document. */
-export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle }: {
+export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle, personal = false }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
   underlineAvailable?: boolean;
   /** Profile whose sections the "Kostur rada" dialog offers; the general academic work when absent. */
@@ -417,6 +422,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   openCommands?: () => void;
   /** ED-OGL-12: opens "Stil odlomka" where its dialog is mounted; the style control is then the sample's button. */
   openStyle?: () => void;
+  /** A text of one's own on this device (a skica): no mentor, no submission, no history and no sources kept on the server. */
+  personal?: boolean;
 }) {
   // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
@@ -471,12 +478,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
-  // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
+  // FAK-21: pages with the title page are the default and what pages come back to.
   const [pageView, setPageView] = useState<PageView>("paper");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
   const writingView = useWritingView(editor, paged);
-  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const togglePages = () => { keepPageView(paged ? "continuous" : DEFAULT_PAGE_VIEW); toast(paged ? pagedHr.off : pagedHr.printOn); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
@@ -648,9 +655,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [editor, writeOk, table, image, documentId]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
-    if (!writeOk || !editor) return;
+    if (!writeOk || !editor || personal) return;
     return listenCommentKey(editor, () => toast(toolbarBehaviourHr.commentNeedsSelection));
-  }, [writeOk, editor, toast]);
+  }, [writeOk, editor, toast, personal]);
   // ED-127: the link dialog for the selection (or the link at the caret), from Umetni and from Ctrl+Shift+K (ED-T2).
   const startLink = useCallback((on: Editor) => {
     const onLink = linkActive(on);
@@ -667,13 +674,14 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const breaksPages = writeOk && !!pageBreakItem && !pageBreakItem.disabled;
   useEffect(() => (editor && breaksPages ? listenPageBreakKey(editor, () => breakPage()) : undefined), [editor, breaksPages]);
 
+  const needsAssignment = personal ? toolbarBehaviourHr.needsAssignment : undefined;
   const [insertOpen, setInsertOpen] = useState(false);
   const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
-    { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
-    { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
+    { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk || personal, hint: needsAssignment },
+    { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk || personal, hint: needsAssignment },
     { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     // ED-OGL-4: the sample's "Uredi tablicu"; whether the caret is in a table is read on the click.
     { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
@@ -719,6 +727,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "stash", label: toolbarBehaviourHr.menuStash, hint: "označeni tekst", disabled: !writeOk || state.selectionEmpty },
     { id: "sentenceUp", label: sentenceMenuHr.up, hint: "Alt+↑", disabled: !writeOk },
     { id: "sentenceDown", label: sentenceMenuHr.down, hint: "Alt+↓", disabled: !writeOk },
+    // ED-POB-81: whole blocks, also a selected table, picture, formula, code or page break.
+    ...BLOCK_ACTIONS.map((id) => ({ id, label: editorCommandsHr[id], hint: editorCommandsHr.blockHint, disabled: !writeOk })),
     { kind: "heading", label: t.toolbar.convert },
     { id: "toQuote", label: t.toolbar.convertItems.toQuote, hint: "uvučeno, bez navodnika", disabled: !writeOk || state.quote || state.selectionEmpty },
     { id: "fromQuote", label: t.toolbar.convertItems.fromQuote, hint: "vraća navodnike", disabled: !writeOk || !state.quote },
@@ -788,14 +798,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "citationSettings", label: workPartsMessages.citationTitle },
     ...(dialogOffered("rules") ? [{ id: "viewRules", label: editorCommandsHr.rules, hint: editorCommandsHr.rulesHint }] : []),
   ];
+  const ownOnly = (rows: MenuRow[]) => (personal ? rows.filter((row) => !("id" in row) || !ASSIGNMENT_ONLY.has(row.id)) : rows);
   const overflowTools = (
     <>
       {/* The framed toolbar separates the panel toggle from history and keeps Navod and Umetni together. */}
       <span data-tool-sep={inBar ? "leading" : ""} aria-hidden="true" />
-      <Button tone="quiet" data-tool="cite" title={toolbarBehaviourHr.barCiteTip} disabled={!writeOk}
+      <Button tone="quiet" data-tool="cite" title={needsAssignment ?? toolbarBehaviourHr.barCiteTip} disabled={!writeOk || personal}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
-      <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
-        onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>
+      {!personal && <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
+        onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>}
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
         onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
@@ -838,7 +849,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {unlinkOpen && editor && <UnlinkDialog links={listLinks(editor)} onClose={() => setUnlinkOpen(false)}
         onPick={(span) => { setUnlinkOpen(false); if (removeLinkAt(editor, span)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }} />}
       <Menu label="Uredi" tool="convert"
-          items={[
+          items={ownOnly([
           ...edit,
           ...(dictation ? [{ id: "dictate", label: dictation.label, hint: addonsMessages.dictateHint, disabled: dictation.disabled }] : []),
           { id: "self-note", label: statusHostHr.selfNote.open, hint: "za sljedeći put", disabled: !assignmentId },
@@ -848,7 +859,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           { kind: "separator" },
           { id: "prev-change", label: "Prethodna promjena", hint: "od zadnjeg slanja", disabled: !editor || !documentId },
           ...readExtras,
-        ]} onSelect={(id) => {
+        ])} onSelect={(id) => {
         if (id === "find") openFind?.();
         else if (id === "history") requestWorkHistory();
         else if (id === "stash") runSelectionAction("stash");
@@ -876,6 +887,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           const done = selectionToFootnote(editor, confirmedWorkSchemaVersion);
           if (done !== "done") toast(selectionToFootnoteHr[done], "error");
         }, 0);
+        else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
         // ED-129: after the menu has given the focus back, so the caret is the one in the text.
         else if ((id === "sentenceUp" || id === "sentenceDown") && writeOk) setTimeout(() => {
           const moved = moveSentenceFromMenu(editor, id === "sentenceUp" ? "up" : "down");
@@ -884,12 +896,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       {/* Prototype index.html 50: Fraze after the convert menu. */}
       {/* ED-101: what still waits in the text, and "Pošalji mentoru" with the list before sending. */}
-      <ToolbarCounters editor={editor} assignmentId={assignmentId} />
+      <ToolbarCounters editor={editor} assignmentId={assignmentId} canSend={!personal} />
       {/* ED-34 (P2-9): "Traži" as in the prototype's bar, also on a submitted work; it opens the row Ctrl+F opens. */}
       <span data-toolbar-spacer="" aria-hidden="true" />
       {openFind && <Button tone="quiet" data-find-open="" data-tool="find" aria-keyshortcuts="Control+F Meta+F"
         title={`${editorCommandsHr.findAndReplace} (Ctrl+F)`} onClick={openFind}>{editorCommandsHr.find}</Button>}
-      <Menu label={t.toolbar.view} tool="view" items={view} onSelect={(id) => {
+      <Menu label={t.toolbar.view} tool="view" items={ownOnly(view)} onSelect={(id) => {
         if (id === "citationSettings") setDialog("citation");
         else if (id === "writing-help") openHelp?.("writing");
         else if (id === "first-sentence-help") openHelp?.("firstSentence");
@@ -1043,7 +1055,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         {editor && <SectionPreview key={workPartsKey} editor={editor} />}
       </PageFormatDialog>}
       <ExportTocDialog editor={editor as unknown as TocEditor | null} />
-      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
+      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId}
+        titlePageTemplateId={formatRules === null ? undefined : formatRules.kind === "ready" ? formatRules.faculty?.titlePageTemplateId ?? null : null} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),

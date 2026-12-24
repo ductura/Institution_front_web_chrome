@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { mentorJournalText as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -191,7 +192,7 @@ describe("MentorJournalPage in the browser", () => {
       setValue(inputs[3]!, "30. 6. 2026.");
     });
     await submit(form);
-    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" });
+    expect(d.calls.find((c) => c.id === "practice.placements.post")!.input.body).toEqual({ mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(text()).toContain(t.opened);
     expect(host.querySelectorAll("[data-testid=placement]")).toHaveLength(1);
   });
@@ -209,6 +210,25 @@ describe("MentorJournalPage in the browser", () => {
     });
     await submit(form);
     expect(text()).toContain(t.openUnknown);
+    expect(text()).not.toContain(t.opened);
+  });
+
+  it("a refused opening after a lost answer says the first attempt may have opened it", async () => {
+    let writes = 0;
+    const d = apiOf({ "practice.placements.get": () => ok({ placements: [] }), "practice.placements.post": () => ++writes === 1 ? fail(503, "unavailable") : fail(422, "invalid_input") });
+    await render(d.call);
+    const form = forms()[0]!;
+    await act(async () => {
+      setValue(form.querySelector("select")!, "m1");
+      const inputs = form.querySelectorAll("input");
+      setValue(inputs[0]!, "Ogledna druga d.o.o.");
+      setValue(inputs[1]!, "2. 3. 2026.");
+      setValue(inputs[3]!, "30. 6. 2026.");
+    });
+    await submit(form);
+    await submit(form);
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
     expect(text()).not.toContain(t.opened);
   });
 

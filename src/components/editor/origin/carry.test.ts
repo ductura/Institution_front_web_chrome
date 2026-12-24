@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { closeHistory, redo, undo, undoDepth } from "@tiptap/pm/history";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,8 +10,10 @@ import type { OriginSegment, SegmentKind } from "@/client/origin-segments";
 
 import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
+import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, moveSentenceInEditor, removeBlocksInEditor } from "../../../../packages/editor-core/src/outline/index";
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
 import { addParagraphVariant, quoteToParagraph, selectionToQuote } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
 import { workPartsMessages } from "../parts/messages.hr";
 import { writeWorkParts } from "../parts/work-parts-document";
 import { convertBlock } from "../toolbar-menu";
@@ -40,7 +43,7 @@ function sheet(blocks: Record<string, string> = { [A]: "Uvod. ", [B]: "Kraj." })
   e.on("transaction", ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
     const all = [transaction, ...appendedTransactions];
     if (!all.some((tr) => tr.docChanged)) return;
-    tracker.apply(all, next !== undefined ? next : originOfChange(all, sourceOfChange(all, NO_OBSERVATION)));
+    tracker.apply(all, next !== undefined ? next : originOfChange(all, sourceOfChange(all, NO_OBSERVATION)), undoDepth(e.state));
     next = undefined;
   });
   const endOf = (index: number) => { let at = 0; e.state.doc.forEach((node, pos, i) => { if (i === index) at = pos + node.nodeSize - 1; }); return at; };
@@ -264,5 +267,194 @@ describe("ORIG-PREMJESTI-WEB: the editor's own moves, copies and rebuilds", () =
       editor?.destroy();
       editor = null;
     }
+  });
+});
+
+describe("ED-POB-81: what the author moves on the sheet stays the author's text", () => {
+  const parts: [string, SegmentKind][] = [["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]];
+
+  it("a paragraph moved down and up again keeps its kinds", () => {
+    const s = mixed();
+    s.select(3);
+    expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(1).textContent).toBe("Uvod. Tuđemojetuđe");
+    expect(s.kinds()).toEqual(parts);
+    expect(moveParagraphInEditor(s.e, "up")).toBe(true);
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("a chapter moved with its text keeps their kinds", () => {
+    const s = mixed();
+    s.e.view.dispatch(s.e.state.tr.setNodeMarkup(0, s.e.schema.nodes.heading!, { nodeId: A, level: 2 }));
+    s.e.view.dispatch(s.e.state.tr.setNodeMarkup(s.e.state.doc.child(0).nodeSize, s.e.schema.nodes.heading!, { nodeId: B, level: 2 }));
+    s.select(3);
+    expect(moveChapterInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(1).textContent).toBe("Uvod. Tuđemojetuđe");
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("two sentences that change places keep each its own kinds, also with a seed that arrives later", () => {
+    const s = sheet({ [A]: "Prva rečenica. Druga rečenica.", [B]: "Kraj." });
+    s.put(1, "Moja ", "typed");
+    s.select(3);
+    expect(moveSentenceInEditor(s.e, "down")).toBe(true);
+    expect(s.e.state.doc.child(0).textContent).toBe("Druga rečenica. Moja Prva rečenica.");
+    s.tracker.seedWith(new Map([[A, "Prva rečenica. Druga rečenica."]]), [
+      { blockId: A, start: 0, end: 4, kind: "typed" }, { blockId: A, start: 15, end: 20, kind: "pasted_unknown" },
+    ]);
+    expect(s.kinds()).toEqual([["Druga", "pasted_unknown"], ["Moja Prva", "typed"]]);
+  });
+
+  it("a paragraph moved before the seed arrives still takes the seed's kinds", () => {
+    const s = sheet();
+    s.select(3);
+    expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+    s.tracker.seedWith(new Map([[A, "Uvod. "]]), [{ blockId: A, start: 0, end: 4, kind: "typed" }]);
+    expect(s.kinds()).toEqual([["Uvod", "typed"]]);
+  });
+
+  it("a duplicated paragraph copies the kinds of the original", () => {
+    const s = mixed();
+    s.select(3);
+    expect(duplicateBlocksInEditor(s.e)).toBe(true);
+    expect(s.kinds()).toEqual([...parts, ...parts]);
+  });
+});
+
+describe("ED-POB-81: undo and redo bring text back with the kinds it had", () => {
+  const parts: [string, SegmentKind][] = [["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]];
+  const undoIn = (s: ReturnType<typeof sheet>) => { expect(undo(s.e.state, s.e.view.dispatch)).toBe(true); };
+  const redoIn = (s: ReturnType<typeof sheet>) => { expect(redo(s.e.state, s.e.view.dispatch)).toBe(true); };
+  /** What follows is an event of its own in the history, as after a pause. */
+  const pause = (s: ReturnType<typeof sheet>) => s.e.view.dispatch(closeHistory(s.e.state.tr));
+
+  it("a moved paragraph, back and forth", () => {
+    const s = mixed();
+    pause(s);
+    s.select(3);
+    expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+    for (let i = 0; i < 2; i += 1) {
+      undoIn(s);
+      expect(s.e.state.doc.child(0).textContent).toBe("Uvod. Tuđemojetuđe");
+      expect(s.kinds()).toEqual(parts);
+      redoIn(s);
+      expect(s.e.state.doc.child(1).textContent).toBe("Uvod. Tuđemojetuđe");
+      expect(s.kinds()).toEqual(parts);
+    }
+  });
+
+  it("a duplicated paragraph, back and forth", () => {
+    const s = mixed();
+    pause(s);
+    s.select(3);
+    expect(duplicateBlocksInEditor(s.e)).toBe(true);
+    undoIn(s);
+    expect(s.kinds()).toEqual(parts);
+    redoIn(s);
+    expect(s.kinds()).toEqual([...parts, ...parts]);
+  });
+
+  it("a deleted paragraph and a deleted part of one", () => {
+    const s = mixed();
+    pause(s);
+    s.select(3);
+    expect(removeBlocksInEditor(s.e)).toBe(true);
+    expect(s.kinds()).toEqual([]);
+    undoIn(s);
+    expect(s.kinds()).toEqual(parts);
+    pause(s);
+    s.e.view.dispatch(s.e.state.tr.delete(9, 13));
+    undoIn(s);
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("text removed key by key and overwritten comes back whole", () => {
+    const s = mixed();
+    pause(s);
+    for (let i = 0; i < 6; i += 1) s.e.view.dispatch(s.e.state.tr.delete(s.endOf(0) - 1, s.endOf(0)));
+    s.put(s.endOf(0), "novo", "typed");
+    while (s.e.state.doc.child(0).textContent !== "Uvod. Tuđemojetuđe") undoIn(s);
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("two equal sheets of different origin stay apart", () => {
+    const s = sheet();
+    const write = (kind: SegmentKind) => { pause(s); s.put(s.endOf(0), "isto", kind); pause(s); s.e.view.dispatch(s.e.state.tr.delete(s.endOf(0) - 4, s.endOf(0))); };
+    write("pasted_unknown");
+    write("typed");
+    undoIn(s);
+    expect(s.kinds()).toEqual([["isto", "typed"]]);
+    undoIn(s);
+    undoIn(s);
+    expect(s.kinds()).toEqual([["isto", "pasted_unknown"]]);
+    redoIn(s);
+    redoIn(s);
+    expect(s.kinds()).toEqual([["isto", "typed"]]);
+  });
+
+  it("another change between the cut and the insert: what is not the cut text is unknown, and undo restores all", () => {
+    const s = mixed();
+    pause(s);
+    const { from, to } = { from: 0, to: s.e.state.doc.child(0).nodeSize };
+    const moved = s.e.state.doc.slice(from, to);
+    const cut = s.e.state.tr.delete(from, to);
+    s.e.view.dispatch(cut);
+    s.put(s.endOf(0), "!", "typed");
+    const end = s.e.state.doc.content.size;
+    s.e.view.dispatch(asMovedText(s.e.state.tr.insert(end, moved.content), [{ from, to, at: end }], cut));
+    expect(s.kinds()).toEqual([["!", "typed"], ["Uvod. Tuđemojetuđe", "unknown_input"]]);
+    while (s.e.state.doc.child(0).textContent !== "Uvod. Tuđemojetuđe") undoIn(s);
+    expect(s.kinds()).toEqual(parts);
+  });
+
+  it("a change undo does not take back, elsewhere on the sheet, costs the text nothing", () => {
+    for (const block of [0, 1]) {
+      const s = sheet({ [A]: "Uvod. ", [B]: "Sredina. ", "cccccccc-0000-4000-8000-cccccccccccc": "Kraj." });
+      s.put(s.endOf(1), "tuđe", "pasted_unknown");
+      pause(s);
+      s.e.view.dispatch(s.e.state.tr.delete(s.endOf(1) - 4, s.endOf(1)));
+      s.e.view.dispatch(s.e.state.tr.insertText("Dodano ", s.endOf(block * 2)).setMeta("addToHistory", false));
+      undoIn(s);
+      expect(s.kinds()).toContainEqual(["tuđe", "pasted_unknown"]);
+      editor?.destroy();
+      editor = null;
+    }
+  });
+
+  it("kinds that are only in the server's ranges come back too, whenever they arrive", () => {
+    for (const late of [false, true]) {
+      const s = sheet({ [A]: "Uvod. Navod.", [B]: "Kraj." });
+      const seed = () => s.tracker.seedWith(new Map([[A, "Uvod. Navod."], [B, "Kraj."]]), [{ blockId: A, start: 6, end: 12, kind: "pasted_known" }]);
+      if (!late) seed();
+      s.select(3);
+      expect(moveParagraphInEditor(s.e, "down")).toBe(true);
+      undoIn(s);
+      redoIn(s);
+      undoIn(s);
+      pause(s);
+      expect(removeBlocksInEditor(s.e)).toBe(true);
+      undoIn(s);
+      if (late) seed();
+      expect(s.kinds()).toEqual([["Navod.", "pasted_known"]]);
+      editor?.destroy();
+      editor = null;
+    }
+  });
+
+  it("after more events than the history keeps, every undo it still offers is exact", () => {
+    const s = mixed();
+    for (let i = 0; i < 130; i += 1) { pause(s); s.put(s.endOf(1), "x", "typed"); }
+    pause(s);
+    s.e.view.dispatch(s.e.state.tr.delete(7, 19));
+    for (let i = 0; i < 30; i += 1) { pause(s); s.put(s.endOf(1), "y", "typed"); }
+    while (s.e.state.doc.child(0).textContent !== "Uvod. Tuđemojetuđe") undoIn(s);
+    expect(s.kinds().slice(0, 3)).toEqual(parts);
+  });
+
+  it("a claimed undo that brings text from nowhere is unknown_input, never typed and never without a kind", () => {
+    const s = sheet();
+    s.force("typed");
+    s.e.view.dispatch(s.e.state.tr.insertText("Tuđe", 3).setMeta("history$", { redo: false, historyState: null }));
+    expect(s.kinds()).toEqual([["Tuđe", "unknown_input"]]);
   });
 });

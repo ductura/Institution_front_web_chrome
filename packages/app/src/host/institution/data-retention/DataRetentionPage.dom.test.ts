@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HostContext } from "../../context";
+import { actionsHr } from "../../shared/actions/messages.hr";
 import DataRetentionPage from "./DataRetentionPage";
 import { retentionMessages as t } from "./messages.hr";
 
@@ -63,10 +64,10 @@ const press = async (label: string) => {
   await settle();
 };
 const alerts = () => [...host.querySelectorAll('[role="alert"]')].map((el) => el.textContent);
-async function place() {
+async function place(caseReference = "IZM-2026-002") {
   await fill(t.holds.subjectType, "work");
   await fill(t.holds.subject, "rad-izm-2");
-  await fill(t.holds.caseReference, "IZM-2026-002");
+  await fill(t.holds.caseReference, caseReference);
   await press(t.holds.place);
 }
 
@@ -105,5 +106,21 @@ describe("legal holds", () => {
     await press(t.holds.confirmRelease);
     expect(alerts()).toContain(t.errors.releaseUnconfirmed);
     expect(reads).toBe(before + 1);
+  });
+
+  it("a refusal after a lost answer says the first attempt may have been saved", async () => {
+    const statuses = [503, 422];
+    await mount(() => Response.json({ code: "refused" }, { status: statuses.shift()! }));
+    await place("IZM-2026-102");
+    await place("IZM-2026-102");
+    expect(alerts()).toContain(actionsHr.afterUnknown.other);
+    expect(alerts()).not.toContain(t.errors.invalid);
+    expect(host.textContent).not.toContain(t.holds.placed);
+  });
+
+  it("a plain refusal keeps its own sentence", async () => {
+    await mount(() => Response.json({ code: "refused" }, { status: 422 }));
+    await place("IZM-2026-103");
+    expect(alerts()).toContain(t.errors.invalid);
   });
 });

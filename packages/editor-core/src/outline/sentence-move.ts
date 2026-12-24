@@ -9,6 +9,8 @@ import { Extension, type Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 
+import { asMovedText } from "../editor/moved-text";
+
 import type { MoveDirection } from "./move";
 
 /** A sentence as offsets into its paragraph's text: [from, to) without the spaces around it. */
@@ -161,6 +163,14 @@ export function moveSentenceInEditor(editor: Editor, direction: MoveDirection): 
   // The cursor stays at the start of the sentence that moved.
   const movedStart = plan.moving === "second" ? first.from : first.from + (second.to - second.from) + (second.from - first.to);
   tr.setSelection(TextSelection.create(tr.doc, start + movedStart));
+  // Both sentences and the space between them keep where their text came from.
+  const at = start + first.from;
+  const [one, gap, two] = [first.to - first.from, second.from - first.to, second.to - second.from];
+  asMovedText(tr, [
+    { from: start + second.from, to: start + second.to, at },
+    ...(gap > 0 ? [{ from: start + first.to, to: start + second.from, at: at + two }] : []),
+    { from: at, to: at + one, at: at + two + gap },
+  ]);
   editor.view.dispatch(tr.scrollIntoView());
   return true;
 }

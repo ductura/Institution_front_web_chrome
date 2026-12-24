@@ -32,6 +32,7 @@
   width: 100%;
   /* WCAG 2.5.8: each entry is a button, so it is at least 24 px tall even in Word's tight lines. */
   min-height: max(24px, calc(25px / var(--sheet-fit, 1) / var(--editor-scale, 1)));
+  justify-content: flex-start;
   text-align: left;
   padding: 1px 0;
   margin: 0;

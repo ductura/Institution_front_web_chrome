@@ -37,6 +37,7 @@
  *   cookie, stops for good and clears the sheet (src/client/session-marks.ts).
  */
 
+import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
@@ -183,9 +184,25 @@ type LocalDocumentValue = {
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
 
+/** The editor of a page with no journal, session or server work (a skica kept on the device). */
+const BareEditorContext = createContext<Editor | null | undefined>(undefined);
+
+/** Gives the toolbar and the side panels an editor that saves by itself, without a LocalDocumentProvider. */
+export function BareEditorProvider({ editor, children }: { editor: Editor | null; children: ReactNode }) {
+  return <BareEditorContext.Provider value={editor}>{children}</BareEditorContext.Provider>;
+}
+
 function useLocalDocument(): LocalDocumentValue {
   const value = useContext(LocalDocumentContext);
   if (!value) throw new Error("LocalEditor and the status bar need a LocalDocumentProvider");
+  return value;
+}
+
+/** null: a bare editor, which has no session to sign out of and no submission. */
+function useLocalDocumentOrBare(): LocalDocumentValue | null {
+  const value = useContext(LocalDocumentContext);
+  const bare = useContext(BareEditorContext);
+  if (!value && bare === undefined) throw new Error("LocalEditor and the status bar need a LocalDocumentProvider");
   return value;
 }
 
@@ -196,12 +213,16 @@ function useLocalDocument(): LocalDocumentValue {
  * is the editor's own `isEditable`, which only this provider sets.
  */
 export function useLocalEditor(): Editor | null {
-  return useLocalDocument().editor;
+  const value = useLocalDocumentOrBare();
+  const bare = useContext(BareEditorContext);
+  return value ? value.editor : (bare ?? null);
 }
 
 /** The editor of the provider, or null outside one (for a list that only adds to what the page already shows). */
 export function useLocalEditorIfAny(): Editor | null {
-  return useContext(LocalDocumentContext)?.editor ?? null;
+  const value = useContext(LocalDocumentContext);
+  const bare = useContext(BareEditorContext);
+  return value ? value.editor : (bare ?? null);
 }
 
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
@@ -226,7 +247,8 @@ export function useLocalDocumentId(): string {
  * comment panel, must drop it at that moment, as the sheet does.
  */
 export function useLocalSignedOut(): boolean {
-  return useLocalDocument().phase === "signed-out";
+  const value = useLocalDocumentOrBare();
+  return value !== null && value.phase === "signed-out";
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -240,7 +262,8 @@ export function useLocalSignedOutIfAny(): boolean {
  * local state (review codex:cxcr1742, c.6726896384).
  */
 export function useLocalSubmitted(): boolean {
-  return submittedOf(useLocalDocument().snapshot);
+  const value = useLocalDocumentOrBare();
+  return value !== null && submittedOf(value.snapshot);
 }
 
 /** As `useLocalSubmitted`, but null outside a provider (for parts that also render without a document). */
@@ -593,7 +616,7 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, composition.composed(seen), pace.impossible);
+      originsRef.current?.note(all, source, undoDepth(editor.state), composition.composed(seen), pace.impossible);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
@@ -1104,7 +1127,6 @@ function showsSaverState({ phase, stickyLoad }: LocalDocumentValue): boolean {
 
 const EVIDENCE_TEXT = {
   conflict: t.editor.evidenceConflict,
-  refused: t.editor.sendRefused,
   stopped: t.editor.sendStopped,
 } as const;
 
@@ -1135,7 +1157,9 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
   // A sheet in recovery could not read its local record: that notice comes
   // first, unless the evidence session read it and the server's work differs
   // (a sticky load after a reload, 3d-2c2 §3).
-  const notice = showsSaverState(value) ? evidenceNotice(value.snapshot) : null;
+  // A refused send is said by the save mark and its dialog, which offers the export too; the sheet stays the student's text.
+  const spoken = showsSaverState(value) ? evidenceNotice(value.snapshot) : null;
+  const notice = spoken === "refused" ? null : spoken;
   const alert = phase === "signed-out" ? t.auth.signedOutElsewhere
     : notice ? EVIDENCE_TEXT[notice]
     : phase === "recovery" ? t.editor.recovery : failure ? FAILURE_TEXT[failure] : null;
@@ -1201,8 +1225,9 @@ function chipOf(value: LocalDocumentValue): LocalChip | null {
     // A sticky load says its own state: CONFLICT stays "Sukob" after a reload.
     recoveryRequired: (value.phase === "recovery" && !value.stickyLoad) || failure === "corrupt",
     // DAN-699: a stopped recorder never shows "Spremljeno na uređaju" as if
-    // all were well; its notice says what stays on the device.
-    failed: failure !== null || (showsSaverState(value) && evidenceNotice(value.snapshot) === "stopped"),
+    // all were well; its notice says what stays on the device. A refused send
+    // is no "Spremljeno na uređaju, šalje se" either.
+    failed: failure !== null || (showsSaverState(value) && ["stopped", "refused"].includes(evidenceNotice(value.snapshot) ?? "")),
     saverState: showsSaverState(value) ? value.snapshot?.state ?? null : null,
   });
 }
