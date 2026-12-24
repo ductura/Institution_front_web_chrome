@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { blockEdits, liveTypography, type TypographyBlock } from "./typography.ts";
+import { blockEdits, typographyNotes, type TypographyBlock } from "./typography.ts";
 
 const apply = (text: string) => blockEdits(text).reduceRight((t, e) => t.slice(0, e.from) + e.replacement + t.slice(e.to), text);
 const p = (text: string): TypographyBlock => ({ kind: "paragraph", text });
 
 describe("blockEdits", () => {
-  it("puts a no-break space between a number and %", () => {
-    expect(apply("Udio je 10 %, a lani 7%.")).toBe("Udio je 10\u00a0%, a lani 7\u00a0%.");
+  it("keeps the % on the line of its number, and leaves 7% as it is: faculties differ about the space", () => {
+    expect(apply("Udio je 10 %, a lani 7%.")).toBe("Udio je 10\u00a0%, a lani 7%.");
   });
 
   it("adds the space a sentence end is missing", () => {
@@ -34,28 +34,14 @@ describe("blockEdits", () => {
   });
 });
 
-describe("liveTypography", () => {
-  it("names the block and keeps out of quotations, code and the reference list", () => {
-    const blocks: TypographyBlock[] = [
-      p("Čisto."), { kind: "quote", text: "Rast 5%." }, { kind: "other", text: "x=5%2" },
-      { kind: "list", text: "Rast 5%." }, { kind: "heading", text: "Literatura" }, p("Udio 9% (  str. )."),
-    ];
-    const { edits, notes } = liveTypography(blocks, 4);
-    expect(edits.map((e) => [e.kind, e.block])).toEqual([["percent-space", 3]]);
-    expect(notes).toEqual([]);
-  });
-
+describe("typographyNotes", () => {
   it("reports Lekta's findings that have no automatic change, at their block", () => {
-    const { notes } = liveTypography([
-      { kind: "quote", text: "( navod )" }, p("Vrijednost 3,5 i ( zagrada )."), p("Vrijednost 4.5 i r\u0430d."),
-    ]);
-    expect(notes.map((n) => [n.block, n.title])).toEqual([
-      [1, "Razmak uz zagradu"], [1, "Razmak uz zagradu"],
-      [2, "Ćirilični homoglif u latiničnoj riječi"], [2, "Nedosljedan decimalni separator"],
-    ]);
+    const notes = typographyNotes([{ kind: "quote", text: "( navod )" }, p("Vrijednost 3,5 i ( zagrada )."), p("Vrijednost 4.5 i r\u0430d.")]);
+    expect(notes.map((n) => [n.block, n.kind])).toEqual([[1, "bracket"], [1, "bracket"], [2, "cyrillic"], [2, "decimal"]]);
   });
 
-  it("leaves out what Sitnice shows and the dash advice", () => {
-    expect(liveTypography([p("Dva  razmaka , i crtica – tu..")]).notes).toEqual([]);
+  it("keeps out of the reference list and leaves out what Sitnice shows and the dash advice", () => {
+    expect(typographyNotes([p("Čisto."), { kind: "heading", text: "Literatura" }, p("Izvor (  str. ).")], 1)).toEqual([]);
+    expect(typographyNotes([p("Dva  razmaka , i crtica – tu..")])).toEqual([]);
   });
 });
