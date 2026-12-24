@@ -1,4 +1,4 @@
-import { commentReplayLink } from "../../teacher/n09/entry";
+import { commentReplayLink } from "../../shared/replay-entry/entry";
 import { Icon } from "../shell/sample-icons";
 import styles from "./comment-replay.module.css";
 

@@ -6,7 +6,7 @@ import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player
 
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
-import { replayEntry } from "./entry";
+import { replayEntry } from "../../shared/replay-entry/entry";
 import { kindCounts, lookKindOf, lookKinds, LOOK_KINDS, type LookKind } from "./kinds";
 import { kindMessages } from "./messages.hr";
 import { paperFormatOf } from "./paper-format";

@@ -23,6 +23,18 @@ export const textFixesMessagesHr = {
     after: "Nedostaje razmak",
     double: "Dvostruka interpunkcija",
     quotes: "Ravni navodnici",
+    sentence: "Nedostaje razmak nakon rečenice",
+    percent: "Znak % može prijeći u novi red",
+  },
+  fixedSpace: "čvrsti razmak",
+  notes: {
+    title: "Provjerite sami",
+    show: "Pokaži u tekstu",
+    kind: {
+      cyrillic: "Ćirilično slovo u latiničnoj riječi",
+      decimal: "U radu su i decimalna točka i decimalni zarez. Ujednačite ih prema uputama fakulteta.",
+      bracket: "Razmak uz zagradu",
+    },
   },
   step: {
     title: "Riješi redom",

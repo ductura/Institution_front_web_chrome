@@ -47,10 +47,12 @@ export function ToolRow({ label, heading, note, toggle, toggleFor, form, formLab
 }
 
 /** The same line with an action that leads elsewhere, such as a dialog. */
-export function ActionRow({ label, heading, action }: { readonly label: string; readonly heading: string; readonly action: ReactNode }) {
+export function ActionRow({ label, heading, note, action }: {
+  readonly label: string; readonly heading: string; readonly note?: ReactNode; readonly action: ReactNode;
+}) {
   return (
     <section className={styles.tool} aria-label={label}>
-      <div className={styles.text}><h3>{heading}</h3></div>
+      <div className={styles.text}><h3>{heading}</h3>{note}</div>
       {action}
     </section>
   );

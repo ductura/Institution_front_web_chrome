@@ -1,4 +1,3 @@
-// WEB-2113: the student host's own copy of src/components/student/upis/enroll.ts.
 import { createApi } from "@/client/api";
 
 // WEB-11 (E-5, A-2): the student joins a course with the teacher's code over

@@ -34,7 +34,7 @@ const sourceFiles = (dir: string): string[] =>
 const listed = (baseline: Readonly<Record<string, readonly string[]>>): number => Object.values(baseline).flat().length;
 
 /** The imports BASELINE may list. Lower it with every cleared import; it never goes up. */
-const MOST_ALLOWED = 94;
+const MOST_ALLOWED = 60;
 const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "shared/revision-plan/StudentComparison.tsx": ["teacher/n11/model"],
   "shared/revision-playback/SavedVersions.dom.test.ts": [
@@ -50,7 +50,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/work/sheet/read",
   ],
   "shared/rounds/Rounds.tsx": ["teacher/n11/model"],
-  "student/WorkEditorPage.tsx": ["teacher/n09/entry"],
   "student/mentorship-request/MentorshipRequestPage.dom.test.ts": ["teacher/mentorships/StudentSubstitutes"],
   "student/mentorship-request/MentorshipRequestPage.tsx": [
     "teacher/key-dates/KeyDates",
@@ -64,50 +63,8 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/n09/StudentReplay",
     "teacher/n09/useReplayEntry",
   ],
-  "student/submission/receipt/SubmittedReceipt.tsx": ["teacher/n09/entry"],
   "student/submission/revision-review/RevisionReview.tsx": ["teacher/n11/model"],
   "student/submission/submitted-text-v5.test.ts": ["teacher/submissions/model"],
-  "student/submission/summary/BeforeSubmitStep.tsx": ["teacher/n09/entry"],
-  "student/work/origin/OriginBody.tsx": [
-    "teacher/paragraph-origin/ParagraphOrigin",
-    "teacher/provenance/AssistantMatchSection",
-    "teacher/provenance/contract",
-    "teacher/provenance/origin",
-    "teacher/provenance/text-read",
-    "teacher/report-exclusions/ReportExclusions",
-    "teacher/report-exclusions/port",
-  ],
-  "student/work/origin/OriginPage.tsx": [
-    "teacher/provenance/contract",
-    "teacher/provenance/origin",
-    "teacher/provenance/origin-messages.hr",
-  ],
-  "student/work/origin/OriginView.tsx": [
-    "teacher/provenance/origin",
-    "teacher/provenance/origin-messages.hr",
-    "teacher/provenance/origin-model",
-  ],
-  "student/work/origin/model.ts": ["teacher/provenance/origin"],
-  "student/work/origin/origin-match.dom.test.ts": [
-    "teacher/provenance/fake-match",
-    "teacher/provenance/match-model",
-    "teacher/provenance/origin",
-    "teacher/provenance/origin-messages.hr",
-    "teacher/report-exclusions/fake",
-  ],
-  "student/work/origin/origin.test.tsx": [
-    "teacher/provenance/origin-messages.hr",
-    "teacher/provenance/origin-model",
-  ],
-  "student/work/origin/paragraph-origin.dom.test.ts": [
-    "teacher/paragraph-origin/ParagraphOrigin",
-    "teacher/paragraph-origin/messages.hr",
-    "teacher/provenance/fake-match",
-    "teacher/provenance/marked-text",
-    "teacher/provenance/origin",
-    "teacher/provenance/text-read",
-  ],
-  "student/work/origin/read.ts": ["teacher/provenance/origin"],
   "teacher/assignment-card/AssignmentCards.tsx": [
     "student/home/desk",
     "student/home/format",
@@ -135,7 +92,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "teacher/n12/N12Consultations.tsx": ["student/home/format"],
   "teacher/n13/Extensions.tsx": ["student/home/format"],
   "teacher/n16/WorksList.tsx": ["student/home/desk"],
-  "teacher/provenance/composition-read.ts": ["student/work/origin/model"],
   "teacher/questionnaire/Questionnaires.tsx": [
     "student/home/TasksDesk.module.css",
     "student/home/desk",
@@ -162,8 +118,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
   "teacher/work-team/contribution.ts": ["student/work-team/read"],
   "teacher/work-team/model.ts": ["student/work-team/model"],
   "teacher/work-team/read.ts": ["student/work-team/read"],
-  "teacher/work/review/pg-model.test.ts": ["student/work/origin/model"],
-  "teacher/work/review/pg.dom.test.ts": ["student/work/origin/model"],
 };
 
 describe("teacher and student do not import each other, and shared imports neither (ARH-G3)", () => {
@@ -215,7 +169,7 @@ describe("teacher and student do not import each other, and shared imports neith
       expect({ form, hit: crossImports("teacher/n16/a.ts", form) }).toEqual({ form, hit: ["student/home/desk"] });
       expect({ form, hit: crossImports("teacher/kolegiji/a.ts", form) }).toEqual({ form, hit: ["student/home/desk"] });
     }
-    expect(crossImports("student/work/a.ts", 'import { a } from "../../teacher/n09/entry";')).toEqual(["teacher/n09/entry"]);
+    expect(crossImports("student/work/a.ts", 'import { a } from "../../teacher/n09/start";')).toEqual(["teacher/n09/start"]);
     expect(crossImports("student/work/a.ts", 'import { a } from "../../teacher/kolegiji/model";')).toEqual(["teacher/kolegiji/model"]);
   });
 
@@ -228,7 +182,7 @@ describe("teacher and student do not import each other, and shared imports neith
 
   it("leaves imports of shared code, the own side and files outside both alone", () => {
     expect(crossImports("teacher/n16/a.ts", 'import { a } from "../../shared/enrol-code";')).toEqual([]);
-    expect(crossImports("teacher/n16/a.ts", 'import { a } from "../n09/entry";')).toEqual([]);
+    expect(crossImports("teacher/n16/a.ts", 'import { a } from "../n09/start";')).toEqual([]);
     expect(crossImports("teacher/kolegiji/a.ts", 'import { a } from "../n04/model";')).toEqual([]);
     expect(crossImports("pages.tsx", 'import { a } from "./student/home/desk";')).toEqual([]);
   });

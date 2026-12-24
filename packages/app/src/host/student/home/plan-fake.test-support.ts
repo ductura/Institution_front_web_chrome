@@ -2,6 +2,7 @@
 // Institution_server server/contracts/routes/student-task-plan.ts (whole list with expectedStateVersion, 409 on an
 // old version, "0" for a plan never written). Invented data only.
 import type { Step } from "./plan";
+import { stubCall } from "../../shared/api-call-stub";
 import { forgetPlans, setPlanClient } from "./plan-store";
 
 type Plan = { steps: Step[]; version: number };
@@ -30,9 +31,9 @@ export function installFakePlanServer(): FakePlanServer {
   const failures = { get: [] as number[], put: [] as number[] };
   const calls: FakePlanServer["calls"] = [];
   const plan = (taskId: string): Plan => plans.get(taskId) ?? { steps: [], version: 0 };
-  const client = async (id: string, input: { params?: { assignmentId?: string }; query?: unknown; body?: unknown }) => {
+  const client = async (id: string, input: { params?: unknown; query?: unknown; body?: unknown }) => {
     calls.push({ id, params: input.params, query: input.query, body: input.body });
-    const taskId = input.params?.assignmentId ?? "";
+    const taskId = (input.params as { assignmentId?: string } | undefined)?.assignmentId ?? "";
     if (id === "student.assignment-plan.get") {
       const status = failures.get.shift();
       if (status !== undefined) return fail(status, "unavailable");
@@ -56,7 +57,7 @@ export function installFakePlanServer(): FakePlanServer {
     return fail(503, "unavailable");
   };
   forgetPlans();
-  setPlanClient(client as never);
+  setPlanClient(stubCall(client));
   return {
     steps: (taskId) => structuredClone(plan(taskId).steps),
     version: (taskId) => plan(taskId).version,

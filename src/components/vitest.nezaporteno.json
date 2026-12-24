@@ -13,8 +13,6 @@
    "teacher/teacher-access.test.ts"
   ],
   "Test čita datoteke po rasporedu repoa Ductus (app/, src/components/ od korijena) — do WEB PR-a koji ga prilagodi": [
-   "admin/not-found-title.test.ts",
-   "auth/sign-in-tokens.test.ts",
    "editor/LogoutDialog.test.ts",
    "editor/comment-version.test.ts",
    "editor/document-saver.test.ts",

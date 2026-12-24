@@ -5,6 +5,7 @@
 // through the existing step ports (DeclarationDialog); nothing is saved by this file. The entry button and the
 // palette ask through requestRevisionAction("declaration"), the host listens on window.
 import { lazy, Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
@@ -29,7 +30,8 @@ export function DeclarationHost({ assignmentId, base, readOnly = false }: { assi
       <WorkRow icon="FileCheck2" title={t.title} meta={readOnly ? t.submitted : t.hint} disabled={readOnly}
         onClick={() => requestRevisionAction("declaration")} />
     </div>
-    {open && <Suspense fallback={null}><DeclarationDialog assignmentId={assignmentId} open={open} onClose={() => setOpen(false)}
-      onSignIn={() => goToSignIn(appHref(base, `/student/radni-prostor/${assignmentId}`))} /></Suspense>}
+    {/* The palette asks while the Work tab is hidden: the window goes to the body, or it would open unseen. */}
+    {open && createPortal(<Suspense fallback={null}><DeclarationDialog assignmentId={assignmentId} open={open} onClose={() => setOpen(false)}
+      onSignIn={() => goToSignIn(appHref(base, `/student/radni-prostor/${assignmentId}`))} /></Suspense>, document.body)}
   </>;
 }

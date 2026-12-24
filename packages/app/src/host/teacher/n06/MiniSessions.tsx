@@ -2,8 +2,8 @@
 
 import { sessionColors } from "../session-colors";
 import { useEffect, useRef, useState } from "react";
-import type { TabId } from "../work/review/tabs";
-import { replayLink } from "../n09/entry";
+import type { TabId } from "../../shared/work-review/tabs";
+import { replayLink } from "../../shared/replay-entry/entry";
 import { duration } from "../n10/model";
 import type { SessionRow } from "./timeline-model";
 import { workFrameMessages as m } from "./messages.hr";

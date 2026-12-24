@@ -1,6 +1,6 @@
 // PRIKAZ-RADA-WEB: the two reads of the facts column, through the ports N-10 already uses (src/client):
 //   work.versions.get          saved versions (Put teksta)
-//   work.origin-thresholds.get one label per origin kind (Nastanak teksta, P-1 rule 12)
+//   work.origin-thresholds-second.get one label per origin kind (Nastanak teksta, P-1 rule 12)
 import { readTimeMachineVersions } from "../../../../../../src/client/time-machine";
 import type { ThresholdsOutcome } from "../n10/model";
 import { readOriginThresholds } from "../n10/port";

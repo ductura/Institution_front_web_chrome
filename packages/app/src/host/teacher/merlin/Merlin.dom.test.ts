@@ -141,4 +141,37 @@ describe("Merlin focus and personal-data note (NZ-16)", () => {
     expect(host.textContent).toContain(t.submittedNoTime);
     expect(host.textContent).not.toMatch(/Predano nema|nakon roka/);
   });
+
+  it("offers no package and no list while nothing is submitted, and says why", async () => {
+    const waiting: MerlinRow = { ...SENT, submitted: false, submittedMinute: null, afterDeadline: null,
+      pdfName: null, pdfSha256: null, docxName: null, docxSha256: null };
+    const host = await mount({ data: { ...DATA, rows: [waiting] } });
+    expect(host.textContent).toContain(t.emptyTitle);
+    expect(host.textContent).toContain(t.emptyBody);
+    const buttons = (root: Element) => [...root.querySelectorAll("button")].map((button) => button.textContent);
+    expect(buttons(host)).toEqual([]);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    expect(buttons(await mount({}))).toEqual(expect.arrayContaining([t.prepare, t.csv]));
+  });
+
+  it("keeps the students in the server's order", async () => {
+    const later: MerlinRow = { ...SENT, familyName: "Žarić", givenName: "Iva" };
+    const host = await mount({ data: { ...DATA, rows: [later, SENT] } });
+    const text = host.textContent!;
+    expect(text.indexOf("Žarić")).toBeGreaterThan(-1);
+    expect(text.indexOf("Žarić")).toBeLessThan(text.indexOf("Oglednić"));
+  });
+
+  it("shows the whole fingerprint of a ready package", async () => {
+    const sha256 = "0123456789abcdef".repeat(4);
+    const host = await mount({ port: { ...port,
+      requestPackage: async () => ({ kind: "zatrazeno", id: "p1", state: "ready" }),
+      readPackage: async () => ({ kind: "paket", pkg: { id: "p1", state: "ready", downloadPath: "/paket", expiresAt: "2026-11-25T10:00:00Z", sha256 } }),
+    } });
+    await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === t.prepare)!.click(); });
+    const status = host.querySelector('[data-testid="merlin-status"]')!;
+    expect(status.textContent).toContain(t.packageFingerprint);
+    expect(status.textContent!.replace(/\s/g, "")).toContain(sha256);
+  });
 });

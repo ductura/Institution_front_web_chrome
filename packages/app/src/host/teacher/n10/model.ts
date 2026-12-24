@@ -6,9 +6,9 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
-import { ORIGIN_KINDS, type OriginKind } from "../provenance/origin";
-import { matchText } from "../provenance/match-messages.hr";
-import { percentHr } from "../provenance/origin-model";
+import { ORIGIN_KINDS, type OriginKind } from "../../shared/provenance/origin";
+import { matchText } from "../../shared/provenance/match-messages.hr";
+import { percentHr } from "../../shared/provenance/origin-model";
 import { n10Messages as text } from "./messages.hr";
 
 export type Span = { readonly from: string; readonly to: string };
@@ -38,7 +38,7 @@ export interface N10Port {
   summary(documentId: string): Promise<SummaryOutcome>;
   details(documentId: string): Promise<DetailsOutcome>;
   versions(documentId: string): Promise<VersionsOutcome>;
-  /** work.origin-thresholds.get; a port without it shows no faculty rules. */
+  /** work.origin-thresholds-second.get; a port without it shows no faculty rules. */
   thresholds?(documentId: string): Promise<ThresholdsOutcome>;
   /** teacher.submission-notes.get (NAS-51); a port without it says the notes are not available. */
   notes?(documentId: string): Promise<NotesOutcome>;

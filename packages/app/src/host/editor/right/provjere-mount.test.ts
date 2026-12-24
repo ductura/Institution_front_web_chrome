@@ -11,7 +11,7 @@ describe("Provjere", () => {
     expect(group).toMatch(/import \{ TextFixesPanel \} from "[./]+src\/components\/editor\/text-fixes\/TextFixesPanel"/);
     const at = group.indexOf('view === "provjere"');
     const review = group.indexOf("<ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />", at);
-    const fixes = group.indexOf("<TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />", at);
+    const fixes = group.indexOf("<TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} onJump={(pos) => { jumpToBlock(editor, pos); }} />", at);
     expect(at).toBeGreaterThan(0);
     expect(review).toBeGreaterThan(at);
     expect(fixes).toBeGreaterThan(review);

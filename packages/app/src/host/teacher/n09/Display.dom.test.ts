@@ -12,7 +12,7 @@ import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record
 
 import { N09Player } from "./ReplayPage";
 import { displayMessages as dm } from "./display.messages.hr";
-import type { ReplayTarget } from "./entry";
+import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { barSpeed, choiceOf, closeButton, closeSettings, openMore, openSettings, switchOf } from "./settings.fixture";
 

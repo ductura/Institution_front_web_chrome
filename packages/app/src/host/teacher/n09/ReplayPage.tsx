@@ -39,7 +39,7 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { replayStart } from "./start";
-import type { ReplayTarget } from "./entry";
+import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
@@ -81,7 +81,7 @@ import { groupWords, wholeWords } from "./whole-word";
 import { panelMessages as pm } from "./panel.messages.hr";
 import styles from "./Replay.module.css";
 import "./uzor/stil.ograden.css";
-import { workPageStyles as page } from "../n07/WorkPage";
+import { workPageStyles as page } from "../../shared/work-page/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
 

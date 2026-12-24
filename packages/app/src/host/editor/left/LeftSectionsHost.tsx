@@ -353,7 +353,7 @@ function MentorDatesView({ dates }: { dates: MentorDates }) {
   );
 }
 
-const realMentorDates = (workId: string) => readMentorDates(createApi() as unknown as MentorDatesCall, workId);
+const realMentorDates = (workId: string) => readMentorDates(createApi(), workId);
 
 function MentorDatesBlock({ workId, read = realMentorDates }: Props & { read?: (workId: string) => Promise<MentorDates> }) {
   const [dates, setDates] = useState<MentorDates>({ kind: "loading" });

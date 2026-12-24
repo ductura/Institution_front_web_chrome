@@ -3,7 +3,7 @@ import type { Command } from "@ductura/ui";
 
 import { useOnline } from "../../../client/online-status";
 import { useStudentReplayHref } from "../../../../packages/app/src/host/editor/replay-target";
-import { replayLink } from "../../../../packages/app/src/host/teacher/n09/entry";
+import { replayLink } from "../../../../packages/app/src/host/shared/replay-entry/entry";
 import { editorCommandsHr as text } from "./messages.hr";
 
 /**

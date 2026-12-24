@@ -168,7 +168,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
     if (!wantsDeadlines || asked.current || transport !== undefined) return;
     return whenVisible(() => {
       asked.current = true;
-      void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
+      void readMyAssignments(createApi()).then((read) => {
         if (read.kind !== "ready" || !alive.current) return;
         setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
           a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
@@ -184,7 +184,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
   useEffect(() => {
     if (recordedKey === "" || (transport !== undefined && historyCall === undefined)) return;
     let live = true;
-    const call = historyCall ?? (() => createApi() as unknown as HistoryCall);
+    const call = historyCall ?? (() => createApi());
     const cancel = whenVisible(() => {
       void Promise.all(recordedKey.split(",").map(async (id) => {
         const read = await readStudentHistory(call(), id);

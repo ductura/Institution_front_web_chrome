@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_DATA, FAKE_EXTENSIONS, fakeN13Port } from "./fake-port";
+import { n13Messages as text } from "./messages.hr";
 import { currentDeadline, shiftDeadline, existingExtensionText, filterByStudent, studentSeesText, detailText, leadText, loadN13, noteOf, reasonOptions, recordN13, titleText, whoText } from "./model";
 
 const students = FAKE_DATA.students;
@@ -28,6 +29,7 @@ describe("N-13 model", () => {
     expect(noteOf({ kind: "zabiljezeno", extension: ext, existingSubmissionsUnchanged: true }, students)?.bold).toBe("Ana Horvat je predaju zatražio prije ovog produljenja.");
     expect(noteOf({ kind: "nepoznato" }, students)?.tone).toBe("alert");
     expect(noteOf({ kind: "greska", code: "not_found" }, students)?.bold).toBe("Zadatak ili student više nisu dostupni.");
+    expect(noteOf({ kind: "greska", code: "invalid" }, students)).toMatchObject({ tone: "alert", bold: text.invalid });
     expect(noteOf({ kind: "session-expired" }, students)).toBeNull();
   });
   it("a failed read is unavailable and a failed record unknown", async () => {

@@ -4,9 +4,10 @@
 // is never sent to the teacher; it lives only in this browser. Pure: storage is passed in.
 import type { RubricCriterion } from "./read";
 
-/** What the student says of one criterion in one part: they think it is met, or they are still working on it. */
-export type SelfMark = "ispunjeno" | "radim";
-export const SELF_MARKS: readonly SelfMark[] = ["ispunjeno", "radim"];
+/** What the student says of one criterion in one part: they think it is met, they are still working on it, or they cannot tell (OC-36). */
+export type SelfMark = "ispunjeno" | "radim" | "nesigurno";
+/** The strongest first: the order of the buttons, and the one that names a criterion marked in several parts. */
+export const SELF_MARKS: readonly SelfMark[] = ["ispunjeno", "radim", "nesigurno"];
 
 /** A part of the text: the level 2 heading's title without its number, or WHOLE before the first heading. */
 export const WHOLE = "" as const;
@@ -64,7 +65,7 @@ export function setMark(check: SelfCheck, part: string, criterion: string, mark:
   return next;
 }
 
-export type CriterionStatus = "ispunjeno" | "radim" | "neoznaceno";
+export type CriterionStatus = SelfMark | "neoznaceno";
 
 export type CriterionSummary = {
   readonly criterion: RubricCriterion;
@@ -74,20 +75,20 @@ export type CriterionSummary = {
 };
 
 /**
- * Per criterion of the rubric as it is now: "ispunjeno" when some part says so, else "radim" when some part is
- * marked, else "neoznaceno". A mark of a criterion the rubric no longer has is left out, not counted.
+ * Per criterion of the rubric as it is now: "ispunjeno" when some part says so, else "radim" when some part does,
+ * else "nesigurno" when some part is marked, else "neoznaceno". A mark of a criterion the rubric no longer has is left out, not counted.
  */
 export function summary(criteria: readonly RubricCriterion[], check: SelfCheck): CriterionSummary[] {
   return criteria.map((criterion) => {
     const parts: string[] = [];
-    let status: CriterionStatus = "neoznaceno";
+    const marked = new Set<SelfMark>();
     for (const [part, marks] of check) {
       const mark = marks.get(criterion.id);
       if (mark === undefined) continue;
       parts.push(part);
-      if (mark === "ispunjeno") status = "ispunjeno";
-      else if (status === "neoznaceno") status = "radim";
+      marked.add(mark);
     }
+    const status = SELF_MARKS.find((mark) => marked.has(mark)) ?? "neoznaceno";
     return { criterion, status, parts };
   });
 }

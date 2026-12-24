@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StudentReplayHref } from "../../../../packages/app/src/host/editor/replay-target";
-import { replayLink } from "../../../../packages/app/src/host/teacher/n09/entry";
+import { replayLink } from "../../../../packages/app/src/host/shared/replay-entry/entry";
 
 import { commandGlyph } from "./command-glyphs";
 import { groupOf } from "./palette-groups";

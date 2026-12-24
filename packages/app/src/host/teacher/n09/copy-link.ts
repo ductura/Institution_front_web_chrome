@@ -1,4 +1,4 @@
-import { type ReplayOrigin, pinReplay, replayLink } from "./entry";
+import { type ReplayOrigin, pinReplay, replayLink } from "../../shared/replay-entry/entry";
 import { n09Messages as m } from "./messages.hr";
 
 /**
