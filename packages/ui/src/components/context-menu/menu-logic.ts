@@ -37,13 +37,23 @@ export function menuOpensFor(event: { shiftKey: boolean; pointerType?: string },
   return event.pointerType === undefined || event.pointerType === "" || event.pointerType === "mouse";
 }
 
-/** Keeps the menu fully on screen: flips to the other side of the point, then clamps with a margin. */
-export function placeMenu(anchor: Point, size: { width: number; height: number }, viewport: { width: number; height: number }, margin = 8): Point {
-  const fit = (at: number, length: number, room: number) => {
+/**
+ * Keeps the menu fully on screen: flips to the other side of the point, then clamps with a margin. `topInset` is a bar
+ * the menu must not cover (the page's own top bar); the top edge never goes above it. A menu taller than the room
+ * between the inset and the bottom margin gets `maxHeight` (it scrolls inside itself).
+ */
+export function placeMenu(
+  anchor: Point, size: { width: number; height: number }, viewport: { width: number; height: number }, margin = 8, topInset = 0,
+): Point & { maxHeight?: number } {
+  const fit = (at: number, length: number, room: number, top: number) => {
     const start = at + length + margin > room ? at - length : at;
-    return Math.max(margin, Math.min(start, room - length - margin));
+    return Math.max(top, Math.min(start, room - length - margin));
   };
-  return { x: fit(anchor.x, size.width, viewport.width), y: fit(anchor.y, size.height, viewport.height) };
+  const top = Math.max(margin, topInset);
+  const room = viewport.height - margin - top;
+  const placed: Point & { maxHeight?: number } = { x: fit(anchor.x, size.width, viewport.width, margin), y: fit(anchor.y, size.height, viewport.height, top) };
+  if (topInset > 0 && size.height > room) placed.maxHeight = Math.max(0, room);
+  return placed;
 }
 
 export function isMenuKey(event: { key: string; shiftKey: boolean }): boolean {
