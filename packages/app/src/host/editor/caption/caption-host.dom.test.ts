@@ -10,6 +10,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extens
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { codeViewPlugin } from "../code-block/code-view";
 import { imageViewPlugin } from "../image/image-view";
+import { goBack, goForward } from "@/components/editor/crossref/jump-trail";
 import { CaptionHost } from "./CaptionHost";
 import { askForCaption } from "./caption-edit";
 
@@ -92,6 +93,27 @@ describe("CaptionHost", () => {
     await type(inputs()[2]!, "Tri gredice uz zid");
     await press("Spremi");
     expect(attrs("image")).toMatchObject({ alt: "Tri gredice uz zid", title: "Vrt" });
+  });
+
+  it("says where the text mentions a table, leads there and back, and marks one the text never mentions (ED-POB-128)", async () => {
+    await render();
+    await click("[data-table-source]");
+    const mentions = () => windowOf()!.querySelector("[data-caption-mentions]");
+    expect(mentions()!.textContent).toBe("U tekstu nema upućivanja na ovu tablicu.");
+    await press("Odustani");
+    await act(async () => { editor.commands.insertContentAt(5, " vidi tablica 1"); });
+    const at = editor.state.doc.firstChild!.nodeSize;
+    await click("[data-table-source]");
+    expect(mentions()!.querySelectorAll("li")).toHaveLength(1);
+    await act(async () => { mentions()!.querySelector("button")!.click(); });
+    expect(windowOf()).toBeNull();
+    expect(editor.state.selection.from).toBe(11);
+    expect(goBack(editor)).toBe(true);
+    expect(editor.state.selection.from).toBe(at);
+    expect(goForward(editor)).toBe(true);
+    expect(editor.state.selection.from).toBe(11);
+    await click("[data-code-title]");
+    expect(mentions()).toBeNull();
   });
 
   it("changes nothing on Odustani or an unchanged save, and keeps the change on a click back into the text", async () => {

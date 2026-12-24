@@ -71,11 +71,12 @@ describe("RightPanel tabs (STUD-4)", () => {
     expect(foot.textContent).toContain("1 tema");
   });
 
-  it("keeps the settings button in the Mentor tab's menu, not at the end of the tabs, and the open count only in the tab's name", () => {
+  it("puts no settings button at the end of the tabs or hidden in the Mentor tab, and the open count only in the tab's name", () => {
     root = createRoot(host);
     act(() => root!.render(<RightPanel layout="a" drawer={false} settings={<button type="button">Postavke panela</button>} selection={null as never} onSelect={() => undefined}
       groups={["sources", "comments"]} sections={{ comments: cards, sources: <p>Izvori</p> }} />));
-    expect(host.querySelector(".mentor-tab__chrome button")?.textContent).toBe("Postavke panela");
+    // The Mentor tab's "⋯" window asks for the dialog, which stands outside the panel (EditorPanelLayout.dom.test.tsx).
+    expect(host.textContent).not.toContain("Postavke panela");
     const mentor = tabs()[0]!;
     expect(mentor.querySelector(".panel-tabs__count")).toBeNull();
     expect(mentor.textContent).toBe("Mentor");

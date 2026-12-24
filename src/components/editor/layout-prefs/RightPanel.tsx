@@ -163,7 +163,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   };
   // ED-NASTAVNIK-ISTA-LJUSKA: the teacher's own comments panel brings its heading, filters and foot, so it stands without the student's Mentor container.
   const mentorTab = (group: PanelGroup) => sections.mentorTab === false ? content(group)
-    : <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>;
+    : <MentorTab onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>;
   const tabLabel = (group: PanelGroup) => group === "comments" && sections.mentorTab === false
     ? messagesHr.workspace.tabComments : t.groups[group];
   const label = (group: PanelGroup) => group === "work" && sections.mentorTab !== false ? t.workFull : tabLabel(group);
@@ -175,7 +175,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     || (layout === "b" && selection !== "comments") || (layout === "c" && !sheet && shown !== "comments");
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
-    {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
+    {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); the Mentor tab's "⋯" window asks for the dialog (EditorPanelLayout). */}
     {standaloneSettings && <div className={styles.rightSettings} data-right-settings={sheet ? "sheet" : "panel"}>{settings}</div>}
     {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>

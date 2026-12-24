@@ -25,7 +25,7 @@ const w = mentorWindowsHr;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
+export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
@@ -79,8 +79,6 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { chi
     <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
     </div>
-    {/* Kept mounted (hidden) so the panel settings it carries still answer "Prilagodi desni panel" from the "⋯" window. */}
-    {chrome ? <div className="mentor-tab__chrome" hidden>{chrome}</div> : null}
     {total > 0 && visible === 0 && <p className="rail-empty" role="status">{w.emptyView}</p>}
     <div className="mentor-tab__threads">{children}</div>
     <div className="mentor-tab__foot">

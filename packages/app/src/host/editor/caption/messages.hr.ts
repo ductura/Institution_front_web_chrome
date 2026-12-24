@@ -9,5 +9,10 @@ export const captionHr = {
   number: "Broj se dodaje sam, upišite samo naslov.",
   keep: "Spremi",
   cancel: "Odustani",
+  // ED-POB-128: a notice, not a fault: not every faculty asks for a mention of every table and picture.
+  mentions: "Spominje se",
+  unmentioned: { table: "U tekstu nema upućivanja na ovu tablicu.", image: "U tekstu nema upućivanja na ovu sliku." },
+  beforeChapters: "Prije prvog poglavlja",
+  place: (chapter: string, nth: number) => (nth > 1 ? `${chapter}, ${nth}. mjesto` : chapter),
   refused: "Natpis nije moguće spremiti. Unos je zadržan, provjerite tekst.",
 } as const;
