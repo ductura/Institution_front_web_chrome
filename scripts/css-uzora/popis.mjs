@@ -352,7 +352,7 @@ export function kontrole(preskoci) {
     if (e.tagName === "LABEL" && !e.control) return;
     const djelovanje = [...e.attributes].filter((a) => /^(data-|aria-controls|href|name|value)/.test(a.name)).map((a) => [a.name, a.value]);
     // Element s id-om isti je i kad mu se tekst ili stanje promijeni. Vlastite klase nose stanje („tu”, „is-on”), pa ne ulaze.
-    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [e.tagName.toLowerCase(), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), oblik(e.parentElement)].join("¦");
+    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [e.tagName.toLowerCase(), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), e.parentElement?.id ? `#${e.parentElement.id}` : oblik(e.parentElement)].join("¦");
     const redni = brojac.get(potpis) ?? 0;
     brojac.set(potpis, redni + 1);
     const r = e.getBoundingClientRect();
