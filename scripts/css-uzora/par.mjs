@@ -166,6 +166,12 @@ export class Par {
     return { popis, manjka };
   }
 
+  /** Elementi uzora na kojima vrijedi pokušati, kad na bilo kojoj strani radnju sluša netko izvan kontrola. */
+  async pokusaji(kontrole) {
+    const vrste = [...new Set((await Promise.all([this.A.slusaciIzvana(), this.B.slusaciIzvana()])).flat())];
+    return vrste.length === 0 ? [] : (await this.A.pokusaji(kontrole.map((k) => k.broj), vrste)).filter((x) => this.par.get(x.broj));
+  }
+
   /** Fokus mijenja i druge elemente (:focus-within, `:focus + .opis`), a Tab inače mjeri samo element u fokusu. */
   async #okoFokusa() {
     const [a, b] = await Promise.all([this.A.dirnuti(), this.B.dirnuti()]);

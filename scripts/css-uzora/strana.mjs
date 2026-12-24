@@ -4,7 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { animacije, fokusirani, kontrole, odMisa, pokazivac, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
-import { dirnuti, mete, osjetljivi, pravila } from "./pravila.mjs";
+import { dirnuti, mete, osjetljivi, pokusaji, pravila, slusaciIzvana } from "./pravila.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -157,9 +157,10 @@ export class Strana {
     if (await this.#mjesto(selektor).count() === 0) throw new Error(`nema elementa „${selektor}”`);
   }
 
-  async #misNa(cilj) {
+  /** `samo`: točka koja pogađa baš taj element, a ne nešto u njemu. */
+  async #misNa(cilj, samo = false) {
     const e = await this.#element(cilj);
-    const t = await e.evaluate(tocka);
+    const t = await e.evaluate(tocka, samo);
     if (!t) throw new Error("element nije vidljiv ili je prekriven");
     const b = await e.boundingBox();
     if (!b) throw new Error("element nije vidljiv");
@@ -188,6 +189,10 @@ export class Strana {
     mis: async (s, cilj) => { await s.#misNa(cilj); },
     pritisak: async (s, cilj) => { await s.#misNa(cilj); await s.stranica.mouse.down(); s.#drzi = true; },
     otpusti: async (s) => { await s.#pritisni(); },
+    // Miš se makne prije puštanja, pa pritisak ne postane klik.
+    odustani: async (s) => { await s.#misDo(0, 0); await s.#pritisni(); },
+    misTocno: async (s, cilj) => { await s.#misNa(cilj, true); },
+    klikTocno: async (s, cilj) => { await s.#misNa(cilj, true); await s.#pritisni(); },
     makni: async (s) => { await s.#misDo(0, 0); },
     povuci: async (s, cilj, dx, dy) => {
       await s.#misNa(cilj);
@@ -289,6 +294,9 @@ export class Strana {
     const svi = await Promise.all(this.snimljeni.map((f, i) => f.evaluate(osjetljivi, { preskoci: this.preskoci, dodatni: dodatni.filter((b) => b.startsWith(`${i}:`)).map((b) => Number(b.split(":")[1])) })));
     return { popis: svi.flatMap((x, i) => x.popis.map((e) => ({ ...e, broj: `${i}:${e.broj}` }))), necitljivi: svi.flatMap((x) => x.necitljivi), neispitivo: svi.flatMap((x) => x.neispitivo) };
   }
+  async slusaciIzvana() { return [...new Set((await Promise.all(this.snimljeni.map((f) => f.evaluate(slusaciIzvana)))).flat())]; }
+  /** Vidi `pokusaji` u pravila.mjs. */
+  async pokusaji(kontrole, vrste) { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(pokusaji, { vrste, preskoci: this.preskoci, kontrole: kontrole.filter((b) => b.startsWith(`${i}:`)).map((b) => Number(b.split(":")[1])) })).map((x) => ({ ...x, broj: `${i}:${x.broj}`, kljuc: `${i}¦${x.kljuc}`, skupina: `${i}¦${x.skupina}` }))))).flat(); }
   async dirnuti() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(dirnuti)).map((b) => `${i}:${b}`)))).flat(); }
   async pomicni() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(pomicni)).map((k) => ({ ...k, broj: `${i}:${k.broj}` }))))).flat(); }
 
