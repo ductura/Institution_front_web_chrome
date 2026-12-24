@@ -83,8 +83,9 @@ describe("IDE-F3-WEB-RUBRIKA-SAMOPROVJERA model", () => {
     expect(card).not.toMatch(/fetch\(|\.post"|\.put"/);
   });
 
-  it("is mounted once, with the notes of the part under the cursor", () => {
+  it("is mounted once, under the criteria in Upute, so every panel layout and a phone reach it", () => {
     const page = readFileSync(join(import.meta.dirname, "../WorkEditorPage.tsx"), "utf8");
     expect(page.match(/<RubricSelfCheck editor=\{editor\} scope=\{scope\} assignmentId=\{assignmentId\} \/>/g)).toHaveLength(1);
+    expect(page).toMatch(/<RubricCard [^\n]*\n[^\n]*OC-36[^\n]*\n\s*<RubricSelfCheck /);
   });
 });
