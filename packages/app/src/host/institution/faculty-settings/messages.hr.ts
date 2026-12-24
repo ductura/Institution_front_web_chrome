@@ -4,7 +4,7 @@ import { oneDot } from "../../../i18n/date-dot";
 
 export const facultySettingsMessages = {
   title: "Postavke fakulteta",
-  lead: "Jedno mjesto za pravila, pragove i čuvanje podataka vašeg fakulteta. Ovdje se samo čita, osim postavke završnih radova; ostale promjene rade se na stranicama kartica.",
+  lead: "Jedno mjesto za pravila, pragove i čuvanje podataka vašeg fakulteta. Ovdje se samo čita, osim postavki završnih radova i ritma tipkanja; ostale promjene rade se na stranicama kartica.",
   loading: "Učitavanje…",
   retry: "Pokušaj ponovno",
   denied: "Postavke fakulteta vidi samo administrator ustanove.",
