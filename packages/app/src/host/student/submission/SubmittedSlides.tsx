@@ -11,9 +11,9 @@ import { slideTitle } from "../../shared/slides/document.ts";
 import styles from "./SubmittedSlides.module.css";
 
 function Block({ block }: { block: SlideBlock }) {
-  if (block.type === "image") return <p>{fill(t.imageBlock, { alt: block.alt })}</p>;
-  if (block.type === "list") return <ul>{block.items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
-  return block.type === "heading" ? <h3>{block.text}</h3> : <p className={styles.text}>{block.text}</p>;
+  if (block.type === "image") return <p className={styles.text}>{fill(t.imageBlock, { alt: block.alt })}</p>;
+  if (block.type === "list") return <ul className={styles.items}>{block.items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
+  return block.type === "heading" ? <h3 className={styles.heading}>{block.text}</h3> : <p className={styles.text}>{block.text}</p>;
 }
 
 /** The slide's place is the heading; layout, slots and notes are labels, so its own heading is the only one inside. */
@@ -23,12 +23,12 @@ function SlideView({ slide, index, total }: { slide: Slide; index: number; total
     <section aria-label={name}>
       <h2 className={styles.name}>{name}</h2>
       <dl className={styles.parts}>
-        <div><dt>{t.layout}</dt><dd>{layoutNames[slide.layout]}</dd></div>
+        <div><dt className={styles.label}>{t.layout}</dt><dd className={styles.value}>{layoutNames[slide.layout]}</dd></div>
         {LAYOUT_SLOTS[slide.layout].map((slot) => {
           const blocks = slide.blocks.filter((block) => block.slot === slot);
-          return blocks.length === 0 ? null : <div key={slot}><dt>{slotNames[slot]}</dt><dd>{blocks.map((block) => <Block key={block.id} block={block} />)}</dd></div>;
+          return blocks.length === 0 ? null : <div key={slot}><dt className={styles.label}>{slotNames[slot]}</dt><dd className={styles.value}>{blocks.map((block) => <Block key={block.id} block={block} />)}</dd></div>;
         })}
-        <div><dt>{t.notesTitle}</dt><dd><p className={styles.text}>{slide.notes ?? t.noNotes}</p></dd></div>
+        <div><dt className={styles.label}>{t.notesTitle}</dt><dd className={styles.value}><p className={styles.text}>{slide.notes ?? t.noNotes}</p></dd></div>
       </dl>
       {slide.blocks.length === 0 && <p className={styles.empty}>{t.emptySlide}</p>}
     </section>
@@ -47,8 +47,9 @@ export function SubmittedSlides({ document }: { document: SlidesDocument }) {
         <ol role="list" className={styles.list}>
           {slides.map((item, index) => (
             <li key={item.id}>
-              <Button tone="secondary" className={styles.choice} onClick={() => setChosen(index)} aria-current={index === shown ? "true" : undefined}>
-                {fill(t.selectSlide, { n: index + 1, title: slideTitle(item) ?? t.untitled })}
+              <Button tone="secondary" onClick={() => setChosen(index)} aria-current={index === shown ? "true" : undefined}>
+                <span className={styles.choice}>{fill(t.selectSlide, { n: index + 1, title: slideTitle(item) ?? t.untitled })}</span>
+                {index === shown && <span className={styles.chosen} aria-hidden="true" />}
               </Button>
             </li>
           ))}
