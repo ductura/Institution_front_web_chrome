@@ -11,6 +11,7 @@
 
 /* The padding and the gap of one row, set by the screen on that row; a row inside it keeps the usual ones. */
 @property --row-pad { syntax: "*"; inherits: false; }
+@property --row-block { syntax: "*"; inherits: false; }
 @property --row-gap { syntax: "*"; inherits: false; }
 
 .filters, .group, .rows, .highlight {
@@ -74,7 +75,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   column-gap: 18px;
   align-items: center;
   min-width: 0;
-  padding: var(--row-pad, 17px 4px);
+  padding: var(--row-pad, var(--row-block, 17px) 4px);
   border-block-end: 1px solid var(--calm-line);
   transition: background 0.2s var(--calm-ease);
   animation: calm-rise 0.26s var(--calm-ease) both;
@@ -83,7 +84,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .row[data-lead] { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "lead body actions" "details details details"; }
 .row[data-trail] { grid-template-columns: minmax(0, 1fr) 80px auto; grid-template-areas: "body trail actions" "details details details"; }
 .row[data-lead][data-trail] { grid-template-columns: 52px minmax(0, 1fr) 80px auto; grid-template-areas: "lead body trail actions" "details details details details"; }
-.rows[data-dense] > .row { padding-block: 13px; }
+.rows[data-dense] > .row { --row-block: 13px; }
 @keyframes calm-rise { from { opacity: 0; transform: translateY(10px); } }
 .row:nth-child(2) { animation-delay: 35ms; }
 .row:nth-child(3) { animation-delay: 70ms; }
@@ -171,7 +172,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 }
 
 @media (max-width: 640px) {
-  .row, .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "actions actions" "details details"; gap: var(--row-gap, 8px 12px); align-items: start; padding: var(--row-pad, 14px 2px); }
+  .row, .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "actions actions" "details details"; gap: var(--row-gap, 8px 12px); align-items: start; padding: var(--row-pad, var(--row-block, 14px) 2px); }
   .row[data-lead], .row[data-lead][data-trail] { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "lead body trail" "lead actions actions" "details details details"; }
   .actions { justify-content: start; }
   .title { font-size: 20px; line-height: 26px; }
