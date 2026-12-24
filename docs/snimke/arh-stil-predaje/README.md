@@ -1,6 +1,6 @@
 # WEB stil navođenja predanog rada (D-332): snimke prije i poslije
 
-„Prije” je `main` na `7c5a8c43d`, „poslije” je grana `claude/arh-stil-predaje-bez-2940` na `450f367de`.
+„Prije” je `main` na `7c5a8c43d`, „poslije” je grana `claude/arh-stil-predaje-bez-2940` na `c955c3503`.
 
 Širine su 1440, 1250, 1050 i 400 px, obje teme, dvostruka gustoća. Datoteka se zove `<prizor>-<širina>-<tema>.png`, isto ime u `prije/` i `poslije/`. Osobe i radovi su izmišljeni, a odgovori poslužitelja lažirani.
 
@@ -9,17 +9,18 @@
 | 1. Student nakon predaje | U tekstu nema oznake navoda, a popis literature je u trenutačnom stilu ustanove (IEEE). | Oznaka „(Oglednić, 2019)” i popis literature u stilu te predaje (APA). |
 | 2. Raniji krug kod nastavnika | Uvijek stil FPZG. | Oznaka `[1]` i popis literature u stilu te predaje (IEEE). |
 | 3. Predani rad kod nastavnika | U tekstu nema oznake navoda. | Oznaka `[1]` u stilu te predaje (IEEE). |
-| 4. Stil nije dostupan | Nema oznake ni obavijesti. | Oznaka u zadanom stilu i obavijest da stil nije bilo moguće učitati. |
+| 4. Stil nije dostupan | Nema oznake ni obavijesti. | Oznaka u zadanom stilu i obavijest iznad teksta koja ga gura, a ne prekriva. |
+| 5. Stari nastavnikov zaslon rada | Uvijek stil FPZG, „(Oglednić, 2019)”. | Oznaka `[1]` i popis literature u stilu te predaje (IEEE). |
 
 ## Preostale razlike
 
-| Prizor | Što odstupa | Porijeklo | Tko rješava |
-| --- | --- | --- | --- |
-| 1 | Sivi redak „Popis se slaže sam iz navoda u tekstu, stil: …” nema dovoljan kontrast u tamnoj temi, na sve četiri širine (axe `color-contrast`) | već na `main` | dizajn |
-| 2 | Uz broj `[1]` u popisu literature stoji i točka popisa | točka je već na `main`, broj uz nju je nov | dizajn |
-| 4 | Obavijest dijelom prekriva „Prikaz studenta” (1440 i 1050 px) i „Kraj rada” (i na 400 px) | novo | dizajn |
+Nema poznatih. Axe na snimkama „poslije” nema nalaza ni u jednom prizoru, širini ni temi. Tri razlike iz prošlog kruga su riješene:
 
-Axe nalazi prizora 1 jednaki su prije i poslije. Prizori 2, 3 i 4 nemaju axe nalaza.
+| Prizor | Što je odstupalo | Sada |
+| --- | --- | --- |
+| 1 | Sivi redak „Popis se slaže sam iz navoda u tekstu, stil: …” u tamnoj temi nije imao dovoljan kontrast | uzima boju papira |
+| 2 | Uz broj `[1]` stajala je i točka popisa | samo broj |
+| 4 | Obavijest je dijelom prekrivala „Prikaz studenta” i „Kraj rada” | redak iznad teksta |
 
 ## 1. Student nakon predaje
 
@@ -140,3 +141,33 @@ Axe nalazi prizora 1 jednaki su prije i poslije. Prizori 2, 3 i 4 nemaju axe nal
 | --- | --- | --- |
 | svijetla | ![4. Stil nije dostupan, prije, 400 px, svijetla](prije/4-nastavnik-stil-nedostupan-400-svijetla.png) | ![4. Stil nije dostupan, poslije, 400 px, svijetla](poslije/4-nastavnik-stil-nedostupan-400-svijetla.png) |
 | tamna | ![4. Stil nije dostupan, prije, 400 px, tamna](prije/4-nastavnik-stil-nedostupan-400-tamna.png) | ![4. Stil nije dostupan, poslije, 400 px, tamna](poslije/4-nastavnik-stil-nedostupan-400-tamna.png) |
+
+## 5. Stari nastavnikov zaslon rada
+
+### 1440 px
+
+| Tema | Prije | Poslije |
+| --- | --- | --- |
+| svijetla | ![5. Stari nastavnikov zaslon rada, prije, 1440 px, svijetla](prije/5-nastavnik-stari-zaslon-1440-svijetla.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1440 px, svijetla](poslije/5-nastavnik-stari-zaslon-1440-svijetla.png) |
+| tamna | ![5. Stari nastavnikov zaslon rada, prije, 1440 px, tamna](prije/5-nastavnik-stari-zaslon-1440-tamna.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1440 px, tamna](poslije/5-nastavnik-stari-zaslon-1440-tamna.png) |
+
+### 1250 px
+
+| Tema | Prije | Poslije |
+| --- | --- | --- |
+| svijetla | ![5. Stari nastavnikov zaslon rada, prije, 1250 px, svijetla](prije/5-nastavnik-stari-zaslon-1250-svijetla.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1250 px, svijetla](poslije/5-nastavnik-stari-zaslon-1250-svijetla.png) |
+| tamna | ![5. Stari nastavnikov zaslon rada, prije, 1250 px, tamna](prije/5-nastavnik-stari-zaslon-1250-tamna.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1250 px, tamna](poslije/5-nastavnik-stari-zaslon-1250-tamna.png) |
+
+### 1050 px
+
+| Tema | Prije | Poslije |
+| --- | --- | --- |
+| svijetla | ![5. Stari nastavnikov zaslon rada, prije, 1050 px, svijetla](prije/5-nastavnik-stari-zaslon-1050-svijetla.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1050 px, svijetla](poslije/5-nastavnik-stari-zaslon-1050-svijetla.png) |
+| tamna | ![5. Stari nastavnikov zaslon rada, prije, 1050 px, tamna](prije/5-nastavnik-stari-zaslon-1050-tamna.png) | ![5. Stari nastavnikov zaslon rada, poslije, 1050 px, tamna](poslije/5-nastavnik-stari-zaslon-1050-tamna.png) |
+
+### 400 px
+
+| Tema | Prije | Poslije |
+| --- | --- | --- |
+| svijetla | ![5. Stari nastavnikov zaslon rada, prije, 400 px, svijetla](prije/5-nastavnik-stari-zaslon-400-svijetla.png) | ![5. Stari nastavnikov zaslon rada, poslije, 400 px, svijetla](poslije/5-nastavnik-stari-zaslon-400-svijetla.png) |
+| tamna | ![5. Stari nastavnikov zaslon rada, prije, 400 px, tamna](prije/5-nastavnik-stari-zaslon-400-tamna.png) | ![5. Stari nastavnikov zaslon rada, poslije, 400 px, tamna](poslije/5-nastavnik-stari-zaslon-400-tamna.png) |
