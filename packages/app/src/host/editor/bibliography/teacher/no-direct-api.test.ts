@@ -19,5 +19,5 @@ it("reaches the server only through the generated client, and only the named ope
   const reader = readFileSync(new URL("literature-read.ts", import.meta.url), "utf8");
   expect([...reader.matchAll(/call\("([^"]+)"/g)].map((m) => m[1])).toEqual(["work.version.get"]);
   // The list of versions comes from the shared reader (with hidden names it has a second route).
-  expect(reader).toMatch(/\baskWorkVersions\(call, documentId\)/);
+  expect(reader).toMatch(/\baskWorkVersions\(documentId, call\)/);
 });
