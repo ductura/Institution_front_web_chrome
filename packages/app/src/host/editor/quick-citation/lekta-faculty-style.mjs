@@ -4,7 +4,7 @@
 // Lekta's sources under its stricter settings (the same way as ../lekta-core/lekta-citations.mjs).
 import profiles from "../../../../../lekta/data/profiles/verified-profiles-index.json";
 import verified from "../../../../../lekta/data/tools/citation-specs/verified-index.json";
-import { parseReference } from "../../../../../lekta/src/citations/citation-web.ts";
+import { parseReference } from "../../../../../lekta/src/citations/parse-reference.ts";
 import { buildFacultyOptions, ensureFacultySpecsLoaded, formatForFaculty } from "../../../../../lekta/src/citations/faculty-styles.ts";
 
 export { parseReference };
