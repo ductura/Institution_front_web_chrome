@@ -1,16 +1,20 @@
 "use client";
 
 import { saveTheme, themeOf } from "@ductura/ui";
-import { createApi } from "@/client/api";
+import { createApi, goToSignIn } from "@/client/api";
 import { readTeacherWorkReceiptPdf } from "@/client/teacher-submissions";
 import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
+import { effectiveStyle } from "../../editor/bibliography/student/styled-entries";
+import { institutionStyleOf, type InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
+import { readTeacherSubmissionStyle } from "../../shared/submission-styles";
 import type { Facts } from "../../teacher/n06/model";
 import { readRound, readRounds, type Round } from "../../teacher/n06/submission-rounds";
 import { pinReplay } from "../../teacher/n09/entry";
+import { submissionsMessages } from "../../teacher/submissions/messages.hr";
 import { WORK_TYPES, type Context } from "../../teacher/work/review/model";
 import EngineText, { fillFrom } from "../EngineText";
 import type { ReaderComment, ReaderData, ReaderVersion } from "../reader-model";
@@ -143,10 +147,33 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     };
   });
   useEffect(() => () => { frame.current = null; void review.current?.close(); }, []);
+
+  // The style is bound to the submission, never to its round; the page changes to another submission without a new mount.
+  const { submissionId } = receipt;
+  const [style, setStyle] = useState<{ readonly of: string | undefined; readonly read: InstitutionStyleRead } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const show = (read: InstitutionStyleRead) => {
+      setStyle({ of: submissionId, read });
+      if (read.kind === "error") frame.current?.message(submissionsMessages.styleFailed, true);
+    };
+    if (submissionId === undefined) { show({ kind: "error" }); return; }
+    void readTeacherSubmissionStyle(createApi(), documentId, submissionId).then((read) => {
+      if (!live) return;
+      if (read.kind === "signedOut") { goToSignIn(window.location.pathname); return; }
+      const known = read.kind === "ready" ? institutionStyleOf(read.citationStyle) : null;
+      // A style this app does not know is a failed read, as in the earlier rounds.
+      show(known === null || known.kind === "fallback" ? { kind: "error" } : known);
+    });
+    return () => { live = false; };
+  }, [documentId, submissionId]);
+  const read = style !== null && style.of === submissionId ? style.read : null;
+  const citationStyle = useMemo(() => effectiveStyle(read ?? { kind: "loading" }), [read]);
+
   const drawn = useCallback(() => view.current?.redraw(), []);
 
   return <div className={styles.screen}>
     <SubmittedView ref={view} data={data} ports={ports.current} parts={parts.current} />
-    <EngineText document={work} host={engine} onDrawn={drawn} />
+    <EngineText document={work} citationStyle={citationStyle} host={engine} onDrawn={drawn} />
   </div>;
 }

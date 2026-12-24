@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
+
 import AxeBuilder from "@axe-core/playwright";
 
 import { setTheme, WCAG_TAGS } from "./a11y/check";
 import { expect, test } from "./fixtures/test";
-import { EARLIER, id, PASSAGE, submittedPath, teacherSubmitted } from "./fixtures/teacher-submitted";
+import { CITED, EARLIER, id, PASSAGE, submittedPath, teacherSubmitted } from "./fixtures/teacher-submitted";
 
 test("a teacher reads a new submitted work, notes a passage and concludes the review", async ({ page }) => {
   const errors: string[] = [];
@@ -109,4 +111,37 @@ test("without the address of the reader the page stays as it was", async ({ page
   await page.goto(submittedPath.replace("?prikaz=predano", ""));
   await expect(page.locator("[data-predani-rad]")).toHaveCount(0);
   await expect(page.getByText(PASSAGE).first()).toBeVisible();
+});
+
+test("the submitted work, its print and its file cite in the style of that submission", async ({ page }) => {
+  await teacherSubmitted(page, { work: CITED, style: "ieee" });
+  await page.goto(submittedPath);
+  const cited = "Vrt opstaje [1] kada posao nije ovisan o jednoj osobi.";
+  const work = page.getByRole("region", { name: "Predani rad", exact: true });
+  await expect(work.locator(`[data-p="${id(13)}"]`)).toHaveText(cited);
+  await expect(page.locator("#notice")).toHaveText("");
+
+  // The citation is not the author's text: a note on the paragraph still finds its place around it.
+  await work.locator(`[data-act="at:${id(13)}"]`).click();
+  await page.getByRole("button", { name: "Osvrt uz tekst" }).click();
+  await page.locator("#entry").fill("Lijepo zaokruženo.");
+  await page.getByRole("button", { name: "Spremi bilješku" }).click();
+  await expect(work.locator("mark.fr-hit")).toHaveText(["Vrt opstaje ", " kada posao nije ovisan o jednoj osobi."]);
+
+  const download = page.waitForEvent("download");
+  await page.locator('#mast [data-act="exports"]').click();
+  await page.locator('#popup [data-act="text"]').click();
+  expect((await readFile(await (await download).path(), "utf8")).replace(/<[^>]*>/g, "")).toContain(cited);
+
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator('#mast [data-act="exports"]').click();
+  await page.locator('#popup [data-act="print"]').click();
+  await expect(page.locator("#fr-print")).toContainText(cited);
+});
+
+test("a submitted work whose style cannot be read says so and cites in the default style", async ({ page }) => {
+  await teacherSubmitted(page, { work: CITED, style: null });
+  await page.goto(submittedPath);
+  await expect(page.getByRole("status").filter({ hasText: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Predani rad", exact: true }).locator(`[data-p="${id(13)}"]`)).toHaveText("Vrt opstaje (Oglednić, 2019) kada posao nije ovisan o jednoj osobi.");
 });

@@ -31,6 +31,16 @@ describe("style of one submission", () => {
     expect(await readTeacherSubmissionStyle(call, "izmisljeni-rad", SECOND)).toEqual({ kind: "failed" });
   });
 
+  // With names hidden the teacher's address and the list carry labels in place of ids; a round without one is never bound by its order.
+  it("binds a hidden submission by its label, and never by its place", async () => {
+    const [work, first, second] = ["rad-7f3a", "predaja-0c19", "predaja-b84e"];
+    const { call, seen } = answering({ ok: true, status: 200, body: { submissions: [{ submissionId: second, citationStyle: "ieee" }, { submissionId: first, citationStyle: "apa" }] } });
+    expect(await readTeacherSubmissionStyle(call, work, first)).toEqual({ kind: "ready", citationStyle: "apa" });
+    expect(await readTeacherSubmissionStyle(call, work, second)).toEqual({ kind: "ready", citationStyle: "ieee" });
+    for (const round of ["1", "attempt-1", ""]) expect(await readTeacherSubmissionStyle(call, work, round)).toEqual({ kind: "failed" });
+    expect(seen.mock.calls[0]?.[1]).toMatchObject({ params: { documentId: work } });
+  });
+
   it("tells a signed-out reader from a failed read", async () => {
     expect(await readTeacherSubmissionStyle(answering({ ok: false, status: 401 }).call, "izmisljeni-rad", FIRST)).toEqual({ kind: "signedOut" });
     for (const status of [403, 404, 503]) {
