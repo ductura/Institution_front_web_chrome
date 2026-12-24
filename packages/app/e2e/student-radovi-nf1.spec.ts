@@ -2,7 +2,7 @@
 // extended deadline and the row's one primary button on "Moji radovi". Every person, course and
 // identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -60,12 +60,12 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`P-5, P-6, P-7, P-13: filter, time, history and one button per row (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       const asked = await student(page, STATES, { status: 200, json: HISTORY });
       await page.goto("/aplikacija/student/moji-radovi");
       // DIZ-POPIS-RADOVI: the works sit in groups by state; one past its deadline in its own open group, „Rok prošao”.
       const rows = page.getByRole("list", { name: /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/ }).getByRole("listitem");
       await expect(rows).toHaveCount(4);
+      await setTheme(page, colorScheme);
 
       // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
       const ext = rows.filter({ hasText: "Osvrt na ogledni film" });
@@ -111,6 +111,7 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(/stanje=predano/);
       await expect(rows).toHaveCount(1);
       await expect(rows.first()).toContainText("Sažetak oglednog članka");
+      await setTheme(page, colorScheme);
       await axe(page);
 
       await page.goto("/aplikacija/student/moji-radovi?stanje=zapredati");
@@ -120,6 +121,7 @@ for (const width of [390, 1280]) {
       await expect(rows.first()).toContainText("Izlaganje o oglednom selu");
       await page.goto("/aplikacija/student/moji-radovi?stanje=nesto");
       await expect(rows).toHaveCount(4);
+      await setTheme(page, colorScheme);
       await axe(page);
     });
   }
