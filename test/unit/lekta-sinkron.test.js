@@ -52,8 +52,9 @@ const stepShell = (name) => {
 /**
  * Runs the step "Pick the tag" against an invented Lekta with these tags; each tag's package.json has its `pkg`
  * version. `aside`: tags only on a branch that never reached master; `merged`: that branch was merged after them.
+ * `after`: changes Lekta's clone; `remote`: another address of this repository. Without `pinned` the pin is Lekta's first commit.
  */
-function pick(releases, { wanted = "", pinned = null, branches = [], aside = [], merged = false, master = true, annotated = false } = {}) {
+function pick(releases, { wanted = "", pinned = null, branches = [], aside = [], merged = false, master = true, annotated = false, after = () => {}, remote = null } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "lekta-oznaka-"));
   try {
     const git = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a], { cwd, encoding: "utf8" }).trim();
@@ -61,6 +62,7 @@ function pick(releases, { wanted = "", pinned = null, branches = [], aside = [],
     for (const d of [made, path.join(web, "packages/lekta"), origin]) mkdirSync(d, { recursive: true });
     git(made, "init", "-q", "-b", "master");
     git(made, "commit", "-q", "--allow-empty", "-m", "start");
+    const start = git(made, "rev-parse", "HEAD");
     git(origin, "init", "-q", "--bare");
     git(web, "init", "-q");
     git(web, "remote", "add", "origin", origin);
@@ -82,10 +84,12 @@ function pick(releases, { wanted = "", pinned = null, branches = [], aside = [],
     git(made, "commit", "-q", "--allow-empty", "-m", "after the releases");
     if (!master) git(made, "branch", "-m", "master", "main");
     git(dir, "clone", "-q", made, lekta); // as the workflow does: every branch and tag
-    writeFileSync(path.join(web, "packages/lekta/LEKTA-PIN.json"), JSON.stringify({ sha: shas[pinned] ?? "0".repeat(40) }));
+    after((...a) => git(lekta, ...a), { made, lekta, git });
+    writeFileSync(path.join(web, "packages/lekta/LEKTA-PIN.json"), JSON.stringify({ sha: shas[pinned] ?? pinned ?? start }));
     git(web, "add", "packages");
     git(web, "commit", "-q", "-m", "pin");
     for (const b of branches) git(web, "push", "-q", "origin", `HEAD:refs/heads/${b}`);
+    if (remote) git(web, "remote", "set-url", "origin", remote);
     const output = path.join(dir, "output");
     writeFileSync(output, "");
     const run = spawnSync("bash", ["-e", "-c", stepShell("Pick the tag")], { cwd: web, encoding: "utf8", env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, WANTED: wanted } });
@@ -146,18 +150,67 @@ test("a tag asked for by hand is refused when it is not on Lekta's master or doe
   for (const r of [aside, missing]) assert.equal(r.out.go, undefined);
 });
 
-test("a tag whose branch was merged, an annotated tag and an older tag of master are taken", () => {
-  assert.equal(pick([["v2.2.26", "2.2.2"]], { aside: [["v2.2.27", "2.2.2"]], merged: true }).out.tag, "v2.2.27");
+test("an annotated tag and an older tag of master are taken; a commit inside a merged branch is not", () => {
   const annotated = pick([["v2.2.26", "2.2.2"]], { annotated: true });
   assert.equal(annotated.out.sha, annotated.shas["v2.2.26"], annotated.log);
   assert.equal(pick([["v2.2.26", "2.2.2"], ["v2.2.27", "2.2.2"]], { wanted: "v2.2.26" }).out.tag, "v2.2.26");
+  const inside = pick([["v2.2.26", "2.2.2"]], { aside: [["v2.2.27", "2.2.2"]], merged: true });
+  assert.equal(inside.out.tag, "v2.2.26", inside.log);
 });
 
-test("without Lekta's master nothing is picked", () => {
-  const r = pick([["v2.2.26", "2.2.2"]], { master: false });
+test("the package never goes back, on the schedule or by hand", () => {
+  const releases = [["v2.2.27", "2.2.2"], ["v2.2.28", "2.2.2"]];
+  const gone = pick(releases, { pinned: "v2.2.28", after: (git) => git("tag", "-d", "v2.2.28") });
+  const byHand = pick(releases, { pinned: "v2.2.28", wanted: "v2.2.27" });
+  for (const r of [gone, byHand]) {
+    assert.equal(r.status, 1, r.log);
+    assert.match(r.log, /::error::v2\.2\.27 does not contain the pinned release/);
+    assert.equal(r.out.go, undefined);
+  }
+  const unknown = pick(releases, { pinned: "0".repeat(40) });
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.log, /cannot be compared/);
+});
+
+test("names that mean two things do not change the answer", () => {
+  const twice = (git) => {
+    git("update-ref", "refs/heads/v2.2.26", "refs/tags/v2.2.27"); // a branch named as the tag
+    git("update-ref", "refs/tags/origin/master", "refs/tags/v2.2.27"); // a tag named as the remote branch
+  };
+  const r = pick([["v2.2.26", "2.2.2"]], { aside: [["v2.2.27", "9.9.9"]], after: twice });
+  assert.deepEqual([r.out.tag, r.out.sha], ["v2.2.26", r.shas["v2.2.26"]], r.log);
+  const branch = pick([["v2.2.26", "2.2.2"]], { wanted: "v2.2.30", after: (git) => git("update-ref", "refs/heads/v2.2.30", "HEAD") });
+  assert.equal(branch.status, 1, branch.log);
+  assert.match(branch.log, /Lekta has no tag v2\.2\.30/);
+});
+
+test("a clone that is not whole is an error, not a tag off master", () => {
+  const shallow = (_, { made, lekta, git }) => {
+    rmSync(lekta, { recursive: true });
+    git(path.dirname(lekta), "clone", "-q", "--depth", "1", "--no-single-branch", `file://${made}`, lekta);
+  };
+  const r = pick([["v2.2.26", "2.2.2"]], { after: shallow });
   assert.equal(r.status, 1, r.log);
-  assert.match(r.log, /master cannot be read/);
+  assert.match(r.log, /was not read whole/);
   assert.equal(r.out.go, undefined);
+});
+
+test("a tag of another form is passed over, and a wrong one asked for is not repeated in the log", () => {
+  assert.equal(pick([["v2.2.26", "2.2.2"], ["v2.3.0-beta", "2.2.2"]]).out.tag, "v2.2.26");
+  const r = pick([["v2.2.26", "2.2.2"]], { wanted: "v2.2.26\n::warning::injected" });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.log, /injected/);
+});
+
+test("branches that cannot be read are an error, not a missing branch", () => {
+  const r = pick([["v2.2.26", "2.2.2"]], { remote: "/nonexistent/repository.git" });
+  assert.equal(r.status, 1, r.log);
+  assert.match(r.log, /branches of this repository cannot be read/);
+  assert.equal(r.out.go, undefined);
+});
+
+test("it runs only from main", () => {
+  assert.match(code, /^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
 });
 
 test("nothing starts when the tag is already pinned or its branch exists", () => {

@@ -39,3 +39,7 @@ test("a change Lekta adopted is named, and no file is changed", () => {
 test("a file Lekta removed is named", () => {
   assert.match(run({ "one.ts": "old\n" }).error, /izdanje: two\.ts\./);
 });
+
+test("every file that does not fit is named", () => {
+  assert.match(run({ "one.ts": "new\n", "two.ts": "new\n" }).error, /izdanje: one\.ts, two\.ts\./);
+});
