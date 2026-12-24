@@ -2,6 +2,7 @@
 // (page.route). All read only; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { setTheme, settle } from "./a11y/check";
 import { me } from "./fixtures/me";
 
 const ME = (role: string) => (me({ roles: [role], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } }));
@@ -40,17 +41,21 @@ async function fake(page: Page, role: string, writes: string[], puts: string[] =
   });
 }
 const axe = async (page: Page) => {
+  // A page or a dialog still fading in would be measured in colours that nobody is left with.
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 };
 
-for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
-  test(`administrator: postavke fakulteta i asistent, samo čitanje, ${width} px, ${colorScheme}`, async ({ page }) => {
+for (const width of [390, 1280]) for (const theme of ["light", "dark"] as const) {
+  test(`administrator: postavke fakulteta i asistent, samo čitanje, ${width} px, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const writes: string[] = [];
     await fake(page, "institution_admin", writes);
     await page.goto("/aplikacija/ustanova/postavke-fakulteta");
+    // The theme is switched on the finished page: a colour still on its way would be measured as neither theme's.
+    await expect(page.getByRole("region", { name: "Fakultet Alfa (test)" })).toBeVisible();
+    await setTheme(page, theme);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke fakulteta");
     await expect(page.getByText("Rok još nije određen (čeka odluku)")).toBeVisible();
     await expect(page.getByText("Na snazi je 1 od 1 obrazaca.")).toBeVisible();
@@ -70,14 +75,15 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
   });
 }
 
-for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
-  test(`administrator: promjena suglasnosti mentora traži potvrdu i kaže ishod, ${width} px, ${colorScheme}`, async ({ page }) => {
+for (const width of [390, 1280]) for (const theme of ["light", "dark"] as const) {
+  test(`administrator: promjena suglasnosti mentora traži potvrdu i kaže ishod, ${width} px, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const writes: string[] = [];
     const puts: string[] = [];
     await fake(page, "institution_admin", writes, puts);
     await page.goto("/aplikacija/ustanova/postavke-fakulteta");
+    await expect(page.getByRole("region", { name: "Fakultet Alfa (test)" })).toBeVisible();
+    await setTheme(page, theme);
     await page.getByRole("button", { name: "Promijeni postavku" }).click();
     await expect(page.getByRole("dialog", { name: "Promjena postavke završnih radova" })).toBeVisible();
     await axe(page);
@@ -93,13 +99,16 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
   });
 }
 
-for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
-  test(`administrator: ritam tipkanja isključuje se za jedan fakultet, uz potvrdu, ${width} px, ${colorScheme}`, async ({ page }) => {
+for (const width of [390, 1280]) for (const theme of ["light", "dark"] as const) {
+  test(`administrator: ritam tipkanja isključuje se za jedan fakultet, uz potvrdu, ${width} px, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const puts: string[] = [];
     await fake(page, "institution_admin", [], puts);
     await page.goto("/aplikacija/ustanova/postavke-fakulteta");
+    await expect(page.getByRole("region", { name: "Fakultet Alfa (test)" })).toBeVisible();
+    await setTheme(page, theme);
+    // One look for every heading of the page, in each theme.
+    expect(new Set(await page.locator("main h2").evaluateAll((all) => all.map((h2) => { const c = getComputedStyle(h2); return `${c.fontFamily} ${c.fontSize} ${c.fontWeight}`; }))).size).toBe(1);
     const alfa = page.getByRole("region", { name: "Fakultet Alfa (test)" });
     await alfa.getByRole("button", { name: "Isključi bilježenje ritma: Fakultet Alfa (test)" }).click();
     await expect(page.getByRole("dialog", { name: "Ritam tipkanja: Fakultet Alfa (test)" })).toBeVisible();
@@ -110,6 +119,7 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await expect(alfa).toContainText("Ne bilježi se.");
     await expect(page.getByRole("region", { name: "Fakultet Beta (test)" })).toContainText("Bilježi se, osim ako ga nastavnik isključi.");
     expect(puts.map((b) => JSON.parse(b))).toEqual([{ unitId: "alfa-test", enabled: false }]);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await axe(page);
   });
