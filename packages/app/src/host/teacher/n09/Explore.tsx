@@ -6,6 +6,8 @@ import { groupTitle } from "./PanelChanges";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
+import type { FinishedWork } from "./event-facts";
+import { EventFacts } from "./EventFacts";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
@@ -16,6 +18,7 @@ type Props = {
   bookmarks: Bookmarks;
   initial: number;
   searchIndex: SearchIndex;
+  work: FinishedWork;
   cursor: { index: number } | null;
   onSelection: (step: number) => void;
   onClose: () => void;
@@ -40,7 +43,7 @@ function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, afte
   return <>{text.slice(0, start)}{after ? <ins>{delta}</ins> : <del>{delta}</del>}{text.slice(start + delta.length)}</>;
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const [query, setQuery] = useState("");
@@ -112,6 +115,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     const target = box.querySelector("ins, del");
     box.scrollTop = target ? target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 : 0;
   }, [step, current]);
+  const go = (index: number) => { if (groupIndexAt(filtered, index) < 0) setExternal(index); else pick(index); };
   const reset = () => { setExternal(null); setQuery(""); setSession(""); setKind(""); setMarked(false); };
   return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
     <div className={css.heading}>
@@ -176,6 +180,8 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
           }} />
           <span>{current.last}</span>
         </div>}
+        {change && <EventFacts change={change} edits={edits} histories={histories} what={title(current)} work={work}
+          session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}

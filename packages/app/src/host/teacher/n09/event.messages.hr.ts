@@ -1,0 +1,28 @@
+import type { Place } from "./event-facts";
+
+export const eventMessages = {
+  title: "Pet pitanja o ovoj promjeni",
+  what: "Što",
+  when: "Kada",
+  where: "Gdje",
+  why: "Zašto",
+  how: "Kako",
+  cited: "Navedeni izvori",
+  citedNote: "Izvori koje ti odlomci navode u završnoj verziji.",
+  characters: (added: number, removed: number) =>
+    added || removed
+      ? [added && `Dodano znakova: ${added}.`, removed && `Uklonjeno znakova: ${removed}.`].filter(Boolean).join(" ")
+      : "Bez promjene teksta.",
+  moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : ""),
+  place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} završne verzije` + (chapter ? `, poglavlje „${chapter}”` : ""),
+  gone: "Odlomak nije u završnoj verziji.",
+  goneMany: (n: number) => `Odlomaka kojih nema u završnoj verziji: ${n}.`,
+  noPlace: "Zapis ne navodi odlomak.",
+  more: (n: number) => `Još odlomaka: ${n}.`,
+  noReason: "Razlog nije zabilježen.",
+  sourcesTitle: "Izvori po odlomcima završne verzije",
+  sourcesLead: "Izvori su poredani kako se prvi put pojavljuju u radu. Odabir odlomka otvara njegovu zadnju zabilježenu promjenu.",
+  sourcesNone: "U odlomcima završne verzije nema navoda izvora.",
+  sourcesLimit: "Navodi unutar tablica nisu obuhvaćeni.",
+  paragraph: (ordinal: number) => `Odlomak ${ordinal}`,
+};

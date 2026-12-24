@@ -1,0 +1,29 @@
+// R-79: the five questions about a change, by keyboard, the same for the student and the teacher.
+import { test, expect } from "./fixtures/test";
+import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
+import { axe, setTheme } from "./a11y/check";
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " reads a change in five questions", async ({ page }, info) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize(role === "student" ? { width: 360, height: 800 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    await page.locator('[data-tracks] [aria-controls="rp-details"]').click();
+    const view = page.locator("[data-explore]");
+    const summary = view.getByText("Pet pitanja o ovoj promjeni", { exact: true });
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    const answers = view.locator("dl > div");
+    await expect(answers.locator("dt")).toHaveText(["Što", "Kada", "Gdje", "Zašto", "Kako"]);
+    await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1");
+    await expect(answers.nth(2).locator("dd")).toContainText("završne verzije");
+    await expect(answers.nth(3).locator("dd")).toHaveText("Razlog nije zabilježen.");
+    await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
+    await expect(view.getByText("U odlomcima završne verzije nema navoda izvora.", { exact: false })).toBeVisible();
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `event-facts-${role}-${theme}`);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
