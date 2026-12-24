@@ -5,6 +5,7 @@
 // the file's text in the browser; the file is only encoded for the request.
 // Both calls go through createApi with the generated contract, so an answer
 // of an unknown shape is "unavailable", never a partial preview.
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { createApi } from "./api";
 import type { MigrationOperations } from "./migration-contract-types.generated";
 
@@ -76,9 +77,11 @@ export async function previewImport(documentId: string, file: File, api: Api = c
   if (file.size === 0) return { kind: "refused", reason: "empty" };
   if (file.size > IMPORT_MAX_BYTES) return { kind: "refused", reason: "tooLarge" };
   try {
-    const result = await api("work.imports.post", {
-      params: { documentId }, query: undefined, body: { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) },
-    });
+    const content = { fileBase64: await fileBase64(file), fileName: file.name.slice(0, 1024) };
+    // ARH-S9b: the same file after a lost answer goes with the same key, so it is not brought in twice.
+    const result = await answerWithKey(`work.imports.post:${documentId}`, content,
+      (requestKey) => api("work.imports.post", { params: { documentId }, query: undefined, body: { ...content, requestKey } }),
+      { expected: (answer) => answer.body.fileFormat === format });
     if (!result.ok) {
       if (result.status === 401) return { kind: "signedOut" };
       if (result.code === "import_not_allowed") return { kind: "notAllowed" };

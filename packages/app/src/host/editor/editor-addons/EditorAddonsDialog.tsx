@@ -12,7 +12,7 @@ export function EditorAddonsDialog({ work, tools, choices, profileLabel, onClose
   work: string; tools: readonly ToolKey[]; choices: AddonChoices; profileLabel?: string; onClose: () => void;
 }) {
   return (
-    <Dialog open title={t.title} onClose={onClose} actions={<Button onClick={onClose}>{t.done}</Button>}>
+    <Dialog sheet open title={t.title} onClose={onClose} actions={<Button onClick={onClose}>{t.done}</Button>}>
       <p className={styles.intro}>{t.intro(profileLabel ?? "")}</p>
       {ADDON_KEYS.map((key) => {
         const on = addonOn(key, tools, choices);

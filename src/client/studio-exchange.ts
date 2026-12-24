@@ -1,5 +1,6 @@
 import { createApi } from "./api";
 import { isClip } from "./audio-check";
+import type { KeyedSend } from "./keyed-send";
 import { pagePerson } from "./page-person";
 
 type Version = { id: string; revision: number };
@@ -49,16 +50,22 @@ Promise<{ kind: "ok"; data: ExchangeFeed } | { kind: Failure }> {
   return { kind: "ok", data };
 }
 
-export async function writeExchange(documentId: string, command: ExchangeCommand, current: () => boolean):
+/** Only a new entry (`create`) can be recorded twice, so only it takes the key; the rest name an id and a revision. */
+export async function writeExchange(documentId: string, command: ExchangeCommand, current: () => boolean, keyed?: KeyedSend):
 Promise<"ok" | Failure | "invalid" | "conflict"> {
   if (!current()) return "signedOut";
   const person = pagePerson();
   if (command.lane === "audio" && command.op === "create" && !isClip(command.audio)) return "invalid";
-  const result = await createApi()("work.studio-exchange.post", {
-    params: { documentId, lane: command.lane }, query: undefined, body: command,
-  }).catch(() => null);
+  const send = (body: ExchangeCommand & { requestKey?: string }) => createApi()("work.studio-exchange.post", {
+    params: { documentId, lane: command.lane }, query: undefined, body,
+  });
+  const result = await (keyed && command.op === "create"
+    ? keyed(requestKey => send({ ...command, requestKey }))
+    : send(command)).catch(() => null);
   if (!current() || person !== pagePerson()) return "signedOut";
   if (result?.ok && result.body.saved) return "ok";
+  // A refusal after a lost answer does not say whether the first one was saved.
+  if (result && !result.ok && "unconfirmed" in result && result.unconfirmed && result.status !== 401) return "unknown";
   if (result?.status === 409) return "conflict";
   if (result?.status === 422 || result?.status === 413) return "invalid";
   return failure(result?.status);

@@ -2,11 +2,8 @@ import styles from "./CoverPage.module.css";
 import type { Cover } from "./cover";
 import { pagesMessages as t } from "./messages.hr";
 
-/** The line at the foot of the cover while it can be edited (prototype `.cv-note`): the data button and what the rules say. */
-export type CoverNote = { readonly rule: string | null; readonly onEdit: () => void };
-
 /** The cover as it appears on the sheet: one centred page, typeface and size from the page format. */
-export function CoverPage({ cover, note }: { cover: Cover; note?: CoverNote }) {
+export function CoverPage({ cover }: { cover: Cover }) {
   return (
     <section aria-label="Naslovnica" className={styles.cover}>
       <p className={styles.top}>
@@ -20,12 +17,6 @@ export function CoverPage({ cover, note }: { cover: Cover; note?: CoverNote }) {
         {cover.mentor && <p className={styles.mentor}>{t.mentorLabel} {cover.mentor}</p>}
       </div>
       <p className={styles.bottom}>{[cover.place, cover.date].filter(Boolean).join(", ")}</p>
-      {note && (
-        <div className={styles.note}>
-          <button type="button" className={styles.noteLink} onClick={note.onEdit}>{t.coverEdit}</button>
-          <span>{note.rule ? `${t.coverRuleIs} ${note.rule}` : t.coverGeneral}</span>
-        </div>
-      )}
     </section>
   );
 }

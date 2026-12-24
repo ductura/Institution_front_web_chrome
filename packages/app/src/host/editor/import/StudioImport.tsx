@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
+import { Button, Dialog, FileInput } from "@ductura/ui";
 
+import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { studioAi } from "./studio-ai";
 import { readStudioFile, type StudioBlock } from "./studio-package";
 import { confirmStudioImport, type StudioTransfer } from "./studio-client";
 import { captureStudioTarget, insertStudio, preflightStudio } from "./studio-insert";
@@ -54,12 +56,30 @@ function Picture({ block }: { block: StudioBlock }) {
 function BlockPreview({ block }: { block: StudioBlock }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <details className={styles.preview} onToggle={(e) => setExpanded(e.currentTarget.open)}>
       <summary aria-label={t.preview + " · " + block.title}>{t.preview}</summary>
       {expanded && (block.kind === "text" || block.kind === "code"
         ? <pre>{previewText(block)}</pre>
         : <Picture block={block} />)}
     </details>
+  );
+}
+
+// Untrusted text from the package: shown as plain text only, never as markup or links.
+function AiStatement({ block }: { block: StudioBlock }) {
+  const ai = studioAi(block);
+  if (!ai) return null;
+  return (
+    <div className={styles.ai}>
+      {ai.rows.map((row, i) => <div key={i}>
+        <small>{t.ai}, <bdi>{row.tool}</bdi>, <time dateTime={row.at}>{formatDateTimeHr(row.at)}</time></small>
+        {row.prompt ? <details>
+          <summary>{t.aiPrompt}</summary>
+          <pre>{row.prompt}</pre>
+        </details> : <small>{t.aiNoPrompt}</small>}
+      </div>)}
+      {ai.unreadable && <small>{t.aiUnreadable}</small>}
+    </div>
   );
 }
 
@@ -246,7 +266,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
         {!received && resume && <p>{t.interrupted}</p>}
         {!file ? <>
           <label htmlFor="studio-package">{t.file}</label>
-          <input id="studio-package" type="file" accept=".ductura" onChange={(e) => setFile(e.target.files?.[0])} />
+          <FileInput id="studio-package" accept=".ductura" onChange={(e) => setFile(e.target.files?.[0])} />
           <small>{t.help} {t.limits}</small>
           {studentId && <small>{t.reopen}</small>}
         </> : !received && <div className={styles.meta}>
@@ -272,12 +292,14 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
                   <span><bdi>{block.title}</bdi><small>{t.kinds[block.kind]}</small></span>
                 </label>
                 <BlockPreview block={block} />
+                <AiStatement block={block} />
               </div>)}
             </fieldset>
             {selected.some((block) => block.assets.length) && <small>
               {t.attachments} {selected.some((block) => block.kind === "model") && t.model}{" "}
               {selected.some((block) => block.kind === "code") && t.code}
             </small>}
+            {selected.some((block) => studioAi(block)) && <small>{t.aiSent}</small>}
             {selected.some((block) => block.historyOmitted) && <small>{t.omitted}</small>}
             {count > 0 ? <>
               <label className={styles.consent}>

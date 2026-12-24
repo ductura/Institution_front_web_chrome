@@ -116,6 +116,7 @@
 // Faza 3: work.review-second.post from Institution_server 7e5e10678 (API 1.430.0).
 // ARH-C1: teacher.work-rubric-mark-for-draft.put from Institution_server 08f0bf2f (API 1.433.0).
 // student.text-check-config.get (description of citationStyle) from Institution_server f22aa131 (API 1.435.0). The shape of the answer is unchanged.
+// ARH-S9b: teacher.work-teams-second.post from Institution_server 27346514 (API 1.436.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -2244,6 +2245,13 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 201; body: { "teamId": string }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "conflict" | "forbidden";
+  };
+  "teacher.work-teams-second.post": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "requestKey": string };
+    success: { status: 201; body: { "teamId": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "conflict" | "forbidden";
   };
   "teacher.work-team-member.post": {
     params: { "assignmentId": string; "teamId": string };

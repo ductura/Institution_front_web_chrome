@@ -35,6 +35,7 @@ export const interviewMessages = {
   notSubmitted: "Razgovor je moguć tek za predan rad. Ako je rad već predan, osvježi stranicu.",
   retry: "Pokušaj ponovno",
   failed: "Objašnjenje nije bilo moguće poslati. Pokušaj ponovno.",
+  unknown: "Nije poznato je li objašnjenje poslano. Pošalji isti tekst ponovno, a prije izmjene teksta osvježi stranicu i provjeri je li već na popisu.",
   rejected: "Poslužitelj nije prihvatio objašnjenje.",
   errors: {
     empty: "Napiši objašnjenje.",

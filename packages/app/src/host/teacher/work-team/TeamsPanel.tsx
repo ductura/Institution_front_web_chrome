@@ -16,8 +16,8 @@ import {
 
 type Api = ReturnType<typeof createApi>;
 
-const FAILURE: Readonly<Record<Exclude<Write["kind"], "done" | "signedOut">, string>> = {
-  conflict: t.teams.conflict, notFound: t.teams.notFound, invalid: t.teams.invalid, unknown: t.teams.unknown,
+const FAILURE: Readonly<Record<Exclude<Write["kind"], "done" | "signedOut"> | "notDone", string>> = {
+  conflict: t.teams.conflict, notFound: t.teams.notFound, invalid: t.teams.invalid, notDone: t.teams.notDone, unknown: t.teams.unknown,
 };
 
 /**
@@ -67,7 +67,7 @@ export function TeamsPanel({ assignmentId, call, setting, version, onSignedOut }
 
   const reload = () => setAttempt((n) => n + 1);
 
-  async function run(key: string, work: () => Promise<Write<unknown>>, done: string) {
+  async function run(key: string, work: () => Promise<Write<unknown> | { readonly kind: "notDone" }>, done: string) {
     if (busy !== null) return;
     setNote(null);
     setBusy(key);
@@ -97,7 +97,7 @@ export function TeamsPanel({ assignmentId, call, setting, version, onSignedOut }
         {off && <p data-testid="teams-off">{t.teams.disabled}</p>}
         <p>
           <Button disabled={busy !== null || off} busy={busy === "create"}
-            onClick={() => void run("create", () => createTeam(call(), assignmentId), t.teams.created)}>
+            onClick={() => void run("create", () => createTeam(call(), assignmentId, teams.map((team) => team.teamId)), t.teams.created)}>
             {busy === "create" ? t.teams.creating : t.teams.create}
           </Button>
         </p>

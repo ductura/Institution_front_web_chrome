@@ -31,6 +31,10 @@ describe("outlineRows", () => {
   it("keeps to the chapter in the chapter scope", () => {
     expect(outlineRows(doc, "chapter", 1, "Rad").map((r) => r.heading)).toEqual(["Metoda", "Metoda"]);
   });
+  it("leaves no space before the full stop where a citation stood", () => {
+    const cited = reviewDocOf([{ kind: "paragraph", text: "Tvrdnja iz izvora \u{FFFC}. Druga \u{FFFC} tvrdnja." }]);
+    expect(outlineRows(cited, "all", -1, "Bez naslova").map((r) => r.title)).toEqual(["Tvrdnja iz izvora."]);
+  });
   it("names text before the first heading with the fallback", () => {
     const loose = reviewDocOf([{ kind: "paragraph", text: "Nešto prije naslova." }]);
     expect(outlineRows(loose, "all", -1, "Rad")[0]!.heading).toBe("Rad");

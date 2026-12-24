@@ -56,7 +56,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
   const loading = milestones === undefined || slots === undefined || firstPage === undefined;
   const unavailable = [milestones, slots, firstPage].includes(null) || pageRead === "error";
   return (
-    <Dialog open title={t.timelineTitle} onClose={onClose} actions={<Button tone="quiet" onClick={onClose}>{t.close}</Button>}>
+    <Dialog sheet open title={t.timelineTitle} onClose={onClose}>
       {(loading || pageRead === "loading") && <p role="status">{t.timelineLoading}</p>}
       {unavailable && <p role="alert">{t.timelineUnavailable}</p>}
       {!loading && !unavailable && events.length === 0 && <p role="status">{t.timelineEmpty}</p>}

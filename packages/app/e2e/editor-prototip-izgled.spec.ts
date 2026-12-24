@@ -812,7 +812,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       ] } }));
       await page.route("**/revision-plans/*/items/*/steps", route => {
         expect(route.request().url()).toContain("/" + id + "/items/" + itemId + "/steps");
-        expect(route.request().postDataJSON()).toEqual({ kind: "response", state: "revised", text: "Dodala sam izvor." });
+        expect(route.request().postDataJSON()).toEqual({ kind: "response", state: "revised", text: "Dodala sam izvor.", requestKey: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/) as unknown });
         return route.fulfill({ status: 201, json: { seq: 3, kind: "response", state: "revised", text: "Dodala sam izvor.", createdAt } });
       });
       await open(page);

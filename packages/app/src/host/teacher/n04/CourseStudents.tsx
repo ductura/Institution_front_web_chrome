@@ -122,6 +122,8 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
   const title = data?.courseName ? text.courseTitle(data.courseName) : text.title;
   const options = data === null ? [] : groupOptions(data.students);
   const match = searchMatcher(query);
+  // A list of a state that was not read may miss students: no count and no "nobody"; the notice says why.
+  const unknownList = data?.unread?.some((unread) => unread === state) ?? false;
   const visibleGroup = options.some((o) => o.value === group) ? group : "";
   const shown = data === null ? [] : listedStudents(data.students, visibleGroup, state, order)
     .filter(student => match(student.name ?? text.noName));
@@ -220,7 +222,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
               {options.some((o) => o.value === group) && group !== "" && (
                 <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}<LinkArrow /></a>
               )}
-              <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
+              <Select label={text.stateLabel} options={[...stateOptions(roster.students, roster.unread)]} value={state}
                 onChange={(event) => setState(event.target.value as StateFilter)} />
               {(state || group || query) && (
                 <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
@@ -229,7 +231,13 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
             {done !== null && (done.outcome === "done" || done.outcome === "nothing"
               ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>
               : <p className="note" role="alert" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>)}
-            {shown.length === 0 && <p className="note" role="status">{text.noMatch}</p>}
+            {roster.unread !== undefined && (
+              <div className="note" role="status" data-testid="n04-unread">
+                {roster.unread.map((state) => text.unreadNote[state]).join(" ")} {text.unreadHint}{" "}
+                <Button tone="secondary" size="small" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>
+              </div>
+            )}
+            {shown.length === 0 && !unknownList && <p className="note" role="status">{text.noMatch}</p>}
             {skupno !== undefined && shown.length > 0 && (
               <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={chosenAssignment === "" ? null : chosenAssignment} port={skupno}
                 workHref={(doc) => appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>
@@ -239,7 +247,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
               </SkupnoBar>
             )}
             <div className={layout.listHeading}>
-              <h2>Studenti <span>{shown.length}</span></h2>
+              <h2>Studenti {!unknownList && <span>{shown.length}</span>}</h2>
               <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
                 options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
             </div>

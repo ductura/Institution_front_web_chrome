@@ -17,3 +17,6 @@
 *.tgz binary
 *.gz binary
 *.pdf binary
+
+# Izvornici prototipa ostaju bajt po bajt (scripts/uzor-kopija).
+docs/uzori/** -text

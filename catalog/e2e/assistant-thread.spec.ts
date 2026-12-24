@@ -2,10 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const thread = "#AssistantThread";
+// Only this component is drawn: axe and every locator walk the whole page.
+const address = "/?only=AssistantThread";
 const demoAddress = "demo-student@example.invalid";
 
 test("shows a plain-text conversation, accepts multiline input and announces the reply", async ({ page }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto(address, { waitUntil: "domcontentloaded" });
   const states = page.locator(thread).locator("dd");
   const example = states.first();
   const log = example.getByRole("log", { name: "Razgovor s pomoćnikom" });
@@ -36,7 +38,7 @@ test("shows a plain-text conversation, accepts multiline input and announces the
 for (const confirm of ["Ukloni ih i pošalji", "Pošalji svejedno"]) {
   test(`reviews a demo address before sending, then selects ${confirm}`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 900 });
-    await page.goto(confirm === "Pošalji svejedno" ? "/?theme=light" : "/", { waitUntil: "domcontentloaded" });
+    await page.goto(confirm === "Pošalji svejedno" ? `${address}&theme=light` : address, { waitUntil: "domcontentloaded" });
     const example = page.locator(thread).locator("dd").first();
     const log = example.getByRole("log");
     const field = example.getByRole("textbox");

@@ -49,10 +49,11 @@ for (const width of [390, 1280]) {
     test("shows font, size, spacing, citation style and marks the unverified rule as a recommendation", async ({ page }) => {
       const dialog = await open(page, { json: { ...BASE, facultyRules: FACULTY } });
       const section = dialog.locator("[data-faculty-rules='ready']");
-      await expect(section).toContainText("Font: Times New Roman");
-      await expect(section).toContainText("Veličina slova: 12 pt");
-      await expect(section).toContainText("Prored: 1.5");
-      await expect(section).toContainText("Stil citiranja: apa");
+      for (const [check, label, value] of [["font", "Font", "Times New Roman"], ["font-size", "Veličina slova", "12 pt"], ["line-spacing", "Prored", "1,5"], ["citation-style", "Stil citiranja", "autor-godina (APA)"]] as const) {
+        const line = section.locator(`[data-rule-line='${check}']`);
+        await expect(line).toContainText(label);
+        await expect(line.locator("b")).toHaveText(value);
+      }
       await expect(section.locator("[data-rule-status='verified']")).toContainText("Margine");
       await expect(section.locator("[data-recommended]")).toContainText("Preporuka, provjerite");
       await expect(section.locator("[data-recommended]")).toContainText("Naslovnica");

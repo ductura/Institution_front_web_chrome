@@ -3,15 +3,16 @@
    colour variables read our tokens (--panel = --chrome, --line = --rule, --line2 = --rule-2, --text = --ink, --sub = --ink-2,
    --muted = --ink-3, --gold = --accent, --exercise-field = --field, --exercise-card = --card, --exercise-danger = --error). */
 :global(:root[data-editor-look]) .modal {
-  padding: 0; margin: auto; max-height: 90dvh; color: var(--ink); background: var(--chrome);
-  border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
+  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--chrome);
+  border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, calc(94vw / var(--shell-zoom, 1))); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
-/* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast the
-   setting's own stronger line stays. */
+/* The editor's --rule-2 is the sample's --line; the window's edges and fields use its --line2. Under more contrast every
+   line of the window takes the quiet text's colour, at least 3:1 on the window and on a field in both themes. */
 :global(:root[data-editor-look]:not([data-display-contrast="more"])) .modal { --rule-2: var(--line2); }
-:global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
-:global(:root[data-editor-look]) .modal.compare { width: min(960px, 95vw); }
+:global(:root[data-editor-look][data-display-contrast="more"]) .modal { --rule: var(--ink-3); --rule-2: var(--ink-3); }
+:global(:root[data-editor-look]) .modal.wide { width: min(690px, calc(95vw / var(--shell-zoom, 1))); }
+:global(:root[data-editor-look]) .modal.compare { width: min(960px, calc(95vw / var(--shell-zoom, 1))); }
 :global(:root[data-editor-look]) .modal[open] { display: flex; flex-direction: column; animation: open .15s ease-out; }
 @keyframes open { from { opacity: .4; transform: translateY(7px); } }
 :global(:root[data-editor-look]) .modal::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
@@ -31,12 +32,12 @@
   background: var(--field); border-radius: 9px; border: 1px solid var(--rule-2); font: 400 .95rem/1.45 var(--ff-ui); color: var(--ink);
   padding: 10px 12px; width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; box-sizing: border-box;
 }
-:global(:root[data-editor-look]) .modal input[type=checkbox] { width: 17px; height: 17px; flex: none; }
+:global(:root[data-editor-look]) .modal input[type=checkbox] { width: 17px; height: 17px; flex: none; margin: revert; }
 :global(:root[data-editor-look]) .modalBody { padding: 19px 24px 23px; overflow: auto; min-height: 0; overflow-wrap: anywhere; overscroll-behavior: contain; }
 :global(:root[data-editor-look]) .modalBody p,
 :global(:root[data-editor-look]) .modalBody ul { line-height: 1.55; margin-bottom: 12px; }
 :global(:root[data-editor-look]) .modalBody .muted,
-:global(:root[data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; }
+:global(:root[data-editor-look]) .note { display: block; font-size: .855rem; line-height: 1.52; margin: 10px 0 15px; color: var(--ink-3); }
 :global(:root[data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
 :global(:root[data-editor-look]) .modalBody h3 { margin-top: 15px; margin-bottom: 8px; }
 :global(:root[data-editor-look]) .flex { display: flex; align-items: center; gap: 9px; }
@@ -48,11 +49,11 @@
 :global(:root[data-editor-look]) .field { margin-bottom: 14px; }
 :global(:root[data-editor-look]) .field > span { font-size: .87rem; font-weight: 550; margin-bottom: 7px; }
 :global(:root[data-editor-look]) .check { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
-:global(:root[data-editor-look]) .infoBox { margin: 10px 0 14px; padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
+:global(:root[data-editor-look]) .infoBox { margin: 10px 0 14px; padding: 4px 0 14px; border-block-end: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 0; }
 :global(:root[data-editor-look]) .infoBox p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
 :global(:root[data-editor-look]) .entry {
   width: 100%; text-decoration: none; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px;
-  border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; line-height: 1.38; color: var(--ink-2); background: transparent; font: inherit; cursor: pointer;
+  border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; color: var(--ink-2); background: transparent; font: inherit; font-weight: 500; line-height: 1.38; cursor: pointer;
 }
 :global(:root[data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 :global(:root[data-editor-look]) .entry b { color: var(--ink); font-size: .94rem; font-weight: 540; }
@@ -105,16 +106,19 @@
 :global(:root[data-editor-look]) .primary,
 :global(:root[data-editor-look]) .soft,
 :global(:root[data-editor-look]) .quiet {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 15px; border-radius: 8px;
-  font: 500 .88rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; padding: 8px 14px; border-radius: 8px;
+  font: 550 .906rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
 }
-:global(:root[data-editor-look]) .primary { background: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--on-accent, var(--chrome))); border: 1px solid transparent; }
+:global(:root[data-editor-look]) .primary { background: var(--ogl-btn); color: var(--cta-fill-ink, var(--accent-ink)); border: 0; box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001; font-weight: 620; }
+:global(:root[data-editor-look]) .primary:not(:disabled):hover { background: var(--ogl-btn-hover); color: var(--cta-fill-ink, var(--accent-ink)); }
 :global(:root[data-editor-look]) .soft { background: var(--card); border: 1px solid var(--rule-2); color: var(--ink); }
-:global(:root[data-editor-look]) .quiet { background: transparent; border: 1px solid transparent; color: var(--ink-2); }
+:global(:root[data-editor-look]) .quiet { padding-inline: 7px; font-size: .86rem; background: transparent; border: 0; color: var(--ink-2); }
+:global(:root[data-editor-look]) .quiet svg { width: 16px; height: 16px; }
 :global(:root[data-editor-look]) .quiet:hover,
 :global(:root[data-editor-look]) .soft:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .modal button:focus-visible,
 :global(:root[data-editor-look]) .modal input:focus-visible,
+:global(:root[data-editor-look]) .modal textarea:focus-visible,
 :global(:root[data-editor-look]) .modal select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :global(:root[data-editor-look]) .modalBody .foot > .primary { max-width: 100%; }
 /* mobile.css, 400 px */
@@ -129,7 +133,7 @@
   :global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
   :global(:root[data-editor-look]) .modal textarea,
   :global(:root[data-editor-look]) .modal select { font-size: 16px; }
-  :global(:root[data-editor-look]) .modal button { min-height: 40px; }
+  :global(:root[data-editor-look]) .modal button { min-height: 44px; }
   :global(:root[data-editor-look]) .foot { gap: 6px; }
   :global(:root[data-editor-look]) .foot .primary,
   :global(:root[data-editor-look]) .foot .soft { font-size: .85rem; padding-inline: 11px; }

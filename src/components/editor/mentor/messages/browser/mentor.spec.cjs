@@ -72,6 +72,7 @@ test("the teacher changes a deadline and both accounts read the same saved time"
 test("blank and refused messages keep the draft, and a saved message survives refresh", async ({ page }) => {
   await serveFixture(page);
   const messages = [];
+  const keys = new Set();
   let attempts = 0;
   const text = "Ovo je ogledna poruka uz rad.";
   await page.route(`${api}/milestone-states`, (route) => route.fulfill({ json: { milestones: [] } }));
@@ -81,7 +82,9 @@ test("blank and refused messages keep the draft, and a saved message survives re
       return route.fulfill({ json: { messages } });
     }
     expect(route.request().method()).toBe("POST");
-    expect(route.request().postDataJSON()).toEqual({ text });
+    const body = route.request().postDataJSON();
+    expect(body).toEqual({ text, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    keys.add(body.requestKey);
     if (++attempts === 1) return route.fulfill({ status: 422, json: { error: "invalid_input" } });
     const saved = {
       id: "c1911bec-aec8-4774-ac96-e6792dfb282b", senderRole: "student", text, createdAt: "2026-12-01T14:30:00.000Z",
@@ -108,6 +111,8 @@ test("blank and refused messages keep the draft, and a saved message survives re
   await send.click();
   await expect(field).toHaveValue("");
   await expect(page.getByText(text, { exact: true })).toBeVisible();
+  // The server refused the first one for good, so the second is a write of its own.
+  expect(keys.size).toBe(2);
 
   await page.reload();
   await page.getByText("Poruke (1)", { exact: true }).click();

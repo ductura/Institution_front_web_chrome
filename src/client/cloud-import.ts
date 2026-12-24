@@ -5,6 +5,7 @@
 // work only through confirmImport (`work.imports.confirm.post`) in ./import.
 // Every call goes through createApi with the generated contract; an answer of an
 // unknown shape is "unavailable", never a partial list or preview.
+import { answerWithKey } from "../../packages/app/src/host/shared/actions/request-key";
 import { createApi } from "./api";
 import { blockText, countWords, type ImportBlock, type ImportPreview } from "./import";
 
@@ -88,7 +89,9 @@ export async function cloudVersions(documentId: string, provider: CloudProvider,
 export async function previewCloudVersion(documentId: string, provider: CloudProvider, fileRef: string, versionId: string, api: Api = createApi()): Promise<CloudPreviewResult> {
   if (!isFileRef(fileRef)) return { kind: "invalid" };
   try {
-    const result = await api("work.cloud-imports.versions.post", { params: { documentId, provider }, query: undefined, body: { fileRef, versionId } });
+    const content = { fileRef, versionId };
+    const result = await answerWithKey(`work.cloud-imports.versions.post:${documentId}:${provider}`, content, (requestKey) =>
+      api("work.cloud-imports.versions.post", { params: { documentId, provider }, query: undefined, body: { ...content, requestKey } }));
     if (!result.ok) return failure(result);
     const body = result.body;
     const blocks: ImportBlock[] = body.content.nodes.map((node): ImportBlock => {

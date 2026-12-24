@@ -36,6 +36,7 @@ export const questionnaireMessages = {
   stateConflict: "Stanje upitnika već je promijenjeno. Popis je ponovno učitan.",
   saved: "Upitnik je spremljen na poslužitelju.",
   saveUnavailable: "Spremanje nije uspjelo. Pokušajte ponovno.",
+  saveUnconfirmed: "Nije poznato je li upitnik spremljen na poslužitelju. Uneseno je sačuvano na ovoj stranici; pokušajte ponovno, isti upitnik neće se spremiti dvaput.",
   unconfirmed: "Nije potvrđeno je li promjena spremljena na poslužitelju. Osvježite stranicu i provjerite prije nego što pokušate ponovno.",
   saveInvalid: "Poslužitelj je odbio upitnik. Provjerite pitanja i pokušajte ponovno.",
   savedUnreadable: "Promjena je poslana, ali popis se nije mogao ponovno učitati.",
@@ -83,5 +84,6 @@ export const questionnaireMessages = {
   manualScaleHint: (min: number, max: number): string => `Cijeli broj od ${min} do ${max}.`,
   manualNumberHint: "Upišite broj.",
   manualConflict: "Poslužitelj ne prima ručni unos za ovaj upitnik.",
+  manualUnknown: "Nije poznato jesu li odgovori spremljeni na poslužitelju. Provjerite broj odgovora prije nego što pokušate ponovno.",
   close2: "Zatvori",
 } as const;

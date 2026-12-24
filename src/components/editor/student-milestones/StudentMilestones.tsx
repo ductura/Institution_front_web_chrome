@@ -63,7 +63,7 @@ export function StudentMilestones(access: MentorAccess) {
     </div>}
     {note && <p role="status">{note}</p>}
     {maySubmit(next) && <Button onClick={() => { setNote(undefined); setAsking(true); }}>{t.send}</Button>}
-    <Dialog open={asking} title={t.confirmTitle} dismissible={!sending} onClose={() => setAsking(false)}
+    <Dialog sheet open={asking} title={t.confirmTitle} dismissible={!sending} onClose={() => { if (!sending) setAsking(false); }}
       actions={<>
         <Button tone="quiet" disabled={sending} onClick={() => setAsking(false)}>{t.cancel}</Button>
         <Button disabled={sending} onClick={() => void send()}>{sending ? t.sending : t.confirm}</Button>

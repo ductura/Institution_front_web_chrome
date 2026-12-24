@@ -74,7 +74,7 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
 
   await page.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(page.getByTestId("objava-poruka")).toContainText("Objava je poslana.");
-  expect(server.posts).toEqual([{ title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G2 }]);
+  expect(server.posts).toEqual([{ title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G2, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   await expect(page.getByRole("heading", { level: 3, name: "Promjena termina" })).toBeVisible();
   await expect(page.getByTestId("objava")).toHaveCount(2);
   await expect(page.getByTestId("objava-obrazac")).toHaveCount(0);
@@ -116,7 +116,7 @@ test("teacher: on the group's page the announcement is for that group only", asy
   await page.getByRole("button", { name: "Pregled" }).click();
   await page.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(page.getByTestId("objava-poruka")).toContainText("Objava je poslana.");
-  expect(server.posts).toEqual([{ title: "Za grupu A", body: "Samo za vas.", groupId: G1 }]);
+  expect(server.posts).toEqual([{ title: "Za grupu A", body: "Samo za vas.", groupId: G1, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   expect(await axe(page)).toEqual([]);
 });
 

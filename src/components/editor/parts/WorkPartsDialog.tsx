@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-// ED-OGL-4: the sample's sheet and field look.
-import { Dialog } from "@ductura/ui";
 
-import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
-import { Foot, Note } from "../../../../packages/app/src/host/editor/shell/sample-parts";
+// ED-PARITET-STUDENT: the sample's window and its rows of "Struktura rada".
+import { OglPick } from "../../../../packages/app/src/host/editor/ogl-naredbe-b/OglRow";
+import { OglButton, OglField, OglFoot, OglModal, OglNote, oglStyles } from "../ogl-modal/OglModal";
 import { workPartsMessages as t } from "./messages.hr";
 
 type TextPart = { readonly enabled: boolean; readonly text: string };
@@ -60,41 +59,36 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
   ) {
     const part = draft[key];
     return <>
-      <label className={styles.check}>
-        <input type="checkbox" checked={part.enabled} onChange={(event) => update(key, { ...part, enabled: event.target.checked })} />
-        {label}</label>
-      {part.enabled && <label className={styles.field}><span>{textLabel}</span>
-        <textarea value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
+      <OglPick title={label} checked={part.enabled} small={part.enabled && key === "declaration" && placeholder ? t.declarationHint : undefined}
+        onChange={() => update(key, { ...part, enabled: !part.enabled })} />
+      {part.enabled && <OglField name={textLabel}>
+        <textarea rows={4} value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
           onChange={(event) => update(key, { ...part, text: event.target.value })} />
-        </label>}
-      {part.enabled && key === "declaration" && placeholder && <Note>{t.declarationHint}</Note>}
+      </OglField>}
     </>;
   }
 
   function toggle(key: "abbreviations" | "romanNumerals" | "endnotes" | "index") {
-    return <>
-      <label className={styles.check}>
-        <input type="checkbox" checked={draft[key]} onChange={(event) => update(key, event.target.checked)} />
-        {t[key]}</label>
-      <Note>{t.hints[key]}</Note>
-    </>;
+    return <OglPick title={t[key]} small={t.hints[key]} checked={draft[key]} onChange={() => update(key, !draft[key])} />;
   }
 
   return (
-    <Dialog open sheet title={t.title} error={error} onClose={onClose} initialFocus={initialField}>
-      {confirming && <p role="alert" className={styles.error}>{t.overwriteWarning}</p>}
-      <Note>{t.intro}</Note>
-      <h3 className={styles.group}>{t.front}</h3>
-      <Note>{t.frontHint}</Note>
+    <OglModal wide title={t.title} error={error} onClose={onClose} initialFocus={initialField}>
+      <h3>{t.front}</h3>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
       {textPart("acknowledgments", t.acknowledgments, t.acknowledgmentsText)}
       {toggle("abbreviations")}
       {toggle("romanNumerals")}
-      <h3 className={styles.group}>{t.back}</h3>
+      <h3>{t.back}</h3>
       {toggle("endnotes")}
       {toggle("index")}
       {textPart("biography", t.biography, t.biographyText, t.biographyPlaceholder)}
-      <Foot cancel={t.cancel} onCancel={onClose} label={confirming ? t.confirmOverwrite : t.done} icon="Check" onPrimary={apply} />
-    </Dialog>
+      {confirming && <p role="alert" className={oglStyles.error}>{t.overwriteWarning}</p>}
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</OglButton>
+      </OglFoot>
+      <OglNote>{t.intro} {t.frontHint}</OglNote>
+    </OglModal>
   );
 }

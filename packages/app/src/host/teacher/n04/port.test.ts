@@ -89,6 +89,33 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(notStartedCount(read.data.students)).toBe(1);
     expect(workInState(works[2]!, "revision")).toBe(true);
   });
+  it("tells a failed follow-up or course read apart from no revision", async () => {
+    const ids = (ROSTER as { body: { students: { studentId: string }[] } }).body.students.map((s) => s.studentId);
+    const follow = { students: ids.map((studentId) => ({
+      studentId, noticeReadAt: null, noticeAcknowledgedAt: null, noticeVersionNo: null, revisionState: null, revisionChangedAt: null, openRevisionCount: 0,
+    })) };
+    const submissions = { submissions: [] };
+    const failed = { status: 503, body: { code: "unavailable" } };
+    const unread = async (over: { follow?: Answer; courses?: Answer; submissions?: Answer }) => {
+      const read = await loadRoster(courseStudentsPort(() => createApi({
+        baseUrl: "http://127.0.0.1:1",
+        fetchImpl: async (input) => {
+          const url = String(input instanceof Request ? input.url : input);
+          const { status, body } = url.endsWith("/follow-up") ? over.follow ?? { status: 200, body: follow }
+            : url.endsWith("/submissions") ? over.submissions ?? { status: 200, body: submissions }
+              : url.includes("/assignments/") ? failed
+                : url.includes("/students") ? ROSTER : over.courses ?? { status: 200, body: COURSES };
+          return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+        },
+      })), COURSE);
+      if (read.kind !== "ready") throw new Error("not ready");
+      return read.data.unread;
+    };
+    expect(await unread({})).toBeUndefined();
+    expect(await unread({ follow: failed })).toEqual(["revision"]);
+    expect(await unread({ submissions: failed })).toEqual(["late"]);
+    expect(await unread({ courses: failed })).toEqual(["late", "revision"]);
+  });
   it("keeps the roster when the course read fails, without names", async () => {
     const read = await loadRoster(port(ROSTER, vector("teacher.courses.get", "unavailable")), COURSE);
     expect(read.kind).toBe("ready");

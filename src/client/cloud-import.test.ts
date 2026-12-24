@@ -89,11 +89,26 @@ describe("previewCloudVersion", () => {
   it("returns the same preview as a file import, without empty blocks", async () => {
     const { api, calls } = fake({ ok: true, status: 201, body: BODY });
     const r = await previewCloudVersion(D, "microsoft", REF, "v1", api);
-    expect(calls[0]).toEqual({ id: "work.cloud-imports.versions.post", input: { params: { documentId: D, provider: "microsoft" }, query: undefined, body: { fileRef: REF, versionId: "v1" } } });
+    expect(calls[0]).toEqual({ id: "work.cloud-imports.versions.post", input: { params: { documentId: D, provider: "microsoft" }, query: undefined, body: { fileRef: REF, versionId: "v1", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } } });
     expect(r).toEqual({ kind: "preview", preview: {
       importId: I, manifestSha256: "a".repeat(64), format: "docx", fileName: "rad.docx", words: 3, expiresAt: BODY.expiresAt,
       blocks: [{ type: "paragraph", children: [text("Ogledni odlomak verzije.")] }],
     } });
+  });
+  it("keeps the key after a lost answer, and takes a new one for another file, another version or after a refusal", async () => {
+    const lost = fake({ ok: false, status: 503, code: "unavailable" });
+    const refused = fake({ ok: false, status: 409, code: "cloud_not_connected" });
+    const keyOf = async (ref: string, version: string, by = lost) => {
+      await previewCloudVersion(D, "google", ref, version, by.api);
+      return (by.calls.at(-1) as unknown as { input: { body: { requestKey: string } } }).input.body.requestKey;
+    };
+    const first = await keyOf(REF, "v1");
+    expect(await keyOf(REF, "v1")).toBe(first);
+    const otherVersion = await keyOf(REF, "v2");
+    const otherFile = await keyOf("druga-datoteka", "v2");
+    expect(new Set([first, otherVersion, otherFile]).size).toBe(3);
+    expect(await keyOf("druga-datoteka", "v2", refused)).toBe(otherFile);
+    expect(await keyOf("druga-datoteka", "v2")).not.toBe(otherFile);
   });
   it("says empty when no text is left, and maps refusals", async () => {
     const empty = { ...BODY, content: { ...BODY.content, nodes: [BODY.content.nodes[1]] } };

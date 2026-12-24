@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
+import { Button, Details, PanelTabs } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { createPortal } from "react-dom";
@@ -25,6 +25,7 @@ import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.h
 import { useWorkSnapshotOf } from "../../../../packages/app/src/host/editor/left/use-left";
 import { requestDialog, useDialogOffered, useDialogRequest } from "../commands/dialog-request";
 import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
+import { OglButton, OglField, OglFoot, OglModal } from "../ogl-modal/OglModal";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import rail from "./LeftRailLayouts.module.css";
@@ -78,25 +79,42 @@ function NewChapter({ editor, headings, onClose, onAdded }: {
   const [level, setLevel] = useState<2 | 3>(2);
   const [before, setBefore] = useState("end");
   const [error, setError] = useState("");
+  const first = useRef<HTMLInputElement>(null);
   const add = () => {
     if (!title.trim()) { setError(m.required); return; }
     if (!insertChapter(editor, title, level, before)) { setError(m.unavailable); return; }
     onAdded();
   };
-  return <Dialog open title={m.title} onClose={onClose} actions={<>
-    <Button tone="quiet" onClick={onClose}>{m.cancel}</Button>
-    <Button onClick={add}>{m.add}</Button>
-  </>}>
-    <div className={leftStyles.stack}>
-      <TextField label={m.name} value={title} error={error || undefined} onChange={(e) => { setTitle(e.currentTarget.value); setError(""); }}
+  // The sample's window (tools.js `chapter`): three fields and the footer. Portalled out of the sheet, whose centred text and paper
+  // colours it would inherit from the add button's row.
+  return createPortal(<OglModal title={m.title} onClose={onClose} initialFocus={first} error={error}>
+    <OglField name={m.name}>
+      <input ref={first} type="text" value={title} aria-invalid={error ? true : undefined} onChange={(e) => { setTitle(e.currentTarget.value); setError(""); }}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
-      <Select label={m.level} value={String(level)} onChange={(e) => setLevel(e.currentTarget.value === "3" ? 3 : 2)}
-        options={[{ value: "2", label: leftHr.chapter.label }, { value: "3", label: m.subheading }]} />
-      <Select label={m.position} value={before} onChange={(e) => { setBefore(e.currentTarget.value); setError(""); }}
-        options={[{ value: "end", label: m.end }, ...headings.flatMap((heading) => heading.level !== 1 && heading.id
-          ? [{ value: heading.id, label: m.before(headingLabel(heading)) }] : [])]} />
-    </div>
-  </Dialog>;
+    </OglField>
+    <OglField name={m.level}>
+      <select value={String(level)} onChange={(e) => setLevel(e.currentTarget.value === "3" ? 3 : 2)}>
+        <option value="2">{leftHr.chapter.label}</option>
+        <option value="3">{m.subheading}</option>
+      </select>
+    </OglField>
+    <OglField name={m.position}>
+      <select value={before} onChange={(e) => { setBefore(e.currentTarget.value); setError(""); }}>
+        <option value="end">{m.end}</option>
+        {headings.flatMap((heading) => heading.level !== 1 && heading.id
+          ? [<option key={heading.id} value={heading.id}>{m.before(headingLabel(heading))}</option>] : [])}
+      </select>
+    </OglField>
+    <OglFoot>
+      <OglButton kind="quiet" onClick={onClose}>{m.cancel}</OglButton>
+      <OglButton kind="primary" onClick={add}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M12 5v14" />
+        </svg>
+        {m.add}
+      </OglButton>
+    </OglFoot>
+  </OglModal>, document.body);
 }
 
 /** The sheet stays mounted when the outline closes on a phone. Its dialog is
