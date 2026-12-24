@@ -6,11 +6,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
+import { barItem, press } from "./table-bar.test-support";
 import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,10 +42,6 @@ async function render(version: 3 | 4, rows = [["a", "b"], ["c", "d"]], editable 
 }
 const select = async () => { await act(async () => { editor!.view.dispatch(editor!.state.tr.setSelection(NodeSelection.create(editor!.state.doc, 0))); }); };
 const rowsNow = () => (editor!.getJSON().content![0]!.attrs as { rows: string[][] }).rows;
-const press = async (label: string) => {
-  const b = [...document.querySelectorAll("button")].find((x) => x.textContent === label)!;
-  await act(async () => { b.click(); });
-};
 
 describe("TableSelectionBar (C-60)", () => {
   it("is absent until a table block is selected", async () => {
@@ -52,6 +50,15 @@ describe("TableSelectionBar (C-60)", () => {
     expect(document.querySelector("[data-table-bar]")).toBeNull();
     await select();
     expect(document.querySelector("[data-table-bar]")).not.toBeNull();
+  });
+
+  it("is one row: five named tools, and the hints are for a screen reader", async () => {
+    await render(4);
+    await select();
+    const tools = [...document.querySelectorAll<HTMLElement>('[data-table-bar] [role="toolbar"] button')];
+    expect(tools.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Redak", "Stupac", "Ćelije", "Izgled", "Naslov i izvor", "Više za tablicu"]);
+    expect(document.querySelector("[data-table-keys]")!.textContent).toBe(tableHr.keysHint);
+    expect(await barItem("Tipkovni prečaci")).toBeDefined();
   });
 
   it("adds and removes rows and columns at the chosen cell", async () => {
@@ -99,6 +106,8 @@ describe("TableSelectionBar (C-60)", () => {
   it("refuses an edit the document would not accept and leaves the table alone", async () => {
     await render(4, [["a"]]);
     await select();
+    expect((await barItem("Ukloni redak"))!.getAttribute("aria-disabled")).toBe("true");
+    expect(document.querySelector('[role="menu"]')!.textContent).toContain(tableImageMessages.lastRow);
     await press("Ukloni redak");
     expect(rowsNow()).toEqual([["a"]]);
   });

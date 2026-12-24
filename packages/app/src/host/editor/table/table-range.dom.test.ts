@@ -11,6 +11,7 @@ import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/
 import { rectAround } from "../../../../../editor-core/src/editor/table-range";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { tableHr } from "./messages.hr";
+import { barItem, closeMenu, press } from "./table-bar.test-support";
 import { rectFill, selectedTableState } from "./table-edit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,7 +55,6 @@ const pointer = async (type: string, cell: HTMLElement, init: PointerEventInit =
   Object.defineProperty(event, "pointerType", { value: init.pointerType ?? "mouse" });
   await act(async () => { cell.dispatchEvent(event); });
 };
-const press = async (label: string) => { await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
 
 describe("several cells of a table (ED-POB-85)", () => {
   it("Shift and the arrows choose cells from the one with the cursor and take them back", async () => {
@@ -217,15 +217,15 @@ describe("several cells of a table (ED-POB-85)", () => {
     await render();
     await focus(1, 1);
     await key("ArrowRight", { shiftKey: true });
-    const colour = () => [...document.querySelectorAll<HTMLSelectElement>("[data-table-bar] select")].at(-1)!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(colour(), "#fff3a3");
-      colour().dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await press("žuta");
     expect(selectedTableState(editor)!.cellFills).toEqual([1, 2].map((column) => ({ row: 1, column, color: "#fff3a3" })));
     expect(chosen()).toEqual(["1,1", "1,2"]);
     await key("ArrowDown", { shiftKey: true });
-    expect(colour().value).toBe("mixed");
+    // The chosen cells differ in colour: the menu says so and marks none of the colours.
+    await barItem("žuta");
+    expect(document.querySelector('[role="menu"]')!.textContent).toContain("✓ različite");
+    expect([...document.querySelectorAll('[role="menuitem"]')].filter((x) => x.textContent!.startsWith("✓"))).toEqual([]);
+    await closeMenu();
     await key("z", { ctrlKey: true });
     // Merging coloured cells is checked in the browser (editor-table-bar.spec.ts): here a stored colour is an object of
     // another realm, which the validator refuses.
@@ -261,7 +261,7 @@ describe("several cells of a table (ED-POB-85)", () => {
     await focus(1, 0);
     await key("ArrowUp", { shiftKey: true });
     expect(chosen()).toEqual(["0,0", "1,0", "1,1"]);
-    expect([...document.querySelectorAll("button")].find((b) => b.textContent === "Razdvoji ćelije")).toBeDefined();
+    expect(await barItem("Razdvoji ćelije")).toBeDefined();
     const boxes = [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }, { row: 1, column: 1, rowSpan: 2, columnSpan: 1 }];
     expect(rectAround(boxes, { row: 0, column: 0 }, { row: 0, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 1, columnSpan: 2 });
     expect(rectAround(boxes, { row: 0, column: 0 }, { row: 1, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 3, columnSpan: 2 });

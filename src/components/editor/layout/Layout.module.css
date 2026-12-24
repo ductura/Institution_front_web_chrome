@@ -302,7 +302,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  block-size: 44px;
+  block-size: 45px; /* 44 px for the finger and the line under them */
   padding-inline: 10px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -312,7 +312,8 @@
 }
 .tools [data-table-bar] > * { flex: none; }
 .tools [data-table-bar] > [role="toolbar"] { display: flex; align-items: center; gap: 2px; }
-.tools [data-table-range] { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; font-size: 0.875rem; }
+/* A choice under way stays at the end of the row, over the menus that scroll under it on a phone. */
+.tools [data-table-range] { position: sticky; inset-inline-end: 0; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; background: var(--chrome); font-size: 0.875rem; }
 /* Said by a screen reader, not shown. */
 .tools [data-table-bar] > :is([data-table-keys], [data-table-bar-cell], [data-table-announce]) {
   position: absolute;

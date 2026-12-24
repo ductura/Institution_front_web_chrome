@@ -5,6 +5,7 @@
 // and the removal together. In a work that cannot hold or write the table it says why instead of vanishing.
 import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useEffect, useReducer, useRef, useState } from "react";
 
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
@@ -55,7 +56,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     const onCopied = (event: Event) => setAnnounce((event as CustomEvent<boolean>).detail ? t.cut : t.copied);
     const onEmptied = (event: Event) => setAnnounce(t.emptied((event as CustomEvent<number>).detail));
     // A cell that takes the focus (Tab, arrows, click) is the cell the bar acts on.
-    const onFocusIn = (event: FocusEvent) => { choose(event); refresh(); };
+    // While several are chosen, the focus a menu gives back to the first of them does not change the choice.
+    const onFocusIn = (event: FocusEvent) => {
+      if (!(event.target instanceof Element && event.target.closest('[data-atom="table"]')?.querySelector("[data-range-cell]"))) choose(event);
+      refresh();
+    };
     const onAction = (event: Event) => {
       setPick(null);
       const { action, row, column } = (event as CustomEvent<TableActionDetail>).detail;
@@ -111,7 +116,9 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     };
   }, [editor]);
 
-  const table = selectedTableState(editor);
+  // Back in the body text the bar goes away: it would lie over the sheet for a table nobody is working in.
+  const inText = Boolean(editor && !editor.isDestroyed && editor.view.dom.ownerDocument.activeElement === editor.view.dom && !(editor.state.selection instanceof NodeSelection));
+  const table = inText ? null : selectedTableState(editor);
   const target = table && tableTarget(editor);
   const grid = target && editor?.view.nodeDOM(target.pos);
   const start = pick && pick.grid === grid ? pick.start : null;
@@ -133,6 +140,15 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     const box = cell.getBoundingClientRect(), over = own.bottom + 8 - box.top;
     if (over > 0 && box.bottom > own.top) stage.scrollBy({ top: -over, behavior: "instant" });
   }, [shown, grid]);
+  // A command draws the table again and the cell that had the focus is gone: the same place takes it back.
+  const changed = useRef(false);
+  useEffect(() => {
+    if (!changed.current) return;
+    changed.current = false;
+    if (!table || !(grid instanceof HTMLElement) || grid.ownerDocument.activeElement !== grid.ownerDocument.body) return;
+    const { row, column } = clampCell(table, at);
+    grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
+  });
   if (!editor || editor.isDestroyed || !table || pressed) return null;
   const availability = tableAvailability(editor.schema, schemaVersion, editor.isEditable);
   if (!availability.enabled) return <p role="status" data-table-bar-off="">{availability.reason}</p>;
@@ -143,7 +159,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     if (start) ask(null);
     setPick(grid && !start ? { grid, start: cell } : null);
   };
-  const apply = (next: typeof table) => setRefused(!writeTable(editor, next));
+  const apply = (next: typeof table) => {
+    const done = writeTable(editor, next);
+    changed.current = done;
+    setRefused(!done);
+  };
   const act = (action: TableAction) => {
     const next = tableAfter(table, action, cell, rect);
     if (next === table) { setAnnounce(t.actionRefused); return; }
@@ -159,8 +179,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
         onCaption={() => { const now = tableTarget(editor); if (now) askForCaption(editor.view.dom, { pos: now.pos }); }}
         onConvert={() => { const now = tableTarget(editor); if (now && editor.commands.setNodeSelection(now.pos)) askToConvert(editor, "paragraph"); }} />
       {start && <div data-table-range="">
-        <span role="status">{t.rangeStatus(rect.rowSpan, rect.columnSpan)}</span>
-        <Button tone="quiet" aria-pressed onClick={toggleRange}>{t.cancelRange}</Button>
+        {rect.rowSpan * rect.columnSpan === 1 && <span role="status">{t.lastCell}</span>}
+        <Button tone="quiet" aria-label={t.cancelRange} onClick={toggleRange}>{t.cancel}</Button>
       </div>}
       <p role="status" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-table-keys="">{t.keysHint}</p>

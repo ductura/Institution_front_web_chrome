@@ -26,11 +26,10 @@ function BarMenu({ label, text = label, entries, onSelect }: { label: string; te
   useEscLayer(anchor !== null, close);
   return <>
     <button type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={label}
-      onPointerDown={(event) => event.preventDefault()}
+      // With the mouse the focus stays in the cell, and the menu gives it back there: the writer goes on typing.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        // The menu gives the focus back to what had it when it opened.
-        event.currentTarget.focus({ preventScroll: true });
         setAnchor({ x: box.left, y: box.bottom });
       }}>
       {text}{text === label && <Icon name="chevronDown" />}
