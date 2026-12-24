@@ -10,12 +10,14 @@ import { afterTyping } from "../../../../../../../src/components/editor/use-edit
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { styleNameOf } from "../../citation-styles/catalog";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
+import { useStudentToast } from "../../../student/toast/StudentToasts";
+import { SOURCE_PLACED } from "../../sources-mention/new-source-request";
 import type { FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
 import { returnToNote, stopReturningToNote } from "./note-return";
 import { footnoteList, type FootnoteList } from "./footnote-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./SheetLiterature.module.css";
-import { defaultEffectiveStyle, effectiveStyle, styledLiterature, type EffectiveStyle, type StyledEntry } from "./styled-entries";
+import { defaultEffectiveStyle, effectiveStyle, sheetEntries, styledLiterature, type EffectiveStyle, type SheetEntry } from "./styled-entries";
 
 /** What the sheet needs of the editor: its document as JSON and its changes. */
 export type LiteratureEditor = {
@@ -27,7 +29,7 @@ export type LiteratureEditor = {
 };
 
 /** "Literatura": one hanging-indent line per cited source, or the sentence that the list builds itself. */
-export function SheetBibliographyBox({ entries, styleName, unavailable = null }: { entries: readonly StyledEntry[]; styleName: string; /** Why the institution's style is not the one shown, or null. */ unavailable?: string | null }) {
+export function SheetBibliographyBox({ entries, styleName, unavailable = null, placed = null }: { entries: readonly SheetEntry[]; styleName: string; /** The source added just now, marked for a moment. */ placed?: string | null; /** Why the institution's style is not the one shown, or null. */ unavailable?: string | null }) {
   const numbered = entries.some((entry) => entry.number !== undefined);
   return (
     // tabIndex -1: "Pokaži popis na papiru" (ED-OGL-7) moves the focus here, not to the page.
@@ -35,7 +37,8 @@ export function SheetBibliographyBox({ entries, styleName, unavailable = null }:
       <h2>{t.sheetTitle}</h2>
       {entries.length === 0
         ? <p className={styles.note}>{t.sheetEmpty}</p>
-        : entries.map((entry) => <p key={entry.sourceId} className={styles.entry}>{entry.text}</p>)}
+        : entries.map((entry) => <p key={entry.sourceId} className={styles.entry}
+          data-uncited={entry.uncited} data-placed={entry.sourceId === placed || undefined}>{entry.text}{entry.uncited && <small> ({t.sheetUncited})</small>}</p>)}
       <p className={styles.note}>{unavailable === null ? t.sheetNote(styleName, numbered) : t.sheetNoteWithout(unavailable)}</p>
     </section>
   );
@@ -110,9 +113,41 @@ export function plainFootnoteList(json: unknown): FootnoteList {
   return { kind: "notes", notes };
 }
 
+/** How long a source stays marked in the list after it was added. */
+const PLACED_MS = 6000;
+
+/** ED-POB-106: the source just added, once the list shows it; its place is also said, as the list is below the text. */
+function usePlaced(entries: readonly SheetEntry[], readOnly: boolean): string | null {
+  const toast = useStudentToast();
+  const [asked, setAsked] = useState<string | null>(null);
+  const [placed, setPlaced] = useState<string | null>(null);
+  useEffect(() => {
+    if (readOnly) return;
+    const take = (event: Event) => setAsked((event as CustomEvent<string>).detail);
+    document.addEventListener(SOURCE_PLACED, take);
+    return () => document.removeEventListener(SOURCE_PLACED, take);
+  }, [readOnly]);
+  useEffect(() => {
+    const index = asked === null ? -1 : entries.findIndex((entry) => entry.sourceId === asked);
+    if (index < 0) return;
+    setPlaced(asked);
+    setAsked(null);
+    toast(t.sheetPlaced(index + 1, entries.length));
+  }, [asked, entries, toast]);
+  useEffect(() => {
+    if (placed === null) return;
+    const timer = setTimeout(() => setPlaced(null), PLACED_MS);
+    return () => clearTimeout(timer);
+  }, [placed]);
+  return placed;
+}
+
 /** The pure part: the style in use and the document in, the two boxes out. `readOnly` (a submitted work, where the notes cannot be opened by click) also lists the plain notes when the style is not the footnote system. */
 export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { json: unknown; jump?: Jump; shown: EffectiveStyle; readOnly?: boolean }) {
   const out = useMemo(() => styledLiterature(json as Parameters<typeof styledLiterature>[0], shown.style), [json, shown.style]);
+  // A submitted work shows what was handed in: only the cited sources.
+  const entries = useMemo(() => (readOnly ? out.entries : sheetEntries(json as Parameters<typeof styledLiterature>[0], shown.style, out)), [json, shown.style, out, readOnly]);
+  const placed = usePlaced(entries, readOnly);
   const notes = useMemo(
     () => (shown.footnote ? footnoteList(json, shown.style) : readOnly ? plainFootnoteList(json) : null),
     [json, shown.footnote, shown.style, readOnly],
@@ -120,7 +155,7 @@ export function SheetLiteratureView({ json, shown, jump, readOnly = false }: { j
   const styleName = shown.footnote ? citationStyleText.footnoteName : styleNameOf(shown.id);
   return <>
     {notes ? <SheetFootnotesBox list={notes} jump={readOnly ? undefined : jump} /> : null}
-    <SheetBibliographyBox entries={out.entries} styleName={styleName} unavailable={shown.footnote ? null : shown.note} />
+    <SheetBibliographyBox entries={entries} placed={placed} styleName={styleName} unavailable={shown.footnote ? null : shown.note} />
   </>;
 }
 

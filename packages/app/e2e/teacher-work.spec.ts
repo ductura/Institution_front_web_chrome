@@ -1877,7 +1877,7 @@ test("a teacher can try student slides on this submission without opening a samp
 
 test("a failed Studio frame can retry without reloading the teacher work", async ({ page }) => {
   await fakeServer(page);
-  await page.route("**/studio60/studio.html", route => route.abort(), { times: 1 });
+  await page.route(/\/studio60\/studio\.html(\?.*)?$/, route => route.abort(), { times: 1 });
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();

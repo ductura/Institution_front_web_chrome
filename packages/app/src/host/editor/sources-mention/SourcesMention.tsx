@@ -14,6 +14,7 @@ import { ClaimSearchLinks } from "../claim-source/ClaimSearchLinks";
 import { claimSourceHr } from "../claim-source/messages.hr";
 import { ImportTextHost } from "../import-text/ImportTextHost";
 import { HolesBanner } from "../praznine/HolesBanner";
+import { readLocally } from "../quick-citation/read-entry";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
 import { mentionCommands } from "./mention-commands";
@@ -21,7 +22,7 @@ import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
 import { CiteDialog } from "./CiteDialog";
-import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
+import { announceSource, NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
 import { addSourceAt, canCiteAfterSelection, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -117,7 +118,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   const write = (draft: SourceDraft, action: SourceFormAction) => {
     setQuick(null);
     if (editor.isDestroyed || !editor.isEditable) return setProblem("addFailed");
-    const outcome = addSourceAt(editor.view, draft, crypto.randomUUID(), action === "cite");
+    const id = crypto.randomUUID();
+    const outcome = addSourceAt(editor.view, draft, id, action === "cite");
+    if (outcome === "ok") announceSource(id);
     setProblem(outcome === "ok" ? null : outcome === "limit" ? "limit" : "addFailed");
     editor.commands.focus();
   };
@@ -150,7 +153,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog sheet wide initialFocus={firstField} open={quick !== null} title={quick?.claim ? claimSourceHr.dialogTitle : t.quickTitle} onClose={() => setQuick(null)}>
       {quick?.claim && <ClaimSearchLinks query={claimText} />}
-      {quick && <QuickSource onIdentifierChange={setClaimText} allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
+      {quick && <QuickSource onIdentifierChange={setClaimText} allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} auto={!quick.claim} readLocally={quick.claim ? undefined : readLocally} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

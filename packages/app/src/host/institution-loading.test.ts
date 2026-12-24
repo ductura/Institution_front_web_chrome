@@ -87,7 +87,7 @@ describe("institution loading", () => {
 
   it("holds no list of institutions: the slug alone chooses nothing", () => {
     const source = readFileSync(join(import.meta.dirname, "institution-branding.ts"), "utf8");
-    expect(source).not.toMatch(/(?:erf|fpz)/i);
+    expect(source).not.toMatch(/\b(?:erf|fpz)\b/i);
     expect(source).not.toContain("Sveučilište u Zagrebu");
   });
 

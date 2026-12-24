@@ -90,11 +90,11 @@
 /* "Pregled ispisa" is also an entry of "Izvezi ▾"; the prototype keeps it only there, at every width. */
 :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
 
-/* Toolbar look as the sample paper: the tool buttons have an 8 px radius and `#tools` is exactly
-   44 px high, border included. Where the bar does not fit one row (641 to 1050 px, the panels
-   are drawers) it keeps wrapping, as the accessible reflow, and only the radius changes. */
+/* The sample's controls have an 8 px radius in every bar, under the text and at every width: the radius is set here once. */
+:root[data-editor-look] :is([data-editor-chrome], [data-status-bar], [data-chapter-tail]) { --radius-control: 8px; }
+/* Toolbar look as the sample paper: `#tools` is exactly 44 px high, border included. Where the bar does
+   not fit one row (641 to 1050 px, the panels are drawers) it keeps wrapping, as the accessible reflow. */
 @media (pointer: fine) and (min-width: 641px) {
-  :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 8px !important; }
   /* Sample paper `.ib.tool`: 34 x 36 px with an 8 px radius, in the 44 px row. */
   :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup], [role="toolbar"] button) { min-block-size: 36px; }
 }

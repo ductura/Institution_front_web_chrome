@@ -24,6 +24,8 @@ export type ToolbarState = {
   strike?: boolean;
   sub?: boolean;
   sup?: boolean;
+  /** ED-POB-100: a look was taken and waits for its place. */
+  look?: boolean;
   formatOff?: Partial<Record<"strike" | "sub" | "sup" | "clean", boolean>>;
   bulletList: boolean;
   numberedList: boolean;
@@ -45,6 +47,8 @@ export type ToolbarCommands = {
   toggleSub?(): void;
   toggleSup?(): void;
   clearFormatting?(): void;
+  /** ED-POB-100: takes the look here and gives it where the student points next. */
+  carryLook?(): void;
   toggleBulletList(): void;
   toggleNumberedList(): void;
   toggleQuote(): void;
@@ -116,9 +120,10 @@ function formatActions(state: ToolbarState, run: ToolbarCommands, off: boolean) 
     { id: "sub", label: toolbarBehaviourHr.sub, onSelect: run.toggleSub, pressed: state.sub },
     { id: "sup", label: toolbarBehaviourHr.sup, onSelect: run.toggleSup, pressed: state.sup },
     { id: "clean", label: toolbarBehaviourHr.clean, onSelect: run.clearFormatting, pressed: undefined },
+    { id: "look", label: toolbarBehaviourHr.look, onSelect: run.carryLook, pressed: state.look },
   ] as const;
   return tools.flatMap(({ id, label, onSelect, pressed }) => (onSelect ? [{
-    id, label, icon: "paragraph" as const, disabled: off || !!state.formatOff?.[id], onSelect,
+    id, label, icon: "paragraph" as const, disabled: off || (id !== "look" && !!state.formatOff?.[id]), onSelect,
     // The sample's updateTools sets aria-pressed for sub and sup; strike is a mark too, so it says when it is on.
     ...(id === "clean" ? {} : { pressed: !!pressed }),
   }] : []));
