@@ -254,3 +254,60 @@ test("ED-POB-102: a letter on a selected picture goes under it, not into the tit
   expect(JSON.stringify(events()[0]?.steps)).toContain('"I');
   expect([...new Set(events().map((event) => event.source))]).toEqual(["editor"]);
 });
+
+test("ED-POB-100: Prenesi oblikovanje gives the look to one word, or to more until Esc", async ({ page }) => {
+  await newLine(page);
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type("Uzorak");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type(" jedan dva tri");
+  const line = page.locator(".ProseMirror p", { hasText: /^Uzorak jedan dva tri$/u });
+  const bold = line.locator("strong");
+  const sheet = page.locator(".ProseMirror").first();
+  const click = async (word: string, count = 1) => {
+    const box = await line.evaluate((p, w) => {
+      const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = n.textContent!.indexOf(w);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(n, at); range.setEnd(n, at + w.length);
+        const r = range.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }
+      return null;
+    }, word);
+    await page.mouse.click(box!.x, box!.y, { clickCount: count });
+  };
+  const tool = page.locator('[data-toolbar-action="look"], [data-editor-chrome] button[aria-label="Prenesi oblikovanje"]').first();
+
+  // One place: the word that is clicked, and the tool lets go by itself.
+  await click("Uzorak", 2);
+  await clickBarTool(page, "look", /^Prenesi oblikovanje$/u);
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet).toBeFocused();
+  await click("dva");
+  await expect(bold).toHaveText(["Uzorak", "dva"]);
+  await expect(tool).toBeHidden();
+  await click("tri");
+  await expect(bold).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(bold).toHaveText(["Uzorak"]);
+
+  // A second press keeps it for more places; Esc ends it. The keyboard gives it with Enter, and no line is broken.
+  await click("Uzorak", 2);
+  await clickBarTool(page, "look", /^Prenesi oblikovanje$/u);
+  await tool.click();
+  await expect(page.getByText("Završite tipkom Esc.")).toBeVisible();
+  await expect(sheet).toBeFocused();
+  await click("jedan");
+  await expect(bold).toHaveText(["Uzorak", "jedan"]);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(bold).toHaveText(["Uzorak", "jedan", "tri"]);
+  await page.keyboard.press("Escape");
+  await expect(tool).toBeHidden();
+  await click("dva");
+  await expect(bold).toHaveCount(3);
+  await expect(line).toHaveCount(1);
+});

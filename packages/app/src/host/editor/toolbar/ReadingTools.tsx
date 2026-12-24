@@ -48,5 +48,5 @@ export function ReadingTools({ editor, zoom, onZoom, onZoomTo, trailingTools }: 
 
 /** Every writing tool of the row (toolbar-model groups and Marker): none is drawn in the reading view. */
 export const READING_OMIT: readonly string[] = [
-  "undo", "redo", "block", "bold", "italic", "underline", "strike", "sub", "sup", "clean", "bulletList", "numberedList", "quote", "marker",
+  "undo", "redo", "block", "bold", "italic", "underline", "strike", "sub", "sup", "clean", "look", "bulletList", "numberedList", "quote", "marker",
 ];

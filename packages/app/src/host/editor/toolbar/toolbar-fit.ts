@@ -11,7 +11,7 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
   "row:commands": 40, "row:marks": 35, "row:view": 30, "row:export": 28, "row:focus": 15,
   // ED-OGL-17: the sample's bar has none of the four by default (model.js prefs.toolbar) and drops strike first at
   // 587 px (editor.css @container stage), so they fold before every other tool.
-  clean: 11, sub: 12, sup: 13, strike: 14,
+  look: 10, clean: 11, sub: 12, sup: 13, strike: 14,
 };
 
 /**
@@ -28,7 +28,7 @@ export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
   "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,
   "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 35,
   // ED-OGL-17: not in the package's row by default (model.js prefs.toolbar), so they go to Više before the rest.
-  clean: 5, sub: 6, sup: 7, strike: 8,
+  look: 4, clean: 5, sub: 6, sup: 7, strike: 8,
 };
 const BAR_DEFAULT_WEIGHT = 10;
 
