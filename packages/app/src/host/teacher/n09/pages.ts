@@ -41,8 +41,8 @@ export function drawnText(dom: HTMLElement): { text: string; units: Unit[] } {
   const units: Unit[] = [];
   let text = "";
   const add = (node: Node, part: string) => { if (part) { units.push({ from: text.length, length: part.length, node }); text += part; } };
-  const walk = (parent: Node) => {
-    for (const node of parent.childNodes) {
+  const walk = (container: Node) => {
+    for (const node of container.childNodes) {
       if (node instanceof Text) add(node, node.data);
       else if (!(node instanceof HTMLElement) || node.classList.contains(GAP_CLASS)) continue;
       else if (node.matches(ATOM)) add(node, "\uFFFC");
