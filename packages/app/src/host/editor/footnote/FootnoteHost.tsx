@@ -59,7 +59,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const title = note ? `${t.title} ${note.number}` : t.title;
   const edit = () => { setText(note?.text ?? ""); setError(undefined); setEditing(true); };
   const textarea = <label className={ogl.field}><span>{t.text}</span>
-    <textarea ref={field} rows={4} value={text} aria-invalid={prepared === null || undefined}
+    <textarea ref={field} data-work-text="" rows={4} value={text} aria-invalid={prepared === null || undefined}
       onChange={(event) => { setText(event.target.value); setError(undefined); }} />
     {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
 

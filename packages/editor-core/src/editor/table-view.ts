@@ -21,6 +21,7 @@ import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
+import { asRangeEmptied, registerTable } from "./cell-source";
 import { createTableRange, type TableRect } from "./table-range";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
@@ -46,8 +47,9 @@ const GRID_LABEL = "Tablica";
 
 const cellsOf = (dom: HTMLElement) => Array.from(dom.querySelectorAll<HTMLElement>("td[data-row], th[data-row]"));
 const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")) });
+/** A drag of chosen letters starts on the text itself; ProseMirror would write its own, empty selection over it. */
 const cellFrom = (target: EventTarget | null): HTMLElement | null =>
-  target instanceof Element ? target.closest<HTMLElement>("td[data-row], th[data-row]") : null;
+  (target instanceof Text ? target.parentElement : target instanceof Element ? target : null)?.closest<HTMLElement>("td[data-row], th[data-row]") ?? null;
 
 /** Everything of the drawn table except the cell texts: when it changes the grid is drawn again. */
 function shapeKey(fields: Record<string, unknown>): string {
@@ -66,6 +68,7 @@ export function createTableView(deps: TableViewDeps) {
     // The attributes other extensions put on every block (the node id) are the ones the static rendering has.
     for (const [name, value] of Object.entries(HTMLAttributes ?? {})) if (value !== null && value !== undefined && value !== false) dom.setAttribute(name, String(value));
     dom.setAttribute("data-atom", "table");
+    registerTable(dom, () => node);
 
     const fields = () => deps.fieldsOf(node.attrs);
     const rows = () => (fields().rows ?? []) as string[][];
@@ -168,7 +171,7 @@ export function createTableView(deps: TableViewDeps) {
       const attrs = emptied ? deps.withRows(node.attrs, next) : null;
       const pos = getPos();
       if (!attrs || pos === undefined) return;
-      view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs)));
+      view.dispatch(asRangeEmptied(closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs))));
       dom.dispatchEvent(new CustomEvent<number>(TABLE_EMPTIED_EVENT, { bubbles: true, detail: emptied }));
     }
 
@@ -319,6 +322,25 @@ export function createTableView(deps: TableViewDeps) {
       view.dispatch(closeHistory(view.state.tr));
     }
 
+    // Letters of one cell: written here and not by the browser, so that the host can say which work they come from.
+    // Chosen cells are already in the clipboard (`table-range.ts`).
+    function onCopy(event: ClipboardEvent): void {
+      const cell = cellFrom(event.target);
+      const selection = cell?.ownerDocument.getSelection();
+      if (event.defaultPrevented || !cell || !editable() || !event.clipboardData || !selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      const letters = selection.getRangeAt(0);
+      if (!cell.contains(letters.commonAncestorContainer)) return;
+      event.preventDefault();
+      event.clipboardData.setData("text/plain", letters.toString().replace(/\u00a0/gu, " "));
+      if (event.type !== "cut") return;
+      letters.deleteContents();
+      view.dispatch(closeHistory(view.state.tr));
+      commit(cell, true);
+      view.dispatch(closeHistory(view.state.tr));
+    }
+
+    dom.addEventListener("copy", onCopy);
+    dom.addEventListener("cut", onCopy);
     dom.addEventListener("keydown", onKeyDown);
     dom.addEventListener("focusout", onFocusOut);
     dom.addEventListener("focusin", onFocusIn);
@@ -366,6 +388,8 @@ export function createTableView(deps: TableViewDeps) {
         range.destroy();
         editor.off("transaction", onTransaction);
         editor.off("update", onTransaction);
+        dom.removeEventListener("copy", onCopy);
+        dom.removeEventListener("cut", onCopy);
         dom.removeEventListener("input", onInput);
         dom.removeEventListener("keydown", onKeyDown);
         dom.removeEventListener("focusout", onFocusOut);

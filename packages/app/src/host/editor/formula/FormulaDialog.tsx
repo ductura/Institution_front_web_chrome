@@ -300,7 +300,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
       <details ref={source} className={styles.source}>
         <summary>{t.source}</summary>
         <label className={ogl.field}><span>{t.field}</span>
-          <textarea ref={text} value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
+          <textarea ref={text} data-work-text="" value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
             onChange={(event) => setText(event.target.value)} onKeyDown={onTextKey} /></label>
         <p className={ogl.note}>{t.counter(limit.length, limit.max)}. <span data-formula-word-waiting="">{t.wordWaiting}</span></p>
       </details>
