@@ -5,7 +5,6 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { setMentorView, useSubmittedMentorPreview } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "../comments/comment-more";
 import { takeConsult } from "./consult-request";
 import { MentorTab } from "./MentorTab";
@@ -15,16 +14,12 @@ import { MentorTab } from "./MentorTab";
 let root: Root | null = null;
 const host = document.createElement("div");
 document.body.append(host);
-afterEach(() => { act(() => root?.unmount()); root = null; host.replaceChildren(); setMentorView(false); });
+afterEach(() => { act(() => root?.unmount()); root = null; host.replaceChildren(); });
 
 const card = (id: string, resolved = false) => h("li", { key: id, "data-cid": id, "data-resolved": resolved ? "" : undefined }, h("p", null, "Komentar"));
-function SubmittedPreview() {
-  useSubmittedMentorPreview("00000000-0000-4000-8000-000000000033", 1);
-  return null;
-}
-const render = (submitted = false) => {
+const render = (canAsk?: boolean) => {
   root = createRoot(host);
-  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined, children: h("section", { "data-comments-root": "" }, submitted ? h(SubmittedPreview) : null, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))) })));
+  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined, ...(canAsk === undefined ? {} : { canAsk }), children: h("section", { "data-comments-root": "" }, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))) })));
 };
 const q = (sel: string) => host.querySelector<HTMLElement>(sel)!;
 
@@ -106,18 +101,11 @@ describe("MentorTab", () => {
     expect(ask.textContent).toBe("Pitaj mentora");
   });
 
-  // ED-MENTOR-POGLED (replaces the removed "Kako vidi nastavnik" panel test): the mentor's view on the same page shows the
-  // open topics and, for the student, writes nothing: "Pitaj mentora" is off. Leaving preview restores the tab controls.
-  it("in the mentor's view turns to the open topics and offers no way to write", () => {
-    render(true);
-    act(() => { (host.querySelectorAll(".mentor-tab__filter")[1] as HTMLElement).click(); });
-    expect(q("[data-mentor-tab]").getAttribute("data-show")).toBe("solved");
-    act(() => setMentorView(true));
-    expect(q("[data-mentor-tab]").getAttribute("data-show")).toBe("open");
-    const writers = () => [...host.querySelectorAll<HTMLButtonElement>(".mentor-tab__ask, .mentor-tab__write")];
-    expect(writers().length).toBeGreaterThan(0);
-    expect(writers().every((b) => b.disabled)).toBe(true);
-    act(() => setMentorView(false));
-    expect(writers().every((b) => !b.disabled)).toBe(true);
+  it("turns the foot's ask button off when the host does not let the student ask", () => {
+    render(false);
+    expect((q(".mentor-tab__ask") as HTMLButtonElement).disabled).toBe(true);
+    act(() => root?.unmount());
+    render();
+    expect((q(".mentor-tab__ask") as HTMLButtonElement).disabled).toBe(false);
   });
 });

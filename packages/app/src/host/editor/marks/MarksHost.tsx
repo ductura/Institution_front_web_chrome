@@ -26,7 +26,6 @@ import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { readGutter, watchGutter } from "./gutter-pref";
-import { useMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { PAGED_KEY } from "../paged/paged-plugin";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
@@ -318,9 +317,6 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // "Rub lista s oznakama": the gutter shows only when it is wide enough and the choice is on.
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
-  // ED-MENTOR-POGLED (engine.js:219, `prefs.gutter||mentor`): the mentor's view always shows the gutter.
-  const mentor = useMentorView();
-  const gutterShown = gutterOn || mentor;
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -470,8 +466,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     // Screen px to the gutter's CSS px (ED-TECNA-LJESTVICA).
     try { return (editor.view.coordsAtPos(pos).top - base!.top) / cssZoomOf(host!); } catch { return null; }
   };
-  const dots = !host || !base || !gutterShown || !showGutter(width) ? [] : gutterDots(places, topOf);
-  const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterShown || !showGutter(width) ? []
+  const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf);
+  const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterOn || !showGutter(width) ? []
     : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
   const linkFields = linkEdit && {

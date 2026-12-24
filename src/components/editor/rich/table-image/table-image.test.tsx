@@ -175,6 +175,6 @@ it("renders the bars in Croatian without forbidden wording", () => {
   expect(bar).toContain("Izreži");
   expect(bar).toContain('aria-pressed="true"');
   expect(renderToStaticMarkup(<ImageBar image={{ ...img, attachmentId: undefined }} onAction={noop} onAlign={noop} onWidth={noop} />)).toContain("Odaberi sliku");
-  const dialog = renderToStaticMarkup(<CropDialog src="data:," onApply={noop} onClose={noop} />);
+  const dialog = renderToStaticMarkup(<CropDialog picture={null} onApply={noop} onClose={noop} />);
   expect(dialog).toContain("Izreži sliku");
 });

@@ -12,7 +12,6 @@ import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import { requestCommentMore } from "../comments/comment-more";
 import { StudentPanelIcon } from "./StudentPanelIcon";
-import { useMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import "./right-panel.css";
 
 type Show = "open" | "solved" | "all";
@@ -26,14 +25,9 @@ const w = mentorWindowsHr;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
+export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
-  // ED-MENTOR-POGLED (engine.js toggleRole, filter='open'): the mentor's view opens on the open topics, and the
-  // student only looks: no question or comment is written from it.
-  const mentor = useMentorView();
-  useEffect(() => { if (mentor) setShow("open"); }, [mentor]);
-  const canAsk = askAllowed && !mentor;
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
   const [planOpen, setPlanOpen] = useState(false);
   useDialogRequest("plan", () => setPlanOpen(true), onOpenPlan !== undefined);

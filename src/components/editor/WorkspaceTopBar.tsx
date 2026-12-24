@@ -12,8 +12,7 @@ import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { ContentsMenuSlot, studentSidesHr } from "./layout-prefs/contents-menu";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
-import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
-import { mentorViewHr, setMentorView, toggleMentorView, useMentorPreviewAvailable, useMentorView } from "./experience/mentor-view";
+import { activeWorkMode, mentorActionHr, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { SaveStateDialog } from "./save-state/SaveStateDialog";
@@ -142,13 +141,13 @@ export function WorkspaceRoleButton({ target, label, title, pressed, disabled, o
   );
 }
 
-/** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
+/** STUD-3: the package's mode tabs and the Mentor button (its `renderTop`); the words are the package's. */
 export const ReadingSlot = createContext<{ active: boolean; change: (active: boolean) => void } | null>(null);
 
 export const ReviewSlot = createContext<{ active: boolean; resume: () => void } | null>(null);
 
 const MODES = { label: "Način rada", write: WORK_EXPERIENCE_MODES[0].label, read: WORK_EXPERIENCE_MODES[1].label,
-  check: WORK_EXPERIENCE_MODES[2].label, mentor: mentorViewHr.button, submit: "Predaj rad" } as const;
+  check: WORK_EXPERIENCE_MODES[2].label, mentor: mentorActionHr.button, submit: "Predaj rad" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -161,12 +160,12 @@ export function WorkspaceModes({ readOnly, inert = false, inertReason, before = 
   const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
   return (<>
     <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-      disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+      disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={() => { (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
     <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-      disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+      disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => { if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
     {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
     <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-      disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { setMentorView(false); reading?.change(false); requestPanel("review"); }}
+      disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
       aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
       title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
       <Icon name="check" />{MODES.check}
@@ -252,8 +251,6 @@ export function WorkspaceTopBarView({
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
-  const previewAvailable = useMentorPreviewAvailable();
-  const mentorOn = useMentorView();
   if (center !== null) {
     return (
       <WorkspaceHeader title={title} subtitle={subtitle} context={context} dueAt={dueAt} now={now}
@@ -284,9 +281,8 @@ export function WorkspaceTopBarView({
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             <WorkspaceRoleButton target="mentor" label={MODES.mentor}
-              title={inert && inertReason ? inertReason : !readOnly ? mentorViewHr.comments : mentorOn ? mentorViewHr.on : mentorViewHr.off}
-              pressed={readOnly && previewAvailable ? mentorOn : undefined} disabled={inert || (readOnly && !previewAvailable)}
-              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")} />
+              title={inert && inertReason ? inertReason : readOnly ? mentorActionHr.submitted : mentorActionHr.comments}
+              disabled={inert || readOnly} onClick={() => requestPanel("comments")} />
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>
