@@ -94,3 +94,11 @@ it("lists the versions without submission times while names are hidden", async (
   answers["work.versions-second.get"] = { ok: false, status: 503 };
   await expect(readSubmittedVersions(client, "demo-work")).resolves.toEqual({ kind: "error" });
 });
+
+it("asks the second versions route only after a 503", async () => {
+  const asked: string[] = [];
+  const client = (async (id: string) => { asked.push(id); return { ok: false, status: 404 }; }) as unknown as ComparisonApi;
+
+  await expect(readSubmittedVersions(client, "demo-work")).resolves.toEqual({ kind: "not-found" });
+  expect(asked).toEqual(["work.versions.get"]);
+});

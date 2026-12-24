@@ -31,7 +31,7 @@ Pravila za sve zadatke (ne pitaju se ponovno): prijava samo AAI@EduHr (D-09, D-1
 
 | Područje | Putanje | Napomena za val 18 |
 |---|---|---|
-| Uzorak ekrana s portom | `host/teacher/provenance/` (`ProvenanceMap.tsx`, `model.ts`, `contract.ts`, `no-direct-api.test.ts`, `messages.hr.ts`), `host/student/interview/` (`port.ts`, `fake-port.ts`, `model.ts`, `StudentInterview.tsx`, `no-direct-api.test.ts`), `host/student/portfolio/` (`PortfolioExport.tsx`, `port.ts`) | oblik novih ekrana: stranica, `model.ts`, `port.ts`, `fake-port.ts`, `messages.hr.ts`, test `no-direct-api` |
+| Uzorak ekrana s portom | `host/shared/provenance/` (`ProvenanceMap.tsx`, `model.ts`, `contract.ts`, `no-direct-api.test.ts`, `messages.hr.ts`), `host/student/interview/` (`port.ts`, `fake-port.ts`, `model.ts`, `StudentInterview.tsx`, `no-direct-api.test.ts`), `host/student/portfolio/` (`PortfolioExport.tsx`, `port.ts`) | oblik novih ekrana: stranica, `model.ts`, `port.ts`, `fake-port.ts`, `messages.hr.ts`, test `no-direct-api` |
 | Preuzimanje datoteke | `host/student/portfolio/PortfolioExport.tsx` (izvoz za portfelj: PDF po predanoj verziji), `host/editor/export/PdfExport` | obrazac gumba „Preuzmi” za izvoz; za JSON/CSV ne postoji klijentski pisac datoteke |
 | Privatne bilješke uz izvor | `host/student/read/`, `host/editor/right/` (izvori i bilješke) | polazište izgleda; **ne diraju se** |
 | Ruta i okvir | `packages/app/src/routes.ts`, `host/pages.tsx`, `host/ljuska-po-ekranu.ts` (`SCREEN_FRAMES`) | zajednički retci za svaku novu stranicu |

@@ -193,7 +193,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4000/api/v1/health || { echo "::error::server se nije podigao"; tail -n 200 "$RUNNER_TEMP/stog.log"; exit 1; }
       # INT-10: isporučeni host je packages/app (`pnpm build` i `pnpm start` u
-      # korijenu idu na @ductura/app), ne Next u src/app.
+      # korijenu idu na @ductura/app).
       # app-build builds with the fake server URL of the e2e (http://127.0.0.1:9),
       # which `next build` bakes into the rewrites in .next/routes-manifest.json. The
       # stack's server is :4000, so the URL is replaced there; the step fails if

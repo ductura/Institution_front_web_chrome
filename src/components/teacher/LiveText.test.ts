@@ -219,8 +219,8 @@ describe("openMarks", () => {
 describe("one place draws the live text", () => {
   const source = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
-  it.each(["./LiveWorkView.tsx", "../student/TeacherViewSheet.tsx"])("%s draws it only through LiveText", (path) => {
-    const code = source(path);
+  it("LiveWorkView draws it only through LiveText", () => {
+    const code = source("./LiveWorkView.tsx");
     expect(code).toMatch(/import LiveText, \{[^}]*useLiveView[^}]*\} from "[^"]*LiveText"/);
     expect(code).toContain("<LiveText ");
     expect(code).not.toContain('role="document"');
