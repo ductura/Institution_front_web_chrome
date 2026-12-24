@@ -1,7 +1,7 @@
 import { createApi, type ApiOptions } from "./api";
 import type { SessionMark } from "./session-marks";
 import type { SubmissionState } from "./submission";
-import { readTeacherReceipt, type WorkState } from "./teacher-reads";
+import { isWithheld, readTeacherReceiptOrWithheld, type WithheldSubmission, type WorkState } from "./teacher-reads";
 
 type AccessRead =
   | { kind: "ready"; value: SessionMark }
@@ -28,7 +28,7 @@ export async function readTeacherWorkAccess(options?: ApiOptions): Promise<Acces
 }
 
 type TeacherReceiptRead =
-  | { kind: "ready"; state: WorkState; studentName: string | null; submission: SubmissionState; assignmentId: string; studentId: string }
+  | { kind: "ready"; state: WorkState; studentName: string | null; submission: SubmissionState | WithheldSubmission; assignmentId: string; studentId: string }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 export async function readTeacherWorkReceipt(
@@ -43,8 +43,8 @@ export async function readTeacherWorkReceipt(
     if (work.body.documentId !== documentId) return { kind: "unavailable" };
 
     const { assignmentId, studentId, studentName, state } = work.body;
-    const submission = await readTeacherReceipt(
-      () => api("teacher.submission-receipt.get", {
+    const submission = await readTeacherReceiptOrWithheld(
+      (id) => api(id === "teacher.submission-receipt-second.get" ? id : "teacher.submission-receipt.get", {
         params: { assignmentId, studentId }, query: undefined, body: undefined,
       }),
       assignmentId, studentId,
@@ -54,7 +54,7 @@ export async function readTeacherWorkReceipt(
     if (submission.kind === "potvrdeno" && submission.receipt.payload.documentId !== documentId) {
       return { kind: "unavailable" };
     }
-    if (submission.kind !== "none" && submission.kind !== "ceka" && submission.kind !== "potvrdeno") {
+    if (submission.kind !== "none" && submission.kind !== "ceka" && submission.kind !== "potvrdeno" && !isWithheld(submission)) {
       return { kind: "unavailable" };
     }
     return { kind: "ready", studentName, state, submission, assignmentId, studentId };

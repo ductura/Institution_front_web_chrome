@@ -18,6 +18,7 @@ import { requestClaimSource } from "../sources-mention/new-source-request";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
+import { askToConvert } from "../convert/ask-to-convert";
 import { parseStash, stashAdd } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
@@ -46,7 +47,7 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
   return useCallback((id: string) => {
     if (!editor || editor.isDestroyed || !editor.isEditable) return;
     // While the student writes in a cell the editor's selection is still where it was in the text: the block is the table.
-    const table = isBlockAction(id) ? tableInUse(editor) : null;
+    const table = isBlockAction(id) || id === "convert" ? tableInUse(editor) : null;
     if (table) editor.commands.setNodeSelection(table.target.pos);
     const { to } = editor.state.selection;
     const { text } = selectionFacts(editor, version);
@@ -115,6 +116,15 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
       case "removeBlock":
         if (removeBlocksInEditor(editor)) toast(t.blockRemoved);
         else toast(t.failed, "error");
+        return;
+      case "convert":
+        askToConvert(editor);
+        return;
+      case "toTable":
+        askToConvert(editor, "table");
+        return;
+      case "tableToText":
+        askToConvert(editor, "paragraph");
         return;
       case "cut":
       case "copy":

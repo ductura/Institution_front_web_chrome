@@ -15,12 +15,14 @@ export type PublicKey = { readonly algorithm: string; readonly keyId: string; re
 
 /** The signed receipt as read: none yet (not submitted, or not bound), not readable, or the envelope with the server's keys (null: not readable). */
 export type ReceiptRead =
-  | { readonly kind: "none" | "unavailable" }
+  /** "withheld": the receipt exists and opens when the assignment shows its students' names. */
+  | { readonly kind: "none" | "unavailable" | "withheld" }
   | { readonly kind: "signed"; readonly envelope: unknown; readonly keys: readonly PublicKey[] | null };
 
 export type EventLogRead =
   | { readonly kind: "ready"; readonly segments: readonly string[]; readonly head: EvidenceChainHeadV2 | null; readonly receipt: ReceiptRead }
-  | { readonly kind: "signedOut" | "unavailable" };
+  /** "withheld": the record opens when the assignment shows its students' names. */
+  | { readonly kind: "signedOut" | "unavailable" | "withheld" };
 
 export type ChainState =
   | { readonly kind: "intact" | "otherDocument" | "head" | "unavailable" }
@@ -28,7 +30,7 @@ export type ChainState =
   | { readonly kind: "broken"; readonly event: number; readonly segment: number };
 
 export type SignatureState =
-  | { readonly kind: "verified" | "none" | "unavailable" | "failed" }
+  | { readonly kind: "verified" | "none" | "unavailable" | "withheld" | "failed" }
   /** The receipt signs another head; `segment` when that head is a segment of this record. */
   | { readonly kind: "otherHead"; readonly segment: number | null };
 
@@ -42,7 +44,7 @@ export type EventRow = { readonly id: string; readonly sequence: number; readonl
 /** `signature` is null when the chain does not hold: a signature over a head that is not this one says nothing here. */
 export type EventLog = { readonly chain: ChainState; readonly signature: SignatureState | null; readonly notes: readonly Note[]; readonly rows: readonly EventRow[] };
 
-export type EventLogState = { readonly kind: "loading" | "signedOut" | "unavailable" } | { readonly kind: "ready"; readonly log: EventLog };
+export type EventLogState = { readonly kind: "loading" | "signedOut" | "unavailable" | "withheld" } | { readonly kind: "ready"; readonly log: EventLog };
 
 /** The step formats a segment may name (evidence-segment-v2.ts); a record of any other is not read here. */
 const FORMATS = [

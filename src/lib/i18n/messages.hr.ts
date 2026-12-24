@@ -3268,16 +3268,7 @@ export const inputRhythmHr = {
   },
   roles: { teacher: "nastavnik", mentor: "mentor" },
   setBy: "Zadnja promjena: {who}.",
-  erase: {
-    button: "Obriši zabilježeni ritam",
-    question: "Obrisati sav zabilježeni ritam ovog rada? To se ne može vratiti. Tekst rada ostaje kakav jest.",
-    confirm: "Obriši",
-    cancel: "Odustani",
-    done: "Zabilježeni ritam je obrisan ({count}).",
-    none: "Nije bilo zabilježenog ritma za brisanje.",
-    failed: "Poslužitelj nije potvrdio brisanje. Pokušaj ponovno.",
-    signedOut: "Sesija je istekla. Prijavi se ponovno pa pokušaj opet.",
-  },
+  kept: "Ritam se čuva uz rad i briše zajedno s njim. Brisanje osobnih podataka možete zatražiti u referadi svog fakulteta.",
 } as const;
 
 /** The new-assignment wizard in the Croatian teacher shell (design alignment 27. 11. 2026.). */

@@ -9,7 +9,7 @@ import { readPdf, type PdfCall } from "../../../editor/export/pdf";
 import type { Grade } from "./model";
 import { canExport, exportFileName, failureOf, fingerprintLine, type ExportShown } from "./export-model";
 import { exportMessages as t } from "./export-messages.hr";
-import stack from "../card-stack.module.css";
+import styles from "./review.module.css";
 
 const defaultCall = (): PdfCall => {
   const api = createApi();
@@ -34,11 +34,13 @@ export type ExportDeps = {
  * There is no operation for a PDF of the summary or of the review, so none is offered; the print carries both.
  * A practice assignment is neither exported nor printed. Nothing here writes to the server.
  */
-export default function ExportPanel({ assignmentId, documentId, student, grade, deps = {}, beginPdf, interrupted }: {
+export default function ExportPanel({ assignmentId, documentId, student, grade, deps = {}, beginPdf, interrupted, withheld = false }: {
   assignmentId: string; documentId: string; student: string | null; grade: Grade; deps?: ExportDeps;
   /** Returns a completion guard for this request, also covering background transitions. */
   beginPdf?: () => () => boolean;
   interrupted?: boolean;
+  /** ARH-S8c: the student's name is not shown, so the note about the file does not promise one. */
+  withheld?: boolean;
 }) {
   const [shown, setShown] = useState<ExportShown>({ kind: "idle" });
   const mounted = useRef(true);
@@ -74,9 +76,12 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
   return (
     <div data-nf5="PG-11" data-print-hide>
       <Card level={2} title={t.heading}>
-        <div className={stack.stack}>
-          <p className="note" data-export-warning>{t.warning}</p>
-          <div className={stack.acts}>
+        <div className={styles.strip}>
+          <div className={styles.lines}>
+            <p className="note" data-export-warning>{withheld ? t.warningWithheld : t.warning}</p>
+            <p className="meta">{t.printNote} <span data-missing="summary-pdf">{t.summaryMissing}</span></p>
+          </div>
+          <div className={styles.steps}>
             <Button onClick={() => void exportPdf()} disabled={shown.kind === "loading"}>{failure === null ? t.pdf : t.retry}</Button>
             <Button tone="secondary" onClick={() => (deps.print ?? (() => window.print()))()}>{t.print}</Button>
           </div>
@@ -90,8 +95,6 @@ export default function ExportPanel({ assignmentId, documentId, student, grade, 
               <p>{fingerprintLine(shown.sha256)}</p>
             </div>
           )}
-          <p className="meta">{t.printNote}</p>
-          <p className="meta" data-missing="summary-pdf">{t.summaryMissing}</p>
         </div>
       </Card>
     </div>

@@ -5,6 +5,7 @@ import {
   hasSubmissions, merlinCsvPath, merlinDownloadPath, newRequestKey, packageView,
   readMerlinPackage, readMerlinRoster, requestMerlinPackage, type MerlinRow,
 } from "./merlin-export";
+import contractVectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 
 // Every id, name, date and digest below is invented.
 const BASE_URL = "https://ductura.example.invalid";
@@ -22,6 +23,7 @@ const ROWS: MerlinRow[] = [
   { familyName: null, givenName: null, submitted: false, ...NONE },
 ];
 const READY = { id: P, state: "ready", downloadPath: `/api/v1/teacher/assignments/${A}/merlin/packages/${P}/download`, expiresAt: EXPIRES, sha256: ZIP };
+const vectors = contractVectors as unknown as { route: string; name: string; response: { body: unknown } }[];
 const ERROR = (code: string, status: number) => ({ error: code, code, messageKey: "errors.x", status, requestId: "00000000-0000-4000-8000-000000000601" });
 
 function apiAnswering(status: number, body: unknown) {
@@ -58,6 +60,34 @@ describe("readMerlinRoster", () => {
     expect(await readMerlinRoster(apiAnswering(404, ERROR("not_found", 404)).api, A)).toEqual({ kind: "greska", code: "not_found" });
     expect(await readMerlinRoster(apiAnswering(503, ERROR("unavailable", 503)).api, A)).toEqual({ kind: "nepoznato" });
     expect(await readMerlinRoster(apiAnswering(200, { rows: ROWS }).api, A)).toEqual({ kind: "nepoznato" });
+  });
+
+  const answering = (...answers: [number, unknown][]) => {
+    const fetchImpl = vi.fn(async (_url: URL | RequestInfo) => {
+      const [status, body] = answers[Math.min(fetchImpl.mock.calls.length, answers.length) - 1]!;
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    });
+    return { api: createApi({ baseUrl: BASE_URL, fetchImpl }), paths: () => fetchImpl.mock.calls.map(([url]) => new URL(String(url)).pathname.split("/merlin/")[1]) };
+  };
+  const withheld = vectors.find((v) => v.route === "teacher.merlin-roster-second.get" && v.name === "withheld")!.response.body as { rows: MerlinRow[] };
+
+  it("asks the second route only after the first one's 503 and keeps rows without a name and a minute (ARH-S8c)", async () => {
+    const hidden = answering([503, ERROR("unavailable", 503)], [200, withheld]);
+    expect(await readMerlinRoster(hidden.api, A)).toEqual({ kind: "ready", rows: withheld.rows, extensionReasons: [] });
+    expect(hidden.paths()).toEqual(["roster", "roster-v2"]);
+    expect(withheld.rows.some((r) => r.submitted && r.submittedMinute === null && r.givenName === null)).toBe(true);
+    for (const [status, code] of [[401, "unauthorized"], [404, "not_found"], [500, "internal"]] as const) {
+      const refused = answering([status, ERROR(code, status)]);
+      await readMerlinRoster(refused.api, A);
+      expect(refused.paths()).toEqual(["roster"]);
+    }
+  });
+  it("a refusal of the second route stays unknown, an ended session is said", async () => {
+    const busy: [number, unknown] = [503, ERROR("unavailable", 503)];
+    for (const [status, code] of [[404, "not_found"], [403, "forbidden"], [503, "unavailable"]] as const) {
+      expect(await readMerlinRoster(answering(busy, [status, ERROR(code, status)]).api, A)).toEqual({ kind: "nepoznato" });
+    }
+    expect(await readMerlinRoster(answering(busy, [401, ERROR("unauthorized", 401)]).api, A)).toEqual({ kind: "session-expired" });
   });
 });
 

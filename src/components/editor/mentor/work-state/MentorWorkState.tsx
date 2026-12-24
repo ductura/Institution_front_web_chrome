@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "../../../../client/hidden-time";
 import { Button, Details } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { readConsultationVersions, type VersionsPage } from "../../../../client/consultation-records";
@@ -48,7 +49,8 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
   }, [documentId]);
 
   const status = workStatus(submitted, versions);
-  const submissionTime = versions?.versions.find((version) => version.kind === "submission")?.savedMinute ?? submittedAt;
+  const submission = versions?.versions.find((version) => version.kind === "submission");
+  const submissionTime = submission?.savedMinute ?? submittedAt;
   const next = status === "inProgress" ? milestones?.find((milestone) => milestone.state !== "approved") : undefined;
   return <div className={styles.panel}>
     <section className={styles.state} aria-label={t.state}>
@@ -61,7 +63,7 @@ export function MentorWorkState({ documentId, role, submitted, submittedAt, rece
       {role === "teacher" && versions && <MentoredStudents role={role} />}
     </div>
     <Details summary={t.after} open={status === "submitted"}>
-      {status === "submitted" ? <p>{t.submitted}{submissionTime && <>, <MentorTime at={submissionTime} /></>}</p>
+      {status === "submitted" ? <p>{t.submitted}{submissionTime ? <>, <MentorTime at={submissionTime} /></> : submission && `, ${HIDDEN_TIME}`}</p>
         : <p>{status === "inProgress" ? t.afterWaiting : t[status]}</p>}
       {status === "submitted" && after?.kind === "ok" && <AfterStages read={after} />}
       {status === "submitted" && after?.kind === "unavailable" && <p>{t.afterUnavailable}</p>}

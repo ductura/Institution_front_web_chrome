@@ -51,6 +51,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
   const cursor = (pages.at(-1) ?? firstPage)?.nextBeforeRevision;
   const versions = [ ...(firstPage?.versions ?? []), ...pages.flatMap((page) => page.versions) ];
   const events = timelineEvents(milestones ?? [], slots ?? [], versions);
+  const untimed = versions.filter((version) => version.savedMinute === null);
   const now = Date.now();
   const today = todayIndex(events, now);
   const loading = milestones === undefined || slots === undefined || firstPage === undefined;
@@ -59,7 +60,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
     <Dialog sheet open title={t.timelineTitle} onClose={onClose}>
       {(loading || pageRead === "loading") && <p role="status">{t.timelineLoading}</p>}
       {unavailable && <p role="alert">{t.timelineUnavailable}</p>}
-      {!loading && !unavailable && events.length === 0 && <p role="status">{t.timelineEmpty}</p>}
+      {!loading && !unavailable && events.length + untimed.length === 0 && <p role="status">{t.timelineEmpty}</p>}
       {events.length > 0 && !unavailable && <p>{t.pastDeadlines(pastDeadlines(events, now))}</p>}
       {events.length > 0 && <ol>
         {events.map((event, i) => <Fragment key={event.key}>
@@ -68,6 +69,7 @@ export function WorkTimeline({ documentId, milestones, firstPage, onClose }: {
         </Fragment>)}
         {today === events.length && <li data-today=""><strong>{t.today}</strong></li>}
       </ol>}
+      {untimed.map((version) => <p key={version.revision}>{t.untimedSubmission(version.revision)}</p>)}
       {cursor != null && <Button tone="quiet" disabled={pageRead === "loading"} onClick={() => {
         setPageRead("loading");
         setCursorToLoad(cursor);

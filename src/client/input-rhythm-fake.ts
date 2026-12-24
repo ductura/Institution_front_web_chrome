@@ -29,15 +29,6 @@ export function createFakeRhythmPort(initial = true): FakeRhythmPort {
         : { enabled: initial, level: "default", changedBy: null, changedAt: null };
       return { kind: "ready", state };
     },
-    async erase(documentId) {
-      let count = 0;
-      for (let i = sent.length - 1; i >= 0; i -= 1) {
-        if (sent[i]!.documentId !== documentId) continue;
-        count += sent[i]!.payload.bursts.length;
-        sent.splice(i, 1);
-      }
-      return { kind: "deleted", count };
-    },
     async send(documentId, payload) {
       if (!on(documentId)) return;
       sent.push({ documentId, payload });

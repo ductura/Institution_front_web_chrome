@@ -10,6 +10,7 @@ import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay
 import { positionScope } from "../n09/useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { usePasteThreshold } from "../n09/usePasteThreshold";
+import { useRecordWithheld } from "../n09/useRecordWithheld";
 import { submissionsMessages as text } from "./messages.hr";
 
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
@@ -23,6 +24,8 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   const verifiedCurrent = useRef<() => boolean>(() => false);
   const pasteAbove = usePasteThreshold(target.documentId,
     outcome !== "loading" && outcome?.kind === "ok" && outcome.player.total > 0, verifiedCurrent.current);
+  const notFound = outcome !== "loading" && outcome?.kind === "notFound";
+  const withheld = useRecordWithheld(target.documentId, notFound);
   useEffect(() => () => {
     request.current++;
     watch.current?.close();
@@ -53,7 +56,8 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     if (current()) setOutcome(result);
   };
 
-  if (outcome === "loading") return <p role="status">{text.replayLoading}</p>;
+  if (outcome === "loading" || (notFound && withheld === null)) return <p role="status">{text.replayLoading}</p>;
+  if (notFound && withheld === true) return <p role="status">{text.replayWithheld}</p>;
   if (outcome?.kind === "signedOut") return <p role="alert">{text.signedOut}</p>;
   if (outcome?.kind === "ok") {
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;

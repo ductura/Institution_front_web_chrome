@@ -5,6 +5,7 @@ import { RouteLoading } from "@ductura/ui";
 
 import { LoadAlert } from "../../../states/States";
 import { objectionsListHr as t } from "./messages.hr";
+import styles from "./prigovori.module.css";
 import { readCriterionTitles, readTeacherObjections, type ObjectionsList as Read, type TeacherObjection } from "../../work/rubric/objection-port";
 import type { Call } from "../../work/rubric/port";
 
@@ -34,11 +35,11 @@ export default function ObjectionsList({ call, assignmentId, names = {}, workHre
   }, [call, assignmentId, onSignedOut]);
   useEffect(() => { setList(null); void load(); }, [load]);
 
-  const head = <><h2>{t.heading}</h2><p>{t.lead}</p></>;
-  if (list === null) return <section aria-label={t.heading}>{head}<RouteLoading label={t.loading} /></section>;
+  const head = <><h2>{t.heading}</h2><p className={styles.lead}>{t.lead}</p></>;
+  if (list === null) return <section className={styles.section} aria-label={t.heading}>{head}<RouteLoading label={t.loading} /></section>;
   if (list.kind === "signedOut") return null;
   if (list.kind !== "ready") {
-    return <section aria-label={t.heading}>{head}<div data-testid="prigovori-stanje">
+    return <section className={styles.section} aria-label={t.heading}>{head}<div data-testid="prigovori-stanje">
       {list.kind === "unavailable" ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setList(null); void load(); } }} />
         : <p role="status">{t[list.kind]}</p>}</div></section>;
   }
@@ -48,7 +49,7 @@ export default function ObjectionsList({ call, assignmentId, names = {}, workHre
   // A student without a name gets a neutral label by the order of the list, never the id.
   const label = new Map<string, string>();
   for (const o of rows) if (!label.has(o.studentId)) label.set(o.studentId, names[o.studentId] ?? `Student ${label.size + 1}`);
-  return <section aria-label={t.heading} data-testid="prigovori-predaje">
+  return <section className={styles.section} aria-label={t.heading} data-testid="prigovori-predaje">
     {head}
     {rows.length === 0 ? <p data-testid="prigovori-nema">{t.none}</p> : <ul>{rows.map((o) => <li key={o.id} data-testid="prigovori-red">
       <strong>{label.get(o.studentId)}</strong>

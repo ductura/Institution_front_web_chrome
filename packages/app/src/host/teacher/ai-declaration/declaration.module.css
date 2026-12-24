@@ -1,0 +1,4 @@
+/* What was declared, and the teacher's question under it: one rhythm inside the declaration's card. */
+.block, .question { display: grid; gap: var(--space-2); }
+.block > *, .question > * { margin: 0; }
+.question { margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--line); }

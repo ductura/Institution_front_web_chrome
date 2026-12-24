@@ -1,7 +1,7 @@
 import type { WordRange } from "@/client/submission";
 import type { EditorWorkRead } from "@/components/editor/EditorPage.read";
 import { workspaceFrame, type WorkspaceVariant } from "@/components/editor/workspace-variant";
-import type { Facts } from "../../teacher/n06/model";
+import { handInOf, type Facts } from "../../teacher/n06/model";
 import { workView } from "../../teacher/n06/work-view";
 
 type Student = {
@@ -13,7 +13,7 @@ type Student = {
 type Teacher = {
   role: "teacher";
   started: boolean;
-  facts: Pick<Facts, "state" | "receipt">;
+  facts: Pick<Facts, "state" | "receipt" | "withheld">;
   stale: boolean;
   liveSubmitted: boolean;
   reader: Parameters<typeof workView>[3];
@@ -42,8 +42,8 @@ export function openingView(input: Student | Teacher): StudentFrame | TeacherFra
   }
 
   if (!input.started) return { view: "start", visibleSubmissionId: null };
-  const { facts: { state, receipt }, reader, liveSubmitted, stale } = input;
-  const view = workView(state, receipt?.version, liveSubmitted, reader);
+  const { facts, facts: { state, receipt }, reader, liveSubmitted, stale } = input;
+  const view = workView(state, handInOf(facts)?.version, liveSubmitted, reader);
   const current = view === "submission" && !stale && receipt && reader.studioEdition === receipt.version;
   return { view, visibleSubmissionId: current ? receipt.submissionId ?? null : null };
 }

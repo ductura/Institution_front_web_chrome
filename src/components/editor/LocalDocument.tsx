@@ -85,6 +85,7 @@ import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
 import { KeyPaceWatch } from "./origin/key-pace-watch";
+import { provideOrigins } from "./origin/origin-query";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
@@ -773,6 +774,7 @@ export function LocalDocumentProvider({
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
       let locked: LockedLogout | null = null;
       let offConfirmed: () => void = () => {};
+      let offOrigins: () => void = () => {};
       const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
       try {
         const result = await saver.load();
@@ -787,6 +789,7 @@ export function LocalDocumentProvider({
         startFreshHistory(editor.view, "keep");
         saverRef.current = saver;
         evidenceRef.current = evidence;
+        offOrigins = provideOrigins(editor, origins);
         // PM1-R01: a failed send of the ranges never reaches the writing or the saving of the text.
         if (evidence && origins) {
           originsRef.current = origins;
@@ -937,6 +940,7 @@ export function LocalDocumentProvider({
         if (evidenceRef.current === evidence) evidenceRef.current = null;
         if (originsRef.current === origins) originsRef.current = null;
         offConfirmed();
+        offOrigins();
         evidence?.pause();
         await saver.settled();
         evidence?.close();

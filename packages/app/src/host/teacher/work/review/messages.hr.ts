@@ -5,7 +5,7 @@ export const reviewMessages = {
   title: "Pregled rada",
   loading: "Učitavam pregled rada…",
   error: "Pregled rada trenutačno nije moguće učitati. Tekst rada i zapis time nisu zahvaćeni.",
-  notFound: "Rad nije pronađen.",
+  notFound: "Ova poveznica više ne otvara rad. Otvorite ga iz popisa predaja tog zadatka.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",
   entry: "Pregled rada (jedno mjesto)",
@@ -21,6 +21,8 @@ export const reviewMessages = {
   workKind: "Rad",
   heading: (student: string, kind: string, title: string | null): string =>
     title === null ? `${student}, ${kind}` : `${student}, ${kind} „${title}”`,
+  headingOfWork: (kind: string, title: string): string => `${kind} „${title}”`,
+  stateWithheld: (late: boolean, due: string): string => `Predano${late ? " nakon roka" : ""}, ${due}. Vrijeme predaje vidi se kad se prikažu imena studenata.`,
   backToTask: "Natrag na zadatak",
   stateTitle: "Stanje predaje",
   backToCourses: "Natrag na kolegije",

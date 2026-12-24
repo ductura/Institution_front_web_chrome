@@ -2,6 +2,7 @@
 
 import { DataTable, StateTag, type DataTableColumn } from "@ductura/ui";
 
+import { HIDDEN_TIME } from "../../client/hidden-time";
 import type { OverviewRow } from "../../client/teacher-reads";
 import { formatDateTimeHr } from "../../lib/i18n/hr";
 import { messagesHr } from "../../lib/i18n/messages.hr";
@@ -64,14 +65,14 @@ export const OVERVIEW_COLUMNS: readonly DataTableColumn<OverviewRowWork>[] = [
   { id: "state", header: t.columns.state, cell: state },
   {
     id: "submittedAt", header: t.columns.submittedAt,
-    cell: (row) => (row.requestedMinute === null ? t.none : (
+    cell: (row) => (row.requestedMinute === null ? (row.submitted ? HIDDEN_TIME : t.none) : (
       <time dateTime={row.requestedMinute}>{formatDateTimeHr(row.requestedMinute)}</time>
     )),
     sortValue: (row) => instant(row.requestedMinute),
   },
   {
     id: "afterDeadline", header: t.columns.afterDeadline,
-    cell: (row) => (!row.submitted ? t.none : row.afterDeadline ? <StateTag state="late" /> : t.no),
+    cell: (row) => (!row.submitted ? t.none : row.afterDeadline === null ? HIDDEN_TIME : row.afterDeadline ? <StateTag state="late" /> : t.no),
   },
   { id: "record", header: t.columns.record, cell: record },
   // Design alignment 27. 11. 2026.: the "revision" column (t.columns.revision) stays

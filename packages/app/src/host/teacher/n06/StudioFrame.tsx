@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { DucturaMark } from "@ductura/ui";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
@@ -23,7 +24,7 @@ import type { TextAnchor } from "@/domain/collaboration";
 import { useNarrow } from "../work/review/CardTable";
 import type { Context } from "../work/review/model";
 import type { OutlineEntry } from "./outline-model";
-import { isSubmitted, type Facts } from "./model";
+import { handInOf, isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
 import { Icon } from "./StudioIcons";
 import { TeacherReadAloud } from "./TeacherReadAloud";
@@ -84,7 +85,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const paper = useSheetTheme();
   const typography = useReviewTypography();
   const submitted = isSubmitted(facts);
-  const receipt = submitted ? facts.receipt : null;
+  const receipt = submitted ? handInOf(facts) : null;
   const studioAvailable = studioEdition !== null && (readable ||
     (emptyDraft && studioEdition === "live" && facts.state === "nije_predano" && !facts.receipt));
   // The reader can open a live draft while a receipt for an earlier submission still exists.
@@ -249,11 +250,12 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
+  // It states when the work was handed in, so while the server holds the receipt back (hidden names) the work stays in this frame.
   // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz". Opened only by its address until it is approved.
-  if (confirmed && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
+  if (confirmed && facts.receipt && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
     const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href) + "?prikaz=predano"; };
     return <TeacherSubmitted previousHref={beside(facts.previousId)} nextHref={beside(facts.nextId)} key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
-      receipt={confirmed} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
+      receipt={facts.receipt} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
   }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
@@ -324,7 +326,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
               <i />{receipt ? "Verzija " + (separate ? studioEdition : receipt.version) : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
               {receipt && <small>{separate ? "Potvrda V" + receipt.version : studioEdition === "live" && readable
-                ? "Otvoren nacrt" : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
+                ? "Otvoren nacrt" : receipt.submittedAt === null ? HIDDEN_TIME : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
             </button>
             <div className={s.spacer} />
             {submitted && <a className={s.prior} aria-label="Usporedi s ranijom verzijom" href={workHref + "/usporedba"}>

@@ -5,6 +5,8 @@
  * - teacher.submissions.get: one `submissions` row per student; a submitted
  *   row names its revision, its minute and the server's `afterDeadline` flag.
  *   The flag is the server's; nothing here compares a time with a deadline.
+ *   While names are withheld the second version of both routes answers with
+ *   neither of the two (withheld-reads.ts), and the row keeps them null.
  *   A row not submitted is not shown.
  * - teacher.submission-detail.get (by student): the immutable submitted
  *   document as JSON text. The server writes the opening to the access log, so it is read only
@@ -29,9 +31,11 @@
 import { RESPONSES, type ApiResult, type Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 import type { Read } from "./submission";
+import { askWithheld } from "./withheld-reads";
 
 export type SubmissionsRoute =
-  | "teacher.submissions.get" | "teacher.submission-detail.get" | "teacher.receipt-pdf.get" | "teacher.work.get";
+  | "teacher.submissions.get" | "teacher.submissions-third.get"
+  | "teacher.submission-detail.get" | "teacher.submission-detail-second.get" | "teacher.receipt-pdf.get" | "teacher.work.get";
 
 /** The transport; the page that mounts the screen binds it. */
 export type SubmissionsCall = <Id extends SubmissionsRoute>(
@@ -43,8 +47,8 @@ export type SubmittedRow = {
   /** The work of this student on the assignment (teacher.work.get names it); null while the server names none. */
   readonly documentId: string | null;
   readonly revision: number;
-  /** As recorded at submission; never computed here. */
-  readonly late: boolean;
+  /** As recorded at submission; never computed here. Null while names are withheld: neither late nor on time. */
+  readonly late: boolean | null;
   /** `YYYY-MM-DDTHH:MM:00.000Z`, or null when the server names no time for this revision. */
   readonly requestedMinute: string | null;
 };
@@ -52,7 +56,8 @@ export type SubmittedRow = {
 export type SubmittedVersion = {
   readonly studentId: string;
   readonly revision: number;
-  readonly late: boolean;
+  /** Null while names are withheld. */
+  readonly late: boolean | null;
   /** The exact submitted JSON text. */
   readonly document: string;
 };
@@ -71,24 +76,26 @@ const EXPIRED = { kind: "session-expired" } as const;
 /** The 200 schema the contract gives a route; a route without one reads as `nepoznato`. */
 const contractSchema = (id: SubmissionsRoute): Schema =>
   RESPONSES.get(id)?.["200"]?.content?.["application/json"]?.schema ?? false;
-const LIST = contractSchema("teacher.submissions.get");
-const DETAIL = contractSchema("teacher.submission-detail.get");
 // A real calendar minute, not only the contract's pattern: a row the table cannot format is `nepoznato`.
 const MINUTE: Schema = { type: "string", format: "date-time" };
 
 type ListBody = {
-  submissions: ({ studentId: string; documentId: string | null; submitted: false } | { studentId: string; documentId: string | null; submitted: true; revision: number; requestedMinute: string; afterDeadline: boolean })[];
+  submissions: ({ studentId: string; documentId: string | null; submitted: false } | { studentId: string; documentId: string | null; submitted: true; revision: number; requestedMinute: string | null; afterDeadline: boolean | null })[];
 };
 
 /** What a read looks at in an answer, whatever the route. */
-type Answer = { readonly ok: true; readonly status: number; readonly body: unknown } | { readonly ok: false; readonly status: number };
+type Answer = {
+  readonly route: SubmissionsRoute;
+  readonly result: { readonly ok: true; readonly status: number; readonly body: unknown } | { readonly ok: false; readonly status: number };
+};
 
 async function read<T>(
-  ask: () => Promise<Answer>, schema: Schema, take: (body: unknown) => Read<T>,
+  ask: () => Promise<Answer>, take: (body: unknown) => Read<T>,
 ): Promise<Read<T>> {
   try {
-    const result = await ask();
-    if (result.ok) return result.status === 200 && matchesSchema(schema, result.body) ? take(result.body) : UNKNOWN;
+    const { route, result } = await ask();
+    // The schema of the route that answered: only the second version may leave the time out.
+    if (result.ok) return result.status === 200 && matchesSchema(contractSchema(route), result.body) ? take(result.body) : UNKNOWN;
     if (result.status === 401) return EXPIRED;
     return result.status === 404 ? { kind: "greska", code: "not_found" } : UNKNOWN;
   } catch {
@@ -98,11 +105,11 @@ async function read<T>(
 
 /** teacher.submissions.get: one row per submitted student; a student twice is `nepoznato`. */
 export function readTeacherSubmissions(call: SubmissionsCall, assignmentId: string): Promise<SubmissionsRead> {
-  return read(() => call("teacher.submissions.get", { params: { assignmentId }, query: undefined, body: undefined }), LIST, (body) => {
+  return read(() => askWithheld("teacher.submissions.get", { params: { assignmentId }, query: undefined, body: undefined }, call), (body) => {
     const { submissions } = body as ListBody;
     const students = submissions.map((s) => s.studentId);
     if (new Set(students).size !== students.length) return UNKNOWN;
-    if (submissions.some((s) => s.submitted && !matchesSchema(MINUTE, s.requestedMinute))) return UNKNOWN;
+    if (submissions.some((s) => s.submitted && s.requestedMinute !== null && !matchesSchema(MINUTE, s.requestedMinute))) return UNKNOWN;
     const rows = submissions.flatMap((s): SubmittedRow[] => (s.submitted
       ? [{ studentId: s.studentId, documentId: s.documentId, revision: s.revision, late: s.afterDeadline, requestedMinute: s.requestedMinute }]
       : []));
@@ -112,7 +119,7 @@ export function readTeacherSubmissions(call: SubmissionsCall, assignmentId: stri
 
 /** teacher.submission-detail.get: a version of another student than the one asked for is `nepoznato`. */
 export function readSubmittedVersion(call: SubmissionsCall, assignmentId: string, studentId: string): Promise<VersionRead> {
-  return read(() => call("teacher.submission-detail.get", { params: { assignmentId, studentId }, query: undefined, body: undefined }), DETAIL, (body) => {
+  return read(() => askWithheld("teacher.submission-detail.get", { params: { assignmentId, studentId }, query: undefined, body: undefined }, call), (body) => {
     const version = body as SubmittedVersion;
     return version.studentId === studentId ? { kind: "ready", version } : UNKNOWN;
   });

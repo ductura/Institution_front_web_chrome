@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
 import { workCode } from "./anonymous-grading/codes";
-import { overviewPort } from "./overview";
+import { extensionsPort, overviewPort } from "./overview";
 import { forgetTeamReads } from "./teaching-team/team-read";
 import type { N17Card } from "./n17/model";
 
@@ -174,7 +174,7 @@ describe("N-17 overview port while grading is anonymous", () => {
   const answers = {
     ...ANSWERS,
     [`/teacher/assignments/${A1}/overview`]: hidden,
-    [`/teacher/assignments/${A1}/anonymous-grading`]: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0 },
+    [`/teacher/assignments/${A1}/anonymous-grading-v2`]: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0, worksStarted: true },
   };
   const names = async (given: Record<string, unknown>) => {
     const read = await overviewPort({ course: K1, task: null }, client(given)).read();
@@ -186,8 +186,30 @@ describe("N-17 overview port while grading is anonymous", () => {
     expect(await names(answers)).toEqual([`Šifra ${workCode(A1, S1)}`, `Šifra ${workCode(A1, S2)}`]);
   });
 
+  it("asks nothing about a named student for a row with a code (ARH-S8c)", async () => {
+    const asked: string[] = [];
+    await overviewPort({ course: K1, task: null }, client(answers, asked)).read();
+    expect(asked.filter((path) => path.startsWith(`/teacher/assignments/${A1}/students/`))).toEqual([]);
+    forgetTeamReads();
+    const named: string[] = [];
+    await overviewPort({ course: K1, task: null }, client(ANSWERS, named)).read();
+    expect(named).toContain(`/teacher/assignments/${A1}/students/${S1}/accommodation`);
+  });
+
+  it("the extension form tells the students apart by the same codes, and by no name it did not get", async () => {
+    const students = async (given: Record<string, unknown>) => {
+      const read = await extensionsPort(client(given)).read(A1);
+      if (read.kind !== "ready") throw new Error(read.kind);
+      return read.data.students?.map((student) => student.name);
+    };
+    expect(await students(answers)).toEqual([`Šifra ${workCode(A1, S1)}`, `Šifra ${workCode(A1, S2)}`]);
+    expect(await students(ANSWERS)).toEqual(["Ana Oglednić", "Iva Oglednić"]);
+    const { [`/teacher/assignments/${A1}/anonymous-grading-v2`]: _state, ...without } = answers;
+    expect(await students(without)).toEqual([null, null]);
+  });
+
   it("leaves the names out when the state cannot be read", async () => {
-    const { [`/teacher/assignments/${A1}/anonymous-grading`]: _state, ...without } = answers;
+    const { [`/teacher/assignments/${A1}/anonymous-grading-v2`]: _state, ...without } = answers;
     expect(await names(without)).toEqual([null, null]);
   });
 });

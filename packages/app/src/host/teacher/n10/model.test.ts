@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { FAKE_COMPLETE, FAKE_DETAILS, FAKE_EMPTY, FAKE_SUMMARY, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import {
   assistantAnchor, assistantTransfers, at, characters, duration, isEmpty, loadSummary, pasteAnchor, period, segmentLine,
@@ -62,4 +63,8 @@ describe("N-10 text forms", () => {
     expect(assistantTransfers({ ...FAKE_DETAILS, keyEvents: [imports, ...FAKE_DETAILS.keyEvents] })).toEqual([FAKE_DETAILS.keyEvents[0]!.at]);
     expect([pasteAnchor(0), assistantAnchor(1)]).toEqual(["pv-paste-1", "pv-ai-2"]);
   });
+});
+
+it("says in words that a submission time is hidden", () => {
+  expect(versionLines([{ kind: "submission", revision: 2, savedMinute: null }])[0]!.line).toContain(HIDDEN_TIME);
 });

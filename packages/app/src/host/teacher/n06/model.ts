@@ -19,7 +19,16 @@ export type Facts = {
     readonly submissionId?: string; readonly submittedAt: string; readonly dueAt: string; readonly afterDeadline: boolean;
     readonly version: number; readonly record: "continuous" | "with_gaps";
   } | null;
+  /** ARH-S8c: handed in, but the server holds the receipt back while the names are hidden; record null while it waits for its signature. */
+  readonly withheld?: { readonly version: number; readonly record: "continuous" | "with_gaps" | null };
 };
+
+/** The confirmed hand-in as the work page shows it: the version is always known, the time is null while it is withheld. */
+export type HandIn = { readonly submissionId?: string; readonly version: number; readonly submittedAt: string | null };
+
+/** The receipt, or the version alone while the server holds a signed receipt back. A receipt that still waits for its signature is neither. */
+export const handInOf = ({ receipt, withheld }: Pick<Facts, "receipt" | "withheld">): HandIn | null =>
+  receipt ?? (withheld && withheld.record !== null ? { version: withheld.version, submittedAt: null } : null);
 
 /** The deadline of the work's open return for revision (per work and round, not per request); dueAt null = no deadline. */
 export type RevisionDue = { readonly round: number; readonly dueAt: string | null };
@@ -39,6 +48,7 @@ export const isSubmitted = (facts: Pick<Facts, "state">): boolean => facts.state
 export function stateLine(facts: Facts, stamp: Stamp = DEFAULT_STAMP): string {
   const { receipt } = facts;
   if (isSubmitted(facts)) {
+    if (facts.withheld) return text.submittedWithheld(facts.state === "nakon_roka", facts.withheld.version, facts.withheld.record);
     if (receipt === null) return text.submittedBare(facts.state === "nakon_roka");
     return text.submitted(stamp.dateTime(receipt.submittedAt), stamp.deadline(receipt.dueAt), receipt.afterDeadline,
       receipt.version, receipt.record === "with_gaps");
@@ -56,6 +66,7 @@ export const revisionDueText = (due: RevisionDue, stamp: Stamp = DEFAULT_STAMP):
 export function sequence(facts: Facts, stamp: Stamp = DEFAULT_STAMP): readonly string[] {
   const { receipt } = facts;
   return [
+    ...(facts.withheld && isSubmitted(facts) ? [text.seqWithheld(facts.withheld.version)] : []),
     ...(receipt === null || !isSubmitted(facts) ? [] : [text.seqSubmitted(stamp.dateTime(receipt.submittedAt), receipt.version)]),
     ...(facts.revisionDue ? [revisionDueText(facts.revisionDue, stamp)] : []),
   ];
