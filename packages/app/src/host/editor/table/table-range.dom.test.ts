@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+// ED-POB-85: several cells chosen together, then one action for all of them. Invented cells.
+import { Editor } from "@tiptap/core";
+import axe from "axe-core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { rectAround } from "../../../../../editor-core/src/editor/table-range";
+import { TableSelectionBar } from "./TableSelectionBar";
+import { tableHr } from "./messages.hr";
+import { rectFill, selectedTableState } from "./table-edit";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
+Range.prototype.getClientRects = rects as never;
+Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 })) as never;
+Element.prototype.getClientRects = rects as never;
+
+const ROWS = [["Skupina", "Prije", "Poslije"], ["Prva", "12", "15"], ["Druga", "9", "11"]];
+let editor: Editor | null = null;
+let root: Root | null = null;
+let mount: HTMLDivElement | null = null;
+afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; document.body.innerHTML = ""; });
+
+async function render(attrs: Record<string, unknown> = {}, editable = true) {
+  const element = document.createElement("div");
+  document.body.append(element);
+  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), editable,
+    content: { type: "doc", content: [{ type: "table", attrs: { rows: ROWS, header: true, stripes: false, landscape: false, ...attrs } }, { type: "paragraph" }] } });
+  mount = document.createElement("div");
+  document.body.append(mount);
+  root = createRoot(mount);
+  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: 4 })); });
+}
+const cellAt = (row: number, column: number) => editor!.view.dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)!;
+const chosen = () => [...editor!.view.dom.querySelectorAll<HTMLElement>("[data-range-cell]")].map((c) => `${c.dataset.row},${c.dataset.col}`);
+const rowsNow = () => (editor!.getJSON().content![0]!.attrs as { rows: string[][] }).rows;
+const key = async (name: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init });
+  await act(async () => { document.activeElement!.dispatchEvent(event); });
+  return event;
+};
+const focus = async (row: number, column: number) => { await act(async () => {
+  cellAt(row, column).focus();
+  const caret = document.getSelection()!;
+  caret.selectAllChildren(cellAt(row, column));
+  caret.collapseToEnd();
+}); };
+const pointer = async (type: string, cell: HTMLElement, init: PointerEventInit = {}) => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, ...init });
+  Object.defineProperty(event, "pointerType", { value: init.pointerType ?? "mouse" });
+  await act(async () => { cell.dispatchEvent(event); });
+};
+const press = async (label: string) => { await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); }); };
+
+describe("several cells of a table (ED-POB-85)", () => {
+  it("Shift and the arrows choose cells from the one with the cursor and take them back", async () => {
+    await render();
+    await focus(1, 1);
+    await key("ArrowDown", { shiftKey: true });
+    await key("ArrowRight", { shiftKey: true });
+    expect(chosen()).toEqual(["1,1", "1,2", "2,1", "2,2"]);
+    expect(cellAt(2, 2).getAttribute("aria-selected")).toBe("true");
+    expect(cellAt(0, 0).getAttribute("aria-selected")).toBe("false");
+    expect(document.activeElement).toBe(cellAt(1, 1));
+    await key("ArrowLeft", { shiftKey: true });
+    expect(chosen()).toEqual(["1,1", "2,1"]);
+    await key("ArrowUp", { shiftKey: true });
+    expect(chosen()).toEqual([]);
+  });
+
+  it("inside the text Shift and an arrow go on choosing letters", async () => {
+    await render();
+    await focus(1, 0);
+    await act(async () => { document.getSelection()!.collapse(cellAt(1, 0).firstChild, 2); });
+    expect((await key("ArrowRight", { shiftKey: true })).defaultPrevented).toBe(false);
+    expect(chosen()).toEqual([]);
+    await act(async () => { document.getSelection()!.collapse(cellAt(1, 0).firstChild, 4); });
+    await key("ArrowRight", { shiftKey: true });
+    expect(chosen()).toEqual(["1,0", "1,1"]);
+  });
+
+  it("a mouse drag chooses cells; a finger does not, because it scrolls the sheet", async () => {
+    await render();
+    await pointer("pointerdown", cellAt(1, 1), { pointerType: "touch" });
+    await pointer("pointermove", cellAt(2, 2), { pointerType: "touch" });
+    expect(chosen()).toEqual([]);
+    await pointer("pointerdown", cellAt(1, 1));
+    await pointer("pointermove", cellAt(1, 1));
+    expect(chosen()).toEqual([]);
+    await pointer("pointermove", cellAt(2, 2));
+    await pointer("pointerup", cellAt(2, 2), { buttons: 0 });
+    expect(chosen()).toEqual(["1,1", "1,2", "2,1", "2,2"]);
+    await pointer("pointermove", cellAt(0, 0), { buttons: 0 });
+    expect(chosen()).toHaveLength(4);
+    await pointer("pointerdown", cellAt(0, 0));
+    expect(chosen()).toEqual([]);
+  });
+
+  it.each(["Delete", "Backspace"])("%s empties all of them in one change, also the cell with the cursor", async (name) => {
+    await render();
+    await focus(1, 1);
+    await key("ArrowDown", { shiftKey: true });
+    let changes = 0;
+    editor!.on("update", () => { changes += 1; });
+    await key(name);
+    expect(rowsNow()).toEqual([ROWS[0], ["Prva", "", "15"], ["Druga", "", "11"]]);
+    expect(changes).toBe(1);
+    expect(cellAt(1, 1).textContent).toBe("");
+    expect(chosen()).toEqual(["1,1", "2,1"]);
+    expect(document.querySelector("[data-table-announce]")!.textContent).toBe(tableHr.emptied(2));
+    await key("z", { ctrlKey: true });
+    expect(rowsNow()).toEqual(ROWS);
+    await key("Z", { ctrlKey: true, shiftKey: true });
+    expect(rowsNow()[1]![1]).toBe("");
+    await key("z", { ctrlKey: true });
+    expect(cellAt(1, 1).textContent).toBe("12");
+    await act(async () => { cellAt(1, 1).blur(); });
+    expect(rowsNow()).toEqual(ROWS);
+  });
+
+  it("the chosen cells go out as a table and as tabbed lines; without a choice the browser copies letters", async () => {
+    await render({ rows: [["a<b", "", "c"], ["d", "e", "f"]], header: false, merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }] });
+    const before = rowsNow();
+    const copy = async () => {
+      const out = new Map<string, string>();
+      const event = Object.assign(new Event("copy", { bubbles: true, cancelable: true }), { clipboardData: { setData: (type: string, value: string) => out.set(type, value) } });
+      await act(async () => { document.activeElement!.dispatchEvent(event); });
+      return { out, taken: event.defaultPrevented };
+    };
+    await focus(1, 0);
+    expect((await copy()).taken).toBe(false);
+    await key("ArrowUp", { shiftKey: true });
+    const { out, taken } = await copy();
+    expect(taken).toBe(true);
+    expect(out.get("text/plain")).toBe("a<b\t\nd\te");
+    expect(out.get("text/html")).toBe('<table><tr><td colspan="2">a&lt;b</td></tr><tr><td>d</td><td>e</td></tr></table>');
+    expect(document.querySelector("[data-table-announce]")!.textContent).toBe(tableHr.copied);
+    expect(rowsNow()).toEqual(before);
+    expect(chosen()).toHaveLength(3);
+  });
+
+  it("Escape, writing or moving on drops the choice and changes nothing", async () => {
+    await render();
+    for (const name of ["Escape", "x", "Tab", "ArrowDown"]) {
+      await focus(1, 1);
+      await key("ArrowRight", { shiftKey: true });
+      expect(chosen()).toHaveLength(2);
+      await key(name);
+      expect(chosen()).toEqual([]);
+    }
+    expect(rowsNow()).toEqual(ROWS);
+  });
+
+  it("one colour, one merge and one removal go for all of them", async () => {
+    await render();
+    await focus(1, 1);
+    await key("ArrowRight", { shiftKey: true });
+    const colour = () => [...document.querySelectorAll<HTMLSelectElement>("[data-table-bar] select")].at(-1)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(colour(), "#fff3a3");
+      colour().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(selectedTableState(editor)!.cellFills).toEqual([1, 2].map((column) => ({ row: 1, column, color: "#fff3a3" })));
+    expect(chosen()).toEqual(["1,1", "1,2"]);
+    await key("ArrowDown", { shiftKey: true });
+    expect(colour().value).toBe("mixed");
+    await key("z", { ctrlKey: true });
+    // Merging coloured cells is checked in the browser (editor-table-bar.spec.ts): here a stored colour is an object of
+    // another realm, which the validator refuses.
+    expect(selectedTableState(editor)!.cellFills).toBeUndefined();
+    expect(chosen()).toHaveLength(4);
+    await press("Spoji ćelije");
+    expect(selectedTableState(editor)!.merges).toEqual([{ row: 1, column: 1, rowSpan: 2, columnSpan: 2 }]);
+    expect(rowsNow()[1]![1]).toBe("12 15 9 11");
+    expect(chosen()).toEqual([]);
+    await press("Razdvoji ćelije");
+    await focus(1, 0);
+    await key("ArrowDown", { shiftKey: true });
+    await press("Ukloni redak");
+    expect(rowsNow()).toEqual([ROWS[0]]);
+  });
+
+  it("will not remove every row, and says so", async () => {
+    await render();
+    await focus(0, 0);
+    await key("ArrowDown", { shiftKey: true });
+    await key("ArrowDown", { shiftKey: true });
+    await press("Ukloni redak");
+    expect(rowsNow()).toEqual(ROWS);
+    expect(document.querySelector("[data-table-announce]")!.textContent).toBe(tableHr.actionRefused);
+  });
+
+  it("takes a merged cell whole", async () => {
+    await render({ rows: [["a", "", "c"], ["d", "e", "f"]], merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }] });
+    await focus(1, 1);
+    await key("ArrowUp", { shiftKey: true });
+    // The cell above is covered, so there is none to go to.
+    expect(chosen()).toEqual([]);
+    await focus(1, 0);
+    await key("ArrowUp", { shiftKey: true });
+    expect(chosen()).toEqual(["0,0", "1,0", "1,1"]);
+    expect([...document.querySelectorAll("button")].find((b) => b.textContent === "Razdvoji ćelije")).toBeDefined();
+    const boxes = [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }, { row: 1, column: 1, rowSpan: 2, columnSpan: 1 }];
+    expect(rectAround(boxes, { row: 0, column: 0 }, { row: 0, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 1, columnSpan: 2 });
+    expect(rectAround(boxes, { row: 0, column: 0 }, { row: 1, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 3, columnSpan: 2 });
+  });
+
+  it("is never stored, and a read-only work has none", async () => {
+    await render();
+    await focus(1, 1);
+    const before = JSON.stringify(editor!.getJSON());
+    await key("ArrowRight", { shiftKey: true });
+    expect(JSON.stringify(editor!.getJSON())).toBe(before);
+    const result = await axe.run(editor!.view.dom.querySelector<HTMLElement>('[data-atom="table"]')!, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    await act(async () => { editor!.setEditable(false); });
+    expect(editor!.view.dom.querySelector("[aria-selected], [aria-multiselectable]")).toBeNull();
+  });
+
+  it("the shared colour of a rectangle leaves covered cells out", () => {
+    const table = { rows: [["a", ""]], header: false, stripes: false, landscape: false, merges: [{ row: 0, column: 0, rowSpan: 1, columnSpan: 2 }], cellFills: [{ row: 0, column: 0, color: "#fff3a3" }] };
+    expect(rectFill(table, { row: 0, column: 0, rowSpan: 1, columnSpan: 2 })).toBe("#fff3a3");
+  });
+});

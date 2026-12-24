@@ -19,6 +19,7 @@ export const tableImageMessages = {
   headerFillShort: "Boja ▾",
   cellFill: "Boja ćelije",
   fillNone: "bez boje",
+  fillMixed: "različite",
   merge: "Spoji ćelije",
   unmerge: "Razdvoji ćelije",
   mergeNote: "Tekst spojenih ćelija ide u prvu ćeliju.",
