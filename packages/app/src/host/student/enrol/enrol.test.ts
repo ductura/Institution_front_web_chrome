@@ -26,7 +26,6 @@ describe("WEB-2104 upis i obavijest", () => {
   });
 
   it("names no faculty and quotes no faculty's rule about AI (FAK-10, D-340)", () => {
-    expect(noticeText.facultyRuleNotEntered).toBe("Za Vaš fakultet ovdje nije upisan tekst pravila o uporabi umjetne inteligencije. Vrijedi ono što odredi nastavnik.");
     expect(JSON.stringify([noticeText, studentHostHr])).not.toMatch(/FPZG|čl\. ?\d|članak \d|stavak \d/);
   });
 

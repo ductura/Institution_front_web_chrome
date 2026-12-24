@@ -75,8 +75,6 @@ export const studentHostHr = {
     notOpen: "Zadatak se otvara {time}. Obavijest potvrđujete kad se zadatak otvori.",
     pastDue: "Rok zadatka je prošao {time}.",
     dueAt: "Rok: {time}",
-    toolsHeading: "Uporaba alata u ovom zadatku",
-    noTools: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
     recordedHeading: "Što se bilježi",
     recorded: {
       steps: "Promjene teksta, sažete u odsječke od najviše 30 sekundi. Odsječak nosi jedno vrijeme, zaokruženo na minutu.",
@@ -128,17 +126,6 @@ export const studentHostHr = {
     },
   },
   teacher: {
-    tools: {
-      allowed: "Dopušteno u ovom zadatku",
-      banned: "Nije dopušteno",
-      purposes: {
-        formatting: "formatiranje vlastitih pisanih radova",
-        proofreading: "lektoriranje i jezična provjera vlastitih pisanih radova",
-        literature_search: "pronalaženje znanstvene i stručne literature",
-        transcription: "transkribiranje intervjua, audiozapisa i videozapisa",
-        translation: "prevođenje na hrvatski jezik i s hrvatskog jezika",
-      },
-    },
     assignment: {
       workTypes: {
         seminar_paper: "Seminarski rad",

@@ -1,12 +1,13 @@
 "use client";
 
 // E-6 for the app host: the notice of the shared screen with what the prototype
-// adds (who set the rule, three columns) and an editor link
+// adds (who set the rule, the faculty rule, three columns) and an editor link
 // that goes to /rad/<assignmentId>. The acknowledgment is the shared one.
 import { useEffect, useReducer, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 
 import { AI_PURPOSES } from "../../../../../../src/components/teacher/assignment-create.ts";
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
+import { noticeTools } from "../../../../../../src/components/student/obavijest/notice-tools.ts";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "../../../../../../src/components/student/notice-gate.ts";
 import { useRegion } from "../../settings/region/use-region";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
@@ -29,7 +30,6 @@ type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
 type NoticeContext = { courseName?: string | null; mentorName?: string | null; differsFromFacultyRules?: boolean | null };
 
 const s = t.student;
-const tools = t.teacher.tools;
 const workTypes: Record<string, string> = t.teacher.assignment.workTypes;
 const never = () => () => {};
 
@@ -57,22 +57,27 @@ function Marks({ items, mark }: { items: Mark[]; mark: "yes" | "no" }) {
 }
 
 function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
+  const tools = noticeTools(view.templateVersion);
+  const differs = view.differsFromFacultyRules === true;
   const course = view.courseName?.trim();
   const mentor = view.mentorName?.trim();
   const ruleBy = [
     mentor ? noticeText.ruleByMentor.replace("{mentor}", mentor) : noticeText.ruleByTeacher,
     course ? noticeText.course.replace("{course}", course) : null,
     // Only an explicit true: absent or null means the server does not know, and nothing is claimed.
-    view.differsFromFacultyRules === true ? noticeText.differsFromFaculty : null,
+    differs ? noticeText.differsFromFaculty : null,
   ].filter(Boolean).join(" ");
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
   const reasons = view.aiPurposeReasons ?? {};
-  const banned: Mark[] = AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] }));
+  const banned: Mark[] = [
+    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
+    ...tools.alwaysBanned,
+  ];
   return (
     <section className={styles.card} aria-labelledby="alati">
       <p className={styles.brief}>{view.instructions}</p>
       <div className={styles.rule}>
-        <h2 id="alati">{s.toolsHeading}</h2>
+        <h2 id="alati">{tools.heading}</h2>
         {/* AI-RAZINA-OBAVIJEST-IME: the rule's own name; a value this app does not know is not named, not guessed. */}
         {Object.hasOwn(noticeText.level, view.aiPolicy) ? (
           <p data-ai-level={view.aiPolicy}>{noticeText.level[view.aiPolicy as keyof typeof noticeText.level]}</p>
@@ -82,9 +87,10 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
           <>
             <p className={styles.listHead}>{tools.allowed}</p>
             <Marks mark="yes" items={allowed.map((p) => tools.purposes[p])} />
+            {tools.conditions.map((text) => <p key={text}>{text}</p>)}
           </>
         ) : (
-          <p>{s.noTools}</p>
+          <p>{tools.noTools}</p>
         )}
         {banned.length ? (
           <>
@@ -92,7 +98,18 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
             <Marks mark="no" items={banned} />
           </>
         ) : null}
-        <p className={styles.source}>{noticeText.facultyRuleNotEntered}</p>
+        {tools.faculty ? (
+          <details className={own.faculty}>
+            <summary>{tools.faculty.summary}</summary>
+            <h3>{tools.faculty.allowed}</h3>
+            <Marks mark="yes" items={AI_PURPOSES.map((p) => tools.purposes[p])} />
+            {tools.conditions.map((text) => <p key={text}>{text}</p>)}
+            <h3>{tools.faculty.banned}</h3>
+            <Marks mark="no" items={[...tools.alwaysBanned]} />
+          </details>
+        ) : null}
+        {/* "Not entered" never stands next to "differs from the faculty's rule": the two would contradict each other. */}
+        {tools.faculty || !differs ? <p className={styles.source}>{tools.source}</p> : null}
       </div>
     </section>
   );
@@ -239,7 +256,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
       {note ? <p className={styles.window} role="status">{note}</p> : null}
       {extras}
       {error === "stale" ? <p className={styles.window} role="status">{s.staleTag.replace("{version}", String(view.versionNo))}</p> : null}
-      {view.previousVersion ? <NoticeChanges previous={view.previousVersion} current={view} time={time} /> : null}
+      {view.previousVersion ? <NoticeChanges previous={view.previousVersion} current={view} time={time} template={view.templateVersion} /> : null}
       {body}
       <form className={styles.ack} onSubmit={confirm}>
         <label className={styles.check}>
