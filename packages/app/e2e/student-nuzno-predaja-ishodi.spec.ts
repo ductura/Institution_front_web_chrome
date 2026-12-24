@@ -381,3 +381,41 @@ test("final revision review keeps the editor confirmation available if the plan 
     expect(await submit.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   }
 });
+
+/** The panel's work tab, where "Predaja rada" stands; on a phone the panel is a drawer that mounts when it is opened. */
+async function openWorkTab(page: Page, phone: boolean) {
+  if (phone) await page.locator('[data-student-dock=""] [data-dock="sources"]').click();
+  const panel = phone ? page.getByRole("dialog", { name: "Bočni panel" }) : page;
+  await panel.getByRole("tab", { name: /^Rad/ }).click();
+  await expect(panel.getByRole("region", { name: "Predaja rada" })).toBeVisible();
+}
+
+for (const width of [400, 1280]) {
+  test(`the editor says after the deadline that the work can still be submitted, only when the server takes it (${width} px)`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    const now = "2026-11-10T12:00:00+01:00";
+    const note = page.getByRole("note").filter({ hasText: "Rok je prošao" });
+    const open = async (allowed: boolean) => {
+      await student(page, { now, late: { allowed, exceptionsUntil: [] } });
+      const read = page.waitForResponse((r) => r.url().endsWith("/late-submission-exceptions"), { timeout: 45_000 });
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+      await skipGuide(page);
+      await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+      await openWorkTab(page, width === 400);
+      await read;
+    };
+    await open(false);
+    await expect(note).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await open(true);
+    await expect(note).toHaveCount(1);
+    await expect(note).toHaveText(/Zadatak dopušta predaju nakon roka; predaja će biti označena kao predaja nakon roka\.$/);
+    await note.scrollIntoViewIfNeeded();
+    await expect(note).toBeInViewport({ ratio: 0.99 });
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `rok-prosao-${width}-${theme}`);
+    }
+  });
+}
