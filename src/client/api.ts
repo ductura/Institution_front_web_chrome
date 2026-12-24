@@ -396,6 +396,19 @@ function anyActionCode(schema: Schema): Schema {
   return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
 }
 
+/**
+ * VR-2a (Ductus#2104): `sessionRestores` of the process summary, before the server sends it: whether a version was
+ * restored in each session, with the span of `sessionWords`. Null says that the marks could not be read, which is not
+ * the same as no restore; an older server sends no field. Nothing shows it yet.
+ */
+function sessionRestoresSchema(fields: Record<string, Schema>): Record<string, Schema> {
+  const words = fields.sessionWords;
+  const span = typeof words === "object" ? ((words.items as { properties?: Record<string, Schema> } | undefined)?.properties) : undefined;
+  if (span?.from === undefined || span.to === undefined) return {};
+  const item = { type: "object", additionalProperties: false, required: ["from", "to", "restored"], properties: { from: span.from, to: span.to, restored: { type: "boolean" } } };
+  return { sessionRestores: { anyOf: [{ type: "null" }, { type: "array", items: item }] } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -403,6 +416,7 @@ function anyActionCode(schema: Schema): Schema {
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
+  if (id === "projection.process-summary-details.post") return { ...schema, properties: { ...sessionRestoresSchema(schema.properties as Record<string, Schema>), ...schema.properties } };
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
   const { roles } = schema.properties as Record<string, Schema>;
