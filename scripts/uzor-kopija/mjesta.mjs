@@ -4,7 +4,7 @@
 // „csp” (stranica aplikacije to blokira, pa kopija ne bi izgledala ili radila kao uzor).
 import ts from "typescript";
 
-import { blokovi, zamijeniBlokove } from "./html.mjs";
+import { blokovi, elementi, zamijeniBlokove } from "./html.mjs";
 
 const S = { r: 0, stanje: "sigurno" };
 const E = { r: 1, stanje: "zasticeno" };
@@ -489,9 +489,11 @@ export function analiziraj(datoteke, { zastita = [] } = {}) {
 }
 
 // Što politika sadržaja stranice (CSP, src/lib/security/content-security-policy.ts) ne pušta. `vrsta` služi za `csp.dopusta`.
+// Vrijednost bez navodnika broji se samo unutar oznake, jer je izvan nje običan tekst.
+const VRIJEDNOST = String.raw`\s*=\s*(?:(?=\\?["'$])|(?<=<[a-z][^<>]*)(?=[^\s>]))`;
 const BLOKIRANO = [
-  ["on", /(?:^|[\s"'`/])on[a-z]{3,}\s*=\s*(?=\\?["'$])/g, "on…= u oznaci: CSP ga ne izvodi; poveži addEventListenerom"],
-  ["style", /(?:^|[\s"'`])style\s*=\s*(?=\\?["'$])/g, "style= u oznaci: CSP ga ne primjenjuje; postavi klasom ili el.style"],
+  ["on", new RegExp(String.raw`(?:^|[\s"'\x60/])on[a-z]{3,}${VRIJEDNOST}`, "gi"), "on…= u oznaci: CSP ga ne izvodi; poveži addEventListenerom"],
+  ["style", new RegExp(String.raw`(?:^|[\s"'\x60/])style${VRIJEDNOST}`, "gi"), "style= u oznaci: CSP ga ne primjenjuje; postavi klasom ili el.style"],
   ["umetnuto", /<(?:style|script)\b/gi, "umetnuti <style> ili <script>: CSP ga ne pušta"],
   ["umetnuto", /(?:^|["'`=\s])javascript:/gi, "javascript: adresa: CSP je ne izvodi"],
   ["data", /\bdata:[a-z]+\/[\w.+-]+[;,]/g, "data: slika ili font: CSP ih ne pušta; dodaj „izdvoji” ili zasebnu datoteku"],
@@ -509,8 +511,18 @@ function uOznakama({ ime, tekst }, mjesta, nalazi) {
   const oznake = zamijeniBlokove(tekst, (b) => (b.vrsta === "komentar" ? praznine(b.sve)
     : (b.vrsta === "script" && nijeKod(b) ? b.glava.replace(/^<script/i, "       ") : b.glava) + praznine(b.tijelo)));
   const redak = (i) => oznake.slice(0, i).split("\n").length;
-  for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of oznake.matchAll(izraz)) {
-    nalazi.push({ datoteka: ime, redak: redak(m.index), izraz: sazmi(oznake.slice(m.index, m.index + 200).split(/>|\n/)[0], 80), stanje: "csp", csp: vrsta, zasto });
+  const vidjeno = new Set();
+  const dodaj = (vrsta, zasto, od) => {
+    const mjesto = od + /^[\s"'`/]*/.exec(oznake.slice(od, od + 200))[0].length;
+    if (vidjeno.has(`${vrsta} ${mjesto}`)) return;
+    vidjeno.add(`${vrsta} ${mjesto}`);
+    nalazi.push({ datoteka: ime, redak: redak(mjesto), izraz: sazmi(oznake.slice(mjesto, mjesto + 200).split(/>|\n/)[0], 80), stanje: "csp", csp: vrsta, zasto });
+  };
+  for (const [vrsta, izraz, zasto] of BLOKIRANO) for (const m of oznake.matchAll(izraz)) dodaj(vrsta, zasto, m.index);
+  // Atributi kako ih je pročitao preglednik: izraz iznad ne vidi npr. `>` u ranijem atributu.
+  for (const e of elementi(tekst)) for (const [i, [naziv]] of e.atributi.entries()) {
+    const vrsta = naziv === "style" ? "style" : /^on[a-z]{3,}$/.test(naziv) ? "on" : null;
+    if (vrsta) dodaj(vrsta, BLOKIRANO.find(([v]) => v === vrsta)[2], e.mjesta[i]);
   }
   for (const m of oznake.matchAll(/<(html|body)\s([^>]*)>/gi)) mjesta.push({ vrsta: "atributi na <html> i <body>", datoteka: ime, redak: redak(m.index), isjecak: sazmi(m[0]) });
 }

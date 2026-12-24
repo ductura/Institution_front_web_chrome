@@ -49,13 +49,11 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
     // setHrCheckerFactory, report/work-types.ts; ductura/adapteri.ts), a Codex nalazi su ispravljeni uzvodno.
     // Ostaju: zamjene bez URL-a backenda (config/deployment.ts, njegov test), bez zadanog mreznog poziva
     // (config/network.ts: nepostavljen prijenos je zatvoren) i bez Lektinog rjecnika i WASM-a
-    // (spellcheck-default-loader.ts), bez Katedre (katedra-capture.ts, analyze-docx-client.ts), FileReader umjesto
-    // data: URL-a (analyze-docx.ts) i jedan Codex ispravak koji Lekta jos nema (consistency-structure.ts;
-    // test u ductura/codex-nalazi.test.ts).
+    // (spellcheck-default-loader.ts), bez Katedre (katedra-capture.ts, analyze-docx-client.ts) i FileReader umjesto
+    // data: URL-a (analyze-docx.ts). Zadnji Codex ispravak (jedno pojavljivanje se broji jednom) Lekta ima od v2.2.28.
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
-      "src/analysis/consistency-structure.ts",
       "src/audits/spellcheck-default-loader.ts",
       "src/config/deployment.ts",
       "src/config/network.ts",

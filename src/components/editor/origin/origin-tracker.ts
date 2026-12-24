@@ -426,7 +426,10 @@ export class OriginTracker {
     return certain ? "typed" : "unknown";
   }
 
-  /** The seed's ranges on the loaded sheet; a block whose text is no longer that revision's takes none. */
+  /**
+   * The seed's ranges on the loaded sheet; a block whose text is no longer that revision's takes none. A range without
+   * a place leaves the start of the sheet not fully known (`originIn`).
+   */
   private seedOn(loaded: PmNode): Range[] {
     const { seed } = this;
     if (seed === null) return [];
@@ -434,10 +437,11 @@ export class OriginTracker {
     const out: Range[] = [];
     for (const segment of seed.segments) {
       const block = blocks.get(segment.blockId);
-      if (!block || seed.blocks.get(segment.blockId) !== block.text) continue;
-      const start = positionIn(block, segment.start);
-      const end = positionIn(block, segment.end);
+      const fits = block !== undefined && seed.blocks.get(segment.blockId) === block.text;
+      const start = fits ? positionIn(block, segment.start) : null;
+      const end = fits ? positionIn(block, segment.end) : null;
       if (start !== null && end !== null && end > start) out.push({ from: start, to: end, kind: segment.kind });
+      else this.incomplete = true;
     }
     return out;
   }

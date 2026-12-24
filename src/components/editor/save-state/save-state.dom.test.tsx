@@ -6,7 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../commands/work-history-event";
-import { mentorView, setMentorView, useSubmittedMentorPreview, watchMentorView } from "../experience/mentor-view";
 import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "../print-export/print-event";
 import WorkspaceTopBar, { TopBarCenterSlot, WorkspaceTopBarView } from "../WorkspaceTopBar";
 import { ConflictDialog } from "../ConflictDialog";
@@ -42,8 +41,8 @@ describe("saveStateBox", () => {
   });
 
   it("keeps the sample's row order and drops rows without a target", () => {
-    expect(saveStateRows({ history: true, export: true, visibility: true })).toEqual(["history", "export", "visibility"]);
-    expect(saveStateRows({ history: false, export: true, visibility: false })).toEqual(["export"]);
+    expect(saveStateRows({ history: true, export: true })).toEqual(["history", "export"]);
+    expect(saveStateRows({ history: false, export: true })).toEqual(["export"]);
   });
 });
 
@@ -73,43 +72,28 @@ describe("SaveStateDialog", () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
-  it("does not offer a teacher preview through a draft comments button", () => {
+  it("does not offer a teacher preview, whatever state the Mentor button is in", () => {
     const sw = document.createElement("button");
     sw.dataset.mentorSwitch = "";
     document.body.append(sw);
     open();
     expect(entries()).toHaveLength(0);
+    sw.setAttribute("aria-pressed", "false");
+    open();
+    expect(entries()).toHaveLength(0);
   });
 
-  it("offers Povijest rada, Izvoz rada and Što vidi mentor? while each has a target, and each leads there", () => {
+  it("offers Povijest rada and Izvoz rada while each has a target, and each leads there", () => {
     takeBack.push(offerWorkHistory(), offerPrintPreview());
-    // ED-MENTOR-POGLED: "Što vidi mentor?" leads to the top bar's Mentor switch on this page (no separate route).
-    const shell = document.createElement("div");
-    const sw = document.createElement("button");
-    sw.dataset.mentorSwitch = "";
-    sw.setAttribute("aria-pressed", "false");
-    shell.append(sw);
-    document.body.append(shell);
-    setMentorView(false);
-    const linked = vi.fn();
     const history = vi.fn((e: Event) => e.preventDefault());
     const printed = vi.fn((e: Event) => e.preventDefault());
     document.addEventListener(WORK_HISTORY_EVENT, history);
     document.addEventListener(PRINT_PREVIEW_EVENT, printed);
     const onClose = vi.fn();
-    function SubmittedDialog() {
-      useSubmittedMentorPreview("00000000-0000-4000-8000-000000000033", 1);
-      return h(SaveStateDialog, { shown: { level: "device", blocked: false }, onClose });
-    }
-    act(() => root.render(h(SubmittedDialog)));
-    const stop = watchMentorView(linked);
-    expect(entries().map((b) => b.querySelector("b")?.textContent)).toEqual(["Povijest rada", "Izvoz rada", "Što vidi mentor?"]);
+    open(onClose);
+    expect(entries().map((b) => b.querySelector("b")?.textContent)).toEqual(["Povijest rada", "Izvoz rada"]);
     for (const entry of entries()) act(() => entry.click());
-    expect([history.mock.calls.length, printed.mock.calls.length, linked.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1, 1, 3]);
-    expect(mentorView()).toBe(true);
-    stop();
-    setMentorView(false);
-    shell.remove();
+    expect([history.mock.calls.length, printed.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1, 2]);
     document.removeEventListener(WORK_HISTORY_EVENT, history);
     document.removeEventListener(PRINT_PREVIEW_EVENT, printed);
   });

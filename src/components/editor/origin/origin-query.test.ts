@@ -120,6 +120,21 @@ describe("lines to a table ask the record of origin", () => {
     expect(owed.table()).toBe("originUnknown");
   });
 
+  it("a stored range without a place on the sheet leaves the loaded text unknown, never typed", async () => {
+    const elsewhere = "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb";
+    for (const lost of [{ blockId: elsewhere, start: 0, end: 4 }, { blockId: A, start: 0, end: LINE.length + 5 }, { blockId: A, start: 3, end: 3 }]) {
+      const s = sheet(LINE, { kind: "ready", revision: 3, segments: [{ ...lost, kind: "pasted_unknown" }] });
+      await s.seed();
+      expect(s.table()).toBe("originUnknown");
+      s.e.commands.setTextSelection(1 + LINE.length);
+      s.type("evi");
+      expect(s.table()).toBe("originUnknown");
+      s.e.commands.selectAll();
+      s.type("Moj | redak");
+      expect(s.table()).toEqual(["cellOrigin"]);
+    }
+  });
+
   it("a sheet nobody named is unknown, and one without a record has nothing to lose", () => {
     const s = sheet(LINE);
     const off = provideOrigins(s.e, null);
