@@ -53,6 +53,25 @@ describe("context menu rules (UI-6C)", () => {
   });
 });
 
+describe("a tall menu under a top bar (rows of 44 px on a phone)", () => {
+  const phone = { width: 390, height: 844 };
+  const bar = 57;
+  it("never reaches above the bar when it flips up from the middle of a narrow screen", () => {
+    const at = placeMenu({ x: 20, y: 450 }, { width: 220, height: 400 }, phone, 8, bar);
+    expect(at.y).toBeGreaterThanOrEqual(bar);
+    expect(at.y + 400).toBeLessThanOrEqual(phone.height - 8);
+    expect(at.maxHeight).toBeUndefined();
+  });
+  it("is shortened to the room between the bar and the bottom when it does not fit at all", () => {
+    const at = placeMenu({ x: 20, y: 450 }, { width: 220, height: 900 }, phone, 8, bar);
+    expect(at).toEqual({ x: 20, y: bar, maxHeight: phone.height - 8 - bar });
+  });
+  it("places as before without a bar, and on a wide screen", () => {
+    expect(placeMenu({ x: 20, y: 450 }, { width: 220, height: 400 }, phone)).toEqual({ x: 20, y: 50 });
+    expect(placeMenu({ x: 700, y: 300 }, { width: 220, height: 400 }, { width: 1440, height: 900 }, 8, 68)).toEqual({ x: 700, y: 300 });
+  });
+});
+
 describe("ContextMenu markup", () => {
   const render = (anchor: { x: number; y: number } | null) =>
     renderToStaticMarkup(<ContextMenu anchor={anchor} entries={entries} label="Izbornik" onSelect={() => undefined} onClose={() => undefined} />);
