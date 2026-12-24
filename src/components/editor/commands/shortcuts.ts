@@ -5,7 +5,12 @@ import { currentShortcutSettings } from "./shortcut-settings";
 const onMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function editorShortcut(event: KeyboardEvent, settings: ShellShortcutSettings = currentShortcutSettings()) {
-  if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey) return null;
+  if (event.defaultPrevented || event.isComposing || event.repeat) return null;
+  // ED-POB-128: back to the place before a jump. On a Mac Option+arrow moves by a word, so there it is Ctrl+- as in code editors.
+  if (settings.enabled && onMac() && event.ctrlKey && !event.metaKey && !event.altKey && event.code === "Minus") {
+    return event.shiftKey ? "jumpForward" : "jumpBack";
+  }
+  if (event.shiftKey) return null;
   const mod = event.ctrlKey || event.metaKey;
   // Alt+F10 is keyboard navigation (the way from the text to the toolbar), so no setting takes it away.
   if (!mod && event.altKey && event.key === "F10") return "toolbar";
@@ -20,6 +25,8 @@ export function editorShortcut(event: KeyboardEvent, settings: ShellShortcutSett
   if (!mod && event.altKey && !onMac()) {
     if (event.key.toLowerCase() === "m") return "comment";
     if (event.key.toLowerCase() === "f") return "focus";
+    if (event.key === "ArrowLeft") return "jumpBack";
+    if (event.key === "ArrowRight") return "jumpForward";
   }
   if (!mod || event.altKey) return null;
   if (event.key.toLowerCase() === "f") return "find";

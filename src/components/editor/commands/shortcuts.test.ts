@@ -13,6 +13,16 @@ describe("editor shortcuts", () => {
     expect(key({ key: "F10", altKey: true })).toBe("toolbar");
   });
 
+  it("goes back and forward after a jump, with the keys the platform leaves free (ED-POB-128)", () => {
+    expect(key({ key: "ArrowLeft", altKey: true })).toBe("jumpBack");
+    expect(key({ key: "ArrowRight", altKey: true })).toBe("jumpForward");
+    expect(key({ key: "ArrowLeft", altKey: true, shiftKey: true })).toBeNull();
+    expect(key({ key: "ArrowLeft", altKey: true, ctrlKey: true })).toBeNull();
+    expect(key({ key: "ArrowLeft" })).toBeNull();
+    const labels = shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.label));
+    expect(labels).toEqual(expect.arrayContaining(["Natrag na mjesto prije skoka", "Naprijed na mjesto skoka"]));
+  });
+
   it("opens find and replace with Ctrl+F, also for a locked work", () => {
     expect(key({ key: "f", ctrlKey: true })).toBe("find");
     expect(key({ key: "F", metaKey: true })).toBe("find");
