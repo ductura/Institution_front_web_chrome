@@ -16,7 +16,7 @@ import type { readSourceNotes } from "@/client/source-notebook";
 
 import { loadNotebook } from "../source-notebook/notebook";
 import { pasteSourceHr as t } from "./messages.hr";
-import { markDucturaCopy } from "../../../../../editor-core/src/editor/paste-claim.ts";
+import { copyWorkField, markDucturaCopy, WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { citeAfterPaste, MIN_WORDS, recognizePaste, wordCount, type Recognised } from "./paste-source";
 import styles from "./PasteSource.module.css";
 
@@ -40,11 +40,22 @@ export function PasteSource({ editor, documentId, read }: { editor: Editor; docu
   useEffect(() => {
     const dom = editor.view.dom;
     const mark = (event: ClipboardEvent) => markDucturaCopy(event, documentId);
+    // The caption, footnote and equation windows stand outside the sheet; their text is the same work's.
+    const page = dom.ownerDocument;
+    const markField = (event: ClipboardEvent) => {
+      if (event.target instanceof Node && dom.contains(event.target)) return;
+      copyWorkField(event);
+      if (event.target instanceof Element && event.target.hasAttribute(WORK_TEXT_FIELD)) mark(event);
+    };
     dom.addEventListener("copy", mark);
     dom.addEventListener("cut", mark);
+    page.addEventListener("copy", markField);
+    page.addEventListener("cut", markField);
     return () => {
       dom.removeEventListener("copy", mark);
       dom.removeEventListener("cut", mark);
+      page.removeEventListener("copy", markField);
+      page.removeEventListener("cut", markField);
     };
   }, [editor, documentId]);
 
