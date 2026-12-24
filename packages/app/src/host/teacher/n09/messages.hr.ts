@@ -133,6 +133,8 @@ export const n09Messages = {
   moreTitle: "Kontrole i napomene",
   /** ED-REPRODUKCIJA-RED (Daniel 11. 12.): the replay opens in its own window over the whole screen. */
   popTitle: "Reprodukcija cijelog rada",
+  /** The left page of the comparison when no version was submitted before the change and the record itself begins later than the work. */
+  recordStart: "Početak zapisa",
   resumePosition: (n: number) => `Nastavi od promjene ${n}`,
   popNote: "Rad se otvara preko cijelog zaslona i piše se pred vama, promjenu po promjenu.",
   popOpen: "Reproduciraj cijeli rad",

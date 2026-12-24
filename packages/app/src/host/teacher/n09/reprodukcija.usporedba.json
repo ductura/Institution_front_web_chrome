@@ -1,0 +1,17 @@
+{
+  "uzor": {
+    "adresa": "C:/ductura/_dizajn-studio/reprodukcija/uzor/reprodukcija.html?tema={tema}&promjena=31",
+    "cekaj": "#par",
+    "izvor": { "repo": "ductura/.github", "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539", "putanja": "prototipovi/reprodukcija-izgled/reprodukcija.html" }
+  },
+  "nas": {
+    "adresa": "http://127.0.0.1:5191/aplikacija/nastavnik/rad/rad-izmisljeni-v4/reprodukcija?promjena=54",
+    "cekaj": "[data-rp-window]",
+    "priprema": "packages/app/e2e/uzori/reprodukcija.priprema.mjs"
+  },
+  "korijeni": [["body", ".rp-uzor"]],
+  "kljuc": "rp",
+  "probniPodaci": false,
+  "odstupanja": []
+}
+

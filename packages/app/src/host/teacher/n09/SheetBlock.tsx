@@ -68,7 +68,8 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       if (a > start) parts.push(text.slice(start, a));
       // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
       const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
-      parts.push(<Fragment key={cursor}><span data-diff={range.kind} data-by={range.tone}>{text.slice(a, b)}</span>{no !== undefined && onChange !== undefined && (
+      const Mark = range.kind === "removed" ? "del" : "ins";
+      parts.push(<Fragment key={cursor}><Mark data-diff={range.kind} data-by={range.tone}>{text.slice(a, b)}</Mark>{no !== undefined && onChange !== undefined && (
         <button type="button" className={display.changeNo} data-n={no} aria-label={kindMessages.jumpToChange(no)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); onChange(no); }} />

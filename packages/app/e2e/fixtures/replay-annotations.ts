@@ -3,7 +3,8 @@ import { Transform } from "@tiptap/pm/transform";
 
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
 import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
-import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
+import { REVISION_ZERO_JCS } from "../../../editor-core/src/document/document/revision-zero";
+import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, serverReplayer, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
 import { expect, type Page } from "./test";
 
 export type ReplayRole = "student" | "teacher";
@@ -63,6 +64,35 @@ export function interruptedReplay(): ReplayFixture {
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
+/** A record that begins later than the work (its first segment does not start from revision zero), with a break, a version submitted after it and one more change. */
+export function startsLaterAfterSubmit(): ReplayFixture {
+  const resumed = new Transform(startNode).insert(1, startNode.type.schema.text("OBNOVLJENO ")).doc;
+  const built = buildRecord(startNode, [
+    { at: "10:00", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("PRVO ")); } }] },
+    { at: "10:02", from: resumed, events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } }] },
+    { at: "10:04", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("KRAJ ")); } }] },
+  ]);
+  const hash = (JSON.parse(built.segments[1]!) as { initialDocumentHash: string }).initialDocumentHash;
+  return { workId: RECORD_DOCUMENT_ID, total: 3,
+    record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
+}
+
+/**
+ * A record from the start of the work (revision zero), a break and a resume checkpoint, a version submitted after the resumed
+ * segment, and one more change: the left page of the comparison is the verified restored text of that version.
+ */
+export function interruptedAfterSubmit(): ReplayFixture {
+  const zero = serverReplayer.load(JSON.parse(REVISION_ZERO_JCS));
+  const resumed = new Transform(zero).insert(1, zero.type.schema.text("OBNOVLJENO ")).doc;
+  const built = buildRecord(zero, [
+    { at: "10:00", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("PRVO ")); } }] },
+    { at: "10:02", from: resumed, events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("NASTAVAK ")); } }] },
+    { at: "10:04", events: [{ source: "paste", edit: tr => { tr.insert(1, tr.doc.type.schema.text("KRAJ ")); } }] },
+  ]);
+  const hash = (JSON.parse(built.segments[1]!) as { initialDocumentHash: string }).initialDocumentHash;
+  return { workId: RECORD_DOCUMENT_ID, total: 3,
+    record: { startDocument: jcsOf(zero), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
+}
 export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = []) {
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };

@@ -320,12 +320,15 @@ describe("N09Player: the edges of the replay's window", () => {
     // No document to resume from is given: the second segment does not follow the first one.
     const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
     if (!player.ok) throw new Error(player.reason);
-    expect(messagesHr.replay.gapTitle).toBe("Prekid zapisa");
     expect(player.entries.filter((e) => e.entry === "gap")).not.toHaveLength(0);
+    // The change before the break is kept and still reads as the writer wrote it.
     expect(player.entries.filter((e) => e.entry === "change")).toHaveLength(1);
+    expect(JSON.stringify(player.documentAt(1))).toContain("X");
     const host = show(player);
     act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
-    expect(win(host).querySelector("[role=note]")!.textContent).toContain("Prekid zapisa");
+    // The window names the break as it does everywhere else ("Praznina u zapisu"); "Prekid zapisa" is the label on the session track.
+    expect(messagesHr.replay.gapTitle).toBe("Praznina u zapisu");
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain("Praznina u zapisu");
   });
 
   it("starts a session that follows a gap of the record at its first change, where the gap is said", async () => {

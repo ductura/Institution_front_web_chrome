@@ -662,7 +662,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     }
     return whole(edits);
   };
-  const referenceLabel = pinned?.label ?? (n === 0 || held || lastSent === null ? "Početak" : "Predana verzija " + lastSent[1]);
+  // A record that begins later than the work has no start of the work to show: say that it is the start of the record only.
+  const startsLater = record.entries.some((e) => e.entry === "gap" && e.gap === "starts_later");
+  const referenceLabel = pinned?.label ?? (n === 0 || held || lastSent === null ? (startsLater ? m.recordStart : "Početak") : "Predana verzija " + lastSent[1]);
   const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : sentDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
