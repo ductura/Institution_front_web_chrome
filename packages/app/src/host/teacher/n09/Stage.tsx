@@ -43,8 +43,12 @@ export function Stage({ stageRef, folio, children, style }: {
     </div>
   );
 }
-export function Text({ highlights, onChange, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint }: {
+export function Text({ caption, hidden, highlights, onChange, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint }: {
   /** A click or Enter on a paragraph opens its changes (REP-5); `openHint` says what that does, with the paragraph's number. */
+  /** In the comparison, the line at the head of the page that says which page it is ("Predana verzija 2", "Sada, promjena 54"). */
+  caption?: string;
+  /** What a screen reader is told about the two pages; not drawn. */
+  hidden?: string;
   highlights?: ReadonlyMap<string, Highlight[]> | undefined;
   /** A difference shows the number of its change; the number moves the replay to it. */
   onChange?: (change: number) => void;
@@ -83,6 +87,8 @@ export function Text({ highlights, onChange, nodes, touched, edits, origins, pas
     // The theme switch stands above the replay, not on the sheet (Daniel 10. 12.).
     <SheetFrame showThemeSwitch={false}>
       <div className={`manuscript ${replayStyles.text} ${styles.sheet}${notesAtFoot ? ` ${styles.sheetNotes}` : ""}`} role="document" aria-label={t.sheetLabel}>
+        {caption !== undefined && <div className={styles.caption} data-caption="">{caption}</div>}
+        {hidden !== undefined && <p className="visually-hidden">{hidden}</p>}
         {cover && <header data-cover="">{[cover.study, cover.place, cover.date].filter(Boolean).map((field, i) => <p key={i}>{field}</p>)}</header>}
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {((blocks: ReactNode) => (notesAtFoot ? <div className={styles.sheetBody}>{blocks}</div> : blocks))(

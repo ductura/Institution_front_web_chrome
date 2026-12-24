@@ -48,6 +48,8 @@ export type MoreProps = {
   /** Plays the session the replay stands in alone; null when there is none. */
   session: { number: number; playing: boolean } | null; onSession: () => void;
   onPrevious: (() => void) | null; onNext: (() => void) | null; onRestart: (() => void) | null;
+  /** In the comparison: keeps the version on the left (or lets it go); null when the window does not compare. */
+  pin: { held: boolean } | null; onPin: () => void;
   onLegend: () => void; onHelp: () => void; onClose: () => void;
 };
 
@@ -70,6 +72,7 @@ export function MoreDialog(p: MoreProps) {
       {act(m.prevMarked, p.onPrevious, tm.go)}
       {act(m.nextMarked, p.onNext, tm.go)}
       {act(m.restart, p.onRestart, m.play)}
+      {p.pin !== null && act("Verzija za usporedbu", p.onPin, p.pin.held ? "Otpusti" : "Zadrži")}
       {act(m.popLegend, p.onLegend, tm.open)}
       {act(tm.help, p.onHelp, tm.open)}
     </ReplayDialog>

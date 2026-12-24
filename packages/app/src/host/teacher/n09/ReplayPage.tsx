@@ -115,9 +115,15 @@ function restoreHeight(element: HTMLElement, anchorY: number) {
   }
 }
 
-const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
-  const i = nodes?.findIndex((node) => node.id === id) ?? -1;
-  return i < 0 ? null : i + 1;
+/** The paragraph's number within its chapter, as the prototype counts them: from the heading above it, the heading not counted. */
+const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
+  let n = 0;
+  for (const node of nodes ?? []) {
+    if (node.type === "heading") n = 0;
+    else n++;
+    if (node.id === id) return Math.max(1, n);
+  }
+  return null;
 };
 
 /**
@@ -390,10 +396,18 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     label: string; document: typeof priorDocument; blocks: typeof priorNodes; at: number;
   } | null>(null);
   const [comparisonSpeed, setComparisonSpeed] = useState<Speed>(1);
-  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
+  // As in the prototype, the left page is the last submitted version before this change, or the start when none went before it.
+  const lastSent = useMemo((): [number, number] | null => {
+    let best: [number, number] | null = null;
+    for (const [index, version] of sent) if (index < n && (best === null || index > best[0])) best = [index, version];
+    return best;
+  }, [sent, n]);
+  const sentDocument = useMemo(() => player.documentAt(lastSent === null ? 0 : lastSent[0]), [player, lastSent]);
+  const sentNodes = useMemo(() => replayBlocks(sentDocument), [sentDocument]);
+  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : sentNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
   // The step each page of the comparison stands at; the numbers in the text come from the changes between the two.
-  const referenceAt = pinned?.at ?? (held || n === 0 ? n : n - 1);
+  const referenceAt = pinned?.at ?? (held || n === 0 ? n : lastSent === null ? 0 : lastSent[0]);
   const comparedAt = peeking ? n - 1 : n;
   const differences = useMemo(() => {
     if (!compare || !referenceNodes || !comparedNodes) return null;
@@ -648,8 +662,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     }
     return whole(edits);
   };
-  const referenceLabel = pinned?.label ?? (n === 0 || held ? "Početno stanje" : "Prije promjene " + n);
-  const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : priorDocument;
+  const referenceLabel = pinned?.label ?? (n === 0 || held || lastSent === null ? "Početak" : "Predana verzija " + lastSent[1]);
+  const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : sentDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
@@ -1134,6 +1148,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} tint={tint} onTint={setTint}
           session={hereSession === null ? null : { number: hereSession.number, playing: playing && only === hereSession.number }}
           onSession={() => { closeDialog(); if (hereSession !== null) playSession(hereSession.number); }}
+          pin={compare ? { held: pinned !== null } : null}
+          onPin={() => { setPinned(pinned ? null : { label: referenceLabel, document: referenceDocument, blocks: referenceNodes, at: referenceAt }); setPlaying(false); closeDialog(); }}
           onPrevious={previousMark === null ? null : () => fromMore(previousMark)} onNext={nextMark === null ? null : () => fromMore(nextMark)}
           onRestart={steps.length === 0 ? null : () => { closeDialog(); restart(); }}
           onLegend={() => setDialog("legend")} onHelp={() => setDialog("help")} onClose={closeDialog} />
@@ -1229,28 +1245,15 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       <div className={`${panelStyles.main} ${display.main}`}>
       <div className={compare ? display.pair : display.stageWrap}>
       {compare && <section className={display.version} aria-label="Referentna verzija">
-        <div className={display.versionBar}>
-          <span>{referenceLabel}</span>
-          <button type="button" aria-pressed={pinned !== null} disabled={!referenceNodes}
-            onClick={() => {
-              setPinned(pinned ? null : { label: referenceLabel, document: referenceDocument, blocks: referenceNodes, at: referenceAt });
-              setPlaying(false);
-            }}>
-            {pinned === null ? "Zadrži ovu verziju" : "Otpusti verziju"}
-          </button>
-        </div>
         <Stage stageRef={beforeRef} style={sheetStyle}>
-          {referenceNodes ? <Text highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
+          {referenceNodes ? <Text caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
             sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
             : <p role="status">{t.unavailable}</p>}
         </Stage>
       </section>}
       <div className={compare ? display.version : display.single}>
-      {compare && <div className={display.versionBar}><strong>{peeking ? "Pregled prije promjene " + n : n === 0 || held ? "Početno stanje" : "Nakon promjene " + n}</strong>
-        <span className={display.key} role="group" aria-label="Oznake razlika"><span>Isto</span><span data-diff="removed">Uklonjeno</span><span data-diff="added">Novo</span></span>
-      </div>}
       <Stage stageRef={stageRef} style={sheetStyle}>
-          <Text highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+          <Text {...(compare ? { caption: peeking ? "Prije promjene " + n : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}

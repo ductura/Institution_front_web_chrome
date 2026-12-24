@@ -79,7 +79,7 @@ describe("the words of a long work", () => {
 describe("the panel tabs", () => {
   it("shows four tabs with their counts and the first one selected", () => {
     mount();
-    expect(tabs().map((t) => t.textContent)).toEqual([`${pm.tabChanges}2`, `${pm.tabWords}2`, `${pm.tabSessions}0`, `${pm.tabBookmarks}0`]);
+    expect(tabs().map((t) => t.textContent)).toEqual([`${pm.tabChanges}2`, `${pm.tabWords}1`, `${pm.tabSessions}0`, `${pm.tabBookmarks}0`]);
     expect(tabs()[0]!.getAttribute("aria-selected")).toBe("true");
     expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
     expect(document.querySelector('[role="tabpanel"]')).not.toBeNull();

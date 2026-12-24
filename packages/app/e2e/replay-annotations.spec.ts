@@ -309,7 +309,7 @@ for (const theme of themes) {
       } else {
         const compare = player(page).getByRole("button", { name: "Usporedi verzije", exact: true });
         await compare.click();
-        await expect(player(page).getByRole("button", { name: "Zadrži ovu verziju", exact: true })).toBeVisible();
+        await expect(player(page).getByRole("document")).toHaveCount(2);
         await check("compare");
         await compare.click();
         await player(page).locator("[data-open-paragraph]").first().click();

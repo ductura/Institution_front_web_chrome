@@ -15,7 +15,7 @@ import { kindCounts, kindFilter, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { SessionSpan } from "./model";
-import { changeTexts, groupChanges, type ChangeGroup } from "./panel-model";
+import { changeTexts, groupChanges, wordHere, type ChangeGroup, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import { PanelChanges } from "./PanelChanges";
 import { markRows, PanelBookmarks, PanelSessions, PanelWords } from "./PanelOthers";
@@ -84,7 +84,17 @@ export function Panel(p: PanelProps) {
     const ranges = p.spans.length > 0 ? p.spans.map((s) => ({ session: s.number as number | null, first: s.first, last: s.last })) : [{ session: null, first: 1, last: p.changes.length }];
     return ranges.map((r) => sessionWords(r.session, r.first, r.last, p.changes, paragraphs));
   }, [p.spans, p.changes, paragraphs]);
-  const wordCount = words.reduce((sum, s) => sum + s.count, 0);
+  // As in the prototype, the tab lists the words of the change the reader is at, and counts those.
+  const hereWords = useMemo((): WordRows[] => {
+    if (current === null) return [];
+    const kept = words.map((s) => {
+      const rows = s.rows.map((row) => row.filter((w) => wordHere(w, current))).filter((row) => row.length > 0);
+      const total = rows.reduce((sum, row) => sum + row.length, 0);
+      return { session: s.session, rows, total, count: total };
+    });
+    return kept.filter((s) => s.total > 0);
+  }, [words, current]);
+  const wordCount = hereWords.reduce((sum, s) => sum + s.count, 0);
   const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.sent).length };
   // The labels stay whole: with long numbers the row of tabs is set a little smaller.
   const digits = Object.values(counts).join("").length;
@@ -164,8 +174,8 @@ export function Panel(p: PanelProps) {
           <PanelChanges groups={groups} paragraphs={paragraphs} current={current} ordinalAt={p.ordinalAt} peek={p.peek} onPeek={p.onPeek} onJump={p.onJump} onRepeat={p.onRepeat}
             kinds={p.kinds} filter={p.filter} spans={p.spans} chapterOf={p.chapterOf} sent={p.sent} />
         )}
-        {tab === "words" && <PanelWords sessions={words} n={current} onJump={p.onJump} />}
-        {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onlySession={p.onlySession} playing={p.playing} onJump={p.onJumpSession} onPlay={p.onPlaySession}
+        {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}
+        {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onJump={p.onJumpSession}
           kinds={p.kinds} words={words} sent={p.sent} />}
         {tab === "bookmarks" && <PanelBookmarks bookmarks={bookmarks} marks={marks} kinds={p.kinds} sent={p.sent} n={current} where={where} onJump={p.onJump} />}
       </div>

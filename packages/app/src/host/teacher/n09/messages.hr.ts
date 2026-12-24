@@ -244,8 +244,7 @@ export const panelMessages = {
   showEarlier: "Prikaži ranije promjene",
 
   // Words
-  wordsLead: "Odaberite riječ za skok na njezinu promjenu. Precrtane riječi vode na brisanje, podcrtane su zalijepljene.",
-  wordsEmpty: "U ovom radu nema riječi za prikaz.",
+  wordsEmpty: "U ovoj promjeni nema novih riječi.",
   wordKindText: "Dodano",
   wordKindPaste: "Zalijepljeno",
   wordKindDelete: "Uklonjeno",

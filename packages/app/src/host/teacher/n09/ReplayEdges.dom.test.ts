@@ -310,6 +310,24 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(shown(host)).toBe(m.sliderValue(4, 4));
   });
 
+  it("shows a broken chain of the record as a break of the record, with the changes before it all kept", async () => {
+    const changedStart = startNode.type.create(startNode.attrs, startNode.content.replaceChild(0,
+      recordSchema.nodes.paragraph!.create({ nodeId: startNode.firstChild!.attrs.nodeId }, recordSchema.text("Drugi tekst."))));
+    const record = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("X")); } }] },
+      { at: "10:05", from: changedStart, events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("Y")); } }] },
+    ]);
+    // No document to resume from is given: the second segment does not follow the first one.
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    expect(messagesHr.replay.gapTitle).toBe("Prekid zapisa");
+    expect(player.entries.filter((e) => e.entry === "gap")).not.toHaveLength(0);
+    expect(player.entries.filter((e) => e.entry === "change")).toHaveLength(1);
+    const host = show(player);
+    act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain("Prekid zapisa");
+  });
+
   it("starts a session that follows a gap of the record at its first change, where the gap is said", async () => {
     const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
     // The v3 fixture writes no break: the gap the record goes on after is added before the second session's first change.

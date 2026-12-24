@@ -16,17 +16,26 @@ for (const role of ["student", "teacher"] as const) {
     await toggle.click();
     await expect(speed).toHaveText("1×");
     await expect(pages).toHaveCount(2);
-    await expect(pages.first()).toHaveText(OWN_TEXT);
-    await expect(pages.last()).toHaveText(OWN_TEXT + FIRST_PART);
-    await pop.getByRole("button", { name: "Zadrži ovu verziju" }).click();
+    // As in the prototype: the left page is the start (no version was submitted), the right one the step shown, each headed by its line.
+    await expect(pages.first()).toContainText("Početak");
+    await expect(pages.first()).not.toContainText(OWN_TEXT);
+    await expect(pages.last()).toContainText("Sada, promjena 2");
+    await expect(pages.last()).toContainText(OWN_TEXT + FIRST_PART);
+    await expect(pop.getByText("Isto", { exact: true })).toHaveCount(0);
     await slider.press("ArrowRight");
     await expect(pages.last()).toContainText(SECOND_PART);
-    await expect(pages.first()).toHaveText(OWN_TEXT);
+    await expect(pages.first()).not.toContainText(OWN_TEXT);
+    const keep = async (word: "Zadrži" | "Otpusti") => {
+      await pop.getByRole("button", { name: "Postavke", exact: true }).click();
+      await pop.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
+      await pop.getByRole("button", { name: "Verzija za usporedbu, " + word, exact: true }).click();
+    };
+    await keep("Zadrži");
+    await slider.press("ArrowRight");
     const added = pages.last().locator('[data-diff="added"]');
-    await expect.poll(() => added.evaluateAll(els => els.map(el => el.textContent).join(""))).toBe(FIRST_PART + SECOND_PART);
-    await pop.getByRole("button", { name: "Otpusti verziju" }).click();
-    await expect.poll(() => added.evaluateAll(els => els.map(el => el.textContent).join(""))).toBe(SECOND_PART);
-    await expect(pages.first()).toHaveText(OWN_TEXT + FIRST_PART);
+    await expect.poll(() => added.evaluateAll(els => els.map(el => el.textContent).join(""))).toContain(SECOND_PART.trim());
+    await keep("Otpusti");
+    await expect(pages.first()).toContainText("Početak");
     for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => pop.evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
@@ -36,7 +45,6 @@ for (const role of ["student", "teacher"] as const) {
     }
     await pop.locator("[data-play]").click();
     await expect(slider).toHaveValue("5");
-    await expect(pages.first()).toContainText("Završni vlastiti unos.");
     await expect(pages.first()).not.toContainText("zalijepljena");
     await expect(pages.last()).toContainText("zalijepljena");
     await toggle.click();
@@ -46,10 +54,11 @@ for (const role of ["student", "teacher"] as const) {
     await slider.press("Home");
     await toggle.click();
     await expect(pages.first()).not.toContainText(OWN_TEXT);
-    await expect(pages.last()).toHaveText(OWN_TEXT);
+    await expect(pages.last()).not.toContainText(OWN_TEXT);
     await slider.press("ArrowRight");
-    await expect(pages.first()).toHaveText(OWN_TEXT);
-    await expect(pages.last()).toHaveText(OWN_TEXT + FIRST_PART);
+    await expect(pages.first()).not.toContainText(OWN_TEXT);
+    await expect(pages.last()).toContainText(OWN_TEXT);
+    await expect(pages.last()).not.toContainText(FIRST_PART);
   });
 }
 
@@ -59,7 +68,8 @@ test("comparison uses the verified restored document after a recording gap", asy
   const pop = page.locator("[data-rp-window]");
   await pop.getByRole("button", { name: "Usporedi verzije" }).click();
   const pages = pop.getByRole("document");
-  await expect(pages.first()).toContainText("OBNOVLJENO");
+  // The left page is the start (no version was submitted); the right one is read from the restored document, not from the broken chain.
+  await expect(pages.first()).toContainText("Početak");
   await expect(pages.first()).not.toContainText("PRVO");
   await expect(pages.last()).toContainText("NASTAVAK");
 });
@@ -73,8 +83,8 @@ test("comparison separates two consecutive keystrokes in one paragraph", async (
   const pop = page.locator("[data-rp-window]");
   await pop.getByRole("button", { name: "Usporedi verzije" }).click();
   const pages = pop.getByRole("document");
-  await expect(pages.first()).toHaveText("A");
-  await expect(pages.last()).toHaveText("AB");
+  await expect(pages.first()).not.toContainText("AB");
+  await expect(pages.last()).toContainText("AB");
   // The mark covers the whole word the keystroke changed, not the letter alone.
   await expect(pages.last().locator("ins")).toHaveText("AB");
 });
@@ -89,7 +99,8 @@ test("comparison marks removed and new text on their own pages", async ({ page }
   const pop = page.locator("[data-rp-window]");
   await pop.getByRole("button", { name: "Usporedi verzije" }).click();
   const pages = pop.getByRole("document");
-  await expect(pages.first().locator('[data-diff="removed"]')).toHaveText(["Prvo", "zadnje"]);
-  await expect(pages.last().locator('[data-diff="added"]')).toHaveText(["Novo", "drugo"]);
-  await expect(pages.last()).toHaveText("Novo isto drugo.", { useInnerText: true });
+  // Against the start every word is new; nothing stood there to be removed.
+  await expect(pages.first().locator('[data-diff="removed"]')).toHaveCount(0);
+  await expect(pages.last().locator('[data-diff="added"]')).toHaveText("Novo isto drugo.");
+  await expect(pages.last()).toContainText("Sada, promjena 2");
 });

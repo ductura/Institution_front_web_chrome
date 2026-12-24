@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { kindCounts, kindDone, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { kindMessages as km, n09Messages as m } from "./messages.hr";
-import { sessionDate, sessionMinutes, type SessionSpan } from "./model";
+import { sessionDate, type SessionSpan } from "./model";
 import { wordHere, wordPlace, type WordKind, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
@@ -57,7 +57,6 @@ export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRow
   let at = 0;
   return (
     <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabWords} tabIndex={0}>
-      <p className={panel.lead}>{pm.wordsLead}</p>
       {from > 0 && <button type="button" className={panel.small} onClick={() => setBack((b) => b + 1)}>{pm.earlierWords}</button>}
       {sessions.map((s) => {
         const first = at;
@@ -90,9 +89,9 @@ export function PanelWords({ sessions, n, onJump }: { sessions: readonly WordRow
 }
 
 /** One row for each session: the row goes to the session's start, the button beside it plays that session alone. */
-export function PanelSessions({ spans, here, onlySession, playing, onJump, onPlay, kinds, words = [], sent }: {
-  spans: readonly SessionSpan[]; here: number | null; onlySession: number | null; playing: boolean;
-  onJump: (number: number) => void; onPlay: (number: number) => void;
+export function PanelSessions({ spans, here, onJump, kinds, words = [], sent }: {
+  spans: readonly SessionSpan[]; here: number | null;
+  onJump: (number: number) => void;
   /** What the summary of a session is counted from: the kinds of its changes and the words the "Riječi" tab lists. */
   kinds?: ReadonlyMap<number, LookKind> | undefined; words?: readonly WordRows[];
   /** The number of the submitted version by the change it ends with. */
@@ -104,7 +103,6 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
     <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabSessions} tabIndex={0}>
       <ul className={panel.entries}>
         {spans.map((s) => {
-          const running = onlySession === s.number && playing;
           return (
             <li key={s.number} className={`${panel.row} ${here === s.number ? panel.chosen : ""}`}>
               <button type="button" className={panel.rowLink} aria-current={here === s.number ? "step" : undefined} onClick={() => onJump(s.number)}>
@@ -113,9 +111,6 @@ export function PanelSessions({ spans, here, onlySession, playing, onJump, onPla
                 <span className={panel.number}>{km.countChanges(s.last - s.first + 1)}</span>{" "}
                 <Summary span={s} kinds={kinds} words={words.find((w) => w.session === s.number)}
                   sent={sent} />
-              </button>
-              <button type="button" className={panel.icon} aria-pressed={running} aria-label={running ? m.laneStop(s.number) : m.lanePlay(s.number)} title={m.lanePlay(s.number)} onClick={() => onPlay(s.number)}>
-                <KindIcon name={running ? "pause" : "play"} size={14} />
               </button>
             </li>
           );
@@ -131,7 +126,7 @@ function Summary({ span, kinds, words, sent }: { span: SessionSpan; kinds: Reado
   const removed = all.filter((w) => w.kind === "delete").length;
   const added = (words?.count ?? 0) - removed;
   const counts = kinds === undefined ? [] : kindCounts(kinds, span);
-  const facts = [m.sessionLength(sessionMinutes(span)), ...(kinds === undefined ? [] : [km.wordsAdded(added)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
+  const facts = [...(kinds === undefined ? [] : [km.wordsAdded(added)]), ...(removed > 0 ? [km.wordsRemoved(removed)] : []),
     ...[...(sent ?? [])].flatMap(([index, version]) => (index >= span.first && index <= span.last ? [km.submitted(version).toLowerCase()] : []))];
   return (
     <>

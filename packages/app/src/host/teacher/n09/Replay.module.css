@@ -904,7 +904,8 @@
 }
 
 /* A new word right after the struck out one: a gap to see, not a character of the work. */
-.pop [data-apart] { margin-inline-start: 0.28em; }
+/* The gap is the margin of the first line only: a cloned margin would indent every line the word runs on to. */
+.pop [data-apart] { margin-inline-start: 0.28em; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 
 .pasted {
   background: var(--rp-paste);
@@ -1064,7 +1065,7 @@
 .pop .sheet h4 { font-family: inherit; font-size: 1.08em; }
 
 /* The mark of a change is a plain wash that every line of it carries whole. */
-.pop :is(.typed, .replaced, .pasted) {
+.pop :is(.typed, .replaced, .pasted):not([data-apart]) {
   border-radius: 0;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -1269,8 +1270,7 @@
 .pop[data-compare="on"] [data-diff="added"] {
   background: var(--rp-type, #dcebcf);
   color: var(--rp-type-ink, #25251f);
-  text-decoration: underline;
-  text-underline-offset: 0.16em;
+  text-decoration: none;
 }
 .pop[data-compare="on"] [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
 .pop[data-compare="on"] [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
@@ -1280,3 +1280,6 @@
   color: var(--rp-del-ink, #8b3029);
   text-decoration: line-through;
 }
+
+/* The line at the head of a page of the comparison, as the prototype's .kad. */
+.pop .sheet .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--rp-line); color: var(--rp-mid); font: 500 13px var(--rp-ui); }
