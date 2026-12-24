@@ -8,11 +8,24 @@
 /** KaTeX markup with every style attribute moved to data-style. KaTeX writes a quote inside text or a value as &quot;, so only a real attribute matches. */
 export const styleAsData = (html: string): string => html.replaceAll(' style="', ' data-style="');
 
-/** Applies the styles that `styleAsData` set aside to the elements inside `root`. */
+/** Every style property KaTeX writes (0.19.1), and the only ones a formula may set. `paint.test.ts` fails when KaTeX writes another. */
+export const FORMULA_STYLES: ReadonlySet<string> = new Set([
+  "background-color", "border", "border-bottom-width", "border-color", "border-right-style", "border-right-width",
+  "border-style", "border-top-width", "border-width", "bottom", "color", "height", "left", "margin", "margin-left",
+  "margin-right", "margin-top", "min-width", "padding-left", "position", "text-shadow", "top", "vertical-align", "width",
+]);
+
+/** Applies the styles that `styleAsData` set aside to the elements inside `root`, one allowed property at a time. */
 export function applyStyles(root: Element): void {
   for (const element of root.querySelectorAll<HTMLElement | SVGElement | MathMLElement>("[data-style]")) {
     // An older browser gives MathML elements no style object; it lays MathML out by itself.
-    if (element.style) element.style.cssText = element.getAttribute("data-style")!;
+    if (element.style) {
+      for (const declaration of element.getAttribute("data-style")!.split(";")) {
+        const colon = declaration.indexOf(":");
+        const name = declaration.slice(0, colon).trim();
+        if (FORMULA_STYLES.has(name)) element.style.setProperty(name, declaration.slice(colon + 1).trim());
+      }
+    }
     element.removeAttribute("data-style");
   }
 }

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 // ED-FORMULA-CSP: the page policy refuses style attributes in HTML strings, so none may reach the page that way.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 
+import { offersOf, offerTex, READY_FORMULAS } from "./catalogue";
 import { FormulaHtml } from "./FormulaHtml";
-import { paintFormula, styleAsData } from "./paint";
+import { FORMULA_STYLES, paintFormula, styleAsData } from "./paint";
 import { renderTex } from "./render";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,4 +50,24 @@ it("draws every style KaTeX asked for, in the sheet and in React, also after the
 
 it("writes no style attribute on the server either", () => {
   expect(renderToStaticMarkup(createElement(FormulaHtml, { html: html(HARD) }))).not.toMatch(/\sstyle=/);
+});
+
+it("sets only the listed properties, whatever the markup asks for", () => {
+  const root = document.createElement("div");
+  paintFormula(root, '<span style="color:red;display:none;background-image:url(https://example.test/a);--x:1;height:1em"></span>');
+  expect(styles(root)).toEqual(["color: red; height: 1em;"]);
+});
+
+it("lists every property KaTeX writes, in its source and in the formulas the window offers", () => {
+  const written = new Set<string>();
+  const source = readFileSync(createRequire(import.meta.url).resolve("katex"), "utf8");
+  // `style.size` is KaTeX's own math size, not CSS.
+  for (const [, name] of source.matchAll(/\.style\.([a-zA-Z]+) = /gu)) if (name !== "size") written.add(name!.replace(/[A-Z]/gu, "-$&").toLowerCase());
+  expect(written.size).toBeGreaterThan(15);
+  const offers = (["basic", "sums", "matrices", "science"] as const).flatMap((tab) => offersOf(tab).map(offerTex));
+  const extra = [HARD, String.raw`\hat{f}+\cancel{x}+\boxed{y}+\phase{30}+\rule[1em]{1em}{1em}+\xrightarrow{a}+\undefined`];
+  for (const tex of [...offers, ...READY_FORMULAS.map(([, tex]) => tex), ...extra]) {
+    for (const [, style] of html(tex).matchAll(/ style="([^"]*)"/gu)) for (const part of style!.split(";")) if (part.trim()) written.add(part.split(":")[0]!.trim());
+  }
+  expect([...written].filter((name) => !FORMULA_STYLES.has(name))).toEqual([]);
 });
