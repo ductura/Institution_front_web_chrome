@@ -168,6 +168,24 @@ describe("RhythmSwitch", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  it.each([["course", false], ["assignment", true]] as const)("the message takes the keyboard focus of the %s switch it replaced, and only then", async (level, fold) => {
+    const off = { kind: "offByFaculty" } as const;
+    const port = (): RhythmSwitchPort => ({ read: vi.fn(async () => state(true, level)), set: vi.fn(async () => off) });
+    const host = await mount({ level, fold, name: "Seminar A", port: port(), onSignedOut: vi.fn() });
+    box(host).focus();
+    await act(async () => { box(host).click(); });
+    expect(document.activeElement?.textContent).toBe(text.offByFaculty);
+    act(() => root?.unmount());
+    // The person has moved on meanwhile: the focus is left where it is.
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    const moved = await mount({ level, fold, name: "Seminar A", port: port(), onSignedOut: vi.fn() });
+    elsewhere.focus();
+    await act(async () => { box(moved).click(); });
+    expect(moved.textContent).toBe(text.offByFaculty);
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("a folded task switch stays behind a closed disclosure while it follows the course, and is open with its own setting", async () => {
     const following = await mount({ level: "assignment", fold: true, port: { read: vi.fn(async () => state(true, "course")), set: vi.fn() }, name: "Seminar A", onSignedOut: vi.fn() });
     expect(following.querySelector("details")?.open).toBe(false);
