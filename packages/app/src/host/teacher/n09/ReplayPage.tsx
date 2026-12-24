@@ -24,7 +24,7 @@ import palettes from "./Palette.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
+  annotationLabel, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, replayCover,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -340,6 +340,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // Where a jump to a chapter left the later sheet; the earlier one stays put until the reader scrolls on.
   const jumped = useRef<number | null>(null);
   const toDifference = useRef(false);
+  // Choosing the second session moves the replay; the comparison gives the place back when it ends.
+  const placeBefore = useRef<{ n: number; scoped: typeof scoped; only: typeof only; reveal: number } | null>(null);
   const [comparisonSpeed, setComparisonSpeed] = useState<Speed>(1);
   const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
   const comparedNodes = peeking ? priorNodes : nodes;
@@ -347,6 +349,8 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     ? comparePages(referenceNodes, comparedNodes) : null, [compare, referenceNodes, comparedNodes]);
   const comparedChapters = useMemo(() => differences && referenceNodes && comparedNodes
     ? chapterDifferences(referenceNodes, comparedNodes, differences) : [], [differences, referenceNodes, comparedNodes]);
+  const coverChanged = useMemo(() => compare && referenceNodes !== null && comparedNodes !== null
+    && JSON.stringify(replayCover(referenceNodes)) !== JSON.stringify(replayCover(comparedNodes)), [compare, referenceNodes, comparedNodes]);
   const chosenChapter = comparedChapters.find((c) => c.key === chapterKey) ?? null;
   const omitted = useMemo(() => onlyChanged && comparedChapters.some((c) => c.changed)
     ? new Set(comparedChapters.flatMap((c) => c.changed ? [] : [...c.before, ...c.after].map((node) => node.id))) : undefined, [onlyChanged, comparedChapters]);
@@ -674,6 +678,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const compareTo = (span: SessionSpan) => {
     // Without this the earlier side would follow to the change just before the chosen end.
     if (pinned === null) setPinned({ label: referenceLabel, document: referenceDocument, blocks: referenceNodes, at: referenceAt, session: null });
+    placeBefore.current ??= { n, scoped, only, reveal: held && onlySpan ? onlySpan.first : n };
     toDifference.current = true;
     setScoped(null);
     setOnly(null);
@@ -838,14 +843,17 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setOnlyChanged(false);
     jumped.current = null;
     toDifference.current = false;
+    placeBefore.current = null;
   };
   const closePop = () => {
+    const place = placeBefore.current;
     setQuick(0);
     setCompare(false);
     resetComparison();
+    if (place) seek(place.n);
     setPortion(null);
     setOnly(null);
-    revealStep(held && onlySpan ? onlySpan.first : n || spans[0]?.first || 1);
+    revealStep((place?.reveal ?? (held && onlySpan ? onlySpan.first : n)) || spans[0]?.first || 1);
     setPlaying(false); setLegendOpen(false); setDrawerOpen(false); setPopOpen(false);
     const from = fromRef.current;
     fromRef.current = null;
@@ -1087,8 +1095,14 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
             setPlaying(n < player.total);
             playRef.current?.focus({ preventScroll: true });
           }} />} compare={compare} onCompare={() => {
+          const place = placeBefore.current;
           setCompare(!compare);
           resetComparison();
+          if (place) {
+            seek(place.n);
+            setScoped(place.scoped);
+            setOnly(place.only);
+          }
           setPeekAt(null);
           setPlaying(false);
         }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
@@ -1106,6 +1120,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           setOnlyChanged(on);
           if (on && chosenChapter && !chosenChapter.changed) setChapterKey("");
         }}
+        coverChanged={coverChanged} firstLater={referenceAt > comparedAt}
         gap={gaps.some((g) => g.beforeIndex > Math.min(referenceAt, comparedAt) && g.beforeIndex <= Math.max(referenceAt, comparedAt))} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <div className={display.versionBar}>

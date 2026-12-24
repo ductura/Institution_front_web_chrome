@@ -4,16 +4,29 @@ import { compareMessages as m } from "./compare.messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 
 /** What "Usporedi verzije" compares: the ends of two sessions, and one chapter of them at a time. */
-export function CompareControls({ spans, first, second, firstLabel, secondLabel, onFirst, onSecond, chapters, chapter, onChapter, onlyChanged, onOnlyChanged, gap }: {
+export function CompareControls({ spans, first, second, firstLabel, secondLabel, onFirst, onSecond, chapters, chapter, onChapter, onlyChanged, onOnlyChanged, coverChanged, firstLater, gap }: {
   spans: readonly SessionSpan[]; first: number | null; second: number | null; firstLabel: string; secondLabel: string;
   onFirst: (span: SessionSpan) => void; onSecond: (span: SessionSpan) => void;
   chapters: readonly ChapterDifference[]; chapter: ChapterDifference | null; onChapter: (chapter: ChapterDifference | null) => void;
-  onlyChanged: boolean; onOnlyChanged: (on: boolean) => void; gap: boolean;
+  onlyChanged: boolean; onOnlyChanged: (on: boolean) => void;
+  coverChanged: boolean; firstLater: boolean; gap: boolean;
 }) {
   const changed = chapters.filter((c) => c.changed);
   const shown = chapter ? [chapter] : chapters;
   const added = shown.reduce((sum, c) => sum + c.added, 0);
   const removed = shown.reduce((sum, c) => sum + c.removed, 0);
+  const cover = coverChanged && chapter === null;
+  const status = [
+    added + removed > 0 ? m.counts(added, removed) : shown.some((c) => c.edited) && m.notText,
+    shown.some((c) => c.formula) && m.formula,
+    shown.some((c) => c.moved) && (chapter ? m.moved : m.order),
+    !shown.some((c) => c.changed) && (cover ? m.sameChapters : m.same),
+    cover && m.cover,
+    chapter?.after.length === 0 && m.onlyFirst,
+    chapter?.before.length === 0 && m.onlySecond,
+    firstLater && m.firstLater,
+    gap && m.gap,
+  ].filter(Boolean).join(" ");
   const session = (label: string, value: number | null, other: string, choose: (span: SessionSpan) => void) => (
     <label><span>{label}</span>
       <select value={value ?? ""} onChange={(e) => {
@@ -43,12 +56,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
           <span>{m.onlyChanged}</span>
         </label>
       </>}
-      <p role="status">
-        {!shown.some((c) => c.changed) ? m.same : added + removed === 0 ? m.notText : m.counts(added, removed)}
-        {chapter && chapter.after.length === 0 && " " + m.onlyFirst}
-        {chapter && chapter.before.length === 0 && " " + m.onlySecond}
-        {gap && " " + m.gap}
-      </p>
+      <p role="status">{status}</p>
       {first !== null && <p>{m.explanation}</p>}
     </div>
   );

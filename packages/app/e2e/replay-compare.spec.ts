@@ -164,6 +164,25 @@ for (const role of ["student", "teacher"] as const) {
   });
 }
 
+test("comparison names a reversed order and returns to the place it was opened from", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await chapterReplay());
+  await page.goto(path + "?promjena=15");
+  const pop = page.locator("[data-rp-window]");
+  const place = pop.getByLabel("Pomak kroz cijeli rad");
+  await expect(place).toHaveValue("15");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  const controls = pop.getByRole("group", { name: "Izbor usporedbe" });
+  await controls.getByLabel("Prva verzija").selectOption("2");
+  await expect(controls.getByRole("status")).not.toContainText("Prva je verzija kasnija od druge.");
+  await controls.getByLabel("Druga verzija").selectOption("1");
+  await expect(controls.getByRole("status")).toContainText("Prva je verzija kasnija od druge.");
+  await expect(controls.getByRole("status")).toContainText("Dodano znakova: 0. Uklonjeno: 8.");
+  await expect(place).not.toHaveValue("15");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  await expect(controls).toHaveCount(0);
+  await expect(place).toHaveValue("15");
+});
+
 test("comparison says when the record has a gap between the two versions", async ({ page }) => {
   const { path } = await serveReplay(page, "student", interruptedReplay());
   await page.goto(path + "?promjena=2");

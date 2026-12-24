@@ -1,6 +1,6 @@
 import { nodeText, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
-import type { comparePages, Highlight } from "./comparison";
+import { compareText, type comparePages, type Highlight } from "./comparison";
 
 type Nodes = readonly DocumentNodeV3[];
 
@@ -9,7 +9,12 @@ export type ChapterDifference = {
   /** Heading id, or `START` for the text before the first heading. */
   key: string; label: string | null; before: Nodes; after: Nodes;
   added: number; removed: number;
-  /** Also true for a change of formatting, picture or order, which adds and removes no text. */
+  /** Something inside the chapter differs, also formatting, a picture or the order of its blocks, which add and remove no text. */
+  edited: boolean;
+  /** The chapter stands elsewhere among the chapters both versions have. */
+  moved: boolean;
+  /** A formula differs; its notation is not counted as characters. */
+  formula: boolean;
   changed: boolean;
 };
 
@@ -29,10 +34,48 @@ function sectionsOf(nodes: Nodes) {
 const sameNode = (a: DocumentNodeV3, b: DocumentNodeV3 | undefined) => a === b || (b !== undefined
   && JSON.stringify([a, replayRichBlock(a)]) === JSON.stringify([b, replayRichBlock(b)]));
 
-const characters = (nodes: Nodes, highlights: ReadonlyMap<string, Highlight[]>) => nodes.reduce((sum, node) => {
-  const text = nodeText(node);
-  return (highlights.get(node.id) ?? []).reduce((n, { from, to }) => n + [...text.slice(from, to)].length, sum);
+const SEPARATOR = "\u0000";
+
+/** Written text outside the running text of a block: footnotes, table cells, and the title, source and description of a table or picture. */
+function extraText(node: DocumentNodeV3) {
+  const rich = replayRichBlock(node);
+  const parts = node.children.flatMap((child) => child.type === "footnote" ? [child.text] : []);
+  if (rich?.type === "table") parts.push(rich.title ?? "", ...rich.rows.flat(), rich.source ?? "");
+  if (rich?.type === "image") parts.push(rich.title ?? "", rich.alt ?? "", rich.source ?? "");
+  return parts.join(SEPARATOR);
+}
+
+const formulasOf = (nodes: Nodes) => JSON.stringify(nodes.flatMap((node) => {
+  const rich = replayRichBlock(node);
+  if (rich?.type === "formula") return [rich.tex];
+  return rich && "children" in rich ? rich.children.flatMap((child) => child.type === "inlineFormula" ? [child.tex] : []) : [];
+}));
+
+const characters = (nodes: Nodes, highlights: ReadonlyMap<string, Highlight[]>, textOf: (node: DocumentNodeV3) => string) => nodes.reduce((sum, node) => {
+  const ranges = highlights.get(node.id);
+  if (!ranges) return sum;
+  const text = textOf(node);
+  return ranges.reduce((n, { from, to }) => n + [...text.slice(from, to).replaceAll(SEPARATOR, "")].length, sum);
 }, 0);
+
+/** The chapters that moved: all but the largest set that kept its order, so moving one chapter does not mark the rest. */
+function movedChapters(left: ReturnType<typeof sectionsOf>, right: ReturnType<typeof sectionsOf>) {
+  const places = new Map([...left.keys()].map((key, i) => [key, i]));
+  const shared = [...right.keys()].filter((key) => key !== START && places.has(key));
+  const best: { weight: number; previous: number }[] = [];
+  let last = -1;
+  shared.forEach((key, i) => {
+    let previous = -1;
+    for (let j = 0; j < i; j++) {
+      if (places.get(shared[j]!)! < places.get(key)! && best[j]!.weight > (best[previous]?.weight ?? 0)) previous = j;
+    }
+    best.push({ weight: left.get(key)!.nodes.length + (best[previous]?.weight ?? 0), previous });
+    if (best[i]!.weight > (best[last]?.weight ?? 0)) last = i;
+  });
+  const moved = new Set(shared);
+  for (let i = last; i >= 0; i = best[i]!.previous) moved.delete(shared[i]!);
+  return moved;
+}
 
 /** Chapters of both versions in the order of the later one; a chapter only in the earlier version follows its old neighbour. */
 export function chapterDifferences(before: Nodes, after: Nodes, differences: ReturnType<typeof comparePages>): ChapterDifference[] {
@@ -45,13 +88,17 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     if (at >= 0) previous = at;
     else order.splice(++previous, 0, key);
   }
+  const moved = movedChapters(left, right);
+  const extras = compareText(before, after, extraText);
   return order.map((key) => {
     const a = left.get(key)?.nodes ?? [];
     const b = right.get(key)?.nodes ?? [];
+    const edited = a.length !== b.length || a.some((node, i) => !sameNode(node, b[i]));
     return {
       key, label: (right.get(key) ?? left.get(key))!.label, before: a, after: b,
-      added: characters(b, differences.right), removed: characters(a, differences.left),
-      changed: a.length !== b.length || a.some((node, i) => !sameNode(node, b[i])),
+      added: characters(b, differences.right, nodeText) + characters(b, extras.right, extraText),
+      removed: characters(a, differences.left, nodeText) + characters(a, extras.left, extraText),
+      edited, moved: moved.has(key), formula: edited && formulasOf(a) !== formulasOf(b), changed: edited || moved.has(key),
     };
   });
 }
