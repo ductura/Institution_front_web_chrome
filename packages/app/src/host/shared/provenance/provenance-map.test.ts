@@ -81,7 +81,7 @@ describe("WEB-2158 Karta podrijetla: view", () => {
     expect(out).not.toMatch(/%/);
   });
 
-  it("disables „Napisano u Ducturi” while „Podrijetlo teksta” is off", () => {
+  it("disables „Upisano u Ducturi” while „Podrijetlo teksta” is off", () => {
     const out = html({ kind: "marked" }, { origin: false, typed: true });
     expect(input(out, "typed")).toContain('disabled=""');
     expect(input(out, "typed")).not.toContain('checked=""');

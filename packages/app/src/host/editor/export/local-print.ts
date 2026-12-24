@@ -2,7 +2,7 @@
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import type { DocxInput, ExportNote, LocalImage } from "./local-docx";
-import { SAFE_LINK, citer, labelsOf, listPlaces, nodesOf, xmlSafe as esc, type ExportDocument } from "./local-model";
+import { SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe as esc, type ExportDocument } from "./local-model";
 import { localExportText as t } from "./messages.hr";
 
 export type PrintResult =
@@ -161,13 +161,15 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
     : "";
   const m = input.marginsCm ?? { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
   const notesList = footnotes.length ? `<hr><ol class="footnotes">${footnotes.map((f) => `<li>${esc(f)}</li>`).join("")}</ol>` : "";
-  const list = literature.length ? `<h1>${t.bibliography}</h1>${literature.map((e) => `<p class="literature">${esc(e)}</p>`).join("")}` : "";
+  // Under the student's own title the list comes before the notes, so that they do not stand between the two.
+  const titled = endsWithLiterature(input.doc);
+  const list = literature.length ? `${titled ? "" : `<h1>${t.bibliography}</h1>`}${literature.map((e) => `<p class="literature">${esc(e)}</p>`).join("")}` : "";
   const page = `margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm`;
   // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
   const css = `@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
     + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}'
     + "table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:2pt 4pt}.box{border:1px solid #000;padding:0 8pt}"
     + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";
-  const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${notesList}${list}</body></html>`;
+  const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${titled ? list + notesList : notesList + list}</body></html>`;
   return { ok: true, html, notes: [...notes].sort() };
 }

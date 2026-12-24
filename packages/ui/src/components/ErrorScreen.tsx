@@ -16,11 +16,11 @@ export type ErrorScreenProps = {
 };
 
 /**
- * #732 item 3: the body of the error and not-found pages, under the plain
- * AppHeader. One h1 and no session or database read, so it still renders when
- * those fail. Written with createElement, like the other screens tested by
- * static render. Moved from the web's shell (WEB-06); the texts come from the
- * caller's catalogue (src/components/shell/ErrorScreen.ts in the web).
+ * #732 item 3: the body of the error and not-found pages. One h1 and no
+ * session or database read, so it still renders when those fail. Written with
+ * createElement, like the other screens tested by static render. Moved from
+ * the web's shell (WEB-06); the texts come from the caller's catalogue
+ * (src/components/shell/ErrorScreen.ts in the web).
  */
 export function ErrorScreen({ title, body, onRetry, retryLabel, homeLabel, homeHref = "/" }: ErrorScreenProps) {
   // VIZ-0: the prototype's error card (E-2 "greška"): a centred page column, a

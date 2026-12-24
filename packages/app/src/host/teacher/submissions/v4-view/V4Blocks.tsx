@@ -3,7 +3,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
-import "./katex/katex.css";
 
 import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
@@ -12,6 +11,7 @@ import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numb
 import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
@@ -20,8 +20,7 @@ import V4Image from "./V4Image";
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
  * local), code with line numbers (never run), box, table and images from the authorized attachment
- * route. The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
- * package `dist` folder is an unwaivable "test file import" in src/client/no-direct-api.test.ts. Nothing is editable and no link is followed: a link mark shows its text only.
+ * route. paint.ts loads the formula styles, the same ones as in the editor. Nothing is editable and no link is followed: a link mark shows its text only.
  */
 type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 
@@ -123,7 +122,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
     case "footnote": {
       const number = references.footnoteNumbers.get(node);
       if (node.type === "citation" && number === undefined) {
-        return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+        return <span data-atom={node.type}>{references.citations.get(node) ?? MISSING_SOURCE}</span>;
       }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }

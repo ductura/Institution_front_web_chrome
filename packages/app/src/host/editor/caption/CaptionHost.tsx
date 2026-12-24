@@ -140,7 +140,7 @@ function CaptionFields({ kind, node, at, first, values, refused, className, onCh
   return <>
     {captionFields(node).map((field) => (
       <label key={field} className={className}><span>{label(field)}</span>
-        <input ref={field === at ? first : undefined} type="text" size={40} value={values[field] ?? ""} maxLength={captionLimit(field)} autoComplete="off"
+        <input ref={field === at ? first : undefined} data-work-text="" type="text" size={40} value={values[field] ?? ""} maxLength={captionLimit(field)} autoComplete="off"
           placeholder={field === "source" ? t.sourceHint : undefined} aria-invalid={refused || undefined}
           onChange={(event) => onChange(field, event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onEnter(); } }} /></label>

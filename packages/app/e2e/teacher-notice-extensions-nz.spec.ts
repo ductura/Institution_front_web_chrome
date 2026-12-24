@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { AI_PURPOSES } from "../../../src/components/teacher/assignment-create";
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
-import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
+import { settle, setTheme, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const labels = messagesHr.facultyRuleVersions.purposeLabels;
@@ -195,7 +195,7 @@ for (const width of [390, 1280]) {
       for (const path of ["uredi", "produljenje"]) {
         await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/${path}`);
         if (path === "uredi") await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
-        await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+        await setTheme(page, theme);
         await expect(path === "uredi" ? preview(page) : page.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
         expect(await axe(page)).toEqual([]);
         expect(await hiddenFocus(page)).toEqual([]);

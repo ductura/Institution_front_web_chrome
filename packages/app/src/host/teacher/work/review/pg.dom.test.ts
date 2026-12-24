@@ -65,7 +65,7 @@ describe("NF-5 sections of Pregled rada", () => {
       composition: async () => readOfParts([{ kind: "typed", percent: 91 }, { kind: "unknown_input", percent: 9 }]) }) }));
     const rows = [...el.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatch(/Tipkano u Ducturi.*91\s%/);
+    expect(rows[0]).toMatch(/Upisano u Ducturi.*91\s%/);
     expect(rows[1]).toMatch(/9\s%/);
     expect(rows.join(" ")).not.toMatch(/u skladu|za pregled|prekoračeno/);
   });

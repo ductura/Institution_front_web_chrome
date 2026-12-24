@@ -3,7 +3,11 @@
  * and in setAttribute("style") too, which is why `katex.render` is not enough: it sets the widths of roots, braces and
  * long arrows that way. Styles set through the CSSOM are allowed, so the markup carries them as data and they are applied
  * once the elements exist.
+ *
+ * The formula styles are loaded here and nowhere else, so the sheet, the window and the teacher draw a formula alike.
  */
+import "katex/dist/katex.min.css";
+import "./formula.css";
 
 /** KaTeX markup with every style attribute moved to data-style. KaTeX writes a quote inside text or a value as &quot;, so only a real attribute matches. */
 export const styleAsData = (html: string): string => html.replaceAll(' style="', ' data-style="');
@@ -23,7 +27,10 @@ export function applyStyles(root: Element): void {
       for (const declaration of element.getAttribute("data-style")!.split(";")) {
         const colon = declaration.indexOf(":");
         const name = declaration.slice(0, colon).trim();
-        if (FORMULA_STYLES.has(name)) element.style.setProperty(name, declaration.slice(colon + 1).trim());
+        const value = declaration.slice(colon + 1).trim();
+        // A row (`\\[-20em]`) never goes above the one before it: formula.css clips a part of a formula, not where the part stands.
+        if (name === "margin-top" && value.startsWith("-") && element.classList.contains("katex-newline")) continue;
+        if (FORMULA_STYLES.has(name)) element.style.setProperty(name, value);
       }
     }
     element.removeAttribute("data-style");

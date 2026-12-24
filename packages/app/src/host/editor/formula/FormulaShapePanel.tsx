@@ -75,7 +75,7 @@ export function FormulaShapePanel({ id, opts, values, t, inputRef, onField, onFo
           return (
             <label key={key} className={ogl.field}>
               <span className={matrix ? styles.hidden : undefined}>{text.label}</span>
-              <input ref={(element) => inputRef(key, element)} type="text" value={values[key] ?? ""} data-place={key} spellCheck={false}
+              <input ref={(element) => inputRef(key, element)} data-work-text="" type="text" value={values[key] ?? ""} data-place={key} spellCheck={false}
                 autoComplete="off" autoCapitalize="off" placeholder={text.example} onFocus={() => onFocusField(key)} onKeyDown={onEnter}
                 onChange={(event: ChangeEvent<HTMLInputElement>) => onField(key, event.target.value)} />
             </label>

@@ -285,7 +285,7 @@ describe("PG-2 marked text: view", () => {
     expect(t.factsEmpty).not.toMatch(/nema zabilježenih odsječaka|Ducturi|osim/);
   });
 
-  it("labels typed text only while „Napisano u Ducturi” is on; origin off turns the sheet and the step off", () => {
+  it("labels typed text only while „Upisano u Ducturi” is on; origin off turns the sheet and the step off", () => {
     expect(view(READY, true, true)).toContain(t.kind("typed"));
     expect(view(READY, true, false)).not.toContain(t.kind("typed"));
     const off = view(READY, false, false);
@@ -299,7 +299,7 @@ describe("PG-2 marked text: view", () => {
     const out = view(READY, true, true);
     const paragraph = out.match(new RegExp(`<p data-block="${P1}"[^>]*>.*?</p>`))?.[0] ?? "";
     expect(paragraph).not.toMatch(/class="[^"]*pvTyped/);
-    expect(paragraph).toMatch(/<span data-kind="typed">Prva rečenica\. <\/span><span[^>]*data-typed-label[^>]*>napisano u Ducturi<\/span>/);
+    expect(paragraph).toMatch(/<span data-kind="typed">Prva rečenica\. <\/span><span[^>]*data-typed-label[^>]*>upisano u Ducturi<\/span>/);
     expect(paragraph.match(/data-typed-label/g)).toHaveLength(1);
     expect(paragraph).toMatch(/data-kind="pasted_unknown"[^>]*>Druga rečenica čćž\.<\/span><span[^>]*>zalijepljeno, izvor nije opažen, oznaka 1</);
     const whole = renderToStaticMarkup(createElement(MarkedText, { state: { kind: "text", text: placeRanges(4, [{ id: "t", heading: false, text: "Sve tipkano." }], [range("t", 0, 12, "typed")]) },

@@ -46,7 +46,7 @@ describe("citations, footnotes and literature of a submitted v4 document", () =>
   });
 
   it("says a citation of a source the document does not list is missing, instead of dropping it", () => {
-    expect(out).toContain("[izvor nedostaje]");
+    expect(out).toContain("(izvor nije u popisu)");
   });
 
   it("shows no notes section for a document without citations or footnotes", () => {
@@ -71,7 +71,14 @@ describe("citations of a submitted v2 document", () => {
   it("marks a citation of a source that is not listed", () => {
     const view = documentBlocks(doc([{ type: "citation", sourceId: SOURCE }], []));
     if (view.kind !== "ready") throw new Error(view.kind);
-    expect(view.blocks[0]?.text).toBe("[izvor nedostaje]");
+    expect(view.blocks[0]?.text).toBe("(izvor nije u popisu)");
+  });
+
+  it("reads citations that touch as one bracket, as on the student's sheet", () => {
+    const cite = (locator: string) => ({ type: "citation", sourceId: SOURCE, locator });
+    const view = documentBlocks(doc([cite("3"), cite("5"), t(" i "), cite("7")], [book]));
+    if (view.kind !== "ready") throw new Error(view.kind);
+    expect(view.blocks[0]?.text).toBe("(Oglednić, 2019: 3; Oglednić, 2019: 5) i (Oglednić, 2019: 7)");
   });
 
   it("keeps an invalid document with a citation unreadable, never half shown", () => {

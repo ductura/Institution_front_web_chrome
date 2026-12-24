@@ -220,3 +220,17 @@ export function assignYearSuffixes<T extends Source>(sources: readonly T[]): T[]
   }
   return sources.map((s) => (suffixes.has(s) ? { ...s, yearSuffix: suffixes.get(s) } : s));
 }
+
+/**
+ * The sources in the order of the list, with the letters a, b, … for one author and year. A style without letters
+ * keeps that order and drops them.
+ */
+export function listByAuthor<T extends Source>(sources: readonly T[], style: CitationStyle): T[] {
+  const listed = sortBibliography(assignYearSuffixes(sources));
+  if (style.yearLetters !== false) return listed;
+  return listed.map((source) => {
+    const plain = { ...source };
+    delete plain.yearSuffix;
+    return plain;
+  });
+}

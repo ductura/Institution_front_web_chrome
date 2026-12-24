@@ -3,6 +3,7 @@
 // ED-84: umetanje tablice u studentskom editoru (samo v4). `useTableHost` otvara dijalog za „Tablica…” i umeće
 // tablicu kroz `insertTable`; v3 rad i rad koji se ne može uređivati dobivaju isključenu stavku s razlogom.
 import type { Editor } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
@@ -14,7 +15,7 @@ import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/b
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { tableHr as t } from "./messages.hr.ts";
-import { insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
+import { insertPastedTable, insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
 
 export type TableHostApi = {
   availability: TableAvailability;
@@ -34,23 +35,21 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<TableState | null>(null);
 
-  // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype.
+  // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype. It is put in
+  // as the editor's own paste, after the source observer saw the event, so its text is recorded as pasted. A paste into a
+  // cell never comes here: the table view keeps it.
   useEffect(() => {
     if (!editor || editor.isDestroyed || !availability.enabled) return undefined;
-    const dom = editor.view.dom;
-    const onPaste = (event: Event) => {
-      const data = (event as ClipboardEvent).clipboardData;
-      if (!data || !available.current || editor.isDestroyed) return;
-      // A paste into a cell is text for that cell (the grid takes plain text), not a new table block.
-      if (event.target instanceof Element && event.target.closest('[data-atom="table"] td, [data-atom="table"] th')) return;
+    const key = new PluginKey("pastedTable");
+    editor.registerPlugin(new Plugin({ key, props: { handlePaste: (_view, event) => {
+      const data = event.clipboardData;
+      if (!data || !available.current) return false;
       const rows = parsePastedTable(data.getData("text/html") || "", data.getData("text/plain") || "");
-      if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (insertTable(editor, { rows, header: false })) setNotice(pastedTableNotice(rows));
-    };
-    dom.addEventListener("paste", onPaste, true);
-    return () => dom.removeEventListener("paste", onPaste, true);
+      if (!rows || !validBlockAtom("table", { stripes: false, landscape: false, rows, header: false })) return false;
+      if (insertPastedTable(editor, { rows, header: false })) setNotice(pastedTableNotice(rows));
+      return true;
+    } } }));
+    return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
   }, [editor, availability.enabled]);
 
   useEffect(() => (editor && !editor.isDestroyed ? trackUsedCell(editor) : undefined), [editor]);

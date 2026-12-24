@@ -4,7 +4,7 @@
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
+import { settle, setTheme, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -178,12 +178,12 @@ test("by keyboard: the reason, the response and both buttons are reached in orde
 });
 
 for (const width of [390, 1280]) {
-  for (const theme of ["light", "dark"]) {
+  for (const theme of ["light", "dark"] as const) {
     test(`axe and focus: the inbox, ${width} px, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await server(page);
       await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      await setTheme(page, theme);
       await expect(rows(page)).toHaveCount(2);
       expect(await axe(page)).toEqual([]);
       const first = rows(page).first();

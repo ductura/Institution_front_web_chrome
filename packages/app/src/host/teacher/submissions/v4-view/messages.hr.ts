@@ -11,7 +11,6 @@ export const v4ViewMessages = {
   tableLabel: "Tablica",
   imageLabel: "Slika",
   source: "Izvor",
-  citationOrphan: "[izvor nedostaje]",
   footnoteMark: (number: number): string => `Bilješka ${number}`,
   footnotesTitle: "Bilješke",
   literatureTitle: "Literatura",

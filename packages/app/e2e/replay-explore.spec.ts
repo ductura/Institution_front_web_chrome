@@ -118,6 +118,53 @@ for (const role of ["student", "teacher"] as const) {
 }
 
 for (const role of ["student", "teacher"] as const) {
+  test(role + " sees how many changes the filters leave out and why", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const count = view.locator("[data-hidden-count]");
+    await expect(count).toBeEmpty();
+    await view.getByRole("combobox", { name: "Filtriraj po sesiji" }).selectOption("2");
+    await expect(count.locator("p")).toHaveText(["Promjene: prikazano 2 od 5, nije prikazano 3."]);
+    await expect(count.getByRole("listitem")).toHaveText(["Izvan odabrane sesije: 3"]);
+    await view.getByRole("searchbox").fill("Prvi dio");
+    await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
+    await expect(count.getByRole("listitem")).toHaveText(["Izvan odabrane sesije: 3", "Bez traženog teksta: 4"]);
+    // The shell rules every plain list; the reasons are one wrapped line of text, without rules between them.
+    expect(await count.getByRole("listitem").evaluateAll(items => items.map(item => getComputedStyle(item).borderBottomWidth))).toEqual(["0px", "0px"]);
+    await expect(count).toContainText("Ista promjena može biti ubrojena u više razloga.");
+    await view.getByRole("searchbox").fill("nema-ovakve-izmjene");
+    await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 0 od 5, nije prikazano 5.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await view.getByRole("button", { name: "Prikaži sve promjene" }).tap();
+    await expect(count).toBeEmpty();
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " finds a bookmarked change by the name of its kind, and the count agrees with the list", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const rows = view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button");
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
+    await expect(rows).toHaveCount(1);
+    // The name stands only in the title of the change, never in the recorded text.
+    const name = await rows.locator("strong").innerText();
+    await rows.tap();
+    await view.getByRole("button", { name: "Dodaj oznaku" }).tap();
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("");
+    await view.getByRole("button", { name: "Oznake (1)", exact: true }).tap();
+    await view.getByRole("searchbox").fill(name);
+    await expect(rows.locator("strong")).toHaveText([name]);
+    await expect(view.locator("[data-hidden-count] p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
   test(role + " reads a moment between the changes before and after it, by keyboard at 360 px", async ({ page }) => {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize({ width: 360, height: 780 });

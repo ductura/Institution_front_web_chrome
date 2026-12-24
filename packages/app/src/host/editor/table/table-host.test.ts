@@ -212,4 +212,21 @@ describe("grid size (ED-OGL-4)", () => {
     expect(gridSizeOf("a | b\n c | d | e")).toEqual({ rows: 2, columns: 3 });
     expect(resizeGrid("a | b\nc | d", 3, 1)).toBe("a\nc\n");
   });
+
+  it("puts a pasted table in as one paste of the editor", async () => {
+    await render(4);
+    const events: unknown[] = [];
+    editor!.on("transaction", ({ transaction }) => { if (transaction.docChanged) events.push(transaction.getMeta("uiEvent")); });
+    const paste = (plain: string) => {
+      const clipboardData = { getData: (type: string) => (type === "text/plain" ? plain : "") };
+      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData });
+      act(() => { editor!.view.dom.dispatchEvent(event); });
+      return event.defaultPrevented;
+    };
+    expect(paste("Mlin\tGodina\nOgledni\t1890")).toBe(true);
+    expect(tables().map((table) => table.attrs!.rows)).toEqual([[["Mlin", "Godina"], ["Ogledni", "1890"]]]);
+    expect(events).toEqual(["paste"]);
+    expect(paste("samo tekst")).toBe(true);
+    expect(tables()).toHaveLength(1);
+  });
 });

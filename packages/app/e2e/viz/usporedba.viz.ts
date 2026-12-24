@@ -61,7 +61,7 @@ for (const { screen, proto, slug } of PAIRS) {
       await page.goto(pathToFileURL(file).href + (proto.hash ? `#${proto.hash}` : ""));
       await page.waitForLoadState("networkidle");
       expect(errors, `skripta prototipa ${proto.file} je pala`).toEqual([]);
-      await page.locator("html").evaluate((html, theme) => html.setAttribute("data-theme", theme), THEME);
+      await setTheme(page, THEME);
       // The prototype's own screen/state switcher is not part of the design.
       await page.addStyleTag({ content: "#proto-bar{display:none!important}" });
       await page.evaluate(() => document.fonts.ready);

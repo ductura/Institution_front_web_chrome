@@ -169,7 +169,7 @@ function ReadOnlyEditor({ source, assignmentId, style, onEditor }: { source: Sub
       enableCoreExtensions: coreExtensionsFor(source.extensions),
       content: source.content as never,
       editable: false,
-      injectCSS: false, // app/prosemirror.css
+      injectCSS: false, // the CSP refuses an injected inline style (DAN-489)
       editorProps: {
         attributes: {
           role: "textbox",

@@ -19,6 +19,9 @@ export const FOOTNOTE_STYLE_ID = "fusnote";
 
 export const DEFAULT_STYLE_ID: StyleId = "fpzg";
 
+/** What the footnote system words its notes and its list with: the default style, without the letters of the year. */
+export const footnoteStyle = (): CitationStyle => ({ ...STYLES[DEFAULT_STYLE_ID], yearLetters: false });
+
 const STYLES: Readonly<Record<StyleId, CitationStyle>> = Object.freeze({
   fpzg: parseCitationStyle(fpzgFile),
   apa: parseCitationStyle(apaFile),

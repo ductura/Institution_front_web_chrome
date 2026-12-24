@@ -71,3 +71,18 @@ it("lists every property KaTeX writes, in its source and in the formulas the win
   }
   expect([...written].filter((name) => !FORMULA_STYLES.has(name))).toEqual([]);
 });
+
+it("sets the styles KaTeX writes through setAttribute too", () => {
+  const root = document.createElement("div");
+  for (const [tex, name] of [[String.raw`\pmb{x}`, "text-shadow"], [String.raw`\fcolorbox{red}{blue}{x}`, "background-color"]] as const) {
+    paintFormula(root, html(tex));
+    expect([...root.querySelectorAll<HTMLElement>("[style]")].some((el) => el.style?.getPropertyValue(name)), tex).toBe(true);
+  }
+});
+
+it("never draws a row above the one before it, and keeps a space the author asked for", () => {
+  const root = document.createElement("div");
+  const space = (tex: string) => { paintFormula(root, html(tex)); return root.querySelector<HTMLElement>(".katex-newline")!.style.marginTop; };
+  expect(space(String.raw`x\\[-20em]y`)).toBe("");
+  expect(space(String.raw`x\\[2em]y`)).toBe("2em");
+});

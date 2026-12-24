@@ -119,7 +119,7 @@ Jedna razlika: stari je test na istom stogu provjeravao da se nastavnikovo otvar
 | `src/app/provjera/page.test.tsx`, slučaj stranice | javna provjera bez prijave | `public/verify/VerifyPage.test.ts` **+** |
 | `student/upis/course-read.test.ts`, `enroll.test.ts` | čitanje upisa, normalizacija koda, ishodi | `student/enrol/course-read.test.ts`, `student/enrol/enroll.test.ts` |
 | `teacher/merlin-export/MerlinExport.test.tsx` | priprema i slanje u Merlin, CSV, stanja | `src/client/merlin-export.test.ts`; `teacher/merlin/{model,messages,Merlin.dom}.test.ts` i `MerlinPage.dom.test.ts` **+** |
-| `teacher/shell/teacher-shell.test.ts` | uloge i označena stavka izbornika | `packages/app/src/routes.test.ts`, `src/components/shell/shell-access.test.ts` |
+| `teacher/shell/teacher-shell.test.ts` | uloge i označena stavka izbornika | `packages/app/src/routes.test.ts`, `src/client/session.test.ts` |
 | `admin/not-found-title.test.ts` (nije se pokretao) | naslov stranice koja ne postoji | `packages/app/src/not-found-title.test.ts` **+** |
 | `auth/sign-in-tokens.test.ts` (nije se pokretao) | prijava nema svojih boja; izgled lažne prijave u Ductusu | `signin/sign-in-ground.test.ts` **+**; lažni OIDC nije u ovom repozitoriju |
 

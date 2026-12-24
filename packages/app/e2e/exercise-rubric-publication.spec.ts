@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { openWorkFolds } from "./fixtures/folds";
@@ -391,7 +392,7 @@ for (const locale of ["hr", "en"] as const) {
 
     for (const width of [400, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.locator("html").evaluate((html) => html.setAttribute("data-theme", "dark"));
+      await setTheme(page, "dark");
       await expect(card.locator("xpath=ancestor::*[@data-sheet-theme][1]")).toHaveAttribute("data-sheet-theme", "light");
       const contrast = await card.evaluate((element) => {
         const luminance = (color: string) => {
