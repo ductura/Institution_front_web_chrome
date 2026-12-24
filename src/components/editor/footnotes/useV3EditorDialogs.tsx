@@ -8,11 +8,12 @@ import { createPortal } from "react-dom";
 
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
+import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
 import { FootnoteDialog } from "./FootnoteDialog";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
 
 type Request = { kind: AcademicAtom; document: Node } & (
-  | { mode: "insert"; from: number; to: number }
+  | { mode: "insert"; from: number; to: number; picking?: true }
   | { mode: "read"; pos: number; node: Node; anchor: HTMLElement | null }
 );
 
@@ -92,7 +93,17 @@ export function useV3EditorDialogs(
     return true;
   } : undefined;
 
-  if (!active || !request) return { openInsert, dialog: null };
+  /** ED-POB-126: "@tablica" writes the reference at the caret, without the window. */
+  const insertReference = active ? (targetId: string) => {
+    if (active.isDestroyed || !active.isEditable) return false;
+    const tr = insertAcademicAtom(active.state, confirmedWorkSchemaVersion, "crossReference", { targetId });
+    if (!tr) return false;
+    active.view.dispatch(tr);
+    active.view.focus();
+    return true;
+  } : undefined;
+
+  if (!active || !request) return { openInsert, insertReference, dialog: null };
   const close = () => setRequest(null);
   const focusEditor = () => requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
   const closeToEditor = () => {
@@ -138,13 +149,19 @@ export function useV3EditorDialogs(
           : <Footnote key={request.pos} mode="read" note={note} preview={preview} onClose={closeToEditor} />;
       }
     }
+  } else if (request.mode === "insert" && request.picking) {
+    dialog = <PickTargetOnSheet editor={active} onPick={(targetId) => {
+      const applied = insert({ targetId });
+      if (applied) closeToEditor();
+      return applied;
+    }} onClose={closeToEditor} onAbandon={close} />;
   } else if (request.mode === "insert") {
     dialog = <CrossReferenceDialog mode="insert" document={active.state.doc} includeFirstLevelChapters={includeFirstLevelChapters}
       onInsert={(targetId) => {
         const applied = insert({ targetId });
         if (applied) focusEditor();
         return applied;
-      }} onClose={closeToEditor} />;
+      }} onPick={() => setRequest({ ...request, picking: true })} onClose={closeToEditor} />;
   } else {
     const targetId = request.node.attrs.targetId;
     const dom = active.view.nodeDOM(request.pos);
@@ -182,6 +199,7 @@ export function useV3EditorDialogs(
   // outside the toolbar so its flex rules cannot override their width.
   return {
     openInsert,
+    insertReference,
     dialog: request.kind === "crossReference" && dialog
       ? createPortal(dialog, active.view.dom.ownerDocument.body)
       : dialog,

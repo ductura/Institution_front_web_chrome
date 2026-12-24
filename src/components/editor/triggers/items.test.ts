@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { getSchema } from "@tiptap/core";
 
+import { FIXTURE_V4 } from "../../../../packages/editor-core/src/document/document/fixture-v4";
+import { canonicalToTiptapV4 } from "../../../../packages/editor-core/src/editor/interop-v4";
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { findForbiddenTerms } from "../../../../scripts/forbidden-terms/terms";
 import { blockedHere, moveItem, triggerAt, triggerItems, type Source } from "./items";
@@ -121,5 +123,51 @@ describe("a command where the caret stands", () => {
   it("greys a change of the block in a box, and keeps the inserts", () => {
     for (const id of ["naslov", "citat", "numerirano", "popis"] as const) expect(blockedHere(id, box), id).toBe(editorTriggersHr.inBox);
     for (const id of ["provjera", "tekst"] as const) expect(blockedHere(id, box), id).toBeNull();
+  });
+});
+
+describe("ED-POB-126: a place in the work after @", () => {
+  const schema = getSchema(createEditorExtensionsV4());
+  const doc = schema.nodeFromJSON(canonicalToTiptapV4(FIXTURE_V4));
+  const start = (type: string) => {
+    let found = -1;
+    doc.descendants((node, pos) => { if (found < 0 && node.type.name === type) found = pos + 1; });
+    return doc.resolve(found);
+  };
+  const paragraph = start("paragraph");
+  const source: Source = { id: "demo", label: "Tablić (2026)", title: "Ogledni izvor", search: "Ana Tablić" };
+  const ask = (query: string, at = paragraph, refer: ((id: string) => void) | undefined = vi.fn()) =>
+    triggerItems({ mode: "at", query, from: 0, to: query.length + 1 }, [source], { refer }, vi.fn(), at);
+  const labels = (query: string, at = paragraph) => ask(query, at).map(({ label }) => label);
+  const id = (type: string) => FIXTURE_V4.nodes.find((node) => node.type === type)!.id;
+
+  it("takes more words only after a kind of place", () => {
+    for (const query of ["slika kompost", "Tablica 1", "poglavlje 1.2", "tablica "]) {
+      const text = `Vidi @${query}`;
+      expect(triggerAt(text, text.length), query).toEqual({ mode: "at", query, from: 5, to: text.length });
+    }
+    for (const text of ["@Marić kaže", "ime@slika kompost", "@slika jedan dva tri četiri"]) expect(triggerAt(text, text.length), text).toBeNull();
+  });
+
+  it("finds a place by its kind, number and caption, and writes the reference to it", () => {
+    const refer = vi.fn();
+    const [figure] = ask("slika kompost", paragraph, refer);
+    expect(figure?.label).toBe("Slika 1. Kompostište u dvorištu");
+    figure?.run?.();
+    expect(refer).toHaveBeenCalledWith(id("image"));
+    expect(labels("tablica 1")).toEqual(["Tablica 1. Kućno kompostiranje po gradovima"]);
+    expect(labels("tablica 7")).toEqual([]);
+  });
+
+  it("keeps the sources beside the places, the named kind first", () => {
+    expect(labels("tabl")).toEqual(["Tablica 1. Kućno kompostiranje po gradovima", "Tablić (2026)", editorTriggersHr.addSource]);
+    // A word of the caption finds every place that carries it, in the order of the work.
+    expect(labels("kućno")).toEqual(["1. Kućno kompostiranje", "Tablica 1. Kućno kompostiranje po gradovima", editorTriggersHr.addSource]);
+  });
+
+  it("stays a source list for a short query, in a heading and where references are not written", () => {
+    for (const query of ["", "ta"]) expect(ask(query).some((item) => item.id.startsWith("target:")), query).toBe(false);
+    expect(labels("slika kompost", start("heading"))).toEqual([]);
+    expect(triggerItems({ mode: "at", query: "tablica", from: 0, to: 8 }, [], {}, vi.fn(), paragraph).map((item) => item.id)).toEqual(["add"]);
   });
 });

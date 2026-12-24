@@ -14,6 +14,8 @@ type InsertProps = {
   mode: "insert";
   document: ProseMirrorNode;
   onInsert: (targetId: string) => boolean;
+  /** ED-POB-126: choose the place by clicking it on the sheet. */
+  onPick?: () => void;
   includeFirstLevelChapters?: boolean;
   onClose: () => void;
 };
@@ -45,12 +47,13 @@ function sectionsOf(document: ProseMirrorNode, includeFirstLevelChapters: boolea
   })).filter(({ items }) => items.length > 0);
 }
 
-function InsertReference({ document, onInsert, includeFirstLevelChapters, onClose }: InsertProps) {
+function InsertReference({ document, onInsert, onPick, includeFirstLevelChapters, onClose }: InsertProps) {
   const [error, setError] = useState(false);
   const sections = sectionsOf(document, includeFirstLevelChapters);
   return (
     <OglModal title={t.title} onClose={onClose} error={error ? t.unavailable : undefined}>
       {sections.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
+      {onPick && sections.length > 0 && <OglEntry icon="Search" title={t.pick} small={t.pickHint} onClick={onPick} />}
       {sections.map(({ label, items }) => (
         <section aria-label={label} key={label}>
           <h3>{label}</h3>

@@ -97,6 +97,39 @@ for (const width of [1440, 400]) {
   });
 }
 
+for (const width of [1440, 400]) {
+  test(`ED-POB-126: the reference takes its target from the sheet at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = await openWork(page);
+    const first = editor.locator("p").first();
+    await first.click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("Vidi ");
+    await clickBarTool(page, "insert", /^Umetni\b/u);
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Unakrsna uputnica/u }).click();
+    await page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true }).getByRole("button", { name: /^Odaberi na listu/u }).click();
+
+    const cancel = page.getByRole("button", { name: "Odustani", exact: true });
+    await expect(cancel).toBeFocused();
+    expect((await cancel.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await first.click();
+    await expect(page.getByRole("status").filter({ hasText: "Ovdje nema ničega" })).toBeVisible();
+    await editor.locator(`[data-node-id="${tableId}"]`).locator("td, th").first().click();
+    await expect(cancel).toHaveCount(0);
+    const marker = first.locator("[data-cross-reference]");
+    await expect(marker).toHaveAttribute("data-target-id", tableId);
+    await expect(marker).toHaveText("Tablica 1");
+    await expect(editor).toBeFocused();
+
+    // The keyboard's way, without a window: "@slika kompost" and Enter.
+    await page.keyboard.type("i @slika kompost");
+    await expect(page.getByRole("option", { name: /^Slika 1\. Kompostište/u })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(marker).toHaveText(["Tablica 1", "Slika 1"]);
+    await expect(first).not.toContainText("@");
+  });
+}
+
 test("the command palette inserts a reference at the end of a rich document", async ({ page }) => {
   const editor = await openWork(page);
   await editor.focus();

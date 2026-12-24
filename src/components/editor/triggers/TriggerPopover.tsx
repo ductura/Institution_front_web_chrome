@@ -64,6 +64,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     if (!trigger || trigger.from === dismissed.current) { update(null); return; }
     if (trigger.mode !== "cite") citeAt.current = null;
     const items = triggerItems(trigger, sources, actions, () => { citeAt.current = editor.state.selection.from; }, editor.state.selection.$from);
+    if (trigger.query.includes(" ") && items.length === 0) { update(null); return; }
     const previous = latest.current;
     const stillSelected = previous?.trigger.mode === trigger.mode && previous.trigger.from === trigger.from
       && previous.trigger.query === trigger.query ? previous.items[previous.active]?.id : undefined;
@@ -166,7 +167,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
     };
   }, [editor, hasOptions, listId, activeId]);
 
-  const label = menu?.trigger.mode === "at" ? t.sources : menu?.trigger.mode === "cite" ? t.citation : t.commands;
+  const label = menu?.trigger.mode === "at" ? (menu.items.some(({ id }) => id.startsWith("target:")) ? t.places : t.sources) : menu?.trigger.mode === "cite" ? t.citation : t.commands;
   // It follows the shell theme even when the paper has its own theme.
   return host && createPortal(<>
     <span ref={anchor} className={styles.anchor} aria-hidden="true" />
