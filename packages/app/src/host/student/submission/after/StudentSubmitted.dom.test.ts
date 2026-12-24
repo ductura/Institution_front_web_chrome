@@ -158,6 +158,37 @@ describe("the student's submitted work", () => {
     expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
   });
 
+  it("keeps the place to go on from on the server, and does not offer it when it could not be read", async () => {
+    await mount(workOf(7));
+    await until(() => text().length === 2);
+    const bookmark = () => host.querySelector<HTMLButtonElement>('#bar [data-act="bookmark"]');
+    expect(bookmark()).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+
+    const nodeId = "22222222-2222-4222-8222-222222222222", state = (place: unknown) => ok({ note: null, readingPlace: place });
+    const kept = state({ place: { nodeId, offset: 0 }, updatedAt: "2026-12-24T10:00:00.000Z" });
+    api.rest = { ...READ, "work.sealed-self-note.get": state(null), "work.reading-place.put": kept, "work.reading-place.delete": state(null) };
+    await mount(workOf(7));
+    await until(() => text().length === 2 && bookmark() !== null);
+    const writes = () => api.calls.filter(({ operation }) => operation.startsWith("work.reading-place"));
+    expect(writes()).toEqual([]);
+    const press = (command: string) => act(async () => { host.querySelector<HTMLButtonElement>(`[data-act^="${command}"]`)!.click(); });
+    await press("bookmark");
+    await press("mark:");
+    const marked = writes()[0]!.input as { params: unknown; body: { place: { nodeId: string } } };
+    expect(marked.params).toEqual({ documentId: "izmisljeni-predani-rad" });
+    expect(DOCUMENT.nodes.map((n) => n.id)).toContain(marked.body.place.nodeId);
+    expect(notice()).toBe("Mjesto za nastavak označeno.");
+    expect(bookmark()!.getAttribute("aria-label")).toBe("Nastavi čitati ili promijeni oznaku");
+
+    api.rest = { ...api.rest, "work.reading-place.delete": { ok: false, status: 503, code: "unavailable" } };
+    await press("bookmark");
+    await press("unmark");
+    expect(notice()).toBe("Oznaka nije spremljena. Pokušaj ponovno.");
+    expect(bookmark()!.getAttribute("aria-label")).toBe("Nastavi čitati ili promijeni oznaku");
+  });
+
   it("opens the rest of the submission in its own window, and only then", async () => {
     await mount(workOf(7));
     await until(() => text().length === 2);
@@ -217,6 +248,26 @@ describe("the student's submitted work", () => {
     await act(async () => answer({ ok: false, status: 503, code: "unavailable" }));
     await until(() => text().some((t) => t!.includes("(Oglednić, 2019)")));
     expect(styleNotice()).toBe(submissionStyleHr.failed);
+  });
+
+  it("goes back to the kept place only once the text is drawn in its style, also when the style could not be read", async () => {
+    let answer = (_: unknown) => {};
+    api.styles = new Promise((resolve) => { answer = resolve; });
+    const nodeId = "44444444-4444-4444-8444-444444444444";
+    api.rest = { ...READ, "work.sealed-self-note.get": ok({ note: null, readingPlace: { place: { nodeId, offset: 0 }, updatedAt: "2026-12-24T10:00:00.000Z" } }) };
+    const bookmark = () => host.querySelector<HTMLButtonElement>('#bar [data-act="bookmark"]');
+    await mount(workOf(7));
+    await until(() => api.calls.some(({ operation }) => operation === "work.sealed-self-note.get"));
+    await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+    expect(text()).toEqual([]);
+    expect(bookmark()).toBeNull();
+    await act(async () => answer({ ok: false, status: 503, code: "unavailable" }));
+    await until(() => text().length === 2 && bookmark() !== null && styleNotice() !== "");
+    expect(styleNotice()).toBe(submissionStyleHr.failed);
+    expect(bookmark()!.getAttribute("aria-label")).toBe("Nastavi čitati ili promijeni oznaku");
+    await act(async () => bookmark()!.click());
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-act="resume"]')!.click(); });
+    expect(host.querySelector("#material .targeted")!.textContent).toContain("Sačuvani završni odlomak.");
   });
 
   it("asks for a new sign-in when the session ended before the style was read", async () => {

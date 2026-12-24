@@ -1,0 +1,2 @@
+/* RIT-1: in a window the section has no card; its title is as the title of "Kako je rad nastao" above it. */
+.title { margin: 24px 0 12px; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }

@@ -25,6 +25,7 @@ import { readSubmittedBlocks, SubmittedWork, type StyleOutcome } from "../Submit
 import type { SubmittedBlock } from "../submitted-text";
 import styles from "./beside.module.css";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
+import { paragraphFor, readPlace, savePlace } from "./place";
 import { readAfterSubmission, type AfterSubmission } from "./read";
 import { studentParts } from "./student-parts";
 
@@ -87,9 +88,18 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   }, []);
 
   const [styleFailed, setStyleFailed] = useState(false);
+  /** Undefined until it is read; the frame then does not offer the bookmark. */
+  const [mark, setMark] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    setMark(undefined);
+    void readPlace(submitted.documentId).then((next) => { if (live) setMark(next); });
+    return () => { live = false; };
+  }, [submitted.documentId]);
   const data = useMemo(() => ({
     ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }), notice: styleFailed ? submissionStyleHr.failed : null,
-  }), [work, texts, sheet, title, byline, styleFailed]);
+    ...(mark === undefined ? {} : { place: mark }),
+  }), [work, texts, sheet, title, byline, styleFailed, mark]);
   const screen = useMemo(() => studentScreenOf(work, data, replayHref), [work, data, replayHref]);
   const now = useRef({ props, work, screen, sheet, texts });
   now.current = { props, work, screen, sheet, texts };
@@ -156,6 +166,12 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
         loading.current.delete(revision);
         keep(revision, blocks);
       });
+    },
+    onPlace: async (block) => {
+      const next = block === null ? null : paragraphFor(block, now.current.sheet?.order ?? []);
+      const kept = await savePlace(now.current.work.submitted.documentId, next);
+      if (kept && alive.current) setMark(next);
+      return kept;
     },
     onText: () => {
       const content = editor.current?.getJSON().content;
