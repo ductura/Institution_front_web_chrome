@@ -12,9 +12,6 @@ export { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS };
 
 export type TableAvailability = { enabled: true } | { enabled: false; reason: string };
 
-/** Novi prikaz u dijalogu: dva retka po dva stupca, kao u prototipu. */
-export const STARTER_CELLS = " | \n | ";
-
 /** Tablica postoji samo u shemi v4 (blok `table` s poljem `rows`). */
 export function supportsTables(schema: Schema, schemaVersion: number | undefined): boolean {
   const node = schema.nodes.table;
@@ -69,10 +66,18 @@ function unpaddedRows(text: string): string[][] | null {
 
 export type TableDraft = { cells: string; header: boolean; title: string; source: string };
 
-/** Unos dijaloga kao `TableInput`, ili null kad ga dokument ne bi prihvatio. */
-export function tableInputOf(draft: TableDraft): TableInput | null {
-  const rows = parseCells(draft.cells);
-  if (rows === null) return null;
+/**
+ * Unos dijaloga kao `TableInput`, ili null kad ga dokument ne bi prihvatio. Uz `size` (polja "Broj redaka" i
+ * "Broj stupaca") i tablica bez teksta ulazi u rad, kao u oglednom radu, a prazni retci na kraju ostaju.
+ */
+export function tableInputOf(draft: TableDraft, size?: { rows: number; columns: number }): TableInput | null {
+  const filled = parseCells(draft.cells);
+  if (filled === null && (!size || cellCountOf(draft.cells) > 0)) return null;
+  const rows = filled ?? [];
+  if (size && size.rows * size.columns <= MAX_TABLE_CELLS) {
+    const width = rows[0]?.length ?? size.columns;
+    while (rows.length < size.rows) rows.push(Array<string>(width).fill(""));
+  }
   const title = tidyText(draft.title);
   const source = tidyText(draft.source);
   const input: TableInput = { rows, header: draft.header, ...(title ? { title } : {}), ...(source ? { source } : {}) };

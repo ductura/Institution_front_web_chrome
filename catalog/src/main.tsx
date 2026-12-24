@@ -19,6 +19,10 @@ import { DeclarationFlow } from "./declaration-flow";
 const SHELL_ONLY = new Set(["PanelTabs", "NotificationBell", "SideShell", "EntryScreen"]);
 const shellOnly = (name: string) => name in SCREEN_ENTRIES || SHELL_ONLY.has(name);
 
+// ?only=<name> draws that one component, for a test that needs no other (the whole catalogue is slow on a busy runner).
+const only = new URLSearchParams(location.search).get("only");
+const shown = [...Object.entries(ENTRIES), ...Object.entries(SCREEN_ENTRIES)].filter(([name]) => only === null || name === only);
+
 const theme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
 document.documentElement.setAttribute("data-theme", theme);
 
@@ -26,7 +30,7 @@ function Catalog() {
   return (
     <main className={styles.page}>
       <h1>Katalog komponenti</h1>
-      {[...Object.entries(ENTRIES), ...Object.entries(SCREEN_ENTRIES)].map(([name, states]) => (
+      {shown.map(([name, states]) => (
         <section key={name} id={name} aria-labelledby={`${name}-h`} className={styles.component}>
           <h2 id={`${name}-h`}>{name}</h2>
           {(shellOnly(name) ? ["ljuska"] as const : ["ljuska", "list"] as const).map((surface) => (
@@ -45,15 +49,15 @@ function Catalog() {
           ))}
         </section>
       ))}
-      <DeclarationFlow />
-      <section id="SaveStatus" aria-labelledby="save-status-title" className={styles.component}>
+      {only === null && <DeclarationFlow />}
+      {only === null && <section id="SaveStatus" aria-labelledby="save-status-title" className={styles.component}>
         <h2 id="save-status-title">Stanje spremanja</h2>
         <ul className={styles.saveStatus}>
           {[SavedOnDevice, SavedOnServer, Saving, Unsaved, Offline, OfflineUnsaved, Blocked].map(({ args }, index) => (
             <li key={index}><SaveStatus {...args} /></li>
           ))}
         </ul>
-      </section>
+      </section>}
     </main>
   );
 }

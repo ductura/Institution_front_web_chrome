@@ -10,7 +10,7 @@ export const retentionMessages = {
     placeUnconfirmed: "Nije potvrđeno je li zadržavanje postavljeno. Provjerite popis prije ponovnog pokušaja.",
     releaseUnconfirmed: "Nije potvrđeno je li zadržavanje skinuto. Provjerite popis prije ponovnog pokušaja.",
     invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
-    stale: "Zadržavanje je u međuvremenu skinuto ili ne postoji. Popis je ponovno učitan.",
+    stale: "Zadržavanje je u međuvremenu skinuto ili ne postoji. Provjerite popis.",
     releaseForbidden: "Ovo zadržavanje ne možete skinuti. Zadržavanje koje ste sami postavili skida drugi administrator ili mrežni inženjer.",
     missingSubject: "Predmet s tom oznakom ne postoji. Provjerite vrstu i oznaku predmeta.",
   },

@@ -397,7 +397,7 @@ function ProofView({ proof, picture: shown, label, deps, onClose, onShow, onRemo
     return () => { live = false; };
   }, [deps, proof, shown]);
   return (
-    <Dialog open title={t.viewTitle} onClose={onClose} actions={<>{onRemove && <span className={styles.removeSlot}><Button tone="quiet" onClick={onRemove}>{t.removeProof}</Button></span>}<Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}<Button onClick={onClose}>{t.close}</Button></>}>
+    <Dialog sheet open title={t.viewTitle} onClose={onClose} actions={<>{onRemove && <span className={styles.removeSlot}><Button tone="quiet" onClick={onRemove}>{t.removeProof}</Button></span>}<Button tone="quiet" onClick={() => { requestNoteFromProof({ sourceId: proof.sourceId, page: proof.page, note: proof.note ?? "" }); onClose(); }}>{t.makeNote}</Button>{onShow &&<Button tone="quiet" onClick={onShow}>{t.showCitation}</Button>}</>}>
       <p>{label}</p>
       <p className={styles.muted}>{t.viewMeta.replace("{page}", proof.page)}</p>
       {proof.note && <p>{t.viewNote.replace("{note}", proof.note)}</p>}

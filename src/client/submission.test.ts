@@ -531,8 +531,29 @@ describe("notes (TODO(ugovor))", () => {
   it("sends the assignment and the text, and reads the added note", async () => {
     const calls: Parameters<LocalCall>[] = [];
     expect(await addNote(local(201, { note }, calls), ASSIGNMENT, note.text)).toEqual({ kind: "added", note });
-    expect(calls).toEqual([["student.submission-notes.post", { params: { assignmentId: ASSIGNMENT }, body: { assignmentId: ASSIGNMENT, text: note.text } }]]);
+    expect(calls).toEqual([["student.submission-notes.post", { params: { assignmentId: ASSIGNMENT }, body: { assignmentId: ASSIGNMENT, text: note.text, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]]);
     expect(await addNote(local(422, null), ASSIGNMENT, note.text)).toEqual({ kind: "greska", code: "invalid" });
+  });
+
+  it("keeps the key of a note whose answer was lost, and takes a new one for another text or after a refusal", async () => {
+    const calls: Parameters<LocalCall>[] = [];
+    const keyOf = async (text: string, status = 503) => {
+      await addNote(local(status, null, calls), ASSIGNMENT, text);
+      return (calls.at(-1)![1] as { body: { requestKey: string } }).body.requestKey;
+    };
+    const first = await keyOf("Prva ogledna napomena.");
+    expect(await keyOf("Prva ogledna napomena.")).toBe(first);
+    const second = await keyOf("Druga ogledna napomena.");
+    expect(second).not.toBe(first);
+    expect(await keyOf("Druga ogledna napomena.", 422)).toBe(second);
+    expect(await keyOf("Druga ogledna napomena.")).not.toBe(second);
+  });
+
+  it("a note refused after a lost answer stays unknown: the first attempt may have written it", async () => {
+    const calls: Parameters<LocalCall>[] = [];
+    const lost = await addNote(local(503, null, calls), ASSIGNMENT, "Treća ogledna napomena.");
+    expect(await addNote(local(422, null, calls), ASSIGNMENT, "Treća ogledna napomena.")).toEqual(lost);
+    expect(await addNote(local(422, null, calls), ASSIGNMENT, "Četvrta ogledna napomena.")).not.toEqual(lost);
   });
 
   it.each([["empty", ""], ["blank", " \n\t "], ["601 characters", "a".repeat(NOTE_MAX + 1)]])(

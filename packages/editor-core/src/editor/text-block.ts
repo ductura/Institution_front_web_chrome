@@ -31,12 +31,37 @@ export function separateBreak(tr: Transaction) {
   closeHistory(tr).setMeta(breakKey, true);
 }
 
+/**
+ * Enter in one of the versions of a paragraph (`variantGroup`): only the block that keeps the text before the caret, or
+ * all of it when Enter is pressed before its first letter, stays a version. The new block is ordinary text. As a
+ * version it would be deleted, with what the author wrote on in it, once another version is kept.
+ */
+function variantEnter(editor: Editor): boolean {
+  const { $from, $to } = editor.state.selection;
+  const { type, attrs } = $from.parent;
+  if ($from.depth !== 1 || !$from.sameParent($to) || typeof attrs.variantGroup !== "string") return false;
+  const marks = editor.state.storedMarks ?? $from.marks();
+  return editor.commands.command(({ tr, dispatch }) => {
+    if (!dispatch) return true;
+    tr.deleteSelection();
+    const at = tr.selection.$from;
+    const plain = { ...attrs, nodeId: null, variantGroup: null };
+    if (at.parentOffset === 0 && at.parent.content.size) tr.insert(at.before(), type.create(plain));
+    else tr.split(at.pos, 1, [{ type, attrs: plain }]);
+    tr.ensureMarks(marks).scrollIntoView();
+    separateBreak(tr);
+    return true;
+  });
+}
+
 /** Top-level paragraphs, headings and the middle of a flat item. Selection,
  * composition, code, nested content and atoms keep their own key handling. */
 export function writingEnter(editor: Editor): boolean {
   const { $from, empty } = editor.state.selection;
   const { parent } = $from;
-  if (!editor.isEditable || editor.view.composing || !empty || $from.depth !== 1) return false;
+  if (!editor.isEditable || editor.view.composing) return false;
+  if (variantEnter(editor)) return true;
+  if (!empty || $from.depth !== 1) return false;
   const heading = parent.type.name === "heading";
   if (!heading && parent.type.name !== "paragraph") {
     if (!["bulletItem", "orderedItem", "quote"].includes(parent.type.name)) return false;

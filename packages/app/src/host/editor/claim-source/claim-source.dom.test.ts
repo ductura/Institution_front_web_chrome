@@ -54,7 +54,11 @@ describe("Traži izvor", () => {
     await act(async () => {
       current!.view.focus();
       current!.view.dispatch(current!.state.tr.setSelection(TextSelection.create(current!.state.doc, 1, 11)));
-      await new Promise((r) => setTimeout(r, 20));
+    });
+    // The bubble opens on a timer; wait for its button, a fixed pause is too short on a busy machine.
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+      expect(button("Više")).toBeDefined();
     });
     await act(async () => { button("Više").click(); });
     await act(async () => { button("Traži izvor").click(); });

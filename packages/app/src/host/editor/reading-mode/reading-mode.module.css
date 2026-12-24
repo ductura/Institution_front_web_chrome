@@ -51,8 +51,6 @@
 :global(html[data-reading-paragraph-gap="24"] body .sheet:not([data-paged]) .editor-surface .ProseMirror > p:not([data-block]):not(.variant)) { margin-block-end: 24pt; }
 }
 
-.spacing { display: grid; gap: 10px; min-width: 0; }
-dialog .spacing label > select { min-height: 44px !important; font-size: 16px; }
 .controls { display: grid; gap: 12px; }
 .help { margin: 0; }
 .group { display: grid; gap: 4px; }

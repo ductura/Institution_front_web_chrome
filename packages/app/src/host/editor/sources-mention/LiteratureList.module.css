@@ -7,3 +7,6 @@
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lnk { border: 0; background: transparent; padding: 0; color: var(--accent); font-size: 12.5px; text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px; cursor: pointer; }
 .lnk:hover { color: var(--accent-hover); }
+/* Under the edit form of a source: its proofs and "Ukloni", after a thin line, no card. */
+.under { display: grid; justify-items: start; gap: 8px; margin-top: 16px; padding-top: 12px; border-block-start: 1px solid var(--rule); }
+.under > :not(button) { justify-self: stretch; margin: 0; }

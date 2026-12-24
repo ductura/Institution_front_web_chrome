@@ -60,6 +60,24 @@ async function choose(name = "rad.ductura", direct = false) {
 }
 
 describe("Studio import into the open work", () => {
+  it("shows what is stated about an AI tool before anything is sent, as plain text", async () => {
+    const picture = { id: "krug", kind: "image", title: "Krug", assets: [], history: null, data: { ai: [
+      { tool: "<b>Primjer alata</b>", at: "2026-12-22T10:15:00.000Z", prompt: "Prvi redak\n<img src=x> https://primjer.hr" },
+      { tool: "Bez upita", at: "2026-12-22T10:15:00.000Z" }, { tool: 1 }] } };
+    api.read.mockResolvedValue([block, picture]);
+    await choose();
+    const text = by("fieldset").textContent!;
+    expect(text).toContain("Navedeno: iz AI alata, <b>Primjer alata</b>, 22. prosinca 2026. u 11:15");
+    expect(text).toContain("Prvi redak\n<img src=x> https://primjer.hr");
+    expect(text).toContain("Upit nije sačuvan.");
+    expect(text).toContain("Podatak o AI alatu nije čitljiv.");
+    expect(document.querySelector("fieldset :is(b, a, img)")).toBeNull();
+    expect(document.body.textContent).not.toContain("Uz odabrane crteže šalju se");
+    await click(checks()[1]!);
+    expect(document.body.textContent).toContain("Uz odabrane crteže šalju se i naziv AI alata, vrijeme i sačuvani upit.");
+    expect(api.confirm).not.toHaveBeenCalled();
+    expect((await axe.run(by("dialog"), { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
   it("only sends the checked part after confirmation and preserves the chapter", async () => {
     await choose();
     expect(button("Potvrdi uvoz").disabled).toBe(true);

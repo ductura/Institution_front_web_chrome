@@ -200,7 +200,7 @@ describe("notes (PD-4)", () => {
     expect(await loadNotes(undefined, ASSIGNMENT)).toEqual<NotesRead>({ kind: "unavailable" });
     const result = await saveNote(undefined, ASSIGNMENT, "Ogledna napomena.");
     expect(result.kind).toBe("nepoznato");
-    expect(noteFailure(result)).toContain("Nije potvrđeno je li napomena dodana.");
+    expect(noteFailure(result)).toContain("Nije poznato je li napomena dodana.");
   });
 
   it("a session that ended is named", () => {

@@ -157,13 +157,13 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
     expect(dialog().textContent).toContain(t.canWithWarnings);
     expect(dialog().textContent).not.toContain(t.blocked);
-    expect(dialog().textContent).toContain(t.warnsGroup);
-    expect(dialog().textContent).not.toContain(t.blocksGroup);
+    expect(dialog().querySelector('[data-severity="warn"]')?.textContent).toContain(t.warns);
+    expect(dialog().querySelector('[data-severity="block"]')).toBeNull();
     expect(dialog().textContent).toContain("Ogledno mjesto za provjeru.");
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
-  it("a blocking item and a warning stand in separate groups with different icons, and each leads to its place", async () => {
+  it("a blocking item stands before a warning, each says which it is with its own icon, and each leads to its place", async () => {
     net.online = false;
     const onGoToPos = vi.fn();
     const host = document.createElement("div");
@@ -181,9 +181,9 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     const text = dialog().textContent ?? "";
     expect(text).toContain(t.blocked);
     expect(text).not.toContain(t.nothingBlocks);
-    expect(text).toContain(t.blocksGroup);
-    expect(text).toContain(t.warnsGroup);
-    expect(text.indexOf(t.blocksGroup)).toBeLessThan(text.indexOf(t.warnsGroup));
+    expect([...dialog().querySelectorAll("[data-severity]")].map((row) => row.getAttribute("data-severity"))).toEqual(["block", "warn"]);
+    expect(dialog().querySelector('[data-severity="block"] b')?.firstChild?.textContent).toBe(t.blocks);
+    expect(dialog().querySelector('[data-severity="warn"] b')?.textContent).toContain(t.warns);
     // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
     const iconOf = (severity: string) => dialog().querySelector(`[data-severity="${severity}"] svg[aria-hidden="true"]`)?.innerHTML;
     expect(iconOf("block")).toBeTruthy();
@@ -194,6 +194,19 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(place?.textContent).toContain(t.goToPlace);
     await click(place);
     expect(onGoToPos).toHaveBeenCalledWith(42);
+  });
+
+  it("lists what is in order too, as the sample does, and claims a kept length only when the assignment sets one", async () => {
+    await show(server(CONFIRMED), { range: { min: 1, max: 5000 } });
+    const rows = () => [...dialog().querySelectorAll("[data-severity]")].map((row) => [row.getAttribute("data-severity"), row.querySelector("b")?.lastChild?.textContent]);
+    expect(rows()).toEqual([["ok", t.extent], ["ok", t.placesTitle]]);
+    expect(dialog().textContent).toContain("unutar zadanog opsega");
+    expect(dialog().textContent).toContain(t.nothingBlocks);
+    act(() => root?.unmount());
+    root = null;
+    await show(server(CONFIRMED));
+    expect(rows()).toEqual([["info", t.extent], ["ok", t.placesTitle]]);
+    expect(dialog().textContent).not.toContain("unutar zadanog opsega");
   });
 
   it("an optional declaration with an available form does not block explicit submission", async () => {

@@ -4,7 +4,6 @@ export const codeRunHr = {
   title: "Rezultat testova",
   notice: "Pokrenuto u vašem pregledniku; to nije provjera nastavnika i ne ulazi u ocjenu.",
   running: "Pokrećem testove…",
-  close: "Zatvori",
   retry: "Pokušaj ponovno",
   unavailable: "Testovi trenutačno nisu dostupni. Pokušajte ponovno.",
   frameFailed: "Pokretanje u pregledniku nije uspjelo. Pokušajte ponovno.",

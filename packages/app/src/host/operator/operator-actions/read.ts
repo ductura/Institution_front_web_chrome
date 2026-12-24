@@ -1,6 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-const OPERATION = "institution.operator-actions.get";
+const OPERATION = "institution.operator-actions-second.get";
 type Answer = Extract<ApiResult<typeof OPERATION>, { ok: true }>["body"];
 /** ARH-S9d: the server may record a kind of action the contract here does not know yet, so `action` is any code. */
 export type OperatorActionEntry = Omit<Answer["entries"][number], "action"> & { action: string };
@@ -10,7 +10,7 @@ type OperatorActionsRead = { kind: "ready"; data: OperatorActionsData } | { kind
 export type OperatorActionsState = OperatorActionsRead | { kind: "loading" };
 
 /**
- * ARH-E8 (D-199): one read of institution.operator-actions.get through the shared client. The page sends no
+ * ARH-E8 (D-199): one read of institution.operator-actions-second.get through the shared client. The page sends no
  * institution: the server scopes the answer to the session's own. An answer that mixes institutions is not
  * shown at all ("unavailable"), so another faculty's entries never reach the page. 401/403 is "denied".
  */

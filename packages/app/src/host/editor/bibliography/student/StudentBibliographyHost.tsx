@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Dialog, Select, TextArea } from "@ductura/ui";
+import { Button, Dialog, FileInput, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
-import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
@@ -374,6 +374,7 @@ export function Unavailable({ assignmentId, courseId }: { assignmentId: string |
 export function ImportRefs({ editor, sources, editable }: { editor: Editor; sources: readonly BibSource[]; editable: boolean }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
+  const ids = useId();
   const [scan, setScan] = useState<ScanResult | "busy" | null>(null);
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
 
@@ -405,12 +406,12 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
     {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
       <p>{t.importIntro}</p>
       <TextArea label={t.importText} value={text} rows={6} onChange={(e) => { setText(e.currentTarget.value); setResult(""); }} />
-      <label className={styles.file}>{t.importFile}
-        <input type="file" accept=".bib,.ris,.txt" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></label>
+      <div className={styles.file}><label htmlFor={`${ids}-list`}>{t.importFile}</label>
+        <FileInput id={`${ids}-list`} accept=".bib,.ris,.txt" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
       <Button disabled={text.trim() === ""} onClick={run}>{t.importRun}</Button>
       <p role="status">{result}</p>
-      <label className={styles.file}>{t.scan}
-        <input type="file" accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></label>
+      <div className={styles.file}><label htmlFor={`${ids}-scan`}>{t.scan}</label>
+        <FileInput id={`${ids}-scan`} accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></div>
       <p role="status">{scan === "busy" ? t.scanBusy : scan === null ? "" : scan.kind === "isbn" ? (scan.filled ? t.scanFilled(scan.isbn) : t.scanFound(scan.isbn))
         : scan.kind === "unsupported" ? t.scanUnsupported : scan.kind === "none" ? t.scanNone : t.scanFailed}</p>
     </div>}

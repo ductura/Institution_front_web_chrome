@@ -1166,10 +1166,6 @@
   color: #704b12;
 }
 
-.popCard p {
-  margin: 4px 0 0;
-}
-
 /* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
    dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
 .pop {

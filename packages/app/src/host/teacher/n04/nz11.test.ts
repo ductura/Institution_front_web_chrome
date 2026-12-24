@@ -23,6 +23,10 @@ describe("NZ-11 state filters", () => {
     ]);
     expect(stateOptions([]).at(-1)?.label).toBe("Dorada (0)");
   });
+  it("says that a state was not read instead of counting nobody in it", () => {
+    expect(stateOptions(STUDENTS, ["late", "revision"]).map((o) => o.label).slice(-2)).toEqual(["Nakon roka: nedostupno", "Dorada: nedostupno"]);
+    expect(stateOptions([], ["revision"]).at(-2)?.label).toBe("Nakon roka (0)");
+  });
   it("filters by state and by group together", () => {
     expect(names(listedStudents(STUDENTS, "", "late", "surname"))).toEqual(["Luka Ćosić"]);
     expect(names(listedStudents(STUDENTS, "Grupa 2", "submitted", "surname"))).toEqual(["Eva Ban", "Ana Šarić"]);

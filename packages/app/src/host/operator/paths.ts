@@ -1,5 +1,5 @@
 /**
- * NF-O-STRANICE-PRAVA: the log of actions (institution.admin-actions.get), the problem reports and the
+ * NF-O-STRANICE-PRAVA: the log of actions (institution.admin-actions-second.page.get), the problem reports and the
  * institution's display mark serve the faculty, not the operator, so they live in the administrator's
  * shell under /ustanova (src/routes.ts lists them through the administrator's navigation).
  */

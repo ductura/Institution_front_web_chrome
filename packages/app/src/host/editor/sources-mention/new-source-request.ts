@@ -5,7 +5,7 @@
  */
 import type { Editor } from "@tiptap/core";
 
-import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { askInPanel, requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
 
 export const NEW_SOURCE_REQUEST = "ductura:source-new";
@@ -51,13 +51,11 @@ export function requestEditSource(sourceId: string, target: EventTarget = docume
 }
 
 /**
- * ED-CIJELI (C-23, prototype srcEdit "Dopuni"): opens the edit form of a source. The Literatura panel is opened
- * first when its list is not on the page yet, and the request is repeated once it is there.
+ * ED-CIJELI (C-23, prototype srcEdit "Dopuni"): opens the edit form of a source. The Literatura panel is brought
+ * to the front first, and the request is repeated until its list is there.
  */
 export function openSourceEdit(sourceId: string, target: EventTarget = document): void {
-  if (requestEditSource(sourceId, target)) return;
-  requestPanel("sources", target);
-  setTimeout(() => { requestEditSource(sourceId, target); }, 150);
+  askInPanel("sources", () => requestEditSource(sourceId, target), target);
 }
 
 export const IMPORT_SOURCES_REQUEST = "ductura:source-import-request";
@@ -67,9 +65,19 @@ export function requestImportSources(target: EventTarget = document): boolean {
   return !target.dispatchEvent(new Event(IMPORT_SOURCES_REQUEST, { cancelable: true }));
 }
 
-/** The palette's "Uvoz izvora": opens the Literatura panel first when its list is not on the page yet, then asks again. */
+/** The palette's "Uvoz izvora": brings the Literatura panel to the front, then asks its list. */
 export function openImportSources(target: EventTarget = document): void {
-  if (requestImportSources(target)) return;
-  requestPanel("sources", target);
-  setTimeout(() => { requestImportSources(target); }, 150);
+  askInPanel("sources", () => requestImportSources(target), target);
+}
+
+export const SYNC_SOURCES_REQUEST = "ductura:source-sync-request";
+
+/** Asks the open Literatura list to open "Uskladi literaturu"; false when no list is listening. */
+export function requestSyncSources(target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new Event(SYNC_SOURCES_REQUEST, { cancelable: true }));
+}
+
+/** The palette's "Uskladi literaturu": brings the Literatura panel to the front, then asks its list. */
+export function openSyncSources(target: EventTarget = document): void {
+  askInPanel("sources", () => requestSyncSources(target), target);
 }

@@ -1,12 +1,13 @@
 // NF-7 OA-3, OA-6, OA-7 over a fake institution server (page.route); invented data only.
 // NF-O-STRANICE-PRAVA: the pages are the administrator's, under /ustanova; the operator is not linked to them.
-// OA-3 "Dnevnik radnji" and OA-7 "Prijave problema" read institution.admin-actions.get and
+// OA-3 "Dnevnik radnji" and OA-7 "Prijave problema" read institution.admin-actions-second.page.get and
 // support.problem-reports.get (and set a report's state) through the shared client: loading, empty,
 // error and "no authority" are all shown. OA-6: the export requests show
 // their state in words, and a second request for the same student is refused (on the page and on 409).
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, test, type Page, type Route } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { expectSpacedPager, measuredGap } from "./fixtures/pager";
 
 // The operator and the application's administrator are no roles of the institution: the session carries each as a field of its own (SRV #1865).
 const ME = (accounts: string[]) => me({
@@ -45,15 +46,14 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
-const LOG = "/api/v1/institution/admin-actions";
+const LOG = "/api/v1/institution/admin-actions-v2/page";
+const OPERATOR_LOG = "/api/v1/institution/operator-actions-v2";
 const REPORTS = "/api/v1/problem-reports";
-const ACTIONS = {
-  truncated: false,
-  entries: [
-    { at: "2026-11-20T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed" },
-    { at: "2026-11-22T10:30:00.000Z", actorRole: "operator", action: "role_confirmed", subjectRole: "teacher", outcome: "completed" },
-  ],
-};
+type LogEntry = { at: string; actorRole: string; action: string; subjectRole: string | null; outcome: string; actorName: string | null };
+const ACTIONS: LogEntry[] = [
+  { at: "2026-11-20T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: null },
+  { at: "2026-11-22T10:30:00.000Z", actorRole: "operator", action: "role_confirmed", subjectRole: "teacher", outcome: "completed", actorName: null },
+];
 const report = (n: number, over: Record<string, unknown> = {}) => ({
   reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: `Ogledni opis prijave ${n}`,
   route: "/student", appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
@@ -63,6 +63,26 @@ const report = (n: number, over: Record<string, unknown> = {}) => ({
 /** Answers one path with `status` and `json`; the fake server counts every other call. */
 async function answer(page: Page, path: string, status: number, json: unknown) {
   await page.route(`**${path}`, (route) => route.fulfill({ status, json }));
+}
+
+const plain = (text: string) => text.replace(/đ/g, "d").replace(/Đ/g, "D").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** The server's part of the log: filters the whole log, newest first, 50 to a page, 404 past the last. */
+function logPage(route: Route, entries: readonly LogEntry[]) {
+  const { action, actorRole, actorName, page = "1" } = Object.fromEntries(new URL(route.request().url()).searchParams);
+  if (actorName !== undefined && actorName.length < 2) return route.fulfill({ status: 422, json: { error: "invalid_input" } });
+  const matching = [...entries].sort((a, b) => b.at.localeCompare(a.at)).filter((e) =>
+    (action === undefined || e.action === action) && (actorRole === undefined || e.actorRole === actorRole) &&
+    (actorName === undefined || (e.actorName !== null && plain(e.actorName).includes(plain(actorName)))));
+  const start = (Number(page) - 1) * 50;
+  if (start > 0 && start >= matching.length) return route.fulfill({ status: 404, json: { error: "not_found" } });
+  return route.fulfill({ json: { entries: matching.slice(start, start + 50), page: Number(page), pageSize: 50, total: matching.length } });
+}
+const isLog = (url: URL) => url.pathname === LOG;
+/** Serves the log and returns the query of every read of it. */
+async function serveLog(page: Page, entries: readonly LogEntry[]) {
+  const asked: string[] = [];
+  await page.route(isLog, (route) => { asked.push(new URL(route.request().url()).search); return logPage(route, entries); });
+  return asked;
 }
 
 const NAV = "Glavna navigacija";
@@ -79,7 +99,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       await fakeServer(page, ["institution_admin"]);
-      await answer(page, LOG, 200, ACTIONS);
+      await serveLog(page, ACTIONS);
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
       await page.goto("/aplikacija/ustanova/dnevnik-radnji");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dnevnik radnji");
@@ -174,7 +194,7 @@ for (const width of [390, 1280]) {
 
 test("NF-O-STRANICE-PRAVA: an old /operater address forwards to the page's new one; the operator ends at its own home", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
-  await answer(page, LOG, 200, ACTIONS);
+  await serveLog(page, ACTIONS);
   await answer(page, REPORTS, 200, { reports: [], truncated: false });
   for (const { old, now, label } of MOVED) {
     await page.goto(`/aplikacija${old}`);
@@ -199,7 +219,7 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
     actorRole: n % 3 === 0 ? "operator" : "institution_admin", action: n % 2 === 0 ? "rule_published" : "hold_placed",
     subjectRole: null, outcome: "completed", actorName: n === 0 ? "Đuro Čakić" : n % 5 === 0 ? null : `Ogledna Osoba ${n}`,
   }));
-  await answer(page, LOG, 200, { entries: many, truncated: false });
+  const asked = await serveLog(page, many);
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
   await expect(log.getByRole("listitem")).toHaveCount(25);
@@ -211,6 +231,11 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   await expect(log.getByRole("listitem")).toHaveCount(5);
   await expect(page.getByText("Stranica 2 od 2")).toBeVisible();
 
+  // One character asks for one more and changes nothing; the server is asked from the second one on.
+  await page.getByLabel("Ime izvršitelja").fill("d");
+  await expect(page.getByText("Upišite još jedan znak da pretraga krene.")).toBeVisible();
+  await expect(page.getByText("Stranica 2 od 2")).toBeVisible();
+  expect(asked).toEqual([""]);
   await page.getByLabel("Ime izvršitelja").fill("djuro");
   await expect(page.getByText("Nema radnji za odabrane filtre")).toBeVisible();
   await page.getByLabel("Ime izvršitelja").fill("duro cakic");
@@ -222,16 +247,47 @@ test("NF-A-DNEVNIK-IMENA-WEB: names beside the role, filters narrow the rows, an
   expect(await serious(page)).toEqual([]);
 });
 
-// ARH-S9d (Institution_server claude/arh-s9d-potpun-trag, claude/arh-s9d-dijeljene-rute): kinds the contract here does not list yet.
+test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filter returns to page 1", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  await serveLog(page, Array.from({ length: 60 }, (_, n) => ({
+    at: new Date(Date.UTC(2026, 10, 28, 12) - n * 3_600_000).toISOString(), actorRole: "institution_admin",
+    action: n === 59 ? "hold_placed" : "rule_published", subjectRole: null, outcome: "completed", actorName: `Ogledna Osoba ${n}`,
+  })));
+  await page.goto("/aplikacija/ustanova/dnevnik-radnji");
+  const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
+  await expect(page.getByText("Prikazano 1–25 od 60")).toBeVisible();
+  // The count and the pages keep the card's own gap; a wrapper around them would lose it.
+  const gaps = await page.getByRole("navigation", { name: "Stranice dnevnika radnji" }).evaluate((nav) => {
+    const count = nav.previousElementSibling!, list = count.previousElementSibling!;
+    const box = (el: Element) => el.getBoundingClientRect();
+    return [box(count).top - box(list).bottom, box(nav).top - box(count).bottom];
+  });
+  for (const gap of gaps) expect(measuredGap(gap)).toBeGreaterThanOrEqual(8);
+  await expectSpacedPager(page, "Stranice dnevnika radnji");
+  const next = page.getByRole("button", { name: "Sljedeća stranica" });
+  await next.click();
+  await expect(page.getByText("Prikazano 26–50 od 60")).toBeVisible();
+  await next.click();
+  await expect(page.getByText("Prikazano 51–60 od 60")).toBeVisible();
+  await expect(log.getByRole("listitem")).toHaveCount(10);
+  await expect(log).toContainText("Ogledna Osoba 59");
+  expect(await serious(page)).toEqual([]);
+
+  await page.getByLabel("Radnja", { exact: true }).selectOption("hold_placed");
+  await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
+  await expect(log).toContainText("Ogledna Osoba 59");
+});
+
+// ARH-S9d: the kinds the server records, and one the contract does not list.
 for (const width of [400, 1440]) {
   test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: "dark" });
     await fakeServer(page, ["institution_admin"]);
     const kinds = ["course_setting_changed", "institution_setting_changed", "mentor_substitution_ended", "course_group_teacher_assigned", "thesis_stage_changed", "brand_new_kind", "rule_published"];
-    await answer(page, LOG, 200, { truncated: false, entries: kinds.map((action, n) => ({
+    await serveLog(page, kinds.map((action, n) => ({
       at: `2026-12-${String(20 - n).padStart(2, "0")}T09:00:00.000Z`, actorRole: "institution_admin", action, subjectRole: null, outcome: "completed", actorName: "Ogledna Osoba",
-    })) });
+    })));
     await page.goto("/aplikacija/ustanova/dnevnik-radnji");
     const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
     await expect(log).toContainText("Postavka kolegija promijenjena");
@@ -239,10 +295,10 @@ for (const width of [400, 1440]) {
     await expect(page.locator("main")).not.toContainText("brand_new_kind");
     await page.getByLabel("Radnja", { exact: true }).selectOption("mentor_substitution_ended");
     await expect(page.getByText("Prikazano 1–1 od 1")).toBeVisible();
-    await expect(log).toContainText("Zamjena mentora prekinuta");
+    await expect(log).toContainText("Zamjena mentora završena");
     expect(await serious(page)).toEqual([]);
 
-    await answer(page, "/api/v1/institution/operator-actions", 200, { truncated: false, entries: ["app_state", "infrastructure_permission", "institution_branding", "first_admin", "institution_onboarding"].map((action, n) => ({
+    await answer(page, OPERATOR_LOG, 200, { truncated: false, entries: ["app_state", "infrastructure_permission", "institution_branding", "first_admin", "institution_onboarding"].map((action, n) => ({
       entryId: `00000000-0000-4000-8000-00000000000${n}`, operatorId: "abcdef12-0000-4000-8000-000000000001", action, outcome: "succeeded",
       at: `2026-12-${String(20 - n).padStart(2, "0")}T09:00:00.000Z`, institutionId: "00000000-0000-4000-8000-00000000000a",
     })) });
@@ -250,21 +306,32 @@ for (const width of [400, 1440]) {
     const actions = page.getByRole("table", { name: "Radnje operatera na ustanovi" });
     await expect(actions).toContainText("Promjena stanja aplikacije");
     await page.getByLabel("Radnja", { exact: true }).selectOption("institution_branding");
-    await expect(actions).toContainText("Promjena znaka ustanove");
+    await expect(actions).toContainText("Promjena izgleda ustanove");
     await expect(actions).not.toContainText("Promjena stanja aplikacije");
     expect(await serious(page)).toEqual([]);
   });
 }
 
+test("ARH-S9d: the pages of the operator's actions on the institution are spaced from their buttons", async ({ page }) => {
+  await fakeServer(page, ["institution_admin"]);
+  await answer(page, OPERATOR_LOG, 200, { truncated: false, entries: Array.from({ length: 60 }, (_, n) => ({
+    entryId: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`, operatorId: "abcdef12-0000-4000-8000-000000000001", action: "app_state", outcome: "succeeded",
+    at: new Date(Date.UTC(2026, 11, 20, 9) - n * 3_600_000).toISOString(), institutionId: "00000000-0000-4000-8000-00000000000a",
+  })) });
+  await page.goto("/aplikacija/ustanova/radnje-operatera");
+  await expect(page.getByText("Stranica 1 od 3")).toBeVisible();
+  await expectSpacedPager(page, "Stranice zapisa");
+});
+
 test("OA-3, OA-7: empty, error with a retry, and no authority are each said in words", async ({ page }) => {
   await fakeServer(page, ["institution_admin"]);
-  await answer(page, LOG, 200, { entries: [], truncated: false });
+  await serveLog(page, []);
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Još nema zabilježenih radnji")).toBeVisible();
 
-  await page.unroute(`**${LOG}`);
+  await page.unroute(isLog);
   let attempts = 0;
-  await page.route(`**${LOG}`, (route) => (attempts++ === 0 ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: ACTIONS })));
+  await page.route(isLog, (route) => (attempts++ === 0 ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : logPage(route, ACTIONS)));
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
   await page.getByRole("button", { name: "Pokušajte ponovno" }).click();

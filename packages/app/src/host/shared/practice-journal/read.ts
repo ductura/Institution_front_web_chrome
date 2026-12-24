@@ -3,6 +3,8 @@
 // list: "not found" (another student's practice reads the same as an unknown one), "signed out" and
 // "unavailable" are states of their own.
 import type { createApi, Input } from "@/client/api";
+import { answerWithKey } from "../actions/request-key";
+import { whyAfterUnknown, type AfterUnknown } from "../actions/write-outcome";
 
 type Api = ReturnType<typeof createApi>;
 /** The hours of one entry: the steps the contract allows. */
@@ -38,7 +40,8 @@ export type AddOutcome =
   | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
   /** 503, a timeout, a broken connection: the entry may have been recorded. */
-  | { readonly kind: "unknown" };
+  /** `why`: refused, but an earlier attempt with the same key may have been written. */
+  | { readonly kind: "unknown"; readonly why?: AfterUnknown };
 
 const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expired"]);
 const signedOut = (r: { readonly code: string }) => SIGNED_OUT.has(r.code);
@@ -72,10 +75,13 @@ export async function readEntries(call: Api, placementId: string): Promise<Entri
 export type NewEntry = { readonly date: string; readonly hours: Hours; readonly text: string; readonly correctsEntryId?: string };
 
 export async function addEntry(call: Api, placementId: string, body: NewEntry): Promise<AddOutcome> {
-  const r = await attempt(() => call("practice.entries.post", { params: { placementId }, query: undefined, body }));
+  const r = await attempt(() => answerWithKey(`practice.entries.post:${placementId}`, body, (requestKey) =>
+    call("practice.entries.post", { params: { placementId }, query: undefined, body: { ...body, requestKey } })));
   if (r === null) return { kind: "unknown" };
   if (r.ok) return { kind: "saved", entryId: r.body.entryId };
   if (signedOut(r)) return { kind: "signedOut" };
+  const why = whyAfterUnknown(r);
+  if (why !== undefined) return { kind: "unknown", why };
   switch (r.code) {
     case "not_found": return { kind: "notFound" };
     case "placement_closed": return { kind: "closed" };

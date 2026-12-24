@@ -95,8 +95,10 @@ export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile
   return nodes.length;
 }
 
-/** The sections (a heading and the text under it) the skeleton has and the work lacks; a section counts as present by its heading. */
-export function missingSections(doc: Node, profile: RuleProfile | null): { key: string; title: string }[] {
+export type StructureSection = { readonly key: string; readonly title: string; readonly present: boolean; readonly byRules: boolean };
+
+/** Every section of the skeleton, in its order: whether the work has it already (by its heading), and whether the rule profile names it. */
+export function structureSections(doc: Node, profile: RuleProfile | null): StructureSection[] {
   const have = new Set<string>();
   let anyTitle = false;
   doc.forEach((node) => {
@@ -104,8 +106,14 @@ export function missingSections(doc: Node, profile: RuleProfile | null): { key: 
     have.add(normal(node.textContent));
     if (node.attrs.level === 1) anyTitle = true;
   });
-  return skeletonParts(profile).flatMap((part) => part.type === "heading" && !(part.key === "cover" ? anyTitle : have.has(normal(part.text))) ? [{ key: part.key, title: part.text }] : []);
+  const named = new Set((profile?.sections ?? []).map(normal));
+  return skeletonParts(profile).flatMap((part) => part.type === "heading"
+    ? [{ key: part.key, title: part.text, present: part.key === "cover" ? anyTitle : have.has(normal(part.text)), byRules: named.has(normal(part.text)) }] : []);
 }
+
+/** The sections the work lacks. */
+export const missingSections = (doc: Node, profile: RuleProfile | null): { key: string; title: string }[] =>
+  structureSections(doc, profile).filter((s) => !s.present).map(({ key, title }) => ({ key, title }));
 
 /**
  * ED-OGL-4 (the sample's "Dopuni strukturu"): adds the headings the work lacks, each with its hint, in the skeleton's
