@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S keeps "Ručna kopija" as a named point of the work's history. The server's answer
 // is a fake; the copy is said to be saved only when the server kept it, and never before the tab's changes are confirmed.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { isManualCopyKey, listenManualCopyKey, manualCopyNote, saveManualCopy, type ManualCopyDeps } from "./manual-copy";
@@ -38,6 +38,10 @@ describe("the manual copy key", () => {
 });
 
 describe("saveManualCopy", () => {
+  // The wait has a deadline on the clock, so the clock is the test's own: a stall of a busy machine must not use it up.
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it("names the newest saved text 'Ručna kopija'", async () => {
     const { save, all } = deps();
     await expect(saveManualCopy(all)).resolves.toBe("saved");
@@ -47,14 +51,20 @@ describe("saveManualCopy", () => {
   it("waits until the tab's changes are confirmed before it asks the server", async () => {
     let pending = 3;
     const { save, all } = deps({ unconfirmed: () => pending-- > 0 });
-    await expect(saveManualCopy(all)).resolves.toBe("saved");
+    const outcome = saveManualCopy(all);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(save).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(outcome).resolves.toBe("saved");
     expect(pending).toBeLessThan(0);
     expect(save).toHaveBeenCalledTimes(1);
   });
 
   it("makes no copy of an older text when the changes stay unconfirmed", async () => {
     const { save, all } = deps({ unconfirmed: () => true, waitMs: 10 });
-    await expect(saveManualCopy(all)).resolves.toBe("unconfirmed");
+    const outcome = saveManualCopy(all);
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(outcome).resolves.toBe("unconfirmed");
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -69,7 +79,9 @@ describe("saveManualCopy", () => {
     let polls = 0;
     // The work is submitted while the key waits for the first poll's changes to be confirmed.
     const { save, all } = deps({ may: () => !submitted, unconfirmed: () => { submitted = true; return polls++ < 1; } });
-    await expect(saveManualCopy(all)).resolves.toBe("locked");
+    const outcome = saveManualCopy(all);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(outcome).resolves.toBe("locked");
     expect(save).not.toHaveBeenCalled();
   });
 
