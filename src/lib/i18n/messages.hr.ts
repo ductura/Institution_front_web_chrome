@@ -2857,13 +2857,13 @@ export const hr = {
       changes: "Promjene teksta u dokumentu, da se vidi kako je rad nastajao.",
       sources: "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",
+      rhythm: "Ritam pisanja: razmaci između unosa, bez podatka o tome koja je tipka pritisnuta. Iz vremena se računaju sesije, pauze i brzina, a student i nastavnik vide iste brojke.",
       access: "Tko je otvorio Vaš rad i kada.",
     },
     notRecorded: {
       heading: "Što se ne bilježi",
       keys: "Tipke. Bilježe se promjene teksta, ne pritisci tipki.",
       outside: "Ništa izvan editora: zaslon, kamera i druge kartice preglednika nisu dio rada.",
-      rhythm: "Mjere iz vremena pisanja: iz vremena promjena ne računaju se brzina, stanke ni bilo kakva druga mjera.",
       authorship: `Ocjena o tome tko je napisao tekst. ${APP_NAME} je ne izvodi ni ljudski ni strojno.`,
     },
     seen: {
@@ -3220,10 +3220,10 @@ export const whatIsRecordedHr = {
   teacher: { heading: "Što vidi nastavnik", text: "Stanje teksta spremljeno na poslužitelju i isti sažetak procesa koji vidite i Vi, u isto vrijeme." },
   rhythm: {
     heading: "Ritam unosa",
-    text: "Razmake između unosa, ne koje tipke. Uključuje ga i isključuje nastavnik, za predmet ili za pojedini zadatak.",
+    text: "Razmake između unosa, ne koje tipke. Bilježe se ako ih nastavnik nije isključio, za kolegij ili za pojedini zadatak.",
     toggle: "Bilježi ritam tipkanja",
   },
-  not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture. Razmaci između unosa bilježe se samo kad nastavnik to uključi, u retku Ritam unosa." },
+  not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture." },
   note: "Ništa od ovoga nije ocjena ni tvrdnja o autorstvu.",
   /** F4-EDI-R06: read-only overview of what the work holds besides the text. */
   recorded: {
