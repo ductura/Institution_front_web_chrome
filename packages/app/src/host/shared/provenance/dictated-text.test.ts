@@ -10,8 +10,8 @@ import type { OriginRead } from "./origin";
 import { markedTextReader } from "./text-read";
 
 // Plan Ductus#2095, conditions 4 and 5 (D-343): where every figure about a dictated phrase comes from. A percent is
-// work.origin-composition-second.get, a marked range is work.origin-segments.get; the label of one input is the
-// signed record's. Invented answers and text.
+// work.origin-composition-second.get, which counts recorded changes and no ranges; a marked range is
+// work.origin-segments.get; the label of one input is the signed record's. Invented answers and text.
 const ORIGIN = "https://ductura.example.invalid";
 const WORK = "izmisljeni-rad-1";
 const BLOCK = "00000000-0000-4000-8000-0000000000b1";
@@ -23,16 +23,17 @@ type Range = { readonly start: number; readonly end: number; readonly kind: stri
 const BEFORE: readonly Range[] = [{ start: 0, end: 10, kind: "typed" }, { start: 10, end: 21, kind: "pasted_unknown", unknownInput: true }];
 const AFTER: readonly Range[] = [{ start: 0, end: 21, kind: "typed" }];
 
-/** The server's answers for one stored revision; the counts are those of its ranges. */
+/** Shares that agree with neither set of ranges, so a figure taken from the ranges would show. */
+const SHARES = { typed: 70, pasted_known: 30 } as const;
+
+/** The server's answers for one stored revision. */
 function server(ranges: readonly Range[]) {
-  const total = ranges.reduce((n, r) => n + r.end - r.start, 0);
   const parts = KINDS.map((kind) => {
-    const own = ranges.filter((r) => (r.unknownInput === true ? "unknown_input" : r.kind) === kind);
-    const characters = own.reduce((n, r) => n + r.end - r.start, 0);
-    return { kind, characters, changes: own.length, percent: Math.round((1000 * characters) / total) / 10 };
+    const percent = kind in SHARES ? SHARES[kind as keyof typeof SHARES] : 0;
+    return { kind, percent, characters: percent * 2, changes: percent === 0 ? 0 : 1 };
   });
   const document = { schemaVersion: 3, nodes: [{ type: "paragraph", id: BLOCK, children: [{ type: "text", text: TEXT, marks: [] }] }] };
-  const composition = { parts, basis: { characters: total, changes: ranges.length } };
+  const composition = { parts, basis: { characters: 200, changes: 2 } };
   const segments = { revision: 4, segments: ranges.map((r) => ({ ...r, blockId: BLOCK, segmentRef: null })) };
   const asked: string[] = [];
   const fetchImpl = (async (url: RequestInfo | URL) => {
@@ -60,18 +61,20 @@ async function figures(ranges: readonly Range[]) {
   return {
     student, teacher,
     marks: text.kind === "text" ? text.text.marks.map((m) => m.kind) : text.kind,
-    summaryMarks: summary.kind === "ready" ? summary.value.marks.length : summary.kind,
+    summaryMarks: summary.kind === "ready" ? summary.value.marks : summary.kind,
   };
 }
 
 describe("a dictated phrase in the figures (D-343)", () => {
-  it("a work submitted before the change shows the figures it was stored with", async () => {
-    const shown = [["typed", 47.6], ["unknown_input", 52.4]];
-    expect(await figures(BEFORE)).toEqual({ student: shown, teacher: shown, marks: ["unknown_input"], summaryMarks: 2 });
+  const TYPED = "Upisano u Ducturi: 1";
+  const shown = [["typed", 70], ["pasted_known", 30]];
+
+  it("a work submitted before the change shows the ranges it was stored with, and the server's shares", async () => {
+    expect(await figures(BEFORE)).toEqual({ student: shown, teacher: shown, marks: ["unknown_input"], summaryMarks: [TYPED, "Uneseno bez tipkanja: 1"] });
   });
 
-  it("a phrase dictated after it is part of the typed share for both, and no range stands apart", async () => {
-    expect(await figures(AFTER)).toEqual({ student: [["typed", 100]], teacher: [["typed", 100]], marks: [], summaryMarks: 1 });
+  it("after it the phrase is a typed range, and the shares are the same numbers for both", async () => {
+    expect(await figures(AFTER)).toEqual({ student: shown, teacher: shown, marks: [], summaryMarks: [TYPED] });
   });
 
   it("only the label of one input reads the record's input without a key: no screen sets it beside a typed range", () => {
