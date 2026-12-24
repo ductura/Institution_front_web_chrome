@@ -64,7 +64,7 @@ export function slozi() {
   js = zamijeni("js", js, "const javi = o => parent.postMessage(o, '*');\n", "");
   js = izrezi("js", js, "let model = null,", "D.onExit = () => javi({ studio: 'zatvori' });\n", "");
   js = zamijeni("js", js, "D.close(); javi({ studio: 'pogled', kamo: n.dataset.pogled });", "D.host.view?.(n.dataset.pogled);");
-  js = zamijeni("js", js, "${h(model ? model.author + ', ' + model.title : '')}", "${h(D.host.read?.()?.title || '')}");
+  js = zamijeni("js", js, "${h(model ? model.author + ', ' + model.title : '')}", "${h([D.host.read?.()?.author, D.host.read?.()?.title].filter(Boolean).join(', '))}");
   js = zamijeni("js", js, "D.boot();\nconst ljuska = document.querySelector('.d30');",
     "addEventListener('DOMContentLoaded', () => {\nconst ljuska = document.querySelector('.d30');\nif (!ljuska) return;");
   js = izrezi("js", js, "addEventListener('message', e => {", "else javi({ studio: 'spreman' });\n", "}, { once: true });\n");
@@ -130,7 +130,7 @@ export function slozi() {
     "    okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });\n" +
     "    // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.\n" +
     "    // Prozor se zatvara prije nego što radnja (core.js) fokusira svoj element: modalni prozor odbija fokus izvan sebe.\n" +
-    "    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { okno.close(); setTimeout(() => zatvori(false)); } }, true);\n" +
+    "    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { window.dispatchEvent(new Event('studio-menu-row')); okno.close(); setTimeout(() => zatvori(false)); } }, true);\n" +
     "    // core.js može sam zatvoriti izbornik i tražiti fokus za gumb „Više”, što modalni prozor odbija: ako je fokus ostao bez mjesta, vraća se na gumb.\n" +
     "    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); const a = document.activeElement; if (!a || a === document.body) tipka.focus(); });\n" +
     "  }\n" +

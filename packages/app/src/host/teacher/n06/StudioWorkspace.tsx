@@ -37,6 +37,8 @@ type Props = {
   onWheel?: () => void;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
+  /** Name of the student, only when the screen around the Studio shows it as well (never while grading is anonymous). */
+  author?: string;
   version?: number;
   sources?: readonly StudioSource[];
   versions: readonly N11Version[];
@@ -206,7 +208,7 @@ export default function StudioWorkspace(props: Props) {
         if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
         if (wheel.current) modal.setAttribute("data-wheel", "");
         reviewed.current = input.blocks;
-        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current });
+        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current, author: props.author });
         setWaitingForText(props.version === undefined && !input.blocks.some(block => !block.level && block.text.trim()));
         frame.current?.focus();
       });

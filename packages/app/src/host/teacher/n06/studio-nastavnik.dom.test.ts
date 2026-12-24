@@ -106,6 +106,22 @@ it("shows text from the work as plain text in the title, quote and chapter row, 
   expect(shell.querySelector(".su-pocetna h1")!.textContent).toContain("Što želiš s ovim dijelom?");
 });
 
+it("puts the student's name before the title only when the app sends one, and only as text", async () => {
+  await open({ title: "Naslov rada", author: "Ime Prezime", blocks: [{ id: "p1", text: "Tekst." }] });
+  expect(document.querySelector(".su-rad")!.textContent).toBe("Ime Prezime, Naslov rada");
+});
+
+it("shows only the title when the app sends no name, as with anonymous grading", async () => {
+  await open({ title: "Naslov rada", blocks: [{ id: "p1", text: "Tekst." }] });
+  expect(document.querySelector(".su-rad")!.textContent).toBe("Naslov rada");
+});
+
+it("shows a hostile name as text", async () => {
+  await open({ title: "Naslov", author: hostile, blocks: [{ id: "p1", text: "Tekst." }] });
+  expect(document.querySelector(".su-rad")!.textContent).toBe(`${hostile}, Naslov`);
+  expect(document.querySelector(".su-rad img, .su-rad [onerror]")).toBeNull();
+});
+
 it("continues at a chapter whose title carries quotes and markup, as text", async () => {
   const { env } = await open({
     title: "Rad", blocks: [{ id: "h1", text: hostile, level: 1 }, { id: "p1", text: "Tekst odlomka." }],

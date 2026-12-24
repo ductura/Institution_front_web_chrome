@@ -68,7 +68,7 @@ function zaglavlje() {
   if (!g || g.querySelector('.su-glava')) return;
   const n = document.createElement('div');
   n.className = 'su-glava';
-  n.innerHTML = `<img src="./znak.svg" width="22" height="22" alt=""><strong>Studio</strong><span class="su-rad">${h(D.host.read?.()?.title || '')}</span>
+  n.innerHTML = `<img src="./znak.svg" width="22" height="22" alt=""><strong>Studio</strong><span class="su-rad">${h([D.host.read?.()?.author, D.host.read?.()?.title].filter(Boolean).join(', '))}</span>
     <button type="button" class="su-alati" data-dgo="home">${icon('LayoutGrid', 16)}<span>Svi alati</span></button>
     <button type="button" class="su-x" data-sys="close" aria-label="Zatvori Studio i vrati se na rad" title="Natrag na rad">${icon('X', 19)}</button>`;
   // Radnje starog zaglavlja premještaju se s osluškivačima, bez kopije logike: reprodukcija ostaje u zaglavlju, a izbornik
@@ -122,7 +122,7 @@ function zaglavlje() {
     okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });
     // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.
     // Prozor se zatvara prije nego što radnja (core.js) fokusira svoj element: modalni prozor odbija fokus izvan sebe.
-    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { okno.close(); setTimeout(() => zatvori(false)); } }, true);
+    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { window.dispatchEvent(new Event('studio-menu-row')); okno.close(); setTimeout(() => zatvori(false)); } }, true);
     // core.js može sam zatvoriti izbornik i tražiti fokus za gumb „Više”, što modalni prozor odbija: ako je fokus ostao bez mjesta, vraća se na gumb.
     okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); const a = document.activeElement; if (!a || a === document.body) tipka.focus(); });
   }

@@ -220,7 +220,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         follow={leavePlan} facts={() => leavePlan()} submitted={false} prepare={prepareRevision} />
       <StudioWorkspace key={"studio:" + workHref} workHref={workHref} replayParagraph={replayParagraph} documentId={documentId}
         assignmentId={facts.assignmentId} visible={studio === "studio"} wheelEnabled={!student && !selection && !planOpen && studio === null}
-        onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}
+        onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} author={facts.studentName ?? undefined} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={closeStudio} onComment={openComment}
         onTools={() => { setReplayParagraph(""); setStudio("native"); }} />
       {studio === "history" && <LiveHistoryDialog documentId={documentId} assignmentId={facts.assignmentId} workHref={workHref} versions={versions} close={closeStudio}

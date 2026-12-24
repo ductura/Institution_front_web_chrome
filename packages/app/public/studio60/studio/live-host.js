@@ -184,7 +184,8 @@
       ? input.offset : 0;
     const quote = text(input.quote);
     anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
-    return work;
+    const author = text(input.author).trim();
+    return author ? Object.freeze({ ...work, author }) : work;
   }
 
   function exit(type, extra) {
@@ -199,7 +200,9 @@
     const original = targets.get(id);
     return original !== undefined && exit('studio-jump', { id: original });
   }
-  let summary = null, summaryTicket = 0, source = null, pendingReturn = null;
+  let summary = null, summaryTicket = 0, source = null, fromMenu = false, menuRow = false, pendingReturn = null;
+  // A row of the Više window closes the window before the action runs; the generated header tells us which action came from it.
+  window.addEventListener('studio-menu-row', () => { menuRow = true; setTimeout(() => { menuRow = false; }); });
   function stopReturn() {
     pendingReturn?.disconnect();
     pendingReturn = null;
@@ -207,6 +210,8 @@
   function remember(trigger) {
     stopReturn();
     source = trigger;
+    fromMenu = menuRow || !!trigger?.closest?.('dialog.su-vise');
+    menuRow = false;
   }
   // The parent can ask before this frame is laid out again. Then focus once it is,
   // unless the user has moved focus meanwhile.
@@ -214,10 +219,11 @@
     stopReturn();
     const focus = () => {
       const previous = ['portfolio','preview','example','replay'].includes(from) ? source : null;
-      source = null;
+      const wasInMenu = ['portfolio','preview','example','replay'].includes(from) && fromMenu;
+      source = null; fromMenu = false;
       if (previous?.isConnected && previous.getClientRects().length) return previous.focus();
       // The opener was a row of the Više window, which closed with the action: focus goes to the button that opens it.
-      if (previous?.isConnected && previous.closest('dialog.su-vise')) return document.querySelector('[data-sys=teacher]')?.focus();
+      if (wasInMenu) return document.querySelector('[data-sys=teacher]')?.focus();
       const button = from === 'rehearsal' ? '[data-sys=teacher]' :
         from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
         from === 'preview' ? '[data-sys=preview]' :
@@ -226,7 +232,8 @@
         from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
         from === 'peer' ? '[data-do=as-peer-assignment]' :
         document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
-      document.querySelector(button)?.focus();
+      // The replay row lives in the closed Više window (core.js asks for it without a trigger), so the opener of that window gets the focus.
+      (document.querySelector(button) || (from === 'replay' ? document.querySelector('[data-sys=teacher]') : null))?.focus();
     };
     const hidden = () => !innerWidth || !document.documentElement.getClientRects().length;
     if (!hidden() || typeof ResizeObserver !== 'function') return focus();
