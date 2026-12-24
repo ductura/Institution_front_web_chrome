@@ -59,6 +59,13 @@ describe("Pokrivenost profila", () => {
     expect(host!.textContent).toContain("Previše zahtjeva");
     expect(host!.textContent).not.toContain("je na listi čekanja. Šalje");
   });
+  it("says the outcome is not known when the answer is lost, and lets the same request be sent again", async () => {
+    await mount({ send: async (): Promise<SendOutcome> => ({ kind: "unconfirmed" }) });
+    await act(async () => { requestButton().click(); });
+    expect(host!.textContent).toContain("Nije poznato je li zahtjev zaprimljen.");
+    expect(host!.textContent).not.toContain("je na listi čekanja. Šalje");
+    expect(requestButton().disabled).toBe(false);
+  });
   it("never calls app-admin.*: opening makes no request, and the button only lekta.faculty-requests.post", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {

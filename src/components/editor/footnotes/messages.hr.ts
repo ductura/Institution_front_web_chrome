@@ -9,6 +9,5 @@ export const footnoteMessages = {
   edit: "Uredi",
   remove: "Ukloni",
   cancel: "Odustani",
-  close: "Zatvori",
   unavailable: "Fusnotu sada nije moguće promijeniti.",
 } as const;

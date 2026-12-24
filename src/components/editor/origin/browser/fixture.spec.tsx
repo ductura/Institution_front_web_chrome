@@ -1,6 +1,8 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
+import type { Editor } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import { createEditorExtensions, SourceObserver, sourceOfChange, tiptapToCanonical } from "@/editor";
 import { CompositionWatch } from "../composition-watch";
@@ -19,11 +21,11 @@ function Fixture() {
   const editor = useEditor({
     extensions: [...createEditorExtensions(""), observer.extension, composition.extension, pace.extension],
     editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Tekst rada" } },
-    onTransaction: ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
+    onTransaction: ({ editor, transaction, appendedTransactions }: { editor: Editor; transaction: Transaction; appendedTransactions: Transaction[] }) => {
       const all = [transaction, ...appendedTransactions];
       const seen = observer.take(all);
       if (!all.some((tr) => tr.docChanged)) return;
-      tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), composition.composed(seen), pace.impossible));
+      tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), composition.composed(seen), pace.impossible), undoDepth(editor.state));
     },
   });
   const hooks = window as unknown as Record<string, unknown>;

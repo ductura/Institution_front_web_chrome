@@ -1,4 +1,5 @@
 import { Editor } from "@tiptap/core";
+import { undoDepth } from "@tiptap/pm/history";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,7 +45,7 @@ function writing() {
     state = result.state;
     const all = result.transactions;
     const seen = observer.take(all);
-    tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), seen.composing, pace.impossible));
+    tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), seen.composing, pace.impossible), undoDepth(state));
   };
   const endOfBlock = (): number => state.doc.firstChild!.nodeSize - 1;
   const endTask = (): void => { vi.advanceTimersByTime(1); };

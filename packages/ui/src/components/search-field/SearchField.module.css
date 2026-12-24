@@ -9,7 +9,7 @@
   --sf-edge-focus: color-mix(in srgb, var(--ink) 70%, transparent);
   --sf-halo: color-mix(in srgb, var(--ink) 6%, transparent);
   --sf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  position: relative; inline-size: var(--sf-w); max-inline-size: 100%; min-inline-size: 0;
+  position: relative; inline-size: var(--sf-rest, var(--sf-w)); max-inline-size: 100%; min-inline-size: 0;
   transition: inline-size 0.25s var(--sf-ease);
 }
 :root[data-theme="light"] .root, [data-sheet-theme="light"] .root {
@@ -17,6 +17,7 @@
   --sf-inset: inset 0 2px 5px rgba(36, 36, 34, 0.14);
 }
 .root[data-size="large"] { --sf-h: 60px; --sf-r: 16px; --sf-w: 100%; --sf-wf: 100%; --sf-fs: 18px; --sf-ik: 22px; max-inline-size: 640px; margin-inline: auto; }
+/* A screen passes another width at rest in --sf-rest. */
 .root:focus-within { inline-size: var(--sf-wf); }
 
 .field {

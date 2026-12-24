@@ -1725,10 +1725,6 @@ export const hr = {
     // says what the student can do now, as sendStopped (INVENTAR §5.1).
     evidenceConflict:
       "Rad na poslužitelju razlikuje se od teksta na ovom uređaju. Tekst ostaje na uređaju i zasad se ništa ne šalje. Izvezite tekst i javite se podršci.",
-    // 3d-2c2b, owner approved 25 Oct (#87 c.6397773534): a send refused for
-    // good. The contract's "spremljen na ovom uređaju" fails the PRODUCT §5
-    // scan, so "ovom" is dropped.
-    sendRefused: "Tekst je spremljen na uređaju, ali ga poslužitelj nije primio. Ponovno učitajte stranicu.",
     // DAN-699 (#1876): the recorder stopped, so later changes stay only on
     // the device. Export keeps them; a reload does not resume sending. It
     // names no finished save: it shows while typing too (review c.6786923958).
@@ -1798,7 +1794,7 @@ export const hr = {
     quote: "Blok-citat",
     heading1: "Naslov rada",
     heading2: "Poglavlje",
-    heading3: "Potpoglavlje",
+    heading3: "Podnaslov",
     bold: "Podebljano",
     italic: "Kurziv",
     undo: "Poništi",
@@ -1825,7 +1821,7 @@ export const hr = {
       table: "Tablica",
       image: "Slika",
       footnote: "Fusnota",
-      xref: "Unakrsna referenca",
+      xref: "Unakrsna uputnica",
       hole: "Za provjeru",
       phrase: "Fraza",
       variant: "Inačica odlomka",
@@ -3040,7 +3036,7 @@ export const hr = {
     noteSending: "Dodaje se…",
     noteAdd: "Dodaj napomenu",
     noteCancel: "Odustani",
-    noteUnknown: "Nije potvrđeno je li napomena dodana. Osvježite stranicu prije ponovnog pokušaja.",
+    noteUnknown: "Nije poznato je li napomena dodana. Pokušajte ponovno: ista se napomena neće dodati dvaput.",
     noteExpired: "Sesija je istekla. Prijavite se ponovno preko AAI@EduHr.",
     noteRefused: "Napomenu nije moguće dodati.",
     summaryLoading: "Učitavam sažetak procesa.",

@@ -97,6 +97,7 @@ export const studentInterviewPortWith = (options?: ApiOptions): InterviewPort =>
     const answer = await sendInterviewExplanation(documentId, { questionId: input.questionId, text: input.text }, options);
     switch (answer.kind) {
       case "ok": return { kind: "saved", explanation: explanationOf(answer.value) };
+      case "conflict": return { kind: "held" };
       case "rejected": case "signedOut": case "notFound": case "notInvited": return { kind: answer.kind };
       default: return { kind: "unavailable" };
     }

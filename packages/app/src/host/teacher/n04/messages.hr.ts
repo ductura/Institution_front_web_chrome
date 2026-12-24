@@ -14,6 +14,10 @@ export const courseStudentsMessages = {
   stateFilter: {
     notStarted: "Nije započelo", writing: "Piše", submitted: "Predano", late: "Nakon roka", revision: "Dorada",
   } as Readonly<Record<"notStarted" | "writing" | "submitted" | "late" | "revision", string>>,
+  // A read that failed is said, never counted as nobody.
+  stateUnread: (state: string): string => `${state}: nedostupno`,
+  unreadNote: { late: "Podaci o predaji nakon roka nisu učitani.", revision: "Podaci o doradi nisu učitani." } as Readonly<Record<"late" | "revision", string>>,
+  unreadHint: "Popis zato možda ne prikazuje sve.",
   orderLabel: "Poredak",
   orderSurname: "Po prezimenu",
   orderState: "Po stanju (što traži Vašu pažnju prvo)",

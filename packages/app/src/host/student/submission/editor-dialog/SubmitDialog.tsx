@@ -103,33 +103,25 @@ function useHeldClose(anchor: RefObject<HTMLElement | null>, held: boolean, step
 
 type Step = 0 | 2;
 
-// ED-OGL-6: the sample's `entry(act, ok ? 'Check' : ok === false ? 'CircleAlert' : 'Info', title, desc)` rows of
-// `submit()` (ogledni-rad review.js): the whole row is one button.entry with ChevronRight, a stop carries CircleAlert,
+// ED-PARITET-STUDENT: the sample's `entry(act, ok ? 'Check' : ok === false ? 'CircleAlert' : 'Info', title, desc)` rows of
+// `submit()` (ogledni-rad review.js) in one series, fulfilled ones included. A stop carries CircleAlert and says so in words,
 // a warning Info. Where the row leads ("Idi na mjesto u radu" ...) stays in its name for assistive technology.
+const ROW_ICON = { block: "CircleAlert", warn: "Info", ok: "Check", info: "Info" } as const;
+const ROW_WORD = { block: null, warn: t.warns, ok: t.inOrder, info: null } as const;
+
 function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | undefined; readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
-  const block = row.severity === "block";
+  const word = ROW_WORD[row.severity];
   return (
     <button type="button" className={og.entry} data-severity={row.severity} data-go={row.go.kind}
       title={label} onClick={() => onGo(row.go)}>
-      <OglIcon name={block ? "CircleAlert" : "Info"} />
+      <OglIcon name={ROW_ICON[row.severity]} />
       <span id={descriptionId}>
-        <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
+        <b>{row.severity === "block" ? t.blocks : word !== null && <span className={styles.srOnly}>{word}</span>}{row.title}</b>
         <small className={styles.sub}>{row.detail}<span className={styles.srOnly}>{`, ${label}`}</span></small>
       </span>
       <OglIcon name="ChevronRight" size={15} />
     </button>
-  );
-}
-
-function Group({ title, rows, onGo }: { readonly title: string; readonly rows: readonly CheckRow[]; readonly onGo: (go: CheckGo) => void }) {
-  if (rows.length === 0) return null;
-  return (
-    <section aria-label={title}>
-      <h3 className={og.group}>{title}</h3>
-      {rows.map((row, i) => <Row key={row.id} row={row} onGo={onGo}
-        descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
-    </section>
   );
 }
 
@@ -160,7 +152,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     } else intro.current?.focus();
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { blocks, warns } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length });
+  const { blocks, warns, rest } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks, length: s.length,
+    words: s.work.kind === "ready" && s.requirements?.kind === "ready"
+      ? { count: s.words, ranged: (s.requirements.wordRange?.min ?? s.requirements.wordRange?.max ?? null) !== null } : null });
   const held = s.sending || (step === 0 && decl.confirm === "sending");
   // A hidden mark in each of the dialog's bodies finds that dialog's own header (the intro stands on "Izjava" only).
   const anchor = useRef<HTMLSpanElement>(null);
@@ -217,8 +211,10 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
         </p>
         {loading && <div id={LOADING_ID}><StepLoading message={st.loading} /></div>}
-        <Group title={t.blocksGroup} rows={blocks} onGo={go} />
-        <Group title={t.warnsGroup} rows={warns} onGo={go} />
+        <section aria-label={t.checksLabel}>
+          {[...blocks, ...warns, ...rest].map((row, i) => <Row key={row.id} row={row} onGo={go}
+            descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
+        </section>
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <h3 className={og.group}>{t.tools}</h3>

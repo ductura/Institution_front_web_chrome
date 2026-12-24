@@ -31,6 +31,7 @@ import { NoRoleScreen } from "./signin/SignInScreen";
 import { isUnconfirmed } from "./signin/unconfirmed";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
+import { ThemeLock } from "./settings/display/theme-lock";
 import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
@@ -151,7 +152,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
   const { gate, shown, checking, recheck } = secondFactor;
   // ARH-W1: every page below stands under the confirmation; another person starts with a page of their own.
-  const cover = (body: ReactNode) => <PageCover key={owner} gate={gate} shown={shown} checking={checking} recheck={recheck}>{body}</PageCover>;
+  const cover = (body: ReactNode) => <PageCover key={owner} gate={gate} shown={shown} checking={checking} recheck={recheck}><ThemeLock />{body}</PageCover>;
   // A shelled public page ("Kako Ductura radi") stays open to a person without a role.
   if (!keepsSignIn && isUnconfirmed(session)) return cover(<NoRoleScreen onEnrolled={load} />);
 

@@ -5,6 +5,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { OglButton, OglEntry, OglField, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+import { useDialogRequest } from "@/components/editor/commands/dialog-request";
+import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { getVoiceURI, setVoiceURI, subscribeVoice, voiceChoices } from "../ogl-alati/voice-store";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { READ_ALOUD_RATE_STEPS, isRateStep, readAloudRate, setReadAloudRate, subscribeReadAloudRate } from "../reading-settings/rate-store";
@@ -82,4 +84,12 @@ export function ReadAloudDialog({ open, onClose, host, editor = null }: { open: 
       )}
     </OglModal>
   );
+}
+
+/** Opens the window for "Čitaj naglas" of Svi alati; mounted on the work page beside ReadAloudHost. */
+export function ReadAloudDialogHost() {
+  const editor = useLocalEditor();
+  const [open, setOpen] = useState(false);
+  useDialogRequest("readAloud", () => setOpen(true), editor !== null);
+  return <ReadAloudDialog open={open} onClose={() => setOpen(false)} editor={editor as never} />;
 }

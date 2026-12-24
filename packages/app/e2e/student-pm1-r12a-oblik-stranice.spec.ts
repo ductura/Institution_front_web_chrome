@@ -71,7 +71,8 @@ test("PM1-R12A: Prikaz opens the read-only page format, which closes again and p
 
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);
+  // comments/list is a read sent as POST: the first one can come after the guide is closed when the run is slow.
+  expect(sent.filter((path) => !path.includes("/evidence/") && path !== "/api/v1/comments/list")).toEqual([]);
 });
 
 test("the phone can reach the bibliography and return from View without the status bar", async ({ page }) => {

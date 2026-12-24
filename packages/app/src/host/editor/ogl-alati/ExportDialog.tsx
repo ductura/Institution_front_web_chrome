@@ -4,8 +4,9 @@
 // and the print preview (with our server PDF inside) are the page's own; the plain text and the copy are made here.
 import { useState } from "react";
 
-import { OglEntry, OglInfoBox, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
-import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { OglEntry, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { OglLead } from "../ogl-naredbe-b/OglRow";
+import { requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -22,6 +23,9 @@ export function ExportDialog({ title }: { title: string }) {
   const editor = useLocalEditorIfAny();
   const toast = useStudentToast();
   useDialogRequest("export", () => { setManual(null); setOpen(true); });
+  const page = useDialogOffered("pageFormat");
+  const evidence = useDialogOffered("evidence");
+  const latex = useDialogOffered("latex");
   const live = !!editor && !editor.isDestroyed;
   const close = () => { setOpen(false); setManual(null); };
 
@@ -62,11 +66,14 @@ export function ExportDialog({ title }: { title: string }) {
         </>
       ) : (
         <>
-          <OglInfoBox title={title} />
+          <OglLead title={title} />
           <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />
           <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
           {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
+          {latex && <OglEntry icon="FileText" title={t.latex.title} small={t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}
           {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}
+          {page && <OglEntry icon="FileText" title={t.page.title} small={t.page.note} onClick={() => { close(); requestDialog("pageFormat"); }} />}
+          {evidence && <OglEntry icon="FileDown" title={t.evidence.title} small={t.evidence.note} onClick={() => { close(); requestDialog("evidence"); }} />}
           <OglNote>{t.note}</OglNote>
         </>
       )}

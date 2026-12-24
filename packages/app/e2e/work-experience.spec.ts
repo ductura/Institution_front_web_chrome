@@ -82,6 +82,8 @@ async function keepTheme(page: Page, theme: Theme) {
   await page.addInitScript((value) => {
     localStorage.setItem("ductura.theme", value);
     localStorage.setItem("ductus.sheetTheme", value);
+    // The sample is the plain sheet, without the title page a work opens with (FAK-21).
+    localStorage.setItem("ductura:editor:paged", "2");
   }, theme);
 }
 
@@ -378,7 +380,7 @@ test("numbered paper keeps the introduction and its first paragraph together on 
   await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
     ...OPENED, document: Buffer.from(doc).toString("base64"), documentHash: createHash("sha256").update(doc).digest("hex"),
   } }));
-  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) => route.fulfill({ json: {
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) => route.fulfill({ json: {
     wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg",
     font: null, size: null, spacing: null,
     facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{

@@ -45,7 +45,7 @@ const notes = (list: ClientAnswer, add: ClientAnswer) => {
   const sent: unknown[] = [];
   const client: NotesClient = {
     list: async (assignmentId) => { sent.push(["list", assignmentId]); return list; },
-    add: async (assignmentId, text) => { sent.push(["add", assignmentId, text]); return add; },
+    add: async (assignmentId, text, requestKey) => { sent.push(["add", assignmentId, text, requestKey]); return add; },
   };
   return { local: notesCall(client), sent };
 };
@@ -59,7 +59,7 @@ describe("notesCall", () => {
   it("reads the server's new note as the note src/client expects", async () => {
     const { local, sent } = notes({ ok: false, status: 500 }, { ok: true, status: 201, body: NOTE });
     expect(await addNote(local, "a-1", "Ogledna bilješka")).toEqual({ kind: "added", note: NOTE });
-    expect(sent).toEqual([["add", "a-1", "Ogledna bilješka"]]);
+    expect(sent).toEqual([["add", "a-1", "Ogledna bilješka", expect.stringMatching(/^[0-9a-f-]{36}$/)]]);
   });
   it("passes failures on with a code and rejects any other route", async () => {
     const { local } = notes({ ok: false, status: 503 }, { ok: false, status: 422, code: "invalid" });

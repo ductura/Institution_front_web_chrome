@@ -74,6 +74,7 @@ import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
 import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
+import { ReadAloudDialogHost } from "../editor/read-aloud/ReadAloudDialog";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
@@ -131,12 +132,12 @@ const WRITING = "pisanje";
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, slides = false): ReactNode {
   if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} slides={slides} />
       </>
     );
   }
@@ -410,7 +411,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
               <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
-              <OglViewsHost />
+              <OglViewsHost workId={assignmentId} />
               <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
@@ -420,6 +421,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
               <ReadAloudHost />
+              <ReadAloudDialogHost />
               <TypewriterHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
@@ -480,7 +482,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
-            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
+            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt, kind === "slides")}
           </EditorPage>
         ),
       });

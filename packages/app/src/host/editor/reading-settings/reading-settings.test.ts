@@ -71,7 +71,7 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
   it("\"Zadano\" puts every setting back, in storage and on <html>", () => {
     const store = mount();
     press(t.font.dyslexia, t.font.label);
-    press("1,9", "Prored");
+    press("1,9", t.lineHeight);
     press(t.rate.faster, t.rate.label);
     pressAction(t.reset);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(t.resetDone);
@@ -125,7 +125,7 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
   it("persists separate spacing choices locally and resets all three", () => {
     const store = mount();
     expect(host.textContent).toContain(t.spacing);
-    press("1,15", "Prored");
+    press("1,15", t.lineHeight);
     press("6 pt", "Prije odlomka");
     press("0 pt", "Poslije odlomka");
     const again = createReadingStore(localStorage, document.documentElement);

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { OBJAVA_MAX, publishPrepared, type ObjavaCall } from "./contract";
 import { objavaMessages } from "./messages.hr";
 import { changedSince, failureText, planOf, remember, stateOf } from "./model";
-import { objavaPort } from "./port";
+import { objavaPort, type ObjavaTransport } from "./port";
 
 const ok = (body: unknown, status = 200) => ({ ok: true as const, status, body });
 const at = "2026-12-13T10:00:00.000Z";
@@ -58,6 +58,97 @@ describe("publishPrepared", () => {
   });
 });
 
+// ARH-S9b: a stand-in for the server's rule. The same key with the same body answers again and writes nothing; the
+// same key with another body, or a version the rubric no longer has, is a 409.
+function keyedServer(outcomes: ("lost" | "answered" | number)[]) {
+  const state = { version: 2, reads: 0, bodies: [] as { rubricVersion: number; works: { documentId: string }[]; requestKey: string }[] };
+  const stored = new Map<string, string>();
+  const call = (async (id: string, input: { body?: unknown }) => {
+    if (id === "teacher.assignment-rubric.get") { state.reads += 1; return ok({ version: state.version, criteria: [] }); }
+    const body = input.body as (typeof state.bodies)[number];
+    state.bodies.push(body);
+    const next = outcomes.shift() ?? "answered";
+    if (typeof next === "number") return { ok: false, status: next, code: "x" };
+    const earlier = stored.get(body.requestKey);
+    if (earlier === undefined ? body.rubricVersion !== state.version : earlier !== JSON.stringify(body)) return { ok: false, status: 409, code: "conflict" };
+    stored.set(body.requestKey, JSON.stringify(body));
+    if (next === "lost") throw new TypeError("connection lost");
+    return answer(body.works.map((w) => w.documentId));
+  }) as unknown as ObjavaTransport;
+  return { call, state };
+}
+
+describe("the same publication again", () => {
+  it("after a lost answer repeats the whole request, though the rubric changed meanwhile, and reads as published", async () => {
+    const { call, state } = keyedServer(["lost"]);
+    const port = objavaPort(call);
+    expect((await port.publish("a1", ["w1", "w2"], [null, null])).kind).toBe("nepoznato");
+    state.version = 3;
+    expect(await port.publish("a1", ["w2", "w1"], [null, null])).toEqual({ kind: "odgovor", published: new Map([["w1", at], ["w2", at]]) });
+    expect(state.bodies[1]).toEqual(state.bodies[0]);
+    expect(state.reads).toBe(1);
+    // The outcome is known now, so the next one is a new publication against the new rubric.
+    expect((await port.publish("a1", ["w1", "w2"], [null, null])).kind).toBe("odgovor");
+    expect(state.bodies[2]!.rubricVersion).toBe(3);
+    expect(state.bodies[2]!.requestKey).not.toBe(state.bodies[0]!.requestKey);
+  });
+  it.each([409, 422])("a %i ends the repeating: the next attempt reads the version and takes a new key", async (status) => {
+    const { call, state } = keyedServer([503, status]);
+    const port = objavaPort(call);
+    await port.publish("a1", ["w1"], [null]);
+    state.version = 3;
+    expect((await port.publish("a1", ["w1"], [null])).kind).toBe("greska");
+    expect((await port.publish("a1", ["w1"], [null])).kind).toBe("odgovor");
+    expect(state.bodies.map((b) => b.rubricVersion)).toEqual([2, 2, 3]);
+    expect(state.bodies[1]!.requestKey).toBe(state.bodies[0]!.requestKey);
+    expect(state.bodies[2]!.requestKey).not.toBe(state.bodies[0]!.requestKey);
+  });
+  it.each([401, 403, 429])("a %i after a lost answer settles nothing: the request is kept", async (status) => {
+    const { call, state } = keyedServer(["lost", status]);
+    const port = objavaPort(call);
+    for (let i = 0; i < 2; i += 1) await port.publish("a1", ["w1"], [null]);
+    state.version = 3;
+    expect((await port.publish("a1", ["w1"], [null])).kind).toBe("odgovor");
+    expect(state.bodies[2]).toEqual(state.bodies[0]);
+  });
+  it("a refusal with nothing lost before it keeps nothing", async () => {
+    const { call, state } = keyedServer([429]);
+    const port = objavaPort(call);
+    await port.publish("a1", ["w1"], [null]);
+    await port.publish("a1", ["w1"], [null]);
+    expect(state.reads).toBe(2);
+    expect(state.bodies[1]!.requestKey).not.toBe(state.bodies[0]!.requestKey);
+  });
+  it.each([
+    [401, { kind: "session-expired" }], [404, { kind: "greska", code: "not_found" }],
+    [409, { kind: "greska", code: "conflict" }], [422, { kind: "greska", code: "invalid" }],
+  ])("a %i after a lost answer says that the earlier outcome is unknown", async (status, refused) => {
+    const { call } = keyedServer([status, "lost", status]);
+    const port = objavaPort(call);
+    expect(await port.publish("a1", ["w1"], [null])).toEqual(refused);
+    await port.publish("a1", ["w1"], [null]);
+    expect(await port.publish("a1", ["w1"], [null])).toEqual({ ...refused, unconfirmed: true });
+  });
+  it("a 429 or an unread rubric means nothing was sent; a 429 after a lost answer stays unknown", async () => {
+    const { call } = keyedServer([429, "lost", 429]);
+    const port = objavaPort(call);
+    expect(await port.publish("a1", ["w1"], [null])).toEqual({ kind: "greska", code: "not_sent" });
+    await port.publish("a1", ["w1"], [null]);
+    expect(await port.publish("a1", ["w1"], [null])).toEqual({ kind: "nepoznato" });
+    for (const read of [async () => ({ ok: false, status: 503, code: "x" }), async () => ok({}), async () => { throw new TypeError("network"); }]) {
+      expect(await objavaPort(read as unknown as ObjavaTransport).publish("a1", ["w1"], [null])).toEqual({ kind: "greska", code: "not_sent" });
+    }
+  });
+  it("other works or another assignment are another request", async () => {
+    const { call, state } = keyedServer(["lost", "lost"]);
+    const port = objavaPort(call);
+    await port.publish("a1", ["w1"], [null]);
+    await port.publish("a1", ["w1", "w2"], [null, null]);
+    await port.publish("a2", ["w1", "w2"], [null, null]);
+    expect(new Set(state.bodies.map((b) => b.requestKey)).size).toBe(3);
+  });
+});
+
 describe("model", () => {
   it("plans alphabetically and leaves out people without a work", () => {
     const plan = planOf([{ name: "Šime Novak", documentId: "w2" }, { name: "Ana Kovač", documentId: "w1" }, { name: "Bez Rada", documentId: null }]);
@@ -93,6 +184,8 @@ describe("model", () => {
   });
   it("failure texts exist for every outcome and name no grade or ranking", () => {
     expect(failureText({ kind: "nepoznato" })).toContain("možda nije provedena");
+    expect(failureText({ kind: "greska", code: "conflict" })).toBe(objavaMessages.failed.conflict);
+    expect(failureText({ kind: "greska", code: "conflict", unconfirmed: true })).toBe(`${objavaMessages.failed.conflict} ${objavaMessages.earlierUnknown}`);
     expect(JSON.stringify(objavaMessages)).not.toMatch(/ocjen|poredak|sumnji|bod/i);
   });
 });

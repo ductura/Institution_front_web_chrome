@@ -140,12 +140,11 @@ export function useV3EditorDialogs(
     }
   } else if (request.mode === "insert") {
     dialog = <CrossReferenceDialog mode="insert" document={active.state.doc} includeFirstLevelChapters={includeFirstLevelChapters}
-      anchor={active.view.dom} getAnchorRect={() => active.view.coordsAtPos(active.state.selection.from)}
       onInsert={(targetId) => {
         const applied = insert({ targetId });
         if (applied) focusEditor();
         return applied;
-      }} onClose={close} />;
+      }} onClose={closeToEditor} />;
   } else {
     const targetId = request.node.attrs.targetId;
     const dom = active.view.nodeDOM(request.pos);

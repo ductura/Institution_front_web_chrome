@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { cardsKey, LIMITS, loadSelfNote, saveSelfNote } from "../assist/work-notes.ts";
 import { announceDeviceChange, useDeviceChange } from "../left/use-left.ts";
 import { statusHostHr } from "./messages.hr.ts";
+import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 const t = statusHostHr.selfNote;
 const OPEN_SELF_NOTE = "ductura:open-self-note";
@@ -46,12 +47,11 @@ export function SelfNoteStatus({ workId, bare = false }: { workId: string; bare?
   };
   const close = () => { setOpen(false); setSaid(""); };
   const actions = <>
-    <Button tone="quiet" onClick={close}>{t.close}</Button>
     {note !== "" && <Button tone="quiet" onClick={() => { keep("", t.removed); setText(""); }}>{t.remove}</Button>}
     <Button onClick={() => { if (text.trim() === "") setSaid(t.empty); else keep(text.trim(), t.saved); }}>{t.save}</Button>
   </>;
   const dialog = (
-    <Dialog open={open} title={t.open} actions={actions} onClose={close}>
+    <Dialog sheet initialFocus={firstField} open={open} title={t.open} actions={actions} onClose={close}>
       <p>{t.lead}</p>
       <TextArea label={t.label} placeholder={t.placeholder} value={text} maxLength={LIMITS.note} rows={3} hint={t.where}
         onChange={(event) => setText(event.target.value)} />

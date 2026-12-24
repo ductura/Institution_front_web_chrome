@@ -1,0 +1,17 @@
+/* The submitted slides on the sheet. One face at every width: the sheet's own headings and paragraphs take the display
+   face, which is a serif or a sans depending on the page around them, so the rules here name it and outrank `.ed-sheet`. */
+.slides { display: grid; gap: var(--space-6); font-family: var(--ff-ui); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.list .choice { width: 100%; justify-content: flex-start; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+/* The chosen slide: a bar and a stronger edge, so it does not rest on colour alone. */
+.list .choice[aria-current="true"] { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--ink); }
+.slides .name { margin: 0 0 var(--space-4); font-family: var(--ff-ui); font-size: var(--fs-title); font-weight: 700; line-height: 1.3; }
+.parts { display: grid; gap: var(--space-4); margin: 0; }
+.parts dt { margin: 0 0 var(--space-1); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; }
+.parts dd { margin: 0; font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; }
+.slides .parts :is(h3, p, ul) { margin: 0; font: inherit; text-align: start; text-indent: 0; hyphens: manual; }
+.slides .parts h3 { font-weight: 600; }
+.slides .parts :is(h3, p, ul) + :is(h3, p, ul) { margin-top: var(--space-2); }
+.slides .parts ul { padding-inline-start: var(--space-5); }
+.slides .parts .text { white-space: pre-wrap; }
+.slides .empty { margin: var(--space-4) 0 0; font: inherit; }

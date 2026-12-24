@@ -1,6 +1,7 @@
-// WEB-V17-FORMAT-CHECK: the assignment's format rules (student.assignment-format-rules.get) over the shared client.
+// WEB-V17-FORMAT-CHECK: the assignment's format rules (student.assignment-format-rules-third.get) over the shared client.
 import { createApi } from "../../../../../../src/client/api.ts";
 
+import { SERVER_STYLE_IDS } from "../citation-styles/catalog";
 import type { FormatRules } from "./format-check";
 
 /** SRV-LEKTA-VEZA: one rule of the faculty's Lekta package; `unverified` is a recommendation, not a confirmed rule. */
@@ -15,6 +16,8 @@ export type FacultyRules = {
   readonly profileId: string;
   readonly packageVersion: string;
   readonly citationStyle: string | null;
+  /** The faculty's title-page template (Lekta); null when it has none. */
+  readonly titlePageTemplateId?: string | null;
   readonly rules: readonly FacultyRule[];
 };
 
@@ -25,7 +28,7 @@ export type RulesRead =
 type Answer = { ok: true; body: unknown } | { ok: false; status?: number; code?: string };
 export type ReadRules = (assignmentId: string) => Promise<Answer>;
 
-const readRules: ReadRules = (assignmentId) => createApi()("student.assignment-format-rules.get", {
+const readRules: ReadRules = (assignmentId) => createApi()("student.assignment-format-rules-third.get", {
   params: { assignmentId }, query: {}, body: undefined,
 }) as ReturnType<ReadRules>;
 
@@ -40,7 +43,7 @@ export function rulesOf(body: unknown): FormatRules | null {
   if (!limit(wordMin) || !limit(wordMax) || !limit(size) || !limit(spacing) || !text(font)) return null;
   if (typeof minSources !== "number" || !Number.isInteger(minSources) || minSources < 0) return null;
   if (!Array.isArray(requiredSections) || !requiredSections.every((s) => typeof s === "string" && s.trim() !== "")) return null;
-  if (citationStyle !== "fpzg") return null;
+  if (!SERVER_STYLE_IDS.some((id) => id === citationStyle)) return null;
   return { wordMin, wordMax, minSources, requiredSections, citationStyle, font, size, spacing } as FormatRules;
 }
 
@@ -50,7 +53,7 @@ const str = (value: unknown, max: number): value is string => typeof value === "
 /** The extended part of the answer. Absent or not the contract's shape is `null` ("nedostupno"), never an empty list of rules. */
 export function facultyRulesOf(body: unknown): FacultyRules | null {
   if (!isRecord(body) || !isRecord(body.facultyRules)) return null;
-  const { profileId, packageVersion, citationStyle, rules } = body.facultyRules;
+  const { profileId, packageVersion, citationStyle, titlePageTemplateId, rules } = body.facultyRules;
   if (!str(profileId, 120) || !slug.test(profileId) || typeof packageVersion !== "string" || !/^\d+\.\d+\.\d+$/u.test(packageVersion)) return null;
   if (citationStyle !== null && !(str(citationStyle, 40) && slug.test(citationStyle))) return null;
   if (!Array.isArray(rules) || rules.length > 200) return null;
@@ -60,7 +63,9 @@ export function facultyRulesOf(body: unknown): FacultyRules | null {
     if (rule.status !== "verified" && rule.status !== "unverified") return null;
     list.push({ ruleId: rule.ruleId, label: rule.label, category: rule.category, value: rule.value, status: rule.status });
   }
-  return { profileId, packageVersion, citationStyle, rules: list };
+  // An older or unreadable id only means the general title page, never "no rules".
+  const template = str(titlePageTemplateId, 120) && slug.test(titlePageTemplateId) ? titlePageTemplateId : null;
+  return { profileId, packageVersion, citationStyle, ...(template ? { titlePageTemplateId: template } : {}), rules: list };
 }
 
 /** Someone else's assignment answers 404 like a missing one (`notFound`). */

@@ -185,7 +185,7 @@ for (const width of [1440, 390]) {
     await show();
     await lekta.locator('[data-lekta="sources"]').click();
     await lekta.locator('[data-lekta="newSource"]').click();
-    const form = page.getByRole("dialog", { name: "Brzi izvor" });
+    const form = page.getByRole("dialog", { name: "Novi izvor" });
     await form.getByLabel("Prezime").fill("Horvat");
     await form.getByLabel("Ime", { exact: true }).fill("Ivana");
     await form.getByLabel("Godina izdanja").fill("2024");

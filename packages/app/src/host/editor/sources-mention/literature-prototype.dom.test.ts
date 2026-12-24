@@ -59,6 +59,6 @@ describe("the sources card as the prototype draws it", () => {
   it("adds a source without a place from Novi izvor (the quick source dialog opens)", async () => {
     const host = await mount();
     await act(async () => { button(host, "Novi izvor").click(); });
-    expect(document.querySelector("dialog[open]")?.textContent).toContain("Brzi izvor");
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("Novi izvor");
   });
 });

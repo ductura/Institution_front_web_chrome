@@ -26,7 +26,8 @@ export const workPartsMessages = {
   biographyPlaceholder: "Kratak životopis u trećem licu",
   editWorkPart: "Uredi u Dijelovima rada",
   emptyWorkPart: "Tekst još nije upisan.",
-  citationTitle: "Stil citiranja i Lektin profil",
+  citationTitle: "Stil citiranja",
+  citationForm: "Oblik navoda",
   style: "Stil citiranja",
   profile: "Lektin profil",
   chooseStyle: "Odaberite stil",
@@ -35,8 +36,10 @@ export const workPartsMessages = {
   defaultProfile: "FPZG – opći akademski rad",
   profileUnavailable: "Profil trenutačno nije dostupan.",
   unsupportedStyle: "Editor trenutačno ne može oblikovati navode i literaturu u ovom stilu.",
-  // NF2-P24: the style is chosen by the institution, not in the editor; the pilot runs at FPZG.
-  styleByInstitution: "Stil citiranja postavka je ustanove, a ne Vaš izbor u editoru. U pilotu na FPZG-u vrijedi stil FPZG.",
+  // NF2-P24: the style is chosen by the institution, not in the editor.
+  styleByInstitution: "Stil citiranja postavka je ustanove, a ne Vaš izbor u editoru.",
+  /** A note that belongs to one style: beside another style it would contradict the value shown above it. */
+  styleNotes: new Map<string, string>([["fpzg", "U pilotu na FPZG-u vrijedi stil FPZG."]]),
   citationStyles: new Map([
     ["fpzg", "FPZG"], ["apa", "APA"], ["chicago", "Chicago"],
     ["ieee", "IEEE"], ["vancouver", "Vancouver"], ["fusnote", "Navodi u fusnotama"],

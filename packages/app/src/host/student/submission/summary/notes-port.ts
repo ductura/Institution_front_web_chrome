@@ -6,7 +6,7 @@ import { notesCall, type ClientAnswer, type NotesClient } from "./model";
 
 const client: NotesClient = {
   list: (assignmentId) => createApi()("student.submission-notes.get", { params: { assignmentId }, query: undefined, body: undefined }) as Promise<ClientAnswer>,
-  add: (assignmentId, text) => createApi()("student.submission-notes.post", { params: undefined, query: undefined, body: { assignmentId, text } }) as Promise<ClientAnswer>,
+  add: (assignmentId, text, requestKey) => createApi()("student.submission-notes.post", { params: undefined, query: undefined, body: { assignmentId, text, ...(requestKey === undefined ? {} : { requestKey }) } }) as Promise<ClientAnswer>,
 };
 
 export const NOTES = notesCall(client);

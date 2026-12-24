@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { actionsHr } from "../../shared/actions/messages.hr";
 import { practiceJournalText as t } from "./messages.hr";
 
 const push = vi.hoisted(() => vi.fn());
@@ -217,6 +218,24 @@ describe("PracticeJournalPage in the browser", () => {
     expect(guarded()).toBe(true);
   });
 
+  it("a refusal after a lost answer keeps the draft and does not say the entry was not saved", async () => {
+    let writes = 0;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [], signoffs: [] }),
+      "practice.entries.post": () => ++writes === 1 ? { ok: false, code: "unavailable", status: 503 } : { ok: false, code: "conflict", status: 409 },
+    });
+    await render(d.call);
+    await typeEntry("Nacrt izgubljenog odgovora");
+    await click(t.save);
+    expect(text()).toContain(t.unknown);
+    await click(t.check);
+    await click(t.save);
+    expect(writes).toBe(2);
+    expect(text()).toContain(actionsHr.afterUnknown.other);
+    expect(host.querySelector("textarea")!.value).toBe("Nacrt izgubljenog odgovora");
+  });
+
   it("adjusts an open confirmation when the keyboard moves and does not follow pinch zoom", async () => {
     const viewport = Object.assign(new EventTarget(), { height: 360, offsetTop: 16, scale: 1 });
     vi.stubGlobal("visualViewport", viewport);
@@ -351,7 +370,7 @@ describe("PracticeJournalPage in the browser", () => {
     await typeEntry("Dovršen ispravak");
     await click(t.save);
     expect(d.calls.filter(c => c.id === "practice.entries.post").map(c => c.input.body))
-      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak" }]);
+      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
     expect(text()).toContain(t.savedCorrection);
   });
@@ -482,7 +501,7 @@ describe("PracticeJournalPage in the browser", () => {
     });
     await submit();
     const post = d.calls.find((c) => c.id === "practice.entries.post")!;
-    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis." });
+    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(text()).toContain(t.saved);
   });
 

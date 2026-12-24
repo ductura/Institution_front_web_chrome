@@ -30,7 +30,7 @@ async function open(page: Page, formatRules: { status?: number; json?: unknown }
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
-  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) =>
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) =>
     formatRules.status ? route.fulfill({ status: formatRules.status, json: {} }) : route.fulfill({ json: formatRules.json }));
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
@@ -49,10 +49,11 @@ for (const width of [390, 1280]) {
     test("shows font, size, spacing, citation style and marks the unverified rule as a recommendation", async ({ page }) => {
       const dialog = await open(page, { json: { ...BASE, facultyRules: FACULTY } });
       const section = dialog.locator("[data-faculty-rules='ready']");
-      await expect(section).toContainText("Font: Times New Roman");
-      await expect(section).toContainText("Veličina slova: 12 pt");
-      await expect(section).toContainText("Prored: 1.5");
-      await expect(section).toContainText("Stil citiranja: apa");
+      for (const [check, label, value] of [["font", "Font", "Times New Roman"], ["font-size", "Veličina slova", "12 pt"], ["line-spacing", "Prored", "1,5"], ["citation-style", "Stil citiranja", "autor-godina (APA)"]] as const) {
+        const line = section.locator(`[data-rule-line='${check}']`);
+        await expect(line).toContainText(label);
+        await expect(line.locator("b")).toHaveText(value);
+      }
       await expect(section.locator("[data-rule-status='verified']")).toContainText("Margine");
       await expect(section.locator("[data-recommended]")).toContainText("Preporuka, provjerite");
       await expect(section.locator("[data-recommended]")).toContainText("Naslovnica");

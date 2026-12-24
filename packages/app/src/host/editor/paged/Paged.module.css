@@ -4,6 +4,8 @@
    space after a paragraph (`--pg-after`). The gap is three rows: foot (the number), band (the ground), head. */
 /* The title page (prototype #pgCover): one page of text height, then the gap to the next page. */
 .coverFrame { font-family: var(--pg-font); font-size: var(--pg-fs); line-height: 1.5; color: var(--ink); }
+/* The phone: its sheet has no top margin of its own and a wider right one, so the title page adds the first and evens out the second. */
+:global(article[data-pages="paper"]) .coverFrame > section { padding-block-start: var(--pg-mt); padding-inline-start: calc(var(--pg-mr) - var(--pg-ml)); }
 
 /* The gaps inside the text (widgets of the plugin, plain class names) and the same rows for the title page and the contents. */
 .gap {

@@ -137,7 +137,6 @@ test.describe("ED-13 Podudaranje: Objasni, ako želiš", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type(TEXT);
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
     await expect(dialog(page).getByRole("button", { name: "Pošalji objašnjenje" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog(page)).toBeHidden();

@@ -1,11 +1,9 @@
 "use client";
 
 // ED-OGL-4 "Dopuni mjesto": the text that stands in the place of the marked "[?]".
-import { Dialog } from "@ductura/ui";
 import { useRef, useState } from "react";
 
-import styles from "../shell/ogl-dialog.module.css";
-import { Foot, Note } from "../shell/sample-parts";
+import { OglButton, OglField, OglFoot, OglModal, OglNote } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 
 export const fillHoleHr = {
   menu: "Dopuni mjesto",
@@ -24,12 +22,15 @@ export function FillHoleDialog({ onSave, onClose }: { onSave: (text: string) => 
   const first = useRef<HTMLInputElement>(null);
   const go = () => { if (text.trim() !== "") onSave(text); };
   return (
-    <Dialog open sheet title={fillHoleHr.title} onClose={onClose} initialFocus={first}>
-      <label className={styles.field}><span>{fillHoleHr.label}</span>
+    <OglModal title={fillHoleHr.title} onClose={onClose} initialFocus={first}>
+      <OglField name={fillHoleHr.label}>
         <input ref={first} type="text" value={text} placeholder={fillHoleHr.placeholder} autoComplete="off"
-          onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); go(); } }} /></label>
-      <Note>{fillHoleHr.hint}</Note>
-      <Foot cancel={fillHoleHr.cancel} onCancel={onClose} label={fillHoleHr.save} icon="Check" onPrimary={go} disabled={text.trim() === ""} />
-    </Dialog>
+          onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); go(); } }} /></OglField>
+      <OglNote>{fillHoleHr.hint}</OglNote>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{fillHoleHr.cancel}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={go} disabled={text.trim() === ""}>{fillHoleHr.save}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }

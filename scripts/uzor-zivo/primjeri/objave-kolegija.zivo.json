@@ -1,0 +1,20 @@
+{
+  "ime": "nastavnik: objave kolegija",
+  "uloga": "teacher",
+  "putanja": "/nastavnik/moji-kolegiji/{kolegij}/popis-studenata",
+  "vrijednosti": { "kolegij": { "iz": "/api/v1/teacher/courses", "polje": "courses.0.id" } },
+  "radnje": [
+    {
+      "ime": "nova objava",
+      "koraci": [
+        { "klikni": "button:Nova objava" },
+        { "upisi": "textbox:Naslov", "tekst": "Ogledna objava {jedinstveno}" },
+        { "upisi": "textbox:Tekst objave", "tekst": "Ogledni tekst objave {jedinstveno}." },
+        { "klikni": "button:Pregled" },
+        { "klikni": "button:Objavi" }
+      ],
+      "zahtjev": "POST /api/v1/teacher/courses/*/announcements",
+      "trajno": { "tekst": "Ogledna objava {jedinstveno}" }
+    }
+  ]
+}

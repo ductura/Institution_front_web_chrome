@@ -65,6 +65,8 @@ describe("AssistantGuidance", () => {
     expect(order).toEqual(["outline", "seams", "terms", "shape", "readAloud", "helpWriting", "holes", "notes", "defense", "timer"]);
     act(() => (root.querySelector("[data-entry=seams]") as HTMLElement).click());
     expect(wantedOglView()).toBe("seams");
+    act(() => (root.querySelector("[data-entry=helpWriting]") as HTMLElement).click());
+    expect(wantedOglView()).toBe("helpWriting");
     editor.destroy();
   });
 
@@ -83,6 +85,7 @@ describe("AssistantGuidance", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Objasni vlastitim riječima");
     expect(text).toContain("Koji problem istražuješ");
+    expect(document.querySelectorAll("[data-entry^='go:'] svg")).toHaveLength(2);
     editor.destroy();
   });
 });

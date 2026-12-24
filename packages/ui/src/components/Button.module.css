@@ -7,10 +7,11 @@
   --btn-ink: var(--cta-fill-ink, var(--accent-ink));
   --btn-glow: var(--cta-fill-glow, color-mix(in srgb, var(--accent) 55%, transparent));
   position: relative;
-  /* Natural width even as a child of a grid or a column flex, which would stretch it. */
-  inline-size: fit-content; max-inline-size: 100%;
+  /* Natural width even as a child of a grid or a column flex, which would stretch it.
+     A screen passes another width or radius through these two properties, never with a rule of its own. */
+  inline-size: var(--btn-inline, fit-content); max-inline-size: 100%;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1h);
-  min-height: var(--target); padding: 0 var(--space-3h); border-radius: var(--radius-control);
+  min-height: var(--target); padding: 0 var(--space-3h); border-radius: var(--btn-radius, var(--radius-control));
   border: 1px solid var(--cta-fill, var(--accent)); background: var(--cta-fill, var(--accent)); color: var(--btn-ink);
   font: 600 var(--fs-ui) / var(--lh-control) var(--ff-ui); text-align: center;
   box-shadow: 0 8px 20px -8px var(--btn-glow);
@@ -95,13 +96,14 @@
 @keyframes button-spin { to { transform: rotate(360deg); } }
 @keyframes button-pulse { from { box-shadow: 0 0 0 0 var(--btn-glow); } to { box-shadow: 0 0 0 9px transparent; } }
 /* Use the shell's scale property so the two press effects cannot multiply.
-   Keep the colours immediate for contrast during theme and state changes. */
+   Keep the colours immediate for contrast during theme and state changes.
+   The editor has the motion of its own sample instead (app: host/editor/shell/ogl-base.css). */
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .button {
     transition: box-shadow var(--motion-feedback, 280ms), scale var(--motion-press, 180ms);
     transition-timing-function: var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
   }
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:active:not(:disabled, [aria-disabled="true"], [data-tone="segment"]) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .button:active:not(:disabled, [aria-disabled="true"], [data-tone="segment"]) {
     scale: .97;
   }
   :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .button:not([data-labelled])[aria-busy="true"]::before,

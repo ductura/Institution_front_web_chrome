@@ -1,17 +1,7 @@
-// WEB-V13-NASTAVNIK-PREGLED: pure logic of the teacher's slides reading. A revision's document is shown only
-// from the exact bytes the server sent (verifySlidesSnapshot); the comparison of two revisions is made here, on
+// WEB-V13-NASTAVNIK-PREGLED: pure logic of the teacher's slides reading: the comparison of two revisions, on
 // the level of slides (added, removed, changed). Nothing is ranked, marked or counted per person.
-import { verifySlidesSnapshot, type Slide, type SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
-
-export type ReadRevision =
-  | { readonly kind: "ready"; readonly revision: number; readonly document: SlidesDocument }
-  | { readonly kind: "invalid" };
-
-/** A revision's `document` text (canonical JSON from the server) becomes a slides document, or "invalid". */
-export async function parseRevisionDocument(revision: number, text: string): Promise<ReadRevision> {
-  const verified = await verifySlidesSnapshot(new TextEncoder().encode(text));
-  return verified.ok ? { kind: "ready", revision, document: verified.document } : { kind: "invalid" };
-}
+// Reading a revision's document is in shared/slides.
+import type { Slide, SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 
 export type ChangePart = "layout" | "blocks" | "notes" | "position";
 
@@ -53,13 +43,4 @@ export function compareSlides(older: SlidesDocument, newer: SlidesDocument): Sli
   older.slides.forEach((slide, index) => { if (!after.has(slide.id)) changes.push({ kind: "removed", slide, index }); });
   const count = (kind: SlideChange["kind"]) => changes.filter((change) => change.kind === kind).length;
   return { changes, added: count("added"), removed: count("removed"), changed: count("changed") };
-}
-
-/** The first text of a slide (its title block, else the first text found), for the list; null when it has none. */
-export function slideTitle(slide: Slide): string | null {
-  const text = (block: Slide["blocks"][number]): string | null =>
-    block.type === "heading" || block.type === "paragraph" ? block.text : block.type === "list" ? (block.items[0] ?? null) : null;
-  const titled = slide.blocks.find((block) => block.slot === "title");
-  const found = (titled !== undefined ? text(titled) : null) ?? slide.blocks.map(text).find((value) => value !== null && value !== "") ?? null;
-  return found === null || found === "" ? null : found;
 }

@@ -1,0 +1,9 @@
+/* The consultation records in their window: each record is a row over one thin rule, in the sizes of the sample's .infoBox. */
+.list, .additions { list-style: none; margin: 0; padding: 0; }
+.record { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.record:last-child { border-bottom: 0; }
+.record > b { font-weight: 600; }
+.record > p, .additions > li { margin: 4px 0; font-size: 14.4px; line-height: 1.5; color: var(--sub); white-space: pre-wrap; }
+.record > label { margin-top: 14px; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 14px; }
+.form { margin-top: 14px; }

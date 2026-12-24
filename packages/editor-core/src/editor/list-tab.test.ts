@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Tab in a list item never moves the focus out of the sheet, where what is typed next would be lost: without levels
-// (v4) it does nothing, with them (v5) it moves the item. Every value is invented.
+// (v4) it does nothing, with them (v5) it moves the item. The same before the first letter of a paragraph. Every value is invented.
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -45,6 +45,22 @@ describe("Tab in a list item", () => {
 
   it.each([4, 5] as const)("v%i: is left to the browser in a paragraph", (version) => {
     open(version, "paragraph");
+    expect(taken()).toBe(false);
+  });
+});
+
+describe("Tab before the first letter of a paragraph", () => {
+  it.each([4, 5] as const)("v%i: keeps an author who writes in the sheet, and lets a keyboard reader go on", (version) => {
+    open(version, "paragraph");
+    editor.commands.setTextSelection(1);
+    editor.view.dom.dataset.manuscriptEntry = "keyboard";
+    expect(taken()).toBe(false);
+    editor.view.dom.dataset.manuscriptEntry = "writing";
+    const before = editor.state.doc;
+    expect(taken()).toBe(true);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(taken(true)).toBe(false);
+    editor.commands.setTextSelection(3);
     expect(taken()).toBe(false);
   });
 });
