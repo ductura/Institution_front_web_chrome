@@ -37,9 +37,6 @@
  "src/components/fonts/woff2-codepoints.ts": [
   "import node:zlib"
  ],
- "src/components/how-it-works/access.ts": [
-  "API URL"
- ],
  "src/components/status/StatusBoard.tsx": [
   "API URL",
   "global alias"
