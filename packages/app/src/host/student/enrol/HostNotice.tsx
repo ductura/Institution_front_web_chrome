@@ -19,6 +19,7 @@ import { NoticeChanges } from "./NoticeChanges";
 import { NoticeMeta } from "../notice/NoticeMeta";
 import styles from "../notice/Notice.module.css";
 import { assistantState } from "../notice/summary";
+import { noticeTemplate } from "../notice/template";
 import type { NoticeWindow } from "../notice/window";
 import own from "./HostNotice.module.css";
 
@@ -106,34 +107,34 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
   );
 }
 
-function RecordCard({ extended, assistant }: { extended: boolean; assistant: boolean }) {
+function RecordCard({ version, extended, assistant }: { version: NoticeView["templateVersion"]; extended: boolean; assistant: boolean }) {
   // E-6 item 6: "Ductura ne procjenjuje ..." is the prototype's `.note` under the columns, not a list item.
-  const { noVerdict, ...listed } = s.teacher;
+  const { recorded, notRecorded, teacher, noVerdict, retention } = noticeTemplate(version);
   return (
     <section className={styles.card} aria-labelledby="biljezi">
       <div className={own.cols}>
         <section>
           <h2 id="biljezi">{s.recordedHeading}</h2>
           <ul>
-            {Object.values(s.recorded).map((text) => <li key={text}>{text}</li>)}
+            {recorded.map((text) => <li key={text}>{text}</li>)}
             {assistant ? <li>{s.recordedAssistant}</li> : null}
           </ul>
         </section>
         <section>
           <h2>{s.notRecordedHeading}</h2>
-          <ul>{Object.values(s.notRecorded).map((text) => <li key={text}>{text}</li>)}</ul>
+          <ul>{notRecorded.map((text) => <li key={text}>{text}</li>)}</ul>
         </section>
         <section>
           <h2>{s.teacherHeading}</h2>
           <ul>
-            {Object.values(listed).map((text) => <li key={text}>{text}</li>)}
+            {teacher.map((text) => <li key={text}>{text}</li>)}
             {extended ? <li>{s.teacherExtended}</li> : null}
           </ul>
         </section>
       </div>
       <p className={own.note}>{noVerdict}</p>
       <div className={styles.rule}>
-        <p>{s.retention}</p>
+        <p>{retention}</p>
         <p>{s.note}</p>
       </div>
     </section>
@@ -213,7 +214,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   const body = (
     <>
       <ToolsCard view={view} />
-      <RecordCard extended={view.evidenceProfile === "extended"} assistant={assistantState(view) !== "unavailable"} />
+      <RecordCard version={view.templateVersion} extended={view.evidenceProfile === "extended"} assistant={assistantState(view) !== "unavailable"} />
     </>
   );
 
