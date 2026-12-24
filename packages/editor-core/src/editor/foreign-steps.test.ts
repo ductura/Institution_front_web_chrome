@@ -280,6 +280,18 @@ describe("what does not fit is refused whole", () => {
     expect(sendableSteps(writer.editor.state)!.steps.map((step) => step.constructor)).toEqual([AddMarkStep]);
   });
 
+  it.each(["without an id", "with the removed one's id"])("a paragraph another writer removed does not give its id to my paragraph with the same text (%s)", async (how) => {
+    const { events } = await saved(5, (tr) => tr.delete(at(tr.doc, 2), at(tr.doc, 3)));
+    const writer = sheet();
+    const theirs = writer.blocks()[2]!;
+    receive(writer, events, writer.editor.state.doc);
+    const type = theirs.type;
+    writer.edit((tr) => tr.insert(0, type.create(how === "without an id" ? { ...theirs.attrs, nodeId: null } : theirs.attrs, theirs.content)));
+    expect(writer.blocks()[0]!.textContent).toBe(theirs.textContent);
+    expect(writer.blocks()[0]!.attrs.nodeId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(writer.blocks()[0]!.attrs.nodeId).not.toBe(theirs.attrs.nodeId);
+  });
+
   it("after another's new blocks my Enter gives an id only to my block", async () => {
     const { events } = await saved(5, (tr) => tr.split(5), (tr) => tr.insertText("Tuđe. ", at(tr.doc, 1) + 1));
     const writer = sheet();

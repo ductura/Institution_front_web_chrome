@@ -60,6 +60,7 @@ import {
   type ValidationError,
 } from "../document/document";
 
+import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
 import { canonicalToTiptapV4 } from "./interop-v4";
@@ -574,7 +575,8 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
         if (storedLoads.has(tr) && !storedEdits.has(tr)) {
           return NOTHING_REMOVED;
         }
-        return changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
+        // A block another writer removed is theirs: its id must not come back on a paragraph of this writer's.
+        return isForeign(tr) || changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
       },
     },
     appendTransaction(transactions, oldState, newState) {

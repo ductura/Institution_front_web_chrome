@@ -11,25 +11,14 @@ import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step"
 import type { DocumentSource } from "../document/document/schema";
 import { checkBlockIdentity } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { asForeign, isForeign } from "./foreign-change";
 import { movedNodeIds, nodeIdFixesOf } from "./identity";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 
-// Object identity only, as for stored documents (`isStoredLoad`): metadata could be set by any plugin or paste.
-// The value says which of the transaction's steps are the other writer's: the rest take this writer's unconfirmed
-// steps back and put them on again.
-const foreign = new WeakMap<Transaction, { from: number; to: number }>();
+export { foreignPart, isForeign } from "./foreign-change";
+
 const deaf = new WeakSet<Plugin>();
 const collabs = new WeakSet<Plugin>();
-
-/** True for a change that came from another writer; such a change is never this writer's own. */
-export function isForeign(tr: Transaction): boolean {
-  return foreign.has(tr);
-}
-
-/** The steps `[from, to)` of such a change that another writer made; undefined for this writer's own change. */
-export function foreignPart(tr: Transaction): { from: number; to: number } | undefined {
-  return foreign.get(tr);
-}
 
 /** The editor's own plugins repair and hold back only what is typed here. */
 function deafToForeign(plugin: Plugin): Plugin {
@@ -210,7 +199,7 @@ export function receiveForeignSteps(editor: Editor, steps: readonly Step[]): "re
   // The caret is still this writer's: bold switched on for the next letter stays on.
   if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
   const unconfirmed = sendableSteps(state)?.steps.length ?? 0;
-  foreign.set(tr, { from: unconfirmed, to: unconfirmed + steps.length });
+  asForeign(tr, { from: unconfirmed, to: unconfirmed + steps.length });
   editor.view.dispatch(tr);
   return getVersion(editor.state) === version + steps.length ? "received" : "waiting";
 }

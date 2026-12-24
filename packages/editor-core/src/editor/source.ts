@@ -44,7 +44,7 @@ import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
-import { isForeign } from "./foreign-steps";
+import { isForeign } from "./foreign-change";
 
 /*
  * ORIG-REGISTAR-WEB: the marks below are kept by the transaction's identity, like `isStoredLoad`, not
