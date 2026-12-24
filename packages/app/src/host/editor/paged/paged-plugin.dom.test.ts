@@ -5,7 +5,7 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
 
-import { GAP_CLASS, gapElement, PAGED_KEY, pagedPlugin } from "./paged-plugin";
+import { GAP_CLASS, gapElement, PAGED_KEY, pagedPlugin, showPages, type Drawn } from "./paged-plugin";
 import { keepPageView, readPageView, watchPageView } from "./paged";
 
 const schema = new Schema({
@@ -98,6 +98,50 @@ describe("page gaps", () => {
     expect(host.querySelector("[data-end]")).toBe(footer);
     view.destroy();
     expect(host.querySelector("[data-end]")).toBeNull();
+  });
+
+  describe("ED-POB-18: the pages measured again after typing", () => {
+    const pagesAt = (pos: number, fill = 0): Drawn => ({ breaks: [{ pos, page: 2, fill }], pages: 2, align: "center", endFill: 5, labels: [1, 2] });
+    /** What `showPages` changed on the sheet and how many times it told the editor. */
+    function shownAgain(next: (second: number) => Drawn, how: { typed: boolean; contents: boolean }) {
+      const view = viewOf();
+      const second = view.state.doc.child(0).nodeSize;
+      showPages(view, pagesAt(second), { typed: false, contents: false });
+      view.dispatch(view.state.tr.insertText("Novo ", 1));
+      const told: Drawn[] = [];
+      view.setProps({ dispatchTransaction: (tr) => { if (tr.getMeta(PAGED_KEY)) told.push(tr.getMeta(PAGED_KEY)); view.updateState(view.state.apply(tr)); } });
+      const watch = new MutationObserver(() => {});
+      watch.observe(view.dom.parentElement!, { childList: true, subtree: true });
+      showPages(view, next(second + 5), how);
+      const gaps = watch.takeRecords().flatMap((r) => [...r.addedNodes, ...r.removedNodes]).filter((n) => n instanceof HTMLElement && n.classList.contains(GAP_CLASS)).length;
+      const pages = PAGED_KEY.getState(view.state);
+      view.destroy();
+      return { gaps, told: told.length, pages };
+    }
+
+    it("leaves the same pages as they are, and says so only when there are contents", () => {
+      expect(shownAgain((pos) => pagesAt(pos), { typed: true, contents: true })).toMatchObject({ gaps: 0, told: 1 });
+      expect(shownAgain((pos) => pagesAt(pos), { typed: true, contents: false })).toMatchObject({ gaps: 0, told: 0 });
+      expect(shownAgain((pos) => pagesAt(pos), { typed: false, contents: true })).toMatchObject({ gaps: 0, told: 0 });
+    });
+
+    it("draws pages that changed", () => {
+      const moved = shownAgain((pos) => pagesAt(pos, 12), { typed: true, contents: true });
+      expect(moved.gaps).toBeGreaterThan(0);
+      expect(moved.pages?.breaks[0]?.fill).toBe(12);
+    });
+
+    it("keeps the last footer when only a gap above it changes", () => {
+      const view = viewOf();
+      const second = view.state.doc.child(0).nodeSize;
+      showPages(view, pagesAt(second), { typed: false, contents: false });
+      const foot = view.dom.nextElementSibling;
+      showPages(view, pagesAt(second, 12), { typed: false, contents: false });
+      expect(view.dom.nextElementSibling).toBe(foot);
+      showPages(view, { ...pagesAt(second, 12), labels: [1, "II"] }, { typed: false, contents: false });
+      expect(view.dom.nextElementSibling?.textContent).toBe("II");
+      view.destroy();
+    });
   });
 
   it("draws nothing before the sheet is measured", () => {

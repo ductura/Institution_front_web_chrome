@@ -65,7 +65,7 @@ function lastFooter(view: EditorView) {
       foot = previous = undefined;
       return;
     }
-    if (previous?.labels === pages.labels && previous?.pages === pages.pages &&
+    if (previous?.pages === pages.pages && labelOf(previous, pages.pages) === labelOf(pages, pages.pages) &&
         previous.align === pages.align && previous.endFill === pages.endFill) return;
     previous = pages;
     foot?.remove();
@@ -118,6 +118,24 @@ export function pagedPlugin(): Plugin<Drawn> {
       },
     },
   });
+}
+
+/**
+ * Draws measured pages, `typed` when the text changed since the last measure. ED-POB-18: the pages already shown are not
+ * drawn again, which would lay out the whole sheet anew and stop the typing on a long work. The contents still read the
+ * page of each heading then, so with `contents` they are told with the state already shown.
+ */
+export function showPages(view: EditorView, drawn: Drawn, { typed, contents }: { typed: boolean; contents: boolean }) {
+  const shown = PAGED_KEY.getState(view.state);
+  const same = shown !== undefined && JSON.stringify(shown) === JSON.stringify(drawn);
+  if (same && !(typed && contents)) return;
+  const tr = view.state.tr.setMeta(PAGED_KEY, same ? shown : drawn).setMeta("addToHistory", false);
+  if (!same && typed && drawn.pages && view.hasFocus() && view.state.selection.empty) {
+    const caret = view.coordsAtPos(view.state.selection.head);
+    const box = view.dom.closest("article")?.closest("[data-work-scroll]")?.getBoundingClientRect();
+    if (box && caret.bottom > box.top && caret.top < box.bottom) tr.scrollIntoView();
+  }
+  view.dispatch(tr);
 }
 
 const LETTER = /\p{L}/u;
