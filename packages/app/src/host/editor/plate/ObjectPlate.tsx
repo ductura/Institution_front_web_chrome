@@ -123,7 +123,7 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
     if (!own || !object) return undefined;
     const page = own.ownerDocument, view = page.defaultView ?? window;
     const place = () => {
-      const room = stage?.getBoundingClientRect() ?? { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+      const room = stage?.getBoundingClientRect() ?? { top: 0, left: 0, right: view.innerWidth, bottom: view.innerHeight };
       const box = object.getBoundingClientRect(), zoom = cssZoomOf(own);
       own.dataset["place"] = "side";
       const size = own.getBoundingClientRect();
