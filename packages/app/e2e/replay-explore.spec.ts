@@ -152,6 +152,8 @@ for (const role of ["student", "teacher"] as const) {
     const rows = view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button");
     await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
     await expect(rows).toHaveCount(1);
+    // A row has the sign and the colour of its kind, as in the panel beside the sheet.
+    await expect(rows.locator('[data-tone="paste"] svg')).toHaveCount(1);
     // The name stands only in the title of the change, never in the recorded text.
     const name = await rows.locator("strong").innerText();
     await rows.tap();

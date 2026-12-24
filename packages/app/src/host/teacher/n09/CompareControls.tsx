@@ -58,7 +58,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
         </label>
       </>}
       <p role="status">{status}</p>
-      {first !== null && <p>{m.explanation}</p>}
+      {first !== null && <details><summary>{m.about}</summary><p>{m.explanation}</p></details>}
     </div>
   );
 }

@@ -110,6 +110,17 @@ test("comparison marks removed and new text on their own pages", async ({ page }
   // Each mark is numbered by the change that wrote it: the full stop is still the one of the first change.
   await expect(pages.last().locator('[data-diff="added"]')).toHaveText(["Novo isto drugo", "."]);
   await expect(pages.last()).toContainText("Sada, promjena 2");
+  // Full playback starts before the first change: stopped there by the comparison, there is no change to name.
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await page.evaluate(async () => {
+    const press = (name: string) => [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!.click();
+    press("Reproduciraj cijeli rad");
+    await Promise.resolve();
+    press("Usporedi verzije");
+  });
+  await expect(pages.last()).toContainText("Početno stanje");
+  await expect(pages.last()).not.toContainText("promjena 0");
 });
 
 /** Two chapters over three sessions; the second session adds to the first chapter, and writes and deletes a word. */

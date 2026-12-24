@@ -1,8 +1,9 @@
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
+import { ChangeRow } from "./ChangeRow";
 import { HiddenCount } from "./HiddenCount";
 import { hiddenChanges, type Condition } from "./hidden-changes";
 import { hiddenMessages as hm } from "./hidden.messages.hr";
@@ -163,12 +164,12 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     </div> : <div className={css.columns}>
       <div className={css.index}>
         <div className={css.list} role="group" aria-label="Rezultati pretrage">
-          {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}
-            aria-current={g === current ? "true" : undefined} onClick={() => pick(g.last)}>
-            <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
-            <strong>{groupTitle(g)}</strong>
-            <span>{preview(g)}</span>
-          </button>)}
+          {filtered.slice(offset, offset + batch).map((g, i, page) => <Fragment key={g.first}>
+            {g.session !== null && g.session !== page[i - 1]?.session && <p>{pm.session(g.session)}</p>}
+            <button type="button" ref={g === current ? active : null} aria-current={g === current ? "true" : undefined} onClick={() => pick(g.last)}>
+              <ChangeRow group={g} title={groupTitle(g)}>{preview(g)}</ChangeRow>
+            </button>
+          </Fragment>)}
         </div>
         {filtered.length > batch && <div className={css.pages}>
           <button type="button" disabled={!offset} onClick={() => pick(filtered[offset - batch]!.first)}>Prethodno</button>

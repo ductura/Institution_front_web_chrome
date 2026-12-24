@@ -1341,7 +1341,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </section>}
       <div className={compare ? display.version : display.single}>
       <Stage stageRef={stageRef} style={sheetStyle}>
-          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? "Prije promjene " + n : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? "Prije promjene " + n : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : n === 0 ? compareMessages.change(0) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}

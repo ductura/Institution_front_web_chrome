@@ -43,7 +43,6 @@ export type ChangesProps = {
   groups: readonly ChangeGroup[];
   /** What each change did to the text of each paragraph, for the whole words a row shows. */
   paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>;
-  /** Whether a change without text added a new empty paragraph; it is then called that. */
   /** The change the replay stands on, or null before the first one. */
   current: number | null;
   ordinalAt: (index: number, blockId: string) => number | null;

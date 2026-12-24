@@ -1,8 +1,8 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChangeRow } from "./ChangeRow";
 import { momentMessages as m } from "./moment.messages.hr";
 import { momentWindow, recordGaps, WINDOW_SIZES, type MomentRow } from "./moment-window";
-import { excerpt, type ChangeGroup } from "./panel-model";
-import { panelMessages as pm } from "./panel.messages.hr";
+import { excerpt, groupIndexAt, type ChangeGroup } from "./panel-model";
 import type { Histories } from "./video";
 import css from "./Explore.module.css";
 
@@ -23,13 +23,16 @@ export function MomentContext({ groups, histories, step, title, onPick }: {
     moment.current?.focus();
   }, [step]);
   if (!around) return null;
+  // The session is named above, so a row names only another one.
+  const here = groups[groupIndexAt(groups, step)]?.session;
   const whole = around.atStart && around.atEnd;
   const canWiden = !whole && level < WINDOW_SIZES.length - 1;
   const row = (item: MomentRow) => item.entry === "gap"
     ? <li key={`gap-${item.after}`}>{m.gap(item.after)}</li>
     : <li key={item.group.first}><button type="button" onClick={() => { picked.current = true; onPick(item.group.last); }}>
-      <span>{item.group.session !== null && pm.session(item.group.session)} <small>{pm.range(item.group.first, item.group.last)}</small></span>
-      <strong>{title(item.group)}</strong> <span>{excerpt(item.group.inserted || item.group.removed, 74)}</span>
+      <ChangeRow group={item.group} title={title(item.group)} session={item.group.session === here ? null : item.group.session}>
+        {excerpt(item.group.inserted || item.group.removed, 74)}
+      </ChangeRow>
     </button></li>;
   return <Fragment>
     <h4 className={css.aroundTitle} id="rp-around-title">{m.title}</h4>

@@ -3,7 +3,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 18px;
+  gap: 12px 24px;
+  padding-block: 18px 16px;
   min-width: 0;
   color: var(--rp-ink);
   font: 500 0.82rem/1.35 var(--rp-ui);
@@ -27,15 +28,19 @@
 .controls .check { min-height: 36px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--rp-accent); }
 .controls p { margin: 0; }
+/* The count stands beside the choice of chapters while there is room, and the longer explanation opens on demand. */
+.controls > p { flex: 1 1 300px; }
+.controls summary { padding-block: 8px; color: var(--rp-mid); cursor: pointer; }
+.controls details[open] { flex-basis: 100%; }
 .controls label > span, .controls p { color: var(--rp-mid); }
 @media (max-width: 730px), (max-height: 500px) {
-  .controls { gap: 4px 12px; font-size: 0.75rem; }
+  .controls { gap: 8px 12px; font-size: 0.75rem; }
 }
 @media (max-width: 730px) and (orientation: portrait) {
-  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
   .controls label:not(.check) { position: relative; }
   /* The chosen option already says what it is; the name stays for screen readers. */
   .controls label:not(.check) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .controls select { width: 100%; max-width: none; }
-  .controls p { grid-column: 1 / -1; }
+  .controls > :is(p, details) { grid-column: 1 / -1; }
 }

@@ -21,6 +21,7 @@ export const compareMessages = {
   firstLater: "Prva je verzija kasnija od druge.",
   onlyFirst: "Ovo poglavlje postoji samo u prvoj verziji.",
   onlySecond: "Ovo poglavlje postoji samo u drugoj verziji.",
+  about: "Što se uspoređuje",
   explanation: "Uspoređuje se tekst kakav je bio na kraju sesije. Što je u međuvremenu dodano pa obrisano, ovdje se ne vidi.",
   gap: "Između ove dvije verzije je praznina u zapisu.",
 };
