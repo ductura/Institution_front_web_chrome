@@ -20,7 +20,8 @@ export type WorkStylePort = (documentId: string) => Promise<WorkStyleRead>;
 const ROUTE = "teacher.work-citation-style-second.get";
 export type WorkStyleCall = ApiCall<typeof ROUTE>;
 
-function styleOf(id: string): WorkStyleRead {
+/** What a style id sent by the server is shown as; an unknown one is a failed read. */
+export function styleOf(id: string): WorkStyleRead {
   if (id === FOOTNOTE_STYLE_ID) return { kind: "ready", style: { ...DEFAULT_REFERENCE_STYLE, footnotes: true } };
   const style = citationStyleOf(id);
   return style === null ? { kind: "failed" } : { kind: "ready", style: { style, footnotes: false } };

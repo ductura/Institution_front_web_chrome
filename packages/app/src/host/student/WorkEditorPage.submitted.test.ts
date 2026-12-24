@@ -25,6 +25,8 @@ vi.mock("../../../../../src/components/editor/mentor/work-state/submitted-work-r
 vi.mock("../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx", () => ({ ReadOnlyMentor: () => null }));
 vi.mock("./direct-edit-setting/DirectEditSetting", () => ({ DirectEditSettingHost: () => null }));
 vi.mock("../editor/comments/CommentsHost", () => ({ CommentsHost: () => null }));
+const submissionStyle = vi.hoisted(() => vi.fn(async () => ({ kind: "failed" })));
+vi.mock("../shared/submission-styles", () => ({ readStudentSubmissionStyle: submissionStyle }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,6 +58,11 @@ describe("WorkEditorPage, a submitted work", { timeout: 120000 }, () => {
     expect(card).toContain("8. studenoga 2026. u 22:30");
     expect(card).toContain("Ranije predaje trenutačno nije moguće učitati.");
     expect(el.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]').length).toBe(0);
+  });
+  it("asks for the style of the submission on the receipt (D-332)", async () => {
+    submissionStyle.mockClear();
+    await open();
+    expect(submissionStyle).toHaveBeenCalledWith(expect.anything(), ID, "predaja-1");
   });
   it("without a readable receipt the footer keeps the plain read-only chip", async () => {
     answer.receipt = { kind: "nepoznato" };

@@ -1,0 +1,92 @@
+// RIT-1 (D-334, PRODUCT §5 rule 5): the student sees the figures the teacher sees about how the work came about: speed,
+// pauses and rhythm, while the work is written (window "Što se bilježi") and after it is submitted ("Uz predaju").
+// The server is the VIZ "puno" scenario; the sessions and the rhythm are answered here. Everything is invented.
+import { axe, settle } from "./a11y/check";
+import { expect, test, type Page } from "./fixtures/test";
+import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
+import { generatedServer } from "./viz/server";
+
+const SUMMARY = {
+  summaryFormat: "ductus-process-summary-v1",
+  sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 2, items: [
+    { from: "2026-10-20T16:00:00.000Z", to: "2026-10-20T16:40:00.000Z" },
+    { from: "2026-10-20T18:00:00.000Z", to: "2026-10-20T18:30:00.000Z" },
+  ] },
+  pastes: { evidenceKind: "observed", listedAboveCharacters: 200, listed: [], smallerCount: 0 },
+  gaps: { evidenceKind: "observed", items: [] },
+  recordState: "complete",
+};
+const DETAILS = {
+  summary: SUMMARY, activeEditingMinutes: 70, keyEvents: [],
+  sessionWords: SUMMARY.sessions.items.map((span, i) => ({ ...span, wordsAdded: [400, 300][i], wordsDeleted: 5 })),
+};
+const BURSTS = [{ id: "00000000-0000-4000-8000-000000000b01", gapsMs: [210, 180, 340], recordedAt: "2026-10-20T18:10:00.000Z" }];
+
+async function student(page: Page, rhythmOn: boolean) {
+  const server = generatedServer("puno");
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/process-summary")) return route.fulfill({ json: SUMMARY });
+    if (path.endsWith("/process-summary/details")) return route.fulfill({ json: DETAILS });
+    if (path.endsWith("/input-rhythm/setting")) return route.fulfill({ json: { enabled: rhythmOn, changedBy: null, changedAt: null } });
+    if (path.endsWith("/input-rhythm") && req.method() === "GET") return route.fulfill({ json: { bursts: rhythmOn ? BURSTS : [] } });
+    const result = server.answer("student", req.method(), path);
+    return result === "hang" ? undefined : route.fulfill(result);
+  });
+}
+
+/** The window "Što se bilježi", asked for as the tool row does. */
+async function openRecorded(page: Page) {
+  const skip = page.getByRole("button", { name: "Preskoči vodič" });
+  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("ductura:editor-help", { detail: "recorded", cancelable: true })));
+  return page.getByRole("dialog", { name: "Što se bilježi", exact: true });
+}
+
+async function openSubmitted(page: Page) {
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
+  await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
+  await page.getByRole("button", { name: /^Uz predaju/ }).click();
+  return page.getByRole("dialog", { name: "Uz predaju" });
+}
+
+for (const width of [390, 1280]) {
+  test(`the submitted work shows its student the pause, the rhythm and the raw gaps (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await student(page, true);
+    const window = await openSubmitted(page);
+    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    await expect(figures.getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
+    await expect(figures.getByText("Ritam tipkanja: 1 niz, srednji razmak među tipkama 210 ms")).toBeVisible();
+    await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
+    await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeVisible();
+    expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    await settle(page);
+    await axe(page, info, `iste-brojke-predano-${width}`);
+  });
+
+  test(`the window about recording shows the same figures while the work is written (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await student(page, true);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+    const window = await openRecorded(page);
+    await expect(window.getByRole("region", { name: "Kako je rad nastao" }).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
+    await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
+    expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    await settle(page);
+    await axe(page, info, `iste-brojke-pisanje-${width}`);
+  });
+}
+
+test("with the rhythm switched off the student sees neither speed, pauses nor rhythm, as the teacher", async ({ page }) => {
+  await student(page, false);
+  const window = await openSubmitted(page);
+  const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+  await expect(figures.getByText("Trajanje")).toBeVisible();
+  await expect(figures.getByText("Brzina")).toHaveCount(0);
+  await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
+  await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
+});

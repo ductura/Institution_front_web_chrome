@@ -1,6 +1,6 @@
 "use client";
 
-import { LinkArrow, PageFrame, PageState } from "@ductura/ui";
+import { LinkArrow, PageFrame, PageState, Skeleton } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { MentorContent } from "../n06/MentorTools";
@@ -81,9 +81,11 @@ import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
 import { useShownSubmission } from "./shown-submission";
+import { useShownStyle } from "./shown-style";
 import { useShownRevision } from "./shown-revision";
 import ReviewPage from "./review/ReviewPage";
 import { reviewMessages } from "./review/messages.hr";
+import { submissionsMessages } from "../submissions/messages.hr";
 import { SlidesOrWork } from "../slides/SlidesReview";
 import { kindReaders } from "./kind-readers";
 import { SheetOrWork } from "./sheet/SheetReview";
@@ -253,9 +255,6 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";
   const elementsState = useTextElements(documentId, fallback, current);
-  // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
-  const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document)), [stopped, view.document]);
-  const shownElements = liveElements ?? (fallback ? elementsState.elements : null);
   const [draft, setDraft] = useState<TextAnchor | null>(null);
   // WEB-V17-BANK-INSERT: a bank text on its way into the new comment.
   const [insertion, setInsertion] = useState<BankInsertion | null>(null);
@@ -276,6 +275,14 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
   const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
     href: workHref, enabled: !stopped });
+  const style = useShownStyle(documentId, { submitted: view.submitted, returned: !!view.awaitingPublication, hash: view.hash, revision, target: submission.target });
+  const formed = style.kind === "ready" ? style.style : undefined;
+  // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
+  const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document, formed && { style: formed.style, footnotes: formed.footnote })), [stopped, view.document, formed]);
+  const shownElements = liveElements ?? (fallback ? elementsState.elements : null);
+  // The older route answers for a submitted work too, but it cannot say which submission its text is.
+  const unformed = (view.document !== null && style.kind === "ready" && style.failed)
+    || (liveElements === null && shownElements !== null && submission.target.kind === "unshown");
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
   const sources = useMemo(() => stopped ? [] : studioSources(view.document), [stopped, view.document]);
@@ -332,7 +339,9 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
                 if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
               }} />}
         text={<>
-          {shownElements !== null
+          {unformed && <p className="note" role="status">{submissionsMessages.styleFailed}</p>}
+          {view.document !== null && style.kind === "waiting" ? <Skeleton label={frameText.loading} />
+            : shownElements !== null
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
@@ -345,7 +354,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {fallback && elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
               <LiveText view={view} pendingReturnNote={view.awaitingPublication ? workText.awaitingPublication : undefined} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
-                renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
+                renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks} citationStyle={formed}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>

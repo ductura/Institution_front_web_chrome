@@ -26,15 +26,23 @@ export const WORK = {
   ],
 };
 
+/** The same work with one source, cited in its last paragraph: the text goes on after the citation. */
+export const CITED = {
+  ...WORK, sources: [{ id: id(600), type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ivo" }], year: 2019, title: "Ogledna knjiga o kompostu", place: "Zagreb", publisher: "Ogledna naklada" }],
+  nodes: WORK.nodes.map((node) => (node.id === id(13)
+    ? { ...node, children: [...run("Vrt opstaje "), { type: "citation", sourceId: id(600) }, ...run(" kada posao nije ovisan o jednoj osobi.")] } : node)),
+};
+
 /** The first submission of the same work, with another opening paragraph. */
 export const EARLIER = submitted.revision - 4;
 const EARLIER_WORK = { ...WORK, nodes: WORK.nodes.map((node) => (node.id === id(3) ? { ...node, children: run("Vrtovi okupljaju susjede.") } : node)) };
 
 type Note = Record<string, unknown> & { id: string; rev: number };
 
-export async function teacherSubmitted(page: Page) {
+/** `style`: the citation style this submission was made in; the first submission had another one. `null`: the styles cannot be read. */
+export async function teacherSubmitted(page: Page, { work = WORK, style = "fpzg" }: { work?: typeof WORK | typeof CITED; style?: string | null } = {}) {
   await submittedWork(page);
-  const snapshot = canonicalizeJcs(WORK), at = "2026-12-20T12:00:00.000Z";
+  const snapshot = canonicalizeJcs(work), at = "2026-12-20T12:00:00.000Z";
   const base = "**/api/v1/teacher/works/" + submitted.documentId;
   const saved = { versionsRead: [] as number[], notes: [] as Note[], read: [] as string[], letter: { draft: null as null | { text: string; rev: number; updatedAt: string }, published: null as null | Record<string, unknown> } };
   await page.route("**/api/v1/live/" + submitted.documentId, (route) => route.fulfill({ contentType: "application/json", body: snapshot,
@@ -53,6 +61,9 @@ export async function teacherSubmitted(page: Page) {
     { kind: "submission", id: id(501), attempt: 1, submissionId: id(502), revision: EARLIER, at: "2026-12-10T12:00:00.000Z", afterDeadline: false, receipt: null },
     { kind: "submission", id: id(503), attempt: 2, submissionId: submitted.submissionId, revision: submitted.revision, at, afterDeadline: false, receipt: null },
   ] } }));
+  await page.route(base + "/submissions/citation-styles", (route) => (style === null ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: { submissions: [
+    { submissionId: id(502), citationStyle: style === "apa" ? "ieee" : "apa" }, { submissionId: submitted.submissionId, citationStyle: style },
+  ] } })));
   await page.route(base + "/submission-versions/" + EARLIER, (route) => {
     saved.versionsRead.push(EARLIER);
     return route.fulfill({ json: { revision: EARLIER, round: 1, current: false, document: canonicalizeJcs(EARLIER_WORK) } });

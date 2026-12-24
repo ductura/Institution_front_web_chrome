@@ -17,7 +17,7 @@ export default function DocumentText({ view, style }: { view: DocumentView; styl
     <article>
       {view.blocks.map(block)}
       <FootnoteList notes={view.notes ?? []} />
-      <LiteratureList entries={view.literature ?? []} id="v2-literature-h" />
+      <LiteratureList entries={view.literature ?? []} id="v2-literature-h" style={style} />
     </article>
   );
 }

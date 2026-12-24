@@ -4,16 +4,19 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ calls: [] as Array<{ operation: string; input: unknown }>, answer: null as unknown, rest: {} as Record<string, unknown> }));
+const STYLES = "student.assignment-submission-citation-styles.get";
+const api = vi.hoisted(() => ({ calls: [] as Array<{ operation: string; input: unknown }>, answer: null as unknown, styles: null as unknown, rest: {} as Record<string, unknown> }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (operation: string, input: unknown) => {
     api.calls.push({ operation, input });
+    if (operation === STYLES) return api.styles;
     return operation === "work.version.get" ? api.answer : api.rest[operation] ?? { ok: false, status: 404, code: "not_found" };
   },
 }));
 
 import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
+import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import type { AfterSubmission } from "./read";
 import StudentSubmitted from "./StudentSubmitted";
 
@@ -51,7 +54,9 @@ beforeEach(() => {
   api.calls.length = 0;
   api.rest = {};
   api.answer = { ok: true, status: 200, body: { revision: 7, document: JSON.stringify(DOCUMENT) } };
+  api.styles = { ok: true, status: 200, body: { submissions: [{ submissionId: "predaja-7", citationStyle: "apa" }] } };
   openJournal.mockClear();
+  onSignedOut.mockClear();
   vi.stubGlobal("indexedDB", { open: openJournal });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {},
     addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
@@ -72,11 +77,12 @@ const text = () => [...host.querySelectorAll("#material [data-p]")].map((p) => p
 async function until(done: () => boolean) {
   for (let n = 0; n < 60 && !done(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 }
+const onSignedOut = vi.fn();
 async function mount(work: AfterSubmission) {
   await act(async () => root.render(createElement(StudentSubmitted, {
     key: work.submitted.submissionId, assignmentId: "11111111-1111-4111-8111-111111111111", work, title: "Ogledni predani rad",
     byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref: null, worksHref: "/radovi",
-    onSignedOut: () => {}, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
+    onSignedOut, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
   })));
 }
 function expectNoWriting() {
@@ -195,5 +201,80 @@ describe("the student's submitted work", () => {
     await act(async () => { host.querySelector<HTMLButtonElement>('#mast [data-act="view:receipt"]')!.click(); });
     await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("#material .fr-option")].at(-1)!.click(); });
     expect(document.querySelector("dialog[open] #uz-predaju")).not.toBeNull();
+  });
+
+  const cited = () => {
+    const sourceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+    api.answer = { ok: true, status: 200, body: { revision: 7, document: JSON.stringify({ schemaVersion: 2,
+      sources: [{ id: sourceId, type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ivo" }], year: 2019, title: "Ogledna knjiga", place: "Zagreb", publisher: "Ogledna naklada" }],
+      nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Navedena tvrdnja ", marks: [] }, { type: "citation", sourceId }] }] }) } };
+  };
+  const styles = (...submissions: Array<[string, string]>) => ({ ok: true, status: 200, body: { submissions: submissions.map(([submissionId, citationStyle]) => ({ submissionId, citationStyle })) } });
+  const styleNotice = () => host.querySelector("#standing")?.textContent ?? "";
+
+  it("cites in the style of the submission shown, found by its identifier", async () => {
+    cited();
+    api.styles = styles(["predaja-6", "apa"], ["predaja-7", "ieee"]);
+    await mount(workOf(7));
+    await until(() => text().some((t) => t!.includes("[1]")));
+    expect(text()[0]).toBe("Navedena tvrdnja [1]");
+    expect(styleNotice()).toBe("");
+    expect(api.calls.filter(({ operation }) => operation === STYLES)).toHaveLength(1);
+    expectNoWriting();
+  });
+
+  it.each([
+    ["the style cannot be read", { ok: false, status: 503, code: "unavailable" }],
+    ["the submission has no style in the answer", styles(["predaja-6", "ieee"])],
+    ["the app does not know the style", styles(["predaja-7", "izmisljeni-stil"])],
+  ])("shows the default style and says so when %s", async (_, answer) => {
+    cited();
+    api.styles = answer;
+    await mount(workOf(7));
+    await until(() => text().some((t) => t!.includes("(Oglednić, 2019)")) && styleNotice() !== "");
+    expect(text()[0]).toBe("Navedena tvrdnja (Oglednić, 2019)");
+    expect(styleNotice()).toBe(submissionStyleHr.failed);
+    expect(onSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("shows no citation until the style is known, then says that it could not be read", async () => {
+    cited();
+    let answer = (_: unknown) => {};
+    api.styles = new Promise((resolve) => { answer = resolve; });
+    await mount(workOf(7));
+    await until(() => api.calls.some(({ operation }) => operation === STYLES));
+    await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+    expect(host.textContent).not.toContain("Navedena tvrdnja");
+    await act(async () => answer({ ok: false, status: 503, code: "unavailable" }));
+    await until(() => text().some((t) => t!.includes("(Oglednić, 2019)")));
+    expect(styleNotice()).toBe(submissionStyleHr.failed);
+  });
+
+  it("goes back to the kept place only once the text is drawn in its style, also when the style could not be read", async () => {
+    let answer = (_: unknown) => {};
+    api.styles = new Promise((resolve) => { answer = resolve; });
+    const nodeId = "44444444-4444-4444-8444-444444444444";
+    api.rest = { ...READ, "work.sealed-self-note.get": ok({ note: null, readingPlace: { place: { nodeId, offset: 0 }, updatedAt: "2026-12-24T10:00:00.000Z" } }) };
+    const bookmark = () => host.querySelector<HTMLButtonElement>('#bar [data-act="bookmark"]');
+    await mount(workOf(7));
+    await until(() => api.calls.some(({ operation }) => operation === "work.sealed-self-note.get"));
+    await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+    expect(text()).toEqual([]);
+    expect(bookmark()).toBeNull();
+    await act(async () => answer({ ok: false, status: 503, code: "unavailable" }));
+    await until(() => text().length === 2 && bookmark() !== null && styleNotice() !== "");
+    expect(styleNotice()).toBe(submissionStyleHr.failed);
+    expect(bookmark()!.getAttribute("aria-label")).toBe("Nastavi čitati ili promijeni oznaku");
+    await act(async () => bookmark()!.click());
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-act="resume"]')!.click(); });
+    expect(host.querySelector("#material .targeted")!.textContent).toContain("Sačuvani završni odlomak.");
+  });
+
+  it("asks for a new sign-in when the session ended before the style was read", async () => {
+    api.styles = { ok: false, status: 401, code: "unauthenticated" };
+    await mount(workOf(7));
+    await until(() => onSignedOut.mock.calls.length > 0);
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+    expect(styleNotice()).toBe("");
   });
 });

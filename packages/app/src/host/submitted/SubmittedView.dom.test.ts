@@ -53,9 +53,9 @@ afterEach(() => {
 });
 
 describe("frame of a submitted work", () => {
-  it("has the prototype's structure in its order", () => {
+  it("has the prototype's structure in its order, with the standing notice above the text", () => {
     expect([...document.querySelectorAll("[data-predani-tijelo] > [id], #folio [id]:not([id^=part-])")].map((el) => el.tagName.toLowerCase() + "#" + el.id)).toEqual(
-      ["div#folio", "header#mast", "div#spread", "section#reading", "div#bar", "div#flow", "article#material", "button#veil", "aside#rail", "nav#pocket",
+      ["div#folio", "header#mast", "div#spread", "section#reading", "div#bar", "p#standing", "div#flow", "article#material", "button#veil", "aside#rail", "nav#pocket",
         "div#return-spot", "div#float", "dialog#popup", "div#notice"]);
     expect([...$("#rail").children].map((el) => el.className)).toEqual(["fr-phone fr-dhead", "fr-wide", "fr-side-tabs", "fr-sidebody", "fr-last"]);
     expect([...$("#mast").children].map((el) => el.className || el.tagName)).toEqual(["fr-brand", "NAV", "fr-actions"]);

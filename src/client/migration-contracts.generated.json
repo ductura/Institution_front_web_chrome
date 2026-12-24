@@ -151081,5 +151081,203 @@
         "unavailable"
       ]
     }
+  },
+  "student.assignment-submission-citation-styles.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/submissions/citation-styles",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style of every submission",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "submissions"
+              ],
+              "properties": {
+                "submissions": {
+                  "description": "Every submission, withdrawn and returned too, the oldest first.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "submissionId",
+                      "citationStyle"
+                    ],
+                    "properties": {
+                      "submissionId": {
+                        "minLength": 1,
+                        "description": "The submission, as in its receipt.",
+                        "type": "string"
+                      },
+                      "citationStyle": {
+                        "description": "The style in force at the moment of this submission; fpzg when none was set then.",
+                        "anyOf": [
+                          {
+                            "const": "fpzg",
+                            "type": "string"
+                          },
+                          {
+                            "const": "apa",
+                            "type": "string"
+                          },
+                          {
+                            "const": "chicago",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ieee",
+                            "type": "string"
+                          },
+                          {
+                            "const": "vancouver",
+                            "type": "string"
+                          },
+                          {
+                            "const": "fusnote",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.work-submission-citation-styles.get": {
+    "path": "/api/v1/teacher/works/{documentId}/submissions/citation-styles",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the citation style of every submission",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "submissions"
+              ],
+              "properties": {
+                "submissions": {
+                  "description": "Every submission, withdrawn and returned too, the oldest first.",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "submissionId",
+                      "citationStyle"
+                    ],
+                    "properties": {
+                      "submissionId": {
+                        "minLength": 1,
+                        "description": "The submission; its label while the assignment is graded anonymously.",
+                        "type": "string"
+                      },
+                      "citationStyle": {
+                        "description": "The style in force at the moment of this submission; fpzg when none was set then.",
+                        "anyOf": [
+                          {
+                            "const": "fpzg",
+                            "type": "string"
+                          },
+                          {
+                            "const": "apa",
+                            "type": "string"
+                          },
+                          {
+                            "const": "chicago",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ieee",
+                            "type": "string"
+                          },
+                          {
+                            "const": "vancouver",
+                            "type": "string"
+                          },
+                          {
+                            "const": "fusnote",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }

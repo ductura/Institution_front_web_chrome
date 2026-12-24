@@ -28,6 +28,20 @@ export const NOTICE_FINGERPRINT_FORMAT_V1 = "ductus-notice-fingerprint-v1" as co
  */
 export const NOTICE_TEMPLATE_VERSION = 2 as const;
 
+/**
+ * The template versions this bundle has the text of (RIT-1, D-338): the server
+ * moves from 2 to 3 on its own day, and neither side stops meanwhile. The text
+ * of 3 is in packages/app/src/host/student/notice/template.ts; the shared
+ * catalogue still holds the text of NOTICE_TEMPLATE_VERSION. Once the server
+ * sends 3 everywhere, 2 goes away here.
+ */
+export const NOTICE_TEMPLATE_VERSIONS = [NOTICE_TEMPLATE_VERSION, 3] as const;
+export type NoticeTemplateVersion = (typeof NOTICE_TEMPLATE_VERSIONS)[number];
+
+export function isNoticeTemplate(version: number): version is NoticeTemplateVersion {
+  return (NOTICE_TEMPLATE_VERSIONS as readonly number[]).includes(version);
+}
+
 /** What the notice shows of an assignment version, and nothing else. */
 export type NoticeFingerprintInput = {
   templateVersion: number;
