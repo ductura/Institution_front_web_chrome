@@ -102,6 +102,14 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(el.querySelector("[data-review-print]")).not.toBeNull();
   });
 
+  it("opens a submitted work whose receipt is withheld, without the student's name", async () => {
+    const withheld: HeaderRead = { kind: "ready", header: { ...READY.header, withheld: true, facts: { ...READY.header.facts, studentName: null, receipt: null } } };
+    const el = await mount(reads({ header: async () => withheld }));
+    expect(el.querySelector("[data-review-print]")).not.toBeNull();
+    expect(el.textContent).not.toContain(t.awaitingReceipt);
+    expect(el.textContent).not.toContain("Student A");
+  });
+
   it("never starts the next work’s readers under the previous document's receipt", async () => {
     const requested: string[] = [];
     const given = reads({

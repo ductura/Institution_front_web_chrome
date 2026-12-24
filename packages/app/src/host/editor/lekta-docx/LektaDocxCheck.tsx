@@ -20,7 +20,8 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 export const STEPS: Steps = {
   latest: async (documentId) => {
     const v = await latestExportVersion(documentId, "");
-    return v && typeof v === "object" ? { versionId: v.versionId, savedAt: v.savedAt } : v;
+    if (!v || typeof v !== "object") return v;
+    return v.savedAt === null ? "unavailable" : { versionId: v.versionId, savedAt: v.savedAt };
   },
   docx: requestWorkDocx,
   rules: (assignmentId) => readFormatRules(assignmentId),

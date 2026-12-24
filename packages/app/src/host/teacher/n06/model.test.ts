@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlinePassedFor, extensionPath, gapsBanner, heading, isLate, links, revisionDueText, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
+import { handInOf, deadlinePassedFor, extensionPath, gapsBanner, heading, isLate, links, revisionDueText, sequence, showNotSubmittedBanner, stateLine, type Facts } from "./model";
 import { workFrameMessages as text } from "./messages.hr";
 
 const receipt = { submittedAt: "2026-11-02T08:50:00.000Z", dueAt: "2026-11-02T22:59:00.000Z", afterDeadline: false, version: 2, record: "continuous" as const };
@@ -14,6 +14,20 @@ describe("N-06 frame model", () => {
     expect(stateLine(base)).toBe("Predano 2. studenoga 2026. u 09:50, rok 2. studenoga 2026. u 23:59, verzija 2, zapis je cjelovit");
     expect(stateLine({ ...base, state: "nakon_roka", receipt: { ...receipt, afterDeadline: true, record: "with_gaps" } })).toContain(", nakon roka (rok");
     expect(stateLine({ ...base, receipt: null })).toBe(text.submittedBare(false));
+  });
+  it("a withheld receipt says so in words, with the version, and never that nothing was handed in", () => {
+    const hidden: Facts = { ...base, receipt: null, withheld: { version: 3, record: "continuous" } };
+    expect(stateLine(hidden)).toBe("Predano, vrijeme se ne prikazuje, verzija 3, zapis je cjelovit");
+    expect(stateLine({ ...hidden, state: "nakon_roka", withheld: { version: 3, record: "with_gaps" } }))
+      .toBe("Predano, nakon roka, vrijeme se ne prikazuje, verzija 3, zapis ima praznine");
+    expect(stateLine({ ...hidden, withheld: { version: 3, record: null } })).toBe("Predano, vrijeme se ne prikazuje, verzija 3");
+    expect(sequence(hidden)).toEqual(["Predano, vrijeme se ne prikazuje, verzija 3"]);
+  });
+  it("the hand-in keeps its version without a time, and a receipt that waits for its signature is not one yet", () => {
+    expect(handInOf(base)).toBe(base.receipt);
+    expect(handInOf({ receipt: null, withheld: { version: 3, record: "with_gaps" } })).toEqual({ version: 3, submittedAt: null });
+    expect(handInOf({ receipt: null, withheld: { version: 3, record: null } })).toBeNull();
+    expect(handInOf({ receipt: null })).toBeNull();
   });
   it("unsubmitted work is live and never gets an invented time", () => {
     expect(stateLine({ ...base, state: "nije_predano", receipt: null })).toBe(text.live);

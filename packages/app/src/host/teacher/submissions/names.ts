@@ -18,9 +18,21 @@ export function namesOf(rows: readonly OverviewRow[]): StudentNames {
   return names;
 }
 
-/** Reads the names of one assignment once; `onSignedOut` is called when the session has ended. */
-export function useStudentNames(call: GradingCall, assignmentId: string, onSignedOut: () => void): StudentNames {
-  const [state, setState] = useState<{ assignmentId: string; names: StudentNames } | null>(null);
+export type AssignmentNames = {
+  readonly names: StudentNames;
+  /** The server left out the name of at least one student. */
+  readonly hidden: boolean;
+  /** At least one work is submitted; null while the list is not read or could not be. */
+  readonly submitted: boolean | null;
+};
+const NONE: AssignmentNames = { names: {}, hidden: false, submitted: null };
+
+/**
+ * Reads the names of one assignment, again for each new `reload`; `onSignedOut` is called when the session has
+ * ended. Names read before a reload are dropped at once: the ids they belong to may no longer be the same.
+ */
+export function useAssignmentNames(call: GradingCall, assignmentId: string, onSignedOut: () => void, reload = 0): AssignmentNames {
+  const [state, setState] = useState<{ assignmentId: string; reload: number; read: AssignmentNames } | null>(null);
   useEffect(() => {
     let active = true;
     void readAssignmentOverview(call, assignmentId).then(async (read) => {
@@ -28,9 +40,10 @@ export function useStudentNames(call: GradingCall, assignmentId: string, onSigne
       const rows = read.kind === "ready" ? await withWorkCodes(call, assignmentId, read.rows) : [];
       if (!active) return;
       if (read.kind === "session-expired") onSignedOut();
-      setState({ assignmentId, names: namesOf(rows) });
+      const some = (is: (row: OverviewRow) => boolean) => read.kind === "ready" && read.rows.some(is);
+      setState({ assignmentId, reload, read: { names: namesOf(rows), hidden: some((row) => row.name === null), submitted: read.kind === "ready" ? some((row) => row.submitted) : null } });
     });
     return () => { active = false; };
-  }, [call, assignmentId, onSignedOut]);
-  return state?.assignmentId === assignmentId ? state.names : {};
+  }, [call, assignmentId, onSignedOut, reload]);
+  return state?.assignmentId === assignmentId && state.reload === reload ? state.read : NONE;
 }

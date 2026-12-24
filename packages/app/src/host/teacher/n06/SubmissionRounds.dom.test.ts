@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import type { SubmissionStyle } from "../../shared/submission-styles";
 import { submissionsMessages } from "../submissions/messages.hr";
@@ -73,6 +74,16 @@ describe("style of an opened round", () => {
       expect(shown).toContain(submissionsMessages.styleFailed);
       act(() => root?.unmount()); document.body.innerHTML = "";
     }
+  });
+
+  it("asks by the label of a round while names are hidden, and draws that style without a time", async () => {
+    const label = "00000000-0000-4000-8000-0000000000f1";
+    reads.rounds.mockResolvedValue({ kind: "ready", data: [{ ...round(1), submissionId: label, at: null, afterDeadline: null }] });
+    const shown = await open(1, { kind: "ready", citationStyle: "apa" });
+    expect(reads.style.mock.calls.map((call) => call.slice(1))).toEqual([["izmisljeni-rad", label]]);
+    expect(shown).toContain("(Alfa, 2020, str. 3)");
+    expect(shown).toContain(HIDDEN_TIME);
+    expect(shown).not.toContain(submissionsMessages.styleFailed);
   });
 
   it("sends a signed-out teacher to sign in", async () => {

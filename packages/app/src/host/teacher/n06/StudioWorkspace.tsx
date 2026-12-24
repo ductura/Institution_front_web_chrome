@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { readExchange } from "@/client/studio-exchange";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -61,7 +62,7 @@ function snapshot(props: Props) {
     replayParagraph: props.replayParagraph,
     selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
     history: versions.filter((item) => item.kind === "submission").map((item) => ({
-      version: item.revision, when: item.savedMinute,
+      version: item.revision, when: item.savedMinute ?? HIDDEN_TIME,
     })).reverse(),
     blocks,
     indexItems: studioIndex(props.manuscript.current, new Set(props.outline.map(h => h.id))),

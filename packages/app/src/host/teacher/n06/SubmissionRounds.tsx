@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useState } from "react";
 import { createApi, goToSignIn } from "@/client/api";
 import { readTeacherSubmissionStyle } from "../../shared/submission-styles";
@@ -56,7 +57,7 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
       <p role="alert">{selected ? "Predaju nije moguće otvoriti. Provjeri popis predaja." : "Povijest predaja nije dostupna."}</p>
       <footer><button type="button" onClick={() => { setAnswer(undefined); refresh(retry + 1); }}>Pokušaj ponovno</button></footer>
     </> : !Array.isArray(answer) && selected ? <>
-      <p className={s.hint}>V{selected.revision}, {region.dateTime(selected.at)}, samo za čitanje</p>
+      <p className={s.hint}>V{selected.revision}, {selected.at === null ? HIDDEN_TIME : region.dateTime(selected.at)}, samo za čitanje</p>
       {answer.style.kind === "failed" && <p role="status">{submissionsMessages.styleFailed}</p>}
       <div className={s.edition}>
         <DocumentText view={documentBlocks(answer.document, style)} style={style} />
@@ -67,7 +68,7 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
         disabled={!round.readable} onClick={() => selectRound(round)}>
         <Icon name="file" size={18} />
         <span><b>Predaja {round.attempt}</b>, V{round.revision}
-          <small>{region.dateTime(round.at)}{round.afterDeadline && ", nakon roka"}</small>
+          <small>{round.at === null ? HIDDEN_TIME : region.dateTime(round.at)}{round.afterDeadline && ", nakon roka"}</small>
           {!round.readable && <small>Ista verzija ponovno je predana. Otvori noviju predaju.</small>}
         </span>
         {round.readable && <Icon name="right" size={16} />}

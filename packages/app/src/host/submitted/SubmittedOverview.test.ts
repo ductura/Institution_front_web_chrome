@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import SubmittedOverview from "./SubmittedOverview";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -100,6 +101,22 @@ it.each(["student", "teacher"] as const)("keeps %s work navigation without attri
     const href = "/reprodukcija?iz=" + (role === "student" ? "receipt" : "submitted");
     expect(host.querySelector("a")?.getAttribute("href")).toBe(href + "&promjena=0&predano=3");
     expect(host.querySelector("nav a")?.getAttribute("href")).toBe(href);
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("says in words that the time is not shown and names no session", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    act(() => root.render(createElement(SubmittedOverview, {
+      revision: 3, submittedAt: null, role: "teacher", replayHref: "/reprodukcija", children: null,
+      sessions: [{ from: "2026-11-01T08:00:00.000Z", to: "2026-11-01T09:00:00.000Z" }],
+    })));
+    expect(host.textContent).toContain(HIDDEN_TIME);
+    expect(host.querySelector("time")).toBeNull();
+    expect(host.textContent).not.toMatch(/20\d\d/);
   } finally {
     act(() => root.unmount());
   }

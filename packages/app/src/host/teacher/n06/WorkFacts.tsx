@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useState, type ReactNode } from "react";
 import { LinkArrow } from "@ductura/ui";
 
@@ -67,7 +68,7 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
       <Section icon={icon(PathIcon)} title={text.pathTitle}
         extra={facts?.path.kind === "ready" ? countHr(facts.path.count, "verzija", "verzije", "verzija") : undefined}>
         {facts === null ? null : facts.path.kind !== "ready" ? <Unavailable />
-          : facts.path.last !== null && <dl className={styles.legend}><Row label={text.lastVersion} value={at(facts.path.last)} /></dl>}
+          : (facts.path.hidden || facts.path.last !== null) && <dl className={styles.legend}><Row label={text.lastVersion} value={facts.path.hidden || facts.path.last === null ? HIDDEN_TIME : at(facts.path.last)} /></dl>}
         <ul className={styles.links}>
           <li><a href={replayHref}>{text.linkReplay}<LinkArrow /></a></li>
           {compareHref !== null && <li><a href={compareHref}>{text.linkCompare}<LinkArrow /></a></li>}

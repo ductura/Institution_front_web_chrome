@@ -22,7 +22,7 @@ import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
-import { duePassed, extensionPath, gapsBanner, isLate, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
+import { duePassed, extensionPath, gapsBanner, isLate, handInOf, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
 import { readFrame, type FrameRead, type WorkAccessLost } from "./read";
 import { taskHeading, useTaskContext } from "./task-context";
 import { workFrameMessages as text } from "./messages.hr";
@@ -116,7 +116,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   const facts: Facts = read.facts;
   const title = taskHeading(facts.studentName, context);
   const items = sequence(facts, region);
-  const submitted = isSubmitted(facts) && facts.receipt !== null ? facts.receipt : null;
+  const submitted = isSubmitted(facts) ? handInOf(facts) : null;
   const { view, visibleSubmissionId } = openingView({ role: "teacher", started, facts, liveSubmitted, stale, reader: slots });
   const stamp = view === "draft" ? text.stampLive : view === "submission" && submitted && submitted.version === slots.shownSubmission?.revision
     ? text.stampSubmitted(submitted.version) : null;

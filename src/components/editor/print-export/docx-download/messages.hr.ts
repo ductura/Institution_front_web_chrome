@@ -1,3 +1,4 @@
+import { HIDDEN_TIME } from "../../../../client/hidden-time";
 export const docxDownloadMessages = {
   button: "Preuzmi DOCX",
   loading: "Preuzimam DOCX…",
@@ -5,6 +6,7 @@ export const docxDownloadMessages = {
   versionLoading: "Dohvaćam verziju s poslužitelja…",
   versionUnavailable: "Verzija na poslužitelju trenutačno nije dostupna.",
   savedVersion: (date: string) => `Verzija na poslužitelju od ${date}`,
+  savedVersionUntimed: `Verzija na poslužitelju, ${HIDDEN_TIME}`,
   fingerprint: (prefix: string) => `Otisak izvoza: ${prefix}…`,
   pdfSoon: "PDF — Uskoro",
   errors: {

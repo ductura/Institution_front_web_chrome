@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { n12Messages as t } from "./messages.hr";
 import { checkAddition, checkForm, dayHr, momentHr, recordTitle, revisionLabel, sortRecords, todayIso, versionOptions } from "./model";
 
@@ -47,4 +48,10 @@ describe("prototype date writing", () => {
     expect(dayHr("2026-11-05T23:30:00.000Z")).toBe("6. 11. 2026.");
     expect(momentHr("2026-11-04T07:30:00.000Z")).toBe("4. 11. 2026. u 8:30");
   });
+});
+
+it("names a submission whose time is hidden without a date", () => {
+  expect(versionOptions([{ revision: 2, kind: "submission", savedMinute: null }], () => "datum")).toEqual([
+    { value: "2", label: `Verzija 2, predana, ${HIDDEN_TIME}` },
+  ]);
 });
