@@ -1,0 +1,14 @@
+{
+  "uzor": { "adresa": "docs/uzori/studio-nastavnik/studio.html", "priprema": "packages/app/e2e/uzori/studio-pocetna.uzor.mjs", "cekaj": ".su-pocetna" },
+  "nas": { "adresa": "http://127.0.0.1:5195/aplikacija/studio60/studio.html?tema={tema}", "priprema": "packages/app/e2e/uzori/studio-pocetna.nas.mjs", "cekaj": ".su-pocetna" },
+  "korijeni": [[".d30", ".d30"]],
+  "probniPodaci": false,
+  "odstupanja": [
+    { "selektor": "h1.su-naslov", "svojstvo": "font-family", "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)" },
+    { "selektor": "h1.su-naslov", "svojstvo": "font-weight", "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)" },
+    { "selektor": "h2", "svojstvo": "font-family", "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)" },
+    { "selektor": "h2", "svojstvo": "font-weight", "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)" },
+    { "selektor": "input[type=search]", "svojstvo": "aria-label", "razlog": "pristupačnost: ime polja počinje riječima iz vidljivog natpisa i kaže da pretražuje sve alate (test traži točan naziv polja)" }
+  ],
+  "preskoci": []
+}
