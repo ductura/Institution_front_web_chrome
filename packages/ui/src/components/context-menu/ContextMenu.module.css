@@ -1,5 +1,8 @@
-/* The context menu (prototype #pop): raised surface, rows of 34 px. */
+/* The context menu (prototype #pop): raised surface. Rows, group titles and notes take the sample's measures
+   (public/ogledni-rad/editor.css: `.row` .912rem at 460, 12 px gap, 8 px padding, 8 px radius; `.subhead` .72rem at 600,
+   .11em, uppercase; `small` .855rem). The sample has no popover; the surface stays glass (floating-glass.test.ts). */
 .menu {
+  --menu-top: var(--work-header-height, 0px);
   position: fixed; z-index: 60; width: max-content; min-width: 220px; max-width: min(340px, calc(100vw / var(--shell-zoom, 1) - 16px)); max-height: calc(60vh / var(--shell-zoom, 1)); overflow: auto;
   padding: 6px; background: var(--glass-fill), var(--glass-raised); color: var(--ink); border: 1px solid var(--glass-rim);
   border-radius: var(--radius-card); box-shadow: var(--glass-sheen), var(--glass-float);
@@ -9,19 +12,20 @@
 /* Opened from a plate over the sheet: opaque, in the plate's own colour and shadow. */
 .menu[data-ground="plate"] { background: var(--menu-ground); box-shadow: var(--menu-shadow); }
 .heading {
-  margin: 0; padding: 6px 9px 2px; font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+  display: flex; align-items: center; min-height: 28px; margin: 6px 0 4px; padding: 0 0 0 6px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3);
 }
 .item {
-  display: flex; gap: 10px; justify-content: space-between; align-items: baseline; width: 100%; min-height: 34px;
-  padding: 7px 9px; font: inherit; text-align: left; color: var(--ink); background: transparent; border: 0;
-  border-radius: var(--radius-sm); cursor: pointer;
+  display: flex; gap: 12px; justify-content: space-between; align-items: center; width: 100%; min-height: 39px;
+  padding: 8px; font: inherit; font-size: 0.912rem; font-weight: 460; line-height: 1.28; text-align: left; color: var(--ink-2); background: transparent; border: 0;
+  border-radius: 8px; cursor: pointer; transition: background 0.16s, color 0.16s;
 }
-.item:hover, .item:focus-visible { background: var(--hover); }
+.item:hover, .item:focus-visible { color: var(--ink); background: var(--hover); }
 /* WCAG 2.4.7 (WEB-1805): the global outline sits 4 px outside the row and the menu scrolls, so its edge was cut; drawn inside the row it shows whole. */
 .item:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
+/* Touch (WCAG 2.5.8): a row is at least the shared target on a phone or a coarse pointer, as in PrikazMenu. */
+@media (max-width: 760px), (pointer: coarse) { .item { min-height: var(--target); } }
 .item[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; background: transparent; }
 .item[data-danger] { color: var(--error); }
-/* Prototype `.muted` in `#pop .pad`: a line of explanation, not a command. */
 /* A colour: a square of it, with its name for a screen reader and under the pointer. */
 .swatch {
   display: inline-grid; place-items: center; inline-size: 34px; block-size: 34px; padding: 0; background: none; border: 0;
@@ -37,7 +41,8 @@
 .swatch[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; background: none; }
 .swatch > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (any-pointer: coarse) { .swatch { inline-size: 44px; block-size: 44px; } }
-.note { padding: 8px 9px; font-size: 12px; color: var(--ink-3); }
+/* Prototype `.muted` in `#pop .pad`: a line of explanation, not a command. */
+.note { padding: 8px; font-size: 0.855rem; color: var(--ink-3); }
 .separator { height: 1px; margin: 6px 4px; background: var(--rule-2); }
 /* Opens in 180 ms from the corner at the trigger (DIZAJN-PRAVILA 2/2-4, 3/1): scale from 0.95 and fade. The menu is
    unmounted on close, so there is no exit animation. Reduced motion keeps only the fade, at 100 ms at most. */
@@ -47,4 +52,4 @@
   .menu[data-placed] { animation-name: menu-fade; animation-duration: 100ms; }
   @keyframes menu-fade { from { opacity: 0; } to { opacity: 1; } }
 }
-.hint { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.hint { color: var(--ink-3); font-size: 0.855rem; white-space: nowrap; }

@@ -139,7 +139,7 @@ export const studentHostHr = {
     },
   },
   replay: {
-    titleStudent: "Reprodukcija Vašeg rada",
+    titleStudent: "Reprodukcija rada",
     /** The card under the page title (the page title and a card title must not read the same). */
     cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",

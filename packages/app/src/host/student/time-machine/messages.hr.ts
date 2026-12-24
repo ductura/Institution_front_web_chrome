@@ -21,7 +21,7 @@ export const timeMachineMessages = {
   checkpoint: "Verzija",
   submission: "Predaja",
   historyTitle: "Povijest dokumenta",
-  historyIntro: "Verzije vašeg rada na poslužitelju, od najnovije. Odaberite verziju da pročitate njezin tekst.",
+  historyIntro: "Verzije rada na poslužitelju, od najnovije. Odaberite verziju da pročitate njezin tekst.",
   historyEmpty: "Ovaj rad još nema nijednu verziju na poslužitelju.",
   historyReadOnly: "Samo za čitanje: ova verzija se ovdje ne može mijenjati.",
   historyLoadingText: "Učitavanje teksta verzije…",

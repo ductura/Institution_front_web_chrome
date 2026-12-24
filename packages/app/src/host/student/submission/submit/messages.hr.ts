@@ -9,6 +9,7 @@ export const submitText = {
   due: "Rok",
   words: "Riječi u predanom tekstu",
   timeNote: "Vrijeme predaje je trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Nakon predaje tekst ovog rada više nije moguće mijenjati.",
+  lateStillOpen: "Rok je prošao, predaja je još moguća",
   extendedTag: "Rok produljen do {until}",
   extendedNote: "Rok je produljen do {until} u {time}.",
   lateNote: "Rok je bio {due}. Vrijeme predaje bit će trenutak kad zahtjev za predaju stigne na poslužitelj, ne trenutak klika. Predaja će biti označena kao predaja nakon roka.",
