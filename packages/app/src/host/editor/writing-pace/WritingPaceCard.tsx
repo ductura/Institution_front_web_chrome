@@ -9,7 +9,6 @@ import { createApi, goToSignIn } from "@/client/api";
 import { useLocalSignedOutIfAny, useLocalWordsIfAny } from "@/components/editor/LocalDocument";
 
 import { LoadAlert } from "../../states/States";
-import { readTeam } from "../../student/work-team/read";
 import { dayHr, paceView } from "./model";
 import { writingPaceHr as t } from "./messages.hr";
 import { readPace, type PaceRead } from "./read";
@@ -42,24 +41,8 @@ export function usePaceRead(assignmentId: string, here: string): { read: PaceRea
   return { read: sessionEnded ? null : read, retry: () => document.dispatchEvent(new CustomEvent(PACE_RETRY, { detail: assignmentId })) };
 }
 
-/** Who sees the figures. Whether the work is shared is the server's answer (student.work-team.get), never a guess. */
-function PaceReaders({ assignmentId }: { assignmentId: string }) {
-  const [text, setText] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setText(null);
-    void readTeam(createApi(), assignmentId).then((team) => {
-      if (!live) return;
-      if (team.kind !== "ok") return setText(t.either);
-      setText(team.view.state === "member" && team.view.documentMode === "shared_document" ? t.shared : t.own);
-    });
-    return () => { live = false; };
-  }, [assignmentId]);
-  return text === null ? null : <p data-testid="pace-readers">{text}</p>;
-}
-
 /** The card over a finished read (`null` while it loads). */
-export function WritingPaceView({ assignmentId, read, retry, liveWords }: { assignmentId: string; read: PaceRead | null; retry: () => void; liveWords?: number | null }) {
+export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | null; retry: () => void; liveWords?: number | null }) {
   if (read === null || read.kind === "signedOut") return <Card level={2} title={t.title}><RouteLoading label={t.loading} /></Card>;
   if (read.kind === "unavailable") {
     return <Card level={2} title={t.title}><div data-testid="pace-state"><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></div></Card>;
@@ -85,7 +68,7 @@ export function WritingPaceView({ assignmentId, read, retry, liveWords }: { assi
           </ul>
         </>
       )}
-      <PaceReaders assignmentId={assignmentId} />
+      <p data-testid="pace-readers">{t.readers}</p>
     </Card>
   );
 }
@@ -97,5 +80,5 @@ export function WritingPaceCard({ assignmentId, here }: { assignmentId: string; 
   // The editor's own (schema-aware) count, the same source as the footer line; null outside an open text.
   const liveWords = useLocalWordsIfAny();
   if (sessionEnded) return null; // the session ended: no writing activity stays on the screen
-  return <WritingPaceView assignmentId={assignmentId} read={read} retry={retry} liveWords={liveWords} />;
+  return <WritingPaceView read={read} retry={retry} liveWords={liveWords} />;
 }

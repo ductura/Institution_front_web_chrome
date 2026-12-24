@@ -20,11 +20,8 @@ export const writingPaceHr = {
   history: "Zadnjih dana",
   historyRow: (day: string, count: number, change: number) =>
     `${day}: ${thousands(count)} ${words(count)} (${change > 0 ? "+" : change < 0 ? "−" : ""}${thousands(change)})`,
-  // Who sees the figures (D-334, D-342). The teacher has no pace card, but reads the same saved versions.
-  own: "Računa se iz verzija rada spremljenih na poslužitelju. Te verzije vidi i nastavnik.",
-  shared: "Brojke pripadaju zajedničkom radu, a ne Vama osobno. Vide ih svi sadašnji članovi tima, a nastavnik vidi verzije spremljene na poslužitelju iz kojih se računaju.",
-  // The team could not be read: the sentence holds for both kinds of work.
-  either: "Računa se iz verzija rada spremljenih na poslužitelju. Te verzije vidi i nastavnik. Kod zajedničkog rada brojke pripadaju radu, a ne Vama osobno, i vide ih svi sadašnji članovi tima.",
+  // Who sees the figures (D-334, D-342): one sentence that holds for an own and for a shared work.
+  readers: "Računa se iz verzija spremljenih na poslužitelju. Vide ih i nastavnik, a kod zajedničkog rada i članovi tima.",
 } as const;
 
 function words(n: number): string {

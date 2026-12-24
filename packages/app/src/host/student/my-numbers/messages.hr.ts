@@ -11,7 +11,7 @@ function plural(n: number, one: string, few: string, many: string): string {
 export const myNumbersText = {
   title: "Moj rad u brojkama",
   // One sentence over all the works of the page, so it holds for an own and for a shared work (D-334, D-342).
-  lead: "Brojke su iz verzija spremljenih na poslužitelju; iste verzije vidi i nastavnik. Kod zajedničkog rada brojke pripadaju radu, a ne vama osobno, i vide ih svi sadašnji članovi tima. Ne ulaze u predaju ni izvoz.",
+  lead: "Brojke se računaju iz verzija spremljenih na poslužitelju, koje vide i nastavnik i, kod zajedničkog rada, članovi tima. Ne ulaze u predaju ni izvoz.",
   loading: "Učitavam brojke…",
   empty: "Još nemate rada. Brojke se pojave kad počnete pisati.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
