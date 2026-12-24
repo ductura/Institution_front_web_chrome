@@ -282,7 +282,7 @@
   font-size: 15px;
   border-color: var(--pk-edge);
   border-radius: 19px;
-  background: var(--pk-paper);
+  background: var(--menu-ground, var(--pk-paper));
   box-shadow: 0 22px 70px rgb(0 0 0 / 33.3%);
 }
 
