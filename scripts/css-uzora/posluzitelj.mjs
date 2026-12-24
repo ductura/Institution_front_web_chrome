@@ -1,6 +1,6 @@
 // Poslužuje mapu uzora na ovom računalu dok usporedba traje. Preko `file:` preglednik ne učitava fontove
 // i okvire drži odvojenima, pa uzor ne bi izgledao kao na poslužitelju.
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -17,11 +17,15 @@ export async function posluzi(datoteka, mapa = dirname(dirname(datoteka))) {
   if (put.startsWith("..") || isAbsolute(put)) throw new Error("adresa nije unutar polja „mapa”");
   // Zbroj svega što je stranica doista dobila: isti uzor daje isti otisak na svakom računalu.
   const posluzeno = new Map();
+  const pravi = await realpath(korijen).catch(() => korijen);
   const server = createServer(async (zahtjev, odgovor) => {
     try {
       const trazeno = resolve(join(korijen, decodeURIComponent(new URL(zahtjev.url, "http://x").pathname)));
       if (trazeno !== korijen && !trazeno.startsWith(korijen + sep)) throw new Error("izvan mape");
-      const tijelo = await readFile(trazeno);
+      // Simbolička veza u mapi uzora ne smije voditi izvan nje.
+      const stvarno = await realpath(trazeno);
+      if (stvarno !== pravi && !stvarno.startsWith(pravi + sep)) throw new Error("izvan mape");
+      const tijelo = await readFile(stvarno);
       posluzeno.set(relative(korijen, trazeno).split(sep).join("/"), createHash("sha256").update(tijelo).digest("hex"));
       odgovor.writeHead(200, { "content-type": VRSTE[extname(trazeno).toLowerCase()] ?? "application/octet-stream", "cache-control": "no-store" }).end(tijelo);
     } catch {

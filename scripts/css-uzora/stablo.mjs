@@ -165,14 +165,14 @@ export function ostaciUzora(vidljivo, probni) {
   return razlike;
 }
 
-/** Odvaja dogovorena odstupanja; `iskoristeno` pamti koja su nađena. */
+/** Odvaja dogovorena odstupanja; `iskoristeno` (redni broj → razlike) pamti što je prihvaćeno. Razlika bez elementa (adresa, konzola) ne može se prihvatiti. */
 export function primijeniOdstupanja(razlike, odstupanja, iskoristeno) {
   return razlike.filter((r) => {
     const i = odstupanja.findIndex((o, n) => {
       const svojstvo = o.svojstvo === "*" || o.svojstvo === r.svojstvo || o.svojstvo === skupno(r.svojstvo) || o.svojstvo === r.vrsta;
-      return svojstvo && (o.selektor === undefined || r.uzor?.odstupanja.includes(n) || r.nas?.odstupanja.includes(n));
+      return svojstvo && Boolean(r.uzor?.odstupanja.includes(n) || r.nas?.odstupanja.includes(n));
     });
-    if (i >= 0) iskoristeno.add(i);
+    if (i >= 0) iskoristeno.set(i, [...(iskoristeno.get(i) ?? []), r]);
     return i < 0;
   });
 }

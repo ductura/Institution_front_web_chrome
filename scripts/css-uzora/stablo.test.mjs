@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokrenute, usporediStabla, uzrociStila } from "./stablo.mjs";
 import { ocisti, zakljucak } from "./izvjestaj.mjs";
+import { mete } from "./pravila.mjs";
+import { posluzi } from "./posluzitelj.mjs";
 import { izborPreglednika, nadjiOpise, otporan, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
@@ -56,10 +58,12 @@ test("the same cause on several elements and widths is one line", () => {
 });
 
 test("an agreed deviation needs a selector match, and used ones are remembered", () => {
-  const iskoristeno = new Set();
+  const iskoristeno = new Map();
   const r = [{ vrsta: "stil", uzor: e("a", { odstupanja: [0] }), nas: null, svojstvo: "color" }, { vrsta: "stil", uzor: e("b"), nas: null, svojstvo: "color" }];
   assert.equal(primijeniOdstupanja(r, [{ selektor: "#a", svojstvo: "color", razlog: "r" }], iskoristeno).length, 1);
-  assert.deepEqual([...iskoristeno], [0]);
+  assert.deepEqual([...iskoristeno], [[0, [r[0]]]]);
+  // Odstupanje bez selektora ne prihvaća ništa, ni kad ga provjera opisa ne bi uhvatila.
+  assert.equal(primijeniOdstupanja(r, [{ svojstvo: "*", razlog: "r" }], new Map()).length, 1);
 });
 
 test("shortcut keys are read from the scripts", () => {
@@ -99,6 +103,14 @@ test("a description with an unknown field, step or a deviation without a reason 
   assert.deepEqual(provjeriOpis(osnova), []);
   assert.match(provjeriOpis({ ...osnova, odstupanja: [{ selektor: "#b", svojstvo: "opacity" }] })[0], /razlog/);
   assert.match(provjeriOpis({ ...osnova, preskoci: [{ selektor: "#b" }] })[0], /razlog/);
+  for (const polje of ["odstupanja", "omotaci", "preskoci"]) {
+    const x = { selektor: "#b", svojstvo: "opacity", razlog: "r" };
+    assert.deepEqual(provjeriOpis({ ...osnova, [polje]: [x] }), []);
+    assert.match(provjeriOpis({ ...osnova, [polje]: [{ ...x, razlog: "  " }] })[0], /nedostaje razlog/);
+    assert.match(provjeriOpis({ ...osnova, [polje]: [{ ...x, selektor: undefined }] })[0], /nedostaje selektor/);
+  }
+  for (const selektor of ["*", "body", "html", "html body", "body *", "body > *", "#a, body", ":root", ".zaslon", "main"]) assert.match(provjeriOpis({ ...osnova, korijeni: [["main", ".zaslon"]], odstupanja: [{ selektor, svojstvo: "*", razlog: "r" }] })[0] ?? "", /cijelom korijenu/, selektor);
+  assert.deepEqual(provjeriOpis({ ...osnova, odstupanja: [{ selektor: "body .a", svojstvo: "*", razlog: "r" }, { selektor: "body", svojstvo: "color", razlog: "r" }] }), []);
   assert.deepEqual([false, ["Ana Kovač", { selektor: ".ime" }, { datoteka: "x.json" }]].flatMap((probniPodaci) => provjeriOpis({ ...osnova, probniPodaci })), []);
   assert.match(provjeriOpis({ ...osnova, probniPodaci: [] })[0], /probniPodaci/);
   assert.match(provjeriOpis({ ...osnova, sirina: 1 })[0], /nepoznato polje/);
@@ -152,5 +164,29 @@ test("the browser is the asked one; only chromium falls back to an installed Chr
 test("printed lines hold no path of this computer, no query and no login data", () => {
   assert.equal(ocisti("https://ja:tajna@app.example/rad/1?token=abc#x stoji"), "https://app.example/rad/1 stoji");
   assert.doesNotMatch(ocisti(`greška u ${homedir()}/a/b.mjs, C:\\Users\\netko\\c.js i /home/netko/d.js`), /netko|Users|\/home/);
-  assert.equal(ocisti("polozaj a/b 1/2"), "polozaj a/b 1/2");
+  for (const [prije, poslije] of [["greška file:///srv/netko/x.html tu", "greška …/x.html tu"], ["/data/Ime Prezime/moj rad/uzor.html, commit", "…/uzor.html, commit"], ["C:\\Users\\Ime Prezime\\a b.html stoji", "…/a b.html stoji"], ["file:///C:/Users/netko/x.html", "…/x.html"], ["/workspace/netko/x.mjs:12:3", "…/x.mjs:12:3"], ["u /home/netko", "u …"], ["/srv/a/b.js → /srv/c/d.js", "…/b.js → …/d.js"]]) assert.equal(ocisti(prije), poslije);
+  for (const isto of ["polozaj a/b 1/2", "rgb(0 0 0 / 50%) 1 / 2 / 3", "https://app.example/rad/1 stoji", "font 16px/1.5 sans"]) assert.equal(ocisti(isto), isto);
+});
+
+test("the element to reach with the mouse is found in every form of a :hover rule", () => {
+  for (const [selektor, cilj] of [
+    ["tr:hover td", ["tr"]], ["#w:hover #u", ["#w"]], [".a:is(:hover,:focus-visible)>c", [".a:is(*)"]], [".b:not(:hover)", [".b"]], [".c:has(>button:hover) .x", [".c :is(button)"]], ["a:hover::before", ["a"]],
+    [":is(tr.x:hover) td", ["*:is(tr.x)"]], [".x:not(:disabled):hover", [".x:not(:disabled)"]], [":is(.a .b:hover,.c) d", ["*:is(.a .b)"]], [".hover\\:x:hover", [".hover\\:x"]], [".a:hover .b:hover, em", [".a", ".a .b"]],
+    [":host(:hover) .a", [":host"]], ["li:nth-child(2 of .z:hover)", ["li:is(.z)"]], ["::-webkit-scrollbar-thumb:hover", []], [".a:active", []], [".hovering", []],
+  ]) assert.deepEqual(mete(selektor, "hover"), cilj, selektor);
+  assert.deepEqual(mete("button:active i", "active"), ["button"]);
+});
+
+test("the server of the original does not follow a link out of its folder", async () => {
+  const mapa = mkdtempSync(join(tmpdir(), "usporedba-"));
+  let p = null;
+  try {
+    for (const d of ["uzor/a", "tajno"]) mkdirSync(join(mapa, d), { recursive: true });
+    writeFileSync(join(mapa, "uzor/a/x.html"), "uzor"); writeFileSync(join(mapa, "tajno/t.txt"), "tajna");
+    // „junction” na Windowsu ne traži posebna prava, a drugdje je obična veza.
+    symlinkSync(join(mapa, "tajno"), join(mapa, "uzor/van"), "junction"); symlinkSync(join(mapa, "uzor/a"), join(mapa, "uzor/unutra"), "junction");
+    p = await posluzi(join(mapa, "uzor/a/x.html"));
+    const stanje = async (put) => (await fetch(new URL(put, p.osnova))).status;
+    assert.deepEqual([await stanje("/a/x.html"), await stanje("/unutra/x.html"), await stanje("/van/t.txt")], [200, 200, 404]);
+  } finally { await p?.zatvori(); rmSync(mapa, { recursive: true }); }
 });

@@ -201,6 +201,60 @@ test("random ids and values are the same on both sides, and still differ from ea
   assert.deepEqual((await prema((t) => t.replace(/new Set\(u\).*"ponavlja se"/, '"u redu"'), uvjeti, stranica)).redci, []);
 });
 
+/** Tablica bez ijedne radnje na retku: miš mijenja samo izgled. Gumb je tu da istraživanje ima barem jednu kontrolu. */
+const TABLICA = `<!doctype html><html lang="hr"><head><style>
+body{margin:0;font:16px/1.5 sans-serif}td{padding:6px 20px}button{padding:6px}
+/*A*/
+</style></head><body><h1>Radovi</h1><button id="g">Gumb</button><label for="polje" class="oznaka">Naziv</label><div class="polje"><input id="polje"><i>pomoć</i></div>
+<table><tbody>${Array.from({ length: 12 }, (_, i) => `<tr><td>Rad ${i}</td><td>predan</td></tr>`).join("")}</tbody></table><p>Kratko</p><div id="w">Okvir <b id="u">u okviru</b></div></body></html>`;
+const pravilo = (css) => (t) => t.replace("/*A*/", css);
+const miseva = (nase, uzor) => prema((t) => t.replace(uzor, nase), { sirine: [1050], teme: ["light"], istrazi: true }, pravilo(uzor)(TABLICA));
+
+test("a hover on an element that is no control is measured, whichever side has the rule", async () => {
+  const uzor = "tr:hover td{background:#eee} @media(hover:hover){p:hover{color:red}} @supports(color:red){@layer x{#w:hover #u{color:blue}}}";
+  const isto = await miseva(uzor, uzor);
+  assert.deepEqual([isto.redci, isto.nedosegnuto, zakljucak(isto).izlaz], [[], [], 0]);
+  // Uzorak od 4 od 12 redaka, odlomak i okvir; ostalih 8 redaka navedeno je kao uzorkom izostavljeno.
+  assert.deepEqual([isto.pokrivenost.prelazaka, isto.pokrivenost.prelaziUzorkom], [6, 8]);
+  for (const [nase, uzorak] of [
+    [uzor.replace("tr:hover td{background:#eee}", ""), /background-color: rgb\(238, 238, 238\) → rgba\(0, 0, 0, 0\).*mišem na tr/],
+    [uzor.replace("p:hover{color:red}", ""), /color: rgb\(255, 0, 0\) → .*mišem na p/],
+    [uzor.replace("color:blue", "color:green"), /color: rgb\(0, 0, 255\) → rgb\(0, 128, 0\).*mišem na div#w/],
+    [`${uzor} tr:nth-child(10):hover td{color:red}`, /color: .* → rgb\(255, 0, 0\).*Rad 9/],
+    [`${uzor} h1:hover{color:red}`, /color: .* → rgb\(255, 0, 0\).*mišem na h1/],
+  ]) { const r = await miseva(nase, uzor); ima(r, uzorak); assert.equal(zakljucak(r).izlaz, 1); }
+});
+
+test("an element that hover changes but the mouse cannot reach is unmeasured, not equal", async () => {
+  const r = await miseva("p{visibility:hidden}p:hover{color:red}", "p{visibility:hidden}p:hover{color:red}");
+  assert.match(r.nedosegnuto.join("\n"), /prelazak mišem preko p „Kratko”: nije vidljiv/);
+  assert.equal(zakljucak(r).izlaz, 3);
+});
+
+test("the pressed look and what focus does around the field are compared", async () => {
+  const uzor = "button:active{color:red} p:active{color:red} .polje:focus-within i{color:red} #g:focus-visible+.oznaka{color:red}";
+  const isto = await miseva(uzor, uzor);
+  assert.deepEqual([isto.redci, isto.nedosegnuto], [[], []]);
+  ima(await miseva(uzor.replace("button:active{color:red}", ""), uzor), /color: rgb\(255, 0, 0\) → .*pritisak na button#g/);
+  ima(await miseva(uzor.replace("p:active{color:red}", ""), uzor), /color: rgb\(255, 0, 0\) → .*pritisak na p/);
+  ima(await miseva(uzor.replace(".polje:focus-within i{color:red}", ""), uzor), /color: rgb\(255, 0, 0\) → /);
+  // Klik mišem ne daje :focus-visible, pa susjedni natpis mijenja tek Tab.
+  jedan(await miseva(uzor.replace("#g:focus-visible+.oznaka{color:red}", ""), uzor), /label\.oznaka.*color: rgb\(255, 0, 0\) → .*tipka Tab/);
+  ima(await miseva(`${uzor} .polje:focus-within{outline:3px solid red}`, uzor), /div\.polje +outline-style: none → solid/);
+});
+
+test("something that opens outside the named roots is said, and does not pass as equal", async () => {
+  const uvjeti = { sirine: [1050], teme: ["light"], korijeni: [[".traka", ".traka"]], najmanje: 3, istrazi: true };
+  const r = await prema(zamijeni("<p>Prozor", '<p style="color:red">Prozor'), uvjeti);
+  assert.match(r.nedosegnuto.join("\n"), /kod nas se izvan korijena pojavljuje dialog#d/);
+  // Boja u prozoru vidi se i na slici, a bez nje bi ishod bio „nije potpuna”.
+  assert.equal(zakljucak(r).izlaz, 1);
+  const isto = await prema((t) => t, uvjeti);
+  assert.deepEqual([isto.broj, zakljucak(isto).izlaz], [0, 3]);
+  const drugi = await prema(zamijeni("<p>Prozor", '<p style="color:red">Prozor'), { ...uvjeti, korijeni: [[".traka", ".traka"], ["#d", "#d"]] });
+  assert.ok(!drugi.nedosegnuto.some((x) => x.includes("izvan korijena")) && drugi.broj > 0, drugi.redci.join("\n"));
+});
+
 test("console errors, attributes and images are compared", async () => {
   const uvjeti = { sirine: [400], teme: ["light"] };
   ima(await prema(zamijeni("<script>", "<script>console.error('pukla veza');"), uvjeti), /konzola .*samo kod nas: \(nema\) → pukla veza/);
@@ -231,6 +285,15 @@ test("an agreed deviation is left out, and a stale one is named", async () => {
   const r = await prema(zamijeni("opacity:.6}", "opacity:.7}"), { odstupanja, stanja });
   assert.ok(r.redci.every((x) => !x.includes("button#b")), r.redci.join("\n"));
   assert.deepEqual(r.neiskoristeno, [odstupanja[1]]);
+  // Prihvaćeno se vidi u završnom retku i u popisu, s razlogom.
+  const jednako = await prema(zamijeni('id="b"', 'id="b" style="color:red"'), { odstupanja: [{ selektor: "#b", svojstvo: "color", razlog: "dogovoreno u ogledu" }], sirine: [400], teme: ["light"] });
+  assert.equal(jednako.broj, 0, jednako.redci.join("\n"));
+  const tekst = ispis(jednako).redci.join("\n");
+  assert.match(tekst, /prihvaćeno odstupanje #b, color: razlika 1, razlog: dogovoreno u ogledu/);
+  assert.match(tekst.split("\n").at(-1), /prihvaćenih razlika: 1 \(odstupanja: 1\)/);
+  // Selektor za koji se tek na stranici vidi da obuhvaća sve.
+  const sve = await prema((t) => t, { odstupanja: [{ selektor: "body > :not(x)", svojstvo: "*", razlog: "r" }], sirine: [400], teme: ["light"] });
+  assert.match(sve.nedosegnuto.join("\n"), /hvata cijeli korijen/);
 });
 
 test("a wrapper the original does not have can be named and is then transparent", async () => {

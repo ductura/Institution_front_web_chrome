@@ -12,11 +12,15 @@ import { pathToFileURL } from "node:url";
 
 import { GRANICE, Pokrivenost, istrazi, ponovi } from "./istrazi.mjs";
 import { Mapa, ispis, ocisti, porijeklo, sha, verzija } from "./izvjestaj.mjs";
-import { Nedosegnuto, Par, preglednikPao } from "./par.mjs";
+import { Nedosegnuto, Par, nakonPada, preglednikPao } from "./par.mjs";
 import { Zbirka, primijeniOdstupanja, usporediAnimacije } from "./stablo.mjs";
 import { REPO, Strana, pripremiAdresu } from "./strana.mjs";
 
 const POLJA = new Set(["uzor", "nas", "korijeni", "sirine", "teme", "stanja", "odstupanja", "omotaci", "nazivi", "kljuc", "istrazi", "preskoci", "granice", "najmanje", "vrijeme", "probniPodaci"]);
+
+const rijec = (x) => typeof x === "string" && x.trim() !== "";
+/** Hvata li selektor cijeli korijen (`*`, `body`, sam korijen ili sve u njemu); odstupanje s „*” tada bi prihvatilo sve. */
+const cijeliKorijen = (selektor, korijeni) => selektor.split(",").map((s) => s.trim().replace(/\s*[\s>]\s*\*$/, "").replace(/^(html|:root)\s*[\s>]\s*(?=body$)/, "")).some((s) => ["*", "html", ":root", "body", ...korijeni.flat()].includes(s));
 
 /** Skripte i popisi iz opisa smiju biti samo u repou ili uz sam opis. */
 const unutra = (putanja, mape) => mape.some((m) => { const r = relative(resolve(m), resolve(REPO, putanja)); return r !== "" && !r.startsWith("..") && !isAbsolute(r); });
@@ -25,9 +29,8 @@ const unutra = (putanja, mape) => mape.some((m) => { const r = relative(resolve(
 export function provjeriOpis(o, mapaOpisa = REPO) {
   const greske = Object.keys(o).filter((k) => !POLJA.has(k)).map((k) => `nepoznato polje „${k}”`);
   for (const k of ["uzor", "nas"]) if (!o[k]?.adresa) greske.push(`${k}.adresa nedostaje`);
-  for (const x of [...(o.odstupanja ?? []), ...(o.omotaci ?? []), ...(o.preskoci ?? [])]) if (!x.razlog) greske.push(`nedostaje razlog: ${JSON.stringify(x)}`);
-  for (const x of o.odstupanja ?? []) if (!x.svojstvo) greske.push(`odstupanje treba svojstvo: ${JSON.stringify(x)}`);
-  for (const x of [...(o.omotaci ?? []), ...(o.preskoci ?? [])]) if (!x.selektor) greske.push(`nedostaje selektor: ${JSON.stringify(x)}`);
+  for (const x of [...(o.odstupanja ?? []), ...(o.omotaci ?? []), ...(o.preskoci ?? [])]) for (const k of ["selektor", "razlog"]) if (!rijec(x?.[k])) greske.push(`nedostaje ${k}: ${JSON.stringify(x)}`);
+  for (const x of o.odstupanja ?? []) if (!rijec(x?.svojstvo)) greske.push(`odstupanje treba svojstvo: ${JSON.stringify(x)}`); else if (x.svojstvo.trim() === "*" && rijec(x.selektor) && cijeliKorijen(x.selektor, Array.isArray(o.korijeni) ? o.korijeni : [])) greske.push(`odstupanje „*” na cijelom korijenu prihvatilo bi svaku razliku: ${JSON.stringify(x)}`);
   if (o.probniPodaci !== undefined && o.probniPodaci !== false && !(Array.isArray(o.probniPodaci) && o.probniPodaci.length > 0 && o.probniPodaci.every((x) => (typeof x === "string" ? x.trim().length > 1 : x?.selektor || x?.datoteka)))) greske.push("probniPodaci: popis tekstova, { selektor } ili { datoteka }, ili false kad se provjera namjerno ne radi");
   for (const p of [o.uzor?.priprema, o.nas?.priprema, ...(Array.isArray(o.probniPodaci) ? o.probniPodaci.map((x) => x?.datoteka) : [])]) if (p !== undefined && !(typeof p === "string" && unutra(p, [REPO, mapaOpisa]))) greske.push(`putanja izlazi iz repoa i iz mape opisa: ${p}`);
   // Opseg bez ijedne širine, teme ili korijena, ili s granicom 0, ne bi izmjerio ništa.
@@ -72,9 +75,10 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const granice = { ...GRANICE, ...o.granice };
   const sat = o.vrijeme ? Date.parse(o.vrijeme) : Date.now();
   const zbirka = new Zbirka();
-  const iskoristeno = new Set();
+  const iskoristeno = new Map();
+  const prihvaceno = new Zbirka();
   const nedosegnuto = new Map();
-  const zbroj = { parova: 0, mjerenja: 0, koraka: 0, korijeni: new Set() };
+  const zbroj = { parova: 0, mjerenja: 0, koraka: 0, korijeni: new Set(), izvan: new Set() };
   const funkcije = new Map();
   let najmanje = Infinity;
   const nije = (sto, gdje) => { if (!nedosegnuto.has(sto)) nedosegnuto.set(sto, new Set()); nedosegnuto.get(sto).add(gdje); };
@@ -82,6 +86,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const otvori = (u) => Par.otvori({ preglednik, o, u, sat, zbroj, funkcije, probni });
   const prijavi = (u) => async (razlike, gdje, par) => {
     const ostalo = primijeniOdstupanja(razlike, o.odstupanja, iskoristeno);
+    prihvaceno.dodaj(razlike.filter((r) => !ostalo.includes(r)), `${ime(u)}, ${gdje}`);
     if (zbirka.dodaj(ostalo, `${ime(u)}, ${gdje}`) > 0) await mapa?.dodaj(par, `${ime(u)}, ${gdje}`);
     return ostalo;
   };
@@ -94,7 +99,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const pokrivenosti = [];
 
   /** Još jedan pokušaj samo kad je pao preglednik; `zadnji` kaže da poslije njega više nema novog. */
-  const uporno = async (posao) => { try { return await posao(false); } catch (e) { if (!preglednikPao(e)) throw e; return posao(true); } };
+  const uporno = async (posao) => { try { return await posao(false); } catch (e) { if (!preglednikPao(e)) throw e; await nakonPada(); return posao(true); } };
   const zadanaStanja = (u) => [{ ime: "početno", koraci: [] }, ...o.stanja].filter((s) => !s.sirine || s.sirine.includes(u.sirina)).map((stanje) => async (zadnji) => {
     let par = null;
     try {
@@ -107,8 +112,10 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
         najmanje = Math.min(najmanje, par.a.vidljivih, par.b.vidljivih);
         for (const t of par.a.konzola) if (t.startsWith("nije učitano")) nije(`uzor: ${t}`, ime(u)); else javi(`${ime(u)}: uzor sam javlja: ${t.slice(0, 160)}`);
         const [a, b] = [await par.A.animacije(), await par.B.animacije()];
+        // Isto što i provjera opisa, ali za selektor kojem se tek na stranici vidi da hvata sve.
+        for (const k of [...await par.A.stabla(), ...await par.B.stabla()]) if (k) for (const [i, x] of o.odstupanja.entries()) if (x.svojstvo === "*" && (k.odstupanja.includes(i) || (k.djeca.length > 1 && k.djeca.every((d) => d.odstupanja.includes(i))))) nije(`odstupanje „${x.selektor}” sa svojstvom „*” hvata cijeli korijen`, ime(u));
         razlika += (await prijavi(u)(usporediAnimacije(a.nadjene, samoNase(b.nadjene, o.kljuc), o.kljuc), "pravila", par)).length;
-        for (const [strana, x] of [["uzora", a], ["našeg zaslona", b]]) for (const list of x.necitljivi) nije(`@keyframes ${strana}: stilski list ${list.split("/").pop()} nije čitljiv`, ime(u));
+        for (const [strana, x] of [["uzora", a], ["našeg zaslona", b]]) for (const list of x.necitljivi) nije(`@keyframes i :hover ${strana}: stilski list ${list.split("/").pop()} nije čitljiv`, ime(u));
       }
       // Nakon svakog koraka, ne samo na kraju: pogrešan međukorak inače prođe ako se kraj poklopi.
       for (const [i, korak] of koraci.entries()) {
@@ -119,7 +126,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
       }
       javi(`${ime(u)}, ${stanje.ime}: ${razlika === 0 ? "bez razlika" : `${razlika} razlika`}`);
     } catch (e) {
-      if (preglednikPao(e) && !zadnji) throw e;
+      if (!zadnji && (await par?.pao(e) ?? preglednikPao(e))) throw new Error("browser has been closed");
       if (!(e instanceof Nedosegnuto) && !/closed|smiruje|Timeout/i.test(e.message)) throw e;
       nije(`${stanje.ime}: ${e.message.split("\n")[0]}`, ime(u));
       javi(`${ime(u)}, ${stanje.ime}: nije dosegnuto`);
@@ -175,6 +182,10 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const srodne = new Set(pokrivenosti.flatMap((p) => [...p.srodne]));
   const drugiPodatak = [...preskocene.values()].filter((x) => /^(nije vidljiva|iza otvorenog)/.test(x.razlog) && srodne.has(x.srodna));
   for (const { opis: k, razlog, srodna } of preskocene.values()) if (!razlog.startsWith("izuzeto") && !drugiPodatak.some((x) => x.srodna === srodna && x.razlog === razlog)) nije(`kontrola ${k}: ${razlog}`, "istraživanje");
+  for (const x of zbroj.izvan) nije(`${x}; navedi ga kao drugi par u korijeni ili u preskoci`, "sve");
+  const prelaziSkupine = new Set(pokrivenosti.flatMap((p) => [...p.prelaziSkupine]));
+  for (const [s, x] of new Map(pokrivenosti.flatMap((p) => [...p.prelaziManjka]))) if (!prelaziSkupine.has(s)) nije(`prelazak mišem preko ${x}`, "istraživanje");
+  const prelasci = new Set(pokrivenosti.flatMap((p) => [...p.prelasci]));
   // Skripte iz kojih se nije izvela nijedna imenovana funkcija nisu dio ovog zaslona.
   const skripte = new Map();
   for (const [kljuc, izvedena] of funkcije) {
@@ -185,9 +196,11 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   return {
     broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length, sirine: o.sirine, teme: o.teme,
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
+    prihvaceno: { broj: prihvaceno.broj, popis: [...iskoristeno].sort(([a], [b]) => a - b).map(([i, r]) => { const z = new Zbirka(); z.dodaj(r, ""); return { ...o.odstupanja[i], broj: z.broj }; }) },
+    izuzeca: [...o.omotaci.map((x) => ["omotač", x]), ...o.preskoci.map((x) => ["preskočeno", x])].map(([sto, x]) => `${sto} ${x.selektor}: ${x.razlog}`), korijeni: o.korijeni, nazivi: o.nazivi,
     nedosegnuto: [...nedosegnuto].map(([sto, gdje]) => `${sto} [${[...gdje].slice(0, 2).join("; ")}${gdje.size > 2 ? ` i još ${gdje.size - 2}` : ""}]`),
     probnih: o.probniPodaci === false ? null : new Set(probni).size,
-    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], drugiPodatak: drugiPodatak.map((x) => x.opis), izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
+    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], prelazaka: prelasci.size, prelaziUzorkom: new Set(pokrivenosti.flatMap((p) => [...p.prelaziUzorkom]).filter((k) => !prelasci.has(k))).size, drugiPodatak: drugiPodatak.map((x) => x.opis), izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`).concat([...new Map(pokrivenosti.flatMap((p) => [...p.prelaziIzuzeti])).values()]), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
   };
 }
 

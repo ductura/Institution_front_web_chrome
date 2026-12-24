@@ -12,12 +12,21 @@ export const sha = (x) => createHash("sha256").update(x).digest("hex");
 
 const git = (mapa, ...naredba) => { try { return execFileSync("git", ["-C", mapa, ...naredba], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
 
-/** Skriva putanje ovog računala i upite iz mrežnih adresa. */
+/**
+ * Svaka apsolutna putanja, na bilo kojem računalu: `/mapa/…`, `C:\…` i `\\poslužitelj\…`. Ime mape smije imati razmake ako iza
+ * njega slijedi još jedna kosa crta, a ime datoteke ako završava nastavkom.
+ */
+const DIO = String.raw`[^\s\\/"„”<>|]+`;
+const PUTANJA = new RegExp(String.raw`(?<![\w.~%/\\…])(?:[A-Za-z]:[\\/]+|\\\\|/(?=${DIO}(?: ${DIO}){0,4}/))(?:${DIO}(?: ${DIO}){0,4}[\\/]+)*(?:[^\s\\/"„”<>|():,;]+(?:(?: [^\s\\/"„”<>|():,;]+){0,4}\.[A-Za-z][A-Za-z0-9]{0,5}(?![\w]))?)?`, "g");
+/** Osobna mapa sama za sebe: zadnji dio putanje ime je korisnika. */
+const KORISNIK = /^(?:\/(?:home|Users)|[A-Za-z]:[\\/]+Users)[\\/]+[^\\/]+[\\/]*$/i;
+
+/** Skriva putanje i upite iz mrežnih adresa. */
 export function ocisti(t) {
-  const osnova = String(t).replace(/(https?:\/\/)(?:[^\s/@"”]+@)?([^\s?#"”)]+)[?#][^\s"”)]*/g, "$1$2").replace(/(https?:\/\/)[^\s/@"”]+@/g, "$1");
+  const osnova = String(t).replace(/file:\/\/(?:localhost)?(?=\/)/gi, "").replace(/(https?:\/\/)(?:[^\s/@"”]+@)?([^\s?#"”)]+)[?#][^\s"”)]*/g, "$1$2").replace(/(https?:\/\/)[^\s/@"”]+@/g, "$1");
   return [REPO, homedir(), tmpdir(), process.cwd()].map((m) => resolve(m)).filter((m) => m.length > 3).sort((a, b) => b.length - a.length)
     .flatMap((m) => [m, m.replaceAll("\\", "/")]).reduce((s, m) => s.replaceAll(m, "…"), osnova)
-    .replace(/(?<![\w.:/…])(?:[A-Za-z]:[\\/]|\/(?:home|Users|tmp|root|var|mnt|opt)\/)[^\s"”):]*/g, (p) => `…/${p.split(/[\\/]/).pop()}`);
+    .replace(PUTANJA, (p) => { const d = p.split(/[\\/]+/).filter(Boolean); return KORISNIK.test(p) || d.length < 2 ? "…" : `…/${d.at(-1)}`; });
 }
 
 const uRepou = (p) => { const r = relative(REPO, resolve(p)); return r.startsWith("..") || isAbsolute(r) ? `${basename(p)} (izvan repoa)` : r.replaceAll("\\", "/"); };
@@ -57,7 +66,8 @@ export async function porijeklo(strana, otisak) {
 /** Završni redak: riječ „jednako” smije stajati samo kad je sve doista izmjereno. */
 export function zakljucak(r) {
   const probni = r.probnih === null ? ", provjera probnih podataka isključena" : r.probnih === undefined ? "" : `, probnih podataka na popisu: ${r.probnih}`;
-  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata${probni}`;
+  const prihvaceno = r.prihvaceno?.broj > 0 ? `, prihvaćenih razlika: ${r.prihvaceno.broj} (odstupanja: ${r.prihvaceno.popis.length})` : "";
+  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata${probni}${prihvaceno}`;
   if (r.broj > 0) return { izlaz: 1, tekst: `usporedba: ${r.broj} razlika${r.nedosegnuto.length > 0 ? `, a ${r.nedosegnuto.length} stvari nije izmjereno` : ""} (${mjereno})` };
   // Nula, null i NaN znače da mjerenja nije bilo; prazna stranica jednaka je svakoj praznoj stranici.
   const prazno = Object.entries({ kombinacija: r.kombinacija, mjerenja: r.mjerenja, koraka: r.koraka, "parova elemenata": r.parova, "ispitanih kontrola": r.pokrivenost.ispitano }).filter(([, v]) => !(v > 0)).map(([k]) => k);
@@ -65,7 +75,7 @@ export function zakljucak(r) {
   if (!Number.isInteger(r.broj)) return { izlaz: 3, tekst: `usporedba: NIJE POTPUNA, neprovjereno. Broj razlika nije poznat (${mjereno})` };
   if (r.nedosegnuto.length > 0) return { izlaz: 3, tekst: `usporedba: NIJE POTPUNA. U izmjerenom nema razlika, ali ${r.nedosegnuto.length} stvari nije izmjereno (${mjereno})` };
   if (!r.pokrivenost.istrazeno) return { izlaz: 3, tekst: `usporedba: NIJE POTPUNA. U zadanim stanjima nema razlika, ali kontrole nisu istražene (${mjereno})` };
-  return { izlaz: 0, tekst: `usporedba: jednako u svemu što je izmjereno, 0 razlika (${mjereno})` };
+  return { izlaz: 0, tekst: `usporedba: jednako u svemu što je izmjereno${r.prihvaceno?.broj > 0 ? " osim prihvaćenih odstupanja" : ""}, 0 razlika (${mjereno})` };
 }
 
 /** Cijeli ispis jedne usporedbe. Bez `sve` dugi popisi su skraćeni. */
@@ -77,7 +87,7 @@ export function ispis(r, { sve = false } = {}) {
   dodaj(r.nedosegnuto, 25, "nije izmjereno: ");
   const p = r.pokrivenost;
   if (p.istrazeno) {
-    redci.push(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; samo klikom ispitano ${p.samoKlik} kontrola iz dugih popisa, izuzeto ${p.izuzeto.length}`);
+    redci.push(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; samo klikom ispitano ${p.samoKlik} kontrola iz dugih popisa, izuzeto ${p.izuzeto.length}; miš iznad ${p.prelazaka} elemenata koji nisu kontrole${p.prelaziUzorkom > 0 ? ` (još ${p.prelaziUzorkom} istog oblika i s istim pravilima nije zasebno)` : ""}`);
     if (p.nemaIh.length > 0) redci.push(`  stanja kojih na toj širini na uzoru nema: ${p.nemaIh.join(", ")}`);
     if (p.drugiPodatak.length > 0) redci.push(`  ispitano s jednim podatkom, a s drugim ostalo skriveno: ${p.drugiPodatak.length} (${p.drugiPodatak.slice(0, sve ? undefined : 3).join(", ")}${!sve && p.drugiPodatak.length > 3 ? " …" : ""})`);
     for (const x of p.izuzeto) redci.push(`  izuzeto: ${x}`);
@@ -86,12 +96,16 @@ export function ispis(r, { sve = false } = {}) {
     if (redom.length > 0) redci.push(`izvedene funkcije uzora: ${redom.map((x) => `${x.skripta} ${x.izvedeno}/${x.izvedeno + x.neizvedene.length}${nisu(x)}`).join("; ")}`);
     if (p.skripte.length > redom.length) redci.push(`skripte uzora iz kojih se ništa nije izvelo: ${p.skripte.length - redom.length}${sve ? ` (${p.skripte.filter((x) => x.izvedeno === 0).map((x) => x.skripta).join(", ")})` : ""}`);
   }
+  // Što je unaprijed prihvaćeno ili izuzeto mora biti u dokazu, i kad ne utječe na ishod.
+  const izuzeto = [...(r.prihvaceno?.popis ?? []).map((x) => `prihvaćeno odstupanje ${x.selektor}, ${x.svojstvo}: razlika ${x.broj}, razlog: ${x.razlog.trim()}`), ...(r.izuzeca ?? []).map((x) => `izuzeto prema opisu: ${x}`), ...Object.entries(r.nazivi ?? {}).map(([a, b]) => `ime „${a}” kod nas vrijedi kao „${b}” na uzoru`)];
+  if (!r.dokaz) redci.push(...izuzeto);
   const { izlaz, tekst } = zakljucak(r);
   if (r.dokaz) {
     const d = r.dokaz;
     redci.push("--- dokaz ---", `naš repo: ${d.repo}`, `uzor: ${d.uzor}`, `naš zaslon: ${d.nas}`, `opis: ${d.opis}`, `preglednik: ${d.preglednik}${d.nemjereno.length > 0 ? `; u njemu nije mjereno: ${d.nemjereno.join(", ")}` : ""}`,
-      `opseg: širine ${r.sirine.join(", ")}; teme ${r.teme.join(", ")}; uz smanjeno kretanje na ${r.sirine[0]}; ${r.koraka} koraka, ${p.ispitano} kontrola, ${p.stanja} stanja`,
-      `nije izmjereno: ${r.nedosegnuto.length === 0 ? "ništa od zadanog opsega" : `${r.nedosegnuto.length} stvari`}; razlika: ${r.broj}; izlaz: ${izlaz}; trajanje: ${d.trajanje} s`, "--- kraj dokaza ---");
+      `opseg: širine ${r.sirine.join(", ")}; teme ${r.teme.join(", ")}; uz smanjeno kretanje na ${r.sirine[0]}; ${r.koraka} koraka, ${p.ispitano} kontrola, ${p.stanja} stanja; korijeni ${r.korijeni.map((k) => k.join(" = ")).join(", ")}`,
+      ...izuzeto,
+      `nije izmjereno: ${r.nedosegnuto.length === 0 ? "ništa od zadanog opsega" : `${r.nedosegnuto.length} stvari`}; razlika: ${r.broj}; prihvaćenih razlika: ${r.prihvaceno.broj}; izlaz: ${izlaz}; trajanje: ${d.trajanje} s`, "--- kraj dokaza ---");
   }
   redci.push(tekst);
   return { izlaz, redci: redci.map(ocisti) };

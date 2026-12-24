@@ -86,16 +86,16 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | `uzor`, `nas` | `adresa`: mrežna, ili putanja datoteke (od korijena repoa ili puna), s upitom ako treba. `{tema}` se zamjenjuje s `dark` ili `light`. `cekaj`: element koji znači da je zaslon spreman. `priprema`: skripta prije otvaranja. `mapa`: najviša mapa koju lokalni uzor čita; zadano je mapa iznad one u kojoj je HTML. |
 | `uzor.izvor` | `{ "repo": "...", "commit": "...", "putanja": "..." }` kad je uzor izvađen iz gita pa mu se commit ne može pročitati. |
 | `nas.verzija` | Adresa koja vraća commit izgrađene aplikacije. Bez nje dokaz piše da verzija nije potvrđena. |
-| `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par. |
-| `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`. Ono koje se više ne pojavljuje ispisuje se. |
+| `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par; pojavi li se izvan korijena nešto što nije navedeno, usporedba nije potpuna. |
+| `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`; sve troje je obvezno. `*` na cijelom korijenu nije dopušten. Razlika bez elementa (adresa, konzola, slika) ne može se prihvatiti. Broj prihvaćenih razlika i popis s razlozima pišu u dokazu, a ono odstupanje koje se više ne pojavljuje ispisuje se. |
 | `omotaci` | Naši elementi kojih u uzoru nema, a nisu vidljivi: `selektor` i `razlog`. |
 | `nazivi`, `kljuc` | Imena koja su kod nas drukčija, npr. `{ "Instrument Sans Variable": "Instrument" }`, i prefiks animacija iz `css:uzora`. |
 | `stanja` | Vlastiti niz koraka uz istraživanje: `{ "ime": "...", "koraci": [["klik", "#a"], ["tipka", "Escape"]] }`. `koraciNas` kad su selektori kod nas drukčiji. Uspoređuje se nakon svakog koraka. |
 | `probniPodaci` | Ogledna imena, naslovi i datumi iz uzora kojih kod nas ne smije biti: tekst, `{ "selektor" }` na uzoru ili `{ "datoteka" }` (JSON popis). Vrijednost koja se kod nas vidi u bilo kojem stanju je razlika vrste `probni`. Bez polja usporedba nije potpuna. `false` isključuje provjeru (uzor prema samom sebi, ili podaci namjerno isti kao u uzoru), i to piše u završnom retku. |
-| `preskoci` | Kontrole koje se ne ispituju: `selektor` i `razlog`. |
-| `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 400 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
+| `preskoci` | Kontrole i drugi elementi na koje se ne ide mišem: `selektor` i `razlog`. Piše u dokazu. |
+| `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 400, "prelazaka": 400 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
 
-Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
+Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `pritisak` (tipka miša ostaje pritisnuta), `otpusti`, `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
 
 Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis), `--izvjestaj <mapa>` (cijeli ispis i do 40 slika „uzor, naše, razlika”), `--preglednik chromium|firefox|webkit`, `--svi` (jedan redak po zaslonu; izlaz nije 0 ako je ijedan različit ili nepotpun). Suženo pokretanje (`--sirine`, `--teme`, `--stanja`) nikad nije izlaz 0.
 
@@ -108,7 +108,7 @@ Blok između `--- dokaz ---` i `--- kraj dokaza ---` zalijepi u opis PR-a. U nje
 ## Što radi
 
 1. Na svakoj širini i temi, i uz `prefers-reduced-motion`, uspoređuje elemente, tekst, atribute, položaj i veličinu (0,15 px je zaokruživanje), izračunate stilove s `::before`, `::after`, `::placeholder`, `::marker` i `::backdrop`, `@keyframes` te sliku vidljivog dijela.
-2. Na najvećoj širini i na najmanjoj sam nalazi kontrole uzora i na obje strane radi isto: miš, pritisak, klik, čekanje 5 s, Esc, upis, tipke, Tab, prečaci iz skripti uzora, označavanje teksta, klizanje i promjena širine. Iz svakog novog stanja traži dalje.
+2. Na najvećoj širini i na najmanjoj sam nalazi kontrole uzora i na obje strane radi isto: miš, pritisak, klik, čekanje 5 s, Esc, upis, tipke, Tab, prečaci iz skripti uzora, označavanje teksta, klizanje i promjena širine. Mišem ide i na elemente koji nisu kontrole, a pogađa ih pravilo s `:hover` ili `:active` na bilo kojoj strani (npr. `tr:hover td`). Uz Tab uspoređuje i elemente koje fokus mijenja oko sebe (`:focus-within`). Iz svakog novog stanja traži dalje.
 3. Nakon svake radnje uspoređuje sve iz prve točke i pokrenute animacije (ime, trajanje, krivulja, odgoda, i one iz skripte), otvorene prozore, fokus, pomak, označeni tekst, adresu, preuzimanja i greške u konzoli.
 4. Nađena stanja ponavlja na ostalim širinama i temama.
 
@@ -140,12 +140,14 @@ Obje strane uvijek otvara isti preglednik, zadano Chromium. Redom: `UZOR_PREGLED
 
 - Jednako znači: jednako u izmjerenim stanjima. Zadnji redci ispisa kažu koliko je kontrola ispitano i koje se funkcije uzora nisu izvele.
 - Od popisa s više od 8 jednakih redaka potpuno se ispituju 4, a ostali samo jednim klikom; ono što oni otvore dalje se ne istražuje. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
+- I od elemenata koje mijenja miš, a nisu kontrole: kad ih je više od 8 istog oblika i s istim pravilima, ispituju se 4, u prvom stanju u kojem se pojave i samo na širinama i temama punog istraživanja. Ispis kaže koliko ih je izostavljeno. Pritisak se kod dugih popisa kontrola ne ispituje na svakom retku.
 - Kontrola koja je ispitana dok je bila vidljiva, a u drugom stanju ostane skrivena s drugim podatkom, ne ispituje se s njim; ispis kaže koliko ih je.
 - Do stanja do kojih se dolazi samo određenim nizom radnji ili podatkom (npr. određena riječ u pretrazi) istraživanje ne dolazi. Navedi ih u `stanja`.
 - Vremenski tijek mjeri se nakon 0,6 s i nakon još 5 s. Zaustavni kadrovi usred animacije se ne uspoređuju, nego njezino ime, trajanje, krivulja, odgoda i kadrovi.
 - Klase, `id` i `data-*` se ne uspoređuju. Mjere se njihov izgled i ponašanje.
 - Radnja koja napusti zaslon uspoređuje se samo po tome kamo vodi, a kod preuzimanja samo ime datoteke.
 - Stil elemenata koji nisu na zaslonu ne čita se dok se ne prikažu. Ispis na papir, zvuk, dodir i pomagala (čitač zaslona) se ne mjere.
+- Ne uspoređuju se: `::selection`, izgled klizača (`::-webkit-scrollbar`), naslov dokumenta, `console.warn`, izgled dok je pritisnuta tipka tipkovnice i prečac koji postoji samo kod nas (tipke se traže u skriptama uzora).
 - Slika se uspoređuje samo kad u elementima i stilu nema razlike.
 - Nastavnički Studio (`studio-nastavnik`) nema potpunu usporedbu ni sa samim sobom, pa nalaz za njega provjeri ručno:
   - Tri razlike u pokretu javile su se i kad su obje strane ista datoteka: `lit-ribbon` na `path` (1250, svijetla, „Spremi vezu”) i par `background-color` na `button.d-btn.quiet` (400, tamna, „Uloga odlomka” pa „Pitanje”). Uzrok nije utvrđen. Takav nalaz ponovi prije nego što ga popravljaš.

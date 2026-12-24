@@ -6,7 +6,10 @@ import { opis, ostaciUzora, usporediPokrenute, usporediStabla, uzrociStila } fro
 export class Nedosegnuto extends Error {}
 
 /** Pad preglednika ili stranice: nije razlika ni svojstvo stranice, pa se isti posao smije ponoviti. */
-export const preglednikPao = (e) => /has been closed|page crashed|target crashed|browser has disconnected/i.test(String(e?.message));
+export const preglednikPao = (e) => /has been closed|page crashed|target crashed|browser has disconnected|failed to open a new tab/i.test(String(e?.message));
+
+/** Preglednik koji se gasi još se neko vrijeme javlja kao povezan, pa bi odmah ponovljen posao pao na istom. */
+export const nakonPada = () => zastoj(1000);
 
 const poruka = (e) => String(e.message ?? e).split("\n")[0].slice(0, 160);
 const zastoj = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -23,7 +26,7 @@ export class Par {
     const odstupanja = o.odstupanja.map((x) => x.selektor ?? null);
     const ishodi = await Promise.allSettled([
       Strana.otvori(p.preglednik, o.uzor, u, { korijeni: o.korijeni.map((k) => k[0]), omotaci: [], odstupanja, nazivi: {}, kljuc: null, preskoci: o.preskoci.map((x) => x.selektor) }, p.sat, p.funkcije),
-      Strana.otvori(p.preglednik, o.nas, u, { korijeni: o.korijeni.map((k) => k[1]), omotaci: o.omotaci.map((x) => x.selektor), odstupanja, nazivi: o.nazivi, kljuc: o.kljuc ?? null }, p.sat),
+      Strana.otvori(p.preglednik, o.nas, u, { korijeni: o.korijeni.map((k) => k[1]), omotaci: o.omotaci.map((x) => x.selektor), odstupanja, nazivi: o.nazivi, kljuc: o.kljuc ?? null, preskoci: o.preskoci.map((x) => x.selektor) }, p.sat),
     ]);
     const pao = ishodi.findIndex((i) => i.status === "rejected");
     if (pao >= 0) {
@@ -34,19 +37,22 @@ export class Par {
     return p;
   }
 
+  /** Je li greška posljedica pada preglednika; dok se gasi, javljaju se i sasvim druge greške. */
+  async pao(e) { if (!preglednikPao(e)) await zastoj(200); return preglednikPao(e) || !this.A.ziva || !this.B.ziva; }
+
   async zatvori() { await Promise.all([this.A?.zatvori(), this.B?.zatvori()]); }
 
   /**
    * Izvodi korak na obje strane. Korak koji ne uspije na uzoru je pogreška u popisu koraka; onaj koji ne uspije samo
-   * kod nas je razlika i vraća se kao tekst.
+   * kod nas je razlika i vraća se kao tekst. `ponavljanje` je već izmjeren korak na putu do stanja: koliko ih treba
+   * ovisi o rasporedu posla, pa se ne broji.
    */
-  async korak(naUzoru, kodNas = naUzoru) {
-    this.zbroj.koraka++;
+  async korak(naUzoru, kodNas = naUzoru, ponavljanje = false) {
+    if (!ponavljanje) this.zbroj.koraka++;
     const [a, b] = await Promise.allSettled([this.A.korak(naUzoru), this.B.korak(kodNas)]);
     if (a.status === "rejected" || b.status === "rejected") {
       // Dok se preglednik gasi, element se čini nevidljivim prije nego što se gašenje javi.
-      await zastoj(200);
-      if (!this.A.ziva || !this.B.ziva) throw new Error("preglednik: browser has been closed");
+      if (await this.pao(null)) throw new Error("preglednik: browser has been closed");
     }
     if (a.status === "rejected") throw new Nedosegnuto(`korak ${naUzoru[0]} na uzoru: ${poruka(a.reason)}`);
     // Pad preglednika kod nas nije ponašanje našeg zaslona.
@@ -107,6 +113,7 @@ export class Par {
     this.zbroj.mjerenja++;
     let razlike = await this.snimi();
     const { a, b } = this;
+    for (const [strana, s] of [["na uzoru", a], ["kod nas", b]]) for (const x of s.izvan) this.zbroj.izvan?.add(`${strana} se izvan korijena pojavljuje ${x}`);
     const ostaci = this.probni.length > 0 && !b.mjesto.startsWith("otvoreno") ? ostaciUzora(await this.B.vidljiviTekst(), this.probni) : [];
     // Radnja je napustila zaslon: uspoređuje se kamo, a ne druga stranica.
     if (a.mjesto === b.mjesto && a.mjesto.startsWith("otvoreno")) return ostaci;
@@ -122,7 +129,7 @@ export class Par {
     for (const [vrsta, k, naziv] of [["označeno", "oznaceno", "označeni tekst"], ["pomak", "pomak", "pomak stranice x y"], ["adresa", "mjesto", "adresa"]]) if (a[k] !== b[k]) zapisi(vrsta, naziv, a[k] || "(ništa)", b[k] || "(ništa)", null);
     for (const [vrsta, k] of [["događaj", "dogadaji"], ["konzola", "konzola"]]) for (const [svojstvo, x, y] of visak(a[k], b[k])) zapisi(vrsta, svojstvo, x, y, null);
     // Bez promjene elemenata, stila i pomaka slika je ista kao u prošlom koraku; samo platno se mijenja mimo toga.
-    if (razlike.length === 0 && (a.platno || b.platno || this.#zadnjaSlika !== `${a.zbroj} ${a.pomak}`)) { razlike = await this.#slike(); if (razlike.length === 0) this.#zadnjaSlika = `${a.zbroj} ${a.pomak}`; }
+    if (razlike.length === 0 && (a.platno || b.platno || a.izvan.length + b.izvan.length > 0 || this.#zadnjaSlika !== `${a.zbroj} ${a.pomak}`)) { razlike = await this.#slike(); if (razlike.length === 0) this.#zadnjaSlika = `${a.zbroj} ${a.pomak}`; }
     // Radnja koja kod nas ne čini ništa (ili čini ono čega u uzoru nema) jedan je uzrok, a ne popis svega što nedostaje.
     if (radnja && razlike.length > 0 && this.promjena[0] !== this.promjena[1]) {
       const ostalo = razlike.filter((r) => r.vrsta === "konzola");
@@ -136,8 +143,38 @@ export class Par {
     if ((x && y) || (x ?? y).vrsta !== "transition") return false;
     const [z, svoja, druga] = x ? [x, this.A, this.B] : [y, this.B, this.A];
     if (await svoja.odMisa({ ...z, broj: null })) return true;
-    const broj = z.broj === null ? null : x ? this.par.get(z.broj)?.broj : this.par instanceof Map ? [...this.par].find(([, n]) => n.broj === z.broj)?.[0] : z.broj;
+    const broj = z.broj === null ? null : x ? this.par.get(z.broj)?.broj : this.#uzorov(z.broj);
     return broj ? druga.odMisa({ broj, ime: z.ime }) : false;
+  }
+
+  /** Broj elementa uzora za element našeg zaslona. */
+  #uzorov(broj) { return this.par instanceof Map ? [...this.par].find(([, n]) => n.broj === broj)?.[0] : broj; }
+
+  /** Elementi koje mijenja miš, s obje strane, pod brojem i opisom uzora. */
+  async osjetljivi() {
+    const b = await this.B.osjetljivi();
+    const nase = new Map(b.popis.map((x) => [this.#uzorov(x.broj), x]).filter(([broj]) => broj));
+    const a = await this.A.osjetljivi([...nase.keys()]);
+    const redni = new Map();
+    const popis = a.popis.filter((x) => this.par.get(x.broj)).map((x) => {
+      const n = nase.get(x.broj);
+      const skupina = [x.broj.split(":")[0], x.oblik, x.znak, n?.znak ?? ""].join("¦");
+      redni.set(skupina, (redni.get(skupina) ?? 0) + 1);
+      return { ...x, hover: x.hover || Boolean(n?.hover), active: x.active || Boolean(n?.active), skupina, kljuc: `${skupina}¦${redni.get(skupina)}` };
+    });
+    const manjka = [["uzora", a], ["našeg zaslona", b]].flatMap(([strana, x]) => [...x.necitljivi.map((l) => `:hover i :active ${strana}: stilski list ${l.split("/").pop()} nije čitljiv`), ...x.neispitivo.map((s) => `pravilo ${strana} „${s}”: ne zna se koji element treba dotaknuti mišem`)]);
+    return { popis, manjka };
+  }
+
+  /** Fokus mijenja i druge elemente (:focus-within, `:focus + .opis`), a Tab inače mjeri samo element u fokusu. */
+  async #okoFokusa() {
+    const [a, b] = await Promise.all([this.A.dirnuti(), this.B.dirnuti()]);
+    const parovi = [...new Set([...a, ...b.map((x) => this.#uzorov(x)).filter(Boolean)])].map((x) => [x, this.par.get(x)?.broj]).filter(([, y]) => y);
+    if (parovi.length === 0) return [];
+    const [s, t] = await Promise.all([this.A.stilovi(parovi.map((x) => x[0])), this.B.stilovi(parovi.map((x) => x[1]))]);
+    const puni = [];
+    for (const [i, [x, y]] of parovi.entries()) { const r = samoRazlicito(s[i], t[i]); if (Object.keys(r.a).length + Object.keys(r.b).length > 0) puni.push({ uzor: await this.cvor(this.A, x), nas: await this.cvor(this.B, y), roditelj: -1, ...r }); }
+    return uzrociStila(puni);
   }
 
   #zadnjaSlika = null;
@@ -156,6 +193,7 @@ export class Par {
     const razlike = [];
     const vidjeni = new Set();
     let koraka = 0;
+    await Promise.all([this.A.dirnuti(), this.B.dirnuti()]);
     for (; koraka < najvise; koraka++) {
       const [a, b] = await Promise.all([this.A.tab(), this.B.tab()]);
       this.zbroj.koraka++;
@@ -163,6 +201,7 @@ export class Par {
       const cvor = await (isti ? null : this.cvor(this.A, a.broj));
       if (!isti) { razlike.push({ vrsta: "fokus", uzor: cvor, nas: null, svojstvo: `Tab, ${koraka + 1}. put`, prije: a.opis, poslije: b.opis }); break; }
       if (a.stil) { const r = samoRazlicito(a.stil, b.stil); if (Object.keys(r.a).length + Object.keys(r.b).length > 0) razlike.push(...uzrociStila([{ uzor: await this.cvor(this.A, a.broj), nas: await this.cvor(this.B, b.broj), roditelj: -1, ...r }])); }
+      razlike.push(...await this.#okoFokusa());
       if (vidjeni.has(a.broj ?? a.opis)) break;
       vidjeni.add(a.broj ?? a.opis);
     }

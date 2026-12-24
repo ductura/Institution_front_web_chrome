@@ -4,6 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { animacije, fokusirani, kontrole, odMisa, pokazivac, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
+import { dirnuti, mete, osjetljivi, pravila } from "./pravila.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -43,7 +44,7 @@ export class Strana {
     s.preskoci = popis.preskoci ?? [];
     s.#kontekst = await preglednik.newContext({ viewport: { width: uvjeti.sirina, height: VISINA[uvjeti.sirina] ?? 900 }, colorScheme: uvjeti.tema, reducedMotion: uvjeti.mirno ? "reduce" : "no-preference", locale: "hr-HR", timezoneId: "Europe/Zagreb", serviceWorkers: "block" });
     try {
-      await s.#kontekst.addInitScript(uvod);
+      await s.#kontekst.addInitScript({ content: `(${uvod})();Object.assign(window.__uzor,{mete:${mete},pravila:${pravila}});` });
       await s.#kontekst.clock.install({ time: sat });
       await s.#kontekst.clock.pauseAt(sat + 1000);
       const str = (s.stranica = await s.#kontekst.newPage());
@@ -72,11 +73,17 @@ export class Strana {
       await Promise.all(s.#okviri().map((f) => f.evaluate(zaboraviPrijelaze)));
       s.#pocetak = new URL(str.url());
       return s;
-    } catch (e) { await s.zatvori(); throw e; }
+    } catch (e) {
+      // Preglednik koji se gasi prekida otvaranje i drugim greškama (npr. ERR_ABORTED).
+      await new Promise((r) => { setTimeout(r, 200); });
+      const zivo = s.ziva;
+      await s.zatvori().catch(() => {});
+      throw zivo ? e : new Error("browser has been closed");
+    }
   }
 
   /** Zatvorena stranica ili ugašen preglednik; tada i obične provjere (npr. položaj elementa) vraćaju pogrešan odgovor. */
-  get ziva() { return !this.stranica.isClosed() && (this.#kontekst.browser()?.isConnected() ?? true); }
+  get ziva() { return !this.stranica?.isClosed() && (this.#kontekst.browser()?.isConnected() ?? true); }
 
   #funkcije = null;
   async zatvori() {
@@ -170,13 +177,17 @@ export class Strana {
   }
 
   /** Pritisak i otpuštanje mjere se odvojeno: brzi klik prekinuo bi prijelaz na slučajnom mjestu. */
-  async #pritisni(opcije) { await this.stranica.mouse.down(opcije); await this.#smiri(); await this.stranica.mouse.up(opcije); }
+  async #pritisni(opcije) { if (!this.#drzi) { await this.stranica.mouse.down(opcije); await this.#smiri(); } this.#drzi = false; await this.stranica.mouse.up(opcije); }
+  /** Tipka miša ostala je pritisnuta nakon koraka `pritisak`; idući klik ili `otpusti` je pušta. */
+  #drzi = false;
 
   static koraci = {
     klik: async (s, cilj) => { await s.#misNa(cilj); await s.#pritisni(); },
     dvoklik: async (s, cilj) => { await s.#misNa(cilj); await s.#pritisni({ clickCount: 1 }); await s.#pritisni({ clickCount: 2 }); },
     desni: async (s, cilj) => { await s.#misNa(cilj); await s.#pritisni({ button: "right" }); },
     mis: async (s, cilj) => { await s.#misNa(cilj); },
+    pritisak: async (s, cilj) => { await s.#misNa(cilj); await s.stranica.mouse.down(); s.#drzi = true; },
+    otpusti: async (s) => { await s.#pritisni(); },
     makni: async (s) => { await s.#misDo(0, 0); },
     povuci: async (s, cilj, dx, dy) => {
       await s.#misNa(cilj);
@@ -234,7 +245,7 @@ export class Strana {
     this.#stablo = null;
     return {
       zbroj: okviri.map((o) => o.zbroj).join(), ponasanje: [...okviri.map((o) => `${o.ponasanje} ${o.pomak}`), this.mjesto()].join(),
-      nadjeni: glavni.nadjeni, elemenata: okviri.reduce((z, o) => z + o.elemenata, 0), vidljivih: okviri.reduce((z, o) => z + o.vidljivih, 0), okvira: okviri.length,
+      nadjeni: glavni.nadjeni, izvan: glavni.izvan, elemenata: okviri.reduce((z, o) => z + o.elemenata, 0), vidljivih: okviri.reduce((z, o) => z + o.vidljivih, 0), okvira: okviri.length,
       zapis: okviri.flatMap((o, i) => o.zapis.map((z) => ({ ...z, okvir: i, broj: puni(i, z.broj) }))),
       dogadaji: [...this.#dogadaji.splice(0), ...okviri.flatMap((o) => o.dogadaji)].sort(), konzola: this.#konzola.splice(0).sort(),
       fokus, oznaceno: okviri.map((o) => o.oznaceno).join(""), platno: okviri.some((o) => o.platno), pomak: glavni.pomak, mjesto: this.mjesto(),
@@ -273,6 +284,12 @@ export class Strana {
   async odMisa(z) { const [i, broj] = z.broj ? z.broj.split(":").map(Number) : [z.okvir]; return this.snimljeni[i].evaluate(odMisa, { broj, redni: z.redni, ime: z.ime }); }
 
   async kontrole() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(kontrole, this.preskoci)).map((k) => ({ ...k, broj: `${i}:${k.broj}`, kljuc: `${i}¦${k.kljuc}` }))))).flat(); }
+  /** Vidi `osjetljivi` u pravila.mjs. `dodatni` su puni brojevi (`okvir:broj`). */
+  async osjetljivi(dodatni = []) {
+    const svi = await Promise.all(this.snimljeni.map((f, i) => f.evaluate(osjetljivi, { preskoci: this.preskoci, dodatni: dodatni.filter((b) => b.startsWith(`${i}:`)).map((b) => Number(b.split(":")[1])) })));
+    return { popis: svi.flatMap((x, i) => x.popis.map((e) => ({ ...e, broj: `${i}:${e.broj}` }))), necitljivi: svi.flatMap((x) => x.necitljivi), neispitivo: svi.flatMap((x) => x.neispitivo) };
+  }
+  async dirnuti() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(dirnuti)).map((b) => `${i}:${b}`)))).flat(); }
   async pomicni() { return (await Promise.all(this.snimljeni.map(async (f, i) => (await f.evaluate(pomicni)).map((k) => ({ ...k, broj: `${i}:${k.broj}` }))))).flat(); }
 
   /** Tab bez punog popisa: samo element u fokusu i njegov stil. */

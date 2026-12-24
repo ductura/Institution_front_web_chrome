@@ -177,7 +177,7 @@ export function postavljena(poznata) {
  * Popisuje elemente ispod korijena i pamti stablo u stranici; vraća samo sažetke. Puno stablo i stilovi
  * dohvaćaju se tek kad se sažeci dviju strana razlikuju, jer svi zajedno zauzimaju više od gigabajta.
  */
-export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, odstupanja, nazivi, kljuc }) {
+export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, odstupanja, nazivi, kljuc, preskoci = [] }) {
   const u = window.__uzor;
   const PRESKOCI = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META", "NOSCRIPT"]);
   // Kutija se uspoređuje zasebno; logička svojstva ponavljaju fizička.
@@ -218,7 +218,7 @@ export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, ods
   // Kad se od zadnjeg popisa nije promijenilo ništa o čemu stil ovisi, zbroj stila vrijedi i dalje.
   const ovisiO = [postavljena.length, u.promjene, u.zapisa, document.getAnimations().length, innerWidth, innerHeight, location.hash, [...document.styleSheets].reduce((n, l) => { try { return n + l.cssRules.length; } catch { return n; } }, 0),
     [...document.querySelectorAll("input,select,textarea")].map((e) => `${e.checked}${e.value}`).join("|"), document.activeElement?.matches(":focus-visible"), document.querySelectorAll(":modal").length].join("¦");
-  const oznaceni = [[...document.querySelectorAll(":hover")].at(-1), document.activeElement];
+  const oznaceni = [[...document.querySelectorAll(":hover")].at(-1), [...document.querySelectorAll(":active")].at(-1), document.activeElement];
   const isto = u.ovisiO === ovisiO && oznaceni.every((e, i) => e === u.oznaceni[i]);
   [u.ovisiO, u.oznaceni] = [ovisiO, oznaceni];
   if (!isto) u.zbrojevi = new WeakMap();
@@ -289,8 +289,19 @@ export function popisi({ bezStila, svojstva: postavljena, korijeni, omotaci, ods
   [u.bezMisa, u.promijenjeni] = [u.promijenjeni, new Set()];
   u.ciljevi = u.zapis.map((z) => z.cilj);
   const zapis = u.zapis.splice(0).map((z, redni) => ({ redni, broj: u.brojevi.get(z.cilj) ?? null, opis: u.opisi(z.cilj).replace(/ „.*/, ""), odstupanja: odstupanja.flatMap((o, i) => (o && z.cilj.closest(o) ? [i] : [])), pseudo: z.pseudo, vrsta: z.vrsta, ime: z.vrsta === "animation" && kljuc && z.ime.startsWith(`${kljuc}-`) ? z.ime.slice(kljuc.length + 1) : z.ime, vrijeme: z.vrijeme, kadrovi: z.kadrovi }));
+  // Vidljivo izvan svih korijena: što je bilo pri otvaranju izbor je opisa, a što se poslije pojavi nitko ne uspoređuje.
+  const izvan = [];
+  const vani = (e) => {
+    if (PRESKOCI.has(e.tagName.toUpperCase()) || korijeni.some((k) => e.matches(k)) || preskoci.some((x) => e.matches(x))) return;
+    if (korijeni.some((k) => e.querySelector(k))) { for (const d of e.children) vani(d); return; }
+    const r = e.getBoundingClientRect();
+    if (e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 0 && r.height > 0) izvan.push(e); else for (const d of e.children) vani(d);
+  };
+  vani(document.body);
+  u.vaniNaPocetku ??= new Set(izvan);
   const aktivan = document.activeElement;
   return {
+    izvan: izvan.filter((e) => !u.vaniNaPocetku.has(e)).map((e) => u.opisi(e)),
     elemenata: u.elementi.length, vidljivih: u.stabla.reduce(function broji(z, n) { return n ? n.djeca.reduce(broji, z + (n.vidljiv ? 1 : 0)) : z; }, 0),
     nadjeni: u.stabla.map((s) => s !== null), zbroj: zbroj(JSON.stringify(u.stabla)), ponasanje: zbroj(ponasanje), zapis, dogadaji: u.dogadaji.splice(0),
     platno: document.querySelector("canvas,video") !== null,
@@ -420,6 +431,13 @@ export function tocka(e) {
   };
   const r = e.getBoundingClientRect();
   if (r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth) { const t = probaj(); if (t) return t; }
-  for (const blok of ["nearest", "center", "start", "end"]) { window.__uzor.pomakni.call(e, { block: blok, inline: "nearest", behavior: "instant" }); const t = probaj(); if (t) return t; }
+  // Crta u crtežu ispunjava malo svojeg okvira, pa se traži točka na njoj samoj.
+  const naCrti = () => {
+    if (!(e instanceof SVGGeometryElement)) return null;
+    const [m, o] = [e.getScreenCTM(), e.getBoundingClientRect()];
+    try { for (const dio of [0.5, 0.25, 0.75, 0.1, 0.9]) { const t = e.getPointAtLength(e.getTotalLength() * dio).matrixTransform(m); if (e.getRootNode().elementFromPoint(t.x, t.y) === e) return { x: t.x - o.x, y: t.y - o.y }; } } catch { /* oblik bez duljine */ }
+    return null;
+  };
+  for (const blok of ["nearest", "center", "start", "end"]) { window.__uzor.pomakni.call(e, { block: blok, inline: "nearest", behavior: "instant" }); const t = probaj() ?? naCrti(); if (t) return t; }
   return null;
 }
