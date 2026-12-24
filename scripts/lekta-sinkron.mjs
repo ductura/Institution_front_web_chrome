@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { zapisi, zapisiIzvan } from "./lekta-popis.mjs";
+import { primijeniPrilagodbe } from "./lekta-prilagodbe.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PKG = path.join(ROOT, "packages", "lekta");
@@ -234,9 +235,14 @@ let prilagodbe = 0;
 if (fs.existsSync(PATCH)) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lekta-primjena-"));
   writeTree(tmp, pristine);
-  // Zakrpa ima a/a/ i b/b/ prefikse (git diff --no-index a b); primjenjuje se u kopiji pina, nikad u Lekti.
-  // core.autocrlf=false: on Windows git apply would otherwise write CRLF into patched files, and CI rejects CRLF in the index.
-  execFileSync("git", ["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", "-p2", PATCH], { cwd: tmp });
+  // U kopiji pina, nikad u Lekti; paket i pin se pišu tek poslije.
+  try {
+    primijeniPrilagodbe(PATCH, tmp);
+  } catch (e) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    console.error(`${process.env.GITHUB_ACTIONS ? "::error::" : ""}${e.message}`);
+    process.exit(1);
+  }
   wanted.clear();
   for (const [p, buf] of readTree(tmp)) wanted.set(p, buf);
   fs.rmSync(tmp, { recursive: true, force: true });

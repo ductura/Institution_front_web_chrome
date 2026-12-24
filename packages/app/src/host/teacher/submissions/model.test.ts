@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { FAKE_ROWS, fakeSubmissionsPort } from "./fake-port";
 import { submissionsMessages } from "./messages.hr";
-import { answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt } from "./model";
+import { answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, timeLine } from "./model";
 
 const [onTime, late] = FAKE_ROWS as [(typeof FAKE_ROWS)[number], (typeof FAKE_ROWS)[number]];
 
@@ -16,9 +16,9 @@ describe("submissions rows (WEB-1502)", () => {
   });
 
   it("shows the time in Zagreb time, and says it is withheld when there is none", () => {
-    expect(submittedAt(onTime)).toContain("22:30");
-    expect(submittedAt(onTime)).toContain("2026");
-    expect(submittedAt(late)).toBe("vrijeme se ne prikazuje");
+    expect(timeLine(onTime)).toMatch(/^Vrijeme predaje: .*22:30/);
+    expect(timeLine(onTime)).toContain("2026");
+    expect(timeLine(late)).toBe("Vrijeme predaje se ne prikazuje");
   });
 
   it("opens every submitted row, late or without a time", () => {

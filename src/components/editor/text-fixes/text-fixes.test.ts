@@ -9,6 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MAX_BATCH_EDITS, applyAllFixes, applyFix, changeAround, nextFix, scanFixes } from "./fixes";
 import { BeforeAfter } from "./TextFixesPanel";
+import { notePosition, scanNotes } from "./notes";
 import { fixFor, stepAfter } from "./steps";
 
 const id = (n: number) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
@@ -47,6 +48,17 @@ describe("scanFixes", () => {
     expect(scanFixes(e.state.doc).fixes).toEqual([]);
   });
 
+  it("adds the space after a sentence and keeps % with its number, but not in the reference list or a quotation", () => {
+    const e = make([block(1, ["Kraj.Novo je 5 % i 7%."]), block(2, ["Kraj.Novo 5 %."], "quote"), block(3, ["Literatura"], "heading"), block(4, ["Autor.Naslov 5 %."])]);
+    const scan = scanFixes(e.state.doc);
+    expect(scan.fixes.map((f) => f.kind)).toEqual(["sentence", "percent"]);
+    const out = applyAllFixes(e.state, scan);
+    if (!out.ok) throw new Error("fix");
+    e.view.dispatch(out.tr);
+    expect(texts(e)).toEqual(["Kraj. Novo je 5\u00a0% i 7%.", "Kraj.Novo 5 %.", "Literatura", "Autor.Naslov 5 %."]);
+    expect(scanFixes(e.state.doc).fixes).toEqual([]);
+  });
+
   it("skips and counts slips in pasted and imported text", () => {
     const e = make([block(1, ["Moj tekst. ", pasted("Zalijepljeno  tekst ,tu"), " Opet moj  tekst."]), block(2, [imported("Uvezeno  tekst")])]);
     const scan = scanFixes(e.state.doc);
@@ -56,6 +68,19 @@ describe("scanFixes", () => {
     if (!after.ok) throw new Error("expected fixes");
     e.view.dispatch(after.tr);
     expect(texts(e)).toEqual(["Moj tekst. Zalijepljeno  tekst ,tu Opet moj tekst.", "Uvezeno  tekst"]);
+  });
+});
+
+describe("scanNotes", () => {
+  it("names what only the student can decide and leads to its block", () => {
+    const e = make([block(1, ["Prvi odlomak ima 3,5 bodova."]), block(2, ["Drugi ima 4.5 i ( zagradu)."])]);
+    const notes = scanNotes(e.state.doc);
+    expect(notes.map((n) => n.kind).sort()).toEqual(["bracket", "decimal"]);
+    expect(notes.map((n) => e.state.doc.nodeAt(n.pos)?.attrs["nodeId"])).toEqual([id(2), id(2)]);
+    const { doc } = e.state;
+    expect(notePosition(doc, notes[0]!)).toBe(notes[0]!.pos);
+    e.view.dispatch(e.state.tr.delete(notes[0]!.pos + 1, doc.content.size - 1));
+    expect(notePosition(e.state.doc, notes[0]!)).toBeNull();
   });
 });
 
@@ -147,6 +172,8 @@ describe("walking", () => {
     expect(fixFor(f, fixes)?.kind).toBe("spaces");
     expect(fixFor({ ...f, kind: "long" }, fixes)).toBeNull();
     expect(fixFor({ ...f, blockId: null }, fixes)).toBeNull();
+    const both = make([block(1, ["Kraj.Novo  ovdje"])]);
+    expect(fixFor(f, scanFixes(both.state.doc).fixes)?.kind).toBe("spaces");
   });
 });
 

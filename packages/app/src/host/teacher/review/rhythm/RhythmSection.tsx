@@ -4,7 +4,7 @@ import { Button, DataTable, Details, Skeleton, type DataTableColumn } from "@duc
 import { useEffect, useMemo, useState } from "react";
 
 import { useRegion } from "../../../settings/region/use-region";
-import { WorkPanel } from "../../n07/WorkPage";
+import { WorkPanel } from "../../../shared/work-page/WorkPage";
 import { rhythmMessages as t } from "./messages.hr";
 import { gapsText, rowsOf, visibleRows, type RhythmRow, type RhythmState } from "./model";
 import { readRhythm, type RhythmCall } from "./read";

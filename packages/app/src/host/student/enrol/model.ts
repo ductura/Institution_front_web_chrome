@@ -6,7 +6,7 @@ import type { EnrollResult } from "./enroll.ts";
 
 const e = studentHostHr.student.enroll;
 
-/** The shared text of a refusal (as src/components/student/upis/EnrollForm.tsx gave it); null without one. */
+/** The shared text of a refusal; null without one. */
 function enrollError(result: EnrollResult | null): string | null {
   if (result === null || "courseId" in result) return null;
   const { kind } = result;

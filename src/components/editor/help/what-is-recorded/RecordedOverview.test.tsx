@@ -29,7 +29,8 @@ async function render(node: React.ReactNode): Promise<HTMLElement> {
 
 const READY: RecordedPort = {
   transfers: vi.fn(async () => ({ kind: "ready", value: [
-    { kind: "imported_file", percent: 12.4 }, { kind: "pasted_known", percent: 3 }, { kind: "pasted_unknown", percent: 0 },
+    { kind: "imported_file", percent: 12.4, characters: 124 }, { kind: "pasted_known", percent: 3, characters: 30 },
+    { kind: "pasted_unknown", percent: 0, characters: 0 }, { kind: "unknown_input", percent: 0.4, characters: 4 },
   ] } as const)),
   conversations: vi.fn(async () => ({ kind: "ready", value: { conversations: 2, requests: 5, lastActivityAt: "2026-11-20T10:00:00.000Z" } } as const)),
 };
@@ -42,8 +43,9 @@ describe("what is recorded: read-only overview", () => {
     expect(el.querySelector("[data-testid=recorded-conversations]")?.textContent).toContain("Razgovora: 2, upita: 5.");
     expect(el.querySelector("[data-testid=recorded-conversations]")?.textContent).toContain("20. 11. 2026");
     const list = el.querySelector("[data-testid=recorded-transfers]")!.textContent!;
-    expect(list).toContain("Uvezeno iz datoteke: 12 %");
+    expect(list).toContain("Uvezeno iz datoteke: 12,4 %");
     expect(list).toContain("Zalijepljeno, bez objašnjenja: 0 %");
+    expect(list).toContain("Uneseno bez tipkanja, izvor nije opažen: 0,4 %");
     expect(el.querySelector("[data-testid=recorded-attachments]")?.textContent).toBe(whatIsRecordedHr.recorded.attachments.unavailable);
     expect(el.querySelectorAll("button, input, select, textarea").length).toBe(el.querySelectorAll("[data-testid=rhythm-setting] button, [data-testid=rhythm-setting] input").length);
   });

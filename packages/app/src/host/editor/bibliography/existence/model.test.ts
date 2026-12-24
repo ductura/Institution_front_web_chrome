@@ -100,12 +100,12 @@ describe("counts and words", () => {
 
   it("counts with Lekta's buckets", () => {
     expect(stateCounts(states)).toEqual({ total: 7, found: 2, missing: 1, retracted: 1, weak: 1, notIndexed: 1, unchecked: 2 });
-    expect(t.summary(stateCounts(states))).toBe("Izvori u Crossrefu (7): 2 pronađeno, 1 djelomično, 1 nije pronađeno, 1 domaći izvor, 2 nije provjereno.");
-    expect(t.summary(stateCounts(new Map()))).toBe("Izvori u Crossrefu (0): nema izvora.");
+    expect(t.summary(stateCounts(states))).toBe("Izvora 7: pronađeno 2, od toga povučeno 1, slično 1, nije pronađeno 1, domaćih 1, nije provjereno 2.");
+    expect(t.summary(stateCounts(new Map()))).toBe("Izvora 0: pronađeno 0.");
   });
 
   it("names every state and never calls a source false", () => {
-    const words = [...states.values()].map(t.state).concat(t.note, t.retraction("retracted"), t.retraction("partial"), t.retraction("concern"));
+    const words = [...states.values()].map(t.state).concat(t.note, t.retraction("retracted", "10.1/x"), t.retraction("partial", ""), t.retraction("concern", ""));
     expect(new Set(words.slice(0, 7)).size).toBe(6);
     for (const w of words) expect(w).not.toMatch(/lažn|nepostoje/i);
   });

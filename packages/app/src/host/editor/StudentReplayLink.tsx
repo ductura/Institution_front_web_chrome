@@ -1,7 +1,7 @@
 "use client";
 
 import { useOnline } from "@/client/online-status";
-import { replayLink } from "../teacher/n09/entry";
+import { replayLink } from "../shared/replay-entry/entry";
 import { Icon } from "./shell/sample-icons";
 import styles from "./StudentReplayLink.module.css";
 

@@ -7,6 +7,7 @@
 // heading ending in a full stop (Pregled `str`), and the numbering and mentions of tables and figures (Lekta core
 // `elements` and Pregled `ref`).
 import { analyzeNumericConsistency, grammarLint, submissionLint } from "./lekta-advice.mjs";
+import { referencesHeading } from "./references-heading";
 
 export type AdviceKind = "lang" | "numcons" | "cite";
 
@@ -16,21 +17,13 @@ export type AdviceBlock = { readonly kind: "heading" | "paragraph" | "quote" | "
 /** One piece of advice: the block it is in (index into the input), the words it is about and what to look at. */
 export type AdviceHit = { readonly kind: AdviceKind; readonly block: number; readonly excerpt: string; readonly note: string };
 
-const LIST_HEADINGS = new Set(["literatura", "popis literature", "izvori", "bibliografija", "references", "bibliography"]);
 const SKIPPED_SUBMISSION_KINDS = new Set([
   "naslov-zavrsava-tockom", // Pregled `str`: "Naslov završava točkom ili dvotočkom."
   "element-bez-reference-u-tekstu", // Lekta core `elements`
   "nedosljedno-numeriranje-elemenata", // Lekta core `elements`
 ]);
 
-const headingKey = (text: string) => text.toLocaleLowerCase("hr").replace(/^[\d.\s]+/u, "").replace(/[.:]+$/u, "").trim();
 const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b/u;
-
-/** The index of the reference list heading, or -1. */
-function referencesHeading(blocks: readonly AdviceBlock[]): number {
-  for (let i = blocks.length - 1; i >= 0; i -= 1) if (blocks[i]!.kind === "heading" && LIST_HEADINGS.has(headingKey(blocks[i]!.text))) return i;
-  return -1;
-}
 
 // ED-POB-18 (D-9): grammar reads each paragraph on its own, so only the changed ones are read again (the checks
 // worker lives as long as the tab); Lekta's check stays unchanged. The other two compare paragraphs with each other

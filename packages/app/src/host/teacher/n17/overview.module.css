@@ -70,7 +70,7 @@
   min-height: 44px;
   padding-inline: 8px;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--export-radius, 12px);
   white-space: normal;
   text-align: center;
   justify-content: center;

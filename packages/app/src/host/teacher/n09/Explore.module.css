@@ -27,6 +27,15 @@
 .diff p { font:400 21px/1.4 var(--rp-display); color:#252622; margin:5px 0 16px; overflow-wrap:anywhere; white-space:pre-wrap; }
 .range { flex-wrap:nowrap; margin:12px 0; }
 .range input { flex:1; height:40px; accent-color:#785d25; cursor:pointer; }
+.paper .aroundTitle { margin:14px 0 4px; font:550 14px/1.4 var(--rp-ui); color:#56564f; }
+.around { list-style:none; margin:0; padding:0; max-height:300px; overflow:auto; overscroll-behavior:contain; font-size:14px; }
+.around li { border-block-end:1px solid #2425221f; padding:8px 0; color:#56564f; }
+.around li:has(button) { padding:0; }
+.around li[aria-current] { color:#242522; background:#2425220f; padding-inline:10px; }
+.around button { width:100%; text-align:left; padding:6px 0; color:#242522; overflow-wrap:anywhere; }
+.around button span,.around button strong { display:block; }
+.around small { float:right; font-variant-numeric:tabular-nums; }
+.paper .widen { align-self:flex-start; text-decoration:underline; text-underline-offset:4px; font-size:14px; }
 .paper .open { background:#292a26; color:white; border-radius:7px; padding:0 18px; align-self:flex-start; margin-top:10px; }
 .empty { padding:30px 0; }
 .empty button { text-decoration:underline; }
