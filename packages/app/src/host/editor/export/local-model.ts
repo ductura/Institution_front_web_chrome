@@ -4,6 +4,7 @@ import { deriveChapters } from "../../../../../editor-core/src/document/document
 import type {
   CanonicalDocumentV4Plus, DocumentNodeV4, DocumentSource, VersionedDocument,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { TexCitations } from "../stem/latex";
 import { localExportText as t } from "./messages.hr";
 
@@ -58,7 +59,7 @@ export type ListPlace = { readonly ordered: boolean; readonly level: number; rea
 
 /** Each block's place in a list, numbered as `orderedListNumbers` of editor-core numbers it. */
 export function listPlaces(doc: ExportDocument): ListPlace[] {
-  const counters = [0, 0, 0];
+  const counters = LIST_LEVELS.map(() => 0);
   return nodesOf(doc).map((node) => {
     if (node.type !== "orderedItem" && node.type !== "bulletItem") {
       counters.fill(0);
