@@ -2,6 +2,10 @@
 // style attribute in the server markup, an innerHTML string or setAttribute("style"), or a <style> element, is
 // refused and the browser reports it. Opening the editor and typing must report no refused style.
 // The server is the VIZ "puno" scenario; every text is invented.
+import { createHash } from "node:crypto";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { expect, test, type Page } from "./fixtures/test";
 import { openDraft } from "./fixtures/editor-draft";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -46,13 +50,31 @@ async function watch(page: Page) {
   return logged;
 }
 
-async function openEditor(page: Page) {
+/** What `evidence/open` answers for a work whose block formula is `tex`. */
+function workWithFormula(body: string | undefined, tex: string) {
+  const manuscript = structuredClone(FIXTURE_V4);
+  manuscript.nodes = manuscript.nodes.filter((node) => node.type !== "image" && node.type !== "heading");
+  for (const node of manuscript.nodes) if (node.type === "formula") node.tex = tex;
+  const jcs = canonicalizeJcs(manuscript);
+  const result = JSON.parse(body ?? "{}");
+  delete result.schemaVersion;
+  return {
+    ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+    documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+  };
+}
+
+async function openEditor(page: Page, tex?: string) {
   const generated = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
-    const result = generated.answer("student", req.method(), new URL(req.url()).pathname);
+    const path = new URL(req.url()).pathname;
+    if (tex && path === "/api/v1/evidence/commit") return undefined;
+    if (tex && path.endsWith("/profile-tools")) return route.fulfill({ json: { tools: ["formula"] } });
+    const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
+    if (tex && path === "/api/v1/evidence/open") return route.fulfill({ json: workWithFormula(result.body, tex) });
     return route.fulfill(result);
   });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
@@ -92,3 +114,35 @@ for (const width of [1440, 400]) {
     expect(adopted).toContain("--panel-w");
   });
 }
+
+// ED-FORMULA-CSP: KaTeX lays a formula out with style attributes, which the policy refuses in an HTML string and in
+// setAttribute("style"). Without them the parts of a formula lie on top of one another, so the places are measured.
+test("a formula is laid out on the sheet and in its window without a refused style", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logged = await watch(page);
+  // The root takes its width from an SVG style, which katex.render also sets with setAttribute.
+  const sheet = await openEditor(page, "\\frac{a_1}{b}+\\sum_{i=1}^{n} x_i+\\sqrt{c}");
+  const formula = sheet.locator("[data-formula]").first();
+  await formula.scrollIntoViewIfNeeded();
+  await expect(formula.locator(".katex-html")).toBeVisible();
+  const places = await formula.locator(".katex-html").evaluate((drawing) => {
+    const box = (letter: string) => {
+      const found = [...drawing.querySelectorAll(".mord.mathnormal")].find((el) => el.textContent === letter)!;
+      const range = document.createRange();
+      range.selectNodeContents(found);
+      const { top, bottom, left, right } = range.getBoundingClientRect();
+      return { middle: (top + bottom) / 2, top, bottom, left, right };
+    };
+    const { top, bottom } = drawing.querySelector(".frac-line")!.getBoundingClientRect();
+    return { numerator: box("a"), denominator: box("b"), line: (top + bottom) / 2, upper: box("n"), lower: box("i"), sum: box("x") };
+  });
+  expect(places.numerator.middle, JSON.stringify(places)).toBeLessThan(places.line);
+  expect(places.denominator.middle, JSON.stringify(places)).toBeGreaterThan(places.line);
+  expect(places.upper.middle, JSON.stringify(places)).toBeLessThan(places.sum.middle);
+  expect(places.lower.middle, JSON.stringify(places)).toBeGreaterThan(places.sum.middle);
+
+  await formula.dblclick();
+  await expect(page.getByRole("dialog", { name: "Formula", exact: true }).locator("math").first()).toBeVisible();
+  expect(await page.evaluate(() => window.__cspViolations ?? [])).toEqual([]);
+  expect(logged).toEqual([]);
+});
