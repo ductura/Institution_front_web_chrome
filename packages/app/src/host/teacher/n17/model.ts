@@ -2,6 +2,7 @@
 // a meta line of counts and a six-column table. The server's overview says submitted or not; the states
 // "u pisanju", "obavijest nije potvrđena", the extended deadline and the revision are optional fields:
 // when the read does not give them they are shown as such ("nedostupno"), never guessed. No network call here.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import type { CardRole } from "../assignment-card/model";
 import { compareHr } from "../../../../../editor-core/src/document/text/compare-hr";
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
@@ -17,7 +18,8 @@ export type N17Row = {
   readonly submitted: boolean;
   /** UTC minute `YYYY-MM-DDTHH:MMZ`; only when submitted. */
   readonly requestedMinute: string | null;
-  readonly afterDeadline: boolean;
+  /** null: submitted, and withheld with the time while names are hidden (ARH-S8c). */
+  readonly afterDeadline: boolean | null;
   readonly evidenceRecord: "continuous" | "with_gaps" | null;
   readonly documentId?: string;
   /** Optional until the server says them; `notStarted` comes from teacher.course-students.get (NZ-10). */
@@ -83,8 +85,8 @@ export function stateText(row: N17Row): string {
 
 /** NZ-10: "5. 11. 2026. u 21:14, verzija 2", in the short form of the prototype; "nema" when not submitted. */
 export function timeText(row: N17Row, stamp: Stamp = DEFAULT_STAMP): string {
-  if (!row.submitted || row.requestedMinute === null) return text.none;
-  const when = whenHr(row.requestedMinute) ?? stamp.dateTime(row.requestedMinute);
+  if (!row.submitted) return text.none;
+  const when = row.requestedMinute === null ? HIDDEN_TIME : whenHr(row.requestedMinute) ?? stamp.dateTime(row.requestedMinute);
   return typeof row.version === "number" && Number.isInteger(row.version) && row.version > 0 ? `${when}, ${text.version(row.version)}` : when;
 }
 
@@ -131,7 +133,9 @@ export function joinRows(rows: readonly N17Row[], join: RowJoin, now: number): r
     const documentId = work?.documentId ?? sub?.documentId ?? row.documentId ?? null;
     const deadline = anonymous || join.extensions === null ? null : deadlineOf(row.studentId, join.dueAt, join.extensions);
     const passed = deadline !== null && Date.parse(deadline.dueAt) <= now;
-    const follow = anonymous ? undefined : join.followUp?.get(row.studentId);
+    const read = join.followUp?.get(row.studentId);
+    // A withheld row speaks of the paper label only, so it may stand beside the work's code.
+    const follow = anonymous && read?.withheld !== true ? undefined : read;
     const marked = anonymous ? undefined : join.accommodations?.get(row.studentId);
     const base: N17Row["phase"] = row.submitted || work === undefined ? row.phase
       : work.state === "not_started" ? "notStarted" : work.state === "in_progress" && !passed ? "writing" : row.phase;
@@ -140,7 +144,7 @@ export function joinRows(rows: readonly N17Row[], join: RowJoin, now: number): r
     return {
       ...row,
       ...(follow === undefined ? {} : {
-        noticeAcknowledged: follow.noticeAcknowledgedAt !== null,
+        ...(follow.noticeAcknowledgedAt === undefined ? {} : { noticeAcknowledged: follow.noticeAcknowledgedAt !== null }),
         openRevisions: follow.openRevisionCount,
         // NAS-10: the revision column from the server; `responded` waits for the teacher.
         revision: follow.revisionState === null ? null : { state: follow.revisionState },
@@ -155,7 +159,7 @@ export function joinRows(rows: readonly N17Row[], join: RowJoin, now: number): r
 }
 
 export function afterDeadlineText(row: N17Row): string {
-  return !row.submitted ? text.none : row.afterDeadline ? text.yes : text.no;
+  return !row.submitted ? text.none : row.afterDeadline === null ? HIDDEN_TIME : row.afterDeadline ? text.yes : text.no;
 }
 
 export function recordText(row: N17Row): string {
@@ -179,7 +183,7 @@ export function summaryLine(rows: readonly N17Row[]): string {
   const notStarted = count((r) => r.phase === "notStarted");
   const not = count((r) => r.phase === undefined);
   const parts: string[] = [];
-  if (submitted.length > 0) parts.push(text.summary.submitted(submitted.length, submitted.filter((r) => r.afterDeadline).length));
+  if (submitted.length > 0) parts.push(text.summary.submitted(submitted.length, submitted.filter((r) => r.afterDeadline === true).length));
   if (writing > 0) parts.push(text.summary.writing(writing));
   if (not > 0) parts.push(text.summary.notSubmitted(not));
   if (notStarted > 0) parts.push(text.summary.notStarted(notStarted));
@@ -216,7 +220,7 @@ export function rowInState(row: N17Row, filter: Exclude<N17StateFilter, "">): bo
     case "notStarted": return !row.submitted && (row.phase === "notStarted" || row.phase === "unconfirmed");
     case "writing": return !row.submitted && row.phase === "writing";
     case "submitted": return row.submitted;
-    case "late": return row.submitted && row.afterDeadline;
+    case "late": return row.submitted && row.afterDeadline === true;
     case "revision": return row.revision !== undefined && row.revision !== null;
   }
 }
@@ -230,7 +234,11 @@ export function filteredRows(rows: readonly N17Row[], state: N17StateFilter, gro
 export function stateFilterOptions(rows: readonly N17Row[]): readonly { value: string; label: string }[] {
   return [
     { value: "", label: `${text.filters.allStates} (${rows.length})` },
-    ...N17_STATE_FILTERS.map((value) => ({ value, label: `${text.filters.state[value]} (${rows.filter((r) => rowInState(r, value)).length})` })),
+    ...N17_STATE_FILTERS.map((value) => {
+      // A count of late works would be false while a submitted row does not say whether it is late.
+      const unknown = value === "late" && rows.some((r) => r.submitted && r.afterDeadline === null);
+      return { value, label: unknown ? text.filters.state[value] : `${text.filters.state[value]} (${rows.filter((r) => rowInState(r, value)).length})` };
+    }),
   ];
 }
 

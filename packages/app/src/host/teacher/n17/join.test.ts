@@ -2,7 +2,7 @@
 // Nothing is guessed: a part that was not read leaves its field as it was. Invented people and times only.
 import { describe, expect, it } from "vitest";
 
-import { cardDeadline, deadlineText, joinRows, revisionText, stateText, summaryLine, timeText, workHref, type N17Row, type RowJoin } from "./model";
+import { afterDeadlineText, cardDeadline, deadlineText, joinRows, revisionText, rowInState, stateFilterOptions, stateText, summaryLine, timeText, workHref, type N17Row, type RowJoin } from "./model";
 import { n17Messages as m } from "./messages.hr";
 
 const NOW = Date.parse("2026-11-24T10:00:00.000Z");
@@ -105,5 +105,19 @@ describe("N-17 joinRows while grading is anonymous", () => {
     expect(deadlineText(s2!) ?? "").not.toContain("Rok produljen");
     const [alone] = joinRows([row("s2")], { ...full, works: null, submissions: null, extensions: null, anonymous: new Set(["s2"]) } as RowJoin, NOW);
     expect(s2).toEqual(alone);
+  });
+  it("while names are withheld: submitted without a time, lateness not said, the revision stays (ARH-S8c)", () => {
+    const hidden: N17Row = { ...row("s1", true), requestedMinute: null, afterDeadline: null, evidenceRecord: null };
+    const followUp = new Map([["s1", { studentId: "s1", withheld: true as const, revisionState: "open" as const, openRevisionCount: 1 }]]);
+    const joined = joinRows([hidden, row("s2")], { ...full, followUp, anonymous: new Set(["s1"]) }, NOW);
+    const [s1] = joined;
+    expect(timeText(s1!)).toBe("vrijeme se ne prikazuje, verzija 2");
+    expect(afterDeadlineText(s1!)).toBe("vrijeme se ne prikazuje");
+    expect(s1!.openRevisions).toBe(1);
+    expect(s1).not.toHaveProperty("noticeAcknowledged");
+    expect(rowInState(s1!, "late")).toBe(false);
+    // No count that would claim nobody was late.
+    expect(stateFilterOptions(joined).find((o) => o.value === "late")?.label).toBe(m.filters.state.late);
+    expect(stateFilterOptions([row("s1", true)]).find((o) => o.value === "late")?.label).toBe(`${m.filters.state.late} (0)`);
   });
 });

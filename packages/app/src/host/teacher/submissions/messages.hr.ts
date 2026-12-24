@@ -10,7 +10,6 @@ export const submissionsMessages = {
   time: "Vrijeme predaje",
   tag: "Oznaka",
   late: "Poslije roka",
-  noTime: "—",
   /** The card's button; its name is this text with the student, so the visible text stays part of the name. */
   open: "Otvori verziju",
   /** The card's link to the teacher's work page (comments and revision) of this student. */

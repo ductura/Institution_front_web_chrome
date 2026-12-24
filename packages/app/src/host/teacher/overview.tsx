@@ -14,6 +14,7 @@ import { appHref, readTeacherCourses } from "../../../../../src/components/index
 import { createApi } from "../../../../../src/client/api.ts";
 import { readDeadlineExtensions, readExtensionStudents, recordDeadlineExtension } from "../../../../../src/client/deadline-extensions.ts";
 import { readAssignmentOverview } from "../../../../../src/client/teacher-reads.ts";
+import { askWithheld } from "../../../../../src/client/withheld-reads.ts";
 import { readStudentAccommodations } from "../../../../../src/client/work-accommodation.ts";
 
 import { useHost } from "../context";
@@ -58,9 +59,9 @@ async function roleIn(call: OverviewCall, courseId: string): Promise<CardRole> {
 
 /** teacher.submissions.get of one assignment, by student; null when it fails. */
 async function submissionsOf(call: OverviewCall, assignmentId: string): Promise<RowJoin["submissions"]> {
-  const answer = await call("teacher.submissions.get", { params: { assignmentId }, ...none }).catch(() => null);
-  if (answer === null || !answer.ok) return null;
-  return new Map(answer.body.submissions.map((s) => [s.studentId, { revision: s.revision, documentId: s.documentId }]));
+  const answer = await askWithheld("teacher.submissions.get", { params: { assignmentId }, ...none }, call).catch(() => null);
+  if (answer === null || !answer.result.ok) return null;
+  return new Map(answer.result.body.submissions.map((s) => [s.studentId, { revision: s.revision, documentId: s.documentId }]));
 }
 
 /**

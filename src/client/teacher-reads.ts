@@ -22,8 +22,9 @@
 import type { ApiResult, Input } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 import { readSubmissionState, type LocalCall, type Read, type SubmissionRead } from "./submission";
+import { askWithheld } from "./withheld-reads";
 
-export type TeacherRoute = "teacher.course-students.get" | "teacher.assignment-overview.get" | "teacher.submission-receipt.get" | "teacher.submission-receipt-second.get";
+export type TeacherRoute = "teacher.course-students.get" | "teacher.assignment-overview.get" | "teacher.assignment-overview-second.get" | "teacher.submission-receipt.get" | "teacher.submission-receipt-second.get";
 
 /** The transport of these routes, as createApi gives it. */
 export type TeacherCall = <Id extends TeacherRoute>(
@@ -45,9 +46,10 @@ export type OverviewRow = {
   readonly name: string | null;
   readonly group: string | null;
   readonly submitted: boolean;
-  /** UTC minute, `YYYY-MM-DDTHH:MMZ`; null until submitted. */
+  /** UTC minute, `YYYY-MM-DDTHH:MMZ`; null until submitted, and while names are withheld. */
   readonly requestedMinute: string | null;
-  readonly afterDeadline: boolean;
+  /** Null while names are withheld: neither late nor on time. */
+  readonly afterDeadline: boolean | null;
   /** From the receipt; null while the receipt is not bound (`ceka`) or nothing is submitted. */
   readonly evidenceRecord: EvidenceRecord | null;
   /** TODO(ugovor): optional until SRV-27 (3.2.0) makes it part of the contract; links the row to N-07. */
@@ -93,22 +95,28 @@ type OverviewWire = {
 /** The contract row as the page's row; a half name, or a deadline flag that disagrees with `submitted`, is null (contradiction). */
 function toRow(w: OverviewWire): OverviewRow | null {
   if ((w.givenName === null) !== (w.familyName === null)) return null;
-  if (w.submitted !== (w.afterDeadline !== null)) return null;
+  if (!w.submitted && w.afterDeadline !== null) return null;
   return {
     studentId: w.studentId,
     name: w.givenName === null ? null : `${w.givenName} ${w.familyName}`,
     group: w.groupName,
     submitted: w.submitted,
     requestedMinute: w.requestedMinute === null ? null : `${w.requestedMinute.slice(0, 16)}Z`,
-    afterDeadline: w.afterDeadline ?? false,
+    afterDeadline: w.submitted ? w.afterDeadline : false,
     evidenceRecord: w.evidenceRecord,
   };
 }
 
-/** A row is consistent: a time and a record only when submitted, after the deadline only when submitted. */
-function consistent(row: OverviewRow): boolean {
+/**
+ * A row is consistent: a time and a record only when submitted, after the deadline only when submitted. A
+ * submitted row without them comes only from the `second` route, with no name either.
+ */
+function consistent(row: OverviewRow, second: boolean): boolean {
   if (!row.submitted) return row.requestedMinute === null && row.evidenceRecord === null && !row.afterDeadline;
-  return row.requestedMinute !== null && realMinute(row.requestedMinute);
+  if (row.requestedMinute === null || row.afterDeadline === null) {
+    return second && row.requestedMinute === null && row.afterDeadline === null && row.name === null;
+  }
+  return realMinute(row.requestedMinute);
 }
 
 const unique = (ids: readonly string[]) => new Set(ids).size === ids.length;
@@ -146,12 +154,18 @@ export function readCourseStudents(call: TeacherCall, courseId: string): Promise
 }
 
 /** teacher.assignment-overview.get (N-17): a contradictory row makes the whole read `nepoznato`. */
-export function readAssignmentOverview(call: TeacherCall, assignmentId: string): Promise<Read<{ kind: "ready"; rows: OverviewRow[] }>> {
-  return read(() => call("teacher.assignment-overview.get", { params: { assignmentId }, query: undefined, body: undefined }), OVERVIEW, (body) => {
+export async function readAssignmentOverview(call: TeacherCall, assignmentId: string): Promise<Read<{ kind: "ready"; rows: OverviewRow[] }>> {
+  let second = false;
+  const ask = async () => {
+    const { route, result } = await askWithheld("teacher.assignment-overview.get", { params: { assignmentId }, query: undefined, body: undefined }, call);
+    second = route !== "teacher.assignment-overview.get";
+    return result;
+  };
+  return read(ask, OVERVIEW, (body) => {
     const mapped = (body as { students: OverviewWire[] }).students.map(toRow);
     if (mapped.some((r) => r === null)) return UNKNOWN;
     const rows = mapped as OverviewRow[];
-    return rows.every(consistent) && unique(rows.map((r) => r.studentId)) ? { kind: "ready", rows } : UNKNOWN;
+    return rows.every((r) => consistent(r, second)) && unique(rows.map((r) => r.studentId)) ? { kind: "ready", rows } : UNKNOWN;
   });
 }
 

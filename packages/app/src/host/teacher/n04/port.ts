@@ -59,7 +59,7 @@ export function factsOf(facts: AssignmentFacts | undefined, studentId: string): 
 }
 
 /** NAS-08: a work not yet submitted whose notice the student has not acknowledged is "obavijest nije potvrđena". */
-function unconfirmedWhenNotAcknowledged(status: WorkStatus, follow: { readonly noticeAcknowledgedAt: string | null } | undefined): WorkStatus {
+function unconfirmedWhenNotAcknowledged(status: WorkStatus, follow: { readonly noticeAcknowledgedAt?: string | null } | undefined): WorkStatus {
   return status === "not_submitted" && follow !== undefined && follow.noticeAcknowledgedAt === null ? "unconfirmed" : status;
 }
 

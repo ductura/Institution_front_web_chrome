@@ -12,6 +12,14 @@ const FIRST_ROUTES: Record<string, { second: string; readers: string[] }> = {
   },
   "teacher.merlin-roster.get": { second: "teacher.merlin-roster-second.get", readers: [] },
 };
+/** The first route, and the files that read it: each only through askWithheld, which holds the pair. */
+const PAIRED: Record<string, string[]> = {
+  "teacher.submissions.get": ["assignment-facts/read.ts", "overview.tsx"],
+  "teacher.submission-detail.get": [],
+  "teacher.assignment-submissions.post": ["assignment-card/dashboard-queue.ts", "n13/submissions.ts"],
+  "teacher.assignment-overview.get": ["assignment-facts/read.ts"],
+  "teacher.assignment-follow-up.get": ["assignment-facts/read.ts"],
+};
 const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" })
   // Fake ports answer calls in tests; they never send one.
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|(?:^|\/)fake-port\.tsx?$/.test(file))
@@ -22,4 +30,15 @@ it.each(Object.entries(FIRST_ROUTES))("only the shared readers ask %s, and they 
   const asking = sources.filter(({ code }) => code.includes(`"${first}"`));
   expect(asking.map(({ file }) => file).sort()).toEqual(readers);
   for (const { file, code } of asking) expect(code, file).toContain(`"${second}"`);
+});
+
+it.each(Object.entries(PAIRED))("%s is asked only through askWithheld", (first, readers) => {
+  const asking = sources.filter(({ code }) => code.includes(`"${first}"`));
+  expect(asking.map(({ file }) => file).sort()).toEqual(readers);
+  for (const { file, code } of asking) {
+    const uses = code.split(`"${first}"`).slice(0, -1);
+    // The type of the transport may name the route too; nothing else may.
+    for (const before of uses) expect(before.endsWith("askWithheld(") || before.endsWith("WithheldCall<"), file).toBe(true);
+    expect(code, file).toContain(`askWithheld("${first}"`);
+  }
 });

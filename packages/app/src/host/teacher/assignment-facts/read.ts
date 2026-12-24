@@ -6,6 +6,7 @@
 import type { createApi } from "../../../../../../src/client/api";
 import { readDeadlineExtensions } from "../../../../../../src/client/deadline-extensions";
 import { readDeadlineRequests } from "../../../../../../src/client/deadline-requests";
+import { askWithheld } from "../../../../../../src/client/withheld-reads";
 import type { AssignmentReads, Extension, StudentWork, SubmissionDetail } from "./model";
 
 export type FactsCall = ReturnType<typeof createApi>;
@@ -22,8 +23,8 @@ const none = { query: undefined, body: undefined } as const;
 export async function details(call: FactsCall, assignmentId: string): Promise<ReadonlyMap<string, SubmissionDetail> | null> {
   const params = { assignmentId };
   const [subs, overview] = await Promise.all([
-    call("teacher.submissions.get", { params, ...none }).catch(() => null),
-    call("teacher.assignment-overview.get", { params, ...none }).catch(() => null),
+    askWithheld("teacher.submissions.get", { params, ...none }, call).then((a) => a.result, () => null),
+    askWithheld("teacher.assignment-overview.get", { params, ...none }, call).then((a) => a.result, () => null),
   ]);
   const subsOk = subs?.ok === true ? subs.body.submissions : null;
   const overviewOk = overview?.ok === true ? overview.body.students : null;
@@ -60,12 +61,14 @@ export async function openRequestCount(call: FactsCall, assignmentId: string): P
 /** NAS-R02: what teacher.assignment-follow-up.get says of one student of one assignment. */
 export type FollowUpStudent = {
   readonly studentId: string;
-  /** null: the student has not acknowledged the notice (NAS-08). */
-  readonly noticeAcknowledgedAt: string | null;
-  readonly noticeReadAt: string | null;
+  /** null: the student has not acknowledged the notice (NAS-08). Absent: withheld with the names (ARH-S8c). */
+  readonly noticeAcknowledgedAt?: string | null;
+  readonly noticeReadAt?: string | null;
   /** null: no revision was requested. `responded` waits for the teacher, not for the student. */
   readonly revisionState: "open" | "responded" | "closed" | "withdrawn" | null;
-  readonly revisionChangedAt: string | null;
+  readonly revisionChangedAt?: string | null;
+  /** ARH-S8c: the row is of a paper label, not of a named student. */
+  readonly withheld?: true;
   readonly openRevisionCount: number;
 };
 
@@ -76,11 +79,15 @@ export type FollowUp = ReadonlyMap<string, FollowUpStudent>;
  * repeats a student: nothing is guessed, a missing read leaves the fields out ("nedostupno").
  */
 export async function followUp(call: FactsCall, assignmentId: string): Promise<FollowUp | null> {
-  const answer = await call("teacher.assignment-follow-up.get", { params: { assignmentId }, ...none }).catch(() => null);
+  const answer = await askWithheld("teacher.assignment-follow-up.get", { params: { assignmentId }, ...none }, call).then((a) => a.result, () => null);
   if (answer === null || !answer.ok) return null;
   const map = new Map<string, FollowUpStudent>();
   for (const s of answer.body.students) {
     if (map.has(s.studentId)) return null;
+    if ("withheld" in s) {
+      map.set(s.studentId, { studentId: s.studentId, revisionState: s.revisionState, openRevisionCount: s.openRevisionCount, withheld: true });
+      continue;
+    }
     map.set(s.studentId, {
       studentId: s.studentId, noticeAcknowledgedAt: s.noticeAcknowledgedAt, noticeReadAt: s.noticeReadAt,
       revisionState: s.revisionState, revisionChangedAt: s.revisionChangedAt, openRevisionCount: s.openRevisionCount,
