@@ -29,6 +29,7 @@ export default function HowItWorks() {
               </li>
               <li>{t.recorded.sources}</li>
               <li>{t.recorded.versions}</li>
+              <li>{t.recorded.rhythm}</li>
               <li>{t.recorded.access}</li>
             </ul>
           </section>
@@ -37,7 +38,6 @@ export default function HowItWorks() {
             <ul className={styles.facts}>
               <li>{t.notRecorded.keys}</li>
               <li>{t.notRecorded.outside}</li>
-              <li>{t.notRecorded.rhythm}</li>
               <li>{t.notRecorded.authorship}</li>
             </ul>
           </section>

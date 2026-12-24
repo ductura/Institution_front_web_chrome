@@ -1,0 +1,318 @@
+[
+  {
+    "moduli": [
+      "src/repair/repair-outcome.ts",
+      "src/repair/repair-outcome-verified.ts",
+      "src/analysis/repair-regression.ts"
+    ],
+    "sto": "Nakon popravka kaže što je stvarno riješeno, što nije i je li se nešto pokvarilo",
+    "gdje": "stranica Popravak i popravak pri uvozu",
+    "korist": "velika",
+    "trud": "mali",
+    "zadatak": "DAN-1665"
+  },
+  {
+    "moduli": [
+      "src/core/"
+    ],
+    "sto": "Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost",
+    "gdje": "editor, kartica Provjere, umjesto kopije u `lekta-core`",
+    "korist": "velika",
+    "trud": "srednji",
+    "zadatak": "DAN-1633"
+  },
+  {
+    "moduli": [
+      "src/citations/verify-existence.ts",
+      "src/citations/crossref-text.ts",
+      "src/citations/bibliography-enrichment.ts"
+    ],
+    "sto": "Provjerava postoji li navedeni izvor i nadopunjuje zapis iz Crossrefa",
+    "gdje": "Literatura; danas pita Ducturin poslužitelj, usporediti pravila podudaranja",
+    "korist": "velika",
+    "trud": "srednji",
+    "zadatak": "DAN-1641"
+  },
+  {
+    "moduli": [
+      "src/citations/corpus-verify.ts",
+      "src/report/source-check-client.ts",
+      "src/report/source-check-parse.ts"
+    ],
+    "sto": "Provjerava domaće izvore u Hrčku i Dabru",
+    "gdje": "Literatura; čeka rutu na poslužitelju",
+    "korist": "velika",
+    "trud": "velik",
+    "zadatak": "DAN-1641"
+  },
+  {
+    "moduli": [
+      "src/core/fix.ts",
+      "src/core/heading-fix.ts"
+    ],
+    "sto": "Popravak jednog nalaza: razina naslova, razmaci, navodnici, uz točno poništavanje",
+    "gdje": "editor, gumb Popravi uz nalaz",
+    "korist": "srednja",
+    "trud": "srednji",
+    "zadatak": "DAN-1669"
+  },
+  {
+    "moduli": [
+      "src/scoring/finding-scope-map.ts"
+    ],
+    "sto": "Za svaki nalaz kaže gdje vrijedi: svaka stranica, naslovnica, fusnote, literatura",
+    "gdje": "Provjeri rad i Izvještaj",
+    "korist": "srednja",
+    "trud": "mali",
+    "zadatak": "DAN-1667"
+  },
+  {
+    "moduli": [
+      "src/docx/intake-gate.ts",
+      "src/docx/quick-stats.ts",
+      "src/analysis/memory-budget.ts"
+    ],
+    "sto": "Odmah nakon odabira prepoznaje oštećenu ili preveliku datoteku i čita broj riječi i stranica",
+    "gdje": "uvoz i Lektine stranice",
+    "korist": "srednja",
+    "trud": "mali",
+    "zadatak": "DAN-1668"
+  },
+  {
+    "moduli": [
+      "src/pdf/pdf-preflight.ts"
+    ],
+    "sto": "Pregled završnog PDF-a: PDF/A, A4, fontovi, šifriranje, pretraživost",
+    "gdje": "priprema predaje; usporediti s provjerom na poslužitelju",
+    "korist": "srednja",
+    "trud": "srednji",
+    "zadatak": "DAN-1666"
+  },
+  {
+    "moduli": [
+      "src/submission/"
+    ],
+    "sto": "Potvrđeni rokovi predaje i obrane te popis obveza (FPZG)",
+    "gdje": "rokovi studenta",
+    "korist": "srednja",
+    "trud": "velik",
+    "zadatak": "DAN-1650"
+  },
+  {
+    "moduli": [
+      "src/declarations/"
+    ],
+    "sto": "Predlošci izjave o izvornosti po fakultetu i razini",
+    "gdje": "alat Izjava; poslužitelj ih već dobiva iz istog izdanja",
+    "korist": "srednja",
+    "trud": "mali",
+    "zadatak": "DAN-1635"
+  },
+  {
+    "moduli": [
+      "src/preview/",
+      "src/results/document-dna-model.ts"
+    ],
+    "sto": "Rad s označenim nalazima i traka koja pokazuje u kojem su dijelu",
+    "gdje": "Izvještaj",
+    "korist": "srednja",
+    "trud": "velik",
+    "zadatak": "DAN-1670"
+  },
+  {
+    "moduli": [
+      "src/repair/recipe.ts"
+    ],
+    "sto": "Pisani recept popravka: što se mijenja, na koju vrijednost i iz kojeg pravila",
+    "gdje": "stranica Popravak, prije potvrde",
+    "korist": "srednja",
+    "trud": "srednji",
+    "zadatak": "DAN-1665"
+  },
+  {
+    "moduli": [
+      "src/audits/spellcheck-hr.ts",
+      "src/audits/spellcheck-runner.ts"
+    ],
+    "sto": "Pravopis cijelog rada kao dio Lektina izvještaja",
+    "gdje": "Izvještaj; editor već ima pravopis uživo s istim rječnikom",
+    "korist": "mala",
+    "trud": "srednji",
+    "zadatak": "DAN-1658"
+  },
+  {
+    "moduli": [
+      "src/docx/docx-writer.ts"
+    ],
+    "sto": "Izrada .docx datoteke za naslovnicu, izjavu i literaturu",
+    "gdje": "Lektini alati, gumb za preuzimanje Worda",
+    "korist": "srednja",
+    "trud": "mali",
+    "zadatak": "DAN-1635"
+  },
+  {
+    "moduli": [
+      "src/title-pages/render-sheet.ts"
+    ],
+    "sto": "Prikaz naslovnice kao lista papira",
+    "gdje": "alat Naslovnica",
+    "korist": "mala",
+    "trud": "mali",
+    "zadatak": "DAN-1635"
+  },
+  {
+    "moduli": [
+      "src/audits/spellcheck-default-loader.ts",
+      "src/config/deployment.ts",
+      "src/config/network.ts"
+    ],
+    "sto": "Ducturine zamjene za Lektinu mrežu i zadani pravopis",
+    "razlog": "Namjerno se ne pozivaju: paket nema mrežu (README, Prilagodbe)."
+  },
+  {
+    "moduli": [
+      "src/audits/hr-dict/hr-dopune.ts"
+    ],
+    "sto": "Dopune hrvatskog rječnika",
+    "razlog": "Već su u paketu, u `dict/hr-dopune.ts`."
+  },
+  {
+    "moduli": [
+      "src/analysis/golden-entry.ts",
+      "src/build/"
+    ],
+    "sto": "Ulaz za Lektine testove i gradnju",
+    "razlog": "Razvojni alat, student ga ne vidi."
+  },
+  {
+    "moduli": [
+      "src/profiles/drafts-merge.ts",
+      "src/profiles/drafts-runtime.ts",
+      "src/profiles/ensure-current-rules.ts",
+      "src/profiles/evidence-projection.ts",
+      "src/profiles/profile-fingerprint.ts",
+      "src/profiles/profile-rules-contract.ts",
+      "src/profiles/profile-rules-local.ts",
+      "src/profiles/profile-schema.ts",
+      "src/profiles/profile-validator.ts",
+      "src/profiles/rule-compiler.ts",
+      "src/profiles/academic-year.ts",
+      "src/profiles/advisory-demotion.ts",
+      "src/verification/",
+      "src/programs/",
+      "src/coverage/"
+    ],
+    "sto": "Izrada, provjera i verifikacija pravila fakulteta",
+    "razlog": "Rad na pravilima ostaje u Lekti; Ductura dobiva gotova pravila. Nacrti i registar izvora se ne prenose."
+  },
+  {
+    "moduli": [
+      "src/repair/contract/",
+      "src/repair/local-runner/",
+      "src/repair/param-authority.ts",
+      "src/report/repair-contract.ts",
+      "src/report/local-repair-runner-download.ts"
+    ],
+    "sto": "Potpisani ugovor i pokretač plaćenog popravka",
+    "razlog": "Naplata i Supabase; Ductura popravlja na uređaju."
+  },
+  {
+    "moduli": [
+      "src/repair/recovery-policy.ts",
+      "src/repair/repair-surface.ts",
+      "src/repair/workflow-controller.ts",
+      "src/repair/repair-pricing.ts"
+    ],
+    "sto": "Tok plaćenog popravka u Lektinu sučelju",
+    "razlog": "Vezano uz slanje rada na Lektin poslužitelj i cijenu."
+  },
+  {
+    "moduli": [
+      "src/title-pages/template-schema.ts",
+      "src/title-pages/title-page-params.ts",
+      "src/title-pages/title-page-web.ts",
+      "src/tools/draft-share.ts",
+      "src/tools/faculty-context.ts",
+      "src/tools/hr-date.ts",
+      "src/tools/tool-analytics.ts",
+      "src/tools/tool-ui.ts",
+      "src/tools/citat-page.ts",
+      "src/tools/izjava-page.ts",
+      "src/tools/kartice-page.ts",
+      "src/tools/literatura-page.ts",
+      "src/tools/naslovnica-page.ts"
+    ],
+    "sto": "Lektine stranice besplatnih alata i njihovi tipovi",
+    "razlog": "Ductura ima svoju stranicu nad istim modulima; `template-schema` su samo tipovi."
+  },
+  {
+    "moduli": [
+      "src/ui/",
+      "src/routes/",
+      "src/shared/",
+      "src/demo/",
+      "src/waitlist/",
+      "src/catalog/",
+      "src/config/"
+    ],
+    "sto": "Lektino sučelje, stranice i katalog ponude",
+    "razlog": "Ductura ima vlastito sučelje; iz Lekte se uzima samo logika."
+  },
+  {
+    "moduli": [
+      "src/admin/",
+      "src/analytics/",
+      "src/auth/",
+      "src/legal/",
+      "src/referral/"
+    ],
+    "sto": "Administracija, analitika, prijava, pravni tekstovi i preporuke",
+    "razlog": "Naplata i Supabase; prijava u Ducturu je samo AAI@EduHr."
+  },
+  {
+    "moduli": [
+      "src/report/"
+    ],
+    "sto": "Naplata, slotovi i slanje na Lektin poslužitelj",
+    "razlog": "Naplata i Supabase. Korisne iznimke imaju svoj redak."
+  },
+  {
+    "moduli": [
+      "src/session/"
+    ],
+    "sto": "Spremanje rada u Lektinu pregledniku",
+    "razlog": "Ductura rad čuva svojim putem, uz evidenciju."
+  },
+  {
+    "moduli": [
+      "src/shared/browser-storage.ts"
+    ],
+    "sto": "Pristup pohrani preglednika",
+    "razlog": "Ne prenosi se spremanje izvan Ducturina puta."
+  },
+  {
+    "moduli": [
+      "src/integration/",
+      "src/integrations/",
+      "src/integrity/",
+      "src/preflight/"
+    ],
+    "sto": "Veza s Katedrom i plaćene provjere na poslužitelju",
+    "razlog": "Katedra se ne prenosi; tekst rada ostaje na uređaju. Usporedbu sa source-check i integrity-check vodi DAN-1632."
+  },
+  {
+    "moduli": [
+      "src/corpus/"
+    ],
+    "sto": "Oglednik i prepoznavanje fakulteta za mjerenje kvalitete",
+    "razlog": "Radi nad stvarnim radovima; ne prenosi se."
+  },
+  {
+    "moduli": [
+      "src/docx/docx-rewriter.ts",
+      "src/fingerprint/extract-from-docx.ts"
+    ],
+    "sto": "Obrada datoteke na Lektinu poslužitelju",
+    "razlog": "Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`."
+  }
+]

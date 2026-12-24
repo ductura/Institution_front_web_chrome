@@ -223,9 +223,11 @@ test("access and receipt errors show a retry and recover after a fresh read", as
   await page.getByRole("button", { name: t.teacherLiveWork.retry }).click();
 
   // The N-07 page also holds the (empty) toast region, itself an alert.
-  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: n07Messages.error })).toBeVisible();
+  const failed = page.getByRole("main").getByRole("alert").filter({ hasText: n07Messages.error });
+  await expect(failed).toBeVisible();
   failReceipt = false;
-  await page.getByRole("button", { name: n07Messages.retry }).click();
+  // The process summary has a retry of its own; this one belongs to the receipt.
+  await failed.locator("xpath=..").getByRole("button", { name: n07Messages.retry }).click();
   await expect(page.getByText(/\bPredano\b/)).toBeVisible();
 });
 

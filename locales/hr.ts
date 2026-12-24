@@ -372,7 +372,7 @@ export const hr = {
       items: {
         authorship: {
           q: `Tvrdi li ${APP_NAME} tko je napisao rad?`,
-          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek.`,
+          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek.`,
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
@@ -1981,14 +1981,13 @@ export const hr = {
       sources:
         "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",
+      rhythm: "Ritam pisanja: razmaci između unosa, bez podatka o tome koja je tipka pritisnuta. Iz vremena se računaju sesije, pauze i brzina, a student i nastavnik vide iste brojke.",
       access: "Tko je otvorio Vaš rad i kada.",
     },
     notRecorded: {
       heading: "Što se ne bilježi",
       keys: "Tipke. Bilježe se promjene teksta, ne pritisci tipki.",
       outside: "Ništa izvan editora: zaslon, kamera i druge kartice preglednika nisu dio rada.",
-      rhythm:
-        "Mjere iz vremena pisanja: iz vremena promjena ne računaju se brzina, stanke ni bilo kakva druga mjera.",
       authorship: `Ocjena o tome tko je napisao tekst. ${APP_NAME} je ne izvodi ni ljudski ni strojno.`,
     },
     seen: {

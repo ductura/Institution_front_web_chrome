@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { ReturnContext } from "../../shared/return-state";
 
 type Mark = { revision: number | null; at: number | null };
-type Submission = { documentId: string | null; revision: number; requestedMinute: string };
+type Submission = { documentId: string | null; revision: number; requestedMinute: string | null };
 
 /** A hint scoped to a single confirmed session. Never cache the body, name, or note.
  * A new submission or a different revision needs its own review. */
@@ -17,6 +17,8 @@ export function createReviewLedger() {
       if (!mark) return "unknown";
       if (mark.revision === null || mark.revision < work.revision) return "pending";
       if (mark.revision !== work.revision || mark.at === null || !Number.isFinite(mark.at)) return "unknown";
+      // The time is withheld with the names: nothing says which came first.
+      if (work.requestedMinute === null) return "unknown";
       return mark.at >= Date.parse(work.requestedMinute) ? "reviewed" : "pending";
     },
   };

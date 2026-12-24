@@ -3,7 +3,7 @@
 import { pluralHr } from "@/lib/i18n/hr";
 
 export const marksHr = {
-  levelNames: { 0: "navod", 1: "obvezno", 2: "od mentora", 3: "savjet", 4: "odakle je tekst" },
+  levelNames: { 0: "navod", 1: "za provjeru", 2: "od mentora", 3: "savjet", 4: "odakle je tekst" },
   kinds: {
     hole: "Za provjeru",
     plain: "Navod upisan kao tekst",
@@ -38,7 +38,7 @@ export const marksHr = {
     title: "Što znače oznake u tekstu",
     intro: "Klik na označeni tekst pokaže objašnjenje. Kad se na istom mjestu nađe više oznaka, Ductura ponudi popis.",
     groups: [
-      { name: "Obvezno prije predaje", rows: [
+      { name: "Prije predaje provjerite", rows: [
         { sample: "[?]", kind: "Za provjeru", text: "Mjesto koje ste ostavili za poslije.", who: "Vi i mentor" },
         { sample: "(Autor, 2020)", kind: "Navod upisan kao tekst", text: "Nije povezan s izvorom u Vašem popisu.", who: "Vi i mentor" },
       ] },
@@ -54,7 +54,7 @@ export const marksHr = {
   },
   explain: {
     // ED-CIJELI: text2.js holePop (v0.20 overrides app.js:720).
-    hole: "Ostavili ste ovo mjesto za poslije. Dok oznaka stoji, rad se ne može predati.",
+    hole: "Ostavili ste ovo mjesto za poslije. Oznaka ne zaustavlja predaju.",
     plain: "Navod je upisan kao tekst i nije povezan s izvorom u Vašem popisu.",
     cmt: "Primjedba ili pitanje uz ovaj dio teksta. Odgovorite u kartici Komentari.",
     need: "Mentor traži da uz navod priložite potvrdu iz izvora.",
@@ -83,6 +83,9 @@ export const marksHr = {
     pageSave: "Spremi",
     pageInvalid: "Stranica nije valjana. Upišite npr. 14 ili 14-16.",
     removeCite: "Ukloni navod",
+    // ED-POB-96: another source for the same citation.
+    changeSource: "Promijeni izvor",
+    changeSourcePage: "Upisana stranica ostaje. Provjerite vrijedi li i za novi izvor.",
     goOn: "Nastavi pisati",
     // ED-CIJELI (prototype sources2.js "Citirano prema"): the secondary source of a citation.
     viaMore: "Potvrda iz izvora i citirano prema",

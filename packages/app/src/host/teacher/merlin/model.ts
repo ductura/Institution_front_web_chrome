@@ -70,6 +70,17 @@ export function fill(template: string, values: Readonly<Record<string, string>>)
 
 const yesNo = (value: boolean | null): string => (value === null ? text.none : value ? text.yes : text.no);
 
+/** ARH-S8c: the list holds no name and no minute, as the server answers while the names are hidden. */
+export const withoutNames = (rows: readonly MerlinRow[]): boolean =>
+  rows.length > 0 && rows.every((row) => row.familyName === null && row.givenName === null && row.submittedMinute === null);
+
+/** What the student's card says: the time and the deadline only when the server gave them. */
+export function rowMeta(row: MerlinRow): string {
+  if (!row.submitted) return text.notSubmitted;
+  return row.submittedMinute === null ? text.submittedNoTime
+    : text.submittedAt(formatDateTimeHr(row.submittedMinute), row.afterDeadline === true);
+}
+
 /** The eight cells of a CSV row, in the order of the prototype; whatever is missing reads "nema". */
 export function rowCells(row: MerlinRow): string[] {
   return [

@@ -34,3 +34,20 @@ button:active{scale:none}
 .fr-timeline:has(>button:only-child)::before{display:none}
 /* Ispis: stavke popisa bliže jedna drugoj, tablica se ne lomi. */
 @media print{#fr-print [data-marker]{margin-bottom:.35em}#fr-print div[data-p]{overflow:visible;margin-bottom:1em;break-inside:avoid}}
+/* Promjena odlomka u prozoru: boje i pismo iz „Usporedbe”, na listu iz „Prikaza studenta”. */
+.fr-change p{font:400 1.12rem/1.6 var(--serif);margin:14px 0 18px;overflow-wrap:anywhere}
+.fr-change :is(del,ins){color:inherit;background:#d4796730;border-radius:2px;text-decoration-color:#c5877c}
+.fr-change ins{background:#61a68535;text-decoration:underline;text-decoration-color:#729e88;text-underline-offset:.2em}
+.fr-change .fr-row{gap:19px}
+/* Znak uz odlomak promijenjen od prošle predaje: na lijevoj margini, bez crte. Na uskom zaslonu margina ga ne prima. */
+.fr-changed{position:absolute;right:calc(100% + 7px);top:0;width:30px;min-height:30px;color:var(--paperaccent)}
+@media(max-width:620px){.fr-changed,.fr-signs{display:none}}
+.fr-next{justify-content:flex-end;margin-bottom:8px}
+.fr-progress .quiet{margin-top:12px;padding:0}
+/* Margina uz tekst na užem računalu strši 8 px, pa bi se list pomicao u stranu. */
+#flow{overflow-x:hidden}
+/* Obavijest koja vrijedi dok se rad čita: redak iznad teksta koji ga gura, a ne prekriva. Prazan redak ne zauzima mjesto. */
+#standing{margin:0;padding:10px 24px;border-bottom:1px solid var(--line2);background:var(--panel);color:var(--sub);font:400 .86rem/1.5 var(--ui);overflow-wrap:anywhere}
+#standing:empty{display:none}
+/* Papir ostaje svijetao i u tamnoj temi, pa napomene popisa literature na njemu uzimaju boju papira, a ne teme. */
+.fr-sheet{--ink-2:var(--ink2);--ink-3:var(--ink2)}

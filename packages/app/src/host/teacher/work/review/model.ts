@@ -32,7 +32,11 @@ export type Context = {
 /** teacher.assignment-grade.get: eligible, a practice assignment (409), or not known. */
 export type Grade = "eligible" | "practice" | "unknown";
 
-export type Header = { readonly facts: Facts; readonly context: Context | null; readonly grade: Grade };
+export type Header = {
+  readonly facts: Facts; readonly context: Context | null; readonly grade: Grade;
+  /** The work is submitted and its receipt opens with the students' names; the review opens without it. */
+  readonly withheld?: true;
+};
 
 /** „Kolegij A, zadatak „Naslov”, probni zadatak”. */
 export function contextLine(h: Header): string {
@@ -42,15 +46,19 @@ export function contextLine(h: Header): string {
 
 /** „Student A, Seminarski rad „Naslov””, or „Student A, Rad” without the assignment. */
 export function headingOf(h: Header): string {
+  // ARH-S8c: a name that is not shown is not missing, so the heading names the work alone.
+  if (h.withheld === true) return h.context === null ? t.workKind : t.headingOfWork(WORK_TYPES[h.context.workType], h.context.title);
   const student = h.facts.studentName ?? t.noName;
   return h.context === null ? t.heading(student, t.workKind, null) : t.heading(student, WORK_TYPES[h.context.workType], h.context.title);
 }
 
 /** The N-06 state line, with the deadline of the assignment when the receipt does not already name it. */
 export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
+  const due = h.context === null ? t.dueUnavailable : t.due(stamp.deadline(h.context.dueAt));
+  if (h.withheld === true) return t.stateWithheld(h.facts.state === "nakon_roka", due);
   const line = stateLine(h.facts, stamp);
   if (h.facts.receipt !== null && isSubmitted(h.facts)) return line;
-  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(stamp.deadline(h.context.dueAt))}`;
+  return `${line}, ${due}`;
 }
 
 /** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */

@@ -34,7 +34,7 @@ export const NOT_EDITING: Partial<Record<PaletteGroup, string>> = {
 
 /** Known to the button at the cursor (context-button.ts) but never shown yet: the editor does not report these places. */
 export const NOT_SHOWN: Readonly<Record<string, string>> = {
-  "citation.open": "ED-POB-96", "citation.remove": "ED-POB-96", "object.edit": "ED-POB-77", "object.remove": "ED-POB-77",
+  "object.edit": "ED-POB-77", "object.remove": "ED-POB-77",
 };
 
 const NEW_THING = "umeće nešto čega na listu još nema; krug za umetanje je ED-POB-80";
@@ -52,6 +52,8 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("comment", "bubble:comment", "menu:comment", "key:comment"),
   both("toQuote", "menu:toQuote"),
   both("toFootnote", "menu:toFootnote"),
+  both("convert", "menu:convert"),
+  toolOnly("toTable", "na listu je ista radnja u izborniku „Pretvori u…”"),
   both("hole", "menu:hole"),
   both("sample:link", "key:link"),
   both("sample:pageBreak", "key:pageBreak"),
@@ -67,6 +69,7 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("bulletItem", "key:bulletList", "context:list.leave"),
   both("numberedList", "key:numberedList"),
   toolOnly("quote", LATER_TURN),
+  sheetOnly("mijenja navod na kojem je pokazivač: izvor, stranicu ili ga uklanja", "context:citation.open", "context:citation.remove"),
   sheetOnly("vraća citat pod pokazivačem u odlomak", "context:quote.back"),
   both("sample:sentenceUp", "key:moveSentence"),
   both("sample:sentenceDown", "key:moveSentence"),

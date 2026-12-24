@@ -171,14 +171,12 @@ export function useV3EditorDialogs(
       }
       return true;
     };
-    const remove = writable() ? () => {
-      const applied = change();
-      if (applied) focusEditor();
-      return applied;
-    } : undefined;
+    const changed = (applied: boolean) => { if (applied) focusEditor(); return applied; };
+    const remove = writable() ? () => changed(change()) : undefined;
+    const retarget = writable() ? (id: string) => changed(change({ targetId: id })) : undefined;
     if (typeof targetId === "string") dialog = <CrossReferenceDialog key={request.pos} mode="read" document={active.state.doc}
       anchor={dom instanceof HTMLElement ? dom : active.view.dom}
-      targetId={targetId} onFollow={follow} onRemove={remove} onClose={close} />;
+      targetId={targetId} onFollow={follow} onRemove={remove} onChange={retarget} includeFirstLevelChapters={includeFirstLevelChapters} onClose={close} />;
   }
   // The caret and marker use viewport coordinates. Mount these popovers
   // outside the toolbar so its flex rules cannot override their width.

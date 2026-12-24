@@ -52,10 +52,10 @@ export function dateOf(iso: string, stamp: Stamp = DEFAULT_STAMP): string | null
   return Number.isNaN(ms) ? null : stamp.date(ms);
 }
 
-/** The state of one row: only a date the server confirmed on this page; otherwise the honest "not available". */
-export function stateOf(published: Published, documentId: string | null, stamp: Stamp = DEFAULT_STAMP): string {
+/** The state of one row: only a publication the server confirmed on this page; otherwise null, and the list says so once. */
+export function stateOf(published: Published, documentId: string | null, stamp: Stamp = DEFAULT_STAMP): string | null {
   const at = documentId === null ? undefined : published.get(documentId);
-  if (at === undefined) return text.stateUnknown;
+  if (at === undefined) return null;
   const date = dateOf(at, stamp);
   return date === null ? text.publishedNoDate : text.published(date);
 }

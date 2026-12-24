@@ -25,6 +25,7 @@ export default function MentorExport(props: Props) {
   const { facts, edition, documentId, reviewDocument } = props;
   const valid = edition === "live" ? facts.state === "nije_predano" && !facts.receipt
     : edition !== null && Number.isSafeInteger(edition) && edition > 0 && isSubmitted(facts) && facts.receipt?.version === edition;
+  if (facts.withheld && isSubmitted(facts)) return <p role="status">Izvoz je dostupan kad se prikažu imena studenata.</p>;
   if (edition === null || !valid || !documentId || !facts.assignmentId || !reviewDocument)
     return <p role="status">Izvoz je dostupan nakon potvrde prikazane verzije rada.</p>;
   return <ExportActions key={JSON.stringify([documentId, facts.assignmentId, edition, facts.receipt?.submittedAt])}

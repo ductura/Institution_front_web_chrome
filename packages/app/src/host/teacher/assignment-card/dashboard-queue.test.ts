@@ -32,4 +32,20 @@ describe("teacher review queue", () => {
     const call = vi.fn().mockRejectedValue(new Error("offline"));
     expect(await reviewQueue(courses, 0, call, null, () => true)).toEqual({ rows: [], incomplete: true });
   });
+
+  it("reads the second route while names are withheld; a work reviewed at a time it cannot compare is unknown (ARH-S8c)", async () => {
+    const asked: string[] = [];
+    const rows = [{ ...work, requestedMinute: null }];
+    const call = (async (id: string) => {
+      asked.push(id);
+      return id === "teacher.assignment-submissions.post" ? { ok: false, status: 503 } : { ok: true, body: { assignments: [{ assignmentId: "a1", submissions: rows }] } };
+    }) as unknown as Parameters<typeof reviewQueue>[2];
+    const ledger = createReviewLedger();
+    ledger.remember("doc1", null);
+    const queue = () => reviewQueue(courses, Date.parse(time), call, ledger, () => true);
+    expect(await queue()).toEqual({ rows: [{ assignmentId: "a1", title: "Seminar", student: "s1", count: 1 }], incomplete: false });
+    expect(asked).toEqual(["teacher.assignment-submissions.post", "teacher.assignment-submissions-second.post"]);
+    ledger.remember("doc1", 3, time);
+    expect((await queue()).rows).toEqual([{ assignmentId: "a1", title: "Seminar", student: "s1", count: null }]);
+  });
 });

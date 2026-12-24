@@ -1,6 +1,7 @@
 // Pure rules of N-10 "Sažetak procesa" (WEB-2157; INVENTAR-nastavnik 3.9, PARITET N-10 br. 17). Only what the
 // server states is shown: no sum of paste sizes, no share, no comparison with the length of the work. A part the
 // server does not give is `null` and the screen says it is not available. No network call here.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ApiResult } from "../../../../../../src/client/api";
@@ -16,7 +17,7 @@ type DetailsBody = Extract<ApiResult<"projection.process-summary-details.post">,
 export type KeyEvent = { readonly kind: DetailsBody["keyEvents"][number]["kind"]; readonly at: Span };
 export type SummaryDetails = { readonly activeEditingMinutes: number; readonly keyEvents: readonly KeyEvent[] };
 export type DetailsOutcome = { readonly kind: "ok"; readonly details: SummaryDetails } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
-export type N10Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string };
+export type N10Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string | null };
 export type VersionsOutcome = { readonly kind: "ready"; readonly versions: readonly N10Version[] } | { readonly kind: "signedOut" | "unavailable" };
 /**
  * P-1 rule 12: one of three labels per origin kind. Since API 1.252.0 (NF-NAS-6-SRV, Daniel 8 Dec 2026) the server
@@ -187,7 +188,7 @@ export function versionLines(versions: readonly N10Version[]): readonly VersionL
   const sorted = [...byRevision.values()].sort((a, b) => a.revision - b.revision);
   return sorted.map((v, i) => ({
     revision: v.revision,
-    line: `${at(v.savedMinute)}, ${i === sorted.length - 1 ? text.versionSubmitted : text.versionSent}`,
+    line: `${v.savedMinute === null ? HIDDEN_TIME : at(v.savedMinute)}, ${i === sorted.length - 1 ? text.versionSubmitted : text.versionSent}`,
   }));
 }
 

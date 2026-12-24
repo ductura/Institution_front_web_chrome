@@ -8,10 +8,11 @@ import { teacherAiLabels } from "../work/ai-attachments/messages.hr";
 import { aiDeclarationMessages as text } from "./messages.hr";
 import { createTeacherDeclarationPort } from "./ports";
 import QuestionAnswer from "./QuestionAnswer";
+import WithheldDeclaration from "./WithheldDeclaration";
 
 type Ready = Extract<TeacherDeclarationRead, { kind: "ready" }>;
 
-function toState(read: TeacherDeclarationRead): TeacherAiAttachmentsState {
+function toState(read: Exclude<TeacherDeclarationRead, { kind: "withheld" }>): TeacherAiAttachmentsState {
   if (read.kind === "unavailable" || read.kind === "signedOut") return { kind: "error" };
   // The conversations are listed below and open in the ch-h dialog, not in the page.
   return read.kind === "ready" ? { ...read, conversations: [] } : read;
@@ -39,14 +40,15 @@ export default function AiDeclarationSection({ port: given, submissionId }: {
   }, [port, submissionId, attempt]);
 
   const retry = () => { setRead(null); setAttempt((n) => n + 1); };
-  const state: TeacherAiAttachmentsState = read === null ? { kind: "loading" } : toState(read);
   const ready: Ready | null = read?.kind === "ready" ? read : null;
   const open = ready !== null && openIndex !== null ? ready.conversations[openIndex] : undefined;
 
   return (
     <section className="card" aria-label={text.heading}>
       <h2>{text.heading}</h2>
-      <TeacherAiAttachments labels={teacherAiLabels} state={state} onRetry={retry} />
+      {read?.kind === "withheld"
+        ? <WithheldDeclaration read={read} />
+        : <TeacherAiAttachments labels={teacherAiLabels} state={read === null ? { kind: "loading" } : toState(read)} onRetry={retry} />}
       <QuestionAnswer read={read} />
       {ready && ready.conversations.length > 0 && (
         <>

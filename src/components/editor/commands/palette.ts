@@ -39,7 +39,6 @@ import { linkActive, removeLink } from "../../../../packages/app/src/host/editor
 import { requestHelpView } from "../help/help-request";
 import { requestOglView } from "./ogl-view-request";
 import { requestPanel } from "../layout-prefs/open-panel";
-import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
 import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -71,12 +70,6 @@ function openToolbarMenu(tool: string): void {
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
 const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
-
-/**
- * ED-MENTOR-POGLED: the mentor's command set of the sample (tools.js:12, "Pregled" and "Čitanje"), as far as this page
- * has each door. The student only looks: no new mentor comment, private note or template is written from here; "role" returns to writing.
- */
-const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history", "compare", "rules", "docx", "print", "find", "copy", "reading", "stats", "shortcuts", "outline", "focus"]);
 
 /** `focusOn`: focus mode is on, so the focus entry offers the way out (ED-OGL-15, as the tool row's button). */
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false): Action[] {
@@ -120,6 +113,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
+    action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
+    action("toTable", text.toTable, later(edit(() => { requestSelectionAction("toTable"); })), text.toTableHint, !state.editable),
     ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
@@ -183,8 +179,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   ];
   return [
     // ED-46 (P2-18): a submitted work lists only what it still allows, not a page of disabled writing tools.
-    ...(mentorView() ? [...commands.filter(({ id }) => MENTOR.has(id)), action("role", mentorViewHr.back, () => setMentorView(false))]
-      : state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
+    ...(state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
     // Chapters and sources come with a typed query only (prototype: "Poglavlja" and "Izvori" under the commands).
     ...numberedHeadings(editor.state.doc).filter(({ title }) => title).map(({ pos, title, number }): Action => ({
       id: `heading:${pos}`, group: text.chapters, label: `${number} ${title}`.trim(), hint: text.goTo, searchOnly: true,

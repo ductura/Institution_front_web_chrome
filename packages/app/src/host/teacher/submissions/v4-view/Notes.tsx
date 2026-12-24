@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReferenceStyle } from "../work-style";
 import { v4ViewMessages as text } from "./messages.hr";
 
 /** The footnotes of a submitted document, numbered as in its text (ED-PREDAJE-PRIKAZ). */
@@ -13,13 +14,16 @@ export function FootnoteList({ notes }: { notes: readonly string[] }) {
   );
 }
 
-/** The literature of a submitted document: the cited sources, once each, in the style's order. */
-export function LiteratureList({ entries, id = "v4-literature-h" }: { entries: readonly string[]; id?: string }) {
+/** The literature of a submitted document: the cited sources, once each, in the style's order. A numeric style's entry carries its own number, so the list draws no bullet. */
+export function LiteratureList({ entries, id = "v4-literature-h", style }: { entries: readonly string[]; id?: string; style?: ReferenceStyle }) {
   if (entries.length === 0) return null;
+  const numbered = style?.style.style === "numeric";
   return (
     <section aria-labelledby={id} data-notes="literature">
       <h4 id={id}>{text.literatureTitle}</h4>
-      <ul>{entries.map((entry, i) => <li key={i}>{entry}</li>)}</ul>
+      <ul role="list" style={numbered ? { listStyle: "none", paddingLeft: 0 } : undefined}>
+        {entries.map((entry, i) => <li key={i} style={numbered ? { paddingLeft: "1.6em", textIndent: "-1.6em" } : undefined}>{entry}</li>)}
+      </ul>
     </section>
   );
 }

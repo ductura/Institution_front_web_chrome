@@ -55,3 +55,9 @@ describe("ED-CIJELI D26 today line", () => {
     expect(todayIndex([], now)).toBeNull();
   });
 });
+
+it("puts a submission without a time on no day, but still counts it as submitted", () => {
+  const withheld = { ...submission, savedMinute: null, afterDeadline: null };
+  expect(timelineEvents([], [], [withheld, checkpoint]).map((event) => event.kind)).toEqual(["checkpoint"]);
+  expect(workStatus(undefined, { versions: [withheld, checkpoint], nextBeforeRevision: null })).toBe("submitted");
+});

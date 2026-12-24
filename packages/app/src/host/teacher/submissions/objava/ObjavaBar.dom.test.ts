@@ -51,10 +51,12 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     return { host, publish, targets, list };
   }
 
-  it("a row says the state is unknown until the server confirms a publication, then shows the date", async () => {
+  it("the list says once that the state is unknown until the server confirms a publication, then shows the date", async () => {
     const { host, publish } = await mount((ids) => ({ kind: "odgovor", published: new Map(ids.map((id) => [id, "2026-12-13T10:00:00.000Z"])) }));
     const states = () => [...host.querySelectorAll("[data-testid=objava-state]")].map((e) => e.textContent);
-    expect(states()).toEqual([`Objava: ${t.stateUnknown}`, `Objava: ${t.stateUnknown}`]);
+    const note = () => [...host.querySelectorAll("[data-testid=objava-napomena]")].map((e) => e.textContent);
+    expect(states()).toEqual([]);
+    expect(note()).toEqual([t.stateNote]);
     expect(button(t.publish)!.disabled).toBe(true);
     await click(box("Ana Kovač"));
     await click(button(t.publish));
@@ -66,8 +68,9 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     expect(document.querySelector("[data-testid=objava-summary]")!.textContent).toBe("Objavljen je 1 rad.");
     await click(button(t.close));
     // Rows keep the server's order: Šime Novak first, Ana Kovač (the one published) second.
-    expect(states()[1]).toMatch(/Objavljeno 13\.\s*12\.\s*2026/);
-    expect(states()[0]).toBe(`Objava: ${t.stateUnknown}`);
+    const rows = [...host.querySelectorAll("[data-submission-row]")].map((r) => r.querySelector("[data-testid=objava-state]")?.textContent ?? null);
+    expect(rows).toEqual([null, expect.stringMatching(/Objavljeno 13\.\s*12\.\s*2026/)]);
+    expect(note()).toEqual([t.stateNote]);
   });
 
   it("an answer that proves nothing keeps the state unknown and says the publication may not have happened", async () => {
@@ -77,7 +80,8 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     await click(button(t.send));
     for (let i = 0; i < 4; i += 1) await act(async () => { await Promise.resolve(); });
     expect(document.querySelector("[role=alert]")?.textContent).toContain("možda nije provedena");
-    expect([...host.querySelectorAll("[data-testid=objava-state]")].every((e) => e.textContent === `Objava: ${t.stateUnknown}`)).toBe(true);
+    expect(host.querySelectorAll("[data-testid=objava-state]")).toHaveLength(0);
+    expect(host.querySelector("[data-testid=objava-napomena]")?.textContent).toBe(t.stateNote);
   });
 
   it("trying again in the open dialog after a lost answer shows the publication, though the rubric changed between", async () => {

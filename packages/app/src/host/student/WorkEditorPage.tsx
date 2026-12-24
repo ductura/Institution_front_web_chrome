@@ -21,6 +21,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import { StudentReplayHref, studentReplayHrefOf } from "../editor/replay-target";
+import { useWorkFigures } from "../editor/work-figures";
 import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
@@ -117,7 +118,6 @@ import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
 import StudentSubmitted from "./submission/after/StudentSubmitted";
-import { SubmittedOrigin } from "./submission/StudentFacts";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
@@ -132,12 +132,12 @@ const WRITING = "pisanje";
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, slides = false): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { submissionId?: string; documentId?: string; revision?: number }, slides = false): ReactNode {
   if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} slides={slides} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} submissionId={submitted?.submissionId} slides={slides} />
       </>
     );
   }
@@ -192,6 +192,11 @@ const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ de
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
+
+/** RIT-1: what the teacher sees about how the submitted work came about; its place reads it, the page only names the work. */
+function SubmittedOrigin(work: { documentId: string; submittedAt: string; replayHref: string }) {
+  return useWorkFigures()?.submitted(work) ?? null;
+}
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   const { base, institution, institutionSlug, displayName } = useHost();

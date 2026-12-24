@@ -150,9 +150,9 @@ describe("rhythm port over the server", () => {
   });
 });
 
-// PIL-P1-RITAM-PREKIDAC: the setting the student sees and "Obriši zabilježeni ritam", through the real
+// PIL-P1-RITAM-PREKIDAC: the setting the student sees, through the real
 // createApi and the contract's own vectors; every name, id and date in them is invented.
-describe("rhythm setting and erase through createApi", () => {
+describe("rhythm setting through createApi", () => {
   const BASE_URL = "https://ductura.example.invalid";
   const DOC = "izmisljeni-rad-0001";
   type Vector = { route: string; name: string; response: { status: number; body?: unknown } };
@@ -187,6 +187,22 @@ describe("rhythm setting and erase through createApi", () => {
     }
   });
 
+  it("passes on that the faculty switched the recording off, with no level claimed, and records nothing (D-338)", async () => {
+    const { call } = fromVector("work.input-rhythm-setting.get", "faculty-off");
+    const port = createRhythmPort(call);
+    expect(await port.setting(DOC)).toEqual({
+      kind: "ready",
+      state: { enabled: false, level: null, changedBy: null, changedAt: "2026-12-01T09:30:00.000Z", offByFaculty: true },
+    });
+    expect(await port.recording(DOC)).toBe(false);
+    // Undated it would otherwise read as the default.
+    const undated = await createRhythmPort(api(200, { enabled: false, offByFaculty: true, changedBy: null, changedAt: null }).call).setting(DOC);
+    expect(undated).toMatchObject({ kind: "ready", state: { level: null, offByFaculty: true } });
+    // The field only ever says true.
+    expect(await createRhythmPort(api(200, { enabled: false, offByFaculty: false, changedBy: null, changedAt: null }).call).setting(DOC))
+      .toEqual({ kind: "unavailable" });
+  });
+
   it("negative control: 401 is signedOut, 404 and 503 the same unavailable, a body outside the contract never on", async () => {
     expect(await createRhythmPort(fromVector("work.input-rhythm-setting.get", "unauthorized").call).setting(DOC)).toEqual({ kind: "signedOut" });
     for (const name of ["not-found", "unavailable"]) {
@@ -205,25 +221,7 @@ describe("rhythm setting and erase through createApi", () => {
     expect(await createRhythmPort(offline).setting(DOC)).toEqual({ kind: "unavailable" });
   });
 
-  it("erases with one DELETE and reports only the count the server confirmed", async () => {
-    const { call, fetchImpl } = fromVector("work.input-rhythm.delete", "deleted");
-    expect(await createRhythmPort(call).erase(DOC)).toEqual({ kind: "deleted", count: 2 });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${BASE_URL}/api/v1/works/${DOC}/input-rhythm`);
-    expect(init?.method).toBe("DELETE");
-    expect(await createRhythmPort(fromVector("work.input-rhythm.delete", "nothing").call).erase(DOC)).toEqual({ kind: "deleted", count: 0 });
-  });
-
-  it("negative control: a refused, malformed or failed erase is never reported as deleted", async () => {
-    expect(await createRhythmPort(fromVector("work.input-rhythm.delete", "unauthorized").call).erase(DOC)).toEqual({ kind: "signedOut" });
-    for (const name of ["not-found", "unavailable", "cross-site"]) {
-      expect(await createRhythmPort(fromVector("work.input-rhythm.delete", name).call).erase(DOC)).toEqual({ kind: "unavailable" });
-    }
-    for (const body of [{ deleted: -1 }, {}, { deleted: 1.5 }]) {
-      expect(await createRhythmPort(api(200, body).call).erase(DOC)).toEqual({ kind: "unavailable" });
-    }
-    const offline = createApi({ baseUrl: BASE_URL, fetchImpl: vi.fn(async () => { throw new TypeError("offline"); }) });
-    expect(await createRhythmPort(offline).erase(DOC)).toEqual({ kind: "unavailable" });
+  it("offers no way to delete the rhythm (D-338)", () => {
+    expect(Object.keys(createRhythmPort(fromVector("work.input-rhythm-setting.get", "default").call)).sort()).toEqual(["recording", "send", "setting"]);
   });
 });

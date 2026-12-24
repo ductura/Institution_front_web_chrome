@@ -26,6 +26,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
 import { formulaViewPlugin } from "../formula/formula-view";
 import { imageViewPlugin, supportsImages } from "../image/image-view";
+import type { EffectiveStyle } from "../bibliography/student/styled-entries";
 import { CitationLabels } from "../sources-mention/CitationLabels";
 
 import { editorRangeOf, textRangeOf } from "./text-range";
@@ -81,7 +82,7 @@ function markAll(editor: Editor, marks: readonly TextRange[]) {
   editor.view.dispatch(editor.state.tr.setMeta(MARKS, DecorationSet.create(doc, decorations)).setMeta("addToHistory", false));
 }
 
-export function ReadOnlySheetText({ document, marks, onRange, label, insideReader = false }: {
+export function ReadOnlySheetText({ document, marks, onRange, label, insideReader = false, citationStyle }: {
   document: LiveTextDocument;
   marks: readonly TextRange[];
   /** The teacher's selection as a comment place (B-10); absent where nobody comments. */
@@ -89,6 +90,8 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
   label?: string;
   /** One tab stop when a keyboard-accessible reading region owns scrolling and delegates focus. */
   insideReader?: boolean;
+  /** The style of the submission this text is (D-332); without it citations are drawn in the default style. */
+  citationStyle?: EffectiveStyle;
 }) {
   const source = useMemo(() => editorOf(document), [document]);
   const content = source.content;
@@ -162,7 +165,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label, insideReade
   return (
     <div className="editor-surface" data-readonly-sheet="" onMouseUp={select} onTouchEnd={select} onKeyUp={select}>
       <div ref={host} />
-      {editor && <CitationLabels editor={editor} />}
+      {editor && <CitationLabels editor={editor} shown={citationStyle} />}
     </div>
   );
 }

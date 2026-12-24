@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "@/client/api";
 
-import { NOTICE_TEMPLATE_VERSION, noticeFingerprint } from "./obavijest/notice-fingerprint";
+import { NOTICE_TEMPLATE_VERSIONS, noticeFingerprint } from "./obavijest/notice-fingerprint";
 
 import { acknowledgeNotice, initialNotice, mayRecord, noticeStep, type ShownNotice } from "./notice-gate";
 
@@ -14,6 +14,7 @@ const AT = "2026-11-02T09:14:00.000Z";
 const NOTICE: ShownNotice = {
   assignmentId: ID,
   versionNo: 3,
+  templateVersion: 2,
   title: "Ogledni zadatak",
   instructions: "Upute za ogledni zadatak.",
   workType: "essay",
@@ -26,7 +27,7 @@ const NOTICE: ShownNotice = {
   wordMax: 2500,
 };
 
-const expected = (notice: ShownNotice) => noticeFingerprint({ ...notice, templateVersion: NOTICE_TEMPLATE_VERSION });
+const expected = (notice: ShownNotice) => noticeFingerprint(notice);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -86,6 +87,14 @@ describe("WEB-12 acknowledgment over institution.acknowledgment.post", () => {
     const changed = sentBody(send, 1) as { fingerprint: string };
     expect(same).toEqual({ versionNo: 3, fingerprint: await expected(NOTICE) });
     expect(changed.fingerprint).not.toBe(same.fingerprint);
+  });
+
+  it("names the template whose text was shown (RIT-1)", async () => {
+    const { send, api } = wire(() => json({ acknowledgedAt: AT }));
+    for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) await acknowledgeNotice({ ...NOTICE, templateVersion }, api);
+    const sent = NOTICE_TEMPLATE_VERSIONS.map((_, call) => (sentBody(send, call) as { fingerprint: string }).fingerprint);
+    expect(sent).toEqual([await expected({ ...NOTICE, templateVersion: 2 }), await expected({ ...NOTICE, templateVersion: 3 })]);
+    expect(new Set(sent).size).toBe(2);
   });
 
   it("puts the shown purpose reasons into the fingerprint; none and {} hash alike (ED-D-SVRHE)", async () => {

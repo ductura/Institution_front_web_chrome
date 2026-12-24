@@ -14,6 +14,7 @@ import { appHref, readTeacherCourses } from "../../../../../src/components/index
 import { createApi } from "../../../../../src/client/api.ts";
 import { readDeadlineExtensions, readExtensionStudents, recordDeadlineExtension } from "../../../../../src/client/deadline-extensions.ts";
 import { readAssignmentOverview } from "../../../../../src/client/teacher-reads.ts";
+import { askWithheld } from "../../../../../src/client/withheld-reads.ts";
 import { readStudentAccommodations } from "../../../../../src/client/work-accommodation.ts";
 
 import { useHost } from "../context";
@@ -58,9 +59,9 @@ async function roleIn(call: OverviewCall, courseId: string): Promise<CardRole> {
 
 /** teacher.submissions.get of one assignment, by student; null when it fails. */
 async function submissionsOf(call: OverviewCall, assignmentId: string): Promise<RowJoin["submissions"]> {
-  const answer = await call("teacher.submissions.get", { params: { assignmentId }, ...none }).catch(() => null);
-  if (answer === null || !answer.ok) return null;
-  return new Map(answer.body.submissions.map((s) => [s.studentId, { revision: s.revision, documentId: s.documentId }]));
+  const answer = await askWithheld("teacher.submissions.get", { params: { assignmentId }, ...none }, call).catch(() => null);
+  if (answer === null || !answer.result.ok) return null;
+  return new Map(answer.result.body.submissions.map((s) => [s.studentId, { revision: s.revision, documentId: s.documentId }]));
 }
 
 /**
@@ -94,7 +95,9 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
           // F4-PM2-R08 (D-50): the accommodation mark of each student's work, after the rows say who is there.
           // ANON-OCJENJIVANJE-LOGIKA: graded anonymously, a row shows the work's code where the name is left out.
           const rows = overview.kind === "ready" ? await withWorkCodes(call, a.id, overview.rows) : null;
-          const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId) : [];
+          // ARH-S8c: a row that got a code stands alone; nothing about a named student is asked for or joined to it.
+          const anonymous = new Set(overview.kind !== "ready" || rows === null ? [] : overview.rows.filter((r, i) => r.name === null && rows[i]?.name != null).map((r) => r.studentId));
+          const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId).filter((id) => !anonymous.has(id)) : [];
           let pending: ReturnType<typeof readStudentAccommodations> | undefined;
           const loadMarks = () => pending ??= readStudentAccommodations(call, a.id, ids);
           const deferred = ids.length > 0 && scope.deferMarks;
@@ -106,6 +109,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
             extensions: extensions.kind === "ready" ? extensions.extensions : null,
             followUp: follow,
             accommodations,
+            anonymous,
           };
           return {
             assignmentId: a.id, title: a.title, courseName: course.name, courseId: course.id, dueAt: a.dueAt, role: cardRole,
@@ -135,9 +139,9 @@ export function AssignmentOverviewPage() {
 }
 
 /** N-13 reads the extensions, the students and the task facts of teacher.courses.get; a part that fails is "unavailable", never empty. */
-const n13Port: N13Port = {
+export const extensionsPort = (create: () => ReturnType<typeof createApi> = () => createApi()): N13Port => ({
   async read(assignmentId): Promise<N13Read> {
-    const client = createApi();
+    const client = create();
     const [list, students, submissions, courses] = await Promise.all([
       readDeadlineExtensions(client, assignmentId), readExtensionStudents(client, assignmentId),
       readExtensionSubmissions(client, assignmentId),
@@ -151,13 +155,15 @@ const n13Port: N13Port = {
       data: {
         context: { task: task?.title ?? null, course: course?.name ?? null, dueAt: task?.dueAt ?? null },
         extensions: list.kind === "ready" ? list.extensions : null,
-        students,
+        // ARH-S8c: graded anonymously, the form tells the students apart by the same code as every other list.
+        students: students === null ? null : await withWorkCodes(client, assignmentId, students),
         submissions,
       },
     };
   },
-  record: (assignmentId, draft) => recordDeadlineExtension(createApi(), assignmentId, draft),
-};
+  record: (assignmentId, draft) => recordDeadlineExtension(create(), assignmentId, draft),
+});
+const n13Port = extensionsPort();
 
 /** N-13 "Produljenje roka" for one assignment (WEB-2162), see ./n13. */
 export function DeadlineExtensionsPage({ assignmentId }: { assignmentId: string }) {

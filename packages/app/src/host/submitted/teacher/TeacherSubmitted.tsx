@@ -1,6 +1,6 @@
 "use client";
 
-import { saveTheme, themeOf } from "@ductura/ui";
+import { saveTheme, Skeleton, themeOf } from "@ductura/ui";
 import { createApi } from "@/client/api";
 import { readTeacherWorkReceiptPdf } from "@/client/teacher-submissions";
 import { downloadBlob } from "@/components/editor/EarlierDraft";
@@ -8,9 +8,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
+import { effectiveStyle } from "../../editor/bibliography/student/styled-entries";
+import type { InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
+import { commentBankPort } from "../../teacher/comment-bank/port";
+import { workFrameMessages } from "../../teacher/n06/messages.hr";
 import type { Facts } from "../../teacher/n06/model";
 import { readRound, readRounds, type Round } from "../../teacher/n06/submission-rounds";
 import { pinReplay } from "../../teacher/n09/entry";
+import { submissionsMessages } from "../../teacher/submissions/messages.hr";
+import { useSubmissionStyle } from "../../teacher/submissions/use-submission-style";
 import { WORK_TYPES, type Context } from "../../teacher/work/review/model";
 import EngineText, { fillFrom } from "../EngineText";
 import type { ReaderComment, ReaderData, ReaderVersion } from "../reader-model";
@@ -39,13 +45,23 @@ function commentsOf(placed: readonly PlacedThread[], text: ReadonlyMap<string, s
     return [{
       id: thread.id, resolved: thread.state === "resolved", body: first.body ?? "Komentar je obrisan.",
       anchor: range && { block: range.nodeId, start: range.start, end: range.end, quote: (text.get(range.nodeId) ?? "").slice(range.start, range.end) },
+      ...(thread.anchor && thread.revision !== null && { origin: { block: thread.anchor.nodeId, revision: thread.revision } }),
       replies: rest.map((reply) => ({ who: WHO[reply.role], text: reply.body ?? "Odgovor je obrisan." })),
     }];
   });
 }
 
-/** The teacher's reading of a submitted work: the prototype's screen over the work, comments and review the page already holds. */
-export default function TeacherSubmitted({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref }: Props) {
+/** The teacher's reading of a submitted work, drawn once its citation style is known, so no citation is shown in another one. */
+export default function TeacherSubmitted(props: Props) {
+  const { submissionId } = props.receipt;
+  const style = useSubmissionStyle(props.documentId, submissionId);
+  return <div className={styles.screen}>
+    {style === null ? <Skeleton label={workFrameMessages.loading} /> : <SubmittedReader key={submissionId} {...props} style={style} />}
+  </div>;
+}
+
+/** The prototype's screen over the work, comments and review the page already holds. */
+function SubmittedReader({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref, style }: Props & { readonly style: InstitutionStyleRead }) {
   const view = useRef<SubmittedViewHandle>(null);
   const engine = useRef<HTMLDivElement>(null);
   const [rounds, setRounds] = useState<readonly Round[]>([]);
@@ -63,15 +79,19 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     title: context?.title ?? "Predani rad", workType: context ? WORK_TYPES[context.workType] : "Rad", student: studentName ?? "Student",
     teacher: null, institution: context?.course ?? null, receiptId: receipt.submissionId ?? null, revision: receipt.version,
     versions: [
-      ...rounds.filter((round) => round.readable && round.revision < receipt.version).sort((a, b) => a.revision - b.revision).map((round) => {
+      ...rounds.filter((round) => round.readable && round.revision < receipt.version).sort((a, b) => a.revision - b.revision).flatMap((round) => {
+        // A time is missing only when the names were hidden after this screen opened; the round then waits for the next opening.
+        if (round.at === null) return [];
         const text = older.get(round.revision);
-        return { revision: round.revision, at: round.at, text: text === "failed" ? null : text ?? null, failed: text === "failed" };
+        return [{ revision: round.revision, at: round.at, text: text === "failed" ? null : text ?? null, failed: text === "failed" }];
       }),
       { revision: receipt.version, at: receipt.submittedAt, text: structure.text },
     ],
     chapters: structure.chapters, comments: commentsOf(placed, structure.text),
     railLabel: "Nastavnički pregled", railTitle: "Moj pregled",
-  }), [context, studentName, receipt, rounds, older, structure, placed]);
+    notice: style.kind === "error" ? submissionsMessages.styleFailed : null,
+  }), [context, studentName, receipt, rounds, older, structure, placed, style]);
+  const citationStyle = useMemo(() => effectiveStyle(style), [style]);
 
   const latest = useRef({ structure, rounds, placed });
   latest.current = { structure, rounds, placed };
@@ -122,7 +142,7 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     const link = (href: string, icon: Parameters<ReaderKit["I"]>[0], name: string, sub: string) =>
       `<a href="${kit.esc(href)}" class="fr-navrow">${kit.I(icon, 21)}<span><b>${name}</b><small>${sub}</small></span></a>`;
     const mentor = (rest = "") => workHref + "?prikaz=mentorski" + rest;
-    review.current = teacherReview(reviewData({ documentId, revision: receipt.version, submissionId: receipt.submissionId }), () => `<div class="fr-fine">Drugi prikazi</div>
+    review.current = teacherReview(reviewData({ documentId, revision: receipt.version, submissionId: receipt.submissionId }), { nextHref, bank: commentBankPort, readVersion: readOlder, menuOptions: () => `<div class="fr-fine">Drugi prikazi</div>
  ${link(mentor(), "MessagesSquare", "Mentorski prikaz", "Razgovori i dorade uz rad")}
  ${link(mentor("&alat=kriteriji"), "BookCheck", "Kriteriji i ocjena", "Radna ocjena i alati pregleda")}
  ${link(workHref + "/predaja", "FileCheck2", "Predaja i dorada", "Izjava uz rad i vraćanje na doradu")}
@@ -133,7 +153,7 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
  <div class="fr-fine">Drugi radovi</div>
  ${previousHref ? link(previousHref, "ArrowLeft", "Prethodni rad", "Isti zadatak") : ""}
  ${nextHref ? link(nextHref, "ArrowRight", "Sljedeći rad", "Isti zadatak") : ""}
- ${link(backHref, "BookOpen", "Moji kolegiji", "Izlaz iz pregleda rada")}`);
+ ${link(backHref, "BookOpen", "Moji kolegiji", "Izlaz iz pregleda rada")}` });
     return {
       ...review.current.parts(kit),
       commentTools: (c: ReaderComment) => {
@@ -143,10 +163,11 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     };
   });
   useEffect(() => () => { frame.current = null; void review.current?.close(); }, []);
+
   const drawn = useCallback(() => view.current?.redraw(), []);
 
-  return <div className={styles.screen}>
+  return <>
     <SubmittedView ref={view} data={data} ports={ports.current} parts={parts.current} />
-    <EngineText document={work} host={engine} onDrawn={drawn} />
-  </div>;
+    <EngineText document={work} citationStyle={citationStyle} host={engine} onDrawn={drawn} />
+  </>;
 }

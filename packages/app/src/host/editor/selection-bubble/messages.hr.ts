@@ -1,6 +1,15 @@
 export const selectionBubbleHr = {
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
+  // NAR-5: the right-click menu of an object in the text.
+  object: {
+    names: {
+      image: "Slika", formula: "Formula", inlineFormula: "Formula", footnote: "Fusnota", crossReference: "Unakrsna referenca", citation: "Navod", table: "Tablica",
+    } as Readonly<Record<string, string>>,
+    other: "Umetnuti element",
+    open: "Otvori",
+    remove: "Ukloni",
+  },
   actions: {
     bold: "Podebljano",
     italic: "Kurziv",

@@ -10,6 +10,7 @@ import { AI_PURPOSES } from "@/components/teacher/assignment-create";
 import type { NoticeView } from "./assignment-notice-read";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "./notice-gate";
 import type { NoticeWindow } from "./notice-window";
+import { NOTICE_TEMPLATE_VERSION } from "./obavijest/notice-fingerprint";
 import styles from "./AssignmentNotice.module.css";
 
 const s = t.student;
@@ -135,7 +136,7 @@ export default function AssignmentNotice({ view, timing }: { view: NoticeView; t
     if (sending.current || !noticeStep(state, { type: "confirm" }).send) return;
     sending.current = true;
     dispatch({ type: "confirm" });
-    const result = await acknowledgeNotice(view);
+    const result = await acknowledgeNotice({ ...view, templateVersion: NOTICE_TEMPLATE_VERSION });
     sending.current = false;
     dispatch({ type: "settled", result });
   }

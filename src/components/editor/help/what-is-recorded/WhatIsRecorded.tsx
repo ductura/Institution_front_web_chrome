@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { createRhythmPort, type RhythmPort } from "../../../../client/input-rhythm";
 import { createRecordedPort, TRANSFER_KINDS, type Answer, type ConversationsSummary, type RecordedPort, type Transfers } from "../../../../client/recorded-overview";
+import { useStudentReplayHref } from "../../../../../packages/app/src/host/editor/replay-target";
+import { useWorkFigures } from "../../../../../packages/app/src/host/editor/work-figures";
 import { RhythmSetting } from "../../rhythm/RhythmSetting";
 import { inputRhythmHr, whatIsRecordedHr as t } from "../../../../lib/i18n/messages.hr";
 import styles from "./WhatIsRecorded.module.css";
@@ -94,6 +96,8 @@ function RecordedOverview({ documentId, assignmentId, port }: { documentId?: str
 export function WhatIsRecorded({ documentId, assignmentId, port, recorded }: Props) {
   const server = useMemo(() => port ?? createRhythmPort(), [port]);
   const overview = useMemo(() => recorded ?? createRecordedPort(), [recorded]);
+  const figures = useWorkFigures();
+  const replayHref = useStudentReplayHref();
   return (
     <div className={styles.root} data-testid="what-is-recorded">
       <dl className={styles.list}>
@@ -109,6 +113,7 @@ export function WhatIsRecorded({ documentId, assignmentId, port, recorded }: Pro
             : <RhythmSetting port={server} documentId={documentId} />}</dd>
         </div>
       </dl>
+      {documentId !== undefined && figures?.draft({ documentId, replayHref })}
       <RecordedOverview documentId={documentId} assignmentId={assignmentId} port={overview} />
       <p className={styles.note}>{t.note}</p>
     </div>

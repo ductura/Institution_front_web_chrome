@@ -1,5 +1,6 @@
 import type { createApi } from "../../../../../../src/client/api";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
+import { askWithheld } from "../../../../../../src/client/withheld-reads";
 import type { ReviewLedger } from "./review-ledger";
 
 export type ReviewRow = { assignmentId: string; title: string; student: string; count: number | null };
@@ -18,9 +19,9 @@ export async function reviewQueue(
   for (let i = 0; active() && i < ids.length; i += 500) {
     const assignmentIds = ids.slice(i, i + 500);
     try {
-      const response = await call("teacher.assignment-submissions.post", {
+      const { result: response } = await askWithheld("teacher.assignment-submissions.post", {
         params: undefined, query: undefined, body: { assignmentIds },
-      });
+      }, call);
       if (!response.ok) break;
       for (const assignment of response.body.assignments) {
         const id = assignment.assignmentId.toLowerCase();

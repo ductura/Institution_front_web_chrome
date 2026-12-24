@@ -3,7 +3,7 @@
 // the entry of that source into view) and "Nastavi pisati". Only the client: the entry is read from
 // the work's own sources, nothing is sent or stored.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { validCitationPage, validCitationVia } from "@/components/editor/citations/citation-document";
 
@@ -113,6 +113,22 @@ export function setCitationPage(state: EditorState, pos: number, page: string): 
   const value = page.trim();
   if (!node || node.type.name !== "citation" || !("locator" in (node.type.spec.attrs ?? {})) || !validCitationPage(value)) return null;
   return state.tr.setNodeMarkup(pos, null, { ...node.attrs, locator: value === "" ? null : value });
+}
+
+/** ED-POB-96: points the citation at `pos` to another source of the work; its page and "Citirano prema" stay, for the student to check. */
+export function setCitationSource(state: EditorState, pos: number, sourceId: string): Transaction | null {
+  const node = state.doc.nodeAt(pos);
+  if (!node || node.type.name !== "citation" || !listedSources(state.doc.toJSON()).some(({ id }) => id === sourceId)) return null;
+  return state.tr.setNodeMarkup(pos, null, { ...node.attrs, sourceId });
+}
+
+/** The place of the citation that is selected or right beside the cursor; null for none. */
+export function citationAtCursor({ selection }: EditorState): number | null {
+  if (selection instanceof NodeSelection) return selection.node.type.name === "citation" ? selection.from : null;
+  if (!selection.empty) return null;
+  const { nodeBefore, nodeAfter } = selection.$from;
+  if (nodeBefore?.type.name === "citation") return selection.from - nodeBefore.nodeSize;
+  return nodeAfter?.type.name === "citation" ? selection.from : null;
 }
 
 /** The prototype's citeDel: takes the citation at `pos` out of the text. */

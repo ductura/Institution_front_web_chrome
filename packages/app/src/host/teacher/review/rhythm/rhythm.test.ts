@@ -41,7 +41,9 @@ describe("rhythm texts", () => {
       expect({ text, never: NEVER.test(text) }).toEqual({ text, never: false });
     }
     expect(t.notProof).toContain("nije dokaz autorstva");
-    expect(t.kept).toContain("30 dana nakon predaje");
+    // Owner, 24. 12. 2026.: the rhythm stays with the work and goes with it, not 30 days after the submission.
+    expect(t.kept).toContain("Ritam se čuva uz rad i briše zajedno s njim.");
+    expect(texts.join(" ")).not.toContain("30 dana");
   });
 });
 

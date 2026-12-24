@@ -61,6 +61,15 @@ describe("Zapisnik događaja", () => {
     return { el, calls, part: () => el.querySelector<HTMLElement>('[data-part="event-log"]')! };
   };
 
+  it("a receipt that opens with the names is a calm state, not a failed signature (ARH-S8c)", async () => {
+    const r = record();
+    const { el, part } = await mount([{ kind: "ready", segments: r.segments, head: r.head, receipt: { kind: "withheld" } }]);
+    expect(part().dataset.chain).toBe("intact");
+    expect(part().dataset.signature).toBe("withheld");
+    expect(el.textContent).toContain(t.signatureWithheld);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("verified: the chain holds and the receipt signs this head; each event is a row of facts", async () => {
     const r = record();
     const { el, calls, part } = await mount([{ kind: "ready", segments: r.segments, head: r.head, receipt: await signedReceipt(r.head!.segmentHash) }]);
@@ -118,6 +127,15 @@ describe("Zapisnik događaja", () => {
     await settle(el);
     expect(calls).toHaveLength(2);
     expect(part().dataset.state).toBe("ready");
+  });
+
+  it("held back with the students' names: says when it opens, is no error and offers no other try (ARH-S8c)", async () => {
+    const { el, part } = await mount([{ kind: "withheld" }]);
+    expect(part().dataset.state).toBe("withheld");
+    expect(el.querySelector('[role="status"]')?.textContent).toBe(t.withheld);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector("button")).toBeNull();
+    expect(el.textContent).not.toContain(t.empty);
   });
 
   it("a chain this browser cannot read is unavailable, not broken", async () => {

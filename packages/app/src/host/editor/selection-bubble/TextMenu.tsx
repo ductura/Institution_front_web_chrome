@@ -3,7 +3,7 @@
 // ED-91: the right-click menu in the text (prototype more2.js `ctxMenu`, model WEB-2131). A right click outside
 // the selection first moves the caret there; then the menu offers what fits the place: with selected text
 // Komentar, Navod iza označenog, Podebljano, Kurziv, U blok-citat, U fusnotu, Odloži, Izreži and the clipboard;
-// at the caret Za provjeru and Navod. Shift + right click and a work that cannot be written in keep the
+// at the caret Za provjeru and Navod; on a picture, a formula or a footnote what can be done with it (NAR-5). Shift + right click and a work that cannot be written in keep the
 // browser's own menu. Shift+F10 and the menu key open it at the caret.
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useState } from "react";
@@ -14,13 +14,22 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
+import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 
-type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null };
+type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null };
 type Props = { editor: Editor; workId: string; version: number | undefined };
+
+/** The place of the table the menu was opened on; null when it is gone. */
+function tablePos(editor: Editor, id: string | null | undefined): number | null {
+  let found: number | null = null;
+  if (id) editor.state.doc.forEach((node, pos) => { if (node.type.name === "table" && node.attrs.nodeId === id) found = pos; });
+  return found;
+}
 
 export function TextMenu({ editor, workId, version }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -36,7 +45,9 @@ export function TextMenu({ editor, workId, version }: Props) {
       // Shift + right click has coordinates and keeps the browser's own menu.
       if ((event.shiftKey && !keyboard) || editor.isDestroyed || !editor.isEditable) return;
       const tableId = chartsAvailable ? tableAtMenu(editor, event.target, keyboard) : null;
-      if (!keyboard && !tableId) {
+      const object = tableId ? null : objectAtMenu(editor, event.target, keyboard);
+      if (object) editor.commands.setNodeSelection(object.pos);
+      else if (!keyboard && !tableId) {
         const hit = editor.view.posAtCoords({ left: event.clientX, ["top"]: event.clientY }); // ["top"]: see the API scanner
         const { empty, from, to } = editor.state.selection;
         if (hit && (empty || hit.pos < from || hit.pos > to)) editor.commands.setTextSelection(hit.pos);
@@ -44,7 +55,13 @@ export function TextMenu({ editor, workId, version }: Props) {
       const entries: readonly MenuEntry[] | null = tableId
         ? [{ kind: "heading", label: tableHr.dialogTitle },
           { kind: "item", id: "chartBar", label: tableHr.chartBar },
-          { kind: "item", id: "chartLine", label: tableHr.chartLine }]
+          { kind: "item", id: "chartLine", label: tableHr.chartLine },
+          { kind: "item", id: "tableToText", label: convertHr.tableToText }]
+        : object
+        ? [{ kind: "heading", label: t.object.names[object.node.type.name] ?? t.object.other },
+          ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
+          ...(object.node.type.name === "table" ? [{ kind: "item", id: "tableToText", label: convertHr.tableToText } as const] : []),
+          { kind: "item", id: "removeObject", label: t.object.remove }]
         : textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
@@ -61,7 +78,7 @@ export function TextMenu({ editor, workId, version }: Props) {
           at = { x: r.left, y: r.top };
         }
       }
-      setOpen({ at, entries, tableId });
+      setOpen({ at, entries, tableId, object });
     };
     dom.addEventListener("contextmenu", onMenu);
     return () => dom.removeEventListener("contextmenu", onMenu);
@@ -86,6 +103,12 @@ export function TextMenu({ editor, workId, version }: Props) {
       onSelect={(id) => {
         if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
+        } else if (id === "tableToText") {
+          const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
+          if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);
+        } else if (open?.object) {
+          if (id === "openObject") opensObject(editor, open.object)?.();
+          else removeObject(editor, open.object);
         } else run(id);
       }} onClose={close} />
   );

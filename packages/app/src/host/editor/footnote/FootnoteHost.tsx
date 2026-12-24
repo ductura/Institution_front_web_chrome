@@ -2,13 +2,14 @@
 
 // WEB-2125: dijalozi Fusnota i Unakrsna poveznica u ljusci uređivača. Host ne
 // dira dokument: shell daje povratne pozive koji primjenjuju izmjenu.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button, Dialog, Popover } from "@ductura/ui";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
 import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
+import { fitsBesideText } from "../marks/beside-text";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
 import styles from "./FootnoteHost.module.css";
@@ -22,15 +23,21 @@ export type FootnoteDialogHostProps = { onClose: () => void } & FootnotePreviewT
   | { mode: "edit"; note: Note; onSave: (text: string) => boolean; onRemove: () => boolean }
 );
 
-function FootnotePreview({ target, title, children }: {
+/** Esc leaves the note as it was; a click outside is `onLeave`. */
+function FootnotePreview({ target, title, focus, onLeave = target.onDismiss, children }: {
   target: NonNullable<FootnotePreviewTarget["preview"]>; title: string; children: ReactNode;
+  focus?: RefObject<HTMLElement | null>; onLeave?: () => void;
 }) {
   const anchor = useMemo(() => ({ current: target.anchor }), [target.anchor]);
   const content = useRef<HTMLDivElement>(null);
-  useEffect(() => content.current?.focus({ preventScroll: true }), [anchor]);
+  useEffect(() => {
+    // The window is hidden until it is placed, and a hidden field takes no focus.
+    const frame = requestAnimationFrame(() => (focus ?? content).current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [anchor, focus]);
   useEscLayer(true, target.onDismiss, { popover: true, returnTo: () => target.anchor });
   return createPortal(
-    <Popover open anchor={anchor} label={title} onClose={target.onDismiss}>
+    <Popover open anchor={anchor} label={title} onClose={onLeave}>
       <div ref={content} tabIndex={-1} className={styles.preview}>
         <p><strong>{title}</strong></p>
         {children}
@@ -51,6 +58,10 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(t.unavailable));
   const title = note ? `${t.title} ${note.number}` : t.title;
   const edit = () => { setText(note?.text ?? ""); setError(undefined); setEditing(true); };
+  const textarea = <label className={ogl.field}><span>{t.text}</span>
+    <textarea ref={field} rows={4} value={text} aria-invalid={prepared === null || undefined}
+      onChange={(event) => { setText(event.target.value); setError(undefined); }} />
+    {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>;
 
   if (!showField && note && props.preview) {
     return <FootnotePreview target={props.preview} title={title}>
@@ -59,6 +70,28 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
         <Button size="small" tone="secondary" onClick={edit}>{t.edit}</Button>
         <Button size="small" tone="ghost" onClick={() => finish(props.onRemove())}>{t.remove}</Button>
       </div>}
+      {error && <p role="alert">{error}</p>}
+    </FootnotePreview>;
+  }
+
+  // ED-POB-96: the text changes in the same small window, beside the mark. A click back into the work keeps what was
+  // written; an emptied note is taken out only by its button.
+  if (showField && props.mode === "edit" && props.preview && fitsBesideText()) {
+    const { preview, onSave, onRemove } = props;
+    const leave = () => {
+      if (prepared === null) return;
+      if (prepared === "" || prepared === note?.text || onSave(prepared)) preview.onDismiss();
+      else setError(t.unavailable);
+    };
+    return <FootnotePreview key="edit" target={preview} title={title} focus={field} onLeave={leave}>
+      {textarea}
+      <div className={styles.actions}>
+        <Button size="small" disabled={prepared === null}
+          onClick={() => { if (prepared !== null) finish(prepared === "" ? onRemove() : prepared === note?.text || onSave(prepared)); }}>
+          {prepared === "" ? t.remove : t.save}
+        </Button>
+        <Button size="small" tone="ghost" onClick={props.onClose}>{t.cancel}</Button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </FootnotePreview>;
   }
@@ -82,10 +115,7 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
         </>}
       </>}>
       {showField
-        ? <label className={ogl.field}><span>{t.text}</span>
-            <textarea ref={field} rows={4} value={text} aria-invalid={prepared === null || undefined}
-              onChange={(event) => { setText(event.target.value); setError(undefined); }} />
-            {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>
+        ? textarea
         : <p className={styles.note}>{note?.text || t.empty}</p>}
     </Dialog>
   );

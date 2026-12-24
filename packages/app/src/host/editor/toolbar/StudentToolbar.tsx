@@ -49,11 +49,12 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
-import { mentorViewHr } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
+import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
@@ -125,6 +126,7 @@ import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-t
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
+import { citationAtCursor, removeCitation } from "../marks/cite-source";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -381,6 +383,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
+    citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
@@ -794,7 +797,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
-    { id: "viewMentor", label: mentorViewHr.comments },
+    { id: "viewMentor", label: mentorActionHr.comments },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -973,10 +976,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
+            else if (id === "citation.open") requestDialog("cite");
+            else if (id === "citation.remove") {
+              const at = live(editor) ? citationAtCursor(editor.state) : null;
+              const tr = at === null ? null : removeCitation(editor!.state, at);
+              if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
+            }
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
@@ -1076,6 +1085,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {richBlocks.dialog}
       {table.dialog}
       {image.ui}
+      <CaptionHost editor={editor} />
       {blocks.dialog}
     </>
   );

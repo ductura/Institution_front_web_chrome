@@ -70,3 +70,14 @@ test("stanje na <body>, mjerači i stil iz skripte popisani su za spajanje", () 
   const vrste = mjesta.map((m) => m.vrsta);
   for (const v of ["stanje na <html> ili <body>", "requestAnimationFrame", "stil iz skripte (ograda ga ne obuhvaća)"]) assert.ok(vrste.includes(v), v);
 });
+
+test("on…= i style= nađu se i velikim slovima, bez navodnika i iza znaka > u atributu, svaki jednom", () => {
+  const vrste = (ime, tekst) => analiziraj([{ ime, tekst }]).nalazi.filter((n) => n.stanje === "csp").map((n) => n.csp).sort();
+  for (const o of ['<img src=x onError="a()">', "<img src=x onerror=a()>", '<img title="a>b" onerror=a()>', "<img/onerror=a()>"]) {
+    assert.deepEqual(vrste("a.html", `<body>${o}</body>`), ["on"], o);
+    if (!o.includes("a>b")) assert.deepEqual(vrste("a.js", `el.innerHTML = \`${o}\`;`), ["on"], o);
+  }
+  assert.deepEqual(vrste("a.html", "<body><p STYLE=top:1px>a</p></body>"), ["style"]);
+  assert.deepEqual(vrste("a.js", "el.innerHTML = '<p STYLE=top:1px>a</p>';"), ["style"]);
+  assert.deepEqual(vrste("a.js", "x = 'only one = two'; y = 'a < b, once = c';"), []);
+});

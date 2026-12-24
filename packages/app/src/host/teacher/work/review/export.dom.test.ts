@@ -56,6 +56,12 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
     await settle();
   };
 
+  it("the warning names no student while names are not shown (ARH-S8c)", async () => {
+    const el = await mount(h(ExportPanel, { assignmentId: ASSIGNMENT, documentId: DOCUMENT, student: null, grade: "eligible", deps: deps({ ok: true, status: 200, body: PDF }).value, withheld: true }));
+    expect(el.querySelector("[data-export-warning]")?.textContent).toBe(x.warningWithheld);
+    expect(el.textContent).not.toContain(x.warning);
+  });
+
   it("PG-11: the PDF of the work is saved only when its bytes match the server's SHA-256; the warning stands next to it", async () => {
     const d = deps({ ok: true, status: 200, body: PDF });
     const el = await mount(h(ExportPanel, { assignmentId: ASSIGNMENT, documentId: DOCUMENT, student: "Student A", grade: "eligible", deps: d.value }));

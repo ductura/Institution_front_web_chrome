@@ -6,6 +6,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
+import { askForCaption } from "../caption/caption-edit.ts";
 import { highlightRanges, isCodeLanguage, lineCount, type CodeLanguage, type HighlightRange } from "./highlight.ts";
 import { codeBlockHr as t } from "./messages.hr.ts";
 import styles from "./CodeBlock.module.css";
@@ -118,13 +119,14 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
     const language = isCodeLanguage(node.attrs.language) ? node.attrs.language : null;
     const title = document.createElement("span");
     title.className = styles.title!;
+    title.setAttribute("data-code-title", "");
     const number = document.createElement("b");
     number.textContent = t.listingNumber(listing);
     title.append(number);
     if (text !== "") title.append(` ${text}`);
     else if (editable) { const none = document.createElement("i"); none.textContent = t.untitled; title.append(" ", none); }
     head.replaceChildren(title);
-    if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, edit));
+    if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, () => { const pos = getPos(); if (pos !== undefined) askForCaption(view.dom, { pos }); }));
     head.append(headButton(t.copy, () => { void copy(); }));
     if (language !== null) dom.setAttribute("data-language", language); else dom.removeAttribute("data-language");
     const lines = lineCount(node.textContent);

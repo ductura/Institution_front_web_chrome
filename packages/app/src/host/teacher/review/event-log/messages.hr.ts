@@ -9,6 +9,7 @@ export const eventLogMessages = {
   notProof: "Zapisnik je zapis o nastajanju teksta, ne o autorstvu. To nije dokaz autorstva.",
   loading: "Učitavanje zapisnika događaja…",
   unavailable: "Zapisnik događaja trenutačno nije dostupan.",
+  withheld: "Zapisnik događaja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   retry: "Pokušaj ponovno",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty: "Još nema događaja.",
@@ -21,6 +22,7 @@ export const eventLogMessages = {
   chainUnavailable: "Lanac zapisa ne može se provjeriti u ovom pregledniku.",
   noJudgement: "To je činjenica o zapisu, ne zaključak o radu ni o studentu.",
   signatureNone: "Potpisana potvrda predaje za ovaj rad još ne postoji, pa potpis nije provjeren.",
+  signatureWithheld: "Potpis potvrde predaje provjerava se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   signatureUnavailable: "Potpis potvrde predaje sada se ne može provjeriti.",
   signatureFailed: "Potpis potvrde predaje nije potvrđen ključevima poslužitelja.",
   signatureOtherHead: "Potpisana potvrda predaje odnosi se na drugo stanje zapisa od ovoga.",

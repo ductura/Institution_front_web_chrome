@@ -52,7 +52,7 @@ export const reviewMessagesHr = {
     cite: "Navođenje i literatura",
   },
   detail: {
-    hole: "Oznaku riješite prije predaje: dopunite izvor ili je uklonite. Ovdje: {note}",
+    hole: "Oznaku provjerite prije predaje: dopunite izvor ili je uklonite. Ovdje: {note}",
     num: "Rečenica s brojkom, postotkom ili iznosom bez navoda ({note}). Ako je podatak Vaš, to je u redu.",
     claim: "Tvrdnja traži izvor („{note}”). Odakle je ovaj podatak?",
     term: "Pojam „{note}” nije definiran ili se koristi pod drugim nazivom.",

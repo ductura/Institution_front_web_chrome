@@ -31,7 +31,13 @@ type Entry = {
 
 const action = (name: string) => (vector: Vector) => vector.request.params?.action === name;
 const answering = (vector: Vector): SubmissionsCall =>
-  async <Id extends Parameters<SubmissionsCall>[0]>() => ({ ok: true, status: vector.response.status, headers: {}, body: vector.response.body }) as ApiResult<Id>;
+  // A second route is asked only after the first one's 503 (withheld-reads.ts).
+  async <Id extends Parameters<SubmissionsCall>[0]>(id: Id) => (id !== vector.route ? { ok: false, status: 503, code: "unavailable" } : { ok: true, status: vector.response.status, headers: {}, body: vector.response.body }) as ApiResult<Id>;
+const listReads = async (v: Vector) => (await readTeacherSubmissions(answering(v), v.request.params?.assignmentId ?? "")).kind === "ready";
+const versionReads = async (v: Vector) => {
+  const { assignmentId = "", studentId = "" } = v.request.params ?? {};
+  return (await readSubmittedVersion(answering(v), assignmentId, studentId)).kind === "ready";
+};
 
 /** Every domain parser over a response body, by route. A new hand-written parser gets a row here. */
 const PARSERS: Readonly<Record<string, Entry>> = {
@@ -47,15 +53,10 @@ const PARSERS: Readonly<Record<string, Entry>> = {
   "evidence.replay.post": { reads: (v) => parseReplayPage(v.response.body, (v.request.body as { from: number }).from, null) !== null },
   "collaboration.comments.post": { covers: action("list"), reads: (v) => threadsFromList(v.response.body) !== null },
   "collaboration.revision-requests.post": { covers: action("list"), reads: (v) => requestsFromList(v.response.body) !== null },
-  "teacher.submissions.get": {
-    reads: async (v) => (await readTeacherSubmissions(answering(v), v.request.params?.assignmentId ?? "")).kind === "ready",
-  },
-  "teacher.submission-detail.get": {
-    reads: async (v) => {
-      const { assignmentId = "", studentId = "" } = v.request.params ?? {};
-      return (await readSubmittedVersion(answering(v), assignmentId, studentId)).kind === "ready";
-    },
-  },
+  "teacher.submissions.get": { reads: listReads },
+  "teacher.submissions-third.get": { reads: listReads },
+  "teacher.submission-detail.get": { reads: versionReads },
+  "teacher.submission-detail-second.get": { reads: versionReads },
   "profile.me.get": { reads: (v) => parseSession(v.response.body) !== null },
 };
 

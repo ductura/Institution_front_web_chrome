@@ -11,7 +11,7 @@ import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import styles from "../SidePanels.module.css";
 import { WORK_PANEL_ORDER } from "../experience/work-experience";
 import { useContextAlerts } from "./context-alerts";
-import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
+import { GroupCountReport, OpenCommentsReport, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel, placesLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
@@ -123,12 +123,12 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const [counts, setCounts] = useState<Partial<Record<CountedGroup, number>>>({});
   const reportGroup = useCallback((group: CountedGroup, n: number) => setCounts((prev) => (prev[group] === n ? prev : { ...prev, [group]: n })), []);
   const fresh = counts.work ?? 0;
-  const blocking = counts.review ?? 0;
+  const places = counts.review ?? 0;
   const selection = asked === null || groups.includes(asked) ? asked : groups[0] ?? null;
   const count = (group: PanelGroup) =>
     group === "comments" && openComments > 0 ? { value: openComments, label: openCommentsLabel(openComments) }
       : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
-        : group === "review" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
+        : group === "review" && places > 0 ? { value: places, label: placesLabel(places) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   // Both tabs stay mounted. Share the existing comment session with the work tab.
   const [target, setTarget] = useState<HTMLDivElement | null>(null);

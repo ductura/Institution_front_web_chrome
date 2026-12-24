@@ -365,7 +365,7 @@ const en = {
       items: {
         authorship: {
           q: `Does ${APP_NAME} claim who wrote the work?`,
-          a: `No. ${APP_NAME} shows what was observed in the editor and calculates no measures about the student. A person draws the conclusion.`,
+          a: `No. ${APP_NAME} shows what was observed in the editor. The figures about the work only describe how it came about. A person draws the conclusion.`,
         },
         beforeWriting: {
           q: "What does the student know before writing?",
@@ -1987,6 +1987,7 @@ const en = {
       sources:
         "The source of every change: writing, pasting from another document or a suggestion from the AI assistant.",
       versions: "Versions you sent to your mentor or submitted.",
+      rhythm: "Writing rhythm: the gaps between inputs, without which key was pressed. Sessions, pauses and speed are calculated from the times, and the student and the teacher see the same figures.",
       access: "Who opened your work and when.",
     },
     notRecorded: {
@@ -1994,8 +1995,6 @@ const en = {
       keys: "Keys. Changes to the text are recorded, not key presses.",
       outside:
         "Nothing outside the editor: the screen, the camera and other browser tabs are not part of the work.",
-      rhythm:
-        "Measures from writing time: no speed, pauses or any other measure is calculated from the time of changes.",
       authorship: `A judgement about who wrote the text. ${APP_NAME} does not make one, by person or by machine.`,
     },
     seen: {

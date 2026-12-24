@@ -4,6 +4,8 @@ export type Anchor = { readonly block: string; readonly start: number; readonly 
 export type ReaderComment = {
   readonly id: string; readonly resolved: boolean; readonly body: string; readonly anchor: Anchor | null;
   readonly replies: readonly { readonly who: string; readonly text: string }[];
+  /** The paragraph and the version the comment was written on, also when its passage is no longer there. */
+  readonly origin?: { readonly block: string; readonly revision: number };
 };
 /** A passage a role marks in the text; `key` is what its click carries. */
 export type ReaderMark = { readonly anchor: Anchor; readonly key: string; readonly className: string };
@@ -22,7 +24,11 @@ export type ReaderData = {
   readonly chapters: readonly { /** Its heading; none for the text before the first one. */ readonly id?: string; readonly title: string; readonly blocks: readonly string[] }[];
   /** Only the comments of this version that the reader may see. */
   readonly comments: readonly ReaderComment[];
+  /** The paragraph the reader marked to go on from; null for none, left out until it is read. */
+  readonly place?: string | null;
   readonly railLabel: string; readonly railTitle: string;
+  /** What holds for as long as the work is read; it stands above the text and short messages do not replace it. */
+  readonly notice?: string | null;
 };
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -70,3 +76,6 @@ export function wordDiff(a: string, b: string) {
   }
   return parts.map(({ tag, words: w }) => (tag ? `<${tag}>${esc(w.join(" "))}</${tag}>` : esc(w.join(" ")))).join(" ");
 }
+
+/** `wordDiff`, or the two texts whole when comparing them word by word would hold the page up. */
+export const diffMarkup = (was: string, is: string) => (was.length * is.length > 3200000 ? "<del>" + esc(was) + "</del> <ins>" + esc(is) + "</ins>" : wordDiff(was, is));

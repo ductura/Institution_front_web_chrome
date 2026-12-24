@@ -103,7 +103,7 @@
 .transfer { margin-block-end: 28px; }
 .role { white-space: nowrap; }
 /* A person's row: the same gap to the hairline above and below, no line under the last one, the action at the row's edge. */
-.person { --row-pad: 6px 0; }
+.person { --row-pad: var(--row-block, 6px) 0; }
 .person:last-child { border-block-end: 0; }
 .person > span:last-child { justify-content: end; gap: 6px 20px; }
 /* A row without an action ends with its mark, at the same edge as the actions of the others. */

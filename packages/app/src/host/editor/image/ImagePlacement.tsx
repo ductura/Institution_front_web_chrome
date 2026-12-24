@@ -5,7 +5,13 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Button, Dialog } from "@ductura/ui";
+import { CropDialog } from "../../../../../../src/components/editor/rich/table-image/CropDialog";
+import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
+import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
+import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
+import { askForCaption } from "../caption/caption-edit";
+import { captionHr } from "../caption/messages.hr";
 import { imageHostHr as t } from "./messages.hr";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
@@ -14,6 +20,30 @@ function current(editor: Editor) {
   if (editor.isDestroyed || !editor.isEditable) return null;
   const selection = editor.state.selection;
   return selection instanceof NodeSelection && selection.node.type.name === "image" ? selection : null;
+}
+
+/** The canvas the sheet has drawn the picture on: always the whole picture, also when a crop shows only a part. */
+function pictureOf(editor: Editor, selection: NodeSelection): HTMLCanvasElement | null {
+  const block = editor.isDestroyed ? null : editor.view.nodeDOM(selection.from);
+  return block instanceof HTMLElement ? block.querySelector("canvas") : null;
+}
+
+/** Changes the picture in one step of its own, so one Ctrl+Z takes it back. False when the selection has moved on. */
+function change(editor: Editor, selection: NodeSelection, attrs: Record<string, unknown>): boolean {
+  if (current(editor) !== selection) return false;
+  const tr = closeHistory(editor.state.tr);
+  tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...attrs });
+  tr.setSelection(NodeSelection.create(tr.doc, selection.from));
+  editor.view.dispatch(tr);
+  return true;
+}
+
+function Crop({ editor, selection, close }: { editor: Editor; selection: NodeSelection; close: () => void }) {
+  const [stale, setStale] = useState(false);
+  const [picture] = useState(() => pictureOf(editor, selection));
+  return <CropDialog picture={picture} initial={(selection.node.attrs.crop as ImageCrop | null) ?? undefined} onClose={close}
+    error={stale ? t.changed : undefined}
+    onApply={(crop) => { if (change(editor, selection, { crop })) close(); else setStale(true); }} />;
 }
 
 function Placement({ editor, selection, close }: { editor: Editor; selection: NodeSelection; close: () => void }) {
@@ -26,24 +56,10 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
   const following = selection.$to.nodeAfter;
   const excerpt = following?.type.name === "paragraph" ? following.textContent.slice(0, 600) : "";
   useEffect(() => {
-    if (editor.isDestroyed || !canvas.current) return;
-    const block = editor.view.nodeDOM(selection.from);
-    const original = block instanceof HTMLElement ? block.querySelector("canvas") : null;
-    if (!original || original.hidden || !original.width || !original.height) return;
-    const copy = canvas.current;
-    const scale = Math.min(1, 960 / Math.max(original.width, original.height));
-    copy.width = Math.max(1, Math.round(original.width * scale));
-    copy.height = Math.max(1, Math.round(original.height * scale));
-    const context = copy.getContext("2d");
-    if (context) { context.drawImage(original, 0, 0, copy.width, copy.height); setDrawn(true); }
+    if (canvas.current && copyPicture(pictureOf(editor, selection), canvas.current, (selection.node.attrs.crop as ImageCrop | null) ?? undefined)) setDrawn(true);
   }, [editor, selection]);
   const apply = () => {
-    if (current(editor) !== selection) { setStale(true); return; }
-    const tr = closeHistory(editor.state.tr);
-    tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, align, widthPercent: width });
-    tr.setSelection(NodeSelection.create(tr.doc, selection.from));
-    editor.view.dispatch(tr);
-    close();
+    if (change(editor, selection, { align, widthPercent: width })) close(); else setStale(true);
   };
   const floating = wrap && align !== "center" && width <= 70 && !!excerpt;
   return <Dialog open sheet title={t.placement} onClose={close} error={stale ? t.changed : undefined} actions={<>
@@ -83,9 +99,13 @@ export function ImagePlacement({ editor }: { editor: Editor }) {
     return () => { editor.off("transaction", sync); editor.off("update", sync); };
   }, () => current(editor), () => null);
   const [target, setTarget] = useState<NodeSelection | null>(null);
-  if (!selected && !target) return null;
+  const [cropping, setCropping] = useState<NodeSelection | null>(null);
+  if (!selected && !target && !cropping) return null;
   return <BelowBar>
     <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setTarget(selected)}>{t.placement}</Button>
+    {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setCropping(selected)}>{tableImageMessages.crop}</Button>}
+    {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
     {target && <Placement editor={editor} selection={target} close={() => setTarget(null)} />}
+    {cropping && <Crop editor={editor} selection={cropping} close={() => setCropping(null)} />}
   </BelowBar>;
 }

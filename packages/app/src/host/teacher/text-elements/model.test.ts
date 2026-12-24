@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildElements, citationLabel } from "./model";
+
+import { citationStyleOf } from "../../editor/citation-styles/catalog";
+import { DEFAULT_REFERENCE_STYLE } from "../submissions/work-style";import { buildElements, citationLabel } from "./model";
 
 const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Ogledna knjiga", place: "Grad", publisher: "Nakladnik" } as const;
 const doc = (children: unknown[]) => ({ schemaVersion: 3, sources: [SRC], nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children }] }) as never;
@@ -46,5 +48,29 @@ describe("cross references (NAS-R19)", () => {
       { type: "heading", id: H, level: 1, children: [{ type: "text", text: "Uvod", marks: [] }] },
       { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "crossReference", targetId: H }] }] } as never;
     expect(elementsOfLive(d)?.blocks[1]!.pieces[0]).toEqual({ kind: "ref", heading: "Uvod" });
+  });
+});
+
+describe("the citation style of a submission (D-332)", () => {
+  const cited = doc([{ type: "text", text: "Tvrdnja ", marks: [] }, { type: "citation", sourceId: SRC.id, locator: "14" }, { type: "footnote", text: "Napomena." }]);
+  const labels = (e: ReturnType<typeof buildElements>) => e.blocks.flatMap((b) => ("pieces" in b ? b.pieces : [])).filter((p) => p.kind !== "text");
+
+  it("draws a numeric style with its number and the list the number points to", () => {
+    const e = buildElements(cited, { style: citationStyleOf("ieee")!, footnotes: false });
+    expect(labels(e)[0]).toMatchObject({ kind: "cite", label: expect.stringMatching(/^\[1/) });
+    expect(e.literature).toHaveLength(1);
+    expect(e.literature![0]).toContain("Ogledna knjiga");
+    expect(e.notes).toEqual([{ number: 1, text: "Napomena." }]);
+  });
+  it("numbers a citation written as a footnote together with the other footnotes", () => {
+    const e = buildElements(cited, { ...DEFAULT_REFERENCE_STYLE, footnotes: true });
+    expect(labels(e).map((p) => p.kind === "note" && p.number)).toEqual([1, 2]);
+    expect(e.notes.map((n) => n.number)).toEqual([1, 2]);
+    expect(e.notes[0]!.text).toContain("Ogledna knjiga");
+  });
+  it("without a style the text is drawn as before", () => {
+    const e = buildElements(cited);
+    expect(labels(e)[0]).toEqual({ kind: "cite", label: "(Autor A, 2019: 14)" });
+    expect(e).not.toHaveProperty("literature");
   });
 });
