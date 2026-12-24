@@ -63,4 +63,20 @@ describe("CourseStudents group link", () => {
       host.remove();
     }
   });
+
+  it("opens the seminar paper of a started work, and offers no link for a work without a document", async () => {
+    const work = { title: "Ogledni seminar", workType: "seminar_paper", submittedAt: null } as const;
+    const students: RosterStudent[] = [
+      { studentId: "1", name: "Ana Šarić", group: null, works: [{ ...work, assignmentId: "a1", status: "writing", documentId: "ogledni-rad_1" }] },
+      { studentId: "2", name: "Ivan Babić", group: null, works: [{ ...work, assignmentId: "a1", status: "not_submitted", documentId: null }] },
+    ];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students } }) };
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port: here }))); });
+    expect(host.querySelectorAll('[data-testid="n04-work"]')).toHaveLength(2);
+    const links = [...host.querySelectorAll("a")].filter((a) => a.textContent === t.openSeminar);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/aplikacija/nastavnik/rad/ogledni-rad_1"]);
+  });
 });

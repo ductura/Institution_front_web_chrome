@@ -3,7 +3,6 @@ import { askWorkVersions } from "./work-versions";
 
 type Body<T> = Extract<T, { ok: true }> extends { body: infer Shape } ? Shape : never;
 export type ConsultationRecord = Body<ApiResult<"work.consultation-records.post">>;
-export type ConsultationAddition = Body<ApiResult<"work.consultation-additions.post">>;
 export type ConsultationInput = Input<"work.consultation-records.post">["body"];
 export type VersionsPage = Body<ApiResult<"work.versions-second.get">>;
 

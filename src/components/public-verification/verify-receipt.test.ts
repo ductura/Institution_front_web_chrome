@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { verifyReceipt } from "../../components/public-verification/verify-receipt";
+import { verifyReceipt } from "./verify-receipt";
 
 const baseUrl = "https://ductura.example.invalid";
 const code = { receiptId: "00000000-0000-4000-8000-00000000c0de", fingerprint: "ab".repeat(32) };
