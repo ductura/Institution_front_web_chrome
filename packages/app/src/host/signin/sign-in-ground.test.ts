@@ -26,4 +26,9 @@ describe("the ground of the sign-in", () => {
   it("carries no light fields of its own", () => {
     expect(SIGN_IN).not.toContain("--ambient");
   });
+
+  // #732: the screen draws with the tokens of the app only.
+  it("names no colour of its own", () => {
+    expect(SIGN_IN.replace(/\/\*[\s\S]*?\*\//g, "").match(/#[0-9a-fA-F]{3,8}\b/g)).toBeNull();
+  });
 });
