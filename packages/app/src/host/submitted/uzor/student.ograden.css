@@ -81,3 +81,5 @@
 /* Obavijest koja vrijedi dok se rad čita: redak iznad teksta koji ga gura, a ne prekriva. Prazan redak ne zauzima mjesto. */
 [data-predani-rad] #standing{margin:0;padding:10px 24px;border-bottom:1px solid var(--line2);background:var(--panel);color:var(--sub);font:400 .86rem/1.5 var(--ui);overflow-wrap:anywhere}
 [data-predani-rad] #standing:empty{display:none}
+/* Papir ostaje svijetao i u tamnoj temi, pa napomene popisa literature na njemu uzimaju boju papira, a ne teme. */
+[data-predani-rad] .fr-sheet{--ink-2:var(--ink2);--ink-3:var(--ink2)}
