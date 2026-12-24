@@ -89,8 +89,17 @@ function linesOf(dom: HTMLElement, box: BlockBox, base: number): Line[] {
 
 const HEADING = /^H[1-3]$/;
 
+/** The lines of the paragraphs already measured. A step changes a paragraph or two, and reading every line of a long work holds a phone up for half a second. */
+export type KnownLines = WeakMap<HTMLElement, { drawn: string; height: number; lines: readonly Line[] }>;
+
 /** The blocks of the sheet as drawn now, for the editor's `pageBreaks`. Only a plain paragraph is cut between its lines. */
-export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement): Block[] {
+export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement, known: KnownLines = new WeakMap()): Block[] {
+  const linesFrom = (dom: HTMLElement, box: BlockBox, base: number): Line[] => {
+    const drawn = dom.outerHTML;
+    let entry = known.get(dom);
+    if (!entry || entry.drawn !== drawn || entry.height !== box.height) known.set(dom, (entry = { drawn, height: box.height, lines: linesOf(dom, box, 0) }));
+    return entry.lines.map((line) => ({ ...line, pos: base + line.pos }));
+  };
   return doms.map((dom, i) => {
     const box = blockBox(dom);
     const heading = HEADING.test(dom.tagName);
@@ -98,7 +107,7 @@ export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElem
     return {
       pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak",
       intro: heading && dom.tagName !== "H3" && isIntro(dom.textContent),
-      ...(dom.matches("p:not([data-list-item])") && dom.parentElement === body && { lines: () => (lines ??= linesOf(dom, box, i * SPAN)) }),
+      ...(dom.matches("p:not([data-list-item])") && dom.parentElement === body && { lines: () => (lines ??= linesFrom(dom, box, i * SPAN)) }),
     };
   });
 }
@@ -107,7 +116,7 @@ const blocksIn = (body: HTMLElement) =>
   [...body.querySelectorAll<HTMLElement>("[data-node-id]")].filter((dom) => !dom.parentElement?.closest("[data-node-id]"));
 
 /** Sets the paper's measures on the sheet around `body` and answers where its pages end. */
-function measure(body: HTMLElement, format: PageFormat, whole: boolean): Pages {
+function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: KnownLines): Pages {
   const sheet = body.closest<HTMLElement>("article");
   const text = body.parentElement;
   if (!sheet || !text) return NO_PAGES;
@@ -121,7 +130,7 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean): Pages {
   if (!a4) setPhoneSides(sheet, text);
   const doms = blocksIn(body);
   const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
-  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body), geometry.height,
+  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body, known), geometry.height,
     { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" });
   // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
   const { labels } = pageNumbers(pages, introPage, format, true, false);
@@ -159,11 +168,14 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
   const cost = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const room = useRef("");
+  const known = useRef<KnownLines>(new WeakMap());
+  // Kept over the steps: observing anew answers with every size once, and only a new one calls for another pass.
+  const sizes = useRef(new WeakMap<Element, string>());
   const run = useRef(() => {});
   run.current = () => {
     if (!body.current) return;
     const started = performance.now();
-    const next = measure(body.current, format, whole);
+    const next = measure(body.current, format, whole, known.current);
     cost.current = performance.now() - started;
     const sheet = body.current.closest("article");
     const now = `${zoom} ${sheet?.parentElement?.clientWidth}`;
@@ -175,6 +187,9 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
   const later = useCallback(() => {
     timer.current ??= setTimeout(() => { timer.current = undefined; run.current(); }, WAIT_MS);
   }, []);
+  // The same words break elsewhere in another room, size, format or font.
+  const afresh = useCallback(() => { known.current = new WeakMap(); later(); }, [later]);
+  useLayoutEffect(() => { known.current = new WeakMap(); }, [format, whole, zoom]);
   useLayoutEffect(() => {
     if (cost.current > (playing ? PLAYING_MS : STEP_MS)) later();
     else run.current();
@@ -186,28 +201,32 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
     const text = body.current;
     const port = text?.closest("article")?.parentElement;
     if (!text || !port || typeof ResizeObserver === "undefined") return;
-    const sizes = new WeakMap<Element, string>();
     const resize = new ResizeObserver((entries) => {
       let changed = false;
+      let resized = false;
       for (const { target, contentRect } of entries) {
         // Only the port's width counts: the cuts change its height and must not call for another pass.
         const size = target === port ? String(contentRect.width) : `${contentRect.width} ${contentRect.height}`;
-        if (sizes.get(target) !== size) changed = true;
-        sizes.set(target, size);
+        if (sizes.current.get(target) !== size) {
+          changed = true;
+          resized ||= target === port;
+        }
+        sizes.current.set(target, size);
       }
-      if (changed) later();
+      if (resized) afresh();
+      else if (changed) later();
     });
     resize.observe(port);
     text.querySelectorAll("[data-rich]").forEach((rich) => resize.observe(rich));
     return () => resize.disconnect();
-  }, [body, later, ...drawn]);
+  }, [body, later, afresh, ...drawn]);
   useEffect(() => {
-    const reading = new MutationObserver(later);
+    const reading = new MutationObserver(afresh);
     reading.observe(document.documentElement, { attributes: true, attributeFilter: READING });
-    window.addEventListener("resize", later);
-    void document.fonts?.ready.then(later);
-    return () => { reading.disconnect(); window.removeEventListener("resize", later); };
-  }, [later]);
+    window.addEventListener("resize", afresh);
+    void document.fonts?.ready.then(afresh);
+    return () => { reading.disconnect(); window.removeEventListener("resize", afresh); };
+  }, [afresh]);
   const paged = useRef(onPaged);
   paged.current = onPaged;
   useLayoutEffect(() => { if (pages.end) paged.current?.(); }, [pages]);

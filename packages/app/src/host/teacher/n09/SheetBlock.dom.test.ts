@@ -2,11 +2,11 @@
 // One paragraph of the replay's sheet: what the shown change took out stays readable, also when it took out everything.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { drawnText, measureReplayBlocks } from "./pages";
+import { drawnText, type KnownLines, measureReplayBlocks } from "./pages";
 import styles from "./Replay.module.css";
 import { SheetBlock } from "./SheetBlock";
 
@@ -84,5 +84,24 @@ describe("the blocks the pages are cut between", () => {
     expect(blocks.map((b) => [Boolean(b.heading), Boolean(b.intro), Boolean(b.manual), "lines" in b])).toEqual([
       [true, true, false, false], [true, false, false, false], [false, false, false, true], [false, false, false, false], [false, false, false, false], [false, false, true, false],
     ]);
+  });
+
+  it("reads the lines of a paragraph again only when what it draws changed", () => {
+    const body = document.body.appendChild(document.createElement("div"));
+    body.innerHTML = "<p>Prvi</p><p>Drugi</p>";
+    const doms = [...body.querySelectorAll<HTMLElement>("p")];
+    const known: KnownLines = new WeakMap();
+    // The test's document lays nothing out: no line has a box, only who is asked for one counts.
+    const asked = new Set<string>();
+    const read = vi.spyOn(document, "createRange").mockImplementation(() => {
+      const range = new Range();
+      range.getClientRects = () => { asked.add(range.startContainer.textContent ?? ""); return [] as unknown as DOMRectList; };
+      return range;
+    });
+    const pass = () => { asked.clear(); for (const block of measureReplayBlocks(doms, body, known)) (block.lines as () => unknown)(); return [...asked]; };
+    expect([pass(), pass()]).toEqual([["Prvi", "Drugi"], []]);
+    doms[1]!.textContent = "Drugi odlomak";
+    expect([pass(), pass()]).toEqual([["Drugi odlomak"], []]);
+    read.mockRestore();
   });
 });
