@@ -137,17 +137,25 @@ Iz testova koji ostaju uklonjeni su slučajevi koji su crtali obrisane ekrane: m
 | CSV za Merlin i kad nitko nije predao | `teacher/merlin/Merlin.tsx` tada prikazuje samo „Nema predanih radova” |
 | Označena stavka izbornika po početku putanje | svaka ruta navodi svoju stavku u `packages/app/src/routes.ts` |
 
-### Testovi uređivača bez jednakovrijedne zamjene
+### Testovi uređivača i njihove zamjene
 
-Zato `editor-val6` i `editor-val7` ostaju, a s njima i preostali dio `src/app`. Zamjene piše uređivačka linija.
+`editor-val6`, `editor-val7` i preostali dio `src/app` ostaju dok ne prođe i zadnji red ove tablice. Zamjene su pod `packages/app/e2e/`.
 
-| Test | Što nije pokriveno na `/aplikacija/` |
-|---|---|
-| `editor-val6` | rasporedi A, B i C na ekranu (danas „Prilagodi panele”, samo unit testovi) |
-| `editor-val6` | tema lista ostaje nakon osvježavanja |
-| `editor-val6` | ljuska, ladice i axe, djelomično |
-| `editor-val7` | stil citiranja i profil Lektina ostaju nakon osvježavanja |
-| `editor-val7` | oznaka iz naredbe `/provjera` ostaje nakon spremanja i osvježavanja |
+| Test | Što je čuvao | Što to čuva na `/aplikacija/` |
+|---|---|---|
+| `editor-val6` | lijevi rasporedi A, B i C na ekranu i nakon osvježavanja, axe | `editor-postavke-rada.spec.ts` **+** |
+| `editor-val6` | tema lista neovisna o temi aplikacije, i nakon osvježavanja | `editor-postavke-rada.spec.ts` **+** |
+| `editor-val6` | stupci i ladice na 1250, 1050, 760 i 640 px, povratak fokusa, bez vodoravnog pomicanja, axe | `editor-postavke-rada.spec.ts` **+** |
+| `editor-val7` | stil citiranja i profil Lektina s poslužitelja, i nakon osvježavanja | `editor-postavke-rada.spec.ts` **+** |
+| `editor-val7` | oznaka iz naredbe `/provjera` u zapisu na poslužitelju i nakon osvježavanja | `editor-spremanje-osvjezi.spec.ts` **+** |
+| `editor-val6` | desni rasporedi A, B i C | **nije pokriveno: kvar u proizvodu** |
+
+Kvar ima dva dijela:
+
+1. U kartici Mentor stavka „Prilagodi desni panel” otvara dijalog unutar elementa koji se ne prikazuje. Uzrok su dva mjesta: atribut `hidden` u `host/editor/right/MentorTab.tsx` i pravilo `.mentor-tab__chrome { display: none; }` u `host/editor/right/right-panel.css`. Micanje samo jednoga nije dovoljno. Dijalog se ne vidi, a stranica pod njim ne reagira.
+2. Kad se oba pravila maknu, dijalog se nakon promjene rasporeda sam zatvori i fokus se izgubi, jer `RightPanel.tsx` postavke tada crta na drugom mjestu. Lijevi dijalog u istom slučaju ostaje otvoren do „Gotovo”.
+
+Testovi za desne rasporede (`editor-desni-rasporedi.spec.ts`) zato padaju i dodaju se s popravkom uređivača; tek tada se briše stari zaslon rada.
 
 ### Ostalo bez korisnika u proizvodu
 
@@ -157,7 +165,7 @@ Zato `editor-val6` i `editor-val7` ostaju, a s njima i preostali dio `src/app`. 
 
 ## Skupina B: ide zajedno s ostatkom naslijeđene aplikacije `src/app`
 
-Uvjet: e2e testovi `editor-val6` i `editor-val7` dobiju jednakovrijednu zamjenu na `/aplikacija/`. Danas pokreću naslijeđenu aplikaciju.
+Uvjet: zamjenu na `/aplikacija/` dobiju i desni rasporedi iz `editor-val6` (vidi „Testovi uređivača i njihove zamjene”). `editor-val6` i `editor-val7` danas pokreću naslijeđenu aplikaciju.
 
 Uz brisanje se mijenjaju i mjesta koja spominju `src/app`: `package.json` (`next:dev`, `next:build`), korijenski `next.config.ts` i `tsconfig.json`, `src/middleware.ts`, `knip.json`, `scripts/crta-lint/iznimke.json`.
 
