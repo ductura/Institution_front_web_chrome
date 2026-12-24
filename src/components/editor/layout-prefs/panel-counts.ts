@@ -27,7 +27,7 @@ export function openCommentsLabel(count: number): string {
  * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
  * like the comments count, it leaves with the card.
  */
-/** The groups whose tab count a card inside them reports: "work" the fresh messages, "review" the checks that block submission (the Upute view of Pregled). */
+/** The groups whose tab count a card inside them reports: "work" the fresh messages, "review" the marks left for later (the Upute view of Pregled). */
 export type CountedGroup = "work" | "review";
 
 export const GroupCountReport = createContext<(group: CountedGroup, count: number) => void>(() => undefined);
@@ -42,9 +42,9 @@ export function freshLabel(count: number): string {
   return `${count} ${count === 1 ? "novo" : "novih"}`;
 }
 
-/** Prototype `upute` badge: the number of findings that block the submission. */
-export function blockingLabel(count: number): string {
-  return `${count} ${count === 1 ? "stavka blokira" : "stavki blokira"} predaju`;
+/** The `upute` badge: the marks left for later. They never stop the submission, so the label does not say so. */
+export function placesLabel(count: number): string {
+  return `${count} ${pluralHr(count, "mjesto", "mjesta", "mjesta")} za dopunu`;
 }
 
 /** ED-CIJELI §2.1 (prototype prune.js `ctxAlerts`): the alert row's line for what the mentor wrote after this person last looked. */
