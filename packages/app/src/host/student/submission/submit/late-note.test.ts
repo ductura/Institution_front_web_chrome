@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-// The editor's note after the deadline: said only when the server's late rule, or the teacher's exception for this
+// The second line of "Predaja rada" after the deadline: said only when the server's late rule, or the teacher's exception for this
 // student, still takes the work; nothing is read before the deadline and a failed read says nothing.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LateNote, untilNext } from "./LateNote";
+import { SubmitRow } from "../../../editor/work/review/SubmitRow";
+import { lateNoteFor, untilNext } from "./late-note";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const DUE = "2026-11-08T22:59:00.000Z";
 const UNTIL = "2026-11-12T22:59:00.000Z";
 const AFTER = "2026-11-10T12:00:00.000Z";
+const SAID = "Rok je prošao, predaja je još moguća";
 const calls: string[] = [];
 let answers: Record<string, unknown> = {};
 vi.mock("../../../../../../../src/client/api", async (actual) => ({
@@ -35,21 +37,24 @@ async function mount(now: string, extendedDueAt: string | null = null) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(LateNote, { assignmentId: ID, workState: "in_progress", dueAt: DUE, extendedDueAt })); await vi.advanceTimersByTimeAsync(0); });
-  return () => host.querySelector('[role="note"]')?.textContent ?? null;
+  const useLate = lateNoteFor(ID, "in_progress", DUE, extendedDueAt);
+  await act(async () => { root?.render(h(SubmitRow, { assignmentId: ID, useLate, onNavigate: () => undefined })); await vi.advanceTimersByTimeAsync(0); });
+  return () => host.querySelector("a > span > small")?.textContent ?? null;
 }
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-describe("LateNote", () => {
-  it("says that a late submission is taken and marked, when the assignment allows it", async () => {
+describe("the row after the deadline", () => {
+  it("says in the row itself, seen and read aloud, that the work can still be submitted, when the assignment allows it", async () => {
     answers = rule(true);
-    expect((await mount(AFTER))()).toMatch(/^Rok je prošao .+\. Zadatak dopušta predaju nakon roka; predaja će biti označena kao predaja nakon roka\.$/);
+    expect((await mount(AFTER))()).toBe(SAID);
+    expect(document.querySelector("a")?.getAttribute("aria-label")).toBe(`Predaja rada. ${SAID}`);
+    expect(document.querySelectorAll("p, [role=note]")).toHaveLength(0);
   });
 
-  it("names the teacher's exception, and stops saying it once the exception has ended", async () => {
+  it("says the same under the teacher's exception, and stops saying it once the exception has ended", async () => {
     answers = rule(false, UNTIL);
     const note = await mount(AFTER);
-    expect(note()).toMatch(/Nastavnik je za Vas iznimno odobrio kasnu predaju do /);
+    expect(note()).toBe(SAID);
     await pass(Date.parse(UNTIL) - Date.parse(AFTER) + 10);
     expect(note()).toBeNull();
   });
@@ -69,7 +74,7 @@ describe("LateNote", () => {
     expect(note()).toBeNull();
     expect(calls).toEqual([]);
     await pass(60_010);
-    expect(note()).toMatch(/Zadatak dopušta predaju nakon roka/);
+    expect(note()).toBe(SAID);
     expect(calls).toHaveLength(2);
   });
 
@@ -78,7 +83,7 @@ describe("LateNote", () => {
     const note = await mount("2026-11-12T22:58:00.000Z", UNTIL);
     expect(note()).toBeNull();
     await pass(60_010);
-    expect(note()).toMatch(/Zadatak dopušta predaju nakon roka/);
+    expect(note()).toBe(SAID);
   });
 });
 

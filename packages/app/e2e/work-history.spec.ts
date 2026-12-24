@@ -1,5 +1,5 @@
 // ED-16 (NF2-P14): "Povijest rada". The Prikaz menu item and Ctrl+K open
-// the same dialog: the list "Poslane verzije", one version only for
+// the same dialog: the lists "Poslane verzije" and "Kopije rada", one version only for
 // reading, and the way to "Usporedba predaja", a window of its own (ED-OGL-26, submission-compare.spec.ts). The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
@@ -102,15 +102,21 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await openHistory(page);
       await expect(dialog.getByRole("heading", { name: "Povijest rada" })).toBeVisible();
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
-      const rows = dialog.getByRole("region", { name: "Poslane verzije" }).getByRole("listitem");
+      const rows = dialog.getByRole("listitem");
       await expect(rows).toHaveCount(3);
-      await expect(rows.nth(0)).toContainText("Predaja 2");
-      await expect(rows.nth(1)).toContainText("Verzija 3");
-      await expect(rows.nth(2)).toContainText("Predaja 1");
+      const sent = dialog.getByRole("region", { name: "Poslane verzije" }).getByRole("listitem");
+      await expect(sent).toHaveCount(2);
+      await expect(sent.nth(0)).toContainText("Predaja 2");
+      await expect(sent.nth(1)).toContainText("Predaja 1");
+      const copies = dialog.getByRole("region", { name: "Kopije rada" }).getByRole("listitem");
+      await expect(copies).toHaveCount(1);
+      await expect(copies.first()).toContainText("Verzija 3");
       await axe(page, info, `work-history-list-${width}-${theme}`);
       await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Usporedba predaja" })).toBeVisible();
       await expect(dialog.getByText("Ogledni novi odlomak.")).toBeVisible();
+      // The window of the comparison can still be fading in.
+      await settle(page);
       await axe(page, info, `work-history-compare-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
       await page.keyboard.press("Escape");
@@ -118,7 +124,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await openHistory(page);
       await expect(rows).toHaveCount(3);
 
-      const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
+      const first = copies.first().getByRole("button", { name: /^Verzija 3/ });
       await first.focus();
       await page.keyboard.press("Enter");
       await expect(dialog.getByRole("heading", { name: "Usporedba s točkom „Verzija 3”" })).toBeVisible();

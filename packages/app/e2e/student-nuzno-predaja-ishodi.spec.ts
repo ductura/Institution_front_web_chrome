@@ -396,7 +396,8 @@ for (const width of [400, 1280]) {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
     const now = "2026-11-10T12:00:00+01:00";
-    const note = page.getByRole("note").filter({ hasText: "Rok je prošao" });
+    const row = page.getByRole("region", { name: "Predaja rada", exact: true }).getByRole("link");
+    const note = row.getByText("Rok je prošao, predaja je još moguća", { exact: true });
     const open = async (allowed: boolean) => {
       await student(page, { now, late: { allowed, exceptionsUntil: [] } });
       const read = page.waitForResponse((r) => r.url().endsWith("/late-submission-exceptions"), { timeout: 45_000 });
@@ -411,9 +412,17 @@ for (const width of [400, 1280]) {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await open(true);
     await expect(note).toHaveCount(1);
-    await expect(note).toHaveText(/Zadatak dopušta predaju nakon roka; predaja će biti označena kao predaja nakon roka\.$/);
+    await expect(row).toHaveAccessibleName(/^Predaja rada\. Rok je prošao, predaja je još moguća/);
+    await expect(page.getByRole("note").filter({ hasText: "Rok je prošao" })).toHaveCount(0);
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport({ ratio: 0.99 });
+    // The row is drawn as its neighbour with a second line. The narrower panel at 1280 px has no room for the sentence
+    // beside the count, so there it takes two lines and only the height differs.
+    const drawn = (target: typeof row) => target.evaluate((el, oneLine) => {
+      const small = getComputedStyle(el.querySelector("small")!), box = getComputedStyle(el);
+      return [oneLine ? Math.round(el.getBoundingClientRect().height) : null, box.padding, box.borderBottom, small.fontSize, small.color, small.lineHeight];
+    }, width === 400);
+    expect(await drawn(row)).toEqual(await drawn(page.getByRole("button", { name: /od 50 priloga/ })));
     for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme);
       await axe(page, info, `rok-prosao-${width}-${theme}`);
