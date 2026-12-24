@@ -22,7 +22,6 @@ import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 import { parseRevisionDocument } from "../../shared/slides/document.ts";
 import { readStudentSubmissionStyle } from "../../shared/submission-styles";
-import { submissionStylesCall } from "../../shared/submission-styles-transport";
 import { readTeam } from "../work-team/read";
 
 import { SubmittedSlides } from "./SubmittedSlides";
@@ -127,7 +126,7 @@ function useSubmissionStyle(assignmentId: string | undefined, submissionId: stri
   useEffect(() => {
     if (assignmentId === undefined || submissionId === undefined) return;
     let live = true;
-    void readStudentSubmissionStyle(submissionStylesCall, assignmentId, submissionId).then((style) => {
+    void readStudentSubmissionStyle(createApi(), assignmentId, submissionId).then((style) => {
       if (live) setState({ of: submissionId, read: style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" } });
     });
     return () => { live = false; };

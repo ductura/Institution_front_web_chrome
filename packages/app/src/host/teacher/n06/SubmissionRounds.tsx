@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { goToSignIn } from "@/client/api";
+import { createApi, goToSignIn } from "@/client/api";
 import { readTeacherSubmissionStyle } from "../../shared/submission-styles";
-import { submissionStylesCall } from "../../shared/submission-styles-transport";
 import { useRegion } from "../../settings/region/use-region";
 import DocumentText from "../submissions/DocumentText";
 import { submissionsMessages } from "../submissions/messages.hr";
@@ -19,7 +18,7 @@ type Opened = { document: string; style: WorkStyleRead };
 /** The round's text with the style it was submitted in (D-332); a failed style never hides the text. */
 async function openRound(documentId: string, round: Round) {
   const [text, style] = await Promise.all([
-    readRound(documentId, round), readTeacherSubmissionStyle(submissionStylesCall, documentId, round.submissionId),
+    readRound(documentId, round), readTeacherSubmissionStyle(createApi(), documentId, round.submissionId),
   ]);
   if (text.kind !== "ready") return text;
   if (style.kind === "signedOut") return { kind: "signedOut" as const };

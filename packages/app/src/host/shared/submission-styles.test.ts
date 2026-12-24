@@ -1,21 +1,25 @@
 // D-332: the style of a submission is found by submissionId; anything unanswered is a failed read. Invented data only.
 import { describe, expect, it, vi } from "vitest";
 
+import { createApi } from "@/client/api";
+import { stubCall, type LooseReply } from "./api-call-stub";
 import { readStudentSubmissionStyle, readTeacherSubmissionStyle, type SubmissionStylesCall } from "./submission-styles";
-import { submissionStylesCall } from "./submission-styles-transport";
 
 const FIRST = "izmisljena-predaja-0001";
 const SECOND = "izmisljena-predaja-0002";
 const listed = [{ submissionId: FIRST, citationStyle: "fpzg" }, { submissionId: SECOND, citationStyle: "apa" }];
-const answering = (answer: Awaited<ReturnType<SubmissionStylesCall>>) => vi.fn(async () => answer);
+const answering = (answer: LooseReply) => {
+  const seen = vi.fn(async (..._sent: unknown[]) => answer);
+  return { call: stubCall<SubmissionStylesCall>(seen), seen };
+};
 
 describe("style of one submission", () => {
   it("is matched by submissionId, whatever the order of the list", async () => {
     for (const submissions of [listed, [...listed].reverse()]) {
-      const call = answering({ ok: true, body: { submissions } });
+      const { call, seen } = answering({ ok: true, status: 200, body: { submissions } });
       expect(await readTeacherSubmissionStyle(call, "izmisljeni-rad", FIRST)).toEqual({ kind: "ready", citationStyle: "fpzg" });
       expect(await readStudentSubmissionStyle(call, "izmisljeni-zadatak", SECOND)).toEqual({ kind: "ready", citationStyle: "apa" });
-      expect(call.mock.calls).toEqual([
+      expect(seen.mock.calls).toEqual([
         ["teacher.work-submission-citation-styles.get", { params: { documentId: "izmisljeni-rad" }, query: undefined, body: undefined }],
         ["student.assignment-submission-citation-styles.get", { params: { assignmentId: "izmisljeni-zadatak" }, query: undefined, body: undefined }],
       ]);
@@ -23,20 +27,30 @@ describe("style of one submission", () => {
   });
 
   it("fails when the submission is not in the list, and never takes another one's style", async () => {
-    const call = answering({ ok: true, body: { submissions: listed.slice(0, 1) } });
+    const { call } = answering({ ok: true, status: 200, body: { submissions: listed.slice(0, 1) } });
     expect(await readTeacherSubmissionStyle(call, "izmisljeni-rad", SECOND)).toEqual({ kind: "failed" });
   });
 
   it("tells a signed-out reader from a failed read", async () => {
-    expect(await readTeacherSubmissionStyle(answering({ ok: false, status: 401 }), "izmisljeni-rad", FIRST)).toEqual({ kind: "signedOut" });
+    expect(await readTeacherSubmissionStyle(answering({ ok: false, status: 401 }).call, "izmisljeni-rad", FIRST)).toEqual({ kind: "signedOut" });
     for (const status of [403, 404, 503]) {
-      expect(await readTeacherSubmissionStyle(answering({ ok: false, status }), "izmisljeni-rad", FIRST)).toEqual({ kind: "failed" });
+      expect(await readTeacherSubmissionStyle(answering({ ok: false, status }).call, "izmisljeni-rad", FIRST)).toEqual({ kind: "failed" });
     }
     const offline: SubmissionStylesCall = async () => { throw new Error("offline"); };
     expect(await readStudentSubmissionStyle(offline, "izmisljeni-zadatak", FIRST)).toEqual({ kind: "failed" });
   });
 
-  it("is a failed read until the pinned contract carries the routes", async () => {
-    expect(await readStudentSubmissionStyle(submissionStylesCall, "izmisljeni-zadatak", FIRST)).toEqual({ kind: "failed" });
+  it("goes through the generated client to the route of each reader", async () => {
+    const assignment = "00000000-0000-4000-8000-0000000000b1";
+    const submissionId = "00000000-0000-4000-8000-0000000000a1";
+    const fetched = vi.fn(async (_url: string) => new Response(JSON.stringify({ submissions: [{ submissionId, citationStyle: "ieee" }] }),
+      { status: 200, headers: { "content-type": "application/json" } }));
+    const api = createApi({ baseUrl: "https://ustanova.primjer", fetchImpl: fetched as unknown as typeof fetch });
+    expect(await readStudentSubmissionStyle(api, assignment, submissionId)).toEqual({ kind: "ready", citationStyle: "ieee" });
+    expect(await readTeacherSubmissionStyle(api, "izmisljeni-rad", submissionId)).toEqual({ kind: "ready", citationStyle: "ieee" });
+    expect(fetched.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      `/api/v1/student/assignments/${assignment}/submissions/citation-styles`,
+      "/api/v1/teacher/works/izmisljeni-rad/submissions/citation-styles",
+    ]);
   });
 });

@@ -1,0 +1,94 @@
+// D-332: a submitted work keeps the citation style of the moment it was submitted. The institution changed its
+// setting to IEEE afterwards; every submission is still shown in its own style, matched by submissionId and never
+// by its place in the list. Every person, text and identifier is invented.
+import { expect, test, type Page } from "./fixtures/test";
+import { PREDANI_RAD } from "../test-fakes/viz-nastavnik";
+import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
+import { generatedServer } from "./viz/server";
+
+const AT = "2026-11-04T09:00:00.000Z";
+const SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+const TEXT = "Kompost nastaje razgradnjom biljnih ostataka ";
+const CITED = JSON.stringify({
+  schemaVersion: 2,
+  sources: [{ id: SOURCE, type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ivo" }], year: 2019,
+    title: "Ogledna knjiga o kompostu", place: "Zagreb", publisher: "Ogledna naklada" }],
+  nodes: [{ type: "paragraph", id: "bbbbbbbb-bbbb-4bbb-8bbb-000000000001",
+    children: [{ type: "text", text: TEXT, marks: [] }, { type: "citation", sourceId: SOURCE }] }],
+});
+const id = (n: number) => `00000000-0000-4000-8000-0000000000a${n}`;
+const round = (n: number, revision: number) =>
+  ({ kind: "submission", id: id(n), attempt: n, submissionId: id(n), revision, at: AT, afterDeadline: false, receipt: null });
+
+/** The "puno" scenario with the given answers in front of it; `null` lets the scenario answer. */
+async function serve(page: Page, role: "student" | "teacher", answer: (path: string, scenario: () => Record<string, unknown>) => unknown) {
+  const server = generatedServer("puno");
+  const reads: string[] = [];
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/submissions/citation-styles")) reads.push(path);
+    const result = server.answer(role, req.method(), path, req.postData());
+    const own = req.method() === "GET"
+      ? answer(path, () => JSON.parse(String((result as { body?: unknown }).body)) as Record<string, unknown>) : null;
+    if (own !== null) return route.fulfill({ json: own });
+    if (result === "hang") return undefined;
+    if (path === `/api/v1/live/${PREDANI_RAD}` && role === "teacher") {
+      return route.fulfill({ ...result, headers: { ...result.headers, "ductus-live-state": "submitted" } });
+    }
+    return route.fulfill(result);
+  });
+  return reads;
+}
+
+test("the student's work returned for revision keeps the style it was submitted in", async ({ page }) => {
+  let submissionId = "";
+  const reads = await serve(page, "student", (path, scenario) => {
+    if (path === "/api/v1/notifications/returned-for-revision") return { notifications: [{
+      id: id(9), targetId: T3, documentId: "izmisljeni-rad-0003", comment: "Ogledni komentar: doradite uvod.",
+      revisionDueAt: "2026-12-15T12:00:00.000Z", createdAt: AT, readAt: null }], nextBefore: null };
+    if (path.endsWith("/text-check-config")) return { ...scenario(), citationStyle: "ieee" };
+    if (path === `/api/v1/student/assignments/${T3}/submission`) {
+      const state = scenario() as { receipt: { payload: { submissionId: string } } };
+      submissionId = state.receipt.payload.submissionId;
+      return state;
+    }
+    if (path.endsWith("/submissions/citation-styles")) return { submissions: [
+      { submissionId: id(8), citationStyle: "vancouver" }, { submissionId, citationStyle: "apa" }] };
+    const version = /^\/api\/v1\/works\/[^/]+\/versions\/(\d+)$/.exec(path);
+    return version ? { ...scenario(), revision: Number(version[1]), document: CITED } : null;
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
+  const sheet = page.locator("[data-submitted-editor]");
+  await expect(sheet.getByText(TEXT.trim())).toBeVisible();
+  await expect(sheet).toContainText("(Oglednić, 2019)");
+  await expect(sheet).not.toContainText("[1]");
+  expect(new Set(reads)).toEqual(new Set([`/api/v1/student/assignments/${T3}/submissions/citation-styles`]));
+});
+
+test("the teacher opens an earlier round in the style of that round", async ({ page }) => {
+  const reads = await serve(page, "teacher", (path) => {
+    if (path === `/api/v1/works/${PREDANI_RAD}/versions`) return { versions: [
+      { kind: "submission", revision: 7, savedMinute: AT, afterDeadline: false }], nextBeforeRevision: null };
+    if (path.startsWith(`/api/v1/teacher/assignments/${T1}/students/`) && path.endsWith("/submission-history")) {
+      return { events: [round(1, 2), round(2, 4), round(3, 7)] };
+    }
+    const version = /\/submission-versions\/(\d+)$/.exec(path);
+    if (version) return { revision: Number(version[1]), round: version[1] === "2" ? 1 : 2, current: false, document: CITED };
+    // The newest first: the order is not the order of the rounds.
+    if (path.endsWith("/submissions/citation-styles")) return { submissions: [
+      { submissionId: id(3), citationStyle: "vancouver" }, { submissionId: id(2), citationStyle: "ieee" },
+      { submissionId: id(1), citationStyle: "apa" }] };
+    return null;
+  });
+  await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
+  await page.getByRole("button", { name: /^Verzija 7/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Sve predaje" }).click();
+  await dialog.getByRole("button", { name: /^Predaja 1/ }).click();
+  await expect(dialog.getByText(TEXT.trim())).toBeVisible();
+  await expect(dialog).toContainText("(Oglednić, 2019)");
+  await expect(dialog).not.toContainText("[1]");
+  expect(new Set(reads)).toEqual(new Set([`/api/v1/teacher/works/${PREDANI_RAD}/submissions/citation-styles`]));
+});
