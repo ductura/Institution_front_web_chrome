@@ -57,6 +57,7 @@ import {
   BLOCK_ATOM_FIELDS,
   blockAtomFromAttrs,
   blockAtomToAttrs,
+  fittingAttrs,
   isBlockAtomType,
   type BlockAtomNode,
   type BlockAtomType,
@@ -464,7 +465,7 @@ export const Table = blockAtom("table").extend({
       fieldsOf: (attrs) => blockAtomFromAttrs("table", attrs),
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
-        return node ? { ...attrs, ...blockAtomToAttrs(node) } : null;
+        return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
       },
       tidy: tidyText,
     });
@@ -534,7 +535,7 @@ export const BlockAtomCommands = Extension.create({
           const merged = { ...blockAtomFromAttrs(type, selection.node.attrs), ...fields };
           const node = validBlockAtom(type, tidyFields(merged));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...blockAtomToAttrs(node) });
+          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...blockAtomToAttrs(node) }));
           return true;
         },
       updateBlockAtomAt:
@@ -545,7 +546,7 @@ export const BlockAtomCommands = Extension.create({
           const type = target.type.name as BlockAtomType;
           const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(pos, undefined, { ...target.attrs, ...blockAtomToAttrs(node) });
+          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node) }));
           return true;
         },
     };

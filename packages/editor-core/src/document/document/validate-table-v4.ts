@@ -8,9 +8,11 @@
 import { isPlainObject } from "../json";
 import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
+  COLUMN_WIDTH_UNIT,
   MAX_FIGURE_TEXT_CODE_POINTS,
   MAX_TABLE_CELLS,
   MAX_TABLE_CELL_CODE_POINTS,
+  MIN_COLUMN_WIDTH,
   type NodeId,
   type TableCellFill,
   type TableMerge,
@@ -34,6 +36,8 @@ export const TABLE_FIELDS = new Set([
   "title",
   "source",
 ]);
+/** The table of document v5: v4 and the widths of its columns. */
+export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, "columnWidths"]);
 const COLOR = /^#[0-9a-f]{6}$/;
 
 /** A JSON integer: safe, and never -0 (contract §1). */
@@ -101,6 +105,8 @@ export function validateTable(
   }
   let merges: TableMerge[] | undefined;
   let cellFills: TableCellFill[] | undefined;
+  // `columnWidths` reaches here only from v5: the caller refuses the key in v4.
+  const hasWidths = Object.hasOwn(raw, "columnWidths");
   if (rows !== null) {
     const covered = new Set<string>();
     merges = Object.hasOwn(raw, "merges")
@@ -109,6 +115,9 @@ export function validateTable(
     cellFills = Object.hasOwn(raw, "cellFills")
       ? validateCellFills(raw.cellFills, `${path}.cellFills`, rows, covered, errors)
       : undefined;
+    if (hasWidths && !areColumnWidths(raw.columnWidths, rows[0]!.length)) {
+      errors.push({ path: `${path}.columnWidths`, code: "TABLE_COLUMN_WIDTHS_INVALID" });
+    }
   }
   if (id === null || rows === null || errors.length > before) return null;
   return {
@@ -122,7 +131,19 @@ export function validateTable(
     ...(cellFills ? { cellFills } : {}),
     ...(merges ? { merges } : {}),
     ...texts,
+    ...(hasWidths ? { columnWidths: [...(raw.columnWidths as number[])] } : {}),
   };
+}
+
+/** Contract v5 §2.5: one integer per column, none too narrow, with the one sum that keeps a ratio written one way. */
+export function areColumnWidths(value: unknown, columns: number): value is number[] {
+  const total = COLUMN_WIDTH_UNIT * columns;
+  return (
+    Array.isArray(value) &&
+    value.length === columns &&
+    Array.from(value).every((width: unknown) => isInteger(width, MIN_COLUMN_WIDTH, total)) &&
+    (value as number[]).reduce((sum, width) => sum + width, 0) === total
+  );
 }
 
 export function isColor(value: unknown): value is string {

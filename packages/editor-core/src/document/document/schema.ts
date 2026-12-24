@@ -496,7 +496,9 @@ export type InlineNodeV4 =
  *   - `level` of a list item: 1 or 2 (absent is the top level 0);
  *   - `align` of a paragraph: center, right or justify (absent is left);
  *   - `indent` of a paragraph: 1 to MAX_PARAGRAPH_INDENT steps (absent is 0);
- *   - `alt` of an image: a tidy text;
+ *   - `alt` of an image: a tidy text; `wrap`: only `true`, on a picture at a
+ *     side of an upright page; `chartSource`: the table it was drawn from;
+ *   - `columnWidths` of a table: one share per column (absent is equal widths);
  *   - the `strike` mark.
  */
 export const DOCUMENT_SCHEMA_VERSION_V5 = 5;
@@ -508,6 +510,17 @@ export const PARAGRAPH_ALIGNMENTS = ["center", "right", "justify"] as const;
 export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
 export const MAX_PARAGRAPH_INDENT = 4;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
+/** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
+export const COLUMN_WIDTH_UNIT = 100;
+export const MIN_COLUMN_WIDTH = 10;
+export const CHART_KINDS = ["bar", "line"] as const;
+export type ChartKind = (typeof CHART_KINDS)[number];
+/**
+ * The table a chart was drawn from (contract v5 §2.7): its block id and the
+ * SHA-256 of the JCS of its `{header, rows}` at that moment. The table may be
+ * gone or changed since; that is what the field is there to show.
+ */
+export type ChartSource = { kind: ChartKind; tableId: NodeId; tableSha256: string };
 
 export type ParagraphNodeV4 = {
   type: "paragraph";
@@ -588,6 +601,10 @@ export type ImageNode = {
   source?: string;
   /** v5 only. */
   alt?: string;
+  /** v5 only: the text runs beside the picture, on the side `align` leaves free. */
+  wrap?: true;
+  /** v5 only. */
+  chartSource?: ChartSource;
 };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 
@@ -631,4 +648,6 @@ export type TableNode = {
   merges?: TableMerge[];
   title?: string;
   source?: string;
+  /** v5 only: one share per column. */
+  columnWidths?: number[];
 };
