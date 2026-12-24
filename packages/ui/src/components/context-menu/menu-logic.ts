@@ -45,13 +45,13 @@ export function menuOpensFor(event: { shiftKey: boolean; pointerType?: string },
 export function placeMenu(
   anchor: Point, size: { width: number; height: number }, viewport: { width: number; height: number }, margin = 8, topInset = 0,
 ): Point & { maxHeight?: number } {
-  const fit = (at: number, length: number, room: number, top: number) => {
+  const fit = (at: number, length: number, room: number, upperEdge: number) => {
     const start = at + length + margin > room ? at - length : at;
-    return Math.max(top, Math.min(start, room - length - margin));
+    return Math.max(upperEdge, Math.min(start, room - length - margin));
   };
-  const top = Math.max(margin, topInset);
-  const room = viewport.height - margin - top;
-  const placed: Point & { maxHeight?: number } = { x: fit(anchor.x, size.width, viewport.width, margin), y: fit(anchor.y, size.height, viewport.height, top) };
+  const upperEdge = Math.max(margin, topInset);
+  const room = viewport.height - margin - upperEdge;
+  const placed: Point & { maxHeight?: number } = { x: fit(anchor.x, size.width, viewport.width, margin), y: fit(anchor.y, size.height, viewport.height, upperEdge) };
   if (topInset > 0 && size.height > room) placed.maxHeight = Math.max(0, room);
   return placed;
 }
