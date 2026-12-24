@@ -62,12 +62,12 @@ export function provjeraRows(doc: ReviewDoc, holes: number, wordRange: Range): R
  * state glyph (CircleCheck, Info, CircleDashed), `note`, then `row('rehearsal', 'ClipboardCheck', ...)`. Same parts as the
  * other sample panels (panels/parts); the caller wraps this in `data-ogl`.
  */
-export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void }) {
+export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup, personal = false }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void; personal?: boolean }) {
   const lekta = useDialogOffered("lekta");
   const rulesOffered = useDialogOffered("rules");
   const settled = useSettledValue(doc, restMs);
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
-  const rows = useMemo(() => provjeraRows(settled, holes, wordRange), [settled, holes, wordRange]);
+  const rows = useMemo(() => provjeraRows(settled, holes, wordRange).filter((row) => !personal || row.id !== "mentor"), [settled, holes, wordRange, personal]);
   const open = rows.filter((row) => row.ok === false).length;
   return (
     <div data-provjera="">
@@ -82,7 +82,7 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
           onClick={() => (row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
       ))}
       <Note>{p.note}</Note>
-      <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />
+      {!personal && <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />}
     </div>
   );
 }

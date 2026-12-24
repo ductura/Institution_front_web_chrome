@@ -57,7 +57,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/student/zadatak/[id]/recenzija-radova", "Recenzija radova", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/primljene", "Primljene recenzije", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/rad/[taskId]", "Recenzija rada", "side", true),
-  s("/student/skica/[skicaId]", "Skica", "side"),
+  s("/student/skica/[skicaId]", "Skica", "none", false, true),
   s("/student/radni-prostor/[assignmentId]", "Radni prostor", "none", false, true),
   s("/student/radni-prostor/[assignmentId]/predaja", "S-31 Izjava", "none", false, true),
   s("/student/radni-prostor/[assignmentId]/predaja/pregled", "S-30 Pregled prije predaje", "none", false, true),
@@ -109,10 +109,10 @@ export function withoutShell(route: string, role: Role | null): boolean {
 /**
  * DIZ-TECNA-LJESTVICA: the work routes (every path with a "rad" segment: the teacher's view of a work and its
  * replay, a reviewed work, the language check; and, since NAZ-ULOGE-ADRESE, every path under the student's
- * "radni-prostor": the editor and its pages) keep the window's scale. The editor scales its own body
+ * "radni-prostor": the editor and its pages, and a skica in the same editor) keep the window's scale. The editor scales its own body
  * (editor-scale.ts), so a shell zoom on top would multiply; ED-TECNA-LJESTVICA brings them together.
  */
-const WORK_SEGMENTS: ReadonlySet<string> = new Set(["rad", "radni-prostor"]);
+const WORK_SEGMENTS: ReadonlySet<string> = new Set(["rad", "radni-prostor", "skica"]);
 
 export function keepsWindowScale(route: string): boolean {
   return route.split("/").some((segment) => WORK_SEGMENTS.has(segment));

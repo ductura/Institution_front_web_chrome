@@ -4,7 +4,7 @@ import { REVIEW_MARK } from "../../../../../../src/components/editor/citations/r
 type Block = { type: { name: string }; textContent: string };
 type PmDoc = { toJSON(): unknown; forEach(callback: (node: Block) => void): void };
 
-const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
+export const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** Open "Za provjeru" marks under each heading (as the help's `holesOf` and the status bar), in heading order. */
 export function chapterHoles(doc: Pick<PmDoc, "forEach">): readonly number[] {

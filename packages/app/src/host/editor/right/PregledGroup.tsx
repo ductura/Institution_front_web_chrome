@@ -72,7 +72,7 @@ const openGroup = (id: ProvjeraGroup): void => {
 
 const browserStorage =(): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute, personal = false }: {
   /**
    * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
    * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
@@ -84,6 +84,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   documentId: string;
   /** The work's assignment; without it the quote check (ED-40) is not shown. */
   assignmentId?: string;
+  /** A text of one's own on this device (a skica): nothing about a mentor or a submission is offered. */
+  personal?: boolean;
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
@@ -113,16 +115,16 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const uputeCard = upute === undefined || !uputeBox ? null : createPortal(
     <div data-upute-view="" hidden={!uputeShown}><ViewShownContext.Provider value={view === "upute"}>{upute}</ViewShownContext.Provider></div>, uputeBox);
   const uputeHolder = uputeShown ? null : <div hidden ref={attachUpute} />;
-  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}{uputeHolder}</>;
-
-  const here = chapterAt(doc, snapshot.from);
-  const scope: PregledScope = wholeWork || here < 0 ? WHOLE : chapterScope(here);
-  const own = view === "provjere" || view === "oblik" || view === "upute";
   // The current view's tab is scrolled into the row when the view changes (the row scrolls sideways).
   const tabRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
     tabRow.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [view, more]);
+  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}{uputeHolder}</>;
+
+  const here = chapterAt(doc, snapshot.from);
+  const scope: PregledScope = wholeWork || here < 0 ? WHOLE : chapterScope(here);
+  const own = view === "provjere" || view === "oblik" || view === "upute";
   const chooser = (
     <div role="group" aria-label={t.views} className={tabs.tabs} ref={tabRow}>
       {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
@@ -134,7 +136,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
     <section aria-label={t.title} data-pregled="">
       {/* The sample's "Provjera" pane (faculties.js checkPane); everything else is in the window below. */}
       <div data-ogl="">
-        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} />
+        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} personal={personal} />
         <Row icon="ListChecks" title={t.allTools} onClick={() => setView("pocetak")} />
       </div>
       {uputeHolder}

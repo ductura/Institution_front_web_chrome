@@ -12,6 +12,9 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
   it("leaves the shell out only where the prototype says none and the page draws its own frame", () => {
     expect(withoutShell("/student/radni-prostor/abc", "student")).toBe(true);
     expect(withoutShell("/student/radni-prostor/abc", "teacher")).toBe(false);
+    // ED-OGL-13: a skica is written in the editor's own frame.
+    expect(withoutShell("/student/skica/nova", "student")).toBe(true);
+    expect(withoutShell("/student/skica/abc", "teacher")).toBe(false);
     // VIZ-S4b: the four steps of the submission (S-30, S-31, S-32) are the whole window, as in the prototype.
     for (const step of ["", "/izjava", "/pregled", "/slanje", "/potvrda"]) expect(withoutShell(`/student/radni-prostor/abc/predaja${step}`, "student"), step).toBe(true);
     expect(withoutShell("/student/radni-prostor/abc/predaja/pregled", "teacher")).toBe(false);
