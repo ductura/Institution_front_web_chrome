@@ -74,7 +74,7 @@ async function student(page: Page, answers: Answers = {}) {
     if (req.method() === "GET" && path.endsWith("/declaration-v3")) return route.fulfill({ json: CONFIRMED });
     if (req.method() === "POST" && path === "/api/v1/evidence/open") return route.fulfill({ json: OPENED });
     // WEB-V17-FORMAT-CHECK: invented format rules for the form check of step 3.
-    if (req.method() === "GET" && path.endsWith("/format-rules")) return route.fulfill({ json: { wordMin: 100, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: null, size: null, spacing: null } });
+    if (req.method() === "GET" && path.endsWith("/format-rules/v3")) return route.fulfill({ json: { wordMin: 100, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: null, size: null, spacing: null } });
     if (req.method() === "GET" && path.endsWith("/requirements") && answers.range) return route.fulfill({ json: { wordRange: answers.range } });
     if (req.method() === "GET" && path.endsWith("/late-submission")) {
       return answers.late === undefined ? route.fulfill({ status: 503, json: { status: "unavailable" } }) : route.fulfill({ json: { lateSubmissionAllowed: answers.late.allowed } });

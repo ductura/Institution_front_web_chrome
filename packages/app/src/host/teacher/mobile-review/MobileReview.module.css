@@ -42,8 +42,8 @@
 /* NF-5 PG-12: below the prototype's 760 px break a dialog takes the whole screen, and in the review
    (data-touch="large") every control is a 44 px target (--target). Nothing here applies from 760 px up. */
 @media (max-width: 759px) {
-  /* Editor drawers reserve space for their own navigation and header. */
-  .review dialog[open]:where(:not([data-drawer-side])) {
+  /* Editor drawers reserve space for their own navigation and header; the reader of a submitted work has its own sheets. */
+  .review dialog[open]:where(:not([data-drawer-side], [data-predani-rad] *)) {
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;

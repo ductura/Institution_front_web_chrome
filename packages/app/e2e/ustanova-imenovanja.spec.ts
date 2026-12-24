@@ -1,5 +1,5 @@
 // ARH-D1: administrators and network engineers on /ustanova/korisnici over a fake institution server (page.route).
-// Main flow: the administrator sees who holds an office, appoints a network engineer after choosing and confirming, then
+// Main flow: the administrator sees who holds an office, appoints a network engineer after searching by name, choosing and confirming, then
 // revokes them; a 403 for a missing second factor asks for the code and repeats the confirmed action. axe at each step.
 // Invented people only.
 import AxeBuilder from "@axe-core/playwright";
@@ -14,6 +14,7 @@ const AT = "2026-12-01T10:00:00.000Z";
 const ana = { givenName: "Ana", familyName: "Ogledna" };
 const ivo = { givenName: "Ivo", familyName: "Primjer" };
 const USERS = { users: [{ personId: IVO, name: ivo, roles: ["teacher"], state: "active", lastSignInAt: AT }], page: 1, total: 1 };
+const FOUND = { users: [{ personId: IVO, name: ivo, roles: ["teacher"], state: "active", sameName: false, sameNameAndRoles: false }], more: false };
 
 type Fake = { engineer: boolean; confirmed: boolean; writes: string[] };
 async function fakeServer(page: Page, fake: Fake) {
@@ -21,6 +22,7 @@ async function fakeServer(page: Page, fake: Fake) {
   await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: { pending: [], confirmed: [] } }));
   await page.route("**/api/v1/mentor-substitutions", (route) => route.fulfill({ json: { substitutions: [] } }));
   await page.route("**/api/v1/institution/users**", (route) => route.fulfill({ json: USERS }));
+  await page.route("**/api/v1/institution/users/search**", (route) => route.fulfill({ json: FOUND }));
   await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: {
     required: false, totp: "active", webauthn: false, confirmed: fake.confirmed, recoveryCodesLeft: 5, locked: false,
   } }));
@@ -60,6 +62,7 @@ test("appoint a network engineer after confirmation, then revoke", async ({ page
   await expect(dialog.getByText("Odaberite osobu koju imenujete.")).toBeVisible();
   expect(await serious(page)).toEqual([]);
   expect(fake.writes).toEqual([]);
+  await dialog.getByLabel("Pretraži po imenu").fill("ivo");
   await dialog.getByLabel("Osoba").selectOption(IVO);
   await dialog.getByRole("button", { name: "Imenuj mrežnog inženjera" }).click();
   await expect(page.getByText("Imenovanje je provedeno. Ivo Primjer (nastavnik) sada ima ulogu mrežnog inženjera.")).toBeVisible();

@@ -5,8 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { FIXTURE_V4 } from "../../../../../editor-core/src/document/document/fixture-v4.ts";
+import { citationStyleOf } from "../../editor/citation-styles/catalog";
 import { documentBlocks } from "./model";
 import V4Blocks from "./v4-view/V4Blocks";
+import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "./work-style";
 
 const SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const book = {
@@ -18,10 +20,10 @@ const t = (text: string) => ({ type: "text", text, marks: [] });
 
 const v4 = (nodes: unknown[], sources: unknown[] = [book]) =>
   JSON.stringify({ ...FIXTURE_V4, sources, nodes });
-const html = (document: string) => {
+const html = (document: string, style?: ReferenceStyle) => {
   const view = documentBlocks(document);
   if (view.kind !== "v4") throw new Error(`not v4: ${view.kind}`);
-  return renderToStaticMarkup(createElement(V4Blocks, { document: view.document }));
+  return renderToStaticMarkup(createElement(V4Blocks, { document: view.document, style }));
 };
 
 describe("citations, footnotes and literature of a submitted v4 document", () => {
@@ -107,5 +109,45 @@ describe("submitted version formatting", () => {
     expect(out).toContain('lang="hr"');
     expect(out).toContain('background-color:#ffff00');
     expect(out).not.toContain("<a>");
+  });
+});
+
+describe("citations in the style kept at the submission (D-332)", () => {
+  const IEEE: ReferenceStyle = { style: citationStyleOf("ieee")!, footnotes: false };
+  const NOTES: ReferenceStyle = { ...DEFAULT_REFERENCE_STYLE, footnotes: true };
+  const nodes = [para(1, [
+    t("Prva"), { type: "footnote", text: "Ogledna bilješka." }, t(" pa druga"), { type: "citation", sourceId: SOURCE, locator: "12" },
+  ])];
+  const v2 = JSON.stringify({
+    schemaVersion: 2, sources: [book],
+    nodes: [{ type: "paragraph", id: "bbbbbbbb-bbbb-4bbb-8bbb-000000000001", children: [t("Tekst"), { type: "citation", sourceId: SOURCE }] }],
+  });
+
+  it("forms the citation of a v4 document in the given style, not in the default one", () => {
+    const out = html(v4(nodes), IEEE);
+    expect(out).toContain("[1");
+    expect(out).not.toBe(html(v4(nodes)));
+  });
+
+  it("numbers citations together with footnotes in the footnote style and lists both notes in order", () => {
+    const out = html(v4(nodes), NOTES);
+    expect(out).toContain('<sup data-atom="footnote" aria-label="Bilješka 1">1</sup>');
+    expect(out).toContain('<sup data-atom="citation" aria-label="Bilješka 2">2</sup>');
+    expect(out).toMatch(/data-notes="footnotes".*Ogledna bilješka\..*Ogledna knjiga o kompostu.*data-notes="literature"/s);
+  });
+
+  it("forms a v2 document in the given style", () => {
+    const view = documentBlocks(v2, IEEE);
+    if (view.kind !== "ready") throw new Error(view.kind);
+    expect(view.blocks[0]?.text).toContain("[1]");
+    expect(view.notes).toBeUndefined();
+  });
+
+  it("shows a numbered note for a citation of a v2 document in the footnote style", () => {
+    const view = documentBlocks(v2, NOTES);
+    if (view.kind !== "ready") throw new Error(view.kind);
+    expect(view.blocks[0]?.text).toBe("Tekst [1]");
+    expect(view.notes).toHaveLength(1);
+    expect(view.notes?.[0]).toContain("Ogledna knjiga o kompostu");
   });
 });
