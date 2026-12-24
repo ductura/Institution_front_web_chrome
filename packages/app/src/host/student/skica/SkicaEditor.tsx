@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import EditorCommands from "../../../../../../src/components/editor/commands/EditorCommands";
 import helpStyles from "../../../../../../src/components/editor/help/EditorHelp.module.css";
 import layout from "../../../../../../src/components/editor/layout/Layout.module.css";
@@ -23,6 +24,8 @@ import { useEditorRead } from "../../../../../../src/components/editor/use-edito
 import { useSheetEsc } from "../../../../../../src/components/editor/use-sheet-esc";
 import { snapshotWords } from "./words";
 import { PregledGroup } from "../../editor/right/PregledGroup";
+import { StartWorkHost } from "../../editor/left/LeftSectionsHost";
+import { ExportDialog } from "../../editor/ogl-alati/ExportDialog";
 import { ShellView } from "../../editor/shell/ShellView";
 import { StatusTools } from "../../editor/status/StatusTools";
 import { StatusZoom } from "../../editor/status/StatusZoom";
@@ -166,7 +169,7 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
               openCommands={openCommands} trailingTools={commandTrigger} />
           </div>
         </>}</EditorCommands>}
-        status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools /></>} />}
+        status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools onExport={() => { requestDialog("export"); }} /></>} />}
         rightSections={{
           commentsAvailable: false,
           review: <PregledGroup editor={live} documentId={id} personal />,
@@ -190,6 +193,8 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
         </div>
         <div ref={host} className={styles.text} />
         {!reading && <SheetChapterAction />}
+        <ExportDialog title={shown} saved={false} />
+        <StartWorkHost workId={id} />
       </StudentWorkFrame>
     </ReadingSlot.Provider>
     </BareEditorProvider>

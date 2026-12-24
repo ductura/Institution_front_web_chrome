@@ -67,3 +67,29 @@ test("the skica in the editor's frame: one CSS rule per property and no sideways
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${size.width} px`).toBeLessThanOrEqual(0);
   }
 });
+
+test("the frame's own actions work in a skica: the three-step start, the export and the checks", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: me({ roles: ["student"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }),
+  }));
+  await page.goto("/aplikacija/student/skica/nova");
+  await expect(page.getByRole("textbox", { name: t.textLabel })).toBeVisible();
+
+  await page.getByRole("button", { name: "Započni rad u tri koraka" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Vrsta rada");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // No saved version exists, so the export offers only what is made from the text itself.
+  await page.getByRole("button", { name: "Izvoz rada" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText("Word");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: "Pregled" }).click();
+  await page.getByRole("button", { name: /^Opseg/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(errors).toEqual([]);
+});
