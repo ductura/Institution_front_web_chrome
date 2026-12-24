@@ -1,9 +1,11 @@
 /* ED-108: the "Zalijepljeno. Što je ovo?" menu after a paste. It is the menu of the sample editor (public/ogledni-rad/editor.css
    `.subhead`, `.row`) with the head and the rows of "Prikaz" (PrikazMenu.module.css); only what that menu has not stands here:
-   the action in the main ink, its hint at the end of the row, and the line about the record. The negative margin takes the
+   the gold head, the action in the main ink, its hint at the end of the row, and the line about the record. The negative margin takes the
    frame of the offers (PasteOffers .place, 12px 16px) to the padding of "Prikaz" (6px 8px 8px). */
-.menu { display: grid; inline-size: 332px; max-inline-size: calc(100% + 16px); margin: -6px -8px -4px; font-size: 0.912rem; }
+.menu { --menu-head: var(--accent); display: grid; inline-size: 332px; max-inline-size: calc(100% + 16px); margin: -6px -8px -4px; font-size: 0.912rem; }
 .label { color: var(--ink); font-weight: 570; overflow-wrap: anywhere; }
+/* The row under the pointer or the keyboard, as `.row.current` of the sample: its --gold is our --accent. */
+.menu button:enabled:is(:hover, :focus-visible) .label { color: var(--accent); }
 /* `.row small` of the sample (0.78rem, 500), in the sub ink. */
 .hint { margin-inline-start: auto; flex: none; font-size: 0.78rem; font-weight: 500; color: var(--ink-2); }
 .record { margin: 0; padding: 6px 8px 4px; font-size: 0.78rem; line-height: 1.45; color: var(--ink-2); }

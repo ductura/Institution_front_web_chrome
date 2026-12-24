@@ -71,6 +71,17 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
     await expect(offers.getByRole("group", { name: "Zalijepljeno. Što je ovo?" })).toContainText(RECORD);
     await settle(page);
     await axe(page, info, `lijepljenje-ponuda-${width}`);
+    // The row under the pointer and the row with the keyboard's focus name the action in the gold of the head.
+    const gold = await offers.locator("b").evaluate((node) => getComputedStyle(node).color);
+    const quote = offers.getByRole("button", { name: /^Stavi u navodnike/u });
+    await expect(quote.locator("span")).not.toHaveCSS("color", gold);
+    await quote.hover();
+    await expect(quote.locator("span")).toHaveCSS("color", gold);
+    await settle(page);
+    await axe(page, info, `lijepljenje-redak-${width}`);
+    await quote.focus();
+    await page.keyboard.press("Tab");
+    await expect(offers.getByRole("button", { name: /^Bilješka uz izvor/u }).locator("span")).toHaveCSS("color", gold);
     await offers.getByRole("button", { name: /^Stavi u navodnike/u }).click();
     await expect(sheet).toContainText("„Kišni vrt zadržava vodu s krova.”");
 
