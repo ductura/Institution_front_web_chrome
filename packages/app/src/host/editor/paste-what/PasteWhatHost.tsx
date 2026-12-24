@@ -149,7 +149,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       <div className={styles.menu} role="group" aria-label={t.whichSource} data-paste-what="sources">
         <b>{t.whichSource}</b>
         {sources.map((s) => (
-          <Button key={s.id} tone="quiet" size="dense" disabled={busy} onClick={() => void noteTo(s.id)}>{s.label}</Button>
+          <button key={s.id} type="button" data-bare="" className={styles.item} disabled={busy} onClick={() => void noteTo(s.id)}><span>{s.label}</span></button>
         ))}
         {note === "failed" ? <p className={styles.note} role="alert">{t.failed}</p> : null}
         <span className={styles.row}>
@@ -159,16 +159,16 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     );
   }
   const item = (label: string, hint: string, onClick: () => void) => (
-    <Button tone="quiet" size="dense" onClick={onClick}>{label} <span className={styles.hint}>{hint}</span></Button>
+    <button type="button" data-bare="" className={styles.item} onClick={onClick}><span>{label}</span> <small>{hint}</small></button>
   );
   return (
     <div className={styles.menu} role="group" aria-label={t.title} data-paste-what="">
       <b>{t.title}</b>
-      <p className={styles.note}>{t.record}</p>
       {item(t.quote, t.quoteHint, quote)}
       {item(t.note, t.noteHint, askSource)}
       {item(t.stash, t.stashHint, stash)}
       {item(t.keep, t.keepHint, () => setOffer(null))}
+      <p className={styles.record}>{t.record}</p>
     </div>
   );
 }
