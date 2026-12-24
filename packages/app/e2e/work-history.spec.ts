@@ -31,7 +31,8 @@ async function server(page: Page, answer: Answer) {
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "GET" && path.endsWith("/versions")) {
+    // The list has two routes, and the second is asked after a 503: an outage is an outage of both.
+    if (req.method() === "GET" && /\/versions(-v2)?$/u.test(path)) {
       asked.push(path);
       const reply = answer.now;
       if (reply === "hang") return undefined;
