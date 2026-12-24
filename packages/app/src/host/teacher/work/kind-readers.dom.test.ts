@@ -15,6 +15,7 @@ vi.mock("@/client/api", async (original) => ({
 }));
 
 const list = "work.versions.get";
+const secondList = "work.versions-second.get";
 const detail = "work.version.get";
 const success = (body: unknown) => ({ ok: true, status: 200, body });
 const versions = success({ versions: [{ kind: "checkpoint", revision: 3, savedMinute: "m" }], nextBeforeRevision: null });
@@ -53,6 +54,8 @@ it("isolates concurrent documents and separate openings of the same document", a
 it.each([401, 404, 503])("drops a shared %i failure before a retry and does not cache success", async status => {
   const read = kindReaders();
   call.mockResolvedValueOnce({ ok: false, status });
+  // Only a 503 can mean hidden names, so only then is the second list asked; here it is refused as well.
+  if (status === 503) call.mockResolvedValueOnce({ ok: false, status });
   const denied = status === 401 ? "signedOut" : status === 404 ? "notFound" : null;
   expect(await Promise.all([read.sheet("d"), read.slides("d")])).toEqual([
     { kind: denied ?? "unknown" }, { kind: denied ?? "unavailable" },
@@ -60,7 +63,15 @@ it.each([401, 404, 503])("drops a shared %i failure before a retry and does not 
   expect(await read.sheet("d")).toEqual({ kind: "text" });
   call.mockResolvedValueOnce(versions).mockResolvedValueOnce(success({ revision: 3, document: "{}", documentKind: "slides" }));
   expect(await read.slides("d")).toMatchObject({ kind: "slides", revisions: [{ revision: 3 }] });
-  expect(call.mock.calls.map(([id]) => id)).toEqual([list, list, detail, list, detail]);
+  expect(call.mock.calls.map(([id]) => id)).toEqual([list, ...(status === 503 ? [secondList] : []), list, detail, list, detail]);
+});
+
+it("reads the kind from the second list while names are hidden, though the submission has no time", async () => {
+  call.mockImplementation(async (op: string) => op === list ? { ok: false, status: 503 }
+    : op === secondList ? success({ versions: [{ kind: "submission", revision: 3, savedMinute: null, afterDeadline: null }], nextBeforeRevision: null })
+      : success({ revision: 3, document: "{}", documentKind: "slides" }));
+  expect(await kindReaders().slides("d")).toMatchObject({ kind: "slides", revisions: [{ revision: 3 }] });
+  expect(call.mock.calls.map(([id]) => id)).toEqual([list, secondList, detail]);
 });
 
 it("does not reuse a failed detail or a list without revisions", async () => {

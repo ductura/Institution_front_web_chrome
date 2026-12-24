@@ -30,7 +30,7 @@
   /* Stand-alone links: at least 24 by 24 px (WCAG 2.5.8). Buttons and fields take their height from their own
      component only: a floor here won over the 44 and 48 px of the docks whenever the stylesheets loaded in another order. */
   .review ul a,
-  .review nav a,
+  .review nav a:where(:not(:global(.btn))),
   .review aside a,
   .review p > a:only-child {
     display: inline-block;

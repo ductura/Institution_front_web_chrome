@@ -20,6 +20,7 @@ it("checks assignment, revision and submission before exposing the document id",
   const entry = { ...first, receipt: { payload } };
   expect(receiptWork(entry, "zad")).toEqual({ documentId: "rad" });
   expect(receiptWork(entry, "drugi")).toEqual({});
+  expect(receiptWork({ ...entry, receipt: null }, "zad")).toEqual({});
   expect(receiptWork({ ...entry, revision: 5 }, "zad")).toEqual({});
   expect(receiptWork({ ...entry, submissionId: "b" }, "zad")).toEqual({});
 });

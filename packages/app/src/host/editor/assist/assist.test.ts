@@ -150,7 +150,7 @@ describe("next step", () => {
     // ED-DIZ (panel): the same marks the status bar counts, so the two numbers agree.
     expect(holesOf(chaptersOf([h("a", 1, "Uvod"), p("a1", "[provjeri str. 12], [Broj] i [izvor: Kovač 2019] [bilješka]")])).count).toBe(3);
     expect(nextSteps({ ...base, chapters: withHole })[0]!.text).toBe(t.next.holes(2, "1 Uvod"));
-    expect(t.next.holes(1, "1 Uvod")).toBe("1 mjesto za provjeru, prvo u 1 Uvod. Dok stoje, rad se ne može predati.");
+    expect(t.next.holes(1, "1 Uvod")).toBe("1 mjesto za provjeru, prvo u 1 Uvod. Oznake ne zaustavljaju predaju.");
     expect(t.next.holes(2, "1 Uvod")).toMatch(/^2 mjesta za provjeru/);
     expect(t.next.holes(5, "1 Uvod")).toMatch(/^5 mjesta za provjeru/);
   });

@@ -1,5 +1,5 @@
 import { createApi, type ApiOptions } from "@/client/api";
-import { readTeacherReceipt } from "@/client/teacher-reads";
+import { isWithheld, readTeacherReceiptOrWithheld } from "@/client/teacher-reads";
 import type { Facts, RevisionDue } from "./model";
 
 export type WorkAccessLost = "signedOut" | "notFound";
@@ -28,19 +28,21 @@ export async function readFrame(documentId: string, options?: ApiOptions, withRe
     if (b.documentId !== documentId) return { kind: "unavailable" };
     const revisionDue = withRevisionDue ? await readRevisionDue(documentId, options) : null;
     let receipt: Facts["receipt"] = null;
+    let withheld: Facts["withheld"];
     if (b.state === "predano" || b.state === "nakon_roka") {
-      const sub = await readTeacherReceipt(
-        () => call("teacher.submission-receipt.get", { params: { assignmentId: b.assignmentId, studentId: b.studentId }, query: undefined, body: undefined }),
+      const sub = await readTeacherReceiptOrWithheld(
+        (id) => call(id === "teacher.submission-receipt-second.get" ? id : "teacher.submission-receipt.get", { params: { assignmentId: b.assignmentId, studentId: b.studentId }, query: undefined, body: undefined }),
         b.assignmentId, b.studentId,
       );
-      if (sub.kind === "potvrdeno" && sub.receipt.payload.documentId === documentId) {
+      if (isWithheld(sub)) withheld = { version: sub.revision, record: sub.kind === "zadrzano" ? sub.evidenceRecord : null };
+      else if (sub.kind === "potvrdeno" && sub.receipt.payload.documentId === documentId) {
         const p = sub.receipt.payload;
         receipt = { submissionId: p.submissionId, submittedAt: p.requestedAt, dueAt: p.dueAt, afterDeadline: p.afterDeadline, version: p.revision, record: p.evidenceRecord };
       }
     }
     return { kind: "ready", facts: {
       studentName: b.studentName, assignmentId: b.assignmentId, state: b.state,
-      previousId: b.prevDocumentId, nextId: b.nextDocumentId, receipt, revisionDue,
+      previousId: b.prevDocumentId, nextId: b.nextDocumentId, receipt, revisionDue, ...(withheld ? { withheld } : {}),
     } };
   } catch {
     return { kind: "unavailable" };

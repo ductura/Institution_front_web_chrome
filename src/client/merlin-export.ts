@@ -94,12 +94,19 @@ export function newRequestKey(random: () => string = () => crypto.randomUUID()):
   return key;
 }
 
-/** teacher.merlin-roster.get: the rows in the server's order, never sorted here. */
+/**
+ * teacher.merlin-roster.get: the rows in the server's order, never sorted here. ARH-S8c: while the students'
+ * names are hidden this route answers 503; only then the second one is asked, whose rows may be without a
+ * name, minute and deadline. Its own refusal (404 of an older server included) stays the first route's 503.
+ */
 export async function readMerlinRoster(client: Api, assignmentId: string): Promise<Read<MerlinRoster>> {
   try {
     const result = await client("teacher.merlin-roster.get", { params: { assignmentId }, query: undefined, body: undefined });
-    if (!result.ok) return failure(result.status);
-    return { kind: "ready", rows: result.body.rows, extensionReasons: result.body.extensionReasons };
+    if (!result.ok && result.status !== 503) return failure(result.status);
+    if (result.ok) return { kind: "ready", rows: result.body.rows, extensionReasons: result.body.extensionReasons };
+    const second = await client("teacher.merlin-roster-second.get", { params: { assignmentId }, query: undefined, body: undefined });
+    if (!second.ok) return second.status === 401 ? failure(401) : UNKNOWN;
+    return { kind: "ready", rows: second.body.rows, extensionReasons: second.body.extensionReasons };
   } catch {
     return UNKNOWN;
   }

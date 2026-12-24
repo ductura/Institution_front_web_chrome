@@ -10,7 +10,7 @@ import { docxDownloadMessages as t } from "./messages.hr";
 export type SavedDocxVersion = {
   documentId: string;
   versionId: string;
-  savedAt: string;
+  savedAt: string | null;
   title: string;
 };
 
@@ -74,7 +74,7 @@ function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
   return (
     <div>
       <Button busy={busy} disabled={busy} onClick={download}>{busy ? t.loading : t.button}</Button>
-      <p>{t.savedVersion(formatDate.format(new Date(version.savedAt)))}</p>
+      <p>{version.savedAt === null ? t.savedVersionUntimed : t.savedVersion(formatDate.format(new Date(version.savedAt)))}</p>
       {state.kind === "done" && <p role="status">{t.fingerprint(state.hash.slice(0, 12))}</p>}
       {state.kind === "error" && <p role="alert">{t.errors[state.reason]}</p>}
     </div>

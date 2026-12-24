@@ -1,7 +1,10 @@
-/* The format is chosen on the sliding glass switch of Moji zadaci (Daniel 4. 12.), its name beside it. */
+/* The format, on the sliding glass switch of Moji zadaci (Daniel 4. 12.), and the request beside it on one line. */
 .formats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-3);
 }
+.legend { color: var(--ink-2); font-size: var(--fs-ui); }
+/* An empty announcement line keeps its place for a reader and takes none on the screen. */
+.live:empty { position: absolute; }

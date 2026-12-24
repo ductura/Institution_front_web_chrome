@@ -3,18 +3,16 @@ import type { ApiResult, Input } from "@/client/api";
 type Version = {
   kind: "checkpoint" | "submission";
   revision: number;
-  savedMinute: string;
+  /** Null for a submission while names are hidden from the teacher. */
+  savedMinute: string | null;
 };
 
 type Block = { kind: "paragraph" | "bulletItem" | "quote" | "heading"; level?: number; change: "unchanged" | "removed" | "added"; text: string };
 /** The server's comparison of two submitted revisions: its blocks of text, each unchanged, removed or added. */
 export type Comparison = { from: number; to: number; blocks: readonly Block[] };
 
-type Result<T> = { ok: true; body: T } | { ok: false; status: number };
-type VersionsPage = { versions: readonly Version[]; nextBeforeRevision: number | null };
-
-/** The two createApi operations this view needs, with the shapes of the generated contract. */
-export type ComparisonApi = <Id extends "work.versions.get" | "work.compare.get">(id: Id, input: Input<Id>) => Promise<ApiResult<Id>>;
+/** The createApi operations this view needs, with the shapes of the generated contract. */
+export type ComparisonApi = <Id extends "work.versions.get" | "work.versions-second.get" | "work.compare.get">(id: Id, input: Input<Id>) => Promise<ApiResult<Id>>;
 
 const words = (text: string) => text.split(/\s+/).filter((word) => word !== "").length;
 /** The words added and removed, counted from the blocks the server sent. */
@@ -44,7 +42,10 @@ export async function readSubmittedVersions(
 ): Promise<Read<Version[]>> {
   try {
     signal?.throwIfAborted();
-    const page = await client("work.versions.get", { params: { documentId }, query: {}, body: undefined });
+    const input = { params: { documentId }, query: {}, body: undefined };
+    // While names are hidden the first route answers 503 and the second one lists without submission times.
+    const first = await client("work.versions.get", input);
+    const page = first.ok || first.status !== 503 ? first : await client("work.versions-second.get", input);
     if (!page.ok) return failed(page.status);
     const submitted = page.body.versions.filter((version) => version.kind === "submission");
     return { kind: "ready", value: [...new Map(submitted.map((version) => [version.revision, version])).values()]

@@ -12,7 +12,6 @@ export const submissionsMessages = {
   time: "Vrijeme predaje",
   tag: "Oznaka",
   late: "Poslije roka",
-  noTime: "—",
   /** The card's button; its name is this text with the student, so the visible text stays part of the name. */
   open: "Otvori verziju",
   /** The card's link to the teacher's work page (comments and revision) of this student. */
@@ -31,6 +30,7 @@ export const submissionsMessages = {
   styleFailed: submissionStyleHr.failed,
   replay: "Reprodukcija predane verzije",
   replayLoading: "Provjeravamo zapis predane verzije.",
+  replayWithheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   replayUnavailable: "Zapis nije moguće povezati s ovom predajom. Radna verzija nije prikazana.",
   replayEmpty: "Predana verzija nema zabilježenih promjena.",
   versionChanged: "Predaja se promijenila. Osvježite popis i otvorite novu verziju.",

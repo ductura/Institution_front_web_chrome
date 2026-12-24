@@ -25,6 +25,10 @@ import { railMessages as rail } from "./rail.messages.hr";
 const summaryRead = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@/client/process-summary", async (original) => ({ ...(await original<typeof import("@/client/process-summary")>()), fetchProcessSummary: summaryRead.fetch }));
 beforeEach(() => { summaryRead.fetch.mockReset().mockResolvedValue({ kind: "notFound" }); });
+// Whether a record that is not found is held back with the students' names (read.test.ts covers the reading itself).
+const reads = vi.hoisted(() => ({ withheld: vi.fn() }));
+vi.mock("../review/event-log/read", () => ({ recordWithheld: reads.withheld }));
+beforeEach(() => { reads.withheld.mockReset().mockResolvedValue(false); });
 
 const DOC = "00000000-0000-4000-8000-000000000004";
 type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
@@ -258,5 +262,18 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);
     expect([...studentWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(controls);
     expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ palette, frame: "dark", zoom: 1.15 });
+  });
+
+  it("a record that opens with the students' names says so; any other missing record is not found", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404, headers: { "content-type": "application/json" } }));
+    reads.withheld.mockResolvedValue(true);
+    const held = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(held.textContent).toContain(m.withheld);
+    expect(held.querySelector("[role=alert]")).toBeNull();
+    act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+    reads.withheld.mockResolvedValue(false);
+    const missing = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(missing.textContent).not.toContain(m.withheld);
+    expect(missing.textContent).toContain(messagesHr.replay.notFound);
   });
 });

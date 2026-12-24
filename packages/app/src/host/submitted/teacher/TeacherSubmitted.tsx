@@ -79,9 +79,11 @@ function SubmittedReader({ documentId, assignmentId, document: work, receipt, st
     title: context?.title ?? "Predani rad", workType: context ? WORK_TYPES[context.workType] : "Rad", student: studentName ?? "Student",
     teacher: null, institution: context?.course ?? null, receiptId: receipt.submissionId ?? null, revision: receipt.version,
     versions: [
-      ...rounds.filter((round) => round.readable && round.revision < receipt.version).sort((a, b) => a.revision - b.revision).map((round) => {
+      ...rounds.filter((round) => round.readable && round.revision < receipt.version).sort((a, b) => a.revision - b.revision).flatMap((round) => {
+        // A time is missing only when the names were hidden after this screen opened; the round then waits for the next opening.
+        if (round.at === null) return [];
         const text = older.get(round.revision);
-        return { revision: round.revision, at: round.at, text: text === "failed" ? null : text ?? null, failed: text === "failed" };
+        return [{ revision: round.revision, at: round.at, text: text === "failed" ? null : text ?? null, failed: text === "failed" }];
       }),
       { revision: receipt.version, at: receipt.submittedAt, text: structure.text },
     ],

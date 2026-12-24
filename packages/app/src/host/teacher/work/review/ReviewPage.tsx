@@ -145,8 +145,9 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
 
   const { header } = read;
   // Direct links, adjacent works and replay returns all enter here. Keep the
-  // review's readers and export unmounted until this document has a receipt.
-  if (!isSubmitted(header.facts) || !header.facts.receipt) {
+  // review's readers and export unmounted until this document has a receipt,
+  // or the server says that the receipt exists and opens with the students' names.
+  if (!isSubmitted(header.facts) || (!header.facts.receipt && !header.withheld)) {
     return <PageFrame title={t.stateTitle} back={{ href: workHref, label: t.textOpen }}>
       <PageState kind="empty" text={t.awaitingReceipt}
         action={<Button tone="secondary" onClick={() => setAttempt(n => n + 1)}>{t.retry}</Button>} />
@@ -207,22 +208,24 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
           </div>}
           <div data-review-head>
             <Card level={2} title={t.stateTitle}>
-              <div className={stack.stack}>
-                <p data-review-state>{stateOf(header, region)}</p>
-                <p className="note" data-review-grade><b>{grade.strong}</b> {grade.note}</p>
+              <div className={styles.strip}>
+                <div className={styles.lines}>
+                  <p data-review-state>{stateOf(header, region)}</p>
+                  <p className="note" data-review-grade><b>{grade.strong}</b> {grade.note}</p>
+                  <p className="meta" data-print-hide>{t.stepsNote}</p>
+                </div>
                 {printedAt !== null && <div className={styles.printOnly} data-print-only>
                   <p className="meta">{x.printedAt(printedAt)}</p>
                   <p className="note">{x.printNotProof}</p>
                 </div>}
-                <nav aria-label={t.steps} className={stack.acts}>
+                <nav aria-label={t.steps} className={styles.steps}>
                   {step(header.facts.previousId, t.prev, "prev")} {step(header.facts.nextId, t.next, "next")}
                 </nav>
-                <p className="meta" data-print-hide>{t.stepsNote}</p>
               </div>
             </Card>
           </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
-            grade={header.grade} deps={exportDeps} beginPdf={beginPdf} interrupted={pendingPdf === documentId} />
+            grade={header.grade} deps={exportDeps} beginPdf={beginPdf} interrupted={pendingPdf === documentId} withheld={header.withheld === true} />
           <PanelTabs revealActive label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
         </PageFrame>
       </div>

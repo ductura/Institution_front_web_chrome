@@ -1,5 +1,6 @@
 // The reads of "Pregled rada" (WEB-NUZ-PG). Only operations of the contract extract, through createApi:
 //   teacher.work.get (+ teacher.submission-receipt.get)  the work, its student and state (readFrame of N-06)
+//   teacher.submission-receipt-second.get                only after a 503 of the first receipt route: is it withheld (readFrame)
 //   teacher.courses.get                                  course name, assignment title, kind of work and deadline (PG-1)
 //   teacher.assignment-grade.get                         eligible, or 409 practice_assignment (PG-10)
 //   projection.process-summary.post / …-details.post     record state, sessions, pastes, transfers from the Asistent (PG-4)
@@ -59,7 +60,9 @@ export async function readHeader(documentId: string, options?: ApiOptions): Prom
     readContext(frame.facts.assignmentId, options),
     readGrade(frame.facts.assignmentId, options),
   ]);
-  return { kind: "ready", header: { facts: frame.facts, context, grade } };
+  // Withheld with a finished record; while the record is still being written the header stays as it was.
+  const withheld = typeof frame.facts.withheld?.record === "string";
+  return { kind: "ready", header: { facts: frame.facts, context, grade, ...(withheld ? { withheld } : {}) } };
 }
 
 const valueOf = <K extends string, T>(key: K) => (o: { kind: "ok" } & Record<K, T> | { kind: "signedOut" | "notFound" | "unavailable" }): Outcome<T> =>

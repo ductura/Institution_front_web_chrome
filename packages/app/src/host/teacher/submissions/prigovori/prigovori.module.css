@@ -1,0 +1,5 @@
+/* The objections close the page as one more titled block, headed like the cards above it. */
+.section { display: grid; gap: var(--space-2); padding-block: var(--space-2); }
+.section h2, .section p { margin: 0; }
+.section h2 { font: 600 var(--fs-title-sm)/1.32 var(--ff-ui); }
+.lead { color: var(--ink-2); font-size: var(--fs-ui); }

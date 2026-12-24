@@ -52,6 +52,8 @@ export const EDIT_ACTIONS: readonly EditAction[] = [
   both("comment", "bubble:comment", "menu:comment", "key:comment"),
   both("toQuote", "menu:toQuote"),
   both("toFootnote", "menu:toFootnote"),
+  both("convert", "menu:convert"),
+  toolOnly("toTable", "na listu je ista radnja u izborniku „Pretvori u…”"),
   both("hole", "menu:hole"),
   both("sample:link", "key:link"),
   both("sample:pageBreak", "key:pageBreak"),

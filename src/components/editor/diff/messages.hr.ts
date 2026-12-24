@@ -1,6 +1,10 @@
+import { HIDDEN_TIME } from "../../../client/hidden-time";
+
 const formatMinute = new Intl.DateTimeFormat("hr-HR", {
   dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb",
 });
+/** The minute of a version, or that it is withheld while names are hidden. */
+const when = (minute: string | null) => (minute === null ? HIDDEN_TIME : formatMinute.format(new Date(minute)));
 const plural = new Intl.PluralRules("hr-HR");
 const wordCount = (n: number) => `${n} ${plural.select(n) === "one" ? "riječ" : "riječi"}`;
 
@@ -61,9 +65,9 @@ export const comparisonHr = {
   draftHint: "Usporedba s trenutnim nacrtom trenutačno nije dostupna; usporediti se mogu samo poslane verzije.",
   openComments: "Otvori komentare",
   openReview: "Otvori Pregled",
-  compactVersion: (revision: number, minute: string) => `V${revision} · ${formatMinute.format(new Date(minute))}`,
-  version: (revision: number, minute: string) =>
-    `Predaja, ${formatMinute.format(new Date(minute))}, verzija ${revision}`,
+  compactVersion: (revision: number, minute: string | null) => `V${revision} · ${when(minute)}`,
+  version: (revision: number, minute: string | null) =>
+    `Predaja, ${when(minute)}, verzija ${revision}`,
   added: (n: number) => `Dodano ${wordCount(n)}`,
   removed: (n: number) => `Uklonjeno ${wordCount(n)}`,
 };

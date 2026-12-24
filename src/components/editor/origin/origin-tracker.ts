@@ -258,6 +258,9 @@ export function segmentsOf(doc: PmNode, ranges: readonly Range[], confirmed: Rea
   return out.slice(0, MAX_ORIGIN_SEGMENTS);
 }
 
+/** What `originIn` says of a piece of text: only typed, of another kind, or not known now. */
+export type TextOrigin = "typed" | "other" | "unknown";
+
 /** The ranges as they were at one moment: what a confirmed revision is sent with, whatever is typed later. */
 export type FrozenOrigins = {
   readonly doc: PmNode | null;
@@ -275,6 +278,8 @@ export class OriginTracker {
   private sinceLoad: Mapping | null = null;
   private seed: Seed | null = null;
   private seedDone = false;
+  /** Kinds of the loaded text may be missing here: the server's ranges could not be read, or a change went by unseen. */
+  private incomplete = false;
   /** The carries since the load, so that kinds that are only in the seed (an earlier session's) go with the text. */
   private seedCarries: SeedCarry[] = [];
   /** The last change and the ranges before it: a move the editor makes in two transactions reads them (`movedTextOf`). */
@@ -297,9 +302,10 @@ export class OriginTracker {
     this.seed = { blocks, segments };
   }
 
-  /** No seed is coming: the mapping kept for it is let go. */
-  dropSeed(): void {
+  /** No seed is coming: the mapping kept for it is let go. `known`: the server said that it keeps no ranges. */
+  dropSeed(known = false): void {
     this.seedDone = true;
+    if (!known) this.incomplete = true;
     if (this.seed === null) this.sinceLoad = null;
   }
 
@@ -319,6 +325,7 @@ export class OriginTracker {
       // A change went by without passing here: the positions no longer fit.
       this.ranges = [];
       this.sinceLoad = null;
+      this.incomplete = true;
       this.seedCarries = [];
       this.earlier.clear();
     }
@@ -398,18 +405,47 @@ export class OriginTracker {
     return this.segmentsFrom(this.freeze(), confirmed);
   }
 
-  private withSeed(ranges: readonly Range[], steps: number | null): readonly Range[] {
-    const { seed, loaded, sinceLoad } = this;
-    if (seed === null || loaded === null || sinceLoad === null || steps === null || steps > sinceLoad.maps.length) return ranges;
+  /**
+   * Where the text of `[from, to)` of the sheet `doc` came from, for a change whose result keeps no ranges (a table's
+   * cells): "typed" when nothing there has another kind, "unknown" while that cannot be said.
+   */
+  originIn(doc: PmNode, from: number, to: number): TextOrigin {
+    if (this.doc !== null && !this.doc.eq(doc)) return "unknown";
+    const ranges = this.doc === null ? this.seedOn(doc) : this.withSeed(this.ranges, this.sinceLoad?.maps.length ?? null);
+    const here = ranges.filter((range) => range.to > from && range.from < to);
+    if (here.some((range) => range.kind !== "typed")) return "other";
+    if (this.seedDone && !this.incomplete) return "typed";
+    // The start of the sheet is not known: only text typed since then is certain.
+    let certain = true;
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isText) return;
+      const start = Math.max(from, pos);
+      const end = Math.min(to, pos + node.nodeSize);
+      if (under(here, start, end, "unknown_input").some((range) => range.kind !== "typed")) certain = false;
+    });
+    return certain ? "typed" : "unknown";
+  }
+
+  /** The seed's ranges on the loaded sheet; a block whose text is no longer that revision's takes none. */
+  private seedOn(loaded: PmNode): Range[] {
+    const { seed } = this;
+    if (seed === null) return [];
     const blocks = new Map(liveBlocks(loaded).map((block) => [block.id, block]));
-    let seeded: Range[] = [];
+    const out: Range[] = [];
     for (const segment of seed.segments) {
       const block = blocks.get(segment.blockId);
       if (!block || seed.blocks.get(segment.blockId) !== block.text) continue;
       const start = positionIn(block, segment.start);
       const end = positionIn(block, segment.end);
-      if (start !== null && end !== null && end > start) seeded.push({ from: start, to: end, kind: segment.kind });
+      if (start !== null && end !== null && end > start) out.push({ from: start, to: end, kind: segment.kind });
     }
+    return out;
+  }
+
+  private withSeed(ranges: readonly Range[], steps: number | null): readonly Range[] {
+    const { seed, loaded, sinceLoad } = this;
+    if (seed === null || loaded === null || sinceLoad === null || steps === null || steps > sinceLoad.maps.length) return ranges;
+    let seeded = this.seedOn(loaded);
     // The seed is mapped step by step, and at every carry its kinds are copied along with the text. A carry may take
     // from a sheet long gone (an undo), so the seed is kept as it was at every step a carry takes from.
     const due = this.seedCarries.filter((carry) => carry.after <= steps);
