@@ -22,6 +22,8 @@ afterEach(async () => { await act(async () => root?.unmount()); root = undefined
 
 // jsdom has no modal dialog: open and close by the attribute.
 HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+// The editor's frame asks for the window's width; jsdom has none, so it is a wide window.
+window.matchMedia ??= ((media: string) => ({ media, matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
 HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 /** The store's behaviour in memory (the real one is covered in skica.test.ts); `answer` makes the next saves fail. */
@@ -58,10 +60,11 @@ const button = (name: string) => [...document.querySelectorAll("button")].find((
 const press = (name: string) => act(async () => { button(name).click(); });
 const noFetch = () => { const spy = vi.fn(); vi.stubGlobal("fetch", spy); return spy; };
 
+const titleOf = (host: HTMLElement) => host.querySelector<HTMLTextAreaElement>("[data-work-title] textarea")!;
 async function retitle(host: HTMLElement, value: string) {
-  const input = host.querySelector("input")!;
+  const input = titleOf(host);
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { window.dispatchEvent(new Event("pagehide")); });
@@ -136,7 +139,16 @@ describe("skica editor", () => {
     expect(host.textContent).toContain(t.localNote);
     expect(host.textContent).toContain(t.historyNote);
     expect(host.textContent?.toLowerCase()).not.toMatch(/mentor|predaj/);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // "Svi alati" offers nothing of an assignment's work either.
+    await act(async () => { host.querySelector<HTMLElement>("[data-command-trigger]")!.click(); });
+    const tools = () => [...document.querySelectorAll("dialog[open]")].map((d) => d.textContent).join("\n");
+    await vi.waitFor(async () => { await act(async () => undefined); expect(tools()).toContain("Novi rad"); });
+    expect(tools()).not.toMatch(/mentor|predaj|povijest|komentir/i);
+    // The frame reads the person's display settings; nothing of the skica is sent.
+    for (const [input, init] of fetchSpy.mock.calls as unknown as [string | URL | Request, RequestInit?][]) {
+      const request = input instanceof Request ? input : new Request(input, init);
+      expect([request.method, new URL(request.url).pathname]).toEqual(["GET", "/api/v1/settings/personal"]);
+    }
   });
 
   it("saves on leaving the page and shows the saved text when opened again", async () => {
@@ -147,7 +159,7 @@ describe("skica editor", () => {
     expect(docs.get("s1")).toMatchObject({ title: "Ogledni naslov", rev: 1 });
     await act(async () => root?.unmount());
     const again = await open(store);
-    expect(again.querySelector("input")!.value).toBe("Ogledni naslov");
+    expect(titleOf(again).value).toBe("Ogledni naslov");
     expect(again.querySelector('[role="textbox"]')!.textContent).toBe("Ogledni tekst");
   });
 
@@ -158,13 +170,13 @@ describe("skica editor", () => {
     own.answer = { kind: "full" };
     await retitle(host, "Nespremljeno");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(t.full);
-    expect(host.querySelector("input")!.value).toBe("Nespremljeno");
+    expect(titleOf(host).value).toBe("Nespremljeno");
     const leaving = new Event("beforeunload", { cancelable: true });
     await act(async () => { window.dispatchEvent(leaving); });
     expect(leaving.defaultPrevented).toBe(true);
     own.answer = null;
     await press(t.retry);
-    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector("[data-skica-problem]")).toBeNull();
     expect(host.textContent).toContain(t.saved);
     expect(own.docs.get("s1")?.title).toBe("Nespremljeno");
   });
@@ -201,7 +213,7 @@ describe("skica editor", () => {
     await own.store.save("s1", { title: "Noviji", text: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Iz druge kartice" }] }] }) }, 0, 2);
     await act(async () => { window.dispatchEvent(new Event("focus")); });
     // The other tab's text is read first, which can outlast one act.
-    await vi.waitFor(async () => { await act(async () => undefined); expect(host.querySelector("input")!.value).toBe("Noviji"); });
+    await vi.waitFor(async () => { await act(async () => undefined); expect(titleOf(host).value).toBe("Noviji"); });
     expect(host.querySelector('[role="textbox"]')!.textContent).toBe("Iz druge kartice");
     expect(own.docs.get("s1")?.rev).toBe(1);
   });

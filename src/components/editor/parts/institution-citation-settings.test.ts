@@ -18,15 +18,30 @@ it("reads institution settings through the contract and prefers explicit values"
     ],
   }));
   expect(await readInstitutionCitationSettings({ baseUrl, fetchImpl })).toEqual({
-    styleId: "apa", profileId: "demo-profile", formattingStyle: null,
+    kind: "settings", styleId: "apa", profileId: "demo-profile", formattingStyle: null,
   });
   expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(`${baseUrl}/api/v1/settings/values?level=institution`);
   expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("GET");
 });
 
-it("uses the default style without inventing a profile if the reader is unavailable", async () => {
-  const fetchImpl = vi.fn<typeof fetch>(async () => json({ code: "not_found" }, 404));
+const answer = (inherited: unknown[]) => ({ level: "institution", course: null, values: [], inherited });
+
+it("keeps the default style the server names as inherited", async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => json(answer([
+    { key: "citation.style", value: "fpzg", source: "default", bound: null },
+  ])));
   expect(await readInstitutionCitationSettings({ baseUrl, fetchImpl })).toMatchObject({
-    styleId: "fpzg", profileId: null, formattingStyle: { faculty: "fpzg", style: "author-date" },
+    kind: "settings", styleId: "fpzg", profileId: null, formattingStyle: { faculty: "fpzg", style: "author-date" },
   });
+});
+
+it.each<[string, () => Promise<Response>]>([
+  ["the route is not there", async () => json({ code: "not_found" }, 404)],
+  ["the server fails", async () => json({ code: "internal" }, 500)],
+  ["the network fails", async () => { throw new TypeError("offline"); }],
+  ["the answer is for another level", async () => json({ ...answer([]), level: "personal" })],
+  ["the answer names no style", async () => json(answer([]))],
+])("says the settings are unavailable, and names no style, when %s", async (_name, respond) => {
+  expect(await readInstitutionCitationSettings({ baseUrl, fetchImpl: vi.fn<typeof fetch>(respond) }))
+    .toEqual({ kind: "unavailable" });
 });

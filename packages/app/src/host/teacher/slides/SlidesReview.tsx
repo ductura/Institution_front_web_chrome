@@ -20,8 +20,9 @@ import { humanTime } from "../../slides/human-time.ts";
 import { LoadAlert, NotFoundState } from "../../states/States";
 import SlidesExport from "../../slides/export/SlidesExport.tsx";
 import { SlideDiff } from "./SlideDiff.tsx";
-import { fill, layoutNames, slidesReviewText as t, slotNames } from "./messages.hr.ts";
-import { slideTitle } from "./model.ts";
+import { slideTitle } from "../../shared/slides/document.ts";
+import { fill, layoutNames, slotNames } from "../../shared/slides/messages.hr.ts";
+import { slidesReviewText as t } from "./messages.hr.ts";
 import { readSlidesRevision, readSlidesRevisions, type Revision, type RevisionRead, type SlidesRevisions } from "./read.ts";
 
 function Block({ block }: { block: SlideBlock }) {

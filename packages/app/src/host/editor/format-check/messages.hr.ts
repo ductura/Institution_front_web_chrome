@@ -13,6 +13,7 @@ export const formatCheckText = {
   deviation: "odstupa",
   unavailableItem: "nedostupno",
   rule: "pravilo",
+  citationsLabel: "Navođenje",
   items: {
     words: "Broj riječi",
     sources: "Broj izvora",
@@ -32,6 +33,7 @@ export const formatCheckText = {
     sectionsMissing: "Nedostaje: {names}.",
     citationsOk: "Navodi u tekstu odgovaraju obliku (Prezime, godina: stranica).",
     citationsBad: "{n} navoda u tekstu ne odgovara obliku (Prezime, godina: stranica), npr. {example}.",
+    citationsOther: "Stil navođenja: {style}. Oblik navoda u tekstu ne provjerava se za ovaj stil.",
     lekta: "Pravilo dolazi iz Lekte: {value}. Primjenjuje se pri izvozu.",
     lektaMissing: "Pravilo još nije dostupno (Lekta).",
   },

@@ -36,7 +36,7 @@ export type CoverCardProps = { state: CoverCardState; cover: KeptCover | null; o
 /** The card itself, from what the sheet holds; the catalogue renders it in each state. */
 export function CoverCard({ state, cover, onEdit }: CoverCardProps) {
   return (
-    <Card title={t.coverCard} busy={state === "loading"}>
+    <Card title={t.coverCard} level={2} busy={state === "loading"}>
       {state === "loading" ? null
         : state === "older" ? <p>{t.coverOlder}</p>
         : cover === null ? <p>{t.coverNone}</p>

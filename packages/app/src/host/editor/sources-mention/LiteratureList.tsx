@@ -18,8 +18,9 @@ import {
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
 import { CiteWindow } from "./CiteWindow";
-import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
+import { announceSource, EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURCES_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
+import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
@@ -208,21 +209,23 @@ export function LiteratureList({ assignmentId, sync }: {
       }} />}
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "new" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "new" && <QuickSource auto readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
-        apply(() => addSourceTransaction(editor.state, draft, crypto.randomUUID()), t.added);
+        const id = crypto.randomUUID();
+        if (apply(() => addSourceTransaction(editor.state, draft, id), t.added)) announceSource(id);
       }} />}
     </Dialog>
     <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
       {open?.kind === "import" && <ImportRefs editor={editor} sources={bib} editable={editable} />}
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "add"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "add" && <QuickSource disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "add" && <QuickSource auto readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
         // Two steps, as "Dodaj i citiraj": the source must be in the work before the place can point at it.
         if (apply(() => addSourceTransaction(editor.state, draft, id), t.linked)) {
           apply(() => linkPlaceTransaction(editor.state, open.pos, id), t.linked);
+          announceSource(id);
         }
       }} />}
     </Dialog>
