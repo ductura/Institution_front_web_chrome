@@ -9,6 +9,7 @@ import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
 import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
@@ -88,7 +89,7 @@ export function Formula({ tex, display, itemId }: { tex: string; display: boolea
   const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
   const out = renderTex(tex, display);
   if (out.html === "") return <code {...item}>{tex}</code>;
-  const body = <span dangerouslySetInnerHTML={{ __html: out.html }} />;
+  const body = <FormulaHtml html={out.html} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
   return display ? <div {...item}>{body}</div> : body;
   return (

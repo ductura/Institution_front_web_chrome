@@ -18,7 +18,6 @@ function fixtureEntry() {
   return `
 import '@ductura/ui/fonts.css';
 import '@ductura/ui/tokens.css';
-import '@/app/globals.css';
 import { createRoot } from 'react-dom/client';
 import { StageVersions, WorkVersions } from '@/../packages/app/src/host/shared/milestone-versions/StageVersions';
 

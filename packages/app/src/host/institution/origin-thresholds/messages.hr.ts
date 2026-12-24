@@ -7,16 +7,14 @@ const strictness = { hard: "Strogi", soft: "Blagi" } satisfies Record<Strictness
 
 export const thresholdMessages = {
   title: "Pragovi po vrsti podrijetla",
-  lead: "Fakultet za svaku vrstu podrijetla teksta može upisati prag u postotcima. Nema zadanih pragova: vrsta bez upisanog praga u sažetku nema oznaku.",
+  lead: "Fakultet za ove vrste podrijetla teksta može upisati prag u postotcima. Nema zadanih pragova: vrsta bez upisanog praga u sažetku nema oznaku.",
   notice: "Prag nije ocjena studenta i ne blokira predaju. Student vidi isto što i nastavnik.",
   kinds: {
-    typed: originText.kindTyped,
     assistant_inserted: originText.kindAssistantInserted,
     assistant_match: originText.kindAssistantMatch,
     imported_file: originText.kindImportedFile,
     pasted_known: originText.kindPastedKnown,
     pasted_unknown: originText.kindPastedUnknown,
-    unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
   } satisfies Record<ThresholdKind, string>,
   listTitle: "Vrste podrijetla",
   loading: "Učitavam pragove.",
@@ -50,7 +48,7 @@ export const thresholdMessages = {
   writeErrors: {
     signedOut: "Prijava nije valjana. Prijavite se ponovno.",
     denied: "Pragove fakulteta vidi i mijenja samo administrator ustanove.",
-    invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
+    invalid: "Poslužitelj nije prihvatio ove vrijednosti. Osvježite stranicu, provjerite polja i pokušajte ponovno.",
     notSent: "Vrijednosti nisu poslane jer nisu ispravne. Provjerite polja.",
     unconfirmed: "Promjena nije potvrđena. Ponovno učitajte pragove.",
   } satisfies Record<WriteRefusal, string>,

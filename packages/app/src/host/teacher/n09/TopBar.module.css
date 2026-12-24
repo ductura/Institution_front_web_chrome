@@ -34,7 +34,7 @@
 }
 .brand { letter-spacing: -0.052em; }
 .brand > span { padding-top: 6px; }
-.mark { width: 37px; height: 36px; color: var(--rp-accent); }
+.mark { width: 36px; height: 36px; }
 .dot { font-style: normal; color: var(--rp-accent); }
 .title {
   margin: 0;
@@ -87,7 +87,7 @@
 @media (max-width: 620px) {
   .row { min-height: 54px; gap: 10px; }
   .brand { font-size: 1.55rem; }
-  .mark { width: 30px; height: 29px; }
+  .mark { width: 29px; height: 29px; }
   .title { display: none; }
   .tools { gap: 3px; }
   /* On a phone the sheet colour is chosen under "Aa", so the bar keeps one row. */

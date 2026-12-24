@@ -25,3 +25,5 @@
 @media(max-height:650px) { .studio { --height:24px; } .names small,.caption { display:none; } .lane svg { height:30%; } }
 @media(max-height:480px) { .grid { max-height:calc(2 * var(--height)); overflow:auto; } }
 .controls select:disabled { appearance:none; cursor:default; background:transparent; color:var(--rp-dim); opacity:1; }
+/* On a phone two compared pages need the height more than the tracks; the session select and the position stay. */
+@media(max-width:730px) and (orientation:portrait) { :global([data-compare="on"]) :is(.grid,.caption) { display:none; } }
