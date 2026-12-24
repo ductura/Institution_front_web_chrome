@@ -40149,6 +40149,11 @@
                     }
                   ]
                 },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
+                },
                 "changedBy": {
                   "anyOf": [
                     {
@@ -40282,6 +40287,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
                 },
                 "changedBy": {
                   "anyOf": [
@@ -40659,6 +40669,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
                 },
                 "changedBy": {
                   "anyOf": [
@@ -42136,6 +42151,11 @@
                     }
                   ]
                 },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
+                },
                 "changedBy": {
                   "anyOf": [
                     {
@@ -42269,6 +42289,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
                 },
                 "changedBy": {
                   "anyOf": [
@@ -42412,6 +42437,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "offByFaculty": {
+                  "description": "the faculty has the recording switched off, above the switches of the course and the assignment; source is then absent, changedBy null and changedAt when",
+                  "const": true,
+                  "type": "boolean"
                 },
                 "changedBy": {
                   "anyOf": [
