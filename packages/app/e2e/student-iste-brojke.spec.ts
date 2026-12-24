@@ -101,14 +101,14 @@ for (const width of [360, 1280]) {
     await student(page, true, { ...DETAILS, sessionRestores: SUMMARY.sessions.items.map((span, i) => ({ ...span, restored: i === 1 })) });
     const window = await openSubmitted(page);
     const figures = window.getByRole("region", { name: "Kako je rad nastao" });
-    await expect(figures.getByText("Uključuje tekst vraćene ranije verzije.")).toBeVisible();
-    await expect(figures.getByText("ne računa se zbog vraćene verzije")).toBeVisible();
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
+    await expect(figures.locator("dl > div", { hasText: "Brzina" })).toHaveText("Brzina–");
     await expect(figures.getByText("Dodane riječi uključuju i tekst vraćenih verzija.")).toBeVisible();
     await figures.getByRole("button", { name: "Prethodna sesija" }).press("Enter");
     await expect(figures.getByText("10 riječi/min")).toBeVisible();
-    await expect(figures.getByText("Uključuje tekst vraćene ranije verzije.")).toHaveCount(0);
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toHaveCount(0);
     await figures.getByRole("button", { name: "Sljedeća sesija" }).press("Enter");
-    await expect(figures.getByText("Uključuje tekst vraćene ranije verzije.")).toBeVisible();
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);
     await axe(page, info, `iste-brojke-vracanje-${width}`);

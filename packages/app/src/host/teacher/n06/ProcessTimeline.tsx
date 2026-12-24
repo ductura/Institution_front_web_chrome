@@ -137,7 +137,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                 <dl className={styles.facts}>
                   <div><dt>{text.sLength}</dt><dd>{duration(open.minutes)}</dd></div>
                   <div><dt>{text.sWords}</dt><dd>{dash(open.words, String)}</dd></div>
-                  {bursts !== null && <div><dt>{text.sSpeed}</dt><dd>{open.inserted ? text.speedInserted : open.restored ? text.speedRestored : dash(open.perMinute, text.perMinute)}</dd></div>}
+                  {bursts !== null && <div><dt>{text.sSpeed}</dt><dd>{open.inserted ? text.speedInserted : open.restored ? text.speedNone : dash(open.perMinute, text.perMinute)}</dd></div>}
                 </dl>
                 {part !== null && (
                   <div className={styles.part}>
@@ -147,7 +147,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                       <rect className={styles.partTrack} x={0} y={0} width={100} height={4} />
                       <rect className={styles.partFill} x={0} y={0} width={Math.max(1, part.percent)} height={4} />
                     </svg>
-                    {open.restored && <p className={styles.partNote}>{part.unit === "words" ? text.shareRestored : text.sRestored}</p>}
+                    {open.restored && <p className={styles.partNote}>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</p>}
                   </div>
                 )}
                 <ul className={styles.more}>
