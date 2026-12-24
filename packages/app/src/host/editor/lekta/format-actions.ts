@@ -8,7 +8,7 @@ import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import { sectionKey } from "../format-check/format-check";
 import type { RulesRead } from "../format-check/format-rules-port";
 import { facultyPageFormat } from "../page-format/page-format-of";
-import { LITERATURE } from "../lekta-core/text";
+import { LITERATURE } from "../../../../../lekta/ductura/jezgra.mjs";
 
 export type Fix = { kind: "heading" | "justify"; pos: number; label: string; block: number };
 
