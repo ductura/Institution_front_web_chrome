@@ -30,7 +30,7 @@ import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-re
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "@/domain/document/snapshot";
 import type {
-  EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, JournalContents, SalvageCopy, SyncMeta,
+  EvidenceResolution, EvidenceSegmentTransaction, EvidenceStop, JournalContents, RestoreIntent, SalvageCopy, SyncMeta,
 } from "@/domain/sync/journal-types";
 import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
@@ -148,6 +148,8 @@ export type EvidenceSessionDeps = {
    * this label; the restored text is signed and saved already, so the intent is let go instead of asked forever.
    */
   recordRestore?: (fromRevision: number, revision: number) => Promise<RestoreLabelAnswer>;
+  /** R-12a: the same for one restored paragraph, by its own route. Absent: such labels wait, and are never sent as a whole version. */
+  recordParagraphRestore?: (fromRevision: number, revision: number) => Promise<RestoreLabelAnswer>;
 };
 
 /** The session's snapshot; `closedBy` tells the editor to turn read-only (3d-2c2b). */
@@ -253,7 +255,7 @@ export class EvidenceSession {
   private unsaved: BuiltSegment | null = null;
   /** KR-V4-RESOLUTION: the next covered segment keeps the local text over a conflict (`keepLocal`). */
   private resolution: EvidenceResolution | null = null;
-  private restoreFromRevision: number | null = null;
+  private restore: { readonly fromRevision: number; readonly scope: RestoreIntent["scope"] } | null = null;
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
   private restoreTimer: unknown = null;
@@ -395,7 +397,7 @@ export class EvidenceSession {
       // the rows the journal holds stay there, neither sent nor deleted.
       this.closedBy = "submission";
       // Previously verified restore labels may still be owed; this listener never starts an evidence write.
-      if (this.deps.recordRestore && this.deps.journal.readRestoreIntents) {
+      if ((this.deps.recordRestore || this.deps.recordParagraphRestore) && this.deps.journal.readRestoreIntents) {
         this.unlisten = this.deps.network.onOnline(() => { void this.retryRestores(); });
       }
       this.emit();
@@ -455,12 +457,12 @@ export class EvidenceSession {
   }
 
   /** The source revision travels atomically with the one covered restore segment. */
-  withRestore(fromRevision: number, baseRevision: number, apply: () => boolean): boolean {
+  withRestore(fromRevision: number, baseRevision: number, apply: () => boolean, scope?: RestoreIntent["scope"]): boolean {
     if (!Number.isSafeInteger(fromRevision) || fromRevision < 1 || fromRevision > baseRevision ||
-        this.restoreFromRevision !== null || !this.deps.journal.readRestoreIntents || !this.deps.journal.completeRestoreIntent) return false;
+        this.restore !== null || !this.deps.journal.readRestoreIntents || !this.deps.journal.completeRestoreIntent) return false;
     const recorded = this.recorded;
     const applied = apply();
-    if (applied && this.recorded > recorded && !this.stopped) this.restoreFromRevision = fromRevision;
+    if (applied && this.recorded > recorded && !this.stopped) this.restore = { fromRevision, scope };
     return applied;
   }
 
@@ -481,9 +483,9 @@ export class EvidenceSession {
 
   private retryRestores(): Promise<void> {
     if (this.restoreFlight) { this.restoreAgain = true; return this.restoreFlight; }
-    const { journal, recordRestore } = this.deps;
+    const { journal, recordRestore, recordParagraphRestore } = this.deps;
     if (!this.loaded || !this.work || this.closed || this.paused || !this.deps.network.online() ||
-        !recordRestore || !journal.readRestoreIntents || !journal.completeRestoreIntent) return Promise.resolve();
+        !(recordRestore || recordParagraphRestore) || !journal.readRestoreIntents || !journal.completeRestoreIntent) return Promise.resolve();
     this.clearRestoreTimer();
     this.restoreFlight = (async () => {
       let failed = false;
@@ -491,15 +493,24 @@ export class EvidenceSession {
         do {
           this.restoreAgain = false;
           const intents = await journal.readRestoreIntents!(this.id, this.verified ?? undefined);
+          // A label the server does not take yet holds back only the later ones of its own kind.
+          const waiting = new Set<RestoreIntent["scope"]>();
           for (const intent of intents) {
             if (this.closed || this.paused || !this.deps.network.online()) return;
-            if (intent.confirmedRevision === null) continue;
-            const answer = await recordRestore(intent.fromRevision, intent.confirmedRevision);
-            if (answer === "retry") { failed = true; break; }
+            const { scope } = intent;
+            if (intent.confirmedRevision === null) {
+              // Lets go only one whose segment a tab of an older release settled: its revision is not known.
+              if (scope === "paragraph") await journal.completeRestoreIntent!(this.id, intent.segmentHash, null, scope);
+              continue;
+            }
+            const record = scope === "paragraph" ? recordParagraphRestore : recordRestore;
+            if (!record || waiting.has(scope)) continue;
+            const answer = await record(intent.fromRevision, intent.confirmedRevision);
+            if (answer === "retry") { failed = true; waiting.add(scope); continue; }
             if (this.closed || this.paused) return;
             // A final refusal ends the intent too: it holds no text of the work, and kept it would block the
             // later intents of this work and count as unsynced work at sign-out forever.
-            await journal.completeRestoreIntent!(this.id, intent.segmentHash, intent.confirmedRevision);
+            await journal.completeRestoreIntent!(this.id, intent.segmentHash, intent.confirmedRevision, scope);
             (answer === "recorded" ? this.recordedRestores : this.refusedRestores).set(intent.segmentHash, intent.confirmedRevision);
           }
         } while (this.restoreAgain && !failed);
@@ -772,15 +783,16 @@ export class EvidenceSession {
       this.unsaved = built;
       // KR-V4-RESOLUTION: the first segment after `keepLocal` holds the kept text; it alone carries the resolution.
       const resolution = this.resolution;
-      const restoreFromRevision = this.restoreFromRevision;
+      const restore = this.restore;
       const resolved = resolution === null ? built : { ...built, resolution };
-      const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
+      const input = restore === null ? resolved : restore.scope === "paragraph"
+        ? { ...resolved, restoreParagraphFromRevision: restore.fromRevision } : { ...resolved, restoreFromRevision: restore.fromRevision };
       const result = this.verified
         ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
         : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
       this.unsaved = null;
       this.resolution = null;
-      this.restoreFromRevision = null;
+      this.restore = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
       this.syncedHere = false;
@@ -800,7 +812,7 @@ export class EvidenceSession {
     // §4: nothing is written once the session closed.
     if (this.ended) return false;
     this.stopped = reason;
-    this.restoreFromRevision = null;
+    this.restore = null;
     const meta = this.verified
       ? await this.deps.journal.saveUncovered(this.id, doc as VersionedDocument, reason, this.now().toISOString(), this.seq, this.verified)
       : await this.deps.journal.saveUncovered(this.id, doc as CanonicalDocument, reason, this.now().toISOString(), this.seq);

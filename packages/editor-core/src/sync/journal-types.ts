@@ -110,6 +110,11 @@ export type EvidenceSegmentInput = {
   resolution?: EvidenceResolution;
   /** One isolated restore: the source revision whose label is owed after this segment's verified receipt. */
   restoreFromRevision?: number;
+  /**
+   * R-12a: the same for one restored paragraph. A field of its own, never together with `restoreFromRevision`:
+   * a paragraph must not be labelled as a restore of the whole version.
+   */
+  restoreParagraphFromRevision?: number;
 };
 
 /**
@@ -122,6 +127,8 @@ export type RestoreIntent = {
   segmentHash: string;
   fromRevision: number;
   confirmedRevision: number | null;
+  /** R-12a: the label is owed for one paragraph. Told by the store that holds the row, never written in it. */
+  scope?: "paragraph";
 };
 
 /** The time of every step of one segment: local only, kept until logout. */
