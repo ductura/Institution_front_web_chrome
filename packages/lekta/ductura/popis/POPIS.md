@@ -2,13 +2,12 @@
 
 Lekta `f686d6c03965`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
-## Za uvesti (14)
+## Za uvesti (13)
 
 Redom po koristi za studenta, zatim po trudu.
 
 | Što radi | Gdje bi bilo u Ducturi | Korist | Trud | Zadatak | Moduli |
 | --- | --- | --- | --- | --- | --- |
-| Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost | editor, kartica Provjere, umjesto kopije u `lekta-core` | velika | srednji | DAN-1633 | `src/core/` |
 | Provjerava postoji li navedeni izvor i nadopunjuje zapis iz Crossrefa | Literatura; danas pita Ducturin poslužitelj, usporediti pravila podudaranja | velika | srednji | DAN-1641 | `src/citations/verify-existence.ts`, `src/citations/crossref-text.ts`, `src/citations/bibliography-enrichment.ts` |
 | Provjerava domaće izvore u Hrčku i Dabru | Literatura; čeka rutu na poslužitelju | velika | velik | DAN-1641 | `src/citations/corpus-verify.ts`, `src/report/source-check-client.ts`, `src/report/source-check-parse.ts` |
 | Za svaki nalaz kaže gdje vrijedi: svaka stranica, naslovnica, fusnote, literatura | Provjeri rad i Izvještaj | srednja | mali | DAN-1667 | `src/scoring/finding-scope-map.ts` |
@@ -23,7 +22,7 @@ Redom po koristi za studenta, zatim po trudu.
 | Prikaz naslovnice kao lista papira | alat Naslovnica | mala | mali | DAN-1635 | `src/title-pages/render-sheet.ts` |
 | Pravopis cijelog rada kao dio Lektina izvještaja | Izvještaj; editor već ima pravopis uživo s istim rječnikom | mala | srednji | DAN-1658 | `src/audits/spellcheck-hr.ts`, `src/audits/spellcheck-runner.ts` |
 
-## Ne prenosi se (15)
+## Ne prenosi se (16)
 
 | Što je | Razlog | Modula | Moduli |
 | --- | --- | --- | --- |
@@ -42,3 +41,4 @@ Redom po koristi za studenta, zatim po trudu.
 | Veza s Katedrom i plaćene provjere na poslužitelju | Katedra se ne prenosi; tekst rada ostaje na uređaju. Usporedbu sa source-check i integrity-check vodi DAN-1632. | 17 | `src/integration/`, `src/integrations/`, `src/integrity/`, `src/preflight/` |
 | Oglednik i prepoznavanje fakulteta za mjerenje kvalitete | Radi nad stvarnim radovima; ne prenosi se. | 14 | `src/corpus/` |
 | Obrada datoteke na Lektinu poslužitelju | Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`. | 2 | `src/docx/docx-rewriter.ts`, `src/fingerprint/extract-from-docx.ts` |
+| Ulazna vrata jezgre, čitač odlomaka iz .docx-a i tipovi | Ductura model dokumenta gradi iz editora, provjere uvozi izravno, a od tipova preuzima samo opis. | 3 | `src/core/index.ts`, `src/core/from-paragraphs.ts`, `src/core/types.ts` |
