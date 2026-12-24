@@ -35,8 +35,7 @@
   align-items: center;
   gap: 12px;
   text-decoration: none;
-  font: 600 23px/1 var(--ff-ui);
-  letter-spacing: -0.03em;
+  font: 500 24px / 1 var(--ff-brand);
   min-height: 44px;
 }
 
@@ -214,7 +213,6 @@
   }
 
   .home {
-    font-size: 21px;
     gap: 10px;
   }
 

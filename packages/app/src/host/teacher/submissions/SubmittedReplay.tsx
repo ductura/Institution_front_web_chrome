@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../n06/StudioIcons";
 import replay from "../../submitted/replay.module.css";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
@@ -10,6 +10,8 @@ import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay
 import { positionScope } from "../n09/useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { usePasteThreshold } from "../n09/usePasteThreshold";
+import { readTeacherSubmissions, useSubmissions } from "../n09/submissions";
+import { n09Messages } from "../n09/messages.hr";
 import { useRecordWithheld } from "../n09/useRecordWithheld";
 import { submissionsMessages as text } from "./messages.hr";
 
@@ -22,8 +24,10 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   const watch = useRef<SessionWatch | null>(null);
   const request = useRef(0);
   const verifiedCurrent = useRef<() => boolean>(() => false);
-  const pasteAbove = usePasteThreshold(target.documentId,
-    outcome !== "loading" && outcome?.kind === "ok" && outcome.player.total > 0, verifiedCurrent.current);
+  const ready = outcome !== "loading" && outcome?.kind === "ok" && outcome.player.total > 0;
+  const pasteAbove = usePasteThreshold(target.documentId, ready, verifiedCurrent.current);
+  const readHistory = useCallback(() => readTeacherSubmissions(target.assignmentId, target.studentId), [target.assignmentId, target.studentId]);
+  const submissions = useSubmissions(readHistory, target.documentId, ready, verifiedCurrent.current);
   const notFound = outcome !== "loading" && outcome?.kind === "notFound";
   const withheld = useRecordWithheld(target.documentId, notFound);
   useEffect(() => () => {
@@ -63,7 +67,8 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
     return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
-        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} />
+        player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
+        exit={{ label: n09Messages.back.submitted }} />
     </Suspense></div>;
   }
   return <>

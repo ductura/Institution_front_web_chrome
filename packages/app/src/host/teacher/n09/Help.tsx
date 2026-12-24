@@ -1,22 +1,19 @@
-import { Dialog } from "./Dialog";
 import { SHORTCUTS, searchMessages as sm } from "./search.messages.hr";
-import styles from "./Dialogs.module.css";
+import { ReplayDialog } from "./ReplayDialog";
 
-/** "Pomoć i prečaci": the shortcuts of the player, as the prototype lists them. */
+/** "Pomoć i prečaci": the shortcuts of the player, in the rows of the prototype's dialogs. */
 export function Help({ onClose }: { onClose: () => void }) {
   return (
-    <Dialog title={sm.helpTitle} onClose={onClose}>
-      <h3 className={styles.group}>{sm.helpKeys}</h3>
-      <dl className={styles.rows}>
+    <ReplayDialog title={sm.helpTitle} onClose={onClose}>
+      <dl>
         {SHORTCUTS.map((s) => (
-          <div key={s.label} className={styles.row}>
+          <div key={s.label} className="post">
             <dt>{s.label}</dt>
-            <dd className={styles.keys}>{s.keys.map((k) => <kbd key={k} className={styles.kbd}>{k}</kbd>)}</dd>
+            <dd>{s.keys.map((k, i) => <span key={k}>{i > 0 && " "}<kbd>{k}</kbd></span>)}</dd>
           </div>
         ))}
       </dl>
-      <p className={styles.text}>{sm.helpButtonNote}</p>
-      <p className={styles.text}>{sm.helpNote}</p>
-    </Dialog>
+      <p className="nema">{sm.helpButtonNote} {sm.helpNote}</p>
+    </ReplayDialog>
   );
 }

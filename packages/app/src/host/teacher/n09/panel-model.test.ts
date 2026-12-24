@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
-import { changeTexts, excerpt, groupChanges, groupIndexAt, insertedUpTo, lastChars, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
+import { brief, changeTexts, excerpt, groupChanges, groupIndexAt, pinKindOf, withBookmark, withoutBookmark } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
-import type { Histories, SessionPiece } from "./video";
+import type { Histories } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
 const change = (index: number, source: C["source"] = "editor", blockIds = ["a"]): C => ({ index, kind: "insert", source, blockIds });
@@ -54,7 +54,7 @@ describe("groupChanges", () => {
 
   it.each(["unattributed", "keyless-input", "composition", "system-replacement"] as const)("does not call %s typing, nor merge it with typing", (source) => {
     const groups = groupChanges([change(1), change(2, source), change(3, source)], texts, []);
-    expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Utipkavanje"], [2, 3, "Dodavanje teksta"]]);
+    expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Upisano u Ducturi"], [2, 3, "Dodavanje teksta"]]);
   });
 
   it("merges neighbouring typing and deletions but keeps pastes alone", () => {
@@ -69,6 +69,25 @@ describe("groupChanges", () => {
     expect(g.map((x) => [x.first, x.last, x.session])).toEqual([[1, 1, 1], [2, 2, 2], [3, 3, 2]]);
   });
 
+  it("ends an entry where a submitted version ends, and loses, doubles or moves no change by it", () => {
+    const run = Array.from({ length: 12 }, (_, i) => change(i + 1));
+    const typed = new Map(run.map((c) => [c.index, c.index % 5 === 0 ? text("x", "") : text("", String.fromCharCode(96 + c.index))]));
+    const spans = [span(1, 1, 7), span(2, 8, 12)];
+    const plain = groupChanges(run, typed, spans);
+    // Inside a run of typing, on its last change, on a deletion, at a session's end and at the end of the work.
+    const ends = new Map([[2, 1], [4, 2], [5, 3], [7, 4], [12, 5]]);
+    const groups = groupChanges(run, typed, spans, undefined, ends);
+    const steps = (of: typeof groups) => of.flatMap((g) => Array.from({ length: g.last - g.first + 1 }, (_, i) => [g.first + i, g.kind, g.blockId, g.session]));
+    expect(steps(groups).map(([index]) => index)).toEqual(run.map((c) => c.index));
+    // Each change keeps its kind, its paragraph and its session, and the words stay whole and in order.
+    expect(steps(groups)).toEqual(steps(plain));
+    for (const key of ["inserted", "removed"] as const) expect(groups.map((g) => g[key]).join("")).toBe(plain.map((g) => g[key]).join(""));
+    for (const index of ends.keys()) expect(groups.filter((g) => g.last === index)).toHaveLength(1);
+    // The only new break is the one inside the run of typing; without versions nothing is broken.
+    expect(groups).toHaveLength(plain.length + 1);
+    expect(groupChanges(run, typed, spans, undefined, new Map())).toEqual(plain);
+  });
+
   it("finds the group of a change by position", () => {
     const g = groupChanges(changes, texts, []);
     expect(groupIndexAt(g, 2)).toBe(0);
@@ -76,12 +95,6 @@ describe("groupChanges", () => {
     expect(groupIndexAt(g, 7)).toBe(4);
     expect(groupIndexAt(g, 99)).toBe(-1);
     expect(groupIndexAt(g, null)).toBe(-1);
-  });
-
-  it("grows a typed group as the replay writes", () => {
-    const g = groupChanges(changes, texts, []);
-    expect(insertedUpTo(g[0]!, 1, texts)).toBe("a");
-    expect(insertedUpTo(g[0]!, 2, texts)).toBe("ab");
   });
 });
 
@@ -94,25 +107,11 @@ describe("texts", () => {
     expect(changeTexts(histories).get(1)).toEqual({ removed: "x", inserted: "yz" });
   });
 
-  it("cuts a long text from the front or the back", () => {
-    expect(lastChars("abcdef", 3)).toBe("…def");
-    expect(lastChars("abc", 3)).toBe("abc");
+  it("cuts a long text at the end", () => {
     expect(excerpt("abcdef", 3)).toBe("abc…");
-  });
-});
-
-describe("wordsOf", () => {
-  const piece = (kind: SessionPiece["kind"], t: string, ends: [number, number][], apart = false): SessionPiece =>
-    ({ kind, text: t, ends, apart, first: ends[0]?.[0] ?? 1, last: ends[ends.length - 1]?.[0] ?? 1 }) as unknown as SessionPiece;
-
-  it("cuts words with the changes that wrote them and starts a row where a paragraph is apart", () => {
-    const out = wordsOf(2, [piece("text", "ab cd", [[1, 3], [2, 5]]), piece("paste", "xy", [[3, 2]], true)]);
-    expect(out.total).toBe(3);
-    expect(out.rows).toHaveLength(2);
-    expect(out.rows[0]!.map((w) => [w.text, w.first, w.last])).toEqual([["ab", 1, 1], ["cd", 2, 2]]);
-    expect(out.rows[1]![0]).toMatchObject({ text: "xy", kind: "paste", last: 3 });
-    expect(wordHere(out.rows[0]![1]!, 2)).toBe(true);
-    expect(wordHere(out.rows[0]![1]!, 3)).toBe(false);
+    expect(brief("prva druga treća", 12)).toBe("prva druga …");
+    expect(brief(" prva druga ", 12)).toBe("prva druga");
+    expect(brief("abcdef", 3)).toBe("abc …");
   });
 });
 

@@ -49,7 +49,7 @@ describe("process summary extras (F4-PRE-R04)", () => {
     const parts = kinds.map((kind, i) => ({ kind, percent: i === 0 ? 80 : i === 5 ? 15 : i === 6 ? 5 : 0, characters: i === 0 ? 80 : i === 5 ? 15 : i === 6 ? 5 : 0, changes: i === 0 ? 8 : i > 4 ? 1 : 0 }));
     const segments = [{ blockId: GUID, start: 0, end: 5, kind: "pasted_unknown", segmentRef: null }];
     const read = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }), "work.origin-segments.get": ok({ revision: 4, segments }) }));
-    expect(read.kind === "ready" && read.value.shares[0]).toBe("Tipkano: 80 %");
+    expect(read.kind === "ready" && read.value.shares[0]).toBe("Upisano u Ducturi: 80 %");
     expect(read.kind === "ready" && read.value.shares[6]).toBe("Uneseno bez tipkanja: 5 %");
     expect(read.kind === "ready" && read.value.marks).toEqual(["Zalijepljeno, izvor nepoznat: 1"]);
     // Dictated text (input without a key) is not named a paste.
@@ -66,7 +66,7 @@ describe("process summary extras (F4-PRE-R04)", () => {
     ];
     const read = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 25_000, changes: 92 } }), "work.origin-segments.get": ok({ revision: 4, segments: [] }) }));
     expect(read.kind === "ready" && read.value.shares).toEqual([
-      "Tipkano: 99,6 %", "Zalijepljeno, izvor poznat: 0,4 %", "Uneseno bez tipkanja: manje od 1 %", "Uvezeno iz datoteke: 0 %",
+      "Upisano u Ducturi: 99,6 %", "Zalijepljeno, izvor poznat: 0,4 %", "Uneseno bez tipkanja: manje od 1 %", "Uvezeno iz datoteke: 0 %",
     ]);
   });
 

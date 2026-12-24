@@ -1,14 +1,18 @@
 import { axe, settle } from "./a11y/check";
+import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { annotatedReplay, interruptedReplay, serveReplay, FIRST_PART, OWN_TEXT, SECOND_PART,
   SESSION_TAG, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", locale: "hr-HR", timezoneId: "Europe/Zagreb" });
+/* Chromium repaints only what changed, so an antialiased rounded corner keeps traces of how the page got there
+   (load order, timing), whatever the role. Painting whole tiles makes equal pages equal, pixel for pixel. */
+test.use({ launchOptions: { args: ["--disable-partial-raster"] } });
 
-const palettes = [
-  ["graphite", "Grafit i zlato"],
-  ["studio", "Studio I"],
-  ["studio-ii", "Studio II"],
+// The window has no palette of its own: it follows the app's theme, chosen in the app's own display settings.
+const themes = [
+  ["dark", "Tamna"],
+  ["light", "Svijetla"],
 ] as const;
 const player = (page: Page) => page.locator("[data-rp-window]");
 const changes = (page: Page) => player(page).getByRole("region", { name: "Zapis promjena po skupinama" });
@@ -23,10 +27,13 @@ async function open(page: Page, role: ReplayRole, at = 2) {
   return served;
 }
 
+/** The phone's change row, named by the change it shows; it opens the list as a drawer. */
+const mobileRow = (page: Page) => player(page).locator("[data-rp-mobile-row]");
+
 async function showChanges(page: Page) {
   if ((page.viewportSize()?.width ?? 1440) <= 900) {
     const close = player(page).getByRole("button", { name: "Zatvori tijek pisanja", exact: true });
-    if (!await close.isVisible()) await player(page).getByRole("button", { name: "Otvori tijek pisanja", exact: true }).click();
+    if (!await close.isVisible()) await mobileRow(page).click();
   }
 }
 
@@ -35,12 +42,35 @@ async function hideChanges(page: Page) {
   if (await close.isVisible()) await close.click();
 }
 
-async function choosePalette(page: Page, palette: (typeof palettes)[number]) {
-  await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-  const look = player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true });
-  await look.getByRole("group", { name: "Tema", exact: true }).getByRole("button", { name: palette[1], exact: true }).click();
-  await look.getByRole("button", { name: "Zatvori", exact: true }).click();
-  await expect(player(page)).toHaveAttribute("data-palette", palette[0]);
+/** "Izgled" opens the app's panel over the window; closing it with Escape leaves the window open. */
+async function chooseTheme(page: Page, theme: (typeof themes)[number]) {
+  await player(page).getByRole("button", { name: "Izgled", exact: true }).click();
+  const look = page.getByRole("complementary", { name: "Postavke izgleda", exact: true });
+  await look.getByRole("button", { name: theme[1], exact: true }).click();
+  await expect(look.getByRole("button", { name: theme[1], exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(look).toHaveCount(0);
+  await expect(player(page)).toBeVisible();
+  await expect(player(page).getByRole("button", { name: "Izgled", exact: true })).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme[0]);
+  await settle(page);
+}
+
+async function openSettings(page: Page) {
+  await player(page).getByRole("button", { name: "Postavke", exact: true }).click();
+  return player(page).getByRole("dialog", { name: "Postavke", exact: true });
+}
+
+/** The paper and the size of the text are in the second dialog, opened from the last row of the settings. */
+async function openMore(page: Page) {
+  await (await openSettings(page)).getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
+  return player(page).getByRole("dialog", { name: "Ostalo", exact: true });
+}
+
+async function choosePaper(page: Page, paper: "Svijetli" | "Tamni") {
+  const settings = await openMore(page);
+  await settings.getByRole("group", { name: "Papir", exact: true }).getByRole("button", { name: paper, exact: true }).click();
+  await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
   await settle(page);
 }
 
@@ -83,7 +113,7 @@ for (const role of ["student", "teacher"] as const) {
       await expect(current(page)).toContainText("Prihvaćen prijedlog nastavnika");
       await expect(current(page)).not.toContainText("Vraćena verzija");
       await hideChanges(page);
-      await player(page).getByRole("button", { name: "Jedna promjena naprijed", exact: true }).click();
+      await player(page).getByRole("button", { name: "Sljedeća promjena", exact: true }).click();
       await showChanges(page);
       await expect(current(page)).toContainText("Vraćena verzija 2 kao verzija 6");
       await expect(current(page)).toContainText("Prihvaćen prijedlog nastavnika");
@@ -95,7 +125,7 @@ for (const role of ["student", "teacher"] as const) {
       await changes(page).getByRole("button", { name: "Prikaži stanje poslije ove promjene", exact: true }).click();
       await hideChanges(page);
       await expect(player(page).getByRole("document")).toContainText(SECOND_PART.trim());
-      await player(page).getByRole("button", { name: "Jedna promjena naprijed", exact: true }).click();
+      await player(page).getByRole("button", { name: "Sljedeća promjena", exact: true }).click();
       await showChanges(page);
       await expect(current(page)).not.toContainText("Prihvaćen prijedlog");
       await expect(current(page)).not.toContainText("Vraćena verzija");
@@ -137,11 +167,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(document).toContainText("OBNOVLJENO");
     await expect(document).not.toContainText("PRVO");
     await expect(document).not.toContainText("NASTAVAK");
-    await choosePalette(page, palettes[2]);
-    await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-    const look = player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true });
-    await look.getByRole("button", { name: "Svijetli", exact: true }).click();
-    await look.getByRole("button", { name: "Zatvori", exact: true }).click();
+    await chooseTheme(page, themes[1]);
     await showChanges(page);
     await axe(page, info, role + "-resume-before-light", { singleDocument: true });
   });
@@ -168,32 +194,31 @@ for (const role of ["student", "teacher"] as const) {
     await expect(page.getByText(OWN_TEXT, { exact: false })).toHaveCount(0);
   });
 
-  test(role + ": palette persists with existing frame and zoom preferences", async ({ page }) => {
+  test(role + ": the theme, the paper and the text size persist", async ({ page }) => {
     const { seen } = await open(page, role, 5);
     await expect.poll(() => seen.summaries).toBe(1);
     await expect(page.locator('[data-key="paste-big"]')).toContainText("više od " + PASTE_THRESHOLD + " znakova");
-    await choosePalette(page, palettes[2]);
+    await chooseTheme(page, themes[1]);
     const pasted = player(page).getByRole("document").locator('[data-origin="pasted"]').first();
-    await expect(pasted).toHaveCSS("background-color", "rgb(255, 227, 163)");
-    await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-    const look = player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true });
-    await look.getByRole("button", { name: "Tamni", exact: true }).click();
-    await expect(pasted).toHaveCSS("background-color", "rgb(93, 79, 48)");
-    await expect(pasted).toHaveCSS("color", "rgb(234, 205, 144)");
-    await look.getByRole("button", { name: "Papir", exact: true }).click();
-    await look.getByRole("button", { name: "Svijetli", exact: true }).click();
+    await choosePaper(page, "Svijetli");
+    await expect(pasted).toHaveCSS("background-color", "rgb(236, 216, 241)");
+    await expect(pasted).toHaveCSS("color", "rgb(37, 37, 31)");
+    await choosePaper(page, "Tamni");
+    await expect(pasted).toHaveCSS("background-color", "rgb(75, 47, 85)");
+    await expect(pasted).toHaveCSS("color", "rgb(241, 213, 250)");
+    const look = await openMore(page);
     await look.getByRole("button", { name: "115 %", exact: true }).click();
-    await look.getByRole("button", { name: "Zatvori", exact: true }).click();
+    await look.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
     await page.reload();
-    await expect(player(page)).toHaveAttribute("data-palette", "studio-ii");
-    await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-    const restored = player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true });
-    for (const name of ["Studio II", "Svijetli", "115 %"]) await expect(restored.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(player(page)).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const restored = await openMore(page);
+    for (const name of ["Tamni", "115 %"]) await expect(restored.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("ductura.replay.display") ?? "{}"));
-    expect(stored).toEqual({ frame: "light", zoom: 1.15, palette: "studio-ii" });
+    expect(stored).toEqual({ zoom: 1.15 });
   });
 
-  test(role + ": all palettes retain accessible controls on desktop and rotated phone", async ({ page }, info) => {
+  test(role + ": both themes and both papers retain accessible controls on desktop and rotated phone", async ({ page }, info) => {
     test.setTimeout(120_000);
     const failures: { label: string; error: string }[] = [];
     const audit = async (label: string) => {
@@ -201,18 +226,23 @@ for (const role of ["student", "teacher"] as const) {
       catch (error) { failures.push({ label, error: error instanceof Error ? error.message : String(error) }); }
     };
     await open(page, role, 3);
-    for (const palette of palettes) {
-      await choosePalette(page, palette);
-      await audit(role + "-" + palette[0]);
-      await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-      const look = player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true });
-      await look.getByRole("button", { name: "Svijetli", exact: true }).click();
-      await look.getByRole("button", { name: "Zatvori", exact: true }).click();
-      await settle(page);
-      await audit(role + "-" + palette[0] + "-light");
-      await player(page).getByRole("button", { name: "Izgled teksta", exact: true }).click();
-      await player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true }).getByRole("button", { name: "Grafit", exact: true }).click();
-      await player(page).getByRole("dialog", { name: "Izgled prikaza", exact: true }).getByRole("button", { name: "Zatvori", exact: true }).click();
+    const lanes = player(page).getByRole("button", { name: "Sesije", exact: true });
+    for (const theme of themes) {
+      await chooseTheme(page, theme);
+      for (const paper of ["Svijetli", "Tamni"] as const) {
+        await choosePaper(page, paper);
+        await audit(role + "-" + theme[0] + "-" + paper);
+      }
+      const settings = await openSettings(page);
+      await audit(role + "-" + theme[0] + "-settings");
+      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      const more = await openMore(page);
+      await audit(role + "-" + theme[0] + "-more");
+      await more.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      await lanes.click();
+      await expect(lanes).toHaveAttribute("aria-pressed", "true");
+      await audit(role + "-" + theme[0] + "-sessions");
+      await lanes.click();
     }
     for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
@@ -223,36 +253,99 @@ for (const role of ["student", "teacher"] as const) {
       await showChanges(page);
       await audit(role + "-" + viewport.width + "-drawer");
       await hideChanges(page);
-      await expect(player(page).getByRole("button", { name: "Otvori tijek pisanja", exact: true })).toBeFocused();
+      await expect(mobileRow(page)).toBeFocused();
     }
-    expect(failures, "every palette and viewport must pass all accessibility rules").toEqual([]);
+    expect(failures, "every theme and viewport must pass all accessibility rules").toEqual([]);
   });
 }
 
-for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 }]) {
-  test("whole player matches between roles in all three palettes at " + viewport.width, async ({ page }, info) => {
+for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 }]) for (const theme of themes)
+  test("whole player matches between roles in the " + theme[0] + " theme at " + viewport.width, async ({ page }, info) => {
     const shots = new Map<string, Buffer>();
     await page.setViewportSize(viewport);
     for (const role of ["student", "teacher"] as const) {
       const { seen } = await open(page, role, 5);
       await expect.poll(() => seen.summaries).toBeGreaterThan(0);
       await expect(page.locator('[data-key="paste-big"]')).toContainText("više od " + PASTE_THRESHOLD + " znakova");
-      for (const palette of palettes) {
-        await choosePalette(page, palette);
+      // The bar names the work to both, and whose it is to the teacher alone. The line is checked by its text, then taken out of both pictures.
+      const named = player(page).locator("[data-work]");
+      await expect(named).toHaveText(role === "teacher" ? "Ogledni student, Seminarski rad „Ogledni rad za reprodukciju”" : "Ogledni rad za reprodukciju");
+      // Through the style object: the page's Content-Security-Policy takes no inline style sheet.
+      await named.evaluate((line) => (line as HTMLElement).style.setProperty("display", "none", "important"));
+      {
+        await chooseTheme(page, theme);
         await page.evaluate(async () => { await document.fonts.ready; });
         await page.mouse.move(0, 0);
         await settle(page);
         const shot = await player(page).screenshot({ animations: "disabled", caret: "hide" });
-        await info.attach("replay-" + role + "-" + viewport.width + "-" + palette[0] + ".png", { body: shot, contentType: "image/png" });
-        if (role === "student") shots.set(palette[0], shot);
+        await info.attach("replay-" + role + "-" + viewport.width + "-" + theme[0] + ".png", { body: shot, contentType: "image/png" });
+        if (role === "student") shots.set(theme[0], shot);
         else {
-          const difference = await pixelDifference(page, shots.get(palette[0])!, shot);
-          await info.attach("pixel-difference-" + viewport.width + "-" + palette[0] + ".json", { body: JSON.stringify(difference), contentType: "application/json" });
+          const difference = await pixelDifference(page, shots.get(theme[0])!, shot);
+          await info.attach("pixel-difference-" + viewport.width + "-" + theme[0] + ".json", { body: JSON.stringify(difference), contentType: "application/json" });
           expect(difference.alphaChanges).toBe(0);
-          expect(difference.maxDelta, "RGB rounding only for " + palette[0]).toBeLessThanOrEqual(6);
-          expect(difference.changed, "at most 0.01% edge pixels for " + palette[0]).toBeLessThanOrEqual(Math.floor(difference.width * difference.height * 0.0001));
+          expect(difference.maxDelta, "RGB rounding only for " + theme[0]).toBeLessThanOrEqual(6);
+          expect(difference.changed, "at most 0.01% edge pixels for " + theme[0]).toBeLessThanOrEqual(Math.floor(difference.width * difference.height * 0.0001));
         }
       }
     }
   });
+
+// e2e/css/jedno-pravilo.spec.ts sees the page with the window closed; the window, its list and its dialogs are held to the same rule here.
+// One test for each theme, so that a slow machine does not time out one long test; the checks are the same.
+for (const theme of themes) {
+  test("one CSS rule per property in the window, its list and its dialogs, " + theme[0], async ({ page }) => {
+  await open(page, "student", 3);
+  {
+    await page.setViewportSize({ width: 1250, height: 900 });
+    await chooseTheme(page, theme);
+    for (const width of [1250, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await settle(page);
+      const check = async (part: string) => expect.soft(await page.evaluate(cssTies), `${part}, ${theme[0]}, ${width} px`).toEqual([]);
+      await check("window");
+      if (width === 390) {
+        await showChanges(page);
+        await settle(page);
+        await check("list");
+        await hideChanges(page);
+      } else {
+        const compare = player(page).getByRole("button", { name: "Usporedi verzije", exact: true });
+        await compare.click();
+        await expect(player(page).getByRole("document")).toHaveCount(2);
+        await check("compare");
+        await compare.click();
+        await player(page).locator("[data-open-paragraph]").first().click();
+        await expect(page.locator("dialog[open]")).toBeVisible();
+        await check("paragraph");
+        await page.keyboard.press("Escape");
+        await expect(page.locator("dialog[open]")).toHaveCount(0);
+      }
+      const settings = await openSettings(page);
+      await check("settings");
+      await settings.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      const more = await openMore(page);
+      await check("more");
+      await more.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+    }
+  }
+  });
 }
+
+// Two rules of unequal weight are no tie, so the check above does not see a control that lost its look to the prototype's reset of
+// every bare button. The list's controls are read as they are drawn.
+test("the list's own controls keep their look over the prototype's reset", async ({ page }) => {
+  await open(page, "student", 3);
+  const list = player(page).getByRole("complementary");
+  const style = (target: ReturnType<typeof list.locator>, names: string[]) =>
+    target.evaluate((el, wanted) => wanted.map((name) => getComputedStyle(el).getPropertyValue(name)), names);
+  const tab = (name: RegExp) => list.getByRole("tab", { name });
+  const border = ["border-bottom-style", "border-bottom-width"];
+  expect(await style(tab(/^Promjene/), border)).toEqual(["solid", "2px"]);
+  const [chosen, other] = [await style(tab(/^Promjene/), ["border-bottom-color", "color"]), await style(tab(/^Riječi/), ["border-bottom-color", "color"])];
+  expect(chosen[0]).not.toBe(other[0]);
+  expect(chosen[1]).not.toBe(other[1]);
+  expect(await style(list.getByRole("button", { name: /ponovi/i }).first(), ["font-size", "padding-left"])).toEqual(["14px", "11px"]);
+  await tab(/^Sesije/).click();
+  expect(await style(list.getByRole("tabpanel").getByRole("listitem").first().getByRole("button").first(), ["padding-top", "padding-left"])).toEqual(["11px", "4px"]);
+});

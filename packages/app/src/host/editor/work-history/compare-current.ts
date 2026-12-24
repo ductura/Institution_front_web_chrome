@@ -4,6 +4,7 @@
 import type { DiffPart } from "@ductura/ui";
 
 import { unchangedParagraphs } from "../../../../../../src/components/editor/diff/messages.hr.ts";
+import { pairBlocks } from "../../../../../../src/components/editor/diff/pair-blocks.ts";
 import type { TextBlock } from "../../student/time-machine/model";
 
 export type CurrentComparison = {
@@ -70,19 +71,19 @@ function anchors(a: readonly string[], b: readonly string[]): [number, number][]
   return out;
 }
 
-/** The old blocks against the current ones: whole equal blocks as they are, the blocks between them by word. */
+/** The old blocks against the current ones: equal blocks as they are, a reworded block by word, every other one removed or added whole. */
 export function compareWithCurrent(old: readonly TextBlock[], current: readonly TextBlock[]): CurrentComparison {
   const before = old.map((b) => b.text), after = current.map((b) => b.text);
   const blocks: DiffPart[][] = [];
   let changed = false;
   const between = (from: number, to: number, fromNow: number, toNow: number) => {
-    const removed = before.slice(from, to), added = after.slice(fromNow, toNow);
-    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
-      const was = removed[k], now = added[k];
-      changed = true;
-      if (was !== undefined && now !== undefined) blocks.push(wordParts(was, now));
-      else if (was !== undefined) blocks.push([{ kind: "removed", text: was }]);
-      else if (now !== undefined) blocks.push([{ kind: "added", text: now }]);
+    const removed = old.slice(from, to), added = current.slice(fromNow, toNow);
+    if (removed.length > 0 || added.length > 0) changed = true;
+    let r = 0, a = 0;
+    for (const [toRemoved, toAdded] of [...pairBlocks(removed, added), [removed.length, added.length] as const]) {
+      for (; r < toRemoved; r++) blocks.push([{ kind: "removed", text: removed[r]!.text }]);
+      for (; a < toAdded; a++) blocks.push([{ kind: "added", text: added[a]!.text }]);
+      if (toRemoved < removed.length) blocks.push(wordParts(removed[r++]!.text, added[a++]!.text));
     }
   };
   let i = 0, j = 0;

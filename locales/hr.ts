@@ -1257,7 +1257,7 @@ export const hr = {
   // the limits of the record, with the two invented histories of the demo.
   recordLimits: {
     title: "Što zapis ne može pokazati",
-    lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: utipkan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
+    lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: upisan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
     exampleTitle: "Dvije ogledne povijesti",
     exampleA:
       "Student A napisao je svoj tekst izvan Ducture i uvezao ga odjednom. Zapis pokazuje jedan uvoz.",
@@ -1880,7 +1880,7 @@ export const hr = {
     note: "Ritam pisanja ne govori ništa o autorstvu ni o trudu.",
     foot: "Reprodukcija prikazuje redoslijed promjena. Ne ocjenjuje rad ni osobu.",
     sources: {
-      editor: "utipkano",
+      editor: "upisano",
       paste: "zalijepljeno (izvor nije opažen)",
       cut: "izrezano",
       drop: "povučeno i ispušteno (izvor nije opažen)",

@@ -93,7 +93,7 @@ export function placeRanges(revision: number, blocks: readonly TextBlock[], rang
 
 /**
  * NF-NAS-1 "Kako je tekst ušao": one row per recorded kind, its ranges in this revision and their length in code
- * points. Typed text is never counted (D-127: no sum, share or total beside "napisano u Ducturi"). `kind: null` is
+ * points. Typed text is never counted (D-127: no sum, share or total beside "upisano u Ducturi"). `kind: null` is
  * text that no range covers; its pieces come from the split into paragraphs, not from the record, so it has no range
  * count (`ranges: null`). Only ranges that fit the text are counted (the skipped ones are said apart). Fixed order of
  * the closed list, never sorted by size; no share and no total.

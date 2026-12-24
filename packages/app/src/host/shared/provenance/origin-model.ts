@@ -21,7 +21,7 @@ export { percentHr };
 export const percentText = (share: Pick<OriginShare, "percent" | "codePoints">): string =>
   percentHr(share.percent, share.codePoints);
 
-/** "Tipkano u Ducturi, 62 %"; fixed order of the closed list, never sorted by size, no colour per level. */
+/** "Upisano u Ducturi, 62 %"; fixed order of the closed list, never sorted by size, no colour per level. */
 export function shareRows(c: OriginComposition): readonly { kind: OriginKind; label: string; value: string }[] {
   return ORIGIN_KINDS.flatMap((kind) => {
     const share = c.shares.find((s) => s.kind === kind);

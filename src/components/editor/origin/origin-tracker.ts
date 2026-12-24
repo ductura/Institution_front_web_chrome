@@ -133,7 +133,9 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
 /**
  * The kind of one change: by its source, except a change the editor made itself, which keeps none, and the text of
  * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose),
- * and keys the key pace watch marked (`paced`, ED-NEMOGUC-UNOS-WEB, D-331), whose text is never typed.
+ * a phrase dictated in Ductura, which counts as typed (D-343), and keys the key pace watch marked (`paced`,
+ * ED-NEMOGUC-UNOS-WEB, D-331), whose text is never typed. A phrase is known by its own transaction: of a change with
+ * another transaction besides, this is the kind of the other text, and `apply` gives the phrase its own (`dictated`).
  */
 export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false, paced = false): SegmentKind | null {
   if (source === "editor" && paced) return "unknown_input";
@@ -147,10 +149,17 @@ export function originOfChange(transactions: readonly Transaction[], source: str
     if (transactions.some((tr) => aiTransferOfTransaction(tr) !== undefined)) return "assistant_inserted";
   }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
-  // A dictated phrase is no part of a composition that happens to be open when it arrives.
-  if (source === "keyless-input" && composed && !transactions.some(isDictation)) return "typed";
+  if (source === "keyless-input") {
+    const changing = transactions.filter((tr) => tr.docChanged);
+    if (changing.some(isDictation)) return changing.every(isDictation) ? "typed" : "unknown_input";
+    if (composed) return "typed";
+  }
   return originOfSource(source);
 }
+
+/** Whether `tr` itself wrote a dictated phrase, and no other declaration names its text. */
+const dictated = (tr: Transaction): boolean =>
+  isDictation(tr) && !isStoredLoad(tr) && !appChanges.has(tr) && aiTransferOfTransaction(tr) === undefined;
 
 type Range = { readonly from: number; readonly to: number; readonly kind: SegmentKind };
 
@@ -350,7 +359,7 @@ export class OriginTracker {
       const declared = [...(carries.get(tr) ?? []), ...(byEditor && (byEditor.cut === null || cut) ? byEditor.spans : [])];
       const moved = declared.filter((carry) => fits(source, tr.doc, carry));
       // A carry that does not fit its documents names no text: what the transaction put in is unknown_input.
-      const own = moved.length < declared.length ? "unknown_input" : kind;
+      const own = moved.length < declared.length ? "unknown_input" : dictated(tr) ? "typed" : kind;
       // The kinds a carry takes along are read before the ranges move on.
       const taken = moved.map((carry) => ({ carry, same: sameText(source, tr.doc, carry), pieces: piecesOf(cut?.ranges ?? this.ranges, carry) }));
       this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };

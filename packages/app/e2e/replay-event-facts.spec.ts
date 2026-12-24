@@ -50,7 +50,7 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await paragraphs.nth(1).focus();
   await page.keyboard.press("Enter");
-  // Each citation is two recorded steps: the source, then its mark in the text.
-  await expect(view.locator("dl > div").nth(1).locator("dd")).toHaveText("Promjena 8, sesija 3.");
+  // Of the record's 8 steps one only names the new paragraph and is shown with the change before it (`shown-record.ts`).
+  await expect(view.locator("dl > div").nth(1).locator("dd")).toHaveText("Promjena 7, sesija 3.");
   await expect(view.locator("dl > div").nth(5).locator("dd")).toContainText("Ogledić");
 });
