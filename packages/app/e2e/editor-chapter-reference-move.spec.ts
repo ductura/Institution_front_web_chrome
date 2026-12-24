@@ -66,7 +66,7 @@ async function moveAndCheck(page: Page, touch: boolean) {
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true })
     .getByRole("button", { name: /^Unakrsna uputnica/u }).click();
-  const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
+  const picker = page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true });
   await picker.getByRole("button", { name: bBefore }).click();
   await expect(picker).toHaveCount(0);
 

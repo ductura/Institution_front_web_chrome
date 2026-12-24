@@ -37,13 +37,14 @@ import { addParagraphVariant } from "../../../../packages/app/src/host/editor/to
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
 import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
+import { requestOglView } from "./ogl-view-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
 import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { slashCommandsOf } from "../../../../packages/app/src/host/editor/slash-commands";
-import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
+import { BLOCK_ACTIONS, requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { requestCleanToggle } from "../../../../packages/app/src/host/editor/toolbar/clean-key";
 import { addonsMessages } from "../addons/messages.hr";
 import { dictationRunning } from "../addons/dictation/running";
@@ -119,15 +120,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
-    action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
-    action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
+    ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
     action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
-    // B42 (features.js help): opens "Što Ductura podcrtava dok pišete" through the help request the page listens to.
-    action("textHelp", text.textHelp, later(() => { requestHelpView("writing"); }), text.textHelpHint),
+    // B42 (features.js help): opens the sample's "Smjernice za pisanje"; a page without that window gets the help settings.
+    action("textHelp", text.textHelp, later(() => { if (!requestOglView("helpWriting")) requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
     ...(workHistoryOffered() ? [action("compare", text.compare, later(() => { requestWorkCompare(); }), text.compareHint)] : []),
     action("firstSteps", text.firstSteps, later(() => openToolbarMenu("help")), text.firstStepsHint),
@@ -144,7 +144,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
-    action("defenceSkeleton", text.defenceSkeleton, later(() => { requestPanel("work"); })),
+    action("defenceSkeleton", text.defenceSkeleton, later(() => { if (!requestOglView("defense")) requestPanel("work"); })),
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
@@ -221,7 +221,6 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
   const present = new Map(commands.map((command) => [command.id, command]));
   const editable = editor.isEditable;
   const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
-    ...sampleDoorsB(later),
     lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
     page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
     export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,
@@ -232,6 +231,8 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
     sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
     unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    structure: { run: later(() => requestStructureRail()) },
+    ...sampleDoorsB(later),
     ...sampleDoorsA(editor, later),
     ...sampleDoorsC(editor, later, edit),
   };

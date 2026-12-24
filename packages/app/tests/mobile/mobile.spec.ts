@@ -30,11 +30,10 @@ test("kako Ductura radi: says what is recorded, what is not and who sees what, a
   await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("prijavi problem: the form says the work's content is not sent, and sends no more than six keys", async ({ page }) => {
+test("prijavi problem: the form says the work's content is not sent, and sends six keys and the request key alone", async ({ page }) => {
   await page.setViewportSize({ width: WIDTH, height: 740 });
   await open(page, { name: "moji zadaci", path: "/student/moji-zadaci", role: "student" });
   const sent: unknown[] = [];
-  // The route is not in the contract yet (TODO(ugovor)), so the client refuses before any request.
   page.on("request", (request) => {
     if (request.url().includes("/support/problem-report")) sent.push(request.postDataJSON());
   });
@@ -48,7 +47,12 @@ test("prijavi problem: the form says the work's content is not sent, and sends n
   await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
   await dialog.getByRole("textbox", { name: "Opis" }).fill("Ogledni opis: gumb za spremanje ne reagira.");
   await dialog.getByRole("button", { name: "Pošalji prijavu" }).click();
-  for (const body of sent) expect(Object.keys(body as object).sort()).toEqual(["appVersion", "browser", "category", "description", "route", "syncState"]);
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  for (const body of sent) {
+    expect(Object.keys(body as object).sort()).toEqual(["appVersion", "browser", "category", "description", "requestKey", "route", "syncState"]);
+    // The key is random and names neither the person nor the work.
+    expect((body as { requestKey: unknown }).requestKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  }
   // Whatever the answer, the description stays in the form unless the report was received.
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");

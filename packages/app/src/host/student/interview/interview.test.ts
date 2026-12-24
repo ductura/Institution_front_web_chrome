@@ -83,18 +83,25 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     const { port: down } = port(json(503, { error: "unavailable" }));
     const failed = afterSend(ready, await down.explain(DOCUMENT, { questionId: Q1, text: draft }));
     expect(failed.sent).toBe(false);
-    expect(failed.message).toBe(text.failed);
+    expect(failed.message).toBe(text.unknown);
+    const lost = studentInterviewPortWith({ baseUrl: ORIGIN, fetchImpl: async () => { throw new TypeError("network"); } });
+    expect(afterSend(ready, await lost.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.unknown);
+    // A refusal is known: nothing was stored.
+    for (const kind of ["held", "notInvited"] as const) expect(afterSend(ready, { kind }).message).toBe(text.failed);
     expect(html(failed.read)).not.toContain(draft);
 
     const { port: refusing } = port(json(422, { error: "invalid_input" }));
-    expect(afterSend(ready, await refusing.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.rejected);
+    // This text may already be there from the lost attempts, so its refusal does not say that it is not; one of a new text does.
+    expect(afterSend(ready, await refusing.explain(DOCUMENT, { questionId: Q1, text: draft })).message).toBe(text.unknown);
+    const { port: refusingNew } = port(json(422, { error: "invalid_input" }));
+    expect(afterSend(ready, await refusingNew.explain(DOCUMENT, { questionId: Q1, text: `${draft} Drugi ogled.` })).message).toBe(text.rejected);
 
     const { transport, port: real } = port(json(201, { id: E1, questionId: Q1, text: draft, createdAt: AT }));
     const done = afterSend(ready, await real.explain(DOCUMENT, { questionId: Q1, text: draft }));
     const [url, init] = transport.mock.calls[0] ?? [];
     expect(String(url)).toContain(`/api/v1/works/${DOCUMENT}/interview/explanations`);
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ questionId: Q1, text: draft });
+    expect(JSON.parse(String(init?.body))).toEqual({ questionId: Q1, text: draft, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown });
     expect(done.sent).toBe(true);
     expect(done.message).toBe(text.sent);
     expect(done.read.explanations).toEqual([{ id: E1, questionId: Q1, text: draft }]);

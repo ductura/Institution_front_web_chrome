@@ -111,7 +111,7 @@ export function SubmittedChangesDialog({ changes, font, onClose, onShow, onSubmi
   const parts = change ? numbered(partsOf(change)) : [];
   const step = (by: 1 | -1) => setIndex((index + by + list.length) % list.length);
   return (
-    <OglModal title={t.viewDiff} size={change ? "compare" : undefined} onClose={onClose}>
+    <OglModal title={t.viewDiff} wide size={change ? "compare" : undefined} onClose={onClose}>
       {!changes ? <p role="status">{t.diffLoading}</p>
         : changes.kind === "notice" ? <>
           <OglEmpty>{changes.message}</OglEmpty>

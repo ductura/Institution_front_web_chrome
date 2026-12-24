@@ -40,7 +40,9 @@ export type RosterStudent = {
   readonly works: readonly RosterWork[];
 };
 
-export type RosterData = { readonly courseName?: string; readonly students: readonly RosterStudent[] };
+/** A state whose read failed for at least one listed work: how many students are in it is not known, so it is never "0". */
+export type UnreadState = "late" | "revision";
+export type RosterData = { readonly courseName?: string; readonly students: readonly RosterStudent[]; readonly unread?: readonly UnreadState[] };
 
 export type RosterRead =
   | { readonly kind: "ready"; readonly data: RosterData }
@@ -197,11 +199,12 @@ export function workInState(work: RosterWork, filter: Exclude<StateFilter, "">):
 const inState = (student: RosterStudent, filter: StateFilter): boolean =>
   filter === "" || student.works.some((work) => workInState(work, filter));
 
-/** "Svi (n)" and one option per state with the number of students in it; a state nobody is in stays listed with 0. */
-export function stateOptions(students: readonly RosterStudent[]): readonly GroupOption[] {
+/** "Svi (n)" and one option per state with the number of students in it; a state nobody is in stays listed with 0, an unread one says so. */
+export function stateOptions(students: readonly RosterStudent[], unread: readonly UnreadState[] = []): readonly GroupOption[] {
   return [
     { value: "", label: `${text.allStates} (${students.length})` },
-    ...STATE_FILTERS.map((value) => ({ value, label: `${text.stateFilter[value]} (${students.filter((s) => inState(s, value)).length})` })),
+    ...STATE_FILTERS.map((value) => ({ value, label: unread.some((u) => u === value) ? text.stateUnread(text.stateFilter[value])
+      : `${text.stateFilter[value]} (${students.filter((s) => inState(s, value)).length})` })),
   ];
 }
 

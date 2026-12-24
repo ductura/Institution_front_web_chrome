@@ -77,7 +77,11 @@ export function afterAttach(read: Extract<InterviewRead, { kind: "ready" }>, res
 export function afterSend(read: Extract<InterviewRead, { kind: "ready" }>, result: InterviewWrite): {
   readonly read: Extract<InterviewRead, { kind: "ready" }>; readonly sent: boolean; readonly message: string;
 } {
-  if (result.kind !== "saved") return { read, sent: false, message: result.kind === "rejected" ? text.rejected : text.failed };
+  if (result.kind !== "saved") {
+    // After a lost answer or a 5xx the explanation may already be stored, so the page never says it was not sent.
+    const message = result.kind === "rejected" ? text.rejected : result.kind === "unavailable" ? text.unknown : text.failed;
+    return { read, sent: false, message };
+  }
   const explanation = result.explanation;
   const known = explanation === undefined || read.explanations.some((e) => e.id === explanation.id);
   return { read: known ? read : { ...read, explanations: [...read.explanations, explanation] }, sent: true, message: text.sent };

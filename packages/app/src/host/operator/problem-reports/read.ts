@@ -2,6 +2,7 @@ import { problemReportsMessages as t } from "./messages.hr";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import type { ListRead } from "../../shared/actions/action-list";
+import { sendWithKey } from "../../shared/actions/request-key";
 import { settleWrite } from "../../shared/actions/write-outcome";
 
 const LIST = "support.problem-reports.get";
@@ -34,8 +35,9 @@ const OPEN_INCIDENT = "ops.incidents.post";
  * into the incident's note: the student's own description never leaves the report (PRODUCT §5).
  */
 export function escalateReport(reference: string, categoryLabel: string, options?: ApiOptions) {
-  const note = incidentNote(reference, categoryLabel);
-  return settleWrite(() => createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { institutionId: null, alarmId: null, state: "investigating", note, publicMessage: null } }));
+  const body = { institutionId: null, alarmId: null, state: "investigating", note: incidentNote(reference, categoryLabel), publicMessage: null } as const;
+  return sendWithKey(`${OPEN_INCIDENT}:report:${reference}`, body, (requestKey) =>
+    createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { ...body, requestKey } }));
 }
 
 const incidentNote = (reference: string, category: string) => t.incidentNote.replace("{reference}", reference).replace("{category}", category);

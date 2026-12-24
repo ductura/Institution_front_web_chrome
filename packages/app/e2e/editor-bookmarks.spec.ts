@@ -105,7 +105,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
 
       if (method === "click") await action.click({ timeout: 5000 });
       else await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog", { name: "Brzi izvor", exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Novi izvor", exact: true })).toBeVisible();
     });
   }
 });

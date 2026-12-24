@@ -7,7 +7,7 @@ export const hintsHr = {
   kt: {
     colloq: ["Razgovorni izraz", "Akademski tekst traži neutralniji izraz."],
     absolute: ["Preapsolutna tvrdnja", "Tvrdnja je jača od onoga što izvori mogu potvrditi."],
-    first: ["Prvo lice", "Upute FPZG-a traže treće lice ili pasiv."],
+    first: ["Prvo lice", "Mnoge upute traže treće lice ili pasiv. Provjerite što traže upute Vašeg kolegija."],
   },
   claim: {
     title: "Tvrdnja traži izvor",

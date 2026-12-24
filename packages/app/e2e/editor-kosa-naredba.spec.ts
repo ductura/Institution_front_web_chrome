@@ -153,13 +153,19 @@ const placed = (page: Page) => page.evaluate(async () => {
 for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) test(`the offers after a paste are on the screen at ${width} px${low ? ", with the caret low" : ""}`, async ({ page }) => {
   const editor = await newLine(page);
   await page.setViewportSize({ width, height: 900 });
-  if (low) await editor.evaluate((el) => {
+  // The pages are laid out again for the new width a moment after the resize; only then is a place on the sheet final.
+  await expect.poll(() => page.locator("main > .sheet").evaluate((sheet, view) =>
+    (sheet as HTMLElement).dataset.pages === view && parseFloat(getComputedStyle(sheet).getPropertyValue("--pg-w")) === sheet.clientWidth,
+  width === 400 ? "paper" : "a4")).toBe(true);
+  // Both places are set here: the title page above the text would otherwise decide how low the caret stands.
+  await editor.evaluate((el, low) => {
     let stage = el.parentElement!;
     while (stage.scrollHeight <= stage.clientHeight || !/auto|scroll/u.test(getComputedStyle(stage).overflowY)) stage = stage.parentElement!;
     const line = getSelection()!.anchorNode as Element;
     // The sheet scrolls smoothly by itself; here it must be in place before the paste.
-    stage.scrollBy({ top: line.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom + 130, behavior: "instant" });
-  });
+    const at = line.getBoundingClientRect(), port = stage.getBoundingClientRect();
+    stage.scrollBy({ top: low ? at.bottom - port.bottom + 130 : at.top - port.top - 200, behavior: "instant" });
+  }, low);
   const paste = (text: string) => editor.evaluate((el, pasted) => {
     const data = new DataTransfer();
     data.setData("text/plain", pasted);

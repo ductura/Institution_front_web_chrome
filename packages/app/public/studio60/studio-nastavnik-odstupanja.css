@@ -1,0 +1,6 @@
+/* Odstupanja od prototipa Studija za nastavnika. Prototipov stil ostaje u studio-nastavnik.css bez izmjena.
+   Svijetla tema iz #2914: glavni gumb je grafitan, naslovi su u fontu sučelja. Tamna tema ostaje kao u prototipu.
+   Iframe ne vidi tokene aplikacije, pa su vrijednosti upisane doslovno; test provjerava da su jednake
+   --cta-fill, --cta-fill-hover i --cta-fill-ink iz packages/ui/src/tokens/tokens.css. */
+:root[data-theme=light]{--btn:#2a2822;--btn-hover:#45423a;--btn-text:#f7f3ea}
+:root[data-theme=light] .d30 .su-naslov,:root[data-theme=light] .d30 .d-intro h1,:root[data-theme=light] .d30 .su-pocetna h2,:root[data-theme=light] .d30 .d-content h2,:root[data-theme=light] .d30 .sn-pitanje h2{font-family:var(--ui);font-weight:560}

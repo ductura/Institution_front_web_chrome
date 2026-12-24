@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 
+import { offerDialog } from "./dialog-request.ts";
 import { paletteActions } from "./palette";
 import { appBaseOf, bookmarkPlace } from "./palette-sample-a";
 import { REVISION_ACTION_EVENT } from "../review/revision-action";
@@ -39,6 +40,19 @@ describe("palette doors of ED-OGL-3a", () => {
       expect(action.disabled, id).toBe(true);
       expect(action.hint, id).toBeTruthy();
     }
+  });
+
+  it("opens Prilagodi panele at once when the page has it", () => {
+    const heard = vi.fn((e: Event) => { if ((e as CustomEvent).detail === "panels") e.preventDefault(); });
+    const withdraw = offerDialog("panels");
+    document.addEventListener("ductura:editor-dialog", heard);
+    const action = entry(writable(), "panels");
+    expect(action.disabled).toBeFalsy();
+    action.run?.();
+    vi.runAllTimers();
+    document.removeEventListener("ductura:editor-dialog", heard);
+    withdraw();
+    expect(heard.mock.calls.map(([e]) => (e as CustomEvent).detail)).toEqual(["panels"]);
   });
 
   it("switches to Čitanje and back through the header's Način rada buttons", () => {

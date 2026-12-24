@@ -1130,7 +1130,6 @@ button.brand {
 
 /* TEMA-1: the "Okvir" row of the account menu, its name on the left and Grafit or Svijetli on the right. */
 .izbTheme {
-  display: flex;
   justify-content: space-between;
   box-sizing: border-box;
   width: 100%;

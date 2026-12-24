@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-// ED-OGL-4: the sample's sheet and field look.
-import { Dialog } from "@ductura/ui";
 
 import { MAX_COVER_DATE_CODE_POINTS, MAX_COVER_PLACE_CODE_POINTS, MAX_COVER_STUDY_CODE_POINTS } from "@/domain/document";
 
 import type { CoverFields } from "./cover";
-import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
-import { Foot, InfoBox, Note } from "../../../../packages/app/src/host/editor/shell/sample-parts";
+import { OglLead } from "../../../../packages/app/src/host/editor/ogl-naredbe-b/OglRow";
+import { OglButton, OglField, OglFoot, OglModal, OglNote, oglStyles } from "../ogl-modal/OglModal";
 import { pagesMessages as t } from "./messages.hr";
 
 type Props = {
@@ -28,27 +26,30 @@ type Props = {
 export function CoverDialog({ value, rules, onApply, onClose }: Props) {
   const [draft, setDraft] = useState(value);
   const [refused, setRefused] = useState(false);
-  // The sample's field(): label.field > span + input; its example sits in the placeholder, as the sample has no hint line.
   const field = (key: "study" | "place" | "date", label: string, maxLength: number, placeholder?: string) => (
-    <label className={styles.field}><span>{label}</span>
+    <OglField name={label}>
       <input type="text" value={draft[key]} maxLength={maxLength} placeholder={placeholder}
-        onChange={(event) => { setRefused(false); setDraft((previous) => ({ ...previous, [key]: event.target.value })); }} /></label>
+        onChange={(event) => { setRefused(false); setDraft((previous) => ({ ...previous, [key]: event.target.value })); }} /></OglField>
   );
   const save = () => {
     if (onApply(draft) === false) { setRefused(true); return; }
     onClose();
   };
   return (
-    <Dialog open sheet title={t.coverTitle} onClose={onClose} error={refused ? t.coverRefused : undefined}>
-      {/* The sample's order: the infoBox first (here the faculty's rules), then the fields, then the footer. */}
-      <InfoBox title={t.coverRules}>
-        {rules.length > 0 ? rules.map((rule) => <p key={rule}>{rule}</p>) : <p>{t.coverGeneral}</p>}
-      </InfoBox>
+    <OglModal title={t.coverTitle} onClose={onClose} error={refused ? t.coverRefused : undefined}>
+      {/* The sample's order: whose cover it is, then the fields, then the footer; the faculty's rules are ours. */}
+      {value.student ? <OglLead title={value.student}>{value.mentor}</OglLead> : null}
+      <OglLead title={t.coverRules}>{rules.length > 0 ? rules.join("\n") : t.coverGeneral}</OglLead>
       {field("study", t.study, MAX_COVER_STUDY_CODE_POINTS, t.studyHint)}
-      {field("place", t.place, MAX_COVER_PLACE_CODE_POINTS)}
-      {field("date", t.date, MAX_COVER_DATE_CODE_POINTS, t.dateHint)}
-      <Note>{t.coverNote}</Note>
-      <Foot cancel={t.cancel} onCancel={onClose} label={t.saveCover} icon="Check" onPrimary={save} />
-    </Dialog>
+      <div className={oglStyles.grid2}>
+        {field("place", t.place, MAX_COVER_PLACE_CODE_POINTS)}
+        {field("date", t.date, MAX_COVER_DATE_CODE_POINTS, t.dateHint)}
+      </div>
+      <OglNote>{t.coverNote}</OglNote>
+      <OglFoot>
+        <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
+        <OglButton kind="primary" icon="Check" onClick={save}>{t.saveCover}</OglButton>
+      </OglFoot>
+    </OglModal>
   );
 }

@@ -10,7 +10,7 @@
     "dev": "pnpm --filter @ductura/app run dev",
     "start": "pnpm --filter @ductura/app run start",
     "test": "pnpm run test:helpers && pnpm run test:functional && pnpm run test:editor6e && pnpm run test:editor10e && pnpm run test:editor11e && pnpm run test:mentor && pnpm run test:mentor-timeline && pnpm run test:origin && pnpm run test:direct-edit",
-    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\" \"scripts/css-uzora/*.test.mjs\"",
+    "test:helpers": "node --test \"test/unit/*.test.js\" \"e2e/vs-run/*.test.mjs\" \"scripts/ci/perf-budzet.test.mjs\" \"scripts/mrtvi-kod/*.test.mjs\" \"scripts/css-uzora/*.test.mjs\" \"scripts/fakultet-lint/*.test.mjs\" \"scripts/studio-nastavnik/*.test.mjs\" \"scripts/uzor-kopija/*.test.mjs\" \"scripts/uzor-zivo/*.test.mjs\"",
     "test:functional": "playwright test",
     "test:sistem": "playwright test --config playwright.sistem.config.ts",
     "test:editor6e": "playwright test --config src/components/editor/triggers/browser/playwright.config.test.cjs",
@@ -27,9 +27,15 @@
     "ci:local": "node scripts/ci-local.mjs",
     "dizajn:dokaz": "node scripts/dizajn-dokaz.cjs",
     "mrtvi-kod": "node scripts/mrtvi-kod/cli.mjs",
-    "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs",
+    "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs && node scripts/fakultet-lint/cli.mjs",
+    "fakultet:lint": "node scripts/fakultet-lint/cli.mjs",
     "crta:lint": "node scripts/crta-lint/cli.mjs",
     "css:uzora": "node scripts/css-uzora/cli.mjs",
+    "uzor:kopiraj": "node scripts/uzor-kopija/cli.mjs",
+    "test:uzor-zivo": "playwright test --config scripts/uzor-zivo/playwright.config.ts",
+    "uzor:zivo": "node scripts/uzor-zivo/cli.mjs zivo",
+    "uzor:stanja": "node scripts/uzor-zivo/cli.mjs stanja",
+    "studio:slozi": "node scripts/studio-nastavnik/slozi.mjs",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
@@ -42,6 +48,7 @@
     "@types/react-dom": "19.3.0",
     "knip": "6.56.2",
     "@typescript/native": "npm:typescript@7.0.2",
+    "parse5": "8.1.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "yaml": "2.9.1"
   },

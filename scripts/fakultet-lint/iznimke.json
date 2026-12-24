@@ -1,0 +1,170 @@
+[
+  {
+    "datoteka": "src/components/editor/parts/EditorCitationSettings.tsx",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "src/components/editor/parts/institution-citation-settings.ts",
+    "broj": 2,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "src/components/editor/parts/messages.hr.ts",
+    "broj": 3,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "src/components/editor/submission-package/messages.hr.ts",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "src/lib/i18n/demo-work.hr.ts",
+    "broj": 1,
+    "zadatak": "trajno",
+    "razlog": "Ogledni rad je primjer sa zadanim fakultetom, ne rad studenta."
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.en.ts",
+    "broj": 6,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  },
+  {
+    "datoteka": "src/lib/i18n/messages.hr.ts",
+    "broj": 6,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/citation-styles/catalog.ts",
+    "broj": 2,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/citation-styles/messages.hr.ts",
+    "broj": 4,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/format-check/format-check.ts",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/format-check/format-rules-port.ts",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/format-check/messages.hr.ts",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/lekta/lekta-check.ts",
+    "broj": 1,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/paged/faculty-places.ts",
+    "broj": 3,
+    "zadatak": "trajno",
+    "razlog": "Sjedišta svih fakulteta za dno naslovnice; to je popis, a ne pravilo."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/rules/profiles.ts",
+    "broj": 13,
+    "zadatak": "FAK-3",
+    "razlog": "Ogledni fakulteti u „Zahtjevi rada”; brišu se kad pravila dođu iz važećeg profila (FAK-3-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/sources-mention/CitationLabels.tsx",
+    "broj": 2,
+    "zadatak": "FAK-4",
+    "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/institution-config/config.ts",
+    "broj": 1,
+    "zadatak": "FAK-6",
+    "razlog": "Predložak rada i konfiguracija ustanove primaju samo stil fpzg dok ga poslužitelj ne proširi (FAK-6-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/work-template/messages.hr.ts",
+    "broj": 1,
+    "zadatak": "FAK-6",
+    "razlog": "Predložak rada i konfiguracija ustanove primaju samo stil fpzg dok ga poslužitelj ne proširi (FAK-6-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/institution/work-template/model.ts",
+    "broj": 1,
+    "zadatak": "FAK-6",
+    "razlog": "Predložak rada i konfiguracija ustanove primaju samo stil fpzg dok ga poslužitelj ne proširi (FAK-6-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/operator/institution-branding/messages.hr.ts",
+    "broj": 1,
+    "zadatak": "trajno",
+    "razlog": "Primjer kratice u uputi uz polje; ništa se ne postavlja."
+  },
+  {
+    "datoteka": "packages/app/src/host/setting-names/names.hr.ts",
+    "broj": 1,
+    "zadatak": "trajno",
+    "razlog": "Naziv stila navođenja u popisu svih stilova."
+  },
+  {
+    "datoteka": "packages/app/src/host/setting-names/profiles.hr.ts",
+    "broj": 242,
+    "zadatak": "trajno",
+    "razlog": "Nazivi svih fakulteta i studija za ispis; to je popis, a ne pravilo."
+  },
+  {
+    "datoteka": "packages/app/src/host/student/enrol/messages.hr.ts",
+    "broj": 1,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/student/i18n/messages.hr.ts",
+    "broj": 2,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  },
+  {
+    "datoteka": "packages/app/src/host/student/start-work/template.ts",
+    "broj": 3,
+    "zadatak": "FAK-6",
+    "razlog": "Predložak rada i konfiguracija ustanove primaju samo stil fpzg dok ga poslužitelj ne proširi (FAK-6-SRV)."
+  },
+  {
+    "datoteka": "packages/app/app/ogledni-rad/numbering.ts",
+    "broj": 12,
+    "zadatak": "trajno",
+    "razlog": "Ogledni rad je primjer sa zadanim fakultetom, ne rad studenta."
+  },
+  {
+    "datoteka": "locales/en.ts",
+    "broj": 6,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  },
+  {
+    "datoteka": "locales/hr.ts",
+    "broj": 6,
+    "zadatak": "FAK-10",
+    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+  }
+]

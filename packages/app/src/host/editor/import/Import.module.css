@@ -1,0 +1,11 @@
+/* ED-PARITET-STUDENT 2.41: the parts of the import window apart from each other, as in the sample's .modalBody. */
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stack > * { margin-block: 0; }
+.stack > button { justify-self: start; }
+/* 14 px above and 9 px under a heading, counted with the gap; repeated to win over the shared heading rule. */
+.stack.stack.stack.stack.stack > h3 { margin: 2px 0 -3px; }
+.field { display: grid; gap: 7px; }
+.field > label { font-size: 13.92px; font-weight: 550; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Empty status and error lines stay for screen readers and take no room. */
+.stack > p:empty { position: absolute; }

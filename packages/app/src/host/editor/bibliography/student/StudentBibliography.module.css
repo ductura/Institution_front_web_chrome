@@ -13,7 +13,7 @@
 .table { width: 100%; border-collapse: collapse; color: var(--sub); font-size: 14.4px; }
 .table :is(th, td) { text-align: start; padding: 9px 6px; border-bottom: 1px solid var(--line); }
 .table th { color: var(--text); font-weight: 540; }
-.file { display: grid; gap: 4px; }
+.file { display: grid; gap: 7px; }
 /* A folded part as a sample row: the chevron turns when open, like the sample's .entry svg:last-child. */
 .fold > summary { list-style: none; cursor: pointer; }
 .fold > summary::-webkit-details-marker { display: none; }

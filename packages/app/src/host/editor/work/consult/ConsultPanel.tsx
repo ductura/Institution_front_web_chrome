@@ -59,13 +59,13 @@ export function ConsultPanel({ documentId, role, revision, slotsCall, criteriaCa
       {part("slots")}
       {part("records")}
       {part("criteria")}
-      {open === "slots" && <Dialog open title={t.rows.slots.title} onClose={close}>
+      {open === "slots" && <Dialog sheet open title={t.rows.slots.title} onClose={close}>
         <ConsultSlots documentId={documentId} role={role} call={slotsCall} onSessionEnd={onSessionEnd} readOnly={submitted} />
       </Dialog>}
-      {open === "records" && <Dialog open title={t.rows.records.title} onClose={close}>
+      {open === "records" && <Dialog sheet open title={t.rows.records.title} onClose={close}>
         <ConsultRecords documentId={documentId} role={role} revision={revision} />
       </Dialog>}
-      {open === "criteria" && <Dialog open title={t.rows.criteria.title} onClose={close}>
+      {open === "criteria" && <Dialog sheet open title={t.rows.criteria.title} onClose={close}>
         {role === "student" && !byRubric
           ? <StudentCriteria documentId={documentId} call={studentCriteriaCall ?? null} onSessionEnd={onSessionEnd} />
           : <ConsultCriteria documentId={documentId} role={role} call={criteriaCall} onSessionEnd={onSessionEnd} byRubric={byRubric} />}

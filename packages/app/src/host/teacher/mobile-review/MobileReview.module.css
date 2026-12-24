@@ -20,17 +20,6 @@
     overflow-x: auto;
   }
 
-  /* Touch targets: at least 24 by 24 px (WCAG 2.5.8), for buttons, fields and stand-alone links. */
-  .review button,
-  .review [role="button"],
-  .review summary,
-  .review input:not([type="checkbox"]):not([type="radio"]),
-  .review select,
-  .review textarea {
-    min-width: 24px;
-    min-height: 24px;
-  }
-
   .review textarea,
   .review input:not([type="checkbox"]):not([type="radio"]),
   .review select {
@@ -38,6 +27,8 @@
     box-sizing: border-box;
   }
 
+  /* Stand-alone links: at least 24 by 24 px (WCAG 2.5.8). Buttons and fields take their height from their own
+     component only: a floor here won over the 44 and 48 px of the docks whenever the stylesheets loaded in another order. */
   .review ul a,
   .review nav a,
   .review aside a,

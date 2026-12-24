@@ -34,7 +34,7 @@ describe("reads", () => {
 describe("writes", () => {
   it("are done only on the server's answer", async () => {
     expect(await putSetting(api({ ok: true, status: 200, body: SETTING }), A, SETTING)).toEqual({ kind: "done", value: SETTING });
-    expect(await createTeam(api({ ok: true, status: 201, body: { teamId: T } }), A)).toEqual({ kind: "done", value: { teamId: T } });
+    expect(await createTeam(api({ ok: true, status: 201, body: { teamId: T } }), A, [])).toEqual({ kind: "done", value: { teamId: T } });
     expect((await memberAction(api({ ok: true, status: 200, body: { updated: true } }), A, T, { studentId: A, action: "add" })).kind).toBe("done");
   });
   it.each([
@@ -45,13 +45,34 @@ describe("writes", () => {
     [fail(503, "unavailable"), "unknown"],
   ] as const)("map %j to %s", async (answer, kind) => {
     expect((await putSetting(api(answer), A, SETTING)).kind).toBe(kind);
-    expect((await createTeam(api(answer), A)).kind).toBe(kind);
+    expect((await createTeam(api(answer), A, [])).kind).toBe(kind);
     expect((await memberAction(api(answer), A, T, { studentId: A, action: "remove" })).kind).toBe(kind);
   });
   it("a lost answer is unknown: the write may have been recorded", async () => {
     const boom = vi.fn(async () => { throw new TypeError("network"); }) as never;
     expect(await putSetting(boom, A, SETTING)).toEqual({ kind: "unknown" });
-    expect(await createTeam(boom, A)).toEqual({ kind: "unknown" });
+    expect(await createTeam(boom, A, [])).toEqual({ kind: "unknown" });
     expect(await memberAction(boom, A, T, { studentId: A, action: "add" })).toEqual({ kind: "unknown" });
+  });
+  it("a new team repeated after a lost answer keeps its key; a settled one, or a list that shows it, gets another", async () => {
+    const answers: unknown[] = [fail(503, "unavailable"), { ok: true, status: 201, body: { teamId: T } }, fail(409, "conflict"), fail(503, "unavailable"), fail(503, "unavailable")];
+    const seen: { id: string; key: string }[] = [];
+    const call = vi.fn(async (id: string, input: { body: { requestKey: string } }) => { seen.push({ id, key: input.body.requestKey }); return answers.shift(); }) as never;
+    for (const shown of [[], [], [], [], [T]]) await createTeam(call, "izmisljeni-zadatak", shown);
+    const keys = seen.map((s) => s.key);
+    expect(new Set(seen.map((s) => s.id))).toEqual(new Set(["teacher.work-teams-second.post"]));
+    expect(keys[1]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(4);
+  });
+  it("a first 429 made no team; after a lost answer only a sign-out keeps its own outcome", async () => {
+    const limited = fail(429, "too_many_attempts");
+    expect(await createTeam(vi.fn(async () => limited) as never, "zadatak-429", [])).toEqual({ kind: "notDone" });
+    for (const [refusal, kind] of [[limited, "unknown"], [fail(403, "forbidden"), "unknown"], [fail(404, "not_found"), "unknown"], [fail(409, "conflict"), "unknown"], [fail(401, "unauthorized"), "signedOut"]] as const) {
+      const answers: unknown[] = [fail(503, "unavailable"), refusal];
+      const call = vi.fn(async () => answers.shift()) as never;
+      const id = `zadatak-${refusal.status}-poslije`;
+      expect(await createTeam(call, id, [])).toEqual({ kind: "unknown" });
+      expect(await createTeam(call, id, [])).toEqual({ kind });
+    }
   });
 });

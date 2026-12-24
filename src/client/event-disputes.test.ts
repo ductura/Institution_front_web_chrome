@@ -111,4 +111,14 @@ describe("event disputes port over createApi (work.event-disputes.*)", () => {
     expect(await port.list("r")).toEqual({ kind: "unavailable" });
     expect(await port.send("r", { eventId: "pastes/0", kind: "dispute", text: "tekst" })).toEqual({ kind: "unavailable" });
   });
+
+  it("a keyed send carries the key in the body, and an unknown outcome is unavailable", async () => {
+    const { port, fetchImpl } = answering(201, { disputeId: D1, createdAt: "2026-11-21T09:15:00.123Z" });
+    const input = { eventId: "pastes/0", kind: "dispute", text: "tekst" } as const;
+    expect((await port.send("r", input, (write) => write(D1))).kind).toBe("ok");
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body))).toEqual({ ...input, requestKey: D1 });
+    expect((await port.send("r", input, (write) => write("tekst rada"))).kind).toBe("invalid");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await port.send("r", input, async () => { throw undefined; })).toEqual({ kind: "unavailable" });
+  });
 });

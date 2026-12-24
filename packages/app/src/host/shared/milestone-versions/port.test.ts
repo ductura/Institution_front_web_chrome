@@ -63,10 +63,27 @@ describe("milestone versions port (PROC-KT-WEB)", () => {
     expect(await at(bad(413, "body_too_large"))).toBe("tooLarge");
     expect(await at(bad(422, "invalid_document"))).toBe("unreadable");
     expect(await at(bad(415, "unsupported_media_type"))).toBe("type");
-    expect(await at(bad(500))).toBe("unavailable");
-    expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { milestoneId: M2 }))).toBe("unavailable");
+    expect(await at(bad(500))).toBe("unknown");
+    expect(await at(bad(404, "not_found"))).toBe("unavailable");
+    expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { milestoneId: M2 }))).toBe("unknown");
     expect(await at(uploaded([{ type: "paragraph", children: [{ text: "a" }] }], { fileFormat: "odt" }))).toBe("type");
     expect(await at(uploaded([{ type: "paragraph", children: [{ text: " " }] }]))).toBe("empty");
+  });
+
+  it("keeps the key for the same file after a lost answer, and takes a new one for other bytes or after a refusal", async () => {
+    const lost = vi.fn(async () => { throw new Error("offline"); }) as unknown as Call & ReturnType<typeof vi.fn>;
+    const refused = stub(bad(422, "invalid_document"));
+    const keyOf = async (text: string, by = lost) => {
+      const { kind } = await uploadVersion(by, W, M1, docx(text));
+      return { kind, key: (by.mock.calls.at(-1)![1] as { body: { requestKey: string } }).body.requestKey };
+    };
+    const first = await keyOf("a");
+    expect(first.kind).toBe("unknown");
+    expect((await keyOf("a")).key).toBe(first.key);
+    const other = await keyOf("b");
+    expect(other.key).not.toBe(first.key);
+    expect(await keyOf("b", refused)).toEqual({ kind: "unreadable", key: other.key });
+    expect((await keyOf("b")).key).not.toBe(other.key);
   });
 
   it("confirms with the preview's hash; an expired or changed preview asks for the file again", async () => {
@@ -111,6 +128,6 @@ describe("milestone versions port (PROC-KT-WEB)", () => {
     expect(path.startsWith("/api/v1/") && path.includes(W) && path.includes(M1)).toBe(true);
     expect(init?.method).toBe("POST");
     expect(String(init?.body)).not.toContain("tajno-ime");
-    expect(Object.keys(JSON.parse(String(init?.body)))).toEqual(["fileBase64"]);
+    expect(Object.keys(JSON.parse(String(init?.body)))).toEqual(["fileBase64", "requestKey"]);
   });
 });

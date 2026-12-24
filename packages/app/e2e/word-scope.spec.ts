@@ -124,12 +124,20 @@ test("below, within and over the range: the line states the fact, the region say
   await expect(said(page)).toHaveText("Opseg: unutar granica.");
 });
 
-test("the fact has no colour of its own: it is the statistics window's ink", async ({ page }) => {
+test("the fact has no colour of its own: it is the ink of the window's summary", async ({ page }) => {
   await open(page, { min: 100000, max: 200000 });
   const window = await openStats(page);
   const scope = window.getByText(/do donje granice/);
   await expect(scope).toBeVisible();
-  const [own, ink] = await scope.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el.previousElementSibling!).color]);
+  // It stands in the summary's own text, under the word count, so it carries that line's ink and no other.
+  await expect(scope).toContainText(/znakov/u);
+  const [own, ink] = await scope.evaluate((el) => {
+    const probe = el.parentElement!.appendChild(document.createElement("span"));
+    probe.style.color = "var(--ink-2)";
+    const colours = [getComputedStyle(el).color, getComputedStyle(probe).color];
+    probe.remove();
+    return colours;
+  });
   expect(own).toBe(ink);
 });
 

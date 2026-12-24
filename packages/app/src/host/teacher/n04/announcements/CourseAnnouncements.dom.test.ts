@@ -95,7 +95,7 @@ describe("Nova objava", () => {
     expect(field(host, "Naslov").value).toBe("Samo za A");
     await act(async () => button(host, "Pregled").click());
     await act(async () => button(host, "Objavi").click());
-    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Samo za A", body: "Poruka za A", groupId: G1 });
+    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Samo za A", body: "Poruka za A", groupId: G1 }, new Set());
     await group("Grupa B");
     expect(field(host, "Naslov").value).toBe("Samo za B");
     await act(async () => button(host, "Odustani").click());
@@ -227,7 +227,7 @@ describe("Nova objava", () => {
     expect(host.textContent).toContain("Šalje se: Grupa A");
     expect(host.textContent).not.toContain("Objava je poslana.");
     await act(async () => button(host, "Objavi").click());
-    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 });
+    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 }, new Set());
     expect(host.querySelector('[data-testid="objava-poruka"]')?.textContent).toContain("Objava je poslana.");
     expect(host.querySelector('[data-testid="objava-obrazac"]')).toBeNull();
     expect(host.querySelectorAll('[data-testid="objava"]')).toHaveLength(1);
@@ -241,7 +241,7 @@ describe("Nova objava", () => {
     await fill(host);
     await act(async () => button(host, "Pregled").click());
     await act(async () => button(host, "Objavi").click());
-    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: "" });
+    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: "" }, new Set());
   });
 
   it("an answer that does not prove the post is not called a success; the text stays and the list is read again", async () => {
@@ -271,6 +271,21 @@ describe("Nova objava", () => {
     await act(async () => button(host, "Prijavi se").click());
     expect(signIn).toHaveBeenCalledTimes(1);
     expect(s.post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["signedOut", "Prijava je istekla."], ["forbidden", ""], ["notFound", "Kolegij ili grupa nije pronađena."], ["invalid", "Poslužitelj nije prihvatio objavu."]] as const)("%s after an unproven answer also says that the outcome is not known, and keeps the text", async (kind, first) => {
+    const s = setup({ post: async () => ({ kind, unconfirmed: true }) });
+    const host = await mount(s.props);
+    await fill(host);
+    await act(async () => button(host, "Pregled").click());
+    await act(async () => button(host, "Objavi").click());
+    const message = host.querySelector('[data-testid="objava-poruka"]')!;
+    expect(message.textContent).toContain(first);
+    expect(message.textContent).toContain("Nije poznato je li");
+    expect(message.getAttribute("role")).toBe("alert");
+    // A refused text goes back to the form; every other refusal stays on the preview.
+    if (kind === "invalid") expect(field(host, "Naslov").value).toBe("Promjena termina");
+    else expect(host.querySelector('[data-testid="objava-pregled-tekst"]')?.textContent).toBe("Predavanje je u srijedu.");
   });
 
   it.each([["forbidden", "Za ovaj kolegij ili grupu nemate pravo objavljivati."], ["notFound", "Kolegij ili grupa nije pronađena."], ["invalid", "Poslužitelj nije prihvatio objavu."]] as const)("says %s in words", async (kind, text) => {
@@ -316,7 +331,7 @@ describe("Nova objava on a group's page", () => {
     expect(host.querySelector("select")).toBeNull();
     await act(async () => button(host, "Pregled").click());
     await act(async () => button(host, "Objavi").click());
-    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 });
+    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 }, new Set([row(1), row(2), row(3)].map((a) => a.announcementId)));
   });
 
   it("keeps a group composer disabled until the recipient has been resolved", async () => {

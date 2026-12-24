@@ -82,6 +82,7 @@ function render(schema: Schema, block: StudioBlock, receipt?: Receipt): PMNode[]
   if (block.kind === "text") {
     const { paragraphs } = block.data as { paragraphs: { text: string; style: string }[] };
     for (const p of paragraphs) {
+      // List items and quotes stay paragraphs: the server refuses evidence with any other text block (evidence/studio-links.ts).
       const heading = /^h[123]$/.test(p.style);
       const paragraph = schema.node(heading ? "heading" : "paragraph", heading ? { level: Number(p.style[1]) } : null, content(p.text));
       // User content must never introduce an additional receipt marker.

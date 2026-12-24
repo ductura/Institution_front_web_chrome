@@ -4,7 +4,6 @@
 // record; everyone, the collaborator included, may add a note to one. The student owner answers a
 // record once with "Potvrđujem" or "Imam primjedbu" (owner decision 4. 12. 2026., replaces NF6-MK4);
 // teacher and collaborator only read that answer.
-import { Button } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -12,8 +11,10 @@ import {
   type ConsultationAnswer, type ConsultationRow,
 } from "../../../../../../../src/client/consultation-records";
 
+import { OglNote, OglScope, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
+
 import { zagrebDay } from "../../left/left-model";
-import styles from "./Consult.module.css";
+import rows from "./ConsultRecords.module.css";
 import { canWriteRecords, dateText, type Role } from "./consult-model";
 import { consultHr } from "./messages.hr";
 
@@ -91,71 +92,71 @@ export function ConsultRecords({ documentId, role, revision }: { documentId: str
     }
   };
 
-  if (load.kind === "loading") return <p role="status" className={styles.muted}>{t.loading}</p>;
+  if (load.kind === "loading") return <p role="status" className={ogl.note}><OglScope />{t.loading}</p>;
   if (load.kind === "unavailable") {
-    return <div className={styles.card}><p role="alert" className={styles.error}>{t.unavailable}</p><Button size="dense" tone="secondary" onClick={() => void read()}>{consultHr.slots.retry}</Button></div>;
+    return <div><OglScope /><p role="alert" className={ogl.error}>{t.unavailable}</p><button type="button" className={ogl.soft} onClick={() => void read()}>{consultHr.slots.retry}</button></div>;
   }
   const writer = canWriteRecords(role);
   return (
-    <section className={styles.card} aria-labelledby="konzultacije-zapisnik">
-      <h3 id="konzultacije-zapisnik">{t.title}</h3>
-      {load.records.length === 0 ? <p className={styles.muted}>{writer ? t.emptyTeacher : t.empty}</p> : null}
-      <ul className={styles.list}>
+    <section aria-label={t.title}>
+      <OglScope />
+      <OglNote>{t.agreementHint}</OglNote>
+      {load.records.length === 0 ? <p className={ogl.empty}>{writer ? t.emptyTeacher : t.empty}</p> : null}
+      <ul className={rows.list}>
         {load.records.map((r) => {
           const note = notes[r.id] ?? { draft: "", busy: false, error: null };
           const ask = asks[r.id] ?? { objecting: false, draft: "", busy: false, error: null };
           return (
-            <li key={r.id} className={styles.item}>
+            <li key={r.id} className={rows.record}>
               <b>{t.held.replace("{date}", dateText(r.heldOn))}</b>
-              <p className={styles.noteText}>{t.topic.replace("{topic}", r.topic)}</p>
-              <p className={styles.noteText}>{t.agreement.replace("{text}", r.agreement)}</p>
-              {r.additions.length > 0 ? <ul className={styles.list} aria-label={t.additions}>{r.additions.map((a) => <li key={a.id} className={styles.noteText}>{a.text}</li>)}</ul> : null}
-              <label>{t.noteLabel}
-                <textarea className={styles.field} value={note.draft} disabled={note.busy} onChange={(e) => setNotes((all) => ({ ...all, [r.id]: { ...note, draft: e.target.value } }))} />
+              <p>{t.topic.replace("{topic}", r.topic)}</p>
+              <p>{t.agreement.replace("{text}", r.agreement)}</p>
+              {r.additions.length > 0 ? <ul className={rows.additions} aria-label={t.additions}>{r.additions.map((a) => <li key={a.id}>{a.text}</li>)}</ul> : null}
+              <label className={ogl.field}><span>{t.noteLabel}</span>
+                <textarea value={note.draft} disabled={note.busy} onChange={(e) => setNotes((all) => ({ ...all, [r.id]: { ...note, draft: e.target.value } }))} />
               </label>
-              <Button size="dense" disabled={note.busy || note.draft.trim() === ""} onClick={() => void saveNote(r)}>{t.noteAdd}</Button>
+              <button type="button" className={ogl.soft} disabled={note.busy || note.draft.trim() === ""} onClick={() => void saveNote(r)}>{t.noteAdd}</button>
               {r.confirmation ? (
-                <p className={styles.noteText}>{answerLine(r.confirmation, role === "student")}</p>
+                <p>{answerLine(r.confirmation, role === "student")}</p>
               ) : role === "student" && !hidden.has(r.id) ? (
                 <div>
                   {ask.objecting ? (
                     <>
-                      <label>{t.objectionLabel}
-                        <textarea className={styles.field} maxLength={2000} value={ask.draft} disabled={ask.busy} onChange={(e) => setAsks((all) => ({ ...all, [r.id]: { ...ask, draft: e.target.value } }))} />
+                      <label className={ogl.field}><span>{t.objectionLabel}</span>
+                        <textarea maxLength={2000} value={ask.draft} disabled={ask.busy} onChange={(e) => setAsks((all) => ({ ...all, [r.id]: { ...ask, draft: e.target.value } }))} />
                       </label>
-                      <div className={styles.row}>
-                        <Button size="dense" disabled={ask.busy} onClick={() => void answer(r, { state: "objected", objection: ask.draft.trim() })}>{t.objectionSend}</Button>
-                        <Button size="dense" tone="secondary" disabled={ask.busy} onClick={() => setAsks((all) => ({ ...all, [r.id]: { ...ask, objecting: false, error: null } }))}>{consultHr.slots.cancel}</Button>
+                      <div className={rows.acts}>
+                        <button type="button" className={ogl.primary} disabled={ask.busy} onClick={() => void answer(r, { state: "objected", objection: ask.draft.trim() })}>{t.objectionSend}</button>
+                        <button type="button" className={ogl.quiet} disabled={ask.busy} onClick={() => setAsks((all) => ({ ...all, [r.id]: { ...ask, objecting: false, error: null } }))}>{consultHr.slots.cancel}</button>
                       </div>
                     </>
                   ) : (
-                    <div className={styles.row}>
-                      <Button size="dense" tone="secondary" disabled={ask.busy} onClick={() => void answer(r, { state: "confirmed" })}>{t.confirm}</Button>
-                      <Button size="dense" tone="secondary" disabled={ask.busy} onClick={() => setAsks((all) => ({ ...all, [r.id]: { ...ask, objecting: true, error: null } }))}>{t.object}</Button>
+                    <div className={rows.acts}>
+                      <button type="button" className={ogl.primary} disabled={ask.busy} onClick={() => void answer(r, { state: "confirmed" })}>{t.confirm}</button>
+                      <button type="button" className={ogl.soft} disabled={ask.busy} onClick={() => setAsks((all) => ({ ...all, [r.id]: { ...ask, objecting: true, error: null } }))}>{t.object}</button>
                     </div>
                   )}
-                  {ask.error ? <p role="alert" className={styles.error}>{ask.error}</p> : null}
+                  {ask.error ? <p role="alert" className={ogl.error}>{ask.error}</p> : null}
                 </div>
               ) : null}
-              {note.error ? <p role="alert" className={styles.error}>{note.error}</p> : null}
+              {note.error ? <p role="alert" className={ogl.error}>{note.error}</p> : null}
             </li>
           );
         })}
       </ul>
       {writer ? (
         form.open ? (
-          <div className={styles.card}>
-            <label>{t.heldLabel}<input className={styles.field} type="date" value={form.heldOn} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, heldOn: e.target.value }))} /></label>
-            <label>{t.topicLabel}<input className={styles.field} value={form.topic} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, topic: e.target.value }))} /></label>
-            <label>{t.agreementLabel}<textarea className={styles.field} value={form.agreement} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, agreement: e.target.value }))} /></label>
-            <p className={styles.muted}>{t.agreementHint}</p>
-            <div className={styles.row}>
-              <Button size="dense" disabled={form.busy} onClick={() => void saveRecord()}>{form.busy ? consultHr.slots.sending : t.save}</Button>
-              <Button size="dense" tone="secondary" disabled={form.busy} onClick={() => setForm((f) => ({ ...f, open: false, error: null }))}>{consultHr.slots.cancel}</Button>
+          <div className={rows.form}>
+            <label className={ogl.field}><span>{t.heldLabel}</span><input type="date" value={form.heldOn} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, heldOn: e.target.value }))} /></label>
+            <label className={ogl.field}><span>{t.topicLabel}</span><input value={form.topic} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, topic: e.target.value }))} /></label>
+            <label className={ogl.field}><span>{t.agreementLabel}</span><textarea value={form.agreement} disabled={form.busy} onChange={(e) => setForm((f) => ({ ...f, agreement: e.target.value }))} /></label>
+            <div className={rows.acts}>
+              <button type="button" className={ogl.primary} disabled={form.busy} onClick={() => void saveRecord()}>{form.busy ? consultHr.slots.sending : t.save}</button>
+              <button type="button" className={ogl.quiet} disabled={form.busy} onClick={() => setForm((f) => ({ ...f, open: false, error: null }))}>{consultHr.slots.cancel}</button>
             </div>
-            {form.error ? <p role="alert" className={styles.error}>{form.error}</p> : null}
+            {form.error ? <p role="alert" className={ogl.error}>{form.error}</p> : null}
           </div>
-        ) : <Button size="dense" tone="secondary" onClick={() => setForm((f) => ({ ...f, open: true }))}>{t.add}</Button>
+        ) : <button type="button" className={ogl.soft} onClick={() => setForm((f) => ({ ...f, open: true }))}>{t.add}</button>
       ) : null}
     </section>
   );

@@ -1,8 +1,9 @@
 import { Dialog } from "@ductura/ui";
 import { OglEmpty, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useEffect, useRef, useState } from "react";
-import { readExchange, writeExchange, type AudioItem, type ExchangeCommand } from "@/client/studio-exchange";
+import { readExchange, type AudioItem, type ExchangeCommand } from "@/client/studio-exchange";
 import { isClip } from "@/client/audio-check";
+import { writeExchangeOnce } from "../shared/actions/exchange-write";
 import { Player } from "./Player";
 
 type Draft = Pick<AudioItem, "nodeId" | "quote" | "note" | "audio">;
@@ -21,6 +22,10 @@ const messages = {
   denied: "Snimke više nisu dostupne.",
   signedOut: "Prijava je istekla.",
   invalid: "Provjeri vrstu i veličinu snimke te odabrani odlomak.",
+};
+const unconfirmed = {
+  create: "Nije poznato je li snimka podijeljena. Pokušaj ponovno za koji trenutak.",
+  revoke: "Nije poznato je li pristup snimci opozvan. Ponovno učitaj popis prije nastavka.",
 };
 const sharedLimit = "Na ovom radu svi nastavnici zajedno mogu podijeliti najviše pet snimki. Osvježi popis i po potrebi opozovi neku svoju snimku.";
 const changed = "Odlomak se promijenio. Provjeri rad prije dijeljenja.";
@@ -123,7 +128,7 @@ export function VoiceDialog({ teacher, documentId, current, onClose, onSessionEn
     setPending(true);
     setRemove(undefined);
     setNotice("");
-    const outcome = await writeExchange(documentId, command, active).catch(() => "unknown" as const);
+    const outcome = await writeExchangeOnce(documentId, command, active).catch(() => "unknown" as const);
     if (!live.current) return;
     if (!active()) {
       forget();
@@ -136,7 +141,8 @@ export function VoiceDialog({ teacher, documentId, current, onClose, onSessionEn
       setNotice(command.op === "create" ? "Snimka je podijeljena sa studentom." : "Pristup snimci je opozvan.");
       await load();
     } else {
-      setError(outcome === "conflict" && command.op === "create" ? sharedLimit : messages[outcome]);
+      setError(outcome === "conflict" && command.op === "create" ? sharedLimit
+        : outcome === "unknown" ? unconfirmed[command.op] : messages[outcome]);
       forget();
       if (outcome === "signedOut") caller.current.onSessionEnd?.();
     }

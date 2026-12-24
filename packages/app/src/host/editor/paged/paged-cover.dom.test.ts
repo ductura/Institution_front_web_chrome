@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import { derivePageFormat } from "@/components/editor/pages/page-format";
-import { pagedCover, reflowsOnPhone, sheetLabels, zoomAnchor } from "./PagedSheet";
+import { reflowsOnPhone } from "./paged";
+import { pagedCover, sheetLabels, zoomAnchor } from "./PagedSheet";
 
 describe("reflowsOnPhone", () => {
   it("reflows the text without pages up to the phone width and keeps the pages above it", () => {

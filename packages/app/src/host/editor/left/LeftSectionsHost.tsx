@@ -435,7 +435,7 @@ function Deadlines({ workId, documentId, dueAt, now = new Date(), readRevision, 
     return days === null ? "" : days < 0 ? t.deadlines.late(-days) : t.deadlines.in(days);
   };
   return (
-    <div className={`${styles.stack} ${deadlineStyles.deadlines}`}>
+    <div className={deadlineStyles.deadlines}>
       <p data-due={due === null ? undefined : ""}>{t.deadlines.submission}: {due ?? <span className={styles.muted}>{t.deadlines.submissionUnavailable}</span>}</p>
       <RevisionDueLine documentId={documentId} now={now} read={readRevision} />
       <FacultyExamTerms />

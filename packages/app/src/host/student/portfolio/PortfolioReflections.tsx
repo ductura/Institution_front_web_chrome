@@ -5,8 +5,9 @@ import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, TextArea, ZAGREB } from "@ductura/ui";
 import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
-import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
+import { readExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import { StudentReplayLink } from "../../editor/StudentReplayLink";
+import { writeExchangeOnce } from "../../shared/actions/exchange-write";
 import styles from "./reflections.module.css";
 
 const skills = [
@@ -37,7 +38,7 @@ const unavailable = "Osvrte trenutačno nije moguće učitati.";
 const failure = {
   signedOut: "Sesija je završila.", denied: "Pristup portfelju više nije dostupan.",
   conflict: "Osvrt se promijenio. Pregledaj najnoviju verziju prije ponovnog pokušaja.",
-  unknown: "Potvrda nije stigla. Provjeri popis prije ponovnog pokušaja.",
+  unknown: "Potvrda nije stigla. Nije poznato je li promjena spremljena. Provjeri popis, pa po potrebi pokušaj ponovno za koji trenutak.",
   invalid: "Provjeri razdoblje, vještinu i tekst osvrta.",
 };
 
@@ -184,7 +185,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     version.current++;
     reading.current = false;
     setNotice("");
-    const outcome = await writeExchange(documentId, command, current);
+    const outcome = await writeExchangeOnce(documentId, command, current);
     lock.current = false;
     setBusy(false);
     if (!current()) { setCards(null); return; }
