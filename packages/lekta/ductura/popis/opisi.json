@@ -140,6 +140,16 @@
   },
   {
     "moduli": [
+      "src/profiles/program-notes.ts"
+    ],
+    "sto": "Napomena za program kojem fakultet ne propisuje pravila: provjera je tada samo opća",
+    "gdje": "ondje gdje student vidi profil po kojem se rad provjerava",
+    "korist": "mala",
+    "trud": "mali",
+    "zadatak": "DAN-1672"
+  },
+  {
+    "moduli": [
       "src/title-pages/render-sheet.ts"
     ],
     "sto": "Prikaz naslovnice kao lista papira",
