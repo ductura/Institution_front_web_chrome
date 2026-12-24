@@ -54,6 +54,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   MoveUp: "<path d=\"M8 6L12 2L16 6\"/><path d=\"M12 2V22\"/>",
   MoveDown: "<path d=\"M8 18L12 22L16 18\"/><path d=\"M12 2V22\"/>",
   CaseSensitive: "<path d=\"m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16\"/><path d=\"M22 9v7\"/><path d=\"M3.304 13h6.392\"/><circle cx=\"18.5\" cy=\"12.5\" r=\"3.5\"/>",
+  Paintbrush: "<path d=\"m14.622 17.897-10.68-2.913\"/><path d=\"M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z\"/><path d=\"M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15\"/>",
   RemoveFormatting: "<path d=\"M4 7V4h16v3\"/><path d=\"M5 20h6\"/><path d=\"M13 4 8 20\"/><path d=\"m15 15 5 5\"/><path d=\"m20 15-5 5\"/>",
   Heading1: "<path d=\"M4 12h8\"/><path d=\"M4 18V6\"/><path d=\"M12 18V6\"/><path d=\"m17 12 3-2v8\"/>",
   Heading2: "<path d=\"M4 12h8\"/><path d=\"M4 18V6\"/><path d=\"M12 18V6\"/><path d=\"M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1\"/>",
@@ -244,7 +245,7 @@ export const sampleTitle = (id: string, fallback: string): string =>
 /** Inner SVG markup of a command's glyph (headings and sources by prefix); the sample's plain circle when none fits. */
 /** ED-SVI-ALATI: the tool row's own entries (bar:<toolbar id>, bar-entries.ts) wear the bar tool's own icon. */
 const BAR_GLYPH: Readonly<Record<string, string>> = {
-  sub: "Subscript", sup: "Superscript", clean: "RemoveFormatting", numberedList: "ListOrdered", bulletList: "List",
+  sub: "Subscript", sup: "Superscript", clean: "RemoveFormatting", look: "Paintbrush", numberedList: "ListOrdered", bulletList: "List",
   underline: "Underline", strike: "Strikethrough", quote: "Quote", bold: "Bold", italic: "Italic", undo: "Undo2", redo: "Redo2",
   history: "History", text: "Type", block: "Blocks", blocks: "Blocks", marks: "Bookmark", insert: "Plus", convert: "PencilLine",
   send: "Send", view: "Eye", export: "FileDown", help: "CircleHelp", "reading-settings": "BookOpen", customise: "SlidersHorizontal",

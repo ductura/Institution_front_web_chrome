@@ -27,7 +27,7 @@ export const SAME: Readonly<Record<string, string>> = {
 /** Where an entry of the row stands when the palette has no such command. */
 const GROUP: Readonly<Record<string, PaletteGroup>> = {
   undo: "Oblikovanje", redo: "Oblikovanje", bold: "Oblikovanje", italic: "Oblikovanje", underline: "Oblikovanje", strike: "Oblikovanje",
-  sub: "Oblikovanje", sup: "Oblikovanje", clean: "Oblikovanje", marker: "Oblikovanje", bulletList: "Oblikovanje", numberedList: "Oblikovanje",
+  sub: "Oblikovanje", sup: "Oblikovanje", clean: "Oblikovanje", look: "Oblikovanje", marker: "Oblikovanje", bulletList: "Oblikovanje", numberedList: "Oblikovanje",
   quote: "Oblikovanje", block: "Pisanje", "row:marks": "Pisanje", "row:convert": "Oblikovanje", "row:insert": "Umetanje", "row:cite": "Umetanje",
   "row:hole": "Umetanje", "row:comment": "Uz tekst", "row:find": "Uz tekst", "row:send": "Rad", "row:export": "Rad",
   "row:counter:cntHole": "Uz tekst", "row:counter:cntCmt": "Uz tekst", "row:counter:cntSrc": "Uz tekst",

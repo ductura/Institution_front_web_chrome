@@ -123,7 +123,8 @@ export const editorPanelLayoutsHr = {
   focus: "Način fokusa",
   exitFocus: "Izađi iz načina fokusa",
   focusNotice: "Način fokusa. Esc ili Ctrl+. za izlaz.",
-  notices: "Obavijesti",
+  toolsRegion: "Alati za pisanje",
+  workspaceNotices: "Obavijesti uređivača",
   close: "Zatvori",
 } as const;
 

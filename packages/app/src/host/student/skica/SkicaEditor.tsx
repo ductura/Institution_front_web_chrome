@@ -4,11 +4,12 @@
 // text), but with no Mentor, no comments, no sync and no predaja: it is a blank work on this device only. How it was
 // written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
-import { Button, TextField } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import EditorCommands from "../../../../../../src/components/editor/commands/EditorCommands";
 import helpStyles from "../../../../../../src/components/editor/help/EditorHelp.module.css";
 import layout from "../../../../../../src/components/editor/layout/Layout.module.css";
@@ -23,6 +24,8 @@ import { useEditorRead } from "../../../../../../src/components/editor/use-edito
 import { useSheetEsc } from "../../../../../../src/components/editor/use-sheet-esc";
 import { snapshotWords } from "./words";
 import { PregledGroup } from "../../editor/right/PregledGroup";
+import { StartWorkHost } from "../../editor/left/LeftSectionsHost";
+import { ExportDialog } from "../../editor/ogl-alati/ExportDialog";
 import { ShellView } from "../../editor/shell/ShellView";
 import { StatusTools } from "../../editor/status/StatusTools";
 import { StatusZoom } from "../../editor/status/StatusZoom";
@@ -30,6 +33,7 @@ import { StudentToolbar } from "../../editor/toolbar/StudentToolbar";
 import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import { skicaText as t } from "./messages.hr";
 import { SkicaSaver, type SaveState } from "./saver.ts";
+import { TitleField } from "./TitleField";
 import styles from "./Skica.module.css";
 import type { SkicaDoc, SkicaStore } from "./store.ts";
 
@@ -158,7 +162,13 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
   return (
     <BareEditorProvider editor={live}>
     <ReadingSlot.Provider value={live ? { active: reading, change: setReading } : null}>
-      <StudentWorkFrame base={base} title={shown} byline={{ kind: t.kind }} header={<ShellView historyAvailable={false}>{header}</ShellView>}
+      <StudentWorkFrame base={base} title={shown}
+        titleField={<TitleField value={title} readOnly={reading} onChange={(next) => {
+          titleNow.current = next;
+          setTitle(next);
+          saver.current?.changed();
+        }} onEnter={() => { live?.commands.focus("start"); }} />}
+        byline={{ kind: t.kind }} header={<ShellView historyAvailable={false}>{header}</ShellView>}
         tools={<EditorCommands omit={ASSIGNMENT_COMMANDS}>{(commandTrigger, openCommands) => <>
           {reading && <button className={layout.resume} type="button" onClick={leaveReading}>{t.leaveReading}</button>}
           <div className={helpStyles.toolbar} data-student-tools="">
@@ -166,18 +176,13 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
               openCommands={openCommands} trailingTools={commandTrigger} />
           </div>
         </>}</EditorCommands>}
-        status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools /></>} />}
+        status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools onExport={() => { requestDialog("export"); }} /></>} />}
         rightSections={{
           commentsAvailable: false,
           review: <PregledGroup editor={live} documentId={id} personal />,
           work: <CoverCardMount editor={live} schemaVersion={SCHEMA_VERSION} readOnly={false} />,
         }} rightGroups={GROUPS}>
         <div className={styles.intro} data-skica-editor="">
-          <TextField label={t.titleLabel} value={title} maxLength={200} onChange={(event) => {
-            titleNow.current = event.target.value;
-            setTitle(event.target.value);
-            saver.current?.changed();
-          }} />
           <p className={styles.note}>{t.localNote} {t.historyNote}</p>
           {problem ? null : <p className={styles.said} role="status" data-skica-state={state}>{said}</p>}
           {problem && (
@@ -190,6 +195,8 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
         </div>
         <div ref={host} className={styles.text} />
         {!reading && <SheetChapterAction />}
+        <ExportDialog title={shown} saved={false} />
+        <StartWorkHost workId={id} />
       </StudentWorkFrame>
     </ReadingSlot.Provider>
     </BareEditorProvider>
