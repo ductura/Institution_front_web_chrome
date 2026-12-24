@@ -11,7 +11,7 @@ const TOKENS = read("./tokens.css");
 const fonts = (path: string, selector: string) =>
   [...read(path).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, name]) => name!.trim().endsWith(selector))
-    .flatMap(([, , body]) => [...body!.matchAll(/(?:^|[;\s])(font(?:-family)?:[^;]+)/g)].map((m) => m[1]!.trim()));
+    .flatMap(([, , body]) => [...body!.matchAll(/(?:^|[;\s])(font(?:-family|-size|-weight)?:[^;]+)/g)].map((m) => m[1]!.trim()));
 
 describe("the name beside the mark", () => {
   it("has one face, set once and outside every theme", () => {
@@ -26,8 +26,18 @@ describe("the name beside the mark", () => {
     ["the teacher's Studio", "../../../app/src/host/teacher/n06/studio.module.css", ".brand"],
     ["the Studio dialog", "../../../app/src/host/teacher/n06/studio-dialog.module.css", ".logo"],
   ])("takes that face in %s and in no other way", (_, path, selector) => {
-    const found = fonts(path, selector);
+    const found = fonts(path, selector).filter((font) => /^font(-family)?:/.test(font));
     expect(found.length).toBeGreaterThan(0);
     for (const font of found) expect(font).toMatch(/var\(--ff-brand\)$/);
+  });
+
+  // Outside the app the name is the side rail's own: one size and weight, also in the footers and on a phone.
+  it.each([
+    ["the side rail", "../components/side-shell/SideShell.module.css", ".brand"],
+    ["sign-in and its footer", "../../../app/src/host/signin/SignIn.module.css", ".brand"],
+    ["the public header", "../../../app/src/host/public/landing/SiteHeader.module.css", ".home"],
+    ["the public footer", "../../../app/src/host/public/landing/Download.module.css", ".home"],
+  ])("is written once, in the side rail's size and weight, in %s", (_, path, selector) => {
+    expect(fonts(path, selector)).toEqual(["font: 500 24px / 1 var(--ff-brand)"]);
   });
 });

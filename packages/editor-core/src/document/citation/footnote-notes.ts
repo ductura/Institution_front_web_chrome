@@ -3,8 +3,9 @@
 // for a secondary source). Pure: derived from the document each time, never stored.
 import type { CanonicalDocumentV3, DocumentSource, SourceId } from "../document/schema";
 import { formatBibliographyEntry, normalizePages } from "./format";
+import { join, shortWorkNames } from "./short-work-names";
 import type { CitationStyle } from "./style";
-import type { Author, Source } from "./types";
+import type { Source } from "./types";
 
 /** Fixed Croatian labels of the footnote style (INVENTAR-editor §8.5). */
 export const FOOTNOTE_LABELS = {
@@ -23,18 +24,6 @@ export type FootnoteNote = {
   kind: FootnoteNoteKind;
   text: string;
 };
-
-function shortName(author: Author): string {
-  return author.kind === "person" ? author.family.trim() : author.acronym?.trim() || author.name.trim();
-}
-
-function authorsShort(source: Source, style: CitationStyle): string {
-  const names = source.authors.map(shortName);
-  const t = style.inText;
-  if (names.length > t.maxNamedAuthors) return `${names[0]}${t.manyAuthorsSuffix}`;
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")}${t.twoAuthorsJoiner}${names[names.length - 1]}`;
-}
 
 function withPage(text: string, locator: string | undefined, style: CitationStyle): string {
   if (locator === undefined || locator === "") return text;
@@ -57,14 +46,25 @@ function withoutId(source: DocumentSource): Source {
  * The notes of a document, in order. Rules (assumptions recorded in the PR):
  * - a source cited for the first time: the full bibliography entry, then ", str. N";
  * - the same source directly after its own note: "Ibid." (with ", str. N" if it has a locator);
- * - the same source later: "Autor, nav. dj." (with page);
+ * - the same source later: "Autor, nav. dj." (with page), or "Autor, Naslov, nav. dj." when the document
+ *   cites another work whose author prints the same (DAN-1685);
  * - a citation with `via`: "{via}, cit. prema: …" (never "Ibid."; counts as cited);
  * - a plain footnote shows its text and breaks the "Ibid." sequence;
  * - a citation whose source is missing: "Izvor nije u popisu." and breaks the sequence.
+ * "Ibid." always means one work: a citation is a note of its own, and a plain footnote holds none.
  * Year suffixes are not assigned here: the note shows the record as stored.
  */
 export function deriveFootnoteNotes(document: CanonicalDocumentV3, style: CitationStyle): FootnoteNote[] {
   const byId = new Map<SourceId, DocumentSource>(document.sources.map((s) => [s.id, s]));
+  const cited = new Map<string, Source>();
+  for (const node of document.nodes) {
+    if (!("children" in node)) continue;
+    for (const child of node.children) {
+      const source = child.type === "citation" ? byId.get(child.sourceId) : undefined;
+      if (source !== undefined) cited.set(source.id, withoutId(source));
+    }
+  }
+  const names = shortWorkNames(cited, style);
   const seen = new Set<SourceId>();
   const notes: FootnoteNote[] = [];
   let previous: SourceId | undefined;
@@ -85,7 +85,7 @@ export function deriveFootnoteNotes(document: CanonicalDocumentV3, style: Citati
         const source = withoutId(doc);
         const via = "via" in child && typeof child.via === "string" && child.via !== "" ? child.via : undefined;
         const full = () => formatBibliographyEntry(source, style).replace(/\.$/, "");
-        const short = () => `${authorsShort(source, style)}, ${FOOTNOTE_LABELS.workCited}`;
+        const short = () => join(names.get(doc.id)!, FOOTNOTE_LABELS.workCited);
         const wasSeen = seen.has(doc.id);
         if (via !== undefined) {
           push("secondary", ended(withPage(`${via}, ${FOOTNOTE_LABELS.citedAfter}: ${wasSeen ? short() : full()}`, child.locator, style)));

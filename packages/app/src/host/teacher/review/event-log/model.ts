@@ -4,6 +4,7 @@
 // signature holds AND the receipt signs exactly this head. Events have no time of their own (D-24, D-56): a row
 // shows the whole minutes its segment carries, as the student's device wrote them. Nothing here sums, rates or
 // compares events, and nothing is said about the student.
+import type { RestoreMark } from "../../../../../../../src/client/replay-marks";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { sha256WebCrypto } from "../../../../../../editor-core/src/document/forensics/crypto";
 import { verifyEvidenceChainV2, type EvidenceChainHeadV2, type EvidenceChainVerificationV2 } from "../../../../../../editor-core/src/document/forensics/evidence-chain-v2";
@@ -20,7 +21,9 @@ export type ReceiptRead =
   | { readonly kind: "signed"; readonly envelope: unknown; readonly keys: readonly PublicKey[] | null };
 
 export type EventLogRead =
-  | { readonly kind: "ready"; readonly segments: readonly string[]; readonly head: EvidenceChainHeadV2 | null; readonly receipt: ReceiptRead }
+  | { readonly kind: "ready"; readonly segments: readonly string[]; readonly head: EvidenceChainHeadV2 | null; readonly receipt: ReceiptRead;
+      /** The restores the server names, by the hash of the segment each one ends. */
+      readonly restores?: Readonly<Record<string, RestoreMark>> }
   /** "withheld": the record opens when the assignment shows its students' names. */
   | { readonly kind: "signedOut" | "unavailable" | "withheld" };
 
@@ -70,20 +73,32 @@ const num = (value: unknown): number | null => (Number.isSafeInteger(value) ? (v
 const label = (key: unknown, table: Readonly<Record<string, string>>): string | null =>
   typeof key === "string" && Object.hasOwn(table, key) ? table[key]! : null;
 
-/** One row per event of `segments`, oldest first, in the order the record holds them. */
-export function rowsOf(segments: readonly (Segment | null)[], stamp: Stamp = DEFAULT_STAMP): EventRow[] {
+/** For each segment the version its last event brought back, or null. */
+async function restoredOf(texts: readonly string[], restores: Readonly<Record<string, RestoreMark>> = {}): Promise<(number | null)[]> {
+  if (Object.keys(restores).length === 0) return [];
+  const hashes = await Promise.all(texts.map((text) => sha256WebCrypto(text)));
+  return hashes.map((hash) => (Object.hasOwn(restores, hash) ? restores[hash]!.restoredFromRevision : null));
+}
+
+/**
+ * One row per event of `segments`, oldest first, in the order the record holds them. `restored[i]` is the version the
+ * last event of segment i brought back; an event of any source but `unattributed` is not a restore (the server's
+ * restoreShaped), and its row says what the event is.
+ */
+export function rowsOf(segments: readonly (Segment | null)[], stamp: Stamp = DEFAULT_STAMP, restored: readonly (number | null)[] = []): EventRow[] {
   return segments.flatMap((segment, index) => {
     if (segment === null || !Array.isArray(segment.events)) return [];
     const from = typeof segment.observedStartedAt === "string" ? stamp.dateTime(segment.observedStartedAt) : "";
     const to = typeof segment.observedEndedAt === "string" ? stamp.dateTime(segment.observedEndedAt) : from;
-    return (segment.events as Event[]).map((event, at) => {
+    return (segment.events as Event[]).map((event, at, events) => {
+      const version = at === events.length - 1 && event.source === "unattributed" ? restored[index] ?? null : null;
       // PASTE-IZVOR: a `ductura-document` claim has no label, so it reads as unobserved until the server can confirm it.
       const origin = event.source === "paste"
         ? label(event.pasteOrigin?.kind, t.pasteOrigin) ?? label(event.pasteExternal, t.pasteExternal)
         : null;
       return {
         id: `${index}-${at}`, sequence: num(event.sequence) ?? 0, time: t.range(from, to),
-        kind: origin ?? label(event.source, t.sources) ?? t.sources.other, steps: Array.isArray(event.steps) ? event.steps.length : 0,
+        kind: version !== null ? t.restored(version) : origin ?? label(event.source, t.sources) ?? t.sources.other, steps: Array.isArray(event.steps) ? event.steps.length : 0,
       };
     });
   });
@@ -132,17 +147,18 @@ export async function checkEventLog(
   } catch {
     return none({ kind: "unavailable" });
   }
+  const restored = await restoredOf(read.segments, read.restores).catch(() => []);
   if (!chain.ok) {
-    if (chain.index === null) return { chain: { kind: "head" }, signature: null, notes: [], rows: rowsOf(parsed, stamp) };
+    if (chain.index === null) return { chain: { kind: "head" }, signature: null, notes: [], rows: rowsOf(parsed, stamp, restored) };
     const at = chain.index;
     const event = num(parsed[at]?.sequenceFrom) ?? (num(parsed[at - 1]?.sequenceTo) ?? 0) + 1;
-    return { chain: { kind: "broken", event, segment: at + 1 }, signature: null, notes: [], rows: rowsOf(parsed.slice(0, at), stamp) };
+    return { chain: { kind: "broken", event, segment: at + 1 }, signature: null, notes: [], rows: rowsOf(parsed.slice(0, at), stamp, restored) };
   }
   try {
     const signature = await signatureOf(read.receipt, documentId, chain.head, read.segments, supported);
-    return { chain: { kind: "intact" }, signature, notes: notesOf(chain), rows: rowsOf(parsed, stamp) };
+    return { chain: { kind: "intact" }, signature, notes: notesOf(chain), rows: rowsOf(parsed, stamp, restored) };
   } catch {
-    return { chain: { kind: "intact" }, signature: { kind: "unavailable" }, notes: notesOf(chain), rows: rowsOf(parsed, stamp) };
+    return { chain: { kind: "intact" }, signature: { kind: "unavailable" }, notes: notesOf(chain), rows: rowsOf(parsed, stamp, restored) };
   }
 }
 

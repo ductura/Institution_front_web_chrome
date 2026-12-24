@@ -9,6 +9,7 @@ import { skipGuide } from "./fixtures/guide";
 import { axe, setTheme } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
@@ -26,8 +27,8 @@ const CONFIRMED = {
   },
 };
 
-/** The invented text on the server: one place before any heading, one under a heading. */
-const DOCUMENT = Buffer.from(JSON.stringify({
+/** The invented text on the server, in the canonical bytes the server keeps (the editor opens no others): one place before any heading, one under a heading. */
+const DOCUMENT = Buffer.from(canonicalizeJcs({
   nodes: [
     { id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Kućno kompostiranje u gradu [izvor] širi se među susjedima.", marks: [] }] },
     { id: "8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46", type: "heading", level: 1, children: [{ type: "text", text: "2. Ogledna analiza", marks: [] }] },
@@ -381,3 +382,50 @@ test("final revision review keeps the editor confirmation available if the plan 
     expect(await submit.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   }
 });
+
+/** The panel's work tab, where "Predaja rada" stands; on a phone the panel is a drawer that mounts when it is opened. */
+async function openWorkTab(page: Page, phone: boolean) {
+  if (phone) await page.locator('[data-student-dock=""] [data-dock="sources"]').click();
+  const panel = phone ? page.getByRole("dialog", { name: "Bočni panel" }) : page;
+  await panel.getByRole("tab", { name: /^Rad/ }).click();
+  await expect(panel.getByRole("region", { name: "Predaja rada" })).toBeVisible();
+}
+
+for (const width of [400, 1280]) {
+  test(`the editor says after the deadline that the work can still be submitted, only when the server takes it (${width} px)`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    const now = "2026-11-10T12:00:00+01:00";
+    const row = page.getByRole("region", { name: "Predaja rada", exact: true }).getByRole("link");
+    const note = row.getByText("Rok je prošao, predaja je još moguća", { exact: true });
+    const open = async (allowed: boolean) => {
+      await student(page, { now, late: { allowed, exceptionsUntil: [] } });
+      const read = page.waitForResponse((r) => r.url().endsWith("/late-submission-exceptions"), { timeout: 45_000 });
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+      await skipGuide(page);
+      await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+      await openWorkTab(page, width === 400);
+      await read;
+    };
+    await open(false);
+    await expect(note).toHaveCount(0);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await open(true);
+    await expect(note).toHaveCount(1);
+    await expect(row).toHaveAccessibleName(/^Predaja rada\. Rok je prošao, predaja je još moguća/);
+    await expect(page.getByRole("note").filter({ hasText: "Rok je prošao" })).toHaveCount(0);
+    await note.scrollIntoViewIfNeeded();
+    await expect(note).toBeInViewport({ ratio: 0.99 });
+    // The row is drawn as its neighbour with a second line. The narrower panel at 1280 px has no room for the sentence
+    // beside the count, so there it takes two lines and only the height differs.
+    const drawn = (target: typeof row) => target.evaluate((el, oneLine) => {
+      const small = getComputedStyle(el.querySelector("small")!), box = getComputedStyle(el);
+      return [oneLine ? Math.round(el.getBoundingClientRect().height) : null, box.padding, box.borderBottom, small.fontSize, small.color, small.lineHeight];
+    }, width === 400);
+    expect(await drawn(row)).toEqual(await drawn(page.getByRole("button", { name: /od 50 priloga/ })));
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `rok-prosao-${width}-${theme}`);
+    }
+  });
+}

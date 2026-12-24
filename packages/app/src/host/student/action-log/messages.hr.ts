@@ -4,7 +4,7 @@
  */
 export const actionLogText = {
   title: "Tko je gledao moj rad",
-  lead: "Vaše prijave i sesije te što su drugi radili s vašim radovima i ocjenama. Vidite ih samo vi.",
+  lead: "Vaše prijave i tuđe radnje na vašim radovima i ocjenama. Radnje osoblja vide i nastavnik kolegija te administrator i operater ustanove.",
   loading: "Učitavam zapis…",
   empty: "U zadnjih 30 dana nema zapisa.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",

@@ -13,11 +13,12 @@
   overflow-wrap: anywhere;
   text-underline-offset: .2em;
 }
+/* In the "⋯" menu the link is one of its rows and takes their look (thread.module.css). */
 .link:hover { text-decoration: underline; }
 .link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (pointer: coarse), (max-width: 760px) {
   .link { min-height: 44px; }
 }
 @media print {
-  .link { display: none; }
+  :is(.link, .row) { display: none; }
 }

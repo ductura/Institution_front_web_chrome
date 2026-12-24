@@ -2,12 +2,12 @@ import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 
 export const restoreMessages = {
   title: "Vrati raniju verziju",
-  intro: "Odaberite raniju verziju svojeg teksta. Vraćanje stvara novu verziju; nijedna ranija verzija se ne briše.",
+  intro: "Odaberite raniju verziju teksta. Vraćanje stvara novu verziju; nijedna ranija verzija se ne briše.",
   choose: "Odaberite verziju",
   chooseLabel: "Verzija koju vraćate",
   action: "Vrati ovu verziju",
   confirmTitle: "Vratiti ovu verziju?",
-  confirmBody: "Tekst iz odabrane verzije postat će nova verzija vašeg rada. Sve dosadašnje verzije ostaju u povijesti.",
+  confirmBody: "Tekst iz odabrane verzije postat će nova verzija rada. Sve dosadašnje verzije ostaju u povijesti.",
   // ED-17 (NF2-P15): the preview of the change before "Da, vrati".
   diffTitle: "Što će se promijeniti u odnosu na sadašnji tekst",
   diffCount: (added: string, removed: string): string => `Dodano ${added}, uklonjeno ${removed}.`,

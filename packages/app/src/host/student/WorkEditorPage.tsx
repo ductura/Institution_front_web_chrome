@@ -115,6 +115,7 @@ import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
+import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
 import StudentSubmitted from "./submission/after/StudentSubmitted";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
@@ -244,6 +245,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       }
       const frame = openingView({ role: "student", read, wordRange });
       const useBeforeCount = beforeSubmissionFor(assignmentId);
+      const useLate = read.kind === "ready" ? lateNoteFor(assignmentId, read.workState, read.dueAt, read.extendedDueAt ?? null) : undefined;
       const title = read.kind === "ready" ? read.title : null;
       setName(title);
       // Design alignment 27. 11. 2026. (S-07): "{kolegij}, {vrsta}, rok {rok}", the extended deadline when there is one.
@@ -353,7 +355,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <RevisionActionsHost documentId={documentId} assignmentId={assignmentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
-                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} onNavigate={(href) => router.push(href)} />
+                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} useLate={useLate} onNavigate={(href) => router.push(href)} />
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />

@@ -84,7 +84,7 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
   it("offers it per version and shows the difference to the current text, then goes back", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak novog teksta.")] }));
     expect(buttons(el)).toHaveLength(3);
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
     const shown = el.querySelector("[data-current-comparison='3']")!;
@@ -97,14 +97,14 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
 
   it("says when the version equals the current text", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak verzije 3.")] }));
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     expect(el.textContent).toContain(t.compareCurrentNoChanges);
   });
 
   it("'Samo promijenjeno' hides unchanged paragraphs behind a count; off, nothing changes", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak novog teksta.")] }));
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     const shown = el.querySelector("[data-current-comparison='3']")!;
     const box = shown.querySelector<HTMLInputElement>("input[type=checkbox]")!;
