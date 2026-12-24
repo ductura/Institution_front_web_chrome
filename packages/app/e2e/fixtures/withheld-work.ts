@@ -47,10 +47,13 @@ const TEXT = canonicalizeJcs(manuscript);
 const MINUTE = "2026-12-15T21:30:00.000Z";
 const unavailable = { status: 503, json: vector("teacher.submission-receipt-second.get", "unavailable") };
 
-export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: number } = {}) {
+/** `before`: the names are still shown and both works are only begun; `seen.handIn()` then submits them. */
+export async function withheldWork(page: Page, { ungraded = 0, before = false }: { ungraded?: number; before?: boolean } = {}) {
   await fakeServer(page, "teacher");
-  const seen = { reveals: 0, lists: 0, receiptPdf: 0, refused: [] as string[] };
-  let hidden = true;
+  let handedIn = !before;
+  const seen = { handIn: () => { handedIn = true; }, turnedOn: [] as unknown[], reveals: 0, lists: 0, receiptPdf: 0, refused: [] as string[] };
+  let hidden = !before;
+  let revealed = false;
   const rows = () => (hidden ? HIDDEN : SHOWN);
   await page.route("**/api/v1/teacher/access", (r) => r.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/courses", (r) => r.fulfill({ json: { courses: [{
@@ -69,22 +72,22 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
     }),
     page.route(second, (r) => r.fulfill({ json: later() })),
   ]);
-  const minute = () => (hidden ? null : MINUTE);
-  const late = () => (hidden ? null : false);
+  const minute = () => (hidden || !handedIn ? null : MINUTE);
+  const late = () => (hidden || !handedIn ? null : false);
   const submitted = () => rows().map(({ studentId, documentId }) =>
-    ({ studentId, documentId, submitted: true, revision: 3, requestedMinute: minute(), afterDeadline: late() }));
+    ({ studentId, documentId, submitted: handedIn, revision: handedIn ? 3 : null, requestedMinute: minute(), afterDeadline: late() }));
   await pair(`${assignment}/submissions`, `${assignment}/submissions-v3`, () => {
     seen.lists += 1;
     return { submissions: submitted() };
   }, () => {
     seen.lists += 1;
     // Only the later route names the submission itself.
-    return { submissions: submitted().map((work, i) => ({ ...work, submissionId: `00000000-0000-4000-8000-00000000000${i + 1}` })) };
+    return { submissions: submitted().map((work, i) => ({ ...work, submissionId: handedIn ? `00000000-0000-4000-8000-00000000000${i + 1}` : null })) };
   });
   await pair("**/api/v1/teacher/assignment-submissions", "**/api/v1/teacher/assignment-submissions-v2",
     () => ({ assignments: [{ assignmentId: ASSIGNMENT, submissions: submitted() }] }));
   await pair(`${assignment}/overview`, `${assignment}/overview-v2`, () => ({ students: rows().map(({ studentId, givenName, familyName }) =>
-    ({ studentId, givenName, familyName, groupName: null, submitted: true, requestedMinute: minute(), afterDeadline: late(), evidenceRecord: hidden ? null : "continuous" })) }));
+    ({ studentId, givenName, familyName, groupName: null, submitted: handedIn, requestedMinute: minute(), afterDeadline: late(), evidenceRecord: hidden || !handedIn ? null : "continuous" })) }));
   await pair(`${assignment}/follow-up`, `${assignment}/follow-up-v2`, () => ({ students: rows().map(({ studentId }, i) => (hidden
     ? { studentId, withheld: true, revisionState: i ? null : "open", openRevisionCount: i ? 0 : 1 }
     : { studentId, noticeReadAt: null, noticeAcknowledgedAt: null, noticeVersionNo: null, revisionState: null, revisionChangedAt: null, openRevisionCount: 0 })) }));
@@ -100,12 +103,20 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
   await page.route(`${assignment}/submission-ids`, (r) => r.fulfill({ json: { items: rows().map(({ documentId }, i) =>
     ({ documentId, revision: 3, submissionId: `00000000-0000-4000-8000-00000000000${i + 1}` })) } }));
   await page.route(`${assignment}/grade`, (r) => r.fulfill({ json: { eligible: true } }));
-  await page.route(`${assignment}/anonymous-grading`, (r) => r.fulfill({ json: {
-    ...vector("teacher.anonymous-grading.get", "hidden"), state: hidden ? "hidden" : "revealed", ungradedCount: hidden ? ungraded : 0,
+  await page.route(`${assignment}/anonymous-grading-v2`, (r) => r.fulfill({ json: {
+    ...vector("teacher.anonymous-grading-second.get", "hidden"),
+    state: hidden ? "hidden" : revealed ? "revealed" : "off", ungradedCount: hidden && handedIn ? ungraded : 0, worksStarted: true,
   } }));
+  await page.route(`${assignment}/anonymous-grading`, (r) => {
+    seen.turnedOn.push(r.request().postDataJSON());
+    if (handedIn) return r.fulfill({ status: 409, json: vector("teacher.anonymous-grading.put", "submitted") });
+    hidden = true;
+    return r.fulfill({ json: vector("teacher.anonymous-grading.put", "turn-on") });
+  });
   await page.route(`${assignment}/anonymous-grading/reveal`, (r) => {
     seen.reveals += 1;
     hidden = false;
+    revealed = true;
     return r.fulfill({ json: vector("teacher.anonymous-grading.reveal.post", "revealed") });
   });
 

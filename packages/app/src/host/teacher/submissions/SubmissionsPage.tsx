@@ -24,7 +24,6 @@ import { clientSubmissionsPort, signInReturn, workHref } from "./port";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useAssignmentNames } from "./names";
 import GradingSwitch from "../anonymous-grading/GradingSwitch";
-import { OFFER_ENABLE } from "../anonymous-grading/offer";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
@@ -44,18 +43,14 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const workStyle = useMemo(() => workStylePort(call, signIn), [call, signIn]);
   // ARH-S8c: hiding or showing the names changes the ids of the works, so every list is read again from the start.
   const [reload, setReload] = useState(0);
-  const { names, hidden } = useAssignmentNames(call, assignmentId, signIn, reload);
-  const [seenHidden, setSeenHidden] = useState<string | null>(null);
-  if (hidden && seenHidden !== assignmentId) setSeenHidden(assignmentId);
+  const { names, hidden, submitted } = useAssignmentNames(call, assignmentId, signIn, reload);
   const changed = useCallback(() => setReload((n) => n + 1), []);
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
   const grade = useGradeRead(call, assignmentId, signIn);
   const practice = gradeSlot(grade.read) === "practice";
   return (
     <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
-      {(OFFER_ENABLE || seenHidden === assignmentId) && (
-        <GradingSwitch call={call} assignmentId={assignmentId} offerEnable={OFFER_ENABLE} onChanged={changed} onSignedOut={signIn} />
-      )}
+      <GradingSwitch call={call} assignmentId={assignmentId} submitted={submitted} onChanged={changed} onSignedOut={signIn} />
       {practice && <PracticeNotice />}
       <TeacherSubmissions key={`predaje-${reload}`} port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
       {!practice && (

@@ -107,6 +107,7 @@
 // ZEL-IZJAVA-REFLEKSIJA-WEB: student.declaration.get, student.declaration.put, student.declaration-second.get, student.declaration-second.put, student.declaration-third.get, student.declaration-third.put, teacher.declaration.get, teacher.declaration-second.get, teacher.declaration-third.get from Institution_server 058f35ef5 (API 1.422.0, SRV #1795): optional reflection.
 // Faza 3: profile.me.get, institution.config-versions.post, institution.config.get, teacher.work-grade.put from Institution_server 68af6dc08 (API 1.428.0).
 // ARH-S8c: teacher.declaration-fourth.get, teacher.submission-receipt-second.get from Institution_server 427039596 (API 1.437.0).
+// ARH-S8c: teacher.anonymous-grading-second.get from Institution_server c1bec3628 (API 1.441.0).
 // ARH-S8c: teacher.submissions-third.get, teacher.assignment-submissions-second.post, teacher.assignment-overview-second.get, teacher.assignment-follow-up-second.get, teacher.submission-detail-second.get from Institution_server c1bec3628 (API 1.441.0).
 // ARH-S8c: teacher.merlin-roster-second.get, teacher.submission-history-second.get, work.versions-second.get from Institution_server c1bec3628 (API 1.441.0).
 // Faza 3: teacher.work-rubric-mark-for-submission.put, work.dictation.post from Institution_server a36dcf647 (API 1.429.0).
@@ -5840,6 +5841,13 @@ export type MigrationOperations = {
     body: { "assignmentIds": (string)[] };
     success: { status: 200; body: undefined; headers: { "content-disposition"?: string; "cache-control"?: string; "x-content-sha256"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable";
+  };
+  "teacher.anonymous-grading-second.get": {
+    params: { "assignmentId": string };
+    query: { [key: string]: unknown };
+    body: undefined;
+    success: { status: 200; body: { "state": "off" | "hidden" | "revealed"; "changedAt": string | null; "changedByName": string | null; "ungradedCount": number; "worksStarted": boolean }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
   "teacher.anonymous-grading.get": {
     params: { "assignmentId": string };

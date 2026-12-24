@@ -39,6 +39,49 @@ test("the submissions carry a code instead of a name, and the names come back af
   expect(seen.lists).toBeGreaterThan(before);
 });
 
+test("the whole way: turned on before the first hand-in, a list by code, the work, and the names again", async ({ page }, info) => {
+  const seen = await withheldWork(page, { before: true });
+  await page.goto(submissions);
+  const section = page.getByRole("region", { name: grading.title });
+  const enable = section.getByRole("button", { name: grading.actions.enable });
+  await expect(section).toContainText(grading.state.off);
+  await enable.click();
+  // The works are already begun: that is said before anything is sent.
+  await expect(section).toContainText(grading.worksStarted);
+  await expect(section).toContainText(grading.confirm.enable[0]);
+  await expect(section.getByRole("button", { name: grading.actions.cancel })).toBeFocused();
+  for (const theme of ["light", "dark"] as const) {
+    await setTheme(page, theme);
+    await axe(page, info, `anonimno-ukljucivanje-${theme}`);
+  }
+  expect(seen.turnedOn).toEqual([]);
+  await section.getByRole("button", { name: grading.actions.cancel }).click();
+  expect(seen.turnedOn).toEqual([]);
+  await enable.click();
+  await enable.click();
+  await expect(section.getByRole("status")).toHaveText(grading.done.enable);
+  await expect(section).toContainText(grading.state.hidden);
+  expect(seen.turnedOn).toEqual([{ enabled: true }]);
+
+  seen.handIn();
+  await page.reload();
+  await expect(section.getByRole("button", { name: grading.actions.reveal })).toBeVisible();
+  const code = page.getByText(/^Šifra /).first();
+  await expect(code).toBeVisible();
+  for (const name of NAMES) await expect(page.getByText(name)).toHaveCount(0);
+  await page.locator(`a[href$="/rad/${DOCUMENT}"]`).first().click();
+  await expect(page.getByText(LIVE).first()).toBeVisible();
+  // The whole word: the text of the work itself speaks of "vrtovima".
+  for (const name of NAMES) await expect(page.getByText(new RegExp(`\\b${name}\\b`))).toHaveCount(0);
+
+  await page.goto(submissions);
+  await section.getByRole("button", { name: grading.actions.reveal }).click();
+  await section.getByRole("button", { name: grading.actions.reveal }).click();
+  await expect(section.getByRole("status")).toHaveText(grading.done.reveal);
+  for (const name of NAMES) await expect(page.getByText(name).first()).toBeVisible();
+  await expect(enable).toHaveCount(0);
+});
+
 test("the names cannot be asked for while a submitted work has no published grade", async ({ page }) => {
   await withheldWork(page, { ungraded: 2 });
   await page.goto(submissions);

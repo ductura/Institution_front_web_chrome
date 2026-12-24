@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import GradingSwitch from "./GradingSwitch";
 import { anonymousGradingMessages as t } from "./messages.hr";
-import { OFFER_ENABLE } from "./offer";
 import type { GradingCall } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,12 +15,12 @@ let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
 
 /** A server that holds one state; `write` is what the next write answers and what it leaves behind. */
-function server(start: State | number, ungradedCount = 0) {
+function server(start: State | number, ungradedCount = 0, worksStarted = false) {
   const s = { state: start, ungradedCount, write: { status: 200, leaves: start as State | number }, sent: [] as unknown[][] };
   const call = (async (id: string, input: { body?: unknown }) => {
-    if (id === "teacher.anonymous-grading.get") {
+    if (id === "teacher.anonymous-grading-second.get") {
       return typeof s.state === "number" ? { ok: false, status: s.state, code: "x" }
-        : { ok: true, status: 200, body: { state: s.state, changedAt: null, changedByName: null, ungradedCount: s.ungradedCount } };
+        : { ok: true, status: 200, body: { state: s.state, changedAt: null, changedByName: null, ungradedCount: s.ungradedCount, worksStarted } };
     }
     s.sent.push([id, input.body]);
     s.state = s.write.leaves;
@@ -30,12 +29,12 @@ function server(start: State | number, ungradedCount = 0) {
   return { s, call };
 }
 
-async function show(call: GradingCall, offerEnable = false) {
+async function show(call: GradingCall, submitted: boolean | null = true) {
   const onChanged = vi.fn();
   const onSignedOut = vi.fn();
   const el = document.body.appendChild(document.createElement("div"));
   root = createRoot(el);
-  await act(async () => { root!.render(<GradingSwitch call={call} assignmentId="a-1" offerEnable={offerEnable} onChanged={onChanged} onSignedOut={onSignedOut} />); });
+  await act(async () => { root!.render(<GradingSwitch call={call} assignmentId="a-1" submitted={submitted} onChanged={onChanged} onSignedOut={onSignedOut} />); });
   const names = () => [...el.querySelectorAll("button")].map((b) => b.textContent);
   const press = async (label: string) => {
     const button = [...el.querySelectorAll("button")].find((b) => b.textContent === label);
@@ -46,9 +45,47 @@ async function show(call: GradingCall, offerEnable = false) {
 }
 
 describe("anonymous grading of an assignment", () => {
-  it("is not offered yet, and then a shown assignment has no rows at all", async () => {
-    expect(OFFER_ENABLE).toBe(false);
-    expect((await show(server("off").call)).el.textContent).toBe("");
+  it("is offered before the first submission, and once a work is submitted the rows say why it is not", async () => {
+    const open = await show(server("off").call, false);
+    expect(open.el.textContent).toContain(t.state.off);
+    expect(open.el.textContent).not.toContain(t.tooLate);
+    expect(open.names()).toEqual([t.actions.enable]);
+    act(() => root?.unmount());
+    const late = await show(server("off").call, true);
+    expect(late.el.textContent).toContain(t.state.off);
+    expect(late.el.textContent).toContain(t.tooLate);
+    expect(late.names()).toEqual([]);
+  });
+
+  it("offers nothing and claims nothing until the submissions are read", async () => {
+    const { el, names } = await show(server("off").call, null);
+    expect(el.textContent).toContain(t.state.off);
+    expect(el.textContent).not.toContain(t.tooLate);
+    expect(names()).toEqual([]);
+  });
+
+  it("says before turning on that works already begun were shown with a name, and only then", async () => {
+    const begun = await show(server("off", 0, true).call, false);
+    expect(begun.el.textContent).not.toContain(t.worksStarted);
+    await begun.press(t.actions.enable);
+    expect(begun.el.textContent).toContain(t.worksStarted);
+    act(() => root?.unmount());
+    const fresh = await show(server("off").call, false);
+    await fresh.press(t.actions.enable);
+    expect(fresh.el.textContent).toContain(t.confirm.enable[0]);
+    expect(fresh.el.textContent).not.toContain(t.worksStarted);
+  });
+
+  it("a submission that came in the meantime keeps the names shown and says why", async () => {
+    const { s, call } = server("off");
+    s.write = { status: 409, leaves: "off" };
+    const { el, press, onChanged } = await show(call, false);
+    await press(t.actions.enable);
+    await press(t.actions.enable);
+    expect(el.querySelector('[role="alert"]')!.textContent).toBe(t.conflict.enable);
+    // The page reads its list again, and then the rows say why it is not offered.
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(el.textContent).toContain(t.state.off);
   });
 
   it("an unknown assignment has no rows; an unread state says so", async () => {
@@ -59,7 +96,7 @@ describe("anonymous grading of an assignment", () => {
 
   it("warns before turning on, and sends nothing until confirmed", async () => {
     const { s, call } = server("off");
-    const { el, press, onChanged } = await show(call, true);
+    const { el, press, onChanged } = await show(call, false);
     await press(t.actions.enable);
     for (const line of [...t.confirm.enable, t.freeText, t.untilReveal]) expect(el.textContent).toContain(line);
     expect(document.activeElement?.textContent).toBe(t.actions.cancel);

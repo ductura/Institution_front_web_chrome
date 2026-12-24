@@ -15,8 +15,8 @@ type Note = { readonly tone: "status" | "alert"; readonly text: string };
 type Props = {
   readonly call: GradingCall;
   readonly assignmentId: string;
-  /** Hiding the names is offered; see ./offer. */
-  readonly offerEnable: boolean;
+  /** A work of the assignment is submitted, so the names can no longer be hidden; null until the list is read. */
+  readonly submitted: boolean | null;
   readonly onChanged: () => void;
   readonly onSignedOut: () => void;
 };
@@ -26,7 +26,7 @@ export default function GradingSwitch(props: Props) {
   return <Rows key={props.assignmentId} {...props} />;
 }
 
-function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props) {
+function Rows({ call, assignmentId, submitted, onChanged, onSignedOut }: Props) {
   const port = useMemo(() => anonymousGradingPort(() => call), [call]);
   const [read, setRead] = useState<GradingRead | null>(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -69,14 +69,15 @@ function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props
     close();
     if (outcome.kind === "done") setNote({ tone: "status", text: t.done[asked] });
     else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict[asked] : outcome.kind === "notFound" ? t.notHolder : t.unknown });
-    if (outcome.kind === "done" || outcome.kind === "unknown") onChanged();
+    // Turning on is refused after the first submission, which this page's list does not hold yet.
+    const outdated = asked === "enable" && outcome.kind === "conflict";
+    if (outcome.kind === "done" || outcome.kind === "unknown" || outdated) onChanged();
   }
 
   if (read === null || read.kind === "signedOut" || read.kind === "notFound") return null;
-  if (read.kind === "ready" && read.state === "off" && !offerEnable && note === null) return null;
 
   const offered: readonly Step[] = read.kind !== "ready" ? []
-    : read.state === "off" ? (offerEnable ? ["enable"] : [])
+    : read.state === "off" ? (submitted === false ? ["enable"] : [])
     : read.state === "hidden" ? (read.ungradedCount === 0 ? ["reveal", "disable"] : ["disable"])
     : [];
 
@@ -85,6 +86,7 @@ function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props
       <div className={styles.text}>
         <h2 id={titleId} ref={heading} tabIndex={-1}>{t.title}</h2>
         {read.kind === "unavailable" ? <p>{t.unavailable}</p> : <p>{t.state[read.state]}</p>}
+        {read.kind === "ready" && read.state === "off" && submitted === true && <p className={styles.quiet}>{t.tooLate}</p>}
         {read.kind === "ready" && read.state === "hidden" && step === null && (
           <p className={styles.quiet}>{[t.untilReveal, t.freeText, ...(read.ungradedCount > 0 ? [t.waiting(read.ungradedCount)] : [])].join(" ")}</p>
         )}
@@ -100,6 +102,7 @@ function Rows({ call, assignmentId, offerEnable, onChanged, onSignedOut }: Props
       ) : (
         <>
           <div className={styles.confirm}>
+            {step === "enable" && read.kind === "ready" && read.worksStarted && <p>{t.worksStarted}</p>}
             {t.confirm[step].map((line) => <p key={line}>{line}</p>)}
             {step === "enable" && <><p>{t.untilReveal}</p><p>{t.freeText}</p></>}
           </div>

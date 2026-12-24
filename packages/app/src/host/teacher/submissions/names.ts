@@ -18,9 +18,14 @@ export function namesOf(rows: readonly OverviewRow[]): StudentNames {
   return names;
 }
 
-/** `hidden`: the server left out the name of at least one student. */
-export type AssignmentNames = { readonly names: StudentNames; readonly hidden: boolean };
-const NONE: AssignmentNames = { names: {}, hidden: false };
+export type AssignmentNames = {
+  readonly names: StudentNames;
+  /** The server left out the name of at least one student. */
+  readonly hidden: boolean;
+  /** At least one work is submitted; null while the list is not read or could not be. */
+  readonly submitted: boolean | null;
+};
+const NONE: AssignmentNames = { names: {}, hidden: false, submitted: null };
 
 /**
  * Reads the names of one assignment, again for each new `reload`; `onSignedOut` is called when the session has
@@ -35,7 +40,8 @@ export function useAssignmentNames(call: GradingCall, assignmentId: string, onSi
       const rows = read.kind === "ready" ? await withWorkCodes(call, assignmentId, read.rows) : [];
       if (!active) return;
       if (read.kind === "session-expired") onSignedOut();
-      setState({ assignmentId, reload, read: { names: namesOf(rows), hidden: read.kind === "ready" && read.rows.some((row) => row.name === null) } });
+      const some = (is: (row: OverviewRow) => boolean) => read.kind === "ready" && read.rows.some(is);
+      setState({ assignmentId, reload, read: { names: namesOf(rows), hidden: some((row) => row.name === null), submitted: read.kind === "ready" ? some((row) => row.submitted) : null } });
     });
     return () => { active = false; };
   }, [call, assignmentId, onSignedOut, reload]);

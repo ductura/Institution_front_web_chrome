@@ -18,13 +18,13 @@ function port(status: number, body: unknown, asked: string[] = []) {
 }
 
 const PATH = `/api/v1/teacher/assignments/${ASSIGNMENT}/anonymous-grading`;
-const view = { state: "hidden", changedAt: "2026-12-01T10:00:00.000Z", changedByName: "Ogledna Nastavnica", ungradedCount: 3 };
+const view = { state: "hidden", changedAt: "2026-12-01T10:00:00.000Z", changedByName: "Ogledna Nastavnica", ungradedCount: 3, worksStarted: true };
 
 describe("anonymous grading port", () => {
   it("reads the state", async () => {
     const asked: string[] = [];
     expect(await port(200, view, asked).read(ASSIGNMENT)).toEqual({ kind: "ready", ...view });
-    expect(asked).toEqual([`GET ${PATH}`]);
+    expect(asked).toEqual([`GET ${PATH}-v2`]);
   });
 
   it("turns it on and off and reveals", async () => {

@@ -174,7 +174,7 @@ describe("N-17 overview port while grading is anonymous", () => {
   const answers = {
     ...ANSWERS,
     [`/teacher/assignments/${A1}/overview`]: hidden,
-    [`/teacher/assignments/${A1}/anonymous-grading`]: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0 },
+    [`/teacher/assignments/${A1}/anonymous-grading-v2`]: { state: "hidden", changedAt: null, changedByName: null, ungradedCount: 0, worksStarted: true },
   };
   const names = async (given: Record<string, unknown>) => {
     const read = await overviewPort({ course: K1, task: null }, client(given)).read();
@@ -204,12 +204,12 @@ describe("N-17 overview port while grading is anonymous", () => {
     };
     expect(await students(answers)).toEqual([`Šifra ${workCode(A1, S1)}`, `Šifra ${workCode(A1, S2)}`]);
     expect(await students(ANSWERS)).toEqual(["Ana Oglednić", "Iva Oglednić"]);
-    const { [`/teacher/assignments/${A1}/anonymous-grading`]: _state, ...without } = answers;
+    const { [`/teacher/assignments/${A1}/anonymous-grading-v2`]: _state, ...without } = answers;
     expect(await students(without)).toEqual([null, null]);
   });
 
   it("leaves the names out when the state cannot be read", async () => {
-    const { [`/teacher/assignments/${A1}/anonymous-grading`]: _state, ...without } = answers;
+    const { [`/teacher/assignments/${A1}/anonymous-grading-v2`]: _state, ...without } = answers;
     expect(await names(without)).toEqual([null, null]);
   });
 });
