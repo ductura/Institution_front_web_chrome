@@ -137,10 +137,12 @@
    Ugniježđeni paneli (reprodukcija, parovi, glas, obrana) i dalje pokrivaju cijeli zaslon; kotač je prozirni puni zaslon. */
 .workspace {
   width: min(1240px, calc(100vw - 48px)); max-width: none; height: calc(100dvh - 48px); max-height: none;
-  padding: 0; margin: auto; border: 1px solid var(--stroke); border-radius: 19px; overflow: hidden;
+  padding: 0; margin: auto; border: 1px solid #474844; border-radius: 19px; overflow: hidden;
   color: var(--fg); background: var(--stage); box-shadow: 0 22px 70px #0005;
 }
 .workspace::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
+/* Rub prozora je --line2 prototipa. --stroke ovdje nije definiran (stoji na drugom korijenu), pa je rub prije bio nula. */
+:global([data-theme="light"]) .workspace { border-color: #d4d2c9; }
 .workspace[data-wheel] {
   position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
 }

@@ -197,6 +197,8 @@ export default function StudioWorkspace(props: Props) {
     }
     if (!mounted) setMounted(true);
     setSentence(null);
+    // The wheel window is full screen. Taking that size before it opens spares the frame a resize that would close the wheel right after it is drawn.
+    if (wheel.current) modal.setAttribute("data-wheel", "");
     if (!modal.open) modal.showModal();
     const init = () => {
       const target = channel.current;
