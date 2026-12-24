@@ -147,6 +147,7 @@ describe("LM-E1-WEB local .docx", () => {
     if (!out.ok) throw new Error(out.reason);
     expect(out.html).toContain("border:solid #000;border-width:1px 0}");
     expect(out.html).toContain("th{border-bottom:1px solid #000}");
+    expect(out.html).toContain("vertical-align:top}");
     expect(out.html).not.toContain("th,td{border");
   });
 
