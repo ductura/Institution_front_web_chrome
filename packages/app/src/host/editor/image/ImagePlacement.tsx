@@ -9,6 +9,7 @@ import { CropDialog } from "../../../../../../src/components/editor/rich/table-i
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { copyPicture } from "../../../../../../src/components/editor/rich/table-image/picture-copy";
 import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import { fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
 import { askForCaption } from "../caption/caption-edit";
 import { captionHr } from "../caption/messages.hr";
@@ -32,7 +33,7 @@ function pictureOf(editor: Editor, selection: NodeSelection): HTMLCanvasElement 
 function change(editor: Editor, selection: NodeSelection, attrs: Record<string, unknown>): boolean {
   if (current(editor) !== selection) return false;
   const tr = closeHistory(editor.state.tr);
-  tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...attrs });
+  tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...attrs }));
   tr.setSelection(NodeSelection.create(tr.doc, selection.from));
   editor.view.dispatch(tr);
   return true;

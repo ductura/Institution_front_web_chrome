@@ -19,7 +19,7 @@ import { LIST_LEVELS, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../docu
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
-import { Image, ParagraphV4 } from "./extensions-v4";
+import { Image, ParagraphV4, Table } from "./extensions-v4";
 
 /** The deepest level in the editor (0 is the first). */
 export const MAX_EDITOR_LIST_LEVEL = LIST_LEVELS[LIST_LEVELS.length - 1]!;
@@ -157,10 +157,20 @@ export const Strike = Mark.create({
   },
 });
 
-/** The v5 image: the v4 atom with the alternative text, set by the image dialog, never read from HTML. */
+/** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
+const addedField = { default: null, rendered: false, parseHTML: () => undefined };
+
+/** The v5 table: the v4 atom with the widths of its columns. */
+export const TableV5 = Table.extend({
+  addAttributes() {
+    return { ...this.parent?.(), columnWidths: addedField };
+  },
+});
+
+/** The v5 image: the v4 atom with the alternative text, the text beside it and the table of a chart. */
 export const ImageV5 = Image.extend({
   addAttributes() {
-    return { ...this.parent?.(), alt: { default: null, rendered: false, parseHTML: () => undefined } };
+    return { ...this.parent?.(), alt: addedField, wrap: addedField, chartSource: addedField };
   },
 });
 

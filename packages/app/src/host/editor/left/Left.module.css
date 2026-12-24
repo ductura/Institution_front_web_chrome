@@ -83,26 +83,18 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
   .stateRow > span { gap: 4px; }
 }
 
+/* The sample's #tail and .paperAction, in the paper's own colours. */
 .chapterTail {
-  margin-block-start: 2em;
-  border-block-start: 1px solid var(--linepaper, var(--rule, currentColor));
-  padding-block-start: 20px;
-  text-align: center;
-  font: 500 .85rem var(--ff-ui);
-  color: var(--ink-2, inherit);
+  margin-block-start: 2em; border-block-start: 1px solid var(--hairline); padding-block-start: 20px;
+  text-align: center; font: 500 .85rem Instrument, "Segoe UI", sans-serif; color: var(--byline);
 }
-
 .chapterTail > button {
-  color: inherit;
-  font-size: .85rem;
-  font-weight: 500;
-  padding: 10px;
-  gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 10px; border: 0; border-radius: 8px;
+  background: none; color: inherit; font: inherit; line-height: 1.28; cursor: pointer; transition: background .16s, color .16s;
 }
-
-.chapterTail > button:hover {
-  background: var(--linepaper, transparent);
-}
+.chapterTail > button:hover { background: var(--hairline); color: var(--ink); }
+.chapterTail > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (any-pointer: coarse) { .chapterTail > button { min-block-size: 44px; } }
 
 @media print {
   .chapterTail { display: none; }

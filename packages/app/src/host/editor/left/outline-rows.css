@@ -65,7 +65,7 @@
 :root[data-editor-look] .outline__item > .outline__link > .rt > [data-chapter-marks]:has(small[data-fix]) { display: inline-flex; margin-inline-start: auto; }
 :root[data-editor-look] .outline__item > .outline__link small[data-fix] {
   display: inline-grid; place-items: center; min-inline-size: 20px; box-sizing: border-box; margin: 0; padding: 3px 4px; border-radius: 5px;
-  color: var(--ink-2); font-size: 0 !important; line-height: 1;
+  background: color-mix(in srgb, currentColor 8%, transparent); color: var(--ink-2); font-size: 0 !important; line-height: 1;
 }
 :root[data-editor-look] .outline__item > .outline__link small[data-fix]::before { content: attr(data-fix) / ""; font-size: 12.5px; font-weight: 500; line-height: 1; }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] small[data-fix] { color: var(--accent); }
