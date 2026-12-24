@@ -1,6 +1,6 @@
 # Je li zaslon živ i što radi kad nešto pođe krivo
 
-`uzor:kopiraj` donosi zaslon, `uzor:usporedi` dokazuje da izgleda isto. Ovo provjerava da stvarno radi. Obje naredbe čitaju isti opis.
+`uzor:kopiraj` donosi zaslon, `uzor:usporedi` dokazuje da izgleda isto. Ovo provjerava da stvarno radi. `uzor:zivo` i `uzor:stanja` čitaju `<zaslon>.zivo.json`, a `uzor:usporedi` ima svoj opis, `<zaslon>.usporedba.json`.
 
 ```bash
 pnpm uzor:zivo <opis.zivo.json>            # radnje na stvarnom stogu + kontrole bez učinka

@@ -70,3 +70,13 @@ test("skripta u SVG stilu i sadržaj iza </body> su greška, a ne tihi gubitak",
   assert.match(samoTijelo("<body><p>a</p></body><p>b</p></body>"), /<p>a<\/p>.*<p>b<\/p>/);
   assert.equal(samoTijelo('<body><p>a</p></body>\n<!-- c --><script src="a.js"></script>\n</html>'), "<p>a</p>\n");
 });
+
+test("src je vanjska skripta samo u HTML-u, a href samo u SVG-u", () => {
+  const vrsta = (html) => blokovi(html)[0].skripta;
+  assert.equal(vrsta('<script href="x">a()</script>'), "kod");
+  for (const x of ['href="x"', 'xlink:href="x"']) assert.equal(vrsta(`<svg><script ${x}>a()</script></svg>`), "vanjska", x);
+  const html = '<body><svg><script src="x">el.innerHTML = o.ime;</script></svg></body>';
+  assert.equal(vrsta(html), "kod");
+  assert.equal(izdvoji("s.html", html).nove.length, 1);
+  assert.ok(analiziraj([{ ime: "s.html", tekst: html }], {}).nalazi.some((n) => n.izraz.includes("o.ime")));
+});

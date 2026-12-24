@@ -280319,6 +280319,28 @@
     }
   },
   {
+    "route": "teacher.course-input-rhythm.get",
+    "name": "faculty-off",
+    "request": {
+      "params": {
+        "courseId": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nastavnika-000000000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "enabled": false,
+        "offByFaculty": true,
+        "changedBy": null,
+        "changedAt": "2026-12-01T09:30:00.000Z"
+      }
+    }
+  },
+  {
     "route": "teacher.course-input-rhythm.put",
     "name": "second-factor-required",
     "request": {
@@ -281107,6 +281129,28 @@
     }
   },
   {
+    "route": "teacher.input-rhythm.get",
+    "name": "faculty-off",
+    "request": {
+      "params": {
+        "assignmentId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nastavnika-000000000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "enabled": false,
+        "offByFaculty": true,
+        "changedBy": null,
+        "changedAt": "2026-12-01T09:30:00.000Z"
+      }
+    }
+  },
+  {
     "route": "teacher.input-rhythm.put",
     "name": "second-factor-required",
     "request": {
@@ -281134,6 +281178,34 @@
         "requestId": "00000000-0000-4000-8000-0000009f3017",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "teacher.input-rhythm.put",
+    "name": "faculty-off",
+    "request": {
+      "params": {
+        "assignmentId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-nastavnika-000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "enabled": true
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "enabled": false,
+        "offByFaculty": true,
+        "changedBy": null,
+        "changedAt": "2026-12-01T09:30:00.000Z"
       }
     }
   },
@@ -284794,6 +284866,28 @@
         "requestId": "00000000-0000-4000-8000-0000009f3015",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "work.input-rhythm-setting.get",
+    "name": "faculty-off",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "enabled": false,
+        "offByFaculty": true,
+        "changedBy": null,
+        "changedAt": "2026-12-01T09:30:00.000Z"
       }
     }
   },

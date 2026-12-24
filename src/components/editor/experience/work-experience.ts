@@ -15,6 +15,9 @@ export const WORK_EXPERIENCE_PANELS = [
   { id: "assistant", sampleId: "assist", label: "Pomoćnik", sampleIcon: "Lightbulb" },
 ] as const;
 
+/** The top bar's Mentor button opens the comments of a draft; on a submitted work it is off. */
+export const mentorActionHr = { button: "Mentor", comments: "Komentari mentora", submitted: "Prikaz mentora" } as const;
+
 export type WorkMode = (typeof WORK_EXPERIENCE_MODES)[number]["id"];
 export type WorkPanel = (typeof WORK_EXPERIENCE_PANELS)[number]["id"];
 
