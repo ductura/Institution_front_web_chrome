@@ -118,7 +118,7 @@
 // student.text-check-config.get (description of citationStyle) from Institution_server f22aa131 (API 1.435.0). The shape of the answer is unchanged.
 // ARH-S9b: teacher.work-teams-second.post from Institution_server 27346514 (API 1.436.0).
 // ARH-VLAK-B: institution.users-search.get, institution.work-template-second.get, institution.work-template-second.put, student.assignment-format-rules-third.get, teacher.work-citation-style-second.get from Institution_server a2c1523b5 (API 1.439.0).
-// ARH-E5: student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server 0378b14aa (API 1.442.0).
+// ARH-E5: student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server 72afb3421 (API 1.442.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
