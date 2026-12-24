@@ -10,6 +10,8 @@ export const submissionsMessages = {
   unnamedStudent: (order: number): string => `Student ${order}`,
   revision: "Revizija",
   time: "Vrijeme predaje",
+  /** Stands for the whole line while names are hidden (ARH-S8c). */
+  timeHidden: "Vrijeme predaje se ne prikazuje",
   tag: "Oznaka",
   late: "Poslije roka",
   /** The card's button; its name is this text with the student, so the visible text stays part of the name. */

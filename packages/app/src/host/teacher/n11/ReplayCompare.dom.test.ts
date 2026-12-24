@@ -2,7 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { replayEntry } from "../n09/entry";
+import { replayEntry } from "../../shared/replay-entry/entry";
 import N11Compare from "./Compare";
 import { fakeN11Port, FAKE_VERSIONS } from "./fake-port";
 

@@ -7,7 +7,7 @@ import { assignmentId, documentId, profileBody, receiptPath, signed, studentId }
 
 import { axe, setTheme } from "./a11y/check";
 import { reviewMessages as t } from "../src/host/teacher/work/review/messages.hr";
-import { markedTextMessages as markedText } from "../src/host/teacher/provenance/text-messages.hr";
+import { markedTextMessages as markedText } from "../src/host/shared/provenance/text-messages.hr";
 import { pgMessages as p } from "../src/host/teacher/work/review/pg-messages.hr";
 
 const previousId = "rad-izmisljeni-prethodni";

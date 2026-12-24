@@ -6,7 +6,7 @@
 // not shown (unavailable), so a percent never stands beside counts that do not give it.
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { readOfParts } from "../../student/work/origin/model";
+import { readOfParts } from "./composition-parts";
 import { ORIGIN_KINDS, type OriginComposition, type OriginKind, type OriginRead } from "./origin";
 
 export type CountedPart = { readonly kind: string; readonly percent: number; readonly characters?: number; readonly changes?: number };

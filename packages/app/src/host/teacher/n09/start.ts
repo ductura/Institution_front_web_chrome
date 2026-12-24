@@ -1,5 +1,5 @@
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { sessionForTarget, type ReplayTarget } from "./entry";
+import { sessionForTarget, type ReplayTarget } from "../../shared/replay-entry/entry";
 import type { SessionSpan } from "./model";
 
 type Start = { index: number; paragraph: string | null };

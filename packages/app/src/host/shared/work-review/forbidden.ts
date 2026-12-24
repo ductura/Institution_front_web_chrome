@@ -2,7 +2,7 @@
 // negation the order and Ustav v1.6 C-6 ask for next to every share („nije dokaz autorstva”); any other reading
 // of it, and every other term of PRODUCT §5, is still found. The scanner itself (scripts/forbidden-terms) is not
 // changed: the negation is masked before the text goes to it.
-import { findForbiddenTerms } from "../../../../../../../scripts/forbidden-terms/terms.ts";
+import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 
 const NEGATION = /(?<![\p{L}\p{N}])nije dokaz autorstva(?![\p{L}\p{N}])/giu;
 

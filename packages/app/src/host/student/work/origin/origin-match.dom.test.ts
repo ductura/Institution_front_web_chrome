@@ -3,13 +3,13 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DOCUMENT, FAKE_FINDING, fakeMatchCall } from "../../../teacher/provenance/fake-match";
-import type { MatchRead } from "../../../teacher/provenance/match-model";
-import type { OriginRead } from "../../../teacher/provenance/origin";
-import { EMPTY_PORT } from "../../../teacher/report-exclusions/fake";
-import { originText } from "../../../teacher/provenance/origin-messages.hr";
+import { DOCUMENT, FAKE_FINDING, fakeMatchCall } from "../../../shared/provenance/fake-match";
+import type { MatchRead } from "../../../shared/provenance/match-model";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import { EMPTY_PORT } from "../../../shared/report-exclusions/fake";
+import { originText } from "../../../shared/provenance/origin-messages.hr";
 import { OriginBody } from "./OriginBody";
-import { readOfParts } from "./model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

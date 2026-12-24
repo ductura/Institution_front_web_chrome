@@ -1,4 +1,4 @@
-import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work/review/tabs";
+import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work-review/tabs";
 
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.

@@ -2,7 +2,7 @@
 
 import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pinReplay } from "../n09/entry";
+import { pinReplay } from "../../shared/replay-entry/entry";
 import { ComparisonReader } from "../n11/ComparisonReader";
 import { goToSignIn } from "@/client/api";
 import { countHr } from "../../../../../../src/lib/i18n/hr";

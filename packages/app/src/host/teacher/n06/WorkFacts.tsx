@@ -9,7 +9,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { ClockIcon, PasteIcon, PathIcon, PencilIcon, SendIcon } from "../../public/landing/icons";
 import { at, characters, charactersGenitive, measuredLine, period, type ThresholdRow, type ThresholdState } from "../n10/model";
 import { n10Messages } from "../n10/messages.hr";
-import { kindLabel } from "../provenance/origin-model";
+import { kindLabel } from "../../shared/provenance/origin-model";
 import { dayBars, largestListed } from "./facts-model";
 import { readFacts, type FactsRead } from "./facts-read";
 import styles from "./facts.module.css";

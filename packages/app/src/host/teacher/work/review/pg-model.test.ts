@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CommentThread } from "../../../../../../../src/client/comments";
-import { readOfParts } from "../../../student/work/origin/model";
-import type { OriginComposition } from "../../provenance/origin";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
+import type { OriginComposition } from "../../../shared/provenance/origin";
 import { compositionRows, givenRows, hasUnknown, importantPlaces, noteRows, seenComments, seenText } from "./pg-model";
 
 const composition = (parts: { kind: string; percent: number }[]): OriginComposition => {
