@@ -1,7 +1,7 @@
 // ED-VODIC: the first work opens the spotlight tour ("Vodič") by itself, focus on its "Dalje" button. Only "Završi" or
 // "Preskoči vodič" mark it seen; a tour closed with Esc (or left open and reloaded) comes back next time. Pomoć > Vodič
 // starts it again at any time. Invented assignment, invented server.
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 
 import { pickAllTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
@@ -105,6 +105,10 @@ test("'Preskoči vodič' marks it seen: it does not come back by itself", async 
   await open(page);
   await tour(page).getByRole("button", { name: "Preskoči vodič" }).click();
   await expect(tour(page)).toHaveCount(0);
+  // The student can write at once, without a click on the sheet.
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("Oglednapisanje");
+  await expect(editor(page)).toContainText("Oglednapisanje");
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await staysAway(page);
@@ -142,6 +146,8 @@ for (const width of [390, 1280]) {
       await server(page);
       await open(page);
       await expect(tour(page)).toBeVisible();
+      // The toolbar under the tour may still be fading in its colours.
+      await settle(page);
       await axe(page, test.info(), `vodic ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);

@@ -14,6 +14,10 @@ export type TourClose = "finish" | "skip" | "dismiss";
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 6;
 const CARD_W = 340;
+/** The sheet the student writes in. */
+export const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
+/** The same phone as in EditorShell. */
+const PHONE = "(any-pointer: coarse) and (max-width: 920px)";
 
 function visible(selector: string): HTMLElement | null {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -61,12 +65,19 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
     if (el) watch!.observe(el);
     return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); watch?.disconnect(); };
   }, [place, step.target]);
-  // Closing hands the focus back to where it was (the Pomoć button when started from there). Declared before the
-  // effect that moves focus onto the card, so it reads the opener first.
+  // Closing hands the focus back to where it was (the Pomoć button when started from there); a tour that opened by
+  // itself had no opener, so it leads into the text. Not on a phone: there it would raise the keyboard and hide the
+  // bottom bar before the student chose to write. Declared before the effect that moves focus onto the card, so it
+  // reads the opener first.
+  const shown = steps.length > 0;
   useEffect(() => {
+    if (!shown) return;
     const before = document.activeElement as HTMLElement | null;
-    return () => { if (before && before !== document.body && before.isConnected) before.focus(); };
-  }, []);
+    return () => {
+      if (before && before !== document.body && before.isConnected) before.focus();
+      else if (!window.matchMedia?.(PHONE).matches) document.querySelector<HTMLElement>(EDITOR_SHEET)?.focus({ preventScroll: true });
+    };
+  }, [shown]);
   useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);
 
   useEscLayer(true, () => onClose("dismiss"));

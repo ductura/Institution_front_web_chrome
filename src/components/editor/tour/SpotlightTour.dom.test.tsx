@@ -118,6 +118,29 @@ describe("SpotlightTour", () => {
     }
   });
 
+  it("hands the focus back to its opener, and to the text, but not on a phone, when it opened by itself", () => {
+    const sheet = document.createElement("div");
+    sheet.className = "ProseMirror";
+    sheet.setAttribute("contenteditable", "true");
+    sheet.tabIndex = 0;
+    const help = document.createElement("button");
+    document.body.append(sheet, help);
+    mount();
+    act(() => roots.pop()!.unmount());
+    expect(document.activeElement).toBe(sheet);
+    sheet.blur();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    mount();
+    act(() => roots.pop()!.unmount());
+    vi.unstubAllGlobals();
+    expect(document.activeElement).toBe(document.body);
+    help.focus();
+    mount();
+    expect(card().contains(document.activeElement)).toBe(true);
+    act(() => roots.pop()!.unmount());
+    expect(document.activeElement).toBe(help);
+  });
+
   it("closes at once when no part of the tour is on the page", () => {
     const closed = mount([steps[1]!]);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
