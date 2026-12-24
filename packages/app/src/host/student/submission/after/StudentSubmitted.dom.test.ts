@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The student's submitted work: the exact submitted snapshot on the prototype's screen, without a writing session.
-import { act, createElement } from "react";
+import { act, createElement, Fragment, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,12 +80,12 @@ async function until(done: () => boolean) {
   for (let n = 0; n < 60 && !done(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 }
 const onSignedOut = vi.fn();
-async function mount(work: AfterSubmission, replayHref: string | null = null) {
-  await act(async () => root.render(createElement(StudentSubmitted, {
+async function mount(work: AfterSubmission, replayHref: string | null = null, strict = false) {
+  await act(async () => root.render(createElement(strict ? StrictMode : Fragment, null, createElement(StudentSubmitted, {
     key: work.submitted.submissionId, assignmentId: "11111111-1111-4111-8111-111111111111", work, title: "Ogledni predani rad",
     byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref, worksHref: "/radovi",
     onSignedOut, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
-  })));
+  }))));
 }
 function expectNoWriting() {
   expect(host.querySelector('[contenteditable="true"], [contenteditable="plaintext-only"]')).toBeNull();
@@ -282,8 +282,9 @@ describe("the student's submitted work", () => {
 
   describe("the replay of a comment's paragraph", () => {
     const FIRST = "22222222-2222-4222-8222-222222222222", LAST = "44444444-4444-4444-8444-444444444444";
-    const thread = (id: string, nodeId: string, quote: string): AfterSubmission["threads"][number] => ({
-      id, number: 1, state: "open", revision: 7, anchor: { nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
+    type Thread = AfterSubmission["threads"][number];
+    const thread = (id: string, block: string, quote: string): Thread => ({
+      id, number: 1, state: "open", revision: 7, anchor: { nodeId: block as NonNullable<Thread["anchor"]>["nodeId"], quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
       comments: [{ id: "c-" + id, role: "teacher", isOwn: false, body: "Primjedba " + id, createdWindow: "2026-11-09T10:00:00.000Z", deletedWindow: null }],
     });
     const commented = (): AfterSubmission => ({ ...workOf(7), threads: [thread("nit-1", FIRST, "Sačuvani"), thread("nit-2", LAST, "Sačuvani"), thread("nit-3", LAST, "Sačuvani")] });
@@ -291,8 +292,10 @@ describe("the student's submitted work", () => {
     const PAGE = "/student/radni-prostor/1/reprodukcija";
     const open = async (search: string, replayHref: string | null = PAGE + "?promjena=0&predano=7") => {
       window.history.replaceState(null, "", "/rad" + search);
-      await mount(commented(), replayHref);
+      // Twice started, as in development: the comment has to stay open.
+      await mount(commented(), replayHref, true);
       await until(() => text().length === 2);
+      await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
     };
 
     it("opens the submitted version at the paragraph, and its way back opens the same comment", async () => {

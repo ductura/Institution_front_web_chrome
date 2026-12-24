@@ -225,9 +225,13 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   const cameBack = useRef(false);
   useEffect(() => {
     if (viewKey === null || cameBack.current) return;
-    cameBack.current = true;
-    const note = commentReturn(window.location.search);
-    if (note) comeBack.current?.(note.thread, note.paragraph);
+    // After this commit: the frame can start twice in it (StrictMode), and the first one closes its dialog when it goes.
+    const timer = setTimeout(() => {
+      cameBack.current = true;
+      const note = commentReturn(window.location.search);
+      if (note) comeBack.current?.(note.thread, note.paragraph);
+    });
+    return () => clearTimeout(timer);
   }, [viewKey]);
 
   return (
