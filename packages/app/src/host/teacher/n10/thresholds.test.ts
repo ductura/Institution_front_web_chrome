@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
 import { loadSummary, measuredLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
+import { ORIGIN_KINDS } from "../../shared/provenance/origin";
 import { readOriginThresholds } from "./port";
 import SummaryPage from "./SummaryPage";
 
@@ -89,6 +90,13 @@ describe("faculty rules: read", () => {
     // Left out only once the whole answer is checked.
     for (const comparison of [[old, old], [{ ...old, state: "in_line" }]])
       expect(await reader(Response.json({ comparison })).read()).toEqual({ kind: "unavailable" });
+  });
+
+  it("shows the five kinds of an older server that compares all seven", async () => {
+    const row = (origin: string) => ({ origin, state: "exceeded", measuredPercent: 9, thresholdPercent: 5 });
+    const read = await reader(Response.json({ comparison: ORIGIN_KINDS.map(row) })).read();
+    expect(read).toEqual({ kind: "ok", rows: ["assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"].map(row) });
+    expect(await reader(Response.json({ comparison: ["typed", "unknown_input"].map(row) })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
   it("gives no rows when the faculty has no thresholds", async () => {
@@ -179,8 +187,8 @@ describe("faculty rules: view", () => {
     expect(items[1]).not.toMatch(/\d|%/);
   });
 
-  it("D-343: shows no faculty rules when the only one is an old rule for text entered without typing", async () => {
-    const old = { origin: "unknown_input", state: "for_review", measuredPercent: 9, thresholdPercent: 5 };
+  it.each([["D-345", "typed"], ["D-343", "unknown_input"]])("%s: shows no faculty rules when the only one is an old rule for %s", async (_decision, origin) => {
+    const old = { origin, state: "for_review", measuredPercent: 9, thresholdPercent: 5 };
     const rules = await reader(Response.json({ comparison: [old] })).read();
     const host = await show(withRules(rules));
     expect(host.textContent).toContain(text.stateTitle);

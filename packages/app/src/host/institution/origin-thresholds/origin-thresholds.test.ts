@@ -32,6 +32,16 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
     expect(server.calls).toEqual([]);
   });
 
+  it("reads the five kinds from an older server that lists both old thresholds, or all seven", async () => {
+    const row = (origin: string) => ({ origin, thresholdPercent: 5, strictness: "hard" });
+    const read = async (origins: readonly string[]) => {
+      const answer = await readThresholds(fakeThresholdServer({ body: { thresholds: origins.map(row) } }).call);
+      return answer.kind === "ready" ? answer.thresholds.map((threshold) => threshold.origin) : answer.kind;
+    };
+    expect(await read(["typed", "unknown_input"])).toEqual([]);
+    expect(await read(ORIGIN_KINDS)).toEqual(THRESHOLD_KINDS);
+  });
+
   it("the five kinds with a threshold keep the order of the closed list, whose last kind is unknown_input", () => {
     expect(THRESHOLD_KINDS).toEqual(["assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"]);
     // An administrator's older page writes the kinds in this order and stops at the first refusal, so a refused

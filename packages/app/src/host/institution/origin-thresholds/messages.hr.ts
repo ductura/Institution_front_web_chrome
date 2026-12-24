@@ -48,7 +48,7 @@ export const thresholdMessages = {
   writeErrors: {
     signedOut: "Prijava nije valjana. Prijavite se ponovno.",
     denied: "Pragove fakulteta vidi i mijenja samo administrator ustanove.",
-    invalid: "Poslužitelj nije prihvatio ove vrijednosti. Provjerite polja i pokušajte ponovno.",
+    invalid: "Poslužitelj nije prihvatio ove vrijednosti. Osvježite stranicu, provjerite polja i pokušajte ponovno.",
     notSent: "Vrijednosti nisu poslane jer nisu ispravne. Provjerite polja.",
     unconfirmed: "Promjena nije potvrđena. Ponovno učitajte pragove.",
   } satisfies Record<WriteRefusal, string>,
