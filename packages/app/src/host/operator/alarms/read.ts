@@ -1,6 +1,7 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import type { ListRead } from "../../shared/actions/action-list";
+import { sendWithKey } from "../../shared/actions/request-key";
 import { settleWrite } from "../../shared/actions/write-outcome";
 
 const ALARMS = "ops.alarms.get";
@@ -52,12 +53,17 @@ export type OpenInput = { alarmId: string; state: OpenState; note: string; publi
 /** Opens an incident for an alarm, for every institution (institutionId null); a blank public message is sent as null. */
 export function openIncident(input: OpenInput, options?: ApiOptions) {
   const body = { institutionId: null, alarmId: input.alarmId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
-  return settleWrite(() => createApi(options)(OPEN_INCIDENT, { ...NONE, body }), { expected: (r) => r.body.alarmId === input.alarmId });
+  return sendWithKey(OPEN_INCIDENT, body, (requestKey) => createApi(options)(OPEN_INCIDENT, { ...NONE, body: { ...body, requestKey } }), { expected: (r) => r.body.alarmId === input.alarmId });
 }
 
-export type UpdateInput = { incidentId: string; state: IncidentState; note: string; publicMessage: string };
-/** Adds a note to an incident and sets its state and the message to the institutions. */
+/** The incident as the form showed it: its state, when it last changed, and how many of its journal entries were read. */
+export type SeenIncident = { state: IncidentState; updatedAt: string; entries: number };
+export type UpdateInput = { incidentId: string; state: IncidentState; note: string; publicMessage: string; seen: SeenIncident };
+/**
+ * Adds a note to an incident and sets its state and the message to the institutions. `seen` stays in the page: the
+ * same note and state sent from a newer incident is a new change, not a repeat of the lost one.
+ */
 export function updateIncident(input: UpdateInput, options?: ApiOptions) {
   const body = { incidentId: input.incidentId, state: input.state, note: input.note, publicMessage: input.publicMessage === "" ? null : input.publicMessage };
-  return settleWrite(() => createApi(options)(UPDATE_INCIDENT, { ...NONE, body }), { expected: (r) => r.body.incidentId === input.incidentId && r.body.state === input.state });
+  return sendWithKey(UPDATE_INCIDENT, { ...body, seen: input.seen }, (requestKey) => createApi(options)(UPDATE_INCIDENT, { ...NONE, body: { ...body, requestKey } }), { expected: (r) => r.body.incidentId === input.incidentId && r.body.state === input.state });
 }

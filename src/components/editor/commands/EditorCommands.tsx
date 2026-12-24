@@ -25,9 +25,15 @@ import { useShortcutSettings } from "../../../../packages/app/src/host/shell/sho
 import { editorShortcut, shortcutGroups } from "./shortcuts";
 import styles from "./EditorCommands.module.css";
 
+const NONE: ReadonlySet<string> = new Set();
+
 type DialogName = "palette" | "shortcuts";
 
-export default function EditorCommands({ children }: { children: ReactNode | ((trigger: ReactNode, openPalette: () => void) => ReactNode) }) {
+export default function EditorCommands({ children, omit = NONE }: {
+  children: ReactNode | ((trigger: ReactNode, openPalette: () => void) => ReactNode);
+  /** Ids of the commands this page has nothing for (a skica has no mentor and no submission); "comment" also takes its shortcut away. */
+  omit?: ReadonlySet<string>;
+}) {
   const localEditor = useLocalEditor();
   const signedOut = useLocalSignedOut();
   const editor = signedOut ? null : localEditor;
@@ -72,7 +78,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       }
       // ED-OGL-3: Alt+M asks for a comment on the selected text, Alt+F switches the focus mode, as the palette does.
       if (action === "comment" || action === "focus") {
-        if (dialog !== null || (action === "comment" && (!editor.isEditable || editor.state.selection.empty))) return;
+        if (dialog !== null || (action === "comment" && (omit.has("comment") || !editor.isEditable || editor.state.selection.empty))) return;
         event.preventDefault();
         if (action === "focus") toggleFocusMode();
         else { requestPanel("comments"); askComment(""); }
@@ -94,7 +100,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
     };
     document.addEventListener("keydown", keyDown);
     return () => document.removeEventListener("keydown", keyDown);
-  }, [editor, dialog, openFind]);
+  }, [editor, dialog, openFind, omit]);
 
   // STUD-2: the rail (outside this tree) asks for the palette and the shortcut list; the host's list goes first, as on Ctrl+/.
   useDialogRequest("palette", () => setDialog("palette"), !!editor);
@@ -107,7 +113,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette)
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };

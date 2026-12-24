@@ -76,7 +76,7 @@ export type ClientAnswer = { ok: true; status: number; body: unknown } | { ok: f
 
 export type NotesClient = {
   readonly list: (assignmentId: string) => Promise<ClientAnswer>;
-  readonly add: (assignmentId: string, text: string) => Promise<ClientAnswer>;
+  readonly add: (assignmentId: string, text: string, requestKey?: string) => Promise<ClientAnswer>;
 };
 
 const failed = (answer: Extract<ClientAnswer, { ok: false }>) =>
@@ -94,7 +94,7 @@ export function notesCall(client: NotesClient): LocalCall {
       return answer.ok ? answer : failed(answer);
     }
     if (id === "student.submission-notes.post" && body !== undefined) {
-      const answer = await client.add(body.assignmentId, body.text);
+      const answer = await client.add(body.assignmentId, body.text, body.requestKey);
       return answer.ok ? { ok: true, status: answer.status, body: { note: answer.body } } : failed(answer);
     }
     return { ok: false, status: 0, code: "client_rejected" };

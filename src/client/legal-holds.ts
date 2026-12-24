@@ -8,6 +8,8 @@
  */
 
 import { createApi, type ApiOptions, type ApiResult } from "./api";
+import { sendWithKey } from "../../packages/app/src/host/shared/actions/request-key";
+import { settleWrite, whyAfterUnknown, type AfterUnknown } from "../../packages/app/src/host/shared/actions/write-outcome";
 
 type ListBody = Extract<ApiResult<"institution.legal-holds.get">, { ok: true }>["body"];
 type WireHold = ListBody["holds"][number];
@@ -26,10 +28,11 @@ export type FailedKind = "signedOut" | "denied" | "unavailable";
 export type LegalHoldsOutcome = { kind: "ok"; holds: readonly LegalHoldRow[] } | { kind: FailedKind };
 /**
  * `invalid`: the server refused the values (422); `stale`: the hold is gone or already released
- * (404, 409 on release); `missingSubject`: the institution has no such subject (404 on place).
- * `unavailable` here means that the answer does not prove whether the change was written.
+ * (404, 409 on release); `missingSubject`: the institution has no such subject (404 on place);
+ * `unknown`: no answer says whether the server wrote it (a broken connection, 5xx);
+ * with `why`, this request was refused but an earlier one with the same key may have been written.
  */
-export type LegalHoldActionOutcome = { kind: "ok" } | { kind: FailedKind | "invalid" | "stale" | "missingSubject" };
+export type LegalHoldActionOutcome = { kind: "ok" } | { kind: FailedKind | "invalid" | "stale" | "missingSubject" } | { kind: "unknown"; why?: AfterUnknown };
 
 function failed(status: number): FailedKind {
   if (status === 401) return "signedOut";
@@ -64,32 +67,28 @@ function actionFailure({ status, code }: { status: number; code: string }, notFo
   return { kind: failed(status) };
 }
 
-/** Places a hold; the subject id and the case reference are trimmed and sent as they are. */
+/**
+ * Places a hold; the subject id and the case reference are trimmed and sent as they are. The same values
+ * sent again after an unknown outcome carry the same request key, so the server places one hold.
+ */
 export async function placeLegalHold(
   input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string },
   options: ApiOptions = {},
 ): Promise<LegalHoldActionOutcome> {
-  let result: ApiResult<"institution.legal-holds.post">;
-  try {
-    result = await createApi(options)("institution.legal-holds.post", {
-      params: undefined, query: undefined,
-      body: { subjectType: input.subjectType, subjectId: input.subjectId.trim(), caseReference: input.caseReference.trim() },
-    });
-  } catch {
-    return { kind: "unavailable" };
-  }
-  return result.ok ? { kind: "ok" } : actionFailure(result, "missingSubject");
+  const content = { subjectType: input.subjectType, subjectId: input.subjectId.trim(), caseReference: input.caseReference.trim() };
+  const outcome = await sendWithKey("institution.legal-holds.post", content, (requestKey) =>
+    createApi(options)("institution.legal-holds.post", { params: undefined, query: undefined, body: { ...content, requestKey } }));
+  if (outcome.kind === "done") return { kind: "ok" };
+  if (outcome.kind === "unconfirmed") return { kind: "unknown" };
+  const why = whyAfterUnknown(outcome);
+  return why === undefined ? actionFailure(outcome, "missingSubject") : { kind: "unknown", why };
 }
 
 /** Releases the hold `id` with a reason. */
 export async function releaseLegalHold(id: string, reason: string, options: ApiOptions = {}): Promise<LegalHoldActionOutcome> {
-  let result: ApiResult<"institution.legal-hold-release.post">;
-  try {
-    result = await createApi(options)("institution.legal-hold-release.post", {
-      params: { holdId: id }, query: undefined, body: { reason: reason.trim() },
-    });
-  } catch {
-    return { kind: "unavailable" };
-  }
-  return result.ok ? { kind: "ok" } : actionFailure(result, "stale");
+  const outcome = await settleWrite(() => createApi(options)("institution.legal-hold-release.post", {
+    params: { holdId: id }, query: undefined, body: { reason: reason.trim() },
+  }));
+  if (outcome.kind === "done") return { kind: "ok" };
+  return outcome.kind === "unconfirmed" ? { kind: "unknown" } : actionFailure(outcome, "stale");
 }

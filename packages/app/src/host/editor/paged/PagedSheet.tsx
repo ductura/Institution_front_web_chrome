@@ -13,13 +13,12 @@ import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
-import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
-import { geometryOf, pageBreaks, type PageView } from "./paged";
+import { geometryOf, pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
@@ -56,12 +55,6 @@ export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: Cover
   return buildCover(kept, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
 }
 
-/**
- * Phones keep the readable text size and page separators, without a scaled-down institutional cover.
- */
-export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
-
-/** Hiding the A4 cover on a phone does not remove it from the faculty's numbering. */
 export function sheetLabels(mode: PageView, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
   return pageNumbers(pages, intro, format, mode === "a4", contents);
 }
@@ -157,7 +150,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       }
       view.dispatch(tr);
     };
-    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; VARS.forEach((k) => sheet.style.removeProperty(k)); };
+    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; delete sheet.dataset.cover; VARS.forEach((k) => sheet.style.removeProperty(k)); };
     let disposed = false;
     let measuredWidth = 0;
     const measure = () => {
@@ -166,6 +159,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       if (a4) sheet.dataset.paged = "";
       else delete sheet.dataset.paged;
       sheet.dataset.pages = a4 ? "a4" : "paper";
+      // The title page names the work, so the sheet does not draw its own header under it.
+      if (mode === "a4") sheet.dataset.cover = "";
+      else delete sheet.dataset.cover;
       const width = sheet.clientWidth;
       if (!(width > 0)) { plain(); return; }
       measuredWidth = width;
@@ -187,11 +183,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         set("--pg-lh", String(g.lineHeight));
         set("--pg-font", g.font);
         set("--pg-after", 6 * PT_CM * px + "px");
-        setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else {
         for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
-        setCover(null);
       }
+      if (mode === "a4") {
+        // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
+        if (!a4) { set("--pg-font", g.font); set("--pg-fs", getComputedStyle(dom).fontSize); }
+        setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
+      } else setCover(null);
       const paper = sheet.getBoundingClientRect();
       const text = dom.getBoundingClientRect();
       const scale = cssZoomOf(dom) || 1;
@@ -200,10 +199,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         set("--pg-mr", (paper.right - text.right) / scale + "px");
       }
       // A cover or generated contents is outside ProseMirror. Only include the height
-      // actually preceding the body on the first text page (title, byline etc.).
+      // actually preceding the body on the first text page (a notice; title and byline without a title page).
       const contents = sheet.querySelector("[data-sheet-toc]");
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
-        (a4 ? sheet.querySelector(":scope > h1")?.getBoundingClientRect().top : undefined) ?? paper.top + margin * scale;
+        (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });

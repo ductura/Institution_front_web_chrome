@@ -172,6 +172,32 @@ test("what is written on after a version of a paragraph stays when that version 
   await expect(page.locator(".ProseMirror p", { hasText: /^Ogledni nastavak$/u })).toHaveCount(1);
 });
 
+test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it back", async ({ page }) => {
+  await newLine(page);
+  await page.keyboard.type("Ogledni redak");
+  await page.keyboard.press("Enter");
+  await command(page, "tablica");
+  const dialog = page.getByRole("dialog", { name: "Tablica" });
+  await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
+  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await expect(dialog).toHaveCount(0);
+  const mine = page.locator('.ProseMirror [data-atom="table"]', { hasText: "Ogledne cijene" });
+  const act = async (name: RegExp) => {
+    await mine.last().locator("td, th").first().click();
+    await clickBarTool(page, "convert", /^Uredi$/u);
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await act(/^Pomakni odlomak gore/u);
+  await expect(page.locator('.ProseMirror [data-atom="table"] + p', { hasText: /^Ogledni redak$/u })).toHaveCount(1);
+  await act(/^Dupliciraj odlomak/u);
+  await expect(mine).toHaveCount(2);
+  await act(/^Obriši odlomak/u);
+  await expect(mine).toHaveCount(1);
+  await expect(page.getByText("Obrisano. Ctrl+Z vraća.")).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(mine).toHaveCount(2);
+});
+
 // A table, a picture and a page break stand one after another in this work.
 test("the arrows go through a table, a picture and a page break one by one, and never to the title", async ({ page }) => {
   await newLine(page);

@@ -274,11 +274,11 @@ describe("Alarmi i incidenti: radnje", () => {
     stub({ ...reads([alarm], []), "POST /incidents": () => Response.json({ error: "forbidden", reason: "second_factor_required" }, { status: 403 }) });
     await mount();
     await click(button(t.alarm.openIncident));
-    await type(host!.querySelector("textarea")!, "Ogledna bilješka");
+    await type(host!.querySelector("textarea")!, "Bilješka uz drugi korak");
     await click(button(t.form.submitOpen));
     expect(host!.textContent).toContain(actionTexts.refused.secondFactor);
     expect(host!.textContent).not.toContain("Nemate pravo");
-    expect(host!.querySelector("textarea")!.value).toBe("Ogledna bilješka");
+    expect(host!.querySelector("textarea")!.value).toBe("Bilješka uz drugi korak");
   });
 
   it("zapisano, osvježavanje padne, nova bilješka, 409, osvježavanje uspije: nova bilješka ostaje", async () => {
@@ -317,7 +317,7 @@ describe("Alarmi i incidenti: radnje", () => {
     await type(message!, "Poruka ustanovama");
     await audit();
     await click(button(t.form.submitOpen));
-    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Ogledna bilješka", publicMessage: "Poruka ustanovama" });
+    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Ogledna bilješka", publicMessage: "Poruka ustanovama", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(host!.textContent).toContain(t.status.incidentOpened);
   });
 
@@ -349,5 +349,44 @@ describe("Alarmi i incidenti: radnje", () => {
     await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
     expect(controls().filter((el) => el.disabled)).toEqual([]);
     expect(host!.querySelector("textarea")!.value).toBe("Ogledna bilješka");
+  });
+
+  it("spremljena izmjena pokazuje stanje koje je poslužitelj vratio i kad ponovno čitanje još traje", async () => {
+    let written = false;
+    const list = reads([alarm], [incident], [entry]);
+    stub({
+      ...list,
+      "GET /incidents": (body) => (written ? new Promise<Response>(() => {}) : list["GET /incidents"]!(body)),
+      "POST /incidents/updates": () => { written = true; return Response.json({ ...incident, state: "monitoring", publicMessage: "Pratimo.", updatedAt: "2026-12-01T10:00:00.000Z" }); },
+    });
+    await mount();
+    await click(button(t.incidents.update));
+    await type(host!.querySelectorAll("textarea")[0]!, "Nova bilješka");
+    const state = host!.querySelector<HTMLSelectElement>("form select")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(state, "monitoring");
+      state.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(t.status.incidentUpdated);
+    const shown = host!.querySelectorAll("[data-e2='incident']");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.textContent).toContain(t.states.monitoring);
+    expect(shown[0]!.textContent).toContain("Pratimo.");
+  });
+
+  it("odbijanje (403) nakon izgubljenog odgovora ne kaže da ništa nije zapisano", async () => {
+    let status = 503;
+    stub({ ...reads([alarm], [incident], [entry]), "POST /incidents/updates": () => Response.json({ error: "forbidden" }, { status }) });
+    await mount();
+    await click(button(t.incidents.update));
+    await type(host!.querySelectorAll("textarea")[0]!, "Izgubljena bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(actionTexts.unconfirmed);
+    status = 403;
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(actionTexts.afterUnknown.denied);
+    expect(host!.textContent).not.toContain(actionTexts.refused.denied);
+    expect(host!.querySelector("[data-e2='alarm-form']")).not.toBeNull();
   });
 });

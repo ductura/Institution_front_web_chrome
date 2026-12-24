@@ -198,4 +198,16 @@ describe("NF-A-OBAVIJEST-WEB page", () => {
     expect(text()).toContain(t.signedOut);
     expect(host!.querySelectorAll("textarea")).toHaveLength(0);
   });
+
+  it.each([["signedOut", t.signedOutAfterUnknown], ["denied", t.deniedAfterUnknown], ["invalid", t.invalidAfterUnknown]] as const)("%s after an unproven answer keeps the notice and says both what to do and what is not known", async (kind, words) => {
+    await show("admin", port({ send: async () => ({ kind, unconfirmed: true }) }));
+    await set(t.titleLabel, "Naslov");
+    await set(t.bodyLabel, "Tekst");
+    await click(button(t.review));
+    await click(button(t.confirmSend));
+    await settle();
+    expect(text()).toContain(words);
+    expect((field(t.titleLabel) as HTMLInputElement).value).toBe("Naslov");
+    expect((field(t.bodyLabel) as HTMLTextAreaElement).value).toBe("Tekst");
+  });
 });

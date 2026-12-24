@@ -92,6 +92,10 @@ async function teacher(page: Page, { role = "holder" as Role, code = "valid" as 
       { studentId: S1, documentId: "izmisljeni-rad-ana", submitted: true, revision: 2, requestedMinute: "2026-11-05T20:14:00.000Z", afterDeadline: true },
     ] })));
     await page.route(`**/api/v1/teacher/assignments/${id}/deadline-extensions`, (route) => route.fulfill(json({ extensions: [] })));
+    await page.route(`**/api/v1/teacher/assignments/${id}/follow-up`, (route) => route.fulfill(json({ students: PEOPLE.map((p) => ({
+      studentId: p.studentId, noticeReadAt: null, noticeAcknowledgedAt: "2026-11-02T10:00:00.000Z", noticeVersionNo: 1,
+      revisionState: null, revisionChangedAt: null, openRevisionCount: 0,
+    })) })));
   }
   // NZ-16: A1 has one submitted work, A2 none. The package is queued on the first read and ready on the next.
   const row = (familyName: string, givenName: string) => ({
@@ -225,6 +229,26 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
   await page.getByRole("group", { name: "Poredak", exact: true }).getByRole("button", { name: /^Po stanju/ }).click();
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2", "Iva Horvat, Grupa 2", "Ana Babić, Grupa 2"]);
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
+});
+
+test("the roster says that revisions were not read instead of \"Dorada (0)\", and reads them again", async ({ page }) => {
+  await teacher(page);
+  let down = true;
+  await page.route(`**/api/v1/teacher/assignments/${A2}/follow-up`, (route) => down ? route.fulfill(json({ code: "unavailable" }, 503)) : route.fallback());
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
+  const state = page.getByLabel("Stanje");
+  await expect(state.locator("option").last()).toHaveText("Dorada: nedostupno");
+  const note = page.getByTestId("n04-unread");
+  await expect(note).toContainText("Podaci o doradi nisu učitani. Popis zato možda ne prikazuje sve.");
+  await state.selectOption("revision");
+  await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Studenti", exact: true })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  down = false;
+  await note.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await expect(state.locator("option").last()).toHaveText("Dorada (0)");
+  await expect(note).toHaveCount(0);
+  await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
 });
 
 test("NZ-13: the holder sees the code's deadline, revokes it and issues a new one shown once, by keyboard", async ({ page, context }) => {

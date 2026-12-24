@@ -1589,10 +1589,6 @@ const en = {
     // server's work differs (CONFLICT, RECOVERY_REQUIRED).
     evidenceConflict:
       "The work on the server differs from the text on this device. The text stays on the device and nothing is sent for now. Export the text and contact support.",
-    // 3d-2c2b, owner approved 25 Oct (#87 c.6397773534): a send refused for
-    // good. The contract's "spremljen na ovom uređaju" fails the PRODUCT §5
-    // scan, so "ovom" is dropped.
-    sendRefused: "The text is saved on the device, but the server did not receive it. Reload the page.",
     sendStopped:
       "Sending to the server has stopped. The server does not take new changes. Export the text and contact support.",
     sendStoppedSaved: "The text is saved on the device.",
@@ -2863,7 +2859,7 @@ const en = {
     noteSending: "Adding…",
     noteAdd: "Add note",
     noteCancel: "Cancel",
-    noteUnknown: "It is not confirmed whether the note was added. Refresh the page before trying again.",
+    noteUnknown: "It is not known whether the note was added. Try again: the same note will not be added twice.",
     noteExpired: "The session has ended. Sign in again through AAI@EduHr.",
     noteRefused: "The note cannot be added.",
     summaryLoading: "Loading the process summary.",
