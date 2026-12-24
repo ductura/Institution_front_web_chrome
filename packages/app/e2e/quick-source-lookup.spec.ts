@@ -207,6 +207,23 @@ test("ED-POB-105: a DOI is looked up without the button, a whole reference is re
   await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(1);
 });
 
+test("ED-POB-106: a source added without a citation takes its place in the list, marked, and the place is said", async ({ page }) => {
+  const { dialog } = await openQuick(page);
+  const field = dialog.getByLabel("DOI, ISBN ili naslov");
+  await field.fill("Babić, M. (2019). Ogledna knjiga o tlu. Zagreb: Ogledna naklada.");
+  await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue("Ogledna knjiga o tlu");
+  await dialog.getByRole("button", { name: "Samo u literaturu" }).click();
+  const entry = page.locator("#bib p").filter({ hasText: "Ogledna knjiga o tlu" });
+  await expect(entry).toHaveAttribute("data-uncited", "true");
+  await expect(entry).toHaveAttribute("data-placed", "true");
+  await expect(entry).toContainText("nije naveden u tekstu, ne ide u izvoz");
+  await expect(page.getByText("Izvor je dodan u literaturu, 1. od 1.")).toBeVisible();
+  // The mark goes by itself, and paper never shows a source that is not cited.
+  await expect(entry).not.toHaveAttribute("data-placed", "true", { timeout: 10_000 });
+  await page.emulateMedia({ media: "print" });
+  await expect(entry).toBeHidden();
+});
+
 test("at 400 px the three actions fit on one row with mobile touch targets", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 900 });
   const { dialog } = await openQuick(page);

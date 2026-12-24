@@ -114,6 +114,9 @@ export const bibliographyStudentHr = {
   // ED-CIJELI (prototype app.js `#bib`, features.js `#fnlist`): the list and the notes on the sheet, under the text.
   sheetTitle: "Literatura",
   sheetEmpty: "Popis se slaže sam iz navoda u tekstu.",
+  /** ED-POB-106: a source of the work that no citation points at yet; it stands in its place but is not in the export. */
+  sheetUncited: "nije naveden u tekstu, ne ide u izvoz",
+  sheetPlaced: (place: number, total: number) => `Izvor je dodan u literaturu, ${place}. od ${total}.`,
   sheetNote: (style: string, numbered: boolean) =>
     `Popis se slaže sam iz navoda u tekstu, stil: ${style}.${numbered ? " Brojevi idu redom kojim se izvori prvi put spominju." : ""}`,
   /** The institution's style is not in use: the sentence says why instead of naming FPZG as the style. */
