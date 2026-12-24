@@ -50,7 +50,7 @@ function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: stri
       }}>
       {icon}{!bare && <span>{label}</span>}{!bare && <Icon name="chevronDown" />}
     </button>
-    {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect}
+    {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect} ground="plate"
       place={(size, viewport) => {
         const own = tool.current!, plate = own.closest<HTMLElement>("[data-object-plate]") ?? own;
         return plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport);

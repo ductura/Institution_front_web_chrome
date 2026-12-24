@@ -181,6 +181,16 @@ const covered = (page: Page) => bar(page).evaluate((plate) => {
   }).map((part) => `${part.tagName} ${part.textContent?.slice(0, 30)}`);
 });
 
+test("a menu of the plate is opaque, in the plate's colour and shadow", async ({ page }) => {
+  await openWork(page);
+  await cellOf(page, 0, 2, 1).click();
+  const look = (element: Element) => { const css = getComputedStyle(element); return [css.backgroundColor, css.backgroundImage, css.boxShadow]; };
+  const plate = await page.locator("[data-object-plate]").evaluate(look);
+  await bar(page).getByRole("button", { name: "Redak", exact: true }).click();
+  expect(await page.getByRole("menu", { name: "Redak", exact: true }).evaluate(look)).toEqual(plate);
+  expect(plate[0]).toMatch(/^rgb\(/u);
+});
+
 test("the plate stands beside the text, never over it, and never moves the sheet", async ({ page }) => {
   await openWork(page);
   const table = page.locator('[data-atom="table"]').first();
