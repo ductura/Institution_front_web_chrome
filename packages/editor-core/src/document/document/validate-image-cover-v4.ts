@@ -7,8 +7,12 @@
 
 import { isPlainObject } from "../json";
 import {
+  CHART_KINDS,
   MAX_IMAGE_ALT_CODE_POINTS,
+  isCrossReferenceTarget,
   isSourceId,
+  type ChartKind,
+  type ChartSource,
   type CoverV4,
   type ImageCrop,
   type ImageNode,
@@ -30,8 +34,9 @@ export const IMAGE_FIELDS = new Set([
   "title",
   "source",
 ]);
-/** The image of document v5: v4 and the alternative text `alt`. */
-export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt"]);
+/** The image of document v5: v4, the alternative text, the text beside it and the table of a chart. */
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt", "wrap", "chartSource"]);
+const CHART_SOURCE_FIELDS = new Set(["kind", "tableId", "tableSha256"]);
 export const COVER_FIELDS =new Set(["study", "place", "date"]);
 const CROP_FIELDS = new Set(["left", "right", "top", "bottom"]);
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -66,10 +71,18 @@ export function validateImage(
   }
   const landscape = flag(raw, "landscape", path, errors);
   const texts = figureTexts(raw, path, errors);
-  // `alt` reaches here only from v5: the caller refuses the key in v4.
+  // These three reach here only from v5: the caller refuses the keys in v4.
   const alt = Object.hasOwn(raw, "alt")
     ? tidy(raw, "alt", path, MAX_IMAGE_ALT_CODE_POINTS, "IMAGE_ALT_INVALID", errors)
     : {};
+  // A centred picture leaves no side for text, and one on a landscape page stands alone.
+  const hasWrap = Object.hasOwn(raw, "wrap");
+  if (hasWrap && (raw.wrap !== true || raw.align === "center" || raw.landscape === true)) {
+    errors.push({ path: `${path}.wrap`, code: "IMAGE_WRAP_INVALID" });
+  }
+  const chartSource = Object.hasOwn(raw, "chartSource")
+    ? validateChartSource(raw.chartSource, `${path}.chartSource`, errors)
+    : null;
   if (id === null || errors.length > before) return null;
   return {
     type: "image",
@@ -81,7 +94,27 @@ export function validateImage(
     ...(crop ? { crop } : {}),
     ...texts,
     ...alt,
+    ...(hasWrap ? { wrap: true as const } : {}),
+    ...(chartSource ? { chartSource } : {}),
   };
+}
+
+/** Contract v5 §2.7: all three fields and no other. Whether the document still holds the table is not checked. */
+function validateChartSource(raw: unknown, path: string, errors: ValidationError[]): ChartSource | null {
+  if (!isPlainObject(raw)) {
+    errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
+    return null;
+  }
+  checkUnknownFields(raw, CHART_SOURCE_FIELDS, path, errors);
+  const { kind, tableId, tableSha256 } = raw;
+  if (
+    !(CHART_KINDS as readonly unknown[]).includes(kind) || !isCrossReferenceTarget(tableId) ||
+    typeof tableSha256 !== "string" || !SHA256.test(tableSha256)
+  ) {
+    errors.push({ path, code: "IMAGE_CHART_SOURCE_INVALID" });
+    return null;
+  }
+  return { kind: kind as ChartKind, tableId, tableSha256 };
 }
 
 function validateCrop(

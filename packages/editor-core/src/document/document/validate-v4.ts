@@ -40,7 +40,7 @@ import {
 } from "./schema";
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
-import { TABLE_FIELDS, isInteger, validateTable } from "./validate-table-v4";
+import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
 import {
   validateCitation,
@@ -73,12 +73,13 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["table", TABLE_FIELDS],
   ["image", IMAGE_FIELDS],
 ]);
-/** v5 adds optional fields to three blocks (schema.ts, ED-OGL-POPISI). */
+/** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
   ["bulletItem", new Set(["type", "id", "children", "level"])],
   ["orderedItem", new Set(["type", "id", "children", "level"])],
+  ["table", TABLE_FIELDS_V5],
   ["image", IMAGE_FIELDS_V5],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
