@@ -1,12 +1,12 @@
 "use client";
 
-import AssistantMatchSection from "../../../teacher/provenance/AssistantMatchSection";
-import type { MatchCall } from "../../../teacher/provenance/contract";
-import type { OriginRead } from "../../../teacher/provenance/origin";
-import ReportExclusions from "../../../teacher/report-exclusions/ReportExclusions";
-import type { ExclusionsPort } from "../../../teacher/report-exclusions/port";
-import ParagraphOrigin from "../../../teacher/paragraph-origin/ParagraphOrigin";
-import type { TextCall } from "../../../teacher/provenance/text-read";
+import AssistantMatchSection from "../../../shared/provenance/AssistantMatchSection";
+import type { MatchCall } from "../../../shared/provenance/contract";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import ReportExclusions from "../../../shared/report-exclusions/ReportExclusions";
+import type { ExclusionsPort } from "../../../shared/report-exclusions/port";
+import ParagraphOrigin from "../../../shared/paragraph-origin/ParagraphOrigin";
+import type { TextCall } from "../../../shared/provenance/text-read";
 import EvidenceExport from "../../evidence/EvidenceExport";
 import { OriginView } from "./OriginView";
 

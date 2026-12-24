@@ -202,7 +202,8 @@ const CODE = /^Šifra [A-Z0-9]{6}/;
 test("the submissions list says that the time is not shown, and a submitted version still opens", async ({ page }, info) => {
   const seen = await withheldWork(page);
   await page.goto(submissions);
-  await expect(page.getByText(HIDDEN_TIME)).toHaveCount(2);
+  await expect(page.getByText(submissionsMessages.timeHidden, { exact: true })).toHaveCount(2);
+  await expect(page.locator("body")).not.toContainText(HIDDEN_TIME);
   await expect(page.getByText(LIVE)).toHaveCount(0);
   await page.getByRole("button", { name: /Otvori verziju/ }).first().click();
   await expect(page.getByText(LIVE).first()).toBeVisible();

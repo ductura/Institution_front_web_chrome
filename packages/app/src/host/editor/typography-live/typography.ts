@@ -1,12 +1,16 @@
 // LM-D6-WEB (DAN-1644): the logic of Croatian typography as the text is written. Every rule is Lekta's; this module
-// only picks what the editor does not already have and says where it is. Nothing here draws or changes anything.
+// only picks what the editor does not already have and says where it is. Nothing here draws or changes anything;
+// Sitnice (src/components/editor/text-fixes) offers the edits and lists the notes.
+//
+// Faculties disagree about "7%": the Croatian orthography writes "50 %" (pravopis.hr, Bjelina, l), RITEH Rijeka writes
+// the sign with the word before it (Upute 2025). So "7%" and "7 %" are both left as the student wrote them; only a
+// space that is already there becomes a no-break one, so the sign does not fall to the next line.
 //
 // Already in the editor, so not repeated: „ ” and – … while typing (editor-core/src/typography) and, in Sitnice
 // (src/components/editor/text-fixes), double spaces, a space before punctuation, a missing space after , ; :,
 // straight quotes and doubled punctuation. Lekta's dash advice is left out: it contradicts the typed " – ".
 import {
-  categoryForSafe, profileOccurrences, riskyText, typoLint,
-  KIND_DECIMALNI_SEPARATOR, KIND_HOMOGLIF_CIRILICA, KIND_LABELS_HR, KIND_RAZMAK_UZ_ZAGRADU,
+  categoryForSafe, profileOccurrences, riskyText, typoLint, KIND_DECIMALNI_SEPARATOR, KIND_HOMOGLIF_CIRILICA, KIND_RAZMAK_UZ_ZAGRADU,
 } from "./lekta-typography.mjs";
 
 export type TypographyBlock = { readonly kind: "heading" | "paragraph" | "quote" | "list" | "other"; readonly text: string };
@@ -20,11 +24,15 @@ export type TypographyEdit = {
   readonly replacement: string;
 };
 
-/** A finding with no safe automatic change: Lekta's name, excerpt and suggestion. */
-export type TypographyNote = { readonly block: number; readonly title: string; readonly excerpt: string; readonly note: string };
+export type TypographyNoteKind = "cyrillic" | "decimal" | "bracket";
+
+/** A finding with no safe automatic change: its kind and Lekta's excerpt. The words shown are the editor's own. */
+export type TypographyNote = { readonly block: number; readonly kind: TypographyNoteKind; readonly excerpt: string };
 
 const NBSP = "\u00a0";
-const NOTE_KINDS = new Set([KIND_HOMOGLIF_CIRILICA, KIND_DECIMALNI_SEPARATOR, KIND_RAZMAK_UZ_ZAGRADU]);
+const NOTE_KINDS: Readonly<Record<string, TypographyNoteKind>> = {
+  [KIND_HOMOGLIF_CIRILICA]: "cyrillic", [KIND_DECIMALNI_SEPARATOR]: "decimal", [KIND_RAZMAK_UZ_ZAGRADU]: "bracket",
+};
 
 /** Quotations are the source's text, and `other` covers code and formulas. */
 const readable = (block: TypographyBlock) => block.kind !== "quote" && block.kind !== "other";
@@ -38,12 +46,12 @@ function riskyAt(text: string, at: number): boolean {
 /** The changes for one block of text, in order. */
 export function blockEdits(text: string, block = 0): TypographyEdit[] {
   const out: TypographyEdit[] = [];
-  // A no-break space between a number and %; "10%-tni" is one word and stays.
+  // The space between a number and % becomes a no-break one; "10%" without a space stays (see the top).
   profileOccurrences(text, { percentSpacing: "nbsp" }, (_category, start, end) => {
     const from = start + 1;
     const to = end - 1;
     const gap = text.slice(from, to);
-    if (gap === NBSP || gap === "\u202f" || /[\n\t]/u.test(gap) || text[end] === "-" || riskyAt(text, start)) return;
+    if (!/^ +$/u.test(gap) || riskyAt(text, start)) return;
     out.push({ kind: "percent-space", block, from, to, replacement: NBSP });
   });
   // A missing space after the end of a sentence.
@@ -54,12 +62,15 @@ export function blockEdits(text: string, block = 0): TypographyEdit[] {
   return out.sort((a, b) => a.from - b.from);
 }
 
-/** Edits and notes for the text before the reference list (`referencesStart`, -1 when there is none). */
-export function liveTypography(blocks: readonly TypographyBlock[], referencesStart = -1): { edits: TypographyEdit[]; notes: TypographyNote[] } {
-  const body = blocks.map((_, i) => i).filter((i) => readable(blocks[i]!) && (referencesStart < 0 || i < referencesStart));
-  const edits = body.flatMap((i) => blockEdits(blocks[i]!.text, i));
-  const notes = typoLint(body.map((i) => blocks[i]!.text))
-    .filter((f) => NOTE_KINDS.has(f.kind))
-    .map((f) => ({ block: body[f.paragraphIndex]!, title: KIND_LABELS_HR[f.kind]!, excerpt: f.excerpt, note: f.suggestion }));
-  return { edits, notes };
+/** The blocks before the reference list (`referencesStart`, -1 when there is none) that are the student's own text. */
+const ownText = (blocks: readonly TypographyBlock[], referencesStart: number) =>
+  blocks.map((_, i) => i).filter((i) => readable(blocks[i]!) && (referencesStart < 0 || i < referencesStart));
+
+/** What to look at in the text before the reference list. */
+export function typographyNotes(blocks: readonly TypographyBlock[], referencesStart = -1): TypographyNote[] {
+  const body = ownText(blocks, referencesStart);
+  return typoLint(body.map((i) => blocks[i]!.text)).flatMap((f) => {
+    const kind = NOTE_KINDS[f.kind];
+    return kind ? [{ block: body[f.paragraphIndex]!, kind, excerpt: f.excerpt }] : [];
+  });
 }

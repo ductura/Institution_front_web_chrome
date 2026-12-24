@@ -23,7 +23,7 @@ type Props = {
 
 type Loaded = { name: string; text: string; format: LiteratureFormat | null; detected: boolean };
 
-const sharedCall = () => createApi() as unknown as LiteratureCall;
+const sharedCall = () => createApi();
 
 const failure = (kind: Exclude<ImportOutcome["kind"], "done"> | "notFound") => t.errors[kind];
 

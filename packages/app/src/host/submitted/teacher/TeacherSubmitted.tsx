@@ -14,7 +14,7 @@ import { commentBankPort } from "../../teacher/comment-bank/port";
 import { workFrameMessages } from "../../teacher/n06/messages.hr";
 import type { Facts } from "../../teacher/n06/model";
 import { readRound, readRounds, type Round } from "../../teacher/n06/submission-rounds";
-import { pinReplay } from "../../teacher/n09/entry";
+import { pinReplay } from "../../shared/replay-entry/entry";
 import { submissionsMessages } from "../../teacher/submissions/messages.hr";
 import { useSubmissionStyle } from "../../teacher/submissions/use-submission-style";
 import { WORK_TYPES, type Context } from "../../teacher/work/review/model";

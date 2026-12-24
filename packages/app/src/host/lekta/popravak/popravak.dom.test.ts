@@ -88,6 +88,9 @@ describe("Lektin popravak oblika rada", () => {
     expect(host!.textContent).toContain("Popravak je gotov");
     expect(host!.textContent).toMatch(/Ocjena usklađenosti prije: \d+, poslije: \d+/);
     expect(host!.textContent).toContain("Wordova polja osvježite u Wordu");
+    // Lekta's second check, on the real analysis: at least one finding solved, nothing broken.
+    expect(host!.textContent).toMatch(/riješeno [1-9]\d* od \d+ nalaza/);
+    expect(host!.textContent).not.toContain("više ne prolazi");
 
     await act(async () => { button("Preuzmi popravljenu datoteku")!.click(); });
     expect(saved).toHaveLength(1);
@@ -143,6 +146,25 @@ describe("Lektin popravak oblika rada", () => {
     expect(button("Preuzmi popravljenu datoteku")).toBeUndefined();
     expect(saved).toHaveLength(0);
   }, 30_000);
+
+  it("warns when the repair broke something, and no longer puts the repaired copy first", async () => {
+    let runs = 0;
+    const door: Door = { ...LEKTA, plan: async (f, p, on, c) => {
+      const out = await LEKTA.plan(f, p, on, c);
+      runs += 1;
+      const check = { id: "ogledna", category: "Oblik", title: "Ogledna provjera", max: 1, detail: "" };
+      out.report.checks.push({ ...check, status: runs === 1 ? "pass" : "fail", earned: runs === 1 ? 1 : 0 });
+      return out;
+    } };
+    await mount(door);
+    await pickProfile(PROFILE);
+    await choose([await docx()]);
+    await act(async () => { button("Pregledaj oblik")!.click(); });
+    await vi.waitFor(() => { expect(button("Popravi oblik")).toBeDefined(); }, { timeout: 20_000 });
+    await act(async () => { button("Popravi oblik")!.click(); });
+    await vi.waitFor(() => { expect(button("Preuzmi popravljenu datoteku")).toBeDefined(); }, { timeout: 30_000 });
+    expect(host!.querySelector('[data-tone="warn"]')?.textContent).toMatch(/zadržite izvornu datoteku.*Ogledna provjera/);
+  }, 60_000);
 
   it("stops a running check, drops its late result and stops it when the page closes", async () => {
     let cancelled = 0;

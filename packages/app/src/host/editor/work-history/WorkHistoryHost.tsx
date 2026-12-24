@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
-import { commentReturn } from "../../teacher/n09/entry";
+import { commentReturn } from "../../shared/replay-entry/entry";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
@@ -38,7 +38,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
-  const realClient = useMemo(() => client ?? (createApi() as unknown as ComparisonApi), [client]);
+  const realClient = useMemo(() => client ?? createApi(), [client]);
   // Only once the document is known: before that a request is not taken, so it is not kept for later.
   const known = documentId !== "";
   useEffect(() => {

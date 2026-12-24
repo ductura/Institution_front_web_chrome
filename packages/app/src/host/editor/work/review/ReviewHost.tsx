@@ -72,7 +72,8 @@ export function RevisionActionsHost({ documentId, assignmentId, role, today, rep
     return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
   }, [canSend]);
   const close = () => setDialog(null);
-  const client = useMemo(() => ((...args: Parameters<ComparisonApi>) => createApi()(...args)) as unknown as ComparisonApi, []);
+  // Built at the call, not here: this renders on the server too, where createApi() has no address.
+  const client = useMemo((): ComparisonApi => (id, input) => createApi()(id, input), []);
   const [changes, setChanges] = useState<MyChangesRead | null>(null);
   useEffect(() => {
     let live = true;

@@ -1,6 +1,6 @@
 // P-11 (NF-1, E-5b): the one rule for an enrolment code, on the home page's code
 // card (R-10), in ?kod and in the E-5 field. It is the rule enroll() applies
-// before sending (src/components/student/upis/enroll.ts, normalizeCode): no
+// before sending (host/student/enrol/enroll.ts, normalizeCode): no
 // spaces or hyphens, capitals. The field shows the code as it will be sent.
 
 /** The longest code the text "8 do 32 slova i brojke" allows; the fields' maxLength. */

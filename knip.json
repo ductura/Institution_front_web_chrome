@@ -36,12 +36,11 @@
         "tests/**/*.{ts,tsx}",
         "test-fakes/**/*.{ts,tsx}"
       ]
-    },
-    "src/app": {
-      "entry": [
-        "ui-pregled/page.dev.tsx"
-      ]
     }
+  },
+  "ignoreIssues": {
+    "src/components/student/Submission.tsx": ["exports"],
+    "src/components/teacher/LiveWorkView.tsx": ["exports"]
   },
   "ignoreExportsUsedInFile": true
 }

@@ -1,3 +1,5 @@
+import type { ApiResult, Input } from "@/client/api";
+
 type Version = {
   kind: "checkpoint" | "submission";
   revision: number;
@@ -9,18 +11,8 @@ type Block = { kind: "paragraph" | "bulletItem" | "quote" | "heading"; level?: n
 /** The server's comparison of two submitted revisions: its blocks of text, each unchanged, removed or added. */
 export type Comparison = { from: number; to: number; blocks: readonly Block[] };
 
-type Result<T> = { ok: true; body: T } | { ok: false; status: number };
-type VersionsPage = { versions: readonly Version[]; nextBeforeRevision: number | null };
-
 /** The createApi operations this view needs, with the shapes of the generated contract. */
-export interface ComparisonApi {
-  (id: "work.versions.get" | "work.versions-second.get", input: {
-    params: { documentId: string }; query: undefined; body: undefined;
-  }): Promise<Result<VersionsPage>>;
-  (id: "work.compare.get", input: {
-    params: { documentId: string }; query: { from: string; to: string }; body: undefined;
-  }): Promise<Result<Comparison>>;
-}
+export type ComparisonApi = <Id extends "work.versions.get" | "work.versions-second.get" | "work.compare.get">(id: Id, input: Input<Id>) => Promise<ApiResult<Id>>;
 
 const words = (text: string) => text.split(/\s+/).filter((word) => word !== "").length;
 /** The words added and removed, counted from the blocks the server sent. */
@@ -50,7 +42,7 @@ export async function readSubmittedVersions(
 ): Promise<Read<Version[]>> {
   try {
     signal?.throwIfAborted();
-    const input = { params: { documentId }, query: undefined, body: undefined };
+    const input = { params: { documentId }, query: {}, body: undefined };
     // While names are hidden the first route answers 503 and the second one lists without submission times.
     const first = await client("work.versions.get", input);
     const page = first.ok || first.status !== 503 ? first : await client("work.versions-second.get", input);

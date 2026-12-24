@@ -93,20 +93,20 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     }
   });
 
-  it("reads once for the administrator and shows a row for each of the six kinds, without defaults", async () => {
+  it("reads once for the administrator and shows a row for each of the seven kinds, without defaults", async () => {
     const srv = await show("admin");
     expect(srv.ids).toEqual(["institution.origin-thresholds-second.get"]);
-    expect(rows().map(nameOf)).toEqual(Object.values(t.kinds).slice(0, 6));
-    expect(row("unknown_input")).toBeUndefined();
+    expect(rows().map(nameOf)).toEqual(Object.values(t.kinds));
+    expect(row("unknown_input").textContent).toContain(t.none);
     expect(row("pasted_unknown").textContent).toContain(t.shown(15, "soft"));
     expect(row("assistant_inserted").textContent).toContain(t.shown(10, "hard"));
     expect(row("typed").textContent).toContain(t.none);
     expect(row("typed").querySelector("input")!.value).toBe("");
     // Every field and every remove button names its kind, so they differ for a screen reader.
     const fieldNames = [...host!.querySelectorAll("input, select")].map((f) => f.getAttribute("aria-label"));
-    expect(fieldNames).toHaveLength(12);
+    expect(fieldNames).toHaveLength(14);
     expect(fieldNames).toContain(t.fieldFor(t.percent, t.kinds.typed));
-    expect(new Set(fieldNames).size).toBe(12);
+    expect(new Set(fieldNames).size).toBe(14);
     const names = [...host!.querySelectorAll("button")].filter((b) => b.textContent !== t.save).map((b) => b.getAttribute("aria-label"));
     expect(names).toHaveLength(2);
     expect(new Set(names).size).toBe(names.length);
@@ -117,7 +117,7 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(saves()).toHaveLength(1);
   });
 
-  it("a stored threshold for unknown input is shown, changed and removed, and its row then leaves", async () => {
+  it("a stored threshold for unknown input is shown, changed and removed, and its row then stays without one", async () => {
     const srv = await show("admin", server([...DEMO_THRESHOLDS, { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" }]));
     expect(rows().map(nameOf)).toEqual(Object.values(t.kinds));
     expect(row("unknown_input").textContent).toContain(t.shown(5, "hard"));
@@ -128,9 +128,9 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     await click(button(row("unknown_input"), t.removeFor(t.kinds.unknown_input)));
     expect(srv.ids).toContain("institution.origin-threshold-second.delete");
     expect(text()).toContain(t.removed);
-    expect(row("unknown_input")).toBeUndefined();
-    expect(rows()).toHaveLength(6);
-    // What was typed in another kind stays, and the row that left adds nothing to the next save.
+    expect(row("unknown_input").textContent).toContain(t.none);
+    expect(rows()).toHaveLength(7);
+    // What was typed in another kind stays, and the kind without a threshold adds nothing to the next save.
     expect(row("typed").querySelector("input")!.value).toBe("30");
     const before = srv.ids.length;
     await save();
@@ -204,7 +204,7 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(rows()).toHaveLength(0);
     srv.force(() => undefined);
     await click(button(host!, t.retry));
-    expect(rows()).toHaveLength(6);
+    expect(rows()).toHaveLength(7);
     expect(srv.ids).toEqual(["institution.origin-thresholds-second.get", "institution.origin-thresholds-second.get"]);
   });
 
@@ -216,7 +216,7 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(text()).toContain(t.saved(1));
     expect(text()).toContain(t.stale);
     expect(text()).not.toContain(t.readErrors.unavailable);
-    expect(rows()).toHaveLength(6);
+    expect(rows()).toHaveLength(7);
     srv.force(() => undefined);
     await click(button(host!, t.reload));
     expect(text()).not.toContain(t.stale);

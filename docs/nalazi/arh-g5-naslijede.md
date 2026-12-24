@@ -5,7 +5,7 @@ Zadatak ARH-G5, plan ARHITEKTURA-ULOGA (ductura/.github#232), faza 7. Baza: `ori
 ## Ishod
 
 - Skupina A (44 datoteke) obrisana je na grani `claude/arh-g5-mrtvo-1`. Nijedan ekran, ruta ni alat ih nije uvozio; uvozili su ih samo njihovi testovi.
-- Skupine B (105) i C (143) ostaju. Čekaju kraj rada na uređivaču i zamjenu e2e testova; popis je dolje.
+- Skupine B (105) i C (143) ostaju. Čekaju kraj rada na uređivaču i zamjenu e2e testova; popis je dolje. Veći dio skupine B obrisan je 24. 12. na grani `claude/arh-g5-stara-aplikacija`.
 - Sve obrisano vraća se iz `cd705568c`: `git checkout cd705568c -- <putanja>`.
 
 Brisanje ima preko 400 redaka jer se modul i njegov test uklanjaju zajedno. Izmjene uz brisanje samo skraćuju popise: `src/components/tsconfig.json`, `catalog/src/coverage.test.ts`, `src/components/vitest.nezaporteno.json`, `src/client/no-direct-api.baseline.json` i dva neiskorištena pravila u `StudentWorkspace.module.css`.
@@ -85,65 +85,95 @@ Nije obrisano iako nema uvoza iz proizvoda, jer traži odluku:
 | `src/_cekanje/**` | namjerno odloženo |
 | `packages/app/src/host/`: `student/{conversations,portable-record,statistical-analysis}`, `student/qual-*`, `teacher/{rubric-history,similarity-categories}`, `shared/actions` | nove mogućnosti koje još nisu spojene na ekran, a ne naslijeđe |
 
-## Skupina B: ide zajedno s naslijeđenom aplikacijom `src/app`
+## Nastavak: grana `claude/arh-g5-stara-aplikacija`
 
-Uvjet: e2e testovi `editor-val6`, `editor-val7`, `predaja-val3` i `nastavnik-val5` dobiju jednakovrijednu zamjenu na `/aplikacija/`. Danas pokreću naslijeđenu aplikaciju.
+Treći pregled (24. 12. 2026.), na `origin/main` @ `eacfb50ddb6b26253f9cf29390c248de52fbdc71`. Obrisani su stari nastavnički i ustanovni ekrani, upis, prijava, provjera potvrde, predaja, dnevnik pristupa i moji radovi u `src/app`, zajedno s komponentama koje su samo oni koristili. Od stare aplikacije ostaje samo ono što pokreću `editor-val6` i `editor-val7`: popis zadataka, stranica rada, okvir, stranice pogrešaka, fontovi i API prosljeđivanje.
 
-Četiri testa iz skupine C uvoze datoteke iz B i tada se moraju prilagoditi: `student/radovi/works.test.ts`, `teacher/AssignmentOverview.test.ts`, `teacher/fast-path.test.ts`, `teacher/deadline-extensions/DeadlineExtensions.test.ts`.
+Sve se vraća iz `eacfb50ddb6b26253f9cf29390c248de52fbdc71`: `git checkout eacfb50ddb6b26253f9cf29390c248de52fbdc71 -- <putanja>`.
+
+Nova aplikacija ne ovisi o obrisanom: ima svoju rutu `packages/app/app/api/v1/[...path]/route.ts` i ništa ne uvozi iz `src/app`. Korijenski `next.config.ts`, `tsconfig.json`, `src/middleware.ts`, `next:dev` i `next:build` nisu mijenjani jer ih traži preostali dio. U njemu su poveznice na `/prijava` i `/upis` sada bez odredišta; ta se aplikacija ne objavljuje.
+
+### E2e testovi u korijenskom `e2e/`
+
+Od 18 testova staru su aplikaciju pokretala četiri, i to samo uz `DUCTURA_STOG=1`, dakle ne u CI-ju. Putanje zamjena su pod `packages/app/e2e/`. Nove provjere idu nad lažnim odgovorima poslužitelja; pravi stog pokrivaju `e2e/sistem/*.sistem.ts`, koji se pokreću odvojeno.
+
+| Test | Što je čuvao | Što to čuva danas |
+|---|---|---|
+| `predaja-val3` (obrisan) | svih pet koraka predaje, izjava, čekanje, potvrda, ponovno otvaranje, greške, axe | `student-predaja-cijeli-tok.spec.ts`, `student-nf3-izjava-napomena-verzija.spec.ts`, `student-nuzno-predaja-potvrda.spec.ts`, `student-nuzno-predaja-ishodi.spec.ts`, `student-submission.spec.ts` |
+| `nastavnik-val5`, dio na stogu (obrisan) | popis studenata i filtar grupe | `teacher-kolegij-nf4.spec.ts`, `teacher-grupa.spec.ts`; `src/host/teacher/n04/CourseStudents.group.dom.test.ts` **+** |
+| | potvrda s gumbom za otisak, bez ispisa otiska; put s rada na predaju | `teacher-pregled-mentorstvo-dnevnik.spec.ts`, `teacher-work.spec.ts` |
+| | zbirni pregled: poredak, stanja, kašnjenje | `teacher-pregled-mentorstvo-dnevnik.spec.ts`, `teacher-kolegij-nf4.spec.ts` |
+| | zahtjev za mentorstvo: jedno odobrenje, jedan upis; nepoznat ishod | `teacher-pregled-mentorstvo-dnevnik.spec.ts` |
+| | dnevnik pristupa i nečitljiv dnevnik; studentova potvrda | `teacher-pregled-mentorstvo-dnevnik.spec.ts`, `student-nuzno-predaja-potvrda.spec.ts` |
+| `nastavnik-val5`, dio s oglednim podacima | zajedničke komponente uz axe | ostaje i radi u CI-ju |
+| `editor-val6`, `editor-val7` | uređivač | ostaju, vidi dolje |
+
+Jedna razlika: stari je test na istom stogu provjeravao da se nastavnikovo otvaranje rada pojavi u studentovu dnevniku. Novi testovi provjeravaju svaku stranu zasebno, nad lažnim odgovorima.
+
+### Obrisani i preseljeni unit testovi
+
+| Obrisani test | Što je čuvao | Što to čuva danas |
+|---|---|---|
+| `src/app/nastavnik/rad/[id]/predaja/teacher-receipt.test.tsx` | čitanje potvrde za nastavnika, stanja, zadržana potvrda | `src/client/teacher-work.test.ts` **+**, `teacher-reads.test.ts`, `withheld-receipt.test.ts`; `teacher/n07/model.test.ts`, `ReceiptPanel`, `ReceiptPage.dom` |
+| `src/app/ustanova/kolegiji/new-course.test.ts` | izrada kolegija i ishodi | `institution/new-course.test.ts`, `institution/NewCourse.dom.test.ts` |
+| `src/app/provjera/page.test.tsx`, slučaj stranice | javna provjera bez prijave | `public/verify/VerifyPage.test.ts` **+** |
+| `student/upis/course-read.test.ts`, `enroll.test.ts` | čitanje upisa, normalizacija koda, ishodi | `student/enrol/course-read.test.ts`, `student/enrol/enroll.test.ts` |
+| `teacher/merlin-export/MerlinExport.test.tsx` | priprema i slanje u Merlin, CSV, stanja | `src/client/merlin-export.test.ts`; `teacher/merlin/{model,messages,Merlin.dom}.test.ts` i `MerlinPage.dom.test.ts` **+** |
+| `teacher/shell/teacher-shell.test.ts` | uloge i označena stavka izbornika | `packages/app/src/routes.test.ts`, `src/components/shell/shell-access.test.ts` |
+| `admin/not-found-title.test.ts` (nije se pokretao) | naslov stranice koja ne postoji | `packages/app/src/not-found-title.test.ts` **+** |
+| `auth/sign-in-tokens.test.ts` (nije se pokretao) | prijava nema svojih boja; izgled lažne prijave u Ductusu | `signin/sign-in-ground.test.ts` **+**; lažni OIDC nije u ovom repozitoriju |
+
+Preseljeno bez promjene pokrivenosti: `src/app/provjera/{code,verify-receipt}.test.ts` i ostatak `page.test.tsx` u `src/components/public-verification/`, `consultation-records.test.ts` u `src/client/consultation-records.reads.test.ts`.
+
+Iz testova koji ostaju uklonjeni su slučajevi koji su crtali obrisane ekrane: moji radovi (`student/courses/{read,state,model}.test.ts`, `WorksPage.dom.test.ts`), brzi put (`teacher/n05/model.test.ts`, `reader.dom`, `body.dom.test.ts` **+**), produljenje roka (`teacher/n13/model.test.ts` **+**), poveznica „Otvori rad” iz zbirnog pregleda i ploča podrijetla teksta.
+
+### Čega nakon ovoga nema
+
+| Ponašanje | Dokaz |
+|---|---|
+| Ploča podrijetla teksta na potvrdi i nastavnikovoj predaji | stare stranice prikazivale su izmišljene podatke (`src/client/provenance-fake.ts`). Nova aplikacija ploču ne prikazuje; pravi podaci čekaju SRV-1222 (`docs/nalazi/val19-razlika.md`). Komponenta i njezini testovi ostaju |
+| Ručno osvježavanje i oznaka zastarjelog prikaza u brzom putu | `teacher/n05` čita kroz `useTeacherRead`, s ponovnim pokušajem |
+| Brzi put bez sesije nudi poveznicu na prijavu, a bez zadatka na „Moje kolegije” | nova aplikacija odmah vodi na prijavu, a zadatak se bira na istom ekranu |
+| CSV za Merlin i kad nitko nije predao | `teacher/merlin/Merlin.tsx` tada prikazuje samo „Nema predanih radova” |
+| Označena stavka izbornika po početku putanje | svaka ruta navodi svoju stavku u `packages/app/src/routes.ts` |
+
+### Testovi uređivača bez jednakovrijedne zamjene
+
+Zato `editor-val6` i `editor-val7` ostaju, a s njima i preostali dio `src/app`. Zamjene piše uređivačka linija.
+
+| Test | Što nije pokriveno na `/aplikacija/` |
+|---|---|
+| `editor-val6` | rasporedi A, B i C na ekranu (danas „Prilagodi panele”, samo unit testovi) |
+| `editor-val6` | tema lista ostaje nakon osvježavanja |
+| `editor-val6` | ljuska, ladice i axe, djelomično |
+| `editor-val7` | stil citiranja i profil Lektina ostaju nakon osvježavanja |
+| `editor-val7` | oznaka iz naredbe `/provjera` ostaje nakon spremanja i osvježavanja |
+
+### Ostalo bez korisnika u proizvodu
+
+- `src/client/course-holders.ts`, `src/components/how-it-works/access.ts`, `src/components/shell/sign-in-state.ts`: uvoze ih samo njihovi testovi.
+- `student/AccessLogView.tsx`: koristi ga još samo `nastavnik-val5`.
+- `knip.json` ima iznimku za neiskorišteni zadani izvoz u `student/Submission.tsx` i `teacher/LiveWorkView.tsx`. Uvozile su ga obrisane stranice, a te su datoteke u skupini C, koja se na ovoj grani ne dira. Iznimka se briše sa skupinom C.
+
+## Skupina B: ide zajedno s ostatkom naslijeđene aplikacije `src/app`
+
+Uvjet: e2e testovi `editor-val6` i `editor-val7` dobiju jednakovrijednu zamjenu na `/aplikacija/`. Danas pokreću naslijeđenu aplikaciju.
 
 Uz brisanje se mijenjaju i mjesta koja spominju `src/app`: `package.json` (`next:dev`, `next:build`), korijenski `next.config.ts` i `tsconfig.json`, `src/middleware.ts`, `knip.json`, `scripts/crta-lint/iznimke.json`.
-
-Putanje bez `src/` na početku su pod `src/components/`.
 
 - `src/app/api/[...path]/`: route.ts
 - `src/app/api/v1/[...path]/`: route.ts
 - `src/app/`: error.tsx, favicon.ico, global-error.tsx, layout.tsx, not-found.tsx, package.json, page.tsx, prosemirror.css, tsconfig.json, vitest.config.ts
 - `src/app/fonts/`: InstrumentSans-latin-ext.woff2, InstrumentSans-latin.woff2, JetBrainsMono-latin-ext.woff2, JetBrainsMono-latin.woff2, Newsreader-latin-ext.woff2, Newsreader-latin.woff2, OFL-InstrumentSans.txt, OFL-JetBrainsMono.txt, OFL-Newsreader.txt, SOURCE.md, fonts.css, index.ts
-- `src/app/kako-radi/`: page.tsx
-- `src/app/nastavnik/brz-put/`: loading.tsx, page.module.css, page.tsx
-- `src/app/nastavnik/kolegiji/[courseId]/studenti/`: page.tsx
-- `src/app/nastavnik/kolegiji/`: page.tsx
-- `src/app/nastavnik/`: layout.tsx, page.module.css, page.tsx
-- `src/app/nastavnik/mentorstva/`: page.tsx
-- `src/app/nastavnik/rad/[id]/konzultacije/`: page.tsx
-- `src/app/nastavnik/rad/[id]/`: page.tsx
-- `src/app/nastavnik/rad/[id]/predaja/`: page.tsx, teacher-receipt.test.tsx, teacher-receipt.ts
-- `src/app/nastavnik/zadatak/[assignmentId]/merlin/`: page.tsx
-- `src/app/nastavnik/zadatak/[assignmentId]/produljenje/`: page.tsx
-- `src/app/nastavnik/zadatak/novi/`: page.tsx
-- `src/app/nastavnik/zbirni/`: page.tsx
-- `src/app/prijava/`: page.tsx
-- `src/app/provjera/`: code.test.ts, page.test.tsx, page.tsx, verify-receipt.test.ts
-- `src/app/rad/[assignmentId]/dnevnik-pristupa/`: loading.tsx, page.tsx
 - `src/app/rad/[assignmentId]/`: loading.tsx, page.tsx
-- `src/app/rad/[assignmentId]/predaja/izjava/`: page.tsx
-- `src/app/rad/[assignmentId]/predaja/`: page.tsx
-- `src/app/rad/[assignmentId]/predaja/potvrda/`: page.tsx
-- `src/app/rad/[assignmentId]/predaja/pregled/`: page.tsx
-- `src/app/rad/[assignmentId]/predaja/slanje/`: page.tsx
-- `src/app/stanje/`: page.tsx
-- `src/app/ui-pregled/`: UiPreview.tsx, page.dev.tsx
-- `src/app/upis/kolegij/[courseId]/`: page.tsx
-- `src/app/upis/`: loading.tsx, page.tsx
-- `src/app/ustanova/kolegiji/`: NewCourseForm.tsx, new-course.test.ts, new-course.ts, page.module.css, page.tsx
 - `src/app/zadaci/`: error.tsx, loading.tsx, page.tsx
-- `src/app/zadaci/kolegiji/`: page.tsx
-- `src/app/zadaci/radovi/`: loading.tsx, page.tsx
-- `admin/`: not-found-title.test.ts
-- `student/`: StudentWorkspace.module.css
-- `student/radovi/`: MyWorks.tsx
-- `student/upis/`: Enroll.module.css, EnrollForm.tsx, course-read.test.ts, course-read.ts, enroll.test.ts, enroll.ts
-- `teacher/`: FastPath.module.css, FastPath.tsx, README.md
-- `teacher/consultation-records/`: ConsultationDetail.tsx, ConsultationRecords.tsx, NewConsultation.tsx, consultation-records.module.css, consultation-records.test.ts, format.ts
-- `teacher/deadline-extensions/`: DeadlineExtensions.module.css, DeadlineExtensions.tsx
-- `teacher/fast-path/`: controls.module.css
-- `teacher/kolegiji/`: CourseCodes.tsx, copy.test.ts
-- `teacher/merlin-export/`: MerlinExport.module.css, MerlinExport.test.tsx, MerlinExport.tsx, links.ts
-- `teacher/shell/`: TeacherShell.tsx, TeacherShellFrame.tsx, teacher-shell.test.ts, teacher-shell.ts
+- `src/components/shell/`: NoRoleCard.tsx, RoleShell.tsx, ShellSignOut.tsx, ThemeRestore.tsx, shell-access.ts, shell-read.ts i njihovi testovi
 
 ## Skupina C: ostaje dok ju netko koristi
 
 Ove datoteke uvoze ili čitaju novi host (`packages/app/src/host/{teacher,student,editor,shell,nastavnik}`, `packages/app/app/(host)/student`), `src/components/index.ts`, `src/components/editor/*`, `src/client/student-notice.ts`, `src/lib/i18n/demo-*.hr.ts`, `catalog/src/entries.tsx`, `src/_cekanje/**` ili e2e. Brišu se tek kad se ti uvozi presele i završi rad na uređivaču.
+
+Putanje bez `src/` na početku su pod `src/components/`.
 
 - `src/app/`: globals.css
 - `student/`: AccessLogView.tsx, AssignmentNotice.module.css, AssignmentNotice.tsx, EmptyHome.module.css, EmptyHome.tsx, MyAssignments.module.css, MyAssignments.read.test.ts, MyAssignments.tsx, NoticeCourse.tsx, StudentHome.module.css, StudentHome.test.ts, StudentHome.tsx, Submission.test.ts, Submission.tsx, SubmissionView.test.tsx, SubmissionView.tsx, TeacherViewSheet.module.css, TeacherViewSheet.tsx, WorkDocumentProvider.tsx, access-log-days.test.ts, access-log-days.ts, access-log-read.test.ts, access-log-read.ts, access-log-view.test.ts, assignment-notice-copy.test.ts, assignment-notice-read.test.ts, assignment-notice-read.ts, course-motif.ts, mentored-assignments.test.ts, mentored-assignments.ts, my-assignments-read.test.ts, my-assignments-read.ts, notice-course.test.ts, notice-course.ts, notice-gate.property.test.ts, notice-gate.test.ts, notice-gate.ts, notice-window.test.ts, notice-window.ts, sheet-title.test.ts, sheet-title.ts, stable-mark.test.ts, stable-mark.ts, teacher-view.test.ts, teacher-view.ts, work-context-read.test.ts, work-context-read.ts, work-document-plan.test.ts, work-document-plan.ts
@@ -151,13 +181,13 @@ Ove datoteke uvoze ili čitaju novi host (`packages/app/src/host/{teacher,studen
 - `student/motivi/`: city.webp, folio.webp, research.webp
 - `student/obavijest/`: notice-fingerprint.test.ts, notice-fingerprint.ts
 - `student/radovi/`: works-read.ts, works-view.ts, works.test.ts
-- `teacher/`: AssignmentOverview.module.css, AssignmentOverview.test.ts, AssignmentOverview.tsx, AssignmentVersionForm.module.css, AssignmentVersionForm.tsx, CourseStudents.tsx, LiveText.test.ts, LiveText.tsx, LiveWorkFrame.test.ts, LiveWorkFrame.tsx, LiveWorkView.module.css, LiveWorkView.test.ts, LiveWorkView.tsx, MentoredWorks.module.css, MentoredWorks.test.ts, MentoredWorks.tsx, MentorshipRequests.test.ts, MentorshipRequests.tsx, RecordLimits.tsx, SummaryCard.test.ts, SummaryCard.tsx, TeacherComments.tsx, TeacherCourses.module.css, TeacherCourses.test.ts, TeacherCourses.tsx, TeacherSetup.module.css, TeacherSetup.tsx, WorkLanguageCard.test.ts, WorkLanguageCard.tsx, WorkLanguageExceptionCard.module.css, WorkLanguageExceptionCard.test.ts, WorkLanguageExceptionCard.tsx, assignment-create.test.ts, assignment-create.ts, assignment-overview-choice.ts, assignment-version-read.test.ts, assignment-version-read.ts, assignment-version.test.ts, assignment-version.ts, comment-place.test.ts, comment-place.ts, course-create.test.ts, course-create.ts, existing-course.test.ts, existing-course.ts, fast-path.test.ts, fast-path.ts, index.ts, links.ts, live-age.test.ts, live-age.ts, mentored-works-read.ts, mentored-works-view.ts, purpose-reasons.test.ts, purpose-reasons.ts, selection.test.ts, selection.ts, teacher-access.test.ts, teacher-access.ts, teacher-courses-read.ts, work-language-exception-read.test.ts, work-language-exception-read.ts, work-language.test.ts, work-language.ts
+- `teacher/`: README.md, AssignmentOverview.module.css, AssignmentOverview.test.ts, AssignmentOverview.tsx, AssignmentVersionForm.module.css, AssignmentVersionForm.tsx, CourseStudents.tsx, LiveText.test.ts, LiveText.tsx, LiveWorkFrame.test.ts, LiveWorkFrame.tsx, LiveWorkView.module.css, LiveWorkView.test.ts, LiveWorkView.tsx, MentoredWorks.module.css, MentoredWorks.test.ts, MentoredWorks.tsx, MentorshipRequests.test.ts, MentorshipRequests.tsx, RecordLimits.tsx, SummaryCard.test.ts, SummaryCard.tsx, TeacherComments.tsx, TeacherCourses.module.css, TeacherCourses.test.ts, TeacherCourses.tsx, TeacherSetup.module.css, TeacherSetup.tsx, WorkLanguageCard.test.ts, WorkLanguageCard.tsx, WorkLanguageExceptionCard.module.css, WorkLanguageExceptionCard.test.ts, WorkLanguageExceptionCard.tsx, assignment-create.test.ts, assignment-create.ts, assignment-overview-choice.ts, assignment-version-read.test.ts, assignment-version-read.ts, assignment-version.test.ts, assignment-version.ts, comment-place.test.ts, comment-place.ts, course-create.test.ts, course-create.ts, existing-course.test.ts, existing-course.ts, fast-path.test.ts, fast-path.ts, index.ts, links.ts, live-age.test.ts, live-age.ts, mentored-works-read.ts, mentored-works-view.ts, purpose-reasons.test.ts, purpose-reasons.ts, selection.test.ts, selection.ts, teacher-access.test.ts, teacher-access.ts, teacher-courses-read.ts, work-language-exception-read.test.ts, work-language-exception-read.ts, work-language.test.ts, work-language.ts
 - `teacher/TeacherSetup/`: assignment-mutations.ts
 - `teacher/comments/`: consultation.module.css, consultation.test.ts, consultation.ts, messages.hr.ts
 - `teacher/consultation-records/`: messages.hr.ts
 - `teacher/deadline-extensions/`: DeadlineExtensions.test.ts
 - `teacher/fast-path/`: messages.hr.ts, read.test.ts, read.ts
-- `teacher/kolegiji/`: CourseCodes.module.css, course-codes.test.ts, course-codes.ts
+- `teacher/kolegiji/`: CourseCodes.module.css, copy.test.ts, course-codes.test.ts, course-codes.ts
 - `teacher/mentored-students/`: MentoredStudents.tsx, messages.hr.ts
 - `teacher/merlin-export/`: queued-read.ts
 - `teacher/revision/`: ReturnForRevisionDialog.tsx, messages.hr.ts, return-for-revision.test.ts, return-for-revision.ts

@@ -8,7 +8,7 @@ import type {
   SubmittedRow, TeacherSubmissionsPort, VersionRead,
 } from "../../../../../../src/client/teacher-submissions.ts";
 import {
-  answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt,
+  answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt, timeLine,
   type ListState, type VersionPanel,
 } from "./model";
 import { submissionsMessages as text } from "./messages.hr";
@@ -187,7 +187,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
     <TaskCard as="li" marks={{ "data-submission-row": "" }} title={student} metaId={id}
       meta={<>
         <span>{`${text.revision} ${row.revision}`}</span>
-        <span>{`${text.time}: ${submittedAt(row)}`}</span>
+        <span>{timeLine(row)}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
         {state === null ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
@@ -248,7 +248,7 @@ function SubmittedVersionView(
         <div className={replay.strip}>
           <div>
             <strong className={replay.version}>{typeof version !== "string" && version.kind === "ready" && <Icon name="check" size={16} />}{text.revision} {row.revision}</strong>
-            {row.requestedMinute !== null && <time dateTime={row.requestedMinute}>{submittedAt(row)}</time>}
+            {row.requestedMinute !== null && <time dateTime={row.requestedMinute}>{submittedAt(row.requestedMinute)}</time>}
           </div>
           {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
             <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}

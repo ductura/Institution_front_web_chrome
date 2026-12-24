@@ -1140,12 +1140,10 @@ export const hr = {
         unavailable: "Objava zadatka nije potvrđena. Pokušajte ponovno.",
       },
     },
-    // Verbatim text of the FPZG Smjernice, čl. 8 (owner decision on #87,
-    // 6236852400; text from #314, 6236916582). Words and punctuation are not
-    // edited, except the two places marked below. The keys of `purposes` are
-    // the database list (D-80).
+    // FAK-10 (D-340, 1a): these texts are the same for every faculty, so they name no faculty and quote no rule of one. What
+    // a faculty itself wrote about AI comes from that faculty's own record. The keys of `purposes` are the database list (D-80).
     tools: {
-      heading: "Uporaba alata (FPZG Smjernice, čl. 8)",
+      heading: "Uporaba alata",
       narrowOnly: "Popis možete samo suziti.",
       allowed: "Dopušteno u ovom zadatku",
       banned: "Nije dopušteno",
@@ -1154,40 +1152,13 @@ export const hr = {
       reasonLabel: "Obrazloženje (neobavezno): {purpose}",
       reasonHint: "Student vidi obrazloženje ispod uporabe koja nije dopuštena. Najviše 300 znakova.",
       reasonInvalid: "Obrazloženje može imati najviše 300 znakova i ne smije sadržavati kontrolne znakove.",
-      source:
-        "Izvor: Smjernice za uporabu generativne umjetne inteligencije u nastavi i izradi studentskih radova, Fakultetsko vijeće FPZG-a, 21. 5. 2026., članak 8. Treća natuknica stavka 1 skraćena je, a stavak 3 nije prikazan; puni tekst je u Smjernicama.",
+      ruleNotEntered: "Za Vaš fakultet ovdje nije upisan tekst pravila o uporabi umjetne inteligencije. Vrijedi ono što odredite.",
       purposes: {
-        formatting: "korištenje za formatiranje vlastitih pisanih radova;",
-        proofreading: "korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova;",
-        // Not verbatim: the article's wording uses a word from the forbidden
-        // vocabulary (PRODUCT §5), as does stavak 3. Question on #314.
-        literature_search: "pronalaženje znanstvene i stručne literature (stavak 1, treća natuknica)",
-        transcription:
-          "transkribiranje intervjua te audiozapisa ili videozapisa, uz obveznu provjeru točnosti transkribiranog sadržaja i brigu o zaštiti osobnih podataka;",
-        translation:
-          "prevođenje sa stranih jezika na hrvatski jezik ili s hrvatskog jezika na strani jezik, uz obveznu provjeru značenja i terminologije.",
-      },
-      conditions: {
-        own: "2) U svim navedenim slučajevima, konačni sadržaj mora proizaći iz individualnog promišljanja i rada studenta.",
-      },
-      alwaysBannedHead: "4) Neprimjerenom uporabom GenUI-ja smatra se:",
-      alwaysBanned: {
-        texts: "generiranje dijelova ili cijelih usmenih izlaganja, podnesaka, eseja, seminarskih, završnih ili diplomskih radova;",
-        media:
-          "generiranje dijelova ili cijelih medijskih sadržaja, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        data:
-          "generiranje i kodiranje kvalitativnih i kvantitativnih podataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        graded:
-          "korištenje GenUI-ja za savladavanje i rješavanje ocjenskih problemskih i analitičkih zadataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        arguments: "preuzimanje argumenata, interpretacija ili zaključaka;",
-        asOwn:
-          "prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;",
-        unverified:
-          "korištenje neprovjerenih izvora, citata ili empirijskih podataka koji su nastali GenUI-jem te su dijelom ili u potpunosti izmišljeni;",
-        exams:
-          "korištenje GenUI-ja tijekom ispita ili provjera znanja ako to nije izrijekom dopušteno i samo u onom obliku u kojemu je to eksplicitno dopušteno;",
-        notes: "izrada sažetaka i vlastitih bilješki bez čitanja radova iz kojih se bilješke rade;",
-        ideas: "generiranje ideja za studentske radove bez aktivnog sudjelovanja studenta u razvoju argumentacije.",
+        formatting: "formatiranje vlastitih pisanih radova",
+        proofreading: "lektoriranje i jezična provjera vlastitih pisanih radova",
+        literature_search: "pronalaženje znanstvene i stručne literature",
+        transcription: "transkribiranje intervjua, audiozapisa i videozapisa",
+        translation: "prevođenje na hrvatski jezik i s hrvatskog jezika",
       },
     },
     preview: {
@@ -1585,7 +1556,7 @@ export const hr = {
     upute: {
       task: "Zadatak",
       due: "Rok: {date} u {time}",
-      toolsAllowed: "Dopuštena uporaba alata (FPZG Smjernice, čl. 8)",
+      toolsAllowed: "Dopuštena uporaba alata",
       toolsNone: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
       checks: "Provjera oblika (FPZG)",
       checksNote: "Provjera pomaže; ništa ne blokira predaju.",
@@ -2211,7 +2182,7 @@ export const hr = {
     step: "Prije pisanja",
     courseEyebrow: "Kolegij",
     dueAt: "Rok: {time}",
-    toolsHeading: "Uporaba alata u ovom zadatku (FPZG čl. 8)",
+    toolsHeading: "Uporaba alata u ovom zadatku",
     noTools: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
     recordedHeading: "Što se bilježi",
     recorded: {
@@ -3243,7 +3214,7 @@ export const whatIsRecordedHr = {
       imported_file: "Uvezeno iz datoteke",
       pasted_known: "Zalijepljeno, s objašnjenjem",
       pasted_unknown: "Zalijepljeno, bez objašnjenja",
-      percent: "{percent} %",
+      unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
     },
     attachments: {
       heading: "Prilozi",

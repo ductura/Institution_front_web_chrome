@@ -9,7 +9,7 @@ import { useHost } from "../../context";
 import rowStyles from "../../setting-rows/setting-rows.module.css";
 import { RowAction } from "../RowAction";
 import {
-  STRICTNESS, THRESHOLD_KINDS, deleteThreshold, offeredKinds, parsePercent, putThreshold, readThresholds,
+  STRICTNESS, THRESHOLD_KINDS, deleteThreshold, parsePercent, putThreshold, readThresholds,
   type OriginThreshold, type ThresholdCall, type ThresholdKind, type ThresholdWrite,
 } from "./contract";
 import { thresholdMessages as t } from "./messages.hr";
@@ -191,7 +191,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
       <CalmGroup heading={t.listTitle} headingLevel={2} foldable={false}>
         <p className="note" id={hintId}>{t.hint}</p>
         <CalmRows dense label={t.listTitle}>
-          {offeredKinds(rows).map((origin) => (
+          {THRESHOLD_KINDS.map((origin) => (
             <ThresholdRow key={origin} origin={origin} row={rowOf(origin)} draft={drafts[origin]} hintId={hintId} busy={busy}
               problems={errors[origin] && isChanged(origin) ? checkDraft(drafts[origin]) : undefined}
               onEdit={(field, value) => edit(origin, field, value)} onRemove={() => void remove(origin)} />

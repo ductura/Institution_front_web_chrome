@@ -3,9 +3,9 @@
 import { Button, Details, Highlight, Tag, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { replayLink } from "../n09/entry";
+import { replayLink } from "../../shared/replay-entry/entry";
 import { goToSignIn } from "../../../../../../src/client/api";
-import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
+import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
@@ -14,9 +14,9 @@ import {
   type ThresholdState,
 } from "./model";
 import { leafOf } from "../../student/home/taskCard";
-import { originText } from "../provenance/origin-messages.hr";
-import type { OriginKind } from "../provenance/origin";
-import ProvenanceMap from "../provenance/ProvenanceMap";
+import { originText } from "../../shared/provenance/origin-messages.hr";
+import type { OriginKind } from "../../shared/provenance/origin";
+import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import { n10Messages as text } from "./messages.hr";
 
 /** Scrolls to an anchor of the origin map and moves the focus there (prototype `act:jump`). */
@@ -76,6 +76,7 @@ const KIND_LABEL: Record<OriginKind, string> = {
   imported_file: originText.kindImportedFile,
   pasted_known: originText.kindPastedKnown,
   pasted_unknown: originText.kindPastedUnknown,
+  unknown_input: originText.kindUnknownInput,
 };
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 

@@ -13,7 +13,6 @@ import { ENTRIES, SCREEN_ENTRIES } from "./entries";
 // New component files still need a public export and catalogue entry.
 const PENDING_SCREEN_ENTRIES = new Set([
   "auth/AccessCard.tsx",
-  "auth/SignInScreen.tsx",
   "editor/CommentPanel.tsx",
   "editor/EarlierDraft.tsx",
   "editor/EditorPage.tsx",
@@ -93,11 +92,8 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "student/Submission.tsx",
   "student/TeacherViewSheet.tsx",
   "student/WorkDocumentProvider.tsx",
-  "student/radovi/MyWorks.tsx",
-  "student/upis/EnrollForm.tsx",
   "summary/ProcessSummaryView.tsx",
   "teacher/AssignmentVersionForm.tsx",
-  "teacher/FastPath.tsx",
   "teacher/LiveText.tsx",
   "teacher/LiveWorkView.tsx",
   "teacher/RecordLimits.tsx",
@@ -106,9 +102,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "teacher/TeacherSetup.tsx",
   "teacher/WorkLanguageCard.tsx",
   "teacher/WorkLanguageExceptionCard.tsx",
-  "teacher/kolegiji/CourseCodes.tsx",
-  "teacher/shell/TeacherShell.tsx",
-  "teacher/shell/TeacherShellFrame.tsx",
   "editor/diff/ComparisonResult.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/diff/SubmissionComparisonDialogs.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/diff/VersionComparison.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
@@ -116,11 +109,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/revision/SendRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/spelling/SpellingPopover.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/suggestions/SuggestionCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/ConsultationDetail.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/ConsultationRecords.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/NewConsultation.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/deadline-extensions/DeadlineExtensions.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/merlin-export/MerlinExport.tsx", // WEB-1114: page of N-18; catalogue entry follows with the host mount.
   "teacher/revision/ReturnForRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/assistant/coming-soon/AssistantComingSoonCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/mentor/consultation-slots/ConsultationSlots.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.

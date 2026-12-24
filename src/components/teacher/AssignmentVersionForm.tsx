@@ -217,7 +217,7 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
                 );
               })}
               <p className={styles.hint}>{tools.reasonHint}</p>
-              <p className={styles.hint}>{tools.source}</p>
+              <p className={styles.hint}>{tools.ruleNotEntered}</p>
             </fieldset>
           </details>
           <p className={styles.hint}>{n.fixed}</p>

@@ -9,10 +9,10 @@ import { sessionRows } from "../../n06/timeline-model";
 
 import type { ListOutcome } from "../../../../../../../src/client/comments";
 import type { DisputeListOutcome } from "../../../../../../../src/client/event-disputes";
-import type { TabId } from "./tabs";
-import { replayLink } from "../../n09/entry";
+import type { TabId } from "../../../shared/work-review/tabs";
+import { replayLink } from "../../../shared/replay-entry/entry";
 import type { DraftsRead } from "../../comment-bank/model";
-import type { OriginRead } from "../../provenance/origin";
+import type { OriginRead } from "../../../shared/provenance/origin";
 import { useRegion } from "../../../settings/region/use-region";
 import { givenRows, hasUnknown, seenComments, seenText, compositionRows, importantPlaces, noteRows, type CompositionRow, type GivenRow, type NoteRow, type Place } from "./pg-model";
 import type { Stamp } from "../../../settings/region/region";

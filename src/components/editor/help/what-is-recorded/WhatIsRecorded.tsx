@@ -7,6 +7,7 @@ import { createRecordedPort, TRANSFER_KINDS, type Answer, type ConversationsSumm
 import { useStudentReplayHref } from "../../../../../packages/app/src/host/editor/replay-target";
 import { useWorkFigures } from "../../../../../packages/app/src/host/editor/work-figures";
 import { RhythmSetting } from "../../rhythm/RhythmSetting";
+import { percentHr } from "../../../../lib/i18n/hr";
 import { inputRhythmHr, whatIsRecordedHr as t } from "../../../../lib/i18n/messages.hr";
 import styles from "./WhatIsRecorded.module.css";
 
@@ -70,7 +71,7 @@ function TransfersList({ answer }: { answer: Shown<Transfers> }) {
   return <ul data-testid="recorded-transfers">
     {TRANSFER_KINDS.map((kind) => {
       const part = answer.value.find((p) => p.kind === kind);
-      return <li key={kind}>{t.recorded.transfers[kind]}: {t.recorded.transfers.percent.replace("{percent}", String(Math.round(part?.percent ?? 0)))}</li>;
+      return <li key={kind}>{t.recorded.transfers[kind]}: {percentHr(part?.percent ?? 0, part?.characters ?? 0)}</li>;
     })}
   </ul>;
 }

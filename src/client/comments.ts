@@ -163,6 +163,7 @@ export function threadsFromList(value: unknown): CommentThread[] | null {
 
 type CommentAction = "list" | "reply" | "create" | "resolve" | "reopen";
 type CommentResult = ApiResult<"collaboration.comments.post">;
+type WriteResult = CommentResult | ApiResult<"collaboration.comment-confirmation.post"> | ApiResult<"collaboration.comment-place.post">;
 
 /** One call of the route; null when no answer came (offline, aborted). */
 async function post(action: CommentAction, input: Record<string, unknown>, options: ApiOptions): Promise<CommentResult | null> {
@@ -179,7 +180,7 @@ async function post(action: CommentAction, input: Record<string, unknown>, optio
  * Input the contract refuses never leaves (client_rejected): the server would
  * have answered 422.
  */
-function writeOutcome(result: CommentResult | null, success: 200 | 204): ReplyOutcome {
+function writeOutcome(result: WriteResult | null, success: 200 | 204): ReplyOutcome {
   if (result === null) return "unavailable";
   if (result.ok) return result.status === success ? "ok" : "unavailable";
   if (result.code === "client_rejected") return "invalid";
@@ -328,7 +329,7 @@ export async function confirmThread(
     : { threadId };
   try {
     const call = { params: { action }, query: undefined, body } as unknown as Input<"collaboration.comment-confirmation.post">;
-    return writeOutcome(await createApi(options)("collaboration.comment-confirmation.post", call) as unknown as CommentResult, 204);
+    return writeOutcome(await createApi(options)("collaboration.comment-confirmation.post", call), 204);
   } catch {
     return "unavailable";
   }
@@ -345,7 +346,7 @@ export async function addCommentPlace(
   if (!current()) return "signedOut";
   try {
     const call = { params: undefined, query: undefined, body: { anchor, documentId, threadId } } as unknown as Input<"collaboration.comment-place.post">;
-    return writeOutcome(await createApi(options)("collaboration.comment-place.post", call) as unknown as CommentResult, 204);
+    return writeOutcome(await createApi(options)("collaboration.comment-place.post", call), 204);
   } catch {
     return "unavailable";
   }

@@ -9,7 +9,7 @@ import { Button, OptionGroup, StepNav, StepPanel, StepPlaces, StepSection } from
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { replayLink } from "../../../teacher/n09/entry";
+import { replayLink } from "../../../shared/replay-entry/entry";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { createEventDisputes } from "../../../../../../../src/client/event-disputes.ts";
 import { useOnline } from "../../../../../../../src/client/online-status.ts";

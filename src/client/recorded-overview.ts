@@ -1,7 +1,7 @@
 // Read-only overview for the dialog "Što Ductura bilježi dok pišeš" (F4-EDI-R06): the student's
 // conversations with the assistant, the transfers into the work (import, paste) and, when the
 // contract gives a way to list them, the attachments. Only existing routes of the contract extract:
-// student.assistant-conversations.get (per assignment) and work.origin-composition.get (per work).
+// student.assistant-conversations.get (per assignment) and work.origin-composition-second.get (per work).
 // There is no route that lists the attachments of a work (work.attachments.get reads one by id),
 // so the screen says that honestly instead of guessing a number.
 //
@@ -10,15 +10,15 @@
 //   screen never says whether a work or an assignment exists;
 // - a thrown call or an answer of an unexpected shape is `unavailable`, never an empty overview.
 import { createApi, type ApiResult } from "./api";
-import type { OriginKind } from "./input-rhythm";
 
 type Call = ReturnType<typeof createApi>;
+type CompositionKind = Extract<ApiResult<"work.origin-composition-second.get">, { ok: true }>["body"]["parts"][number]["kind"];
 
-/** The origins that are a transfer into the work, in display order. */
-export const TRANSFER_KINDS = ["imported_file", "pasted_known", "pasted_unknown"] as const satisfies readonly OriginKind[];
+/** The origins that are a transfer into the work, or text that came in without typing, in display order. */
+export const TRANSFER_KINDS = ["imported_file", "pasted_known", "pasted_unknown", "unknown_input"] as const satisfies readonly CompositionKind[];
 export type TransferKind = (typeof TRANSFER_KINDS)[number];
 
-export type Transfers = readonly { readonly kind: TransferKind; readonly percent: number }[];
+export type Transfers = readonly { readonly kind: TransferKind; readonly percent: number; readonly characters: number }[];
 export type ConversationsSummary = { readonly conversations: number; readonly requests: number; readonly lastActivityAt: string | null };
 
 export type Answer<T> = { readonly kind: "ready"; readonly value: T } | { readonly kind: "signedOut" } | { readonly kind: "unavailable" };
@@ -34,15 +34,15 @@ function failed(result: { readonly ok: false; readonly status: number }): Answer
   return result.status === 401 ? { kind: "signedOut" } : UNAVAILABLE;
 }
 
-function transfersOf(result: ApiResult<"work.origin-composition.get">): Answer<Transfers> {
+function transfersOf(result: ApiResult<"work.origin-composition-second.get">): Answer<Transfers> {
   if (!result.ok) return failed(result);
   const parts: unknown = result.body.parts;
   if (!Array.isArray(parts)) return UNAVAILABLE;
-  const out: { kind: TransferKind; percent: number }[] = [];
+  const out: { kind: TransferKind; percent: number; characters: number }[] = [];
   for (const kind of TRANSFER_KINDS) {
-    const part = parts.find((p: { kind?: unknown }) => p.kind === kind) as { percent?: unknown } | undefined;
-    if (part === undefined || typeof part.percent !== "number" || !Number.isFinite(part.percent)) return UNAVAILABLE;
-    out.push({ kind, percent: part.percent });
+    const part = parts.find((p: { kind?: unknown }) => p.kind === kind) as { percent?: unknown; characters?: unknown } | undefined;
+    if (part === undefined || typeof part.percent !== "number" || !Number.isFinite(part.percent) || typeof part.characters !== "number") return UNAVAILABLE;
+    out.push({ kind, percent: part.percent, characters: part.characters });
   }
   return { kind: "ready", value: out };
 }
@@ -65,7 +65,7 @@ export function createRecordedPort(call: Call = createApi()): RecordedPort {
   return {
     async transfers(documentId) {
       try {
-        return transfersOf(await call("work.origin-composition.get", { params: { documentId }, query: undefined, body: undefined }));
+        return transfersOf(await call("work.origin-composition-second.get", { params: { documentId }, query: undefined, body: undefined }));
       } catch {
         return UNAVAILABLE;
       }
