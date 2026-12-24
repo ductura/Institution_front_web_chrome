@@ -8,7 +8,8 @@ import { messagesEn } from "@/lib/i18n/messages.en";
 import { hr } from "../../../locales/hr";
 import { messagesEn as localeEn } from "../../../locales/en";
 import { studentHostHr } from "../../../packages/app/src/host/student/i18n/messages.hr";
-import { NOTICE_TEMPLATE_VERSION } from "./obavijest/notice-fingerprint";
+import { NOTICE_TEMPLATE_VERSION, NOTICE_TEMPLATE_VERSIONS } from "./obavijest/notice-fingerprint";
+import { noticeTools } from "./obavijest/notice-tools";
 
 // DAN-227, #476 row 1: the S3 notice text follows D-142 and D-143 and the
 // contract on #476 (6264090492, amended by 6264107382 and 6264128457).
@@ -194,5 +195,31 @@ describe("current rubric and working-grade notice", () => {
     expect(html).toContain("Potvrda nije privola.");
     expect(html).toContain('id="up-ack"');
     expect(html).toContain('id="up-potvrdi"');
+  });
+});
+
+// FAK-10 (D-340): the text on the use of tools is confirmed with the rest, so each template keeps its own words.
+const TOOLS_PINS = {
+  2: "4d45b565885d7cb84489225a6f06f90d91260367b6c9814cc34c5d5aae7cd44a",
+  3: "b3b79b82533127bb2314aad63d142e0a2a1e9059832bbf8fd6f5defbdd8a8ffc",
+};
+
+describe("the text on the use of tools by template version", () => {
+  it.each(NOTICE_TEMPLATE_VERSIONS)("template %s is pinned and free of forbidden terms", (version) => {
+    expect(createHash("sha256").update(JSON.stringify(noticeTools(version))).digest("hex")).toBe(TOOLS_PINS[version]);
+    for (const text of strings(noticeTools(version))) expect({ text, found: findForbiddenTerms(text) }).toEqual({ text, found: [] });
+  });
+
+  it("template 2 is the server catalogue's text and template 3 names no faculty", () => {
+    const { tools } = hr.teacher;
+    // The ten uses of paragraph 4 are no longer in the catalogue: their exact text is held by the pin above.
+    const { purposes, conditions, alwaysBanned, source, heading } = noticeTools(2);
+    expect(alwaysBanned).toHaveLength(10);
+    expect(alwaysBanned).toContain("prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;");
+    expect({ purposes, conditions, source, heading }).toEqual({
+      purposes: tools.purposes, conditions: Object.values(tools.conditions),
+      source: tools.source, heading: hr.student.toolsHeading,
+    });
+    expect(JSON.stringify(noticeTools(3))).not.toMatch(/FPZG|čl\.|članak|stavak/);
   });
 });

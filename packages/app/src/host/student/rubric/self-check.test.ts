@@ -34,6 +34,16 @@ describe("IDE-F3-WEB-RUBRIKA-SAMOPROVJERA model", () => {
     ]);
   });
 
+  it("OC-36: a doubt counts as marked, but gives way to work in progress and to met, in any order", () => {
+    const status = (...marks: ("ispunjeno" | "radim" | "nesigurno")[]) =>
+      summary(CRITERIA, marks.reduce((check, mark, i) => setMark(check, `Dio ${i}`, "a", mark), EMPTY))[0]!.status;
+    expect(status("nesigurno")).toBe("nesigurno");
+    expect([status("nesigurno", "radim"), status("radim", "nesigurno")]).toEqual(["radim", "radim"]);
+    expect([status("nesigurno", "ispunjeno"), status("ispunjeno", "nesigurno")]).toEqual(["ispunjeno", "ispunjeno"]);
+    const check = setMark(EMPTY, "Uvod", "a", "nesigurno");
+    expect(parseSelfCheck(serializeSelfCheck(check))).toEqual(check);
+  });
+
   it("stores and reads back the note, and drops anything of another shape", () => {
     const check = setMark(setMark(EMPTY, WHOLE, "a", "radim"), "Uvod", "b", "ispunjeno");
     expect(parseSelfCheck(serializeSelfCheck(check))).toEqual(check);

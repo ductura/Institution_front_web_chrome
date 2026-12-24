@@ -623,27 +623,6 @@ const en = {
       conditions: {
         own: "2) In all the cases listed, the final content must come from the student's individual reflection and work.",
       },
-      alwaysBannedHead: "4) Inappropriate use of GenAI is considered to be:",
-      alwaysBanned: {
-        texts:
-          "generating parts or the whole of oral presentations, short papers, essays, seminar papers, bachelor's or master's theses;",
-        media:
-          "generating parts or the whole of media content, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        data: "generating and coding qualitative and quantitative data, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        graded:
-          "using GenAI to master and solve graded problem-solving and analytical tasks, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        arguments: "taking over arguments, interpretations or conclusions;",
-        asOwn:
-          "presenting content produced with GenAI in written work, oral presentations and other forms of work, and putting it forward as one's own work;",
-        unverified:
-          "using unverified sources, quotations or empirical data that were produced with GenAI and are partly or entirely made up;",
-        exams:
-          "using GenAI during exams or knowledge checks unless this is expressly allowed, and only in the form in which it is explicitly allowed;",
-        notes:
-          "writing summaries and one's own notes without reading the works the notes are based on;",
-        ideas:
-          "generating ideas for student work without the student's active participation in developing the argument.",
-      },
     },
     preview: {
       heading: "What the student sees: the notice before the first sentence",

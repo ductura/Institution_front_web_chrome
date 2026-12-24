@@ -9,7 +9,7 @@ import { noticeTemplate } from "./template";
 
 const PINS = {
   2: "d4de75fd52c76676a86afa1bd05f9d565b193e673a11841f91fa19bdb09b900e",
-  3: "f34253dbd5cd73d764625b168241703486269fd448150f17b46e4dd94529fe33",
+  3: "a11711793f0586e69fedbdf939a2d0299878385bd1a1fbd4ce50af4164090631",
 };
 const all = (version: 2 | 3) => { const { recorded, notRecorded, teacher, noVerdict, retention } = noticeTemplate(version); return [...recorded, ...notRecorded, ...teacher, noVerdict, retention]; };
 
@@ -27,7 +27,9 @@ describe("the notice's text by template version", () => {
   it("template 3 says what is computed, who sees it, who switches it off and how long it is kept", () => {
     const text = all(3).join("\n");
     for (const said of ["Razmaci između unosa u milisekundama", "brzina i ritam pisanja", "Vi i nastavnik vidite iste brojke.",
-      "ne govore ništa o autorstvu ni o trudu", "može isključiti nastavnik ili fakultet", "Ritam se čuva uz rad i briše zajedno s njim."]) expect(text).toContain(said);
+      "ne govore ništa o autorstvu ni o trudu", "može isključiti nastavnik ili fakultet", "Ritam se čuva uz rad i briše zajedno s njim.",
+      // D-342: said before the work, also for the rhythm and the deleted text, and for a member who joins later.
+      "Ako je rad zajednički, svi članovi tima vide cijelu njegovu reprodukciju", "ritam pisanja i obrisani tekst", "član koji se timu pridruži kasnije"]) expect(text).toContain(said);
     // Neither the old denial, nor a period, nor a deletion by the student (D-338).
     expect(text).not.toMatch(/ne računaju se|samo prikazu uživo|30 dana|možete obrisati|obrišete/);
   });

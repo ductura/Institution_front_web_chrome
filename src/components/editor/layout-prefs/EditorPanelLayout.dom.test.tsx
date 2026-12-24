@@ -12,6 +12,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Ogledna struktura</nav> }));
 import { FocusModeState, requestFocusMode, toggleFocusMode } from "./focus-mode";
 import { requestPanel } from "./open-panel";
+import { requestPanelSettings } from "./panel-settings-request";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
 import { requestStructureRail } from "./structure-rail";
@@ -480,5 +481,38 @@ describe("EditorPanelLayout: host restrictions take precedence over preferences"
     act(() => requestPanel("review"));
     expect(document.querySelector('dialog [aria-selected="true"]')?.id).toBe("right-tab-review");
     expect(readPreferences().right.hideGroups).toEqual(["review"]);
+  });
+});
+
+describe("EditorPanelLayout: the settings dialogs stand outside what can be hidden", () => {
+  const dialog = () => document.querySelector("[data-panel-settings]")?.closest("dialog") ?? null;
+  const choose = (value: string) => act(() => {
+    const select = [...dialog()!.querySelectorAll("select")].find((x) => x.value === readPreferences().right.layout && [...x.options].length === 3)!;
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  it.each([["left", 1440], ["right", 1440], ["left", 400], ["right", 400]] as const)("a request for the %s side at %i px opens a dialog no ancestor hides", (side, at) => {
+    width = at;
+    mount(undefined, true);
+    expect(dialog()).toBeNull();
+    act(() => { expect(requestPanelSettings(side)).toBe(true); });
+    expect(dialog()?.hasAttribute("open")).toBe(true);
+    expect(dialog()!.closest("[hidden], details, aside, [role=tabpanel]")).toBeNull();
+    act(() => { dialog()!.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true })); });
+    expect(dialog()).toBeNull();
+  });
+
+  it("stays the same open dialog while the layout chosen in it draws the panel anew", () => {
+    width = 1440;
+    mount(undefined, true);
+    act(() => { requestPanelSettings("right"); });
+    const before = dialog();
+    for (const layout of ["b", "c", "a"]) {
+      choose(layout);
+      expect(readPreferences().right.layout).toBe(layout);
+      expect(document.querySelector("[data-panel-scroll]")!.parentElement!.getAttribute("data-layout")).toBe(layout);
+      expect(dialog()).toBe(before);
+    }
   });
 });

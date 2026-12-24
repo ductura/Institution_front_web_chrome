@@ -92,8 +92,6 @@
 .mentor-tab[data-show="open"] [data-cid][data-resolved],
 .mentor-tab[data-show="solved"] [data-cid]:not([data-resolved]) { display: none; }
 
-.mentor-tab__chrome { display: none; }
-
 /* The package's number badge (`.num`), counted by CSS so the card's markup stays as it is; hidden cards are not counted. */
 
 /* Round 3: the card head is number, kind in colour, then "⋯"; the state badges ("otvoreno", "na Vama") have no place in the package. */
