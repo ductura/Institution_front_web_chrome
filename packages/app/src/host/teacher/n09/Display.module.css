@@ -1,13 +1,7 @@
 /* Display tools of the replay window: the night sheet, the "Prati promjenu" button and the
    drawer for "Tijek pisanja". Colours come from the custom properties of the window; no coloured bar at any edge. */
 
-/* The night sheet ("Tamni"): the paper, its ink, and the washes of each kind, on the replay's own sheet only. */
-:global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) {
-  background: #30312e;
-  color: #f7f4ed;
-}
-
-/* The inner manuscript defines its own default washes, so the night overrides belong there too. */
+/* The night sheet ("Tamni"): the washes of each kind. The inner manuscript defines its own, so these stand there too. */
 :global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
   --rp-type: #33452a;
   --rp-type-ink: #d8efc9;
@@ -131,8 +125,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.pair .version :global(.sheet) { padding: clamp(14px, 2.4vw, 38px); }
-
 @media (max-width: 730px) and (orientation: portrait) {
   .pair {
     grid-template-columns: minmax(0, 1fr);
@@ -142,7 +134,7 @@
 }
 
 /* Let the shorter reference page scroll far enough to align the final paragraph. */
-.pair > section.version :global(.sheet) { padding-block-end: 35%; }
+.pair > section.version { --sheet-tail: 35%; }
 
 /* What the window says back for a moment: the link was copied. */
 .toast {

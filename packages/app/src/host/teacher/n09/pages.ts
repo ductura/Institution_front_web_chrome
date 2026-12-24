@@ -1,0 +1,200 @@
+"use client";
+
+// The replay's sheet cut into pages as the editor's: the same paper (sheet-geometry.ts), the same measures of a block and its lines
+// (block-measure.ts) and the same page breaks (paged.ts). Only what is measured differs: the replay's own paragraphs, not ProseMirror's.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+import { sheetFit, SHEET_TRUE_WIDTH } from "@/components/editor/layout/layout-settings";
+import type { PageFormat } from "@/components/editor/pages/page-format";
+import { isIntro, pageNumbers } from "@/components/editor/pages/page-label";
+import { cssZoomOf } from "@ductura/ui";
+
+import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "../../editor/paged/block-measure";
+import { pageBreaks, reflowsOnPhone, type Block, type Line } from "../../editor/paged/paged";
+import { markSheet, setPhoneSides, setSheetGeometry } from "../../editor/paged/sheet-geometry";
+
+type Label = string | number | null;
+/** A page ends before the drawn character `at` of a block (0: before the block itself). */
+export type PageCut = { readonly at: number; readonly label: Label; readonly fill: number };
+export type Pages = {
+  /** The cuts by the id of the block they stand in or before. */
+  readonly cuts: ReadonlyMap<string, readonly PageCut[]>;
+  /** The foot of the last page; null while the sheet is not cut into pages. */
+  readonly end: { readonly label: Label; readonly fill: number } | null;
+};
+export const NO_PAGES: Pages = { cuts: new Map(), end: null };
+
+const WAIT_MS = 250;
+/** Dearer than this, a measurement waits instead of holding up the next frame of the playback, or the next step by hand. */
+const PLAYING_MS = 8;
+const STEP_MS = 40;
+/** What the reader set for reading; each can change how the lines break on a phone. */
+const READING = ["data-reading-font", "data-reading-line-height", "data-reading-paragraph-gap", "data-reading-width", "data-reading-letter-spacing"];
+/** A position is the block's place times this, plus the character; no paragraph is that long. */
+const SPAN = 2 ** 24;
+const ATOM = "[data-atom]";
+
+type Unit = { readonly from: number; readonly length: number; readonly node: Node };
+
+/** The drawn text of a paragraph, atoms (a citation, a note's number) as one character each, and where each part of it stands. */
+export function drawnText(dom: HTMLElement): { text: string; units: Unit[] } {
+  const units: Unit[] = [];
+  let text = "";
+  const add = (node: Node, part: string) => { if (part) { units.push({ from: text.length, length: part.length, node }); text += part; } };
+  const walk = (parent: Node) => {
+    for (const node of parent.childNodes) {
+      if (node instanceof Text) add(node, node.data);
+      else if (!(node instanceof HTMLElement) || node.classList.contains(GAP_CLASS)) continue;
+      else if (node.matches(ATOM)) add(node, "\uFFFC");
+      else walk(node);
+    }
+  };
+  walk(dom);
+  return { text, units };
+}
+
+/** The lines of a paragraph and the drawn character each starts at, a word never cut (the editor's `linesOf`). */
+function linesOf(dom: HTMLElement, box: BlockBox, base: number): Line[] {
+  const { text, units } = drawnText(dom);
+  const range = dom.ownerDocument.createRange();
+  // The top of a character; a space the line's end swallowed has none, so the next character answers for it.
+  const topAt = (at: number): number => {
+    for (let i = at; i < text.length; i++) {
+      const unit = units.find((u) => i < u.from + u.length)!;
+      if (!(unit.node instanceof Text)) continue;
+      range.setStart(unit.node, i - unit.from);
+      range.setEnd(unit.node, i - unit.from + 1);
+      const rect = [...range.getClientRects()].findLast((r) => r.height > 0);
+      if (rect) return rect.top;
+    }
+    return Infinity;
+  };
+  const topOf = lineTopIn(dom, box);
+  const out: Line[] = [];
+  for (const line of lineBoxes(dom, `.${GAP_CLASS}, ${ATOM}`)) {
+    let low = 0;
+    let high = text.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (topAt(middle) >= line.top - 2) high = middle;
+      else low = middle + 1;
+    }
+    let at = low;
+    while (at > 0 && at < text.length && insideWord(text[at - 1]!, text[at]!)) at--;
+    const top = topOf(line);
+    if (!out.length || (base + at > out.at(-1)!.pos && top > out.at(-1)!.top)) out.push({ top, pos: base + at });
+  }
+  return out;
+}
+
+const HEADING = /^H[1-3]$/;
+
+/** The blocks of the sheet as drawn now, for the editor's `pageBreaks`. Only a plain paragraph is cut between its lines. */
+export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement): Block[] {
+  return doms.map((dom, i) => {
+    const box = blockBox(dom);
+    const heading = HEADING.test(dom.tagName);
+    let lines: readonly Line[] | undefined;
+    return {
+      pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak",
+      intro: heading && dom.tagName !== "H3" && isIntro(dom.textContent),
+      ...(dom.matches("p:not([data-list-item])") && dom.parentElement === body && { lines: () => (lines ??= linesOf(dom, box, i * SPAN)) }),
+    };
+  });
+}
+
+const blocksIn = (body: HTMLElement) =>
+  [...body.querySelectorAll<HTMLElement>("[data-node-id]")].filter((dom) => !dom.parentElement?.closest("[data-node-id]"));
+
+/** Sets the paper's measures on the sheet around `body` and answers where its pages end. */
+function measure(body: HTMLElement, format: PageFormat, whole: boolean): Pages {
+  const sheet = body.closest<HTMLElement>("article");
+  const text = body.parentElement;
+  if (!sheet || !text) return NO_PAGES;
+  const a4 = whole || !reflowsOnPhone(window.innerWidth);
+  if (sheet.parentElement) sheet.parentElement.style.setProperty("--sheet-fit", String(a4 && !whole ? sheetFit(sheet.parentElement.clientWidth) : 1));
+  markSheet(sheet, a4);
+  // In the comparison two sheets share the window: each keeps the page's type at its true size and is one long sheet.
+  const geometry = setSheetGeometry(sheet, format, a4, whole ? SHEET_TRUE_WIDTH : undefined);
+  if (whole) delete sheet.dataset.pages;
+  if (!geometry || whole) return NO_PAGES;
+  if (!a4) setPhoneSides(sheet, text);
+  const doms = blocksIn(body);
+  const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
+  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body), geometry.height,
+    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" });
+  // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
+  const { labels } = pageNumbers(pages, introPage, format, true, false);
+  const cuts = new Map<string, PageCut[]>();
+  for (const { pos, page, fill = 0 } of breaks) {
+    const id = doms[Math.floor(pos / SPAN)]!.dataset.nodeId!;
+    cuts.set(id, [...(cuts.get(id) ?? []), { at: pos % SPAN, label: labels[page - 2] ?? null, fill }]);
+  }
+  // The notes stand at the foot of the last page, above its number.
+  const notes = text.querySelector<HTMLElement>(":scope > [data-sheet-footnotes]");
+  const taken = notes ? notes.offsetHeight + (parseFloat(getComputedStyle(body).marginBottom) || 0) : 0;
+  return { cuts, end: { label: labels[pages - 1] ?? null, fill: Math.max(0, Math.round(endFill - taken)) } };
+}
+
+const same = (a: Pages, b: Pages) => JSON.stringify([[...a.cuts], a.end]) === JSON.stringify([[...b.cuts], b.end]);
+
+/**
+ * The pages of the sheet whose text stands in `body`. Measured before the browser paints, so a step never shows the old cuts; a
+ * long work whose measuring would hold the playback up is measured a moment later, as the editor does while one types.
+ * `drawn` is anything that changes the text on the sheet; `onPaged` hears that the cuts moved the text.
+ */
+export function usePages(body: RefObject<HTMLElement | null>, { format, whole, playing, drawn, onPaged }: {
+  format: PageFormat; whole: boolean; playing: boolean; drawn: readonly unknown[]; onPaged?: (() => void) | undefined;
+}): Pages {
+  const [pages, setPages] = useState(NO_PAGES);
+  const cost = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const run = useRef(() => {});
+  run.current = () => {
+    if (!body.current) return;
+    const started = performance.now();
+    const next = measure(body.current, format, whole);
+    cost.current = performance.now() - started;
+    setPages((was) => (same(was, next) ? was : next));
+  };
+  const later = useCallback(() => {
+    timer.current ??= setTimeout(() => { timer.current = undefined; run.current(); }, WAIT_MS);
+  }, []);
+  useLayoutEffect(() => {
+    if (cost.current > (playing ? PLAYING_MS : STEP_MS)) later();
+    else run.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` is the caller's list of what is on the sheet
+  }, [format, whole, playing, later, ...drawn]);
+  useEffect(() => () => { clearTimeout(timer.current); timer.current = undefined; }, []);
+  // What changes the sheet without a step: the room it has, a table or an image that finished loading, the fonts, the reading settings.
+  useEffect(() => {
+    const text = body.current;
+    const port = text?.closest("article")?.parentElement;
+    if (!text || !port || typeof ResizeObserver === "undefined") return;
+    const sizes = new WeakMap<Element, string>();
+    const resize = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const { target, contentRect } of entries) {
+        // Only the port's width counts: the cuts change its height and must not call for another pass.
+        const size = target === port ? String(contentRect.width) : `${contentRect.width} ${contentRect.height}`;
+        if (sizes.get(target) !== size) changed = true;
+        sizes.set(target, size);
+      }
+      if (changed) later();
+    });
+    resize.observe(port);
+    text.querySelectorAll("[data-rich]").forEach((rich) => resize.observe(rich));
+    return () => resize.disconnect();
+  }, [body, later, ...drawn]);
+  useEffect(() => {
+    const reading = new MutationObserver(later);
+    reading.observe(document.documentElement, { attributes: true, attributeFilter: READING });
+    window.addEventListener("resize", later);
+    void document.fonts?.ready.then(later);
+    return () => { reading.disconnect(); window.removeEventListener("resize", later); };
+  }, [later]);
+  const paged = useRef(onPaged);
+  paged.current = onPaged;
+  useLayoutEffect(() => { if (pages.end) paged.current?.(); }, [pages]);
+  return pages;
+}
