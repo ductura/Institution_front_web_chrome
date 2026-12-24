@@ -4,7 +4,7 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
-import { createEditorExtensions, createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
+import { asDictation, createEditorExtensions, createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
 import { insertAcademicAtom } from "../footnotes/inline-atoms";
@@ -14,7 +14,7 @@ import { acceptanceTransaction } from "../suggestions/accept";
 import { insertChar, insertHole } from "../toolbar-menu";
 import { builtIn } from "../triggers/items";
 import { insertDictatedPhrase } from "../addons/dictation/insert-dictated";
-import { originOfChange } from "./origin-tracker";
+import { asAppChange, originOfChange } from "./origin-tracker";
 
 /**
  * ORIG-VRSTA-WEB: text the application itself puts in on the student's click takes the kind it declares, never
@@ -114,14 +114,20 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
     expect(kindOf(seen)).toBeNull();
   });
 
-  it("dictation stays unknown_input: the student's words, not typed (owner's exceptions are four)", () => {
+  it("a phrase dictated in Ductura counts as typed, also while an input method composes (D-343); the record stays true", () => {
     const { editor, seen } = sheet();
     expect(insertDictatedPhrase(editor, "izgovorena rečenica")).toBe(true);
     expect(seen).toHaveLength(1);
-    expect(kindOf(seen)).toBe("unknown_input");
-    // DIKTAT-GOVOR-WEB-LOGIKA: in the record it is input without a key, not a paste and not "source not observed".
+    expect(kindOf(seen)).toBe("typed");
+    expect(originOfChange(seen, "keyless-input", true)).toBe("typed");
+    // DIKTAT-GOVOR-WEB-LOGIKA: in the signed record it is input without a key, as before.
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("keyless-input");
-    // An input method composing at that moment does not make the phrase typed text.
-    expect(originOfChange(seen, "keyless-input", true)).toBe("unknown_input");
+  });
+
+  it("a declaration of the application or of the assistant names the text before dictation does", () => {
+    const { editor } = sheet();
+    const tr = () => asDictation(editor.state.tr.insertText("tekst", 1));
+    expect(originOfChange([asAppChange(tr(), "imported_file")], "keyless-input")).toBe("imported_file");
+    expect(originOfChange([asAppChange(tr())], "keyless-input")).toBeNull();
   });
 });
