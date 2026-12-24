@@ -252,7 +252,9 @@ function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTML
 export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
 // ED-TRAKA-OGLEDNI: Precrtano, Indeks, Eksponent and Ukloni oblikovanje are not in the sample's row (model.js prefs.toolbar); they live in Više.
-export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList", "strike", "sub", "sup", "clean"];
+export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList", "strike", "sub", "sup", "clean", "look"];
+/** ED-POB-100: while a look waits for its place, its tool stands on the bar, so the student sees it and can press it again. */
+const alwaysMore = (pressed: readonly string[]) => ALWAYS_MORE_ACTIONS.filter((id) => id !== "look" || !pressed.includes(id));
 
 /**
  * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
@@ -302,7 +304,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
       const phoneIds = [...onBar, ...rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey)];
       // Move all phone-only overflow tools together. Only the remaining visible controls need a new measurement.
       const extras = phoneIds.filter((id) => !phoneKeeps.includes(id) && !folded.includes(id)
-        && !(always && (ALWAYS_MORE_ROW(id) || ALWAYS_MORE_ACTIONS.includes(id))));
+        && !(always && (ALWAYS_MORE_ROW(id) || alwaysMore(keep).includes(id))));
       if (extras.length) { setFolded([...folded, ...extras]); return; }
     }
     if (!spansRows(tops)) return;
@@ -310,7 +312,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey).filter((id) => !(always && ALWAYS_MORE_ROW(id))) : [];
     // ED-TRAKA-GORE (Daniel 12. 12.): the one bar is always one row; what does not fit folds into Više, the editing group last.
     // A tool that is on where the cursor is (B, I, a list, the quote) stays on the bar while there is anything else to fold.
-    const candidates = [...onBar.filter((id) => !(always && ALWAYS_MORE_ACTIONS.includes(id))), ...rowIds];
+    const candidates = [...onBar.filter((id) => !(always && alwaysMore(keep).includes(id))), ...rowIds];
     // Keep Fokus next to Više when the narrowest screens need an additional fold.
     const loose = candidates.filter((id) => !keep.includes(id) && !(phone && id === "row:focus"));
     const next = nextToFold(loose.some((id) => !folded.includes(id)) ? loose : candidates, folded, row?.closest("[data-in-bar]") != null);
@@ -358,7 +360,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const contextKey = contextModel?.items.some((i) => !(hideContext ?? []).includes(i.id as ContextAction)) ? contextModel.label : "";
   const pressed = groups.flatMap((g) => g.actions).filter((a) => a.pressed === true).map((a) => a.id);
   const folded = useFold(wrap, fit, groups, prefs, true, contextKey, pressed, foldAlways);
-  const arranged = arrangeToolbar(groups, prefs, [...(fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed), ...(foldAlways ? ALWAYS_MORE_ACTIONS : [])]);
+  const arranged = arrangeToolbar(groups, prefs, [...(fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed), ...(foldAlways ? alwaysMore(pressed) : [])]);
   const forcedRow = foldAlways && fit
     ? rowKeysOf(wrap.current).filter(ALWAYS_MORE_ROW)
     : [];

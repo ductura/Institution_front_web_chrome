@@ -168,7 +168,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
-        <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />
+        {/* It reads the Word file of a saved work, which a text on this device does not have. */}
+        {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
       </div>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
         </div>}
