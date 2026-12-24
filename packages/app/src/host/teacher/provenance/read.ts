@@ -1,10 +1,10 @@
-// The one read of "Karta podrijetla" (WEB-2158): work.origin-composition.get from the contract extract,
+// The one read of "Karta podrijetla" (WEB-2158): work.origin-composition-second.get from the contract extract,
 // through createApi, which also holds the answer to the generated schema. Only presence of marks is used.
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { readOfParts, type ProvenanceRead } from "./model";
 
-const OPERATION = "work.origin-composition.get";
+const OPERATION = "work.origin-composition-second.get";
 
 export type ProvenanceCall = (documentId: string) => Promise<ProvenanceRead>;
 

@@ -1,7 +1,7 @@
 // The assistant match of one work in "Karta podrijetla" (PIL-P1-PODUDARANJE-KARTA; WEB-1230; P-1 rule 13; SRV-1230).
 // Two reads from the contract extract, through createApi, which also holds each answer to the generated schema:
 //   work.assistant-match.get     { documentId } -> 200 { findings: [{ segmentRef, conversationId, messageId, runWords, recordedAt, attachedAt }] }
-//   work.origin-composition.get  { documentId } -> 200 { parts: [{ kind, percent, characters?, changes? }], basis? }, for the share of
+//   work.origin-composition-second.get  { documentId } -> 200 { parts: [{ kind, percent, characters?, changes? }], basis? }, for the share of
 //                                `assistant_match` and, since API 1.252.0 (NF-NAS-6B), its characters and the basis
 // The contract has no flag field: while the faculty flag `assistantMatchEnabled` is off the server computes and
 // stores nothing, so there is no finding and no share, and the section does not exist. The student and the
@@ -21,7 +21,7 @@ export function assistantMatchReader(options?: ApiOptions): MatchCall {
     try {
       const [findings, composition] = await Promise.all([
         call("work.assistant-match.get", input),
-        call("work.origin-composition.get", input),
+        call("work.origin-composition-second.get", input),
       ]);
       if (findings.ok && composition.ok) {
         // NF-NAS-6B: counts that do not give the percent are not shown, as in PG-3 (compositionOfAnswer).

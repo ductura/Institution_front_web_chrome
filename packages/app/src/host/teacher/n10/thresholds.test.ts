@@ -73,30 +73,42 @@ describe("faculty rules: model", () => {
 });
 
 describe("faculty rules: read", () => {
-  it("asks work.origin-thresholds.get for the work", async () => {
-    const { transport, read } = reader(Response.json({ comparison: [{ origin: "pasted_unknown", state: "exceeded" }] }));
-    expect(await read()).toEqual({ kind: "ok", rows: [{ origin: "pasted_unknown", state: "exceeded" }] });
+  it("asks work.origin-thresholds-second.get for the work", async () => {
+    const { transport, read } = reader(Response.json({ comparison: [{ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 }] }));
+    expect(await read()).toEqual({ kind: "ok", rows: [{ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 }] });
     const [url, init] = transport.mock.calls[0] ?? [];
-    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-thresholds`);
+    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-thresholds/v2`);
     expect(init?.method).toBe("GET");
+  });
+
+  it("reads the threshold the faculty set for text entered without typing (unknown_input), last in the closed list", async () => {
+    const comparison = [
+      { origin: "unknown_input", state: "exceeded", measuredPercent: 9, thresholdPercent: 5 },
+      { origin: "pasted_unknown", state: "in_line", measuredPercent: 3, thresholdPercent: 5 },
+    ];
+    // Only the second route has the kind; the first one never names it, so nobody would see this rule.
+    const transport = vi.fn<typeof fetch>(async (url) =>
+      Response.json({ comparison: String(url).endsWith("/origin-thresholds/v2") ? comparison : comparison.slice(1) }));
+    const read = await readOriginThresholds(DOCUMENT, () => true, { baseUrl: ORIGIN, fetchImpl: transport });
+    expect(read).toEqual({ kind: "ok", rows: [comparison[1], comparison[0]] });
   });
 
   it("gives no rows when the faculty has no thresholds", async () => {
     expect(await reader(Response.json({ comparison: [] })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
-  it("keeps X and Y beside the label when the answer carries both (API 1.252.0, NF-NAS-6B)", async () => {
+  it("keeps X and Y beside every label (NF-NAS-6B)", async () => {
     const comparison = [
       { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
       { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
       { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
-      { origin: "imported_file", state: "for_review", measuredPercent: 3 },
+      { origin: "imported_file", state: "for_review", measuredPercent: 3, thresholdPercent: 2 },
     ];
     expect(await reader(Response.json({ comparison })).read()).toEqual({
       kind: "ok",
       rows: [
         { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
-        { origin: "imported_file", state: "for_review" },
+        { origin: "imported_file", state: "for_review", measuredPercent: 3, thresholdPercent: 2 },
         { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
         { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
       ],
@@ -112,6 +124,13 @@ describe("faculty rules: read", () => {
 
   it("refuses an answer with a share outside the contract, a label X and Y contradict, or an unknown state", async () => {
     for (const extra of [
+      { origin: "typed", state: "in_line", measuredPercent: 1, thresholdPercent: 120 },
+      { origin: "typed", state: "in_line", measuredPercent: -1, thresholdPercent: 10 },
+      { origin: "typed", state: "in_line", measuredPercent: "12", thresholdPercent: 20 },
+      { origin: "typed", state: "in_line", measuredPercent: 1, thresholdPercent: 10, percent: 12 },
+      { origin: "typed", state: "suspicious", measuredPercent: 12, thresholdPercent: 10 },
+      { origin: "typed", state: "in_line" },
+      { origin: "typed", state: "for_review", measuredPercent: 3 },
       { origin: "typed", state: "in_line", thresholdPercent: 120 },
       { origin: "typed", state: "in_line", measuredPercent: -1 },
       { origin: "typed", state: "in_line", measuredPercent: "12" },
@@ -160,6 +179,15 @@ describe("faculty rules: view", () => {
     expect(items[0]).toContain("izmjereno 2 % prema pravilu 5 %, nije dokaz autorstva");
     expect(items[0]).toContain("u skladu");
     expect(items[1]).not.toMatch(/\d|%/);
+  });
+
+  it("names the rule for text entered without typing, with its label, X and Y and the notice", async () => {
+    const rows = [{ origin: "unknown_input", state: "for_review", measuredPercent: 9, thresholdPercent: 5 }] as const;
+    const section = rulesSection(await show(withRules({ kind: "ok", rows })));
+    const item = section!.querySelector('[data-origin="unknown_input"]');
+    expect(item?.textContent).toContain("Uneseno bez tipkanja, izvor nije opažen");
+    expect(item?.textContent).toContain("izmjereno 9 % prema pravilu 5 %, nije dokaz autorstva");
+    expect(section!.textContent).toContain(text.rulesNotice);
   });
 
   it("shows nothing about faculty rules without thresholds or when they cannot be read", async () => {

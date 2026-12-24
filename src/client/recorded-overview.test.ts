@@ -30,24 +30,24 @@ function vectorApi(route: string, name: string) {
 
 describe("transfers into the work", () => {
   it("reads the three transfer kinds from the composition and leaves the others out", async () => {
-    const { call, fetchImpl } = vectorApi("work.origin-composition.get", "composed");
+    const { call, fetchImpl } = vectorApi("work.origin-composition-second.get", "composed");
     const answer = await createRecordedPort(call).transfers(WORK);
     expect(answer.kind).toBe("ready");
     if (answer.kind !== "ready") return;
     expect(answer.value.map((p) => p.kind)).toEqual(["imported_file", "pasted_known", "pasted_unknown"]);
-    expect(String(fetchImpl.mock.calls[0]![0])).toContain(`/works/${WORK}/origin-composition`);
+    expect(String(fetchImpl.mock.calls[0]![0])).toContain(`/works/${WORK}/origin-composition/v2`);
     expect((fetchImpl.mock.calls[0]![1]?.method ?? "GET").toUpperCase()).toBe("GET");
   });
 
   it("says a work with nothing recorded as zero, not as unavailable", async () => {
-    const answer = await createRecordedPort(vectorApi("work.origin-composition.get", "nothing-recorded").call).transfers(WORK);
+    const answer = await createRecordedPort(vectorApi("work.origin-composition-second.get", "nothing-recorded").call).transfers(WORK);
     expect(answer).toMatchObject({ kind: "ready" });
   });
 
   it("maps 401 to signedOut and every other refusal (404, 503) to the same unavailable", async () => {
-    expect(await createRecordedPort(vectorApi("work.origin-composition.get", "unauthorized").call).transfers(WORK)).toEqual({ kind: "signedOut" });
-    expect(await createRecordedPort(vectorApi("work.origin-composition.get", "not-found").call).transfers(WORK)).toEqual({ kind: "unavailable" });
-    expect(await createRecordedPort(vectorApi("work.origin-composition.get", "unavailable").call).transfers(WORK)).toEqual({ kind: "unavailable" });
+    expect(await createRecordedPort(vectorApi("work.origin-composition-second.get", "unauthorized").call).transfers(WORK)).toEqual({ kind: "signedOut" });
+    expect(await createRecordedPort(vectorApi("work.origin-composition-second.get", "not-found").call).transfers(WORK)).toEqual({ kind: "unavailable" });
+    expect(await createRecordedPort(vectorApi("work.origin-composition-second.get", "unavailable").call).transfers(WORK)).toEqual({ kind: "unavailable" });
   });
 
   it("is unavailable when the call throws or the answer lacks a transfer kind", async () => {

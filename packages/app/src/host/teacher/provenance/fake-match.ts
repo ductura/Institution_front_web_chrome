@@ -1,4 +1,4 @@
-// Invented answers of work.assistant-match.get and work.origin-composition.get for the assistant match section
+// Invented answers of work.assistant-match.get and work.origin-composition-second.get for the assistant match section
 // (PIL-P1-PODUDARANJE-KARTA). Tests only; no real person, conversation or text.
 import type { MatchCall } from "./contract";
 import type { MatchFinding, MatchRead } from "./match-model";
@@ -14,11 +14,16 @@ export const FAKE_FINDING: MatchFinding = {
   attachedAt: "2026-11-18T09:40:00.000Z",
 };
 
-/** The six parts of the composition, with the given share of `assistant_match` and the rest typed. */
+/** The recorded inputs of the invented work: 3 000 characters in 30 changes. */
+export const FAKE_BASIS = { characters: 3000, changes: 30 };
+
+const part = (kind: string, percent: number, changes: number) => ({ kind, percent, characters: percent * 30, changes: percent === 0 ? 0 : changes });
+
+/** The seven parts of the composition, with the given share of `assistant_match` and the rest typed. */
 export const fakeParts = (matchPercent: number) => [
-  { kind: "typed", percent: 100 - matchPercent }, { kind: "assistant_inserted", percent: 0 },
-  { kind: "assistant_match", percent: matchPercent }, { kind: "imported_file", percent: 0 },
-  { kind: "pasted_known", percent: 0 }, { kind: "pasted_unknown", percent: 0 },
+  part("typed", 100 - matchPercent, matchPercent === 0 ? 30 : 26), part("assistant_inserted", 0, 0),
+  part("assistant_match", matchPercent, 4), part("imported_file", 0, 0),
+  part("pasted_known", 0, 0), part("pasted_unknown", 0, 0), part("unknown_input", 0, 0),
 ];
 
 /** A port that answers with the given read and counts the calls. */

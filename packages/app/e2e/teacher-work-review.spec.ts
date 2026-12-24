@@ -44,17 +44,18 @@ async function fakeServer(page: Page) {
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
       case "/api/v1/process-summary/details": return route.fulfill({ status: 404, json: { error: "not_found" } });
       // NF-NAS-6B: X and Y as API 1.252.0 sends them.
-      case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [
+      case `/api/v1/works/${documentId}/origin-thresholds/v2`: return route.fulfill({ json: { comparison: [
         { origin: "pasted_unknown", state: "for_review", measuredPercent: 10, thresholdPercent: 5 },
       ] } });
       case `/api/v1/works/${documentId}/assistant-match`: return matchFails
         ? route.fulfill({ status: 503, json: { error: "unavailable" } })
         : route.fulfill({ json: { findings: [FINDING] } });
       // NF-NAS-6B: the counts and the basis of API 1.252.0; every percent follows from them.
-      case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
+      case `/api/v1/works/${documentId}/origin-composition/v2`: return route.fulfill({ json: { parts: [
         { kind: "typed", percent: 86, characters: 2580, changes: 20 }, { kind: "assistant_inserted", percent: 0, characters: 0, changes: 0 },
         { kind: "assistant_match", percent: 4, characters: 120, changes: 4 }, { kind: "imported_file", percent: 0, characters: 0, changes: 0 },
         { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 10, characters: 300, changes: 6 },
+        { kind: "unknown_input", percent: 0, characters: 0, changes: 0 },
       ], basis: { characters: 3000, changes: 30 } } });
       case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v3`:
         return route.fulfill({ json: { state: "none", payload: null, declarationSha256: null } });
@@ -171,7 +172,7 @@ for (const [width, tab, label] of [[320, "izjava", t.tabDeclaration], [1440, "po
     const reads: string[] = [];
     page.on("request", req => {
       const path = new URL(req.url()).pathname;
-      if (/\/(declaration-v3|origin-composition|process-summary|origin-thresholds|assistant-match)$/.test(path)) reads.push(path);
+      if (/\/(declaration-v3|origin-composition\/v2|process-summary|origin-thresholds\/v2|assistant-match)$/.test(path)) reads.push(path);
     });
     let state: "nije_predano" | "predano" | "ceka" = "nije_predano";
     let confirmed = false;

@@ -1,4 +1,4 @@
-// NF-NAS-6B: the teacher's read of work.origin-composition.get with the counts of API 1.252.0 (NF-NAS-6-SRV).
+// NF-NAS-6B: the teacher's read of work.origin-composition-second.get with the counts of API 1.252.0 (NF-NAS-6-SRV).
 // Since then every part carries `characters` and `changes` and the answer a `basis` of all recorded inputs in the
 // work; the percent is round(100 * characters / basis.characters, 1). The student's reader keeps only the percent;
 // this one keeps the counts, so the teacher's screens can say „18 % svih zabilježenih unosa u radu, 1 240 od 6 900
@@ -12,7 +12,7 @@ import { ORIGIN_KINDS, type OriginComposition, type OriginKind, type OriginRead 
 export type CountedPart = { readonly kind: string; readonly percent: number; readonly characters?: number; readonly changes?: number };
 export type CompositionAnswer = { readonly parts: readonly CountedPart[]; readonly basis?: { readonly characters: number; readonly changes: number } };
 
-const OPERATION = "work.origin-composition.get";
+const OPERATION = "work.origin-composition-second.get";
 
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 

@@ -1,7 +1,7 @@
 "use client";
 
 // PRIKAZ-RADA-WEB-STUDENT: the teacher's facts column on the student's submitted work, from the same routes the
-// teacher's view reads (projection.process-summary.post, work.versions.get and work.origin-thresholds.get), so the
+// teacher's view reads (projection.process-summary.post, work.versions.get and work.origin-thresholds-second.get), so the
 // student sees what the teacher sees (P-1 2.2). The whole course of the work is in "Reprodukcija".
 import { useEffect, useState } from "react";
 

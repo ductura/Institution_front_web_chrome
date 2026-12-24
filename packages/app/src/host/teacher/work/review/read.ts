@@ -3,7 +3,7 @@
 //   teacher.courses.get                                  course name, assignment title, kind of work and deadline (PG-1)
 //   teacher.assignment-grade.get                         eligible, or 409 practice_assignment (PG-10)
 //   projection.process-summary.post / …-details.post     record state, sessions, pastes, transfers from the Asistent (PG-4)
-//   work.origin-thresholds.get                           faculty rules (PG-4)
+//   work.origin-thresholds-second.get                    faculty rules (PG-4)
 // The assistant match is read by the provenance reader (work.assistant-match.get). teacher.work.get has no course
 // name or task title; they come from the teacher's own course list, and when it does not list the assignment the
 // header says so instead of guessing. Every function here never throws.

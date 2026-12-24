@@ -37,7 +37,7 @@ export interface N10Port {
   summary(documentId: string): Promise<SummaryOutcome>;
   details(documentId: string): Promise<DetailsOutcome>;
   versions(documentId: string): Promise<VersionsOutcome>;
-  /** work.origin-thresholds.get; a port without it shows no faculty rules. */
+  /** work.origin-thresholds-second.get; a port without it shows no faculty rules. */
   thresholds?(documentId: string): Promise<ThresholdsOutcome>;
   /** teacher.submission-notes.get (NAS-51); a port without it says the notes are not available. */
   notes?(documentId: string): Promise<NotesOutcome>;

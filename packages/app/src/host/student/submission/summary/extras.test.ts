@@ -45,17 +45,18 @@ describe("process summary extras (F4-PRE-R04)", () => {
   });
 
   it("labels the provenance shares and marks, and fails as a whole when one read fails", async () => {
-    const kinds = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"];
-    const parts = kinds.map((kind, i) => ({ kind, percent: i === 0 ? 80 : i === 5 ? 20 : 0 }));
+    const kinds = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input"];
+    const parts = kinds.map((kind, i) => ({ kind, percent: i === 0 ? 80 : i === 5 ? 15 : i === 6 ? 5 : 0, characters: i === 0 ? 80 : i === 5 ? 15 : i === 6 ? 5 : 0, changes: i === 0 ? 8 : i > 4 ? 1 : 0 }));
     const segments = [{ blockId: GUID, start: 0, end: 5, kind: "pasted_unknown", segmentRef: null }];
-    const read = await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }), "work.origin-segments.get": ok({ revision: 4, segments }) }));
+    const read = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }), "work.origin-segments.get": ok({ revision: 4, segments }) }));
     expect(read.kind === "ready" && read.value.shares[0]).toBe("Tipkano: 80 %");
+    expect(read.kind === "ready" && read.value.shares[6]).toBe("Uneseno bez tipkanja: 5 %");
     expect(read.kind === "ready" && read.value.marks).toEqual(["Zalijepljeno, izvor nepoznat: 1"]);
     // Dictated text (input without a key) is not named a paste.
     const dictated = [{ ...segments[0]!, unknownInput: true }];
-    const own = await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }), "work.origin-segments.get": ok({ revision: 4, segments: dictated }) }));
+    const own = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }), "work.origin-segments.get": ok({ revision: 4, segments: dictated }) }));
     expect(own.kind === "ready" && own.value.marks).toEqual(["Uneseno bez tipkanja: 1"]);
-    expect(await readProvenance("d1", call({ "work.origin-composition.get": ok({ parts }) }))).toEqual({ kind: "unavailable" });
+    expect(await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }) }))).toEqual({ kind: "unavailable" });
   });
 
   it("readExtras settles each part alone", async () => {

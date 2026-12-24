@@ -7,7 +7,7 @@ import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
 import type { OriginComposition, OriginKind } from "../../provenance/origin";
-import { kindLabel, shareOfBasis } from "../../provenance/origin-model";
+import { kindLabel, shareOfBasis, unknownShares } from "../../provenance/origin-model";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
@@ -23,8 +23,8 @@ export function compositionRows(c: OriginComposition): readonly CompositionRow[]
   }));
 }
 
-/** Pasted text of unknown origin asks for an explanation, not a sanction. */
-export const hasUnknown = (c: OriginComposition): boolean => c.shares.some((s) => s.kind === "pasted_unknown" && s.codePoints > 0);
+/** Text of unknown origin asks for an explanation, not a sanction. */
+export const hasUnknown = (c: OriginComposition): boolean => unknownShares(c).length > 0;
 
 // ---- PG-5 ----
 

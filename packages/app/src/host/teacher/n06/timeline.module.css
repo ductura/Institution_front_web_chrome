@@ -89,6 +89,7 @@
 .shareBar rect[data-kind="assistant_inserted"], .legend i[data-kind="assistant_inserted"] { fill: var(--accent); background: var(--accent); opacity: 1; }
 .shareBar rect[data-kind="assistant_match"], .legend i[data-kind="assistant_match"] { fill: var(--accent-hover); background: var(--accent-hover); opacity: 1; }
 .shareBar rect[data-kind="pasted_known"], .legend i[data-kind="pasted_known"] { fill: var(--p-unknown); background: var(--p-unknown); opacity: 1; }
+.shareBar rect[data-kind="unknown_input"], .legend i[data-kind="unknown_input"] { opacity: 1; }
 .legend { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .legend i { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 2px; }

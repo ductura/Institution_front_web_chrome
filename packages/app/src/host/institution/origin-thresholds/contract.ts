@@ -7,20 +7,13 @@
 // There are no default thresholds: a kind the server does not list has none. Only the institution
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
-import { MARK_KINDS, ORIGIN_KINDS, type MarkKind } from "../../teacher/provenance/origin";
+import { ORIGIN_KINDS, type OriginKind } from "../../teacher/provenance/origin";
 import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 
-/** Every kind that may hold a threshold: the six origins and `unknown_input`. */
-export const THRESHOLD_KINDS = MARK_KINDS;
-export type ThresholdKind = MarkKind;
-
-/**
- * The kinds the administrator is offered: the six origins always, `unknown_input` only while it holds a threshold.
- * The work's summary still counts that text as `pasted_unknown`, so a new threshold for it would change nothing.
- */
-export const offeredKinds = (rows: readonly OriginThreshold[]): readonly ThresholdKind[] =>
-  THRESHOLD_KINDS.filter((kind) => (ORIGIN_KINDS as readonly string[]).includes(kind) || rows.some((row) => row.origin === kind));
+/** Every kind that may hold a threshold, `unknown_input` too: the student and the teacher read all of them. */
+export const THRESHOLD_KINDS = ORIGIN_KINDS;
+export type ThresholdKind = OriginKind;
 
 export const STRICTNESS = ["hard", "soft"] as const;
 export type Strictness = (typeof STRICTNESS)[number];

@@ -76,6 +76,7 @@ const KIND_LABEL: Record<OriginKind, string> = {
   imported_file: originText.kindImportedFile,
   pasted_known: originText.kindPastedKnown,
   pasted_unknown: originText.kindPastedUnknown,
+  unknown_input: originText.kindUnknownInput,
 };
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 

@@ -1,7 +1,7 @@
 // Read-only overview for the dialog "Što Ductura bilježi dok pišeš" (F4-EDI-R06): the student's
 // conversations with the assistant, the transfers into the work (import, paste) and, when the
 // contract gives a way to list them, the attachments. Only existing routes of the contract extract:
-// student.assistant-conversations.get (per assignment) and work.origin-composition.get (per work).
+// student.assistant-conversations.get (per assignment) and work.origin-composition-second.get (per work).
 // There is no route that lists the attachments of a work (work.attachments.get reads one by id),
 // so the screen says that honestly instead of guessing a number.
 //
@@ -34,7 +34,7 @@ function failed(result: { readonly ok: false; readonly status: number }): Answer
   return result.status === 401 ? { kind: "signedOut" } : UNAVAILABLE;
 }
 
-function transfersOf(result: ApiResult<"work.origin-composition.get">): Answer<Transfers> {
+function transfersOf(result: ApiResult<"work.origin-composition-second.get">): Answer<Transfers> {
   if (!result.ok) return failed(result);
   const parts: unknown = result.body.parts;
   if (!Array.isArray(parts)) return UNAVAILABLE;
@@ -65,7 +65,7 @@ export function createRecordedPort(call: Call = createApi()): RecordedPort {
   return {
     async transfers(documentId) {
       try {
-        return transfersOf(await call("work.origin-composition.get", { params: { documentId }, query: undefined, body: undefined }));
+        return transfersOf(await call("work.origin-composition-second.get", { params: { documentId }, query: undefined, body: undefined }));
       } catch {
         return UNAVAILABLE;
       }
