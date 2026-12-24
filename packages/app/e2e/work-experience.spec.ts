@@ -238,41 +238,63 @@ for (const theme of ["dark", "light"] as const) {
     await info.attach("sample-measurements", { body: JSON.stringify(Object.fromEntries(reference), null, 2), contentType: "application/json" });
   });
 
-  test(`submitted work keeps the sample manuscript and the exact receipt snapshot (${theme})`, async ({ page }, info) => {
+  test(`a submitted work opens on the prototype's screen with the exact receipt snapshot (${theme})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await keepTheme(page, theme);
     const calls = await institution(page, "submitted");
-    await sample(page, theme);
-    const reference = new Map<number, Measures>();
-    for (const size of VIEWS) reference.set(size.width, await view(page, info, "sample", theme, size));
-
     await page.goto(PATH);
-    const editor = page.locator("[data-submitted-editor] .ProseMirror");
-    await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
-    await expect(editor).toHaveAttribute("contenteditable", "false");
+    const paper = page.locator("[data-predani-rad] #material");
+    await expect(paper.locator("[data-p]").first()).toHaveText(PARAGRAPH, { timeout: 20_000 });
+    await expect(paper.getByRole("heading", { level: 2, name: CHAPTER })).toBeVisible();
+    await expect(paper.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
     await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
-    await expect(page.locator("[data-submitted-bar]")).toHaveCount(0);
-    const receipt = page.getByRole("link", { name: "Otvori potvrdu o predaji", exact: true });
-    await expect(receipt).toHaveAttribute("href", `${PATH}/predaja/potvrda`);
+    await expect(page.locator("[data-predani-rad]")).toHaveAttribute("data-paper", theme);
     for (const size of VIEWS) {
-      sameManuscript(await view(page, info, "submitted", theme, size), reference.get(size.width)!, `submitted/${theme}/${size.width}`);
-      await expect(receipt, `receipt/${theme}/${size.width}`).toBeInViewport({ ratio: .99 });
-      if (size.width === 1440) await expect(page.locator('aside[aria-label="Struktura rada"]').getByText(CHAPTER, { exact: false }).first()).toBeVisible();
-      if (size.width === 1440) await expect(page.locator("footer")).toContainText("18 riječi");
+      await page.setViewportSize(size);
+      await settle(page);
+      await expect(paper.locator("[data-p]").first(), `${theme}/${size.width}`).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `no overflow at ${size.width}`).toBe(true);
+      await expect(page.locator(size.width > 980 ? "#rail" : "#pocket")).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`submitted-${size.width}-${theme}.png`), animations: "disabled", caret: "hide" });
     }
-    await page.locator('[data-student-dock=""] [data-dock="contents"]').click();
-    const contents = page.getByRole("dialog", { name: "Struktura rada" });
-    await expect(contents.getByText(CHAPTER, { exact: false }).first()).toBeVisible();
-    await expect(contents.locator("[data-submitted-word-count]")).toHaveText("Riječi: 18");
-    await expect(contents.locator('[data-dock="write"]')).toHaveText("Čitaj");
+    await page.setViewportSize(VIEWS[0]);
+    const rail = page.getByRole("complementary", { name: "Pregled predanog rada" });
+    await expect(rail.getByRole("heading", { name: "Rad je predan" })).toBeVisible();
+    await expect(rail.getByRole("button", { name: CHAPTER })).toBeVisible();
+    await page.getByRole("button", { name: "Postavke čitanja" }).click();
+    const other = theme === "dark" ? "Svijetli" : "Tamni";
+    await page.getByRole("dialog").getByRole("button", { name: other, exact: true }).click();
+    await expect(page.locator("[data-predani-rad]")).toHaveAttribute("data-paper", theme === "dark" ? "light" : "dark");
     await page.keyboard.press("Escape");
-    await changePaperAndRestore(page, theme);
     expect(calls.versions.length).toBeGreaterThan(0);
     expect([...new Set(calls.versions)]).toEqual([VERSION_PATH]);
     expect(calls.writes, "the receipt snapshot must not open a writing journal or send a mutation").toEqual([]);
-    expect(await page.evaluate(() => localStorage.getItem("ductus.sheetTheme"))).toBe(theme);
   });
 }
+
+test("a returned work first shows what to correct, then opens the editor and stays there", async ({ page }) => {
+  await institution(page, "in_progress");
+  const history = vector("student.submission-history.get", "history") as { events: { kind: string; submissionId: string }[] };
+  await page.route(`**/api/v1/student/assignments/${ID}/submission/history`, (route) => route.fulfill({ json: { ...history, events: history.events.filter((e) => e.kind === "submission").slice(0, 1) } }));
+  await page.route("**/api/v1/works/*/revision-due", (route) => route.fulfill({ json: { returned: { round: 1, revisionDueAt: "2099-01-10T09:00:00.000Z", returnedAt: "2099-01-01T10:00:00.000Z" } } }));
+  await page.route("**/api/v1/works/*/revision-plans", (route) => route.fulfill({ json: { plans: [{
+    id: "00000000-0000-4000-8000-00000000e401", revision: PAYLOAD.revision, createdAt: "2099-01-01T10:00:00.000Z",
+    items: [{ id: "00000000-0000-4000-8000-00000000e411", position: 1, text: "Dopuni opažanja izvorom.", nodeId: "8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46", steps: [] }],
+  }] } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(PATH);
+  const rail = page.getByRole("complementary", { name: "Pregled predanog rada" });
+  await expect(rail.getByRole("heading", { name: "Zatražena je dorada" })).toBeVisible({ timeout: 20_000 });
+  await rail.getByRole("button", { name: /Dopuni opažanja izvorom/ }).click();
+  await expect(page.locator("#material .fr-hit").first()).toBeVisible();
+  await page.locator("#mast").getByRole("button", { name: "Nastavi pisati" }).click();
+  await page.getByRole("button", { name: "Otvori editor" }).click();
+  const editor = page.locator('.editor-surface .ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
+  await expect(page).toHaveURL(new RegExp(`${PATH}\\?pisanje=1$`));
+  await page.reload();
+  await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
+});
 
 // Reload the same assignment through the in_progress route without making
 // edits. Selection changes exercise the ninth control without mutating text.
@@ -341,37 +363,6 @@ test.describe("Mobile dock after Start and on return", () => {
     });
   }
 });
-
-for (const width of [1440, 320]) {
-  const phone = width === 320;
-  test.describe(`submitted at ${width} px`, () => {
-    test.use({ hasTouch: phone, viewport: { width, height: 844 } });
-    test("the mentor preview opens and closes on the same immutable submitted revision", async ({ page }) => {
-      const calls = await institution(page, "submitted");
-      await page.goto(PATH);
-      const editor = page.locator("[data-submitted-editor] .ProseMirror");
-      await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
-      const mentor = page.locator("button[data-mentor-switch]");
-      await expect(mentor).toHaveAttribute("aria-pressed", "false");
-      for (const pressed of ["true", "false"]) {
-        await expect(mentor).toBeInViewport({ ratio: 0.99 });
-        if (phone) await mentor.tap(); else await mentor.click();
-        await expect(mentor).toHaveAttribute("aria-pressed", pressed);
-        if (phone && pressed === "true") {
-          const sheet = page.locator('dialog[data-drawer-side="right"]');
-          await expect(sheet).toBeVisible();
-          await sheet.locator('[data-student-dock="sheet"] [data-dock="write"]').tap();
-          await expect(sheet).toBeHidden();
-        }
-        await expect(editor).toHaveAttribute("contenteditable", "false");
-        await expect(editor).toContainText(PARAGRAPH);
-        await expect(page).toHaveURL(new RegExp(`${PATH}$`));
-      }
-      expect([...new Set(calls.versions)]).toEqual([VERSION_PATH]);
-      expect(calls.writes).toEqual([]);
-    });
-  });
-}
 
 test("numbered paper keeps the introduction and its first paragraph together on desktop and phone", async ({ page }, info) => {
   test.setTimeout(120_000);
