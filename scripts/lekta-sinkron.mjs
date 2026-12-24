@@ -92,7 +92,7 @@ const inTree = new Set(list);
 // datoteke uvoze. Granica paketa: UI, integracije, auth, sesija, analitika i tajni podaci
 // ostaju vani; uvozi prema njima ostaju neriješeni i ispisuju se kao "Izvan paketa".
 // Komercijalni dio (cjenik, naplata, referral) nije u paketu.
-const VANI = [/(^|\/)(repair-pricing|pricing|referral[^/]*)\.(test\.)?ts$/, /^src\/ui\/(?!(repair-items|repair-accepted-values|mentor-override|mentor-repair-support)\.ts$)/, /^src\/(integration|auth|session|analytics|referral)\//, /^data\/(profiles\/verified-profiles\.json|verification\/ledger\.json|sources\/source-registry\.json)$/];
+const VANI = [/(^|\/)(repair-pricing|pricing|referral[^/]*)\.(test\.)?ts$/, /^src\/ui\/(?!(repair-items|repair-accepted-values|mentor-override|mentor-repair-support|toc-offer)\.ts$)/, /^src\/(integration|auth|session|analytics|referral)\//, /^data\/(profiles\/verified-profiles\.json|verification\/ledger\.json|sources\/source-registry\.json)$/];
 const importRe = /(?:from|import)\s*\(?\s*['"](\.[^'"?]+)(?:\?[^'"]*)?['"]/g;
 const resolveIn = (from, spec) => {
   const b = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
@@ -162,6 +162,15 @@ for (const p of [...tests]) {
 const wanted = new Map();
 for (const p of srcSet) wanted.set(p, read(p));
 for (const p of tests) wanted.set(p, read(p));
+// Zlatni zapisi koje ti testovi čitaju (toMatchFileSnapshot) dolaze s pina. Bez njih bi ih Vitest lokalno sam zapisao iz
+// paketa, a u CI-ju pao. Samo tekst i JSON pod imenom *-golden; snimke .docx radova (__snapshots__) ostaju vani.
+for (const [t, buf] of [...wanted].filter(([p]) => jeTest(p))) {
+  for (const m of buf.toString("utf8").matchAll(/toMatchFileSnapshot\(\s*['"](\.[^'"]+)['"]/g)) {
+    const zlatni = path.posix.normalize(path.posix.join(path.posix.dirname(t), m[1]));
+    if (!inTree.has(zlatni) || !/^tests\/fixtures\/[^/]+-golden\.(txt|json)$/.test(zlatni)) throw new Error(`${t}: zlatni zapis ${zlatni} nije u Lekti ili nije dopušten`);
+    wanted.set(zlatni, read(zlatni));
+  }
+}
 
 // Doslovni pin (prije prilagodbi) za --pristine i --zapisi-prilagodbe.
 const pristine = new Map(wanted);
