@@ -14,8 +14,6 @@ export type TourClose = "finish" | "skip" | "dismiss";
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 6;
 const CARD_W = 340;
-/** The sheet the student writes in. */
-export const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
 /** The same phone as in EditorShell. */
 const PHONE = "(any-pointer: coarse) and (max-width: 920px)";
 
@@ -34,7 +32,8 @@ function measure(selector: string): Box | null {
   return { x: r.x - PAD, y: r.y - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 };
 }
 
-export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourStep[]; onClose: (how: TourClose) => void }) {
+/** `focusText` puts the keyboard into the text without moving the sheet; asked only when the tour had no opener. */
+export function SpotlightTour({ steps: all, onClose, focusText }: { steps: readonly TourStep[]; onClose: (how: TourClose) => void; focusText?: () => void }) {
   // A step whose part is not on the page (a closed panel, a narrow screen) is skipped for the whole tour.
   const [steps] = useState(() => all.filter((s) => visible(s.target) !== null));
   const [index, setIndex] = useState(0);
@@ -70,12 +69,14 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   // bottom bar before the student chose to write. Declared before the effect that moves focus onto the card, so it
   // reads the opener first.
   const shown = steps.length > 0;
+  const intoText = useRef(focusText);
+  useEffect(() => { intoText.current = focusText; });
   useEffect(() => {
     if (!shown) return;
     const before = document.activeElement as HTMLElement | null;
     return () => {
       if (before && before !== document.body && before.isConnected) before.focus();
-      else if (!window.matchMedia?.(PHONE).matches) document.querySelector<HTMLElement>(EDITOR_SHEET)?.focus({ preventScroll: true });
+      else if (!window.matchMedia?.(PHONE).matches) intoText.current?.();
     };
   }, [shown]);
   useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);

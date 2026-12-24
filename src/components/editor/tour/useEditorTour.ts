@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { readJournalScope } from "../EditorPage.scope";
-import { EDITOR_SHEET, type TourClose } from "./SpotlightTour";
+import type { TourClose } from "./SpotlightTour";
 
-/** The tour opens by itself this long after the sheet is there. */
+/** The tour opens by itself this long after the sheet is ready. */
 export const TOUR_DELAY_MS = 700;
+/** The sheet the student writes in; the delay starts once it is there. */
+const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
 
 const seenHere = new Set<string>();
 type Store = () => Pick<Storage, "getItem" | "setItem">;

@@ -36,6 +36,13 @@ async function open(page: Page) {
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
 }
 
+/** How far everything around the sheet is scrolled, the window included. */
+const scrolled = (page: Page) => editor(page).evaluate((sheet) => {
+  const all = [Math.round(window.scrollY)];
+  for (let box = sheet.parentElement; box; box = box.parentElement) all.push(Math.round(box.scrollTop));
+  return all;
+});
+
 /** The tour stays away: it would have come 700 ms after opening. */
 async function staysAway(page: Page) {
   await page.waitForTimeout(2000);
@@ -101,12 +108,18 @@ test("left open or closed with Esc, the tour comes back with the next visit", as
 });
 
 test("'Preskoči vodič' marks it seen: it does not come back by itself", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await server(page);
   await open(page);
+  await expect(tour(page)).toBeVisible();
+  const before = await scrolled(page);
   await tour(page).getByRole("button", { name: "Preskoči vodič" }).click();
   await expect(tour(page)).toHaveCount(0);
   // The student can write at once, without a click on the sheet.
   await expect(editor(page)).toBeFocused();
+  // The sheet stays where it was: ProseMirror would bring the cursor into view a moment after a bare focus.
+  await page.waitForTimeout(500);
+  expect(await scrolled(page)).toEqual(before);
   await page.keyboard.type("Oglednapisanje");
   await expect(editor(page)).toContainText("Oglednapisanje");
   await page.reload();
