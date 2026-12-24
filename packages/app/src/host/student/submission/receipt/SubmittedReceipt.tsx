@@ -21,7 +21,7 @@ import { wordCount } from "../submit/model";
 import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
-import { replayLink } from "../../../teacher/n09/entry";
+import { replayLink } from "../../../shared/replay-entry/entry";
 import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
 import { historyText } from "../history/messages.hr";

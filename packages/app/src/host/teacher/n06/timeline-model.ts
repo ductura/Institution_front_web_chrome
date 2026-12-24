@@ -3,7 +3,7 @@
 // Daniel's request; D-317 allows them as a fact, not a verdict. No network call here.
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
-import { ORIGIN_KINDS, type OriginComposition, type OriginKind } from "../provenance/origin";
+import { ORIGIN_KINDS, type OriginComposition, type OriginKind } from "../../shared/provenance/origin";
 
 type Items = ProcessSummaryV1["sessions"]["items"];
 type Listed = ProcessSummaryV1["pastes"]["listed"];

@@ -8,10 +8,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LinkArrow, reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { replayLink } from "../n09/entry";
-import type { OriginComposition } from "../provenance/origin";
-import { readTeacherComposition } from "../provenance/composition-read";
-import { percentHr, teacherShareRows } from "../provenance/origin-model";
+import { replayLink } from "../../shared/replay-entry/entry";
+import type { OriginComposition } from "../../shared/provenance/origin";
+import { readTeacherComposition } from "../../shared/provenance/composition-read";
+import { percentHr, teacherShareRows } from "../../shared/provenance/origin-model";
 import { at, characters, duration } from "../n10/model";
 import { curveOf } from "./curve-model";
 import { workFrameMessages as text } from "./messages.hr";

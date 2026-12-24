@@ -6,7 +6,7 @@
 // The candidates come from work.origin-segments.get and work.assistant-match.get (both already read by the map).
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { writeOutcome, type AnyAnswer } from "../../shared/actions/write-outcome";
+import { writeOutcome, type AnyAnswer } from "../actions/write-outcome";
 import { candidatesOf, type Candidate, type Exclusion, type ExclusionReason, type ExclusionTarget } from "./model";
 
 export type ExclusionsRead =

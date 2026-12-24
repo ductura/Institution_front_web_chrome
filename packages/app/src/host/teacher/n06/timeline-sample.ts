@@ -1,7 +1,7 @@
 // PRIKAZ-RADA-GRAF: a local sample of several sessions for viewing "Kako je rad nastao" against the fake server, which
 // records one session. Used only when NEXT_PUBLIC_PRIKAZ_PRIMJER is "1" in a local dev server; synthetic, no real data.
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
-import type { OriginComposition } from "../provenance/origin";
+import type { OriginComposition } from "../../shared/provenance/origin";
 
 export const SAMPLE_ON = process.env.NEXT_PUBLIC_PRIKAZ_PRIMJER === "1";
 

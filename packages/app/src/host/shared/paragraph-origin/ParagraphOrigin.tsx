@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, DataTable, type DataTableColumn } from "@ductura/ui";
 
-import { WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
+import { WorkPanel, workPageStyles as styles } from "../work-page/WorkPage";
 import { markedTextMessages as mapText } from "../provenance/text-messages.hr";
 import { readMarkedText, type TextCall, type TextState } from "../provenance/text-read";
 import { paragraphOrigin, type ParagraphRow } from "./model";

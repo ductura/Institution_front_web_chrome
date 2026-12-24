@@ -4,8 +4,8 @@
 import { createApi } from "../../../../../../../src/client/api";
 import { listComments, type ListOutcome } from "../../../../../../../src/client/comments";
 import { createEventDisputes, type DisputeListOutcome } from "../../../../../../../src/client/event-disputes";
-import type { OriginRead } from "../../provenance/origin";
-import { readTeacherComposition } from "../../provenance/composition-read";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import { readTeacherComposition } from "../../../shared/provenance/composition-read";
 import type { DraftsRead } from "../../comment-bank/model";
 import { draftCommentsPort } from "../../comment-bank/port";
 

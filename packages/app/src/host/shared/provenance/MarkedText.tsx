@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Button, DataTable, Skeleton, type DataTableColumn } from "@ductura/ui";
 
-import { workPageStyles as styles } from "../n07/WorkPage";
+import { workPageStyles as styles } from "../work-page/WorkPage";
 
 import { excerpt, nextMark, nextMarkOfKind, originFacts, type Mark, type MarkedBlock, type OriginFact, type Run } from "./marked-text";
 import { provenanceText as p } from "./messages.hr";
