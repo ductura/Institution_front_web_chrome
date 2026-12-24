@@ -20,10 +20,17 @@ const PAIRED: Record<string, string[]> = {
   "teacher.assignment-overview.get": ["assignment-facts/read.ts"],
   "teacher.assignment-follow-up.get": ["assignment-facts/read.ts"],
 };
-const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" })
+/** The teacher's screen of a submitted work lives beside this folder (#2937); its files carry the prefix. */
+const SUBMITTED = "../submitted/teacher/";
+const filesOf = (folder: string) => readdirSync(join(import.meta.dirname, folder), { recursive: true, encoding: "utf8" }).map((file) => `${folder}${file}`);
+const sources = [...filesOf(""), ...filesOf(SUBMITTED)]
   // Fake ports answer calls in tests; they never send one.
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|(?:^|\/)fake-port\.tsx?$/.test(file))
   .map((file) => ({ file, code: readFileSync(join(import.meta.dirname, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "") }));
+
+it("the scan covers the screen of a submitted work too", () => {
+  expect(sources.map(({ file }) => file)).toContain(`${SUBMITTED}TeacherSubmitted.tsx`);
+});
 
 it.each(Object.entries(FIRST_ROUTES))("only the shared readers ask %s, and they also ask the second route", (first, { second, readers }) => {
   expect(sources.length).toBeGreaterThan(100);
