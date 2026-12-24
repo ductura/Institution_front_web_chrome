@@ -132,6 +132,8 @@ for (const role of ["student", "teacher"] as const) {
     await view.getByRole("searchbox").fill("Prvi dio");
     await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
     await expect(count.getByRole("listitem")).toHaveText(["Izvan odabrane sesije: 3", "Bez traženog teksta: 4"]);
+    // The shell rules every plain list; the reasons are one wrapped line of text, without rules between them.
+    expect(await count.getByRole("listitem").evaluateAll(items => items.map(item => getComputedStyle(item).borderBottomWidth))).toEqual(["0px", "0px"]);
     await expect(count).toContainText("Ista promjena može biti ubrojena u više razloga.");
     await view.getByRole("searchbox").fill("nema-ovakve-izmjene");
     await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 0 od 5, nije prikazano 5.");

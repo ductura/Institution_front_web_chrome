@@ -73,10 +73,15 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     const active: Condition[] = [];
     if (session) active.push({ reason: hm.session, keeps: g => String(g.session) === session });
     if (kind) active.push({ reason: hm.kind, keeps: g => g.kind === kind });
-    if (needle) active.push({ reason: hm.query, keeps: matches.size ? (_, index) => matches.has(index) : g => normalizeQuery(title(g)).includes(needle) });
+    if (needle && matches.size) active.push({ reason: hm.query, keeps: (_, index) => matches.has(index) });
+    else if (needle) {
+      // `keeps` runs for every single change, so the titles are compared once for each group.
+      const named = new Set(groups.filter(g => normalizeQuery(title(g)).includes(needle)));
+      active.push({ reason: hm.query, keeps: g => named.has(g) });
+    }
     if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
     return active;
-  }, [session, kind, needle, matches, marked, bookmarks.items]);
+  }, [groups, session, kind, needle, matches, marked, bookmarks.items]);
   const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
   const filtered = useMemo(() => {
     const exact = (index: number) => {

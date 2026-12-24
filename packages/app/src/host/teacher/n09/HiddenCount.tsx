@@ -8,7 +8,7 @@ export function HiddenCount({ result }: { result: ReturnType<typeof hiddenChange
   return <div className={css.hiddenCount} aria-live="polite" aria-atomic="true" data-hidden-count="">
     {reasons.length > 0 && <>
       <p>{hm.count(shown, total, hidden)}</p>
-      {hidden > 0 && <ul>{reasons.filter(r => r.count > 0).map(r => <li key={r.reason}>{hm.reason(r.reason, r.count)}</li>)}</ul>}
+      {hidden > 0 && <ul className={css.hiddenReasons}>{reasons.filter(r => r.count > 0).map(r => <li key={r.reason}>{hm.reason(r.reason, r.count)}</li>)}</ul>}
       {reasons.filter(r => r.count > 0).length > 1 && <p>{hm.overlap}</p>}
     </>}
   </div>;
