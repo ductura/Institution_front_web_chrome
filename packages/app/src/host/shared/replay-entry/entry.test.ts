@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { commentReplayLink, commentReturn, historyReplayLink, replayEntry, replayLink, sessionForTarget, type ReplayTarget } from "./entry";
-import { replayStart } from "./start";
 
 const work = "/aplikacija/nastavnik/rad/abc";
 const student = "/aplikacija/student/radni-prostor/zadatak";
@@ -30,18 +29,6 @@ describe("context passed to replay", () => {
       expect(replayEntry("?iz=history&verzija=" + param, student, "student").target).toBeNull();
       expect(replayEntry("?iz=history&verzija=" + param, work, "teacher").target).toBeNull();
     }
-  });
-
-  it("maps only the last step of the exact verified segment, even across a gap", () => {
-    const changes = [0, 0, 0, 2, 2, 3].map((segment, i) => ({ index: i + 1, segment, blockIds: [] }));
-    const start = (revision: number) => replayStart({ kind: "revision", revision }, changes, []);
-    expect(start(1)).toEqual({ index: 3, paragraph: null });
-    expect(start(2)).toBeNull();
-    expect(start(3)).toEqual({ index: 5, paragraph: null });
-    expect(start(4)).toEqual({ index: 6, paragraph: null });
-    expect(start(5)).toBeNull();
-    expect(start(0)).toBeNull();
-    expect(replayStart({ kind: "revision", revision: 1 }, [], [])).toBeNull();
   });
 
   it("round trips all scopes without using a user supplied return URL", () => {

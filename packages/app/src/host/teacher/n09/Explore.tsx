@@ -3,6 +3,7 @@ import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
+import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
@@ -87,6 +88,8 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     } else setExternal(cursor.index);
   }, [cursor, filtered]);
   const pick = (index: number) => { setExternal(null); setChosen(index); };
+  /** A change the filters leave out is still shown, with the note that says so. */
+  const go = (index: number) => { if (groupIndexAt(filtered, index) < 0) setExternal(index); else pick(index); };
   const outside = external === null ? undefined : groups[groupIndexAt(groups, external)];
   const position = groupIndexAt(filtered, chosen);
   const current = outside ?? filtered[Math.max(0, position)];
@@ -171,11 +174,12 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
           <span>{current.first}</span>
           <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step} onChange={e => {
             const index = Number(e.target.value);
-            if (outside && groupIndexAt(filtered, index) < 0) setExternal(index);
+            if (outside) go(index);
             else pick(index);
           }} />
           <span>{current.last}</span>
         </div>}
+        <MomentContext groups={groups} histories={histories} step={step} title={title} onPick={go} />
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}

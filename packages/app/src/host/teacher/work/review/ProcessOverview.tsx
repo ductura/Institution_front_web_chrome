@@ -3,9 +3,9 @@
 import { Button, Card, LinkArrow } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { readAssistantMatch, type MatchCall } from "../../provenance/contract";
-import type { MatchRead } from "../../provenance/match-model";
-import { Kv } from "../../n07/WorkPage";
+import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/contract";
+import type { MatchRead } from "../../../shared/provenance/match-model";
+import { Kv } from "../../../shared/work-page/WorkPage";
 import { assistantTransfers, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";

@@ -2,7 +2,7 @@
 
 import { DucturaMark, SegmentedControl, fold } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
-import { pinReplay, replayLink } from "../n09/entry";
+import { pinReplay, replayLink } from "../../shared/replay-entry/entry";
 import { reviewPath } from "../work/review/model";
 import styles from "./studio-dialog.module.css";
 

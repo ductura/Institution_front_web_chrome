@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { PAGES, resolve } from "../../../../routes";
-import { originText } from "../../../teacher/provenance/origin-messages.hr";
-import { shareRows } from "../../../teacher/provenance/origin-model";
+import { originText } from "../../../shared/provenance/origin-messages.hr";
+import { shareRows } from "../../../shared/provenance/origin-model";
 import { OriginView } from "./OriginView";
-import { readOfParts } from "./model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 import { originReader } from "./read";
 
 // Invented work; no real person or text.

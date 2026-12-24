@@ -8,7 +8,7 @@ import { preSubmitMessages as text } from "./messages.hr";
 
 const read = vi.fn();
 vi.mock("./read", () => ({ readSubmittedVersion: (...a: unknown[]) => read(...a) }));
-vi.mock("../n07/WorkPage", () => ({
+vi.mock("../../shared/work-page/WorkPage", () => ({
   WorkPanel: ({ children }: { children: unknown }) => h("section", null, children as never),
   StateBlock: ({ children }: { children: unknown }) => h("div", null, children as never),
   workPageStyles: { places: "places", acts: "acts" },

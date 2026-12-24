@@ -13,9 +13,9 @@ import { assignmentIdOf } from "../../../../../../../src/components/editor/Edito
 import { goToSignIn } from "../../../../../../../src/client/api.ts";
 import { messagesHr as t } from "../../../../../../../src/lib/i18n/messages.hr.ts";
 
-import type { OriginRead } from "../../../teacher/provenance/origin";
-import type { MatchCall } from "../../../teacher/provenance/contract";
-import { originText } from "../../../teacher/provenance/origin-messages.hr";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import type { MatchCall } from "../../../shared/provenance/contract";
+import { originText } from "../../../shared/provenance/origin-messages.hr";
 import { hostText } from "../../../../text";
 import { useHost } from "../../../context";
 import { useWorkDocument } from "../../other";

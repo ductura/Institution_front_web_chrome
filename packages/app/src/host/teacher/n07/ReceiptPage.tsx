@@ -28,7 +28,7 @@ import { readWorkPractice } from "./practice";
 import { workFrameMessages as missing } from "../n06/messages.hr";
 import { useTaskCrumb } from "../n06/task-context";
 import stack from "../work/card-stack.module.css";
-import { Kv, StateBlock, workPageStyles as styles } from "./WorkPage";
+import { Kv, StateBlock, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 
 const rows = (list: readonly Row[]) => list.map(({ id, label, value }) => <Kv key={id} label={label}>{value}</Kv>);
 

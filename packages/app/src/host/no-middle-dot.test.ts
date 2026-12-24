@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // "Papir i grafit": parts of a line are joined with a comma, never with "·" (S-07, design alignment 27. 11. 2026.).
 // The scan began with the teacher screens and now walks all of src/host. BASELINE counts the lines still to convert.
 // It may only shrink: a new file, a higher count or a stale entry fails, so lower it in the change that removes a line.
-// Two entries are not shown to anyone and may stay: teacher/work/review/forbidden.ts uses "·" as a hidden placeholder
+// Two entries are not shown to anyone and may stay: shared/work-review/forbidden.ts uses "·" as a hidden placeholder
 // for the term scanner, and editor/lekta-core/contents.ts matches it in documents people import.
 const ROOT = import.meta.dirname;
 const MIDDLE_DOT = /·|\\u00b7|\\xb7|&middot;|&#183;/i;
@@ -43,7 +43,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "student/portfolio/PortfolioReflections.tsx": 1,
   "student/submission/receipt/messages.hr.ts": 1,
   "student/works-dialog/WorksDialog.tsx": 1,
-  "teacher/work/review/forbidden.ts": 1,
+  "shared/work-review/forbidden.ts": 1,
 };
 
 describe("screens show no middle dot", () => {
@@ -63,7 +63,7 @@ describe("screens show no middle dot", () => {
 
   it("keeps the teacher screens at zero", () => {
     const teacher = Object.keys(BASELINE).filter((name) => name.startsWith("teacher/"));
-    expect(teacher).toEqual(["teacher/work/review/forbidden.ts"]);
+    expect(teacher).toEqual([]);
   });
 
   it("catches the sign and its escapes, and leaves comments alone", () => {
