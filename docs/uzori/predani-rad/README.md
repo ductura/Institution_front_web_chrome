@@ -56,7 +56,9 @@ Obojena lijeva crta ne ide na zaslon (`crta-lint`; odluka orkestratora, Ductus #
 | fokus se gubi kad `innerHTML` zamijeni gumb | vraća se na istu radnju | tipkovnica |
 | tipke `F` i strelice svugdje | ne dok se piše u polje ni izvan zaslona | pristupačnost |
 | broj u naslovu poglavlja dodaje skripta | naslov ostaje kako ga je autor napisao; sadržaj i nazivi ga pokazuju bez broja | inače „01 1. Uvod” |
-| `download`, `print` | `ports.onReceipt`, `onText`, `onPrint` | naša potvrda i ispis |
+| `download` | `ports.onReceipt`, `onText`; bez njih nema gumba | naša potvrda (PDF s poslužitelja) i tekst iz našeg motora |
+| `preparePrint` | isti ispis, tekst crta naš motor | tablice, popisi i citati |
+| cijeli rad stalno nacrtan | iznad 150 odlomaka preglednik crta samo poglavlja na ekranu; skok na mjesto se dotjera kad se visine izračunaju | rad od 100 stranica: klik je trajao oko sekunde |
 | „Ogledni primjer”, „nema službenu valjanost”, prilozi | nema | tekst prototipa |
 
 Bilješke, oznake čitanja, mjesto za nastavak, završni osvrt i „Prikaz studenta” samo su nastavnikovi. Dolaze s ED-NAST-PREDAN-OSNOVA kroz `parts`, kao što `student.js` zamjenjuje dijelove za studenta.
@@ -78,3 +80,20 @@ Izvornik slaže oznake kroz `innerHTML`. Kod nas svaki od ovih podataka prolazi 
 | oznake odlomaka i komentara | `data-p`, `data-act` | **bez `h()`** |
 
 Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike u svako polje, a drugi provjerava da u složenim oznakama nema `style=`, `on…=`, `<style>` ni `<script>`.
+
+### Nastavnikov zaslon
+
+`teacher/teacher-parts.ts` dodaje nastavnikove dijelove, `teacher/TeacherSubmitted.tsx` spaja ih s podacima rada. Dok izgled nije odobren, otvara se samo adresom s `?prikaz=predano`; bez toga stranica ostaje kakva je bila.
+
+| Dio | U uzoru | Kod nas | Razlog |
+|---|---|---|---|
+| Poruka studentu | nije obavezna | bez nje se pregled ne može zaključiti | poslužitelj objavljuje poruku |
+| Izmjena objavljenog osvrta uz tekst | student ga odmah vidi | ponovno je nacrt do novog zaključivanja | tako bilješke vodi poslužitelj |
+| „Pitanje za obranu” | treća vrsta bilješke | nema je | poslužitelj nema tu vrstu |
+| Mjesto za nastavak čitanja | pamti se | nema ga | ruta je samo za studentov vlastiti rad |
+| Podnaslovi, popisi, citati, tablice, slike | ogledni tekst ih nema | crta ih naš motor, na istom mjestu u tekstu | stvarni rad ih ima |
+| „Mentorski prikaz”, „Studio”, „Reprodukcija” | tri poveznice | i kriteriji, predaja i dorada, sažetak procesa, konzultacije, susjedni radovi | ono što nastavnik danas ima na istom mjestu |
+| „Razgovor” uz komentar | otvara mentorski prikaz | isto, na tom komentaru (`?komentar=<broj>`) | |
+| „Obrana uživo” | poveznica | nema je | čeka oblik poruke za Studio |
+| „Pročitaj kao studentica” | otvara studentski zaslon | nema ga | nastavnik nema studentsku prijavu |
+| Neuspjelo učitavanje | nema ga | u „Bilješkama” piše što nije učitano i nudi „Pokušaj ponovno” | poslužitelj može ne odgovoriti |

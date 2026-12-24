@@ -13,6 +13,8 @@ export type SubmittedViewHandle = {
   /** A tab's id or "info"; under 981 px it also opens the drawer. */
   readonly show: (id: string) => void;
   readonly hide: () => void;
+  /** Draws the text again at the same place, after our engine has drawn more of it. */
+  readonly redraw: () => void;
 };
 export type SubmittedViewProps = {
   readonly ref?: Ref<SubmittedViewHandle>;
@@ -39,7 +41,7 @@ export default function SubmittedView({ ref, data, ports, parts }: SubmittedView
     return () => { reader.current = null; made.destroy(); };
   }, []);
   useEffect(() => { start.current = { ...start.current, data }; reader.current?.update(data); }, [data]);
-  useImperativeHandle(ref, () => ({ show: (id) => reader.current?.show(id), hide: () => reader.current?.hide() }), []);
+  useImperativeHandle(ref, () => ({ show: (id) => reader.current?.show(id), hide: () => reader.current?.hide(), redraw: () => reader.current?.kit.redraw() }), []);
 
   return <div ref={root} data-predani-rad=""><div ref={body} data-predani-tijelo="" /></div>;
 }
