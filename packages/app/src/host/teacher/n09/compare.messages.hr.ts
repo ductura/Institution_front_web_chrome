@@ -11,6 +11,7 @@ export const compareMessages = {
   onlyChanged: "Samo poglavlja s razlikom",
   counts: (added: number, removed: number) => `Dodano znakova: ${added}. Uklonjeno: ${removed}.`,
   notText: "Promijenjeno je oblikovanje, slika, formula, navod ili raspored.",
+  unmarked: "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.",
   formula: "Promjena u formuli nije ubrojena u znakove.",
   order: "Promijenjen je redoslijed poglavlja.",
   moved: "Ovo je poglavlje na drugom mjestu.",

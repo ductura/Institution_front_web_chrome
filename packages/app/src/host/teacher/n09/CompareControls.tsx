@@ -18,6 +18,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
   const cover = coverChanged && chapter === null;
   const status = [
     added + removed > 0 ? m.counts(added, removed) : shown.some((c) => c.edited) && m.notText,
+    shown.some((c) => c.unmarked) && m.unmarked,
     shown.some((c) => c.formula) && m.formula,
     shown.some((c) => c.moved) && (chapter ? m.moved : m.order),
     !shown.some((c) => c.changed) && (cover ? m.sameChapters : m.same),

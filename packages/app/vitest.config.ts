@@ -65,6 +65,7 @@ const forksOnly = [
   "src/host/teacher/n09/ReplayPage.review.dom.test.ts",
   // Tables, footnotes and formulas go through the same plain-object document check.
   "src/host/teacher/n09/chapter-differences.test.ts",
+  "src/host/teacher/n09/CompareControls.test.ts",
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",

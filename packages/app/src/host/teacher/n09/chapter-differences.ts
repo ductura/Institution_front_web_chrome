@@ -15,6 +15,8 @@ export type ChapterDifference = {
   moved: boolean;
   /** A formula differs; its notation is not counted as characters. */
   formula: boolean;
+  /** Counted characters stand in a table, footnote or description, which the page shows without a mark. */
+  unmarked: boolean;
   changed: boolean;
 };
 
@@ -94,11 +96,14 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     const a = left.get(key)?.nodes ?? [];
     const b = right.get(key)?.nodes ?? [];
     const edited = a.length !== b.length || a.some((node, i) => !sameNode(node, b[i]));
+    const extraAdded = characters(b, extras.right, extraText);
+    const extraRemoved = characters(a, extras.left, extraText);
     return {
       key, label: (right.get(key) ?? left.get(key))!.label, before: a, after: b,
-      added: characters(b, differences.right, nodeText) + characters(b, extras.right, extraText),
-      removed: characters(a, differences.left, nodeText) + characters(a, extras.left, extraText),
-      edited, moved: moved.has(key), formula: edited && formulasOf(a) !== formulasOf(b), changed: edited || moved.has(key),
+      added: characters(b, differences.right, nodeText) + extraAdded,
+      removed: characters(a, differences.left, nodeText) + extraRemoved,
+      edited, moved: moved.has(key), formula: edited && formulasOf(a) !== formulasOf(b), unmarked: extraAdded + extraRemoved > 0,
+      changed: edited || moved.has(key),
     };
   });
 }

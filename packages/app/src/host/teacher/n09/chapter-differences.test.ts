@@ -64,18 +64,18 @@ const table = (cell: string, title = "Uzorak") => ({ type: "table", id: ID.table
 it("counts text in a table, also beside another change", () => {
   const [row] = compare(rich({ type: "paragraph", id: ID.text, children: [text("Opis")] }, table("12")),
     rich({ type: "paragraph", id: ID.text, children: [text("Opis!")] }, table("12 osoba", "Uzorak rada")));
-  expect(row).toMatchObject({ added: 1 + 6 + 5, removed: 0, changed: true, formula: false });
+  expect(row).toMatchObject({ added: 1 + 6 + 5, removed: 0, changed: true, formula: false, unmarked: true });
 });
 
 it("counts text in a footnote", () => {
   const note = (value: string) => rich({ type: "paragraph", id: ID.text, children: [text("Opis"), { type: "footnote", text: value }] });
-  expect(compare(note("Vidi prilog."), note("Vidi prilog. Drugi dio."))[0]).toMatchObject({ added: 11, removed: 0, changed: true });
+  expect(compare(note("Vidi prilog."), note("Vidi prilog. Drugi dio."))[0]).toMatchObject({ added: 11, removed: 0, changed: true, unmarked: true });
 });
 
 it("says that a formula differs instead of counting its notation", () => {
   const formula = (tex: string) => rich({ type: "formula", id: ID.formula, tex });
   const inline = (tex: string) => rich({ type: "paragraph", id: ID.text, children: [text("Neka je "), { type: "inlineFormula", tex }] });
-  expect(compare(formula("a+b"), formula("a+b+c"))[0]).toMatchObject({ added: 0, removed: 0, changed: true, formula: true });
+  expect(compare(formula("a+b"), formula("a+b+c"))[0]).toMatchObject({ added: 0, removed: 0, changed: true, formula: true, unmarked: false });
   expect(compare(inline("x"), inline("y"))[0]).toMatchObject({ changed: true, formula: true });
   expect(compare(formula("a+b"), formula("a+b"))[0]).toMatchObject({ changed: false, formula: false });
 });
