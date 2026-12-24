@@ -106,7 +106,7 @@ Od 18 testova staru su aplikaciju pokretala četiri, i to samo uz `DUCTURA_STOG=
 | | zahtjev za mentorstvo: jedno odobrenje, jedan upis; nepoznat ishod | `teacher-pregled-mentorstvo-dnevnik.spec.ts` |
 | | dnevnik pristupa i nečitljiv dnevnik; studentova potvrda | `teacher-pregled-mentorstvo-dnevnik.spec.ts`, `student-nuzno-predaja-potvrda.spec.ts` |
 | `nastavnik-val5`, dio s oglednim podacima | zajedničke komponente uz axe | ostaje i radi u CI-ju |
-| `editor-val6`, `editor-val7` | uređivač | ostaju, vidi dolje |
+| `editor-val6`, `editor-val7` | uređivač | `editor-val7` je obrisan, od `editor-val6` ostaju samo desni rasporedi i način fokusa, vidi dolje |
 
 Jedna razlika: stari je test na istom stogu provjeravao da se nastavnikovo otvaranje rada pojavi u studentovu dnevniku. Novi testovi provjeravaju svaku stranu zasebno, nad lažnim odgovorima.
 
@@ -139,33 +139,38 @@ Iz testova koji ostaju uklonjeni su slučajevi koji su crtali obrisane ekrane: m
 
 ### Testovi uređivača i njihove zamjene
 
-`editor-val6`, `editor-val7` i preostali dio `src/app` ostaju dok ne prođe i zadnji red ove tablice. Zamjene su pod `packages/app/e2e/`.
+`editor-val7` je obrisan, a od `editor-val6` ostaju samo desni rasporedi i način fokusa. Oni i zaslon rada u `src/app` ostaju dok ne prođu i zadnja dva reda ove tablice. Zamjene su pod `packages/app/e2e/`.
 
 | Test | Što je čuvao | Što to čuva na `/aplikacija/` |
 |---|---|---|
 | `editor-val6` | lijevi rasporedi A, B i C na ekranu i nakon osvježavanja, axe | `editor-postavke-rada.spec.ts` **+** |
 | `editor-val6` | tema lista neovisna o temi aplikacije, i nakon osvježavanja | `editor-postavke-rada.spec.ts` **+** |
 | `editor-val6` | stupci i ladice na 1250, 1050, 760 i 640 px, povratak fokusa, bez vodoravnog pomicanja, axe | `editor-postavke-rada.spec.ts` **+** |
+| `editor-val6` | pretraga, prečaci i izbornik teksta: `Esc` vraća fokus u tekst | `editor-postavke-rada.spec.ts` **+**, `podrijetlo-trazi.spec.ts`, `shortcut-list.spec.ts`, `editor-desni-klik.spec.ts` |
 | `editor-val7` | stil citiranja i profil Lektina s poslužitelja, i nakon osvježavanja | `editor-postavke-rada.spec.ts` **+** |
 | `editor-val7` | oznaka iz naredbe `/provjera` u zapisu na poslužitelju i nakon osvježavanja | `editor-spremanje-osvjezi.spec.ts` **+** |
 | `editor-val6` | desni rasporedi A, B i C | **nije pokriveno: kvar u proizvodu** |
+| `editor-val6` | način fokusa sklanja obje strane, `Esc` ih vraća | **nije pokriveno: kvar u proizvodu** |
 
-Kvar ima dva dijela:
+Kvar u desnim rasporedima ima dva dijela:
 
 1. U kartici Mentor stavka „Prilagodi desni panel” otvara dijalog unutar elementa koji se ne prikazuje. Uzrok su dva mjesta: atribut `hidden` u `host/editor/right/MentorTab.tsx` i pravilo `.mentor-tab__chrome { display: none; }` u `host/editor/right/right-panel.css`. Micanje samo jednoga nije dovoljno. Dijalog se ne vidi, a stranica pod njim ne reagira.
 2. Kad se oba pravila maknu, dijalog se nakon promjene rasporeda sam zatvori i fokus se izgubi, jer `RightPanel.tsx` postavke tada crta na drugom mjestu. Lijevi dijalog u istom slučaju ostaje otvoren do „Gotovo”.
 
-Testovi za desne rasporede (`editor-desni-rasporedi.spec.ts`) zato padaju i dodaju se s popravkom uređivača; tek tada se briše stari zaslon rada.
+Kvar u načinu fokusa: na 1440 px s uključenim fokusom desni panel nestane, a lijevi stupac „Struktura rada” ostaje na ekranu. Pravilo `display: flex` u `host/editor/shell/prototype-look.css:585` nadjačava `display: none` za način fokusa u `src/components/editor/SidePanels.module.css:139`. Komentari u kodu traže da se sklone obje strane.
+
+Testovi za desne rasporede i način fokusa (`editor-desni-rasporedi.spec.ts` i `editor-fokus.spec.ts` na grani `claude/arh-g5-test-rasporedi`) zato padaju i dodaju se s popravkom uređivača; tek tada se brišu stari zaslon rada i ostatak testa `editor-val6`. Do tada iz stare aplikacije ostaje samo ono što taj test treba: `rad/[assignmentId]`, okvir, početna, API i fontovi.
 
 ### Ostalo bez korisnika u proizvodu
 
-- `src/client/course-holders.ts`, `src/components/how-it-works/access.ts`, `src/components/shell/sign-in-state.ts`: uvoze ih samo njihovi testovi.
-- `student/AccessLogView.tsx`: koristi ga još samo `nastavnik-val5`.
+- Obrisano, jer su ih uvozili samo njihovi testovi: `src/client/course-holders.ts`, `src/components/how-it-works/access.ts`, `src/components/shell/sign-in-state.ts`.
+- Obrisano, jer ih više nitko ne uvozi: `src/app/zadaci/` i, u `src/components/shell/`, `RoleShell.tsx`, `NoRoleCard.tsx` i `ShellSignOut.tsx`.
+- `student/AccessLogView.tsx`: ostaje jer ga koristi `nastavnik-val5`.
 - `knip.json` ima iznimku za neiskorišteni zadani izvoz u `student/Submission.tsx` i `teacher/LiveWorkView.tsx`. Uvozile su ga obrisane stranice, a te su datoteke u skupini C, koja se na ovoj grani ne dira. Iznimka se briše sa skupinom C.
 
 ## Skupina B: ide zajedno s ostatkom naslijeđene aplikacije `src/app`
 
-Uvjet: zamjenu na `/aplikacija/` dobiju i desni rasporedi iz `editor-val6` (vidi „Testovi uređivača i njihove zamjene”). `editor-val6` i `editor-val7` danas pokreću naslijeđenu aplikaciju.
+Uvjet: zamjenu na `/aplikacija/` dobiju i desni rasporedi i način fokusa iz `editor-val6` (vidi „Testovi uređivača i njihove zamjene”). `editor-val6` danas pokreće naslijeđenu aplikaciju.
 
 Uz brisanje se mijenjaju i mjesta koja spominju `src/app`: `package.json` (`next:dev`, `next:build`), korijenski `next.config.ts` i `tsconfig.json`, `src/middleware.ts`, `knip.json`, `scripts/crta-lint/iznimke.json`.
 
@@ -174,8 +179,7 @@ Uz brisanje se mijenjaju i mjesta koja spominju `src/app`: `package.json` (`next
 - `src/app/`: error.tsx, favicon.ico, global-error.tsx, layout.tsx, not-found.tsx, package.json, page.tsx, prosemirror.css, tsconfig.json, vitest.config.ts
 - `src/app/fonts/`: InstrumentSans-latin-ext.woff2, InstrumentSans-latin.woff2, JetBrainsMono-latin-ext.woff2, JetBrainsMono-latin.woff2, Newsreader-latin-ext.woff2, Newsreader-latin.woff2, OFL-InstrumentSans.txt, OFL-JetBrainsMono.txt, OFL-Newsreader.txt, SOURCE.md, fonts.css, index.ts
 - `src/app/rad/[assignmentId]/`: loading.tsx, page.tsx
-- `src/app/zadaci/`: error.tsx, loading.tsx, page.tsx
-- `src/components/shell/`: NoRoleCard.tsx, RoleShell.tsx, ShellSignOut.tsx, ThemeRestore.tsx, shell-access.ts, shell-read.ts i njihovi testovi
+- `src/components/shell/`: ThemeRestore.tsx, shell-access.ts, shell-read.ts i njihovi testovi
 
 ## Skupina C: ostaje dok ju netko koristi
 
