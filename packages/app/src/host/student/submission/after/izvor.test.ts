@@ -1,4 +1,4 @@
-// The student's parts are the accepted prototype's, copied from this source (docs/uzori/predani-rad/STUDENT.md).
+// The student's parts are the accepted prototype's, copied from this source (docs/uzori/predani-rad/STUDENTSKI-ZASLON.md).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";

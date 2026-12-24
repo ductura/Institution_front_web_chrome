@@ -68,9 +68,9 @@ export function tasksOf(plans: readonly Plan[], threads: readonly CommentThread[
 type Got<T> = { readonly value: T } | "signedOut" | "unread";
 type Api = ReturnType<typeof createApi>;
 
-async function conclusionOf(api: Api, documentId: string): Promise<Got<Conclusion | null>> {
+async function conclusionOf(call: Api, documentId: string): Promise<Got<Conclusion | null>> {
   try {
-    const answer = await api("student.work-conclusion.get", { params: { documentId }, query: undefined, body: undefined });
+    const answer = await call("student.work-conclusion.get", { params: { documentId }, query: undefined, body: undefined });
     // 404: nothing is published yet.
     if (!answer.ok) return answer.status === 404 ? { value: null } : answer.status === 401 ? "signedOut" : "unread";
     const { text, publishedAt } = answer.body;
@@ -80,9 +80,9 @@ async function conclusionOf(api: Api, documentId: string): Promise<Got<Conclusio
   }
 }
 
-async function plansOf(api: Api, documentId: string): Promise<Got<readonly Plan[]>> {
+async function plansOf(call: Api, documentId: string): Promise<Got<readonly Plan[]>> {
   try {
-    const answer = await api("work.revision-plans.get", { params: { documentId }, query: undefined, body: undefined });
+    const answer = await call("work.revision-plans.get", { params: { documentId }, query: undefined, body: undefined });
     return answer.ok ? { value: answer.body.plans } : answer.status === 401 ? "signedOut" : "unread";
   } catch {
     return "unread";
@@ -91,8 +91,8 @@ async function plansOf(api: Api, documentId: string): Promise<Got<readonly Plan[
 
 /** `receipt` is the signed receipt of the submission in force: with it the work opens even when the earlier submissions cannot be read. */
 export async function readAfterSubmission(assignmentId: string, options: ApiOptions = {}, receipt?: Submitted): Promise<AfterSubmissionRead> {
-  const api = createApi(options);
-  const history = await readStudentHistory(api, assignmentId);
+  const call = createApi(options);
+  const history = await readStudentHistory(call, assignmentId);
   if (history.kind === "session-expired") return { kind: "signedOut" };
   if (history.kind !== "ready" && receipt === undefined) return { kind: "unavailable" };
   const listed = history.kind === "ready" ? standingSubmissions(history.history) : [];
@@ -104,10 +104,10 @@ export async function readAfterSubmission(assignmentId: string, options: ApiOpti
   const submitted = versions.at(-1)!;
   const { documentId } = submitted;
   const [conclusion, due, comments, plans] = await Promise.all([
-    conclusionOf(api, documentId),
-    readRevisionDue(documentId, api),
+    conclusionOf(call, documentId),
+    readRevisionDue(documentId, call),
     listComments(documentId, undefined, options),
-    plansOf(api, documentId),
+    plansOf(call, documentId),
   ]);
   if ([conclusion, plans].includes("signedOut") || due.kind === "signedOut" || comments.kind === "signedOut") return { kind: "signedOut" };
 

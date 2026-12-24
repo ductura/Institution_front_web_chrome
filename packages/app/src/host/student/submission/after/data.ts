@@ -24,8 +24,8 @@ const mapOf = (blocks: readonly SubmittedBlock[]) => new Map(blocks.map((b) => [
  */
 export function chaptersOf(blocks: readonly SubmittedBlock[], order?: readonly string[]): ReaderData["chapters"] {
   const headings = blocks.filter((b) => b.kind === "heading" && textOf(b).trim() !== "");
-  const top = Math.min(...headings.map((b) => b.level));
-  const titles = new Map(headings.filter((b) => b.level === top).map((b) => [b.id, textOf(b).trim()]));
+  const highest = Math.min(...headings.map((b) => b.level));
+  const titles = new Map(headings.filter((b) => b.level === highest).map((b) => [b.id, textOf(b).trim()]));
   const out: { title: string; blocks: string[] }[] = [];
   for (const id of order?.length ? order : blocks.map((b) => b.id)) {
     const title = titles.get(id);
