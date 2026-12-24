@@ -1,9 +1,13 @@
 // LEKTA-D1-SINKRON-PIN (DAN-1626): the workflow that keeps packages/lekta on Lekta's newest tag.
 // It only reads the public Lekta repository, uses no secret and no token, applies the tag with the
-// repository's own script and keeps the change as an artifact only after the package's guards pass.
+// repository's own script and keeps the change as an artifact after the package's guards ran; a guard that
+// fails keeps the run red.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const text = readFileSync(".github/workflows/lekta-sinkron.yml", "utf8");
 const code = text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
@@ -34,29 +38,147 @@ test("it neither pushes nor opens a pull request", () => {
   assert.doesNotMatch(code, /git push|gh pr create|gh workflow run|git commit/);
 });
 
-test("a tag must be vX.Y.Z and match Lekta's package.json", () => {
-  assert.match(code, /\^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$/);
-  assert.match(code, /show "\$tag:package\.json"/);
+/** The shell of a named step, exactly as the workflow runs it. */
+const stepShell = (name) => {
+  const at = text.indexOf(`name: ${name}\n`);
+  assert.ok(at > 0, name);
+  const lines = text.slice(at).split("\n");
+  const from = lines.findIndex((l) => /^\s*run: \|$/.test(l)) + 1;
+  const indent = lines[from].match(/^\s*/)[0];
+  const to = lines.findIndex((l, i) => i >= from && l.trim() !== "" && !l.startsWith(indent));
+  return lines.slice(from, to).map((l) => l.slice(indent.length)).join("\n");
+};
+
+/** Runs the step "Pick the tag" against an invented Lekta with these tags; each tag's package.json has its `pkg` version. */
+function pick(releases, { wanted = "", pinned = null, branches = [] } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "lekta-oznaka-"));
+  try {
+    const git = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a], { cwd, encoding: "utf8" }).trim();
+    const lekta = path.join(dir, "lekta"), web = path.join(dir, "web"), origin = path.join(dir, "origin.git");
+    for (const d of [lekta, path.join(web, "packages/lekta"), origin]) mkdirSync(d, { recursive: true });
+    git(lekta, "init", "-q");
+    git(origin, "init", "-q", "--bare");
+    git(web, "init", "-q");
+    git(web, "remote", "add", "origin", origin);
+    const shas = {};
+    for (const [tag, pkg] of releases) {
+      writeFileSync(path.join(lekta, "package.json"), JSON.stringify({ version: pkg }));
+      git(lekta, "add", "package.json");
+      git(lekta, "commit", "-q", "--allow-empty", "-m", tag);
+      git(lekta, "tag", tag);
+      shas[tag] = git(lekta, "rev-parse", "HEAD");
+    }
+    writeFileSync(path.join(web, "packages/lekta/LEKTA-PIN.json"), JSON.stringify({ sha: shas[pinned] ?? "0".repeat(40) }));
+    git(web, "add", "packages");
+    git(web, "commit", "-q", "-m", "pin");
+    for (const b of branches) git(web, "push", "-q", "origin", `HEAD:refs/heads/${b}`);
+    const output = path.join(dir, "output");
+    writeFileSync(output, "");
+    const run = spawnSync("bash", ["-e", "-c", stepShell("Pick the tag")], { cwd: web, encoding: "utf8", env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, WANTED: wanted } });
+    return { status: run.status, log: run.stdout + run.stderr, out: Object.fromEntries(readFileSync(output, "utf8").split("\n").filter(Boolean).map((l) => l.split(/=(.*)/s).slice(0, 2))), shas };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a tag above package.json is taken: package.json is the floor, not the last tag", () => {
+  const r = pick([["v2.2.2", "2.2.2"], ["v2.2.9", "2.2.2"], ["v2.2.26", "2.2.2"]], { pinned: "v2.2.9" });
+  assert.equal(r.status, 0, r.log);
+  assert.deepEqual(r.out, { go: "true", tag: "v2.2.26", sha: r.shas["v2.2.26"], branch: "claude/lekta-sinkron-v2.2.26" });
+});
+
+test("a tag equal to package.json is taken", () => {
+  const r = pick([["v2.3.0", "2.3.0"]]);
+  assert.equal(r.status, 0, r.log);
+  assert.equal(r.out.tag, "v2.3.0");
+});
+
+test("a tag below package.json is refused, also where text order would let it through", () => {
+  for (const [tag, pkg] of [["v2.2.1", "2.2.2"], ["v2.2.9", "2.2.10"], ["v2.9.9", "2.10.0"], ["v9.0.0", "10.0.0"]]) {
+    const r = pick([[tag, pkg]]);
+    assert.equal(r.status, 1, `${tag} / ${pkg}: ${r.log}`);
+    assert.match(r.log, new RegExp(`${tag.replaceAll(".", "\\.")} is below Lekta's package\\.json`));
+    assert.equal(r.out.go, undefined);
+  }
+});
+
+test("a tag that is not vX.Y.Z and a package.json version that is not X.Y.Z are refused", () => {
+  const tag = pick([["v2.2.3-beta", "2.2.2"]], { wanted: "v2.2.3-beta" });
+  assert.equal(tag.status, 1);
+  assert.match(tag.log, /is not vX\.Y\.Z/);
+  for (const pkg of ["2.2.2-beta", "", undefined]) {
+    const r = pick([["v2.2.3", pkg]]);
+    assert.equal(r.status, 1, r.log);
+    assert.match(r.log, /is not X\.Y\.Z/);
+  }
+});
+
+test("nothing starts when the tag is already pinned or its branch exists", () => {
+  const pinned = pick([["v2.2.26", "2.2.2"]], { pinned: "v2.2.26" });
+  assert.deepEqual([pinned.status, pinned.out], [0, { go: "false" }], pinned.log);
+  const branch = pick([["v2.2.26", "2.2.2"]], { branches: ["claude/lekta-sinkron-v2.2.26"] });
+  assert.deepEqual([branch.status, branch.out], [0, { go: "false" }], branch.log);
 });
 
 test("the tag is applied with scripts/lekta-sinkron.mjs --primijeni", () => {
   assert.match(code, /node scripts\/lekta-sinkron\.mjs --lekta "\$RUNNER_TEMP\/lekta" --sha "\$SHA" --primijeni/);
 });
 
-test("the package's guards run before the patch is kept", () => {
-  const guards = code.indexOf("ductura/pin.test.ts ductura/uvozi.test.ts ductura/jednakost.test.ts");
-  const client = code.indexOf("vitest run no-direct-api.test.ts");
-  const patch = code.indexOf("git diff --binary -- packages/lekta");
-  const upload = code.indexOf("actions/upload-artifact@");
-  assert.ok(guards > 0 && client > 0 && patch > 0 && upload > 0);
-  assert.ok(guards < patch && client < patch && patch < upload);
+test("Lekta's output is recorded from Lekta's own code of the tag, then every guard runs, then the patch is made", () => {
+  const order = [
+    '--sha "$SHA" --pristine packages/lekta/node_modules/.lekta-izvor',
+    "LEKTA_IZVOR=node_modules/.lekta-izvor LEKTA_JEDNAKOST_SNIMI=1 pnpm exec vitest run ductura/jednakost.test.ts",
+    "vitest run ductura/pin.test.ts ductura/uvozi.test.ts ductura/jednakost.test.ts",
+    "vitest run no-direct-api.test.ts",
+    "git diff --binary -- packages/lekta",
+    "actions/upload-artifact@",
+    "name: The guards decide the run",
+  ].map((part) => code.indexOf(part));
+  assert.ok(order.every((at) => at > 0), order.join(" "));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
 
-test("the artifact carries the patch and the commits it belongs to", () => {
+/** Runs the guards' step with a stand-in pnpm that fails for the commands matching `failing`, then the last step. */
+function guards(failing) {
+  const dir = mkdtempSync(path.join(tmpdir(), "lekta-cuvari-"));
+  try {
+    for (const d of ["bin", "web/packages/lekta", "web/src/client"]) mkdirSync(path.join(dir, d), { recursive: true });
+    writeFileSync(path.join(dir, "bin/pnpm"), `#!/usr/bin/env bash\necho "pnpm $*"\n[[ -n "$FAILING" && "$*" == *"$FAILING"* ]] && exit 1\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(path.join(dir, "bin/node"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o755 });
+    const output = path.join(dir, "output");
+    writeFileSync(output, "");
+    const env = { ...process.env, PATH: `${path.join(dir, "bin")}:${process.env.PATH}`, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, SHA: "x", FAILING: failing };
+    const step = spawnSync("bash", ["-e", "-c", stepShell("The package's guards")], { cwd: path.join(dir, "web"), encoding: "utf8", env });
+    const result = readFileSync(output, "utf8").trim().replace(/^result=/, "");
+    const last = spawnSync("bash", ["-e", "-c", stepShell("The guards decide the run")], { encoding: "utf8", env: { ...process.env, GUARDS: result } });
+    return { step: step.status, result, last: last.status, said: readFileSync(path.join(dir, "lekta-sinkron/cuvari.txt"), "utf8") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a guard that fails keeps the run red, and what every guard said stays with the patch", () => {
+  const green = guards("");
+  assert.deepEqual([green.step, green.result, green.last], [0, "pass", 0]);
+  assert.equal(green.said.split("\n").filter((l) => l.startsWith("pnpm ")).length, 3);
+  for (const failing of ["ductura/jednakost.test.ts", "ductura/pin.test.ts", "no-direct-api.test.ts"]) {
+    const red = guards(failing);
+    assert.deepEqual([red.step, red.result, red.last], [0, "fail", 1], failing);
+    assert.equal(red.said.split("\n").filter((l) => l.startsWith("pnpm ")).length, 3);
+  }
+});
+
+test("a run whose guards gave no result is red", () => {
+  const last = spawnSync("bash", ["-e", "-c", stepShell("The guards decide the run")], { encoding: "utf8", env: { ...process.env, GUARDS: "" } });
+  assert.equal(last.status, 1);
+});
+
+test("the artifact carries the patch, the commits it belongs to and the guards' result", () => {
   assert.match(code, /name: lekta-sinkron-\$\{\{ steps\.tag\.outputs\.tag \}\}/);
   assert.match(code, /echo "lekta=\$SHA"; echo "base=\$\(git rev-parse HEAD\)"/);
+  assert.match(code, /echo "guards=\$GUARDS"/);
   assert.match(code, /if-no-files-found: error/);
-  assert.match(code, /branch="lekta\/sinkron-\$tag"/);
+  assert.match(code, /branch="claude\/lekta-sinkron-\$tag"/);
 });
 
 test("inputs and step outputs reach shell code only through env", () => {
