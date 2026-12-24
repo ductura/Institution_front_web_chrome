@@ -10,6 +10,8 @@ import { merlinMessages as merlin } from "../src/host/teacher/merlin/messages.hr
 import { n07Messages as receipt } from "../src/host/teacher/n07/messages.hr";
 import { consultationMessages as consultation } from "../../../src/components/teacher/consultation-records/messages.hr";
 import { eventLogMessages as log } from "../src/host/teacher/review/event-log/messages.hr";
+import { n09Messages as replay } from "../src/host/teacher/n09/messages.hr";
+import { submissionsMessages } from "../src/host/teacher/submissions/messages.hr";
 import { historyText as history } from "../src/host/teacher/submissions/history/messages.hr";
 
 const submissions = `/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`;
@@ -112,8 +114,8 @@ test("the review opens for such a work, with its declaration and its event log",
   await axe(page, info, "anonimno-izjava");
   await page.goto(`${work}/pregled?kartica=podrijetlo`);
   const events = page.locator('[data-part="event-log"]');
-  await expect(events).toHaveAttribute("data-signature", "withheld");
-  await expect(events).toContainText(log.signatureWithheld);
+  await expect(events).toHaveAttribute("data-state", "withheld");
+  await expect(events).toContainText(log.withheld);
   await axe(page, info, "anonimno-zapisnik");
 });
 
@@ -155,7 +157,15 @@ test("the work opens with its text and its hand-in, and says that the time is no
   await round.click();
   await expect(dialog.getByText(EARLIER)).toBeVisible();
   await expect(dialog).toContainText(`V9, ${HIDDEN_TIME}, samo za čitanje`);
+  await expect(dialog).not.toContainText(submissionsMessages.styleFailed);
   await expect(dialog).not.toContainText(/20\d\d/);
+});
+
+test("the replay says that it opens with the names, instead of a record that is not found", async ({ page }, info) => {
+  await withheldWork(page);
+  await page.goto(`${work}/reprodukcija`);
+  await expect(page.getByText(replay.withheld)).toBeVisible();
+  await axe(page, info, "anonimno-reprodukcija");
 });
 
 test("the comparison offers both hand-ins without a time and still shows the difference", async ({ page }, info) => {

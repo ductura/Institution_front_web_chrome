@@ -5,13 +5,13 @@ import { receiptWork } from "../../../shared/rounds/receipt";
 // teacher.submission-history.get for one student, checked against the contract's own answer schema;
 // a rejected call reads as "unavailable", never "no history". The switch changes only on the
 // server's answer (B-6). ARH-S8c: while the students' names are hidden the first history answers 503;
-// only then teacher.submission-history-second.get is asked, so an older server gives what it gave before.
+// only then teacher.submission-history-third.get is asked, so an older server gives what it gave before.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
 import type { ApiCall } from "../../../shared/api-call";
 
 export type HistoryCall = ApiCall<
-  "teacher.submission-history.get" | "teacher.submission-history-second.get" | "teacher.submission-withdrawal.get" | "teacher.submission-withdrawal.post"
+  "teacher.submission-history.get" | "teacher.submission-history-third.get" | "teacher.submission-withdrawal.get" | "teacher.submission-withdrawal.post"
 >;
 
 /** One entry of the server's history; receipts stay with the server's evidence, not on screen. */
@@ -28,7 +28,7 @@ export type HistoryEvent = {
   readonly afterDeadline?: boolean;
 };
 
-/** ARH-S8c: an entry of a work whose student's name is not shown: no time, no ids and no receipt. */
+/** ARH-S8c: an entry of a work whose student's name is not shown: no time and no receipt; the label of a submission is not needed here. */
 export type WithheldEvent = Pick<HistoryEvent, "kind" | "attempt" | "revision">;
 
 export type HistoryRead =
@@ -55,7 +55,7 @@ const UUID: Schema = { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-
 const closed = (properties: Record<string, Schema>): Schema =>
   ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const HISTORY = migrationContracts["teacher.submission-history.get"].responses["200"].content["application/json"].schema as Schema;
-const HISTORY_SECOND = migrationContracts["teacher.submission-history-second.get"].responses["200"].content["application/json"].schema as Schema;
+const HISTORY_THIRD = migrationContracts["teacher.submission-history-third.get"].responses["200"].content["application/json"].schema as Schema;
 const SETTING: Schema = closed({ allowed: { type: "boolean" }, changedAt: { anyOf: [{ type: "string", format: "date-time" }, { type: "null" }] } });
 
 export async function readSubmissionHistory(call: HistoryCall, assignmentId: string, studentId: string): Promise<HistoryRead> {
@@ -64,7 +64,7 @@ export async function readSubmissionHistory(call: HistoryCall, assignmentId: str
     const result = await call("teacher.submission-history.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
     if (!result.ok) {
       if (result.status === 401) return { kind: "session-expired" };
-      if (result.status === 503) return await readSecondHistory(call, assignmentId, studentId);
+      if (result.status === 503) return await readThirdHistory(call, assignmentId, studentId);
       return result.status === 404 ? { kind: "greska", code: "not_found" } : UNKNOWN;
     }
     if (result.status !== 200 || !matchesSchema(HISTORY, result.body)) return UNKNOWN;
@@ -75,10 +75,10 @@ export async function readSubmissionHistory(call: HistoryCall, assignmentId: str
 }
 
 /** Asked only after the first route's 503; a refusal here (404 of an older server included) stays that 503. */
-async function readSecondHistory(call: HistoryCall, assignmentId: string, studentId: string): Promise<HistoryRead> {
-  const result = await call("teacher.submission-history-second.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
+async function readThirdHistory(call: HistoryCall, assignmentId: string, studentId: string): Promise<HistoryRead> {
+  const result = await call("teacher.submission-history-third.get", { params: { assignmentId, studentId }, query: undefined, body: undefined });
   if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
-  if (result.status !== 200 || !matchesSchema(HISTORY_SECOND, result.body)) return UNKNOWN;
+  if (result.status !== 200 || !matchesSchema(HISTORY_THIRD, result.body)) return UNKNOWN;
   const body = result.body as { withheld: true; events: WithheldEvent[] } | { withheld: false; events: RawEvent[] };
   if (!body.withheld) return readyHistory(body.events, assignmentId);
   return { kind: "zadrzano", events: body.events.map(({ kind, attempt, revision }) => ({ kind, attempt, revision })) };

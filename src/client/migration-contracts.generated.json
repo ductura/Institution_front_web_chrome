@@ -148973,8 +148973,8 @@
       ]
     }
   },
-  "teacher.submission-history-second.get": {
-    "path": "/api/v1/teacher/assignments/{assignmentId}/students/{studentId}/submission-history-v2",
+  "teacher.submission-history-third.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/students/{studentId}/submission-history-v3",
     "method": "GET",
     "params": {
       "type": "object",
@@ -149531,7 +149531,8 @@
                           "kind",
                           "attempt",
                           "revision",
-                          "receipt"
+                          "receipt",
+                          "submissionId"
                         ],
                         "properties": {
                           "kind": {
@@ -149558,6 +149559,10 @@
                           },
                           "receipt": {
                             "type": "null"
+                          },
+                          "submissionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
                           }
                         }
                       }

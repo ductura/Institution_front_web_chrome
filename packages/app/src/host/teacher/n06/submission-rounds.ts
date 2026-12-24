@@ -9,17 +9,18 @@ export type Round = {
 type Read<T> = { kind: "ready"; data: T } | { kind: "unavailable" | "signedOut" };
 const failed = (status = 0) => ({ kind: status === 401 ? "signedOut" as const : "unavailable" as const });
 
-/** Rounds without a time or a submission id: a withdrawal belongs to the submission of the same attempt. */
-function withheldRounds(events: readonly { kind: "submission" | "withdrawal"; attempt: number; revision: number }[]): Read<Round[]> {
-  const withdrawn = new Set(events.filter(event => event.kind === "withdrawal").map(event => event.attempt));
-  const submitted = events.filter(event => event.kind === "submission" && !withdrawn.has(event.attempt))
+/** Rounds without a time: their submission id is a label, the same one the other routes give while names are hidden. */
+function withheldRounds(events: readonly { kind: "submission" | "withdrawal"; attempt: number; revision: number; submissionId: string }[]): Read<Round[]> {
+  const withdrawn = new Set(events.filter(event => event.kind === "withdrawal").map(event => event.submissionId));
+  const submitted = events.filter(event => event.kind === "submission" && !withdrawn.has(event.submissionId))
     .sort((a, b) => b.attempt - a.attempt);
   if (new Set(submitted.map(event => event.attempt)).size !== submitted.length) return failed();
+  if (new Set(submitted.map(event => event.submissionId)).size !== submitted.length) return failed();
   const revisions = new Set<number>();
-  return { kind: "ready", data: submitted.map(({ revision, attempt }) => {
+  return { kind: "ready", data: submitted.map(({ submissionId, revision, attempt }) => {
     const readable = !revisions.has(revision);
     revisions.add(revision);
-    return { submissionId: `attempt-${attempt}`, revision, attempt, at: null, afterDeadline: null, readable };
+    return { submissionId, revision, attempt, at: null, afterDeadline: null, readable };
   }) };
 }
 
@@ -38,14 +39,14 @@ export async function readRounds(documentId: string, assignmentId: string, optio
     let events;
     if (history.ok) events = history.body.events;
     else {
-      // The first route answers 503 while names are hidden; the second one names no student then.
+      // The first route answers 503 while names are hidden; the third one names no student then.
       if (history.status !== 503) return failed(history.status);
-      const second = await call("teacher.submission-history-second.get", {
+      const third = await call("teacher.submission-history-third.get", {
         params: { assignmentId, studentId }, query: undefined, body: undefined,
       });
-      if (!second.ok) return failed(second.status);
-      if (second.body.withheld) return withheldRounds(second.body.events);
-      events = second.body.events;
+      if (!third.ok) return failed(third.status);
+      if (third.body.withheld) return withheldRounds(third.body.events);
+      events = third.body.events;
     }
     if (new Set(events.map(event => event.id)).size !== events.length) return failed();
     const withdrawn = new Set(events.filter(e => e.kind === "withdrawal").map(e => e.submissionId));

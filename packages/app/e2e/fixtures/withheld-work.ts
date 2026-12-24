@@ -130,7 +130,7 @@ export async function withheldWork(page: Page, { ungraded = 0, before = false }:
     seen.refused.push("submission-history");
     return r.fulfill(unavailable);
   });
-  await page.route(`${student}/submission-history-v2`, (r) => r.fulfill({ json: vector("teacher.submission-history-second.get", "withheld") }));
+  await page.route(`${student}/submission-history-v3`, (r) => r.fulfill({ json: vector("teacher.submission-history-third.get", "withheld") }));
   await page.route(`${assignment}/merlin/roster`, (r) => r.fulfill(unavailable));
   await page.route(`${assignment}/merlin/roster-v2`, (r) => r.fulfill({ json: vector("teacher.merlin-roster-second.get", "withheld") }));
   await page.route(`${student}/submission-v2`, (r) => r.fulfill({ json: { ...vector("teacher.submission-receipt-second.get", "zadrzano"), revision: 3 } }));
@@ -157,11 +157,16 @@ export async function withheldWork(page: Page, { ungraded = 0, before = false }:
   await page.route(`**/api/v1/teacher/works/${DOCUMENT}/submission-versions/9`, (r) => r.fulfill({ json: {
     revision: 9, round: 2, current: true, document: TEXT.replace(LIVE, EARLIER),
   } }));
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/submissions/citation-styles`, (r) => r.fulfill({ json: { submissions: [
+    { submissionId: "00000000-0000-4000-8000-0000000000f1", citationStyle: "fpzg" },
+    { submissionId: "00000000-0000-4000-8000-0000000000f2", citationStyle: "apa" },
+  ] } }));
   await page.route(`${work}/interview`, (r) => r.fulfill({ json: vector("work.interview.get", "prepared") }));
   await page.route(`${work}/milestones`, (r) => r.fulfill({ json: { milestones: [] } }));
   await page.route("**/api/v1/comments/list", (r) => r.fulfill({ json: { comments: [] } }));
   await page.route("**/api/v1/revision-requests/list", (r) => r.fulfill({ json: { requests: [] } }));
-  await page.route("**/api/v1/evidence/replay", (r) => r.fulfill({ json: {
+  // The bytes of the record name the work, so the server does not find it while the names are hidden.
+  await page.route("**/api/v1/evidence/replay", (r) => hidden ? r.fulfill({ status: 404, json: { error: "not_found" } }) : r.fulfill({ json: {
     replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
     from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},
   } }));

@@ -54,11 +54,11 @@ describe("TeacherSubmissions with the history", () => {
   });
 
   it("a history without names lists the entries newest first, without a time, and says why (ARH-S8c)", async () => {
-    const events = [{ kind: "submission", attempt: 1, revision: 7, receipt: null }, { kind: "withdrawal", attempt: 1, revision: 7, receipt: null }];
+    const events = [{ kind: "submission", attempt: 1, revision: 7, submissionId: "00000000-0000-4000-8000-0000000000f1", receipt: null }, { kind: "withdrawal", attempt: 1, revision: 7, submissionId: "00000000-0000-4000-8000-0000000000f1", receipt: null }];
     const plain = fakeHistoryServer();
     const call = stubCall<HistoryCall>(async (id, input) => {
       if (id === "teacher.submission-history.get") return { ok: false, status: 503, code: "unavailable" };
-      if (id === "teacher.submission-history-second.get") return { ok: true, status: 200, body: { withheld: true, events } };
+      if (id === "teacher.submission-history-third.get") return { ok: true, status: 200, body: { withheld: true, events } };
       return plain.call(id, input as never) as never;
     });
     await mount({ history: call, names: { [STUDENT]: "Ogledna Studentica" } });

@@ -77,33 +77,38 @@ describe("teacher submission rounds", () => {
 
 describe("rounds while names are hidden", () => {
   const history = base + "/assignments/" + ASSIGNMENT + "/students/" + STUDENT + "/submission-history";
-  const event = (kind: "submission" | "withdrawal", attempt: number, revision: number) => ({ kind, attempt, revision, receipt: null });
-  function hidden(second: unknown, status = 200) {
+  const label = (n: number) => `00000000-0000-4000-8000-0000000000f${n}`;
+  const event = (kind: "submission" | "withdrawal", attempt: number, revision: number, submissionId = label(attempt)) => ({ kind, attempt, revision, submissionId, receipt: null });
+  function hidden(third: unknown, status = 200) {
     const paths: string[] = [];
     const fetchImpl: typeof fetch = async input => {
       const path = new URL(String(input)).pathname;
       paths.push(path);
-      const [code, data] = path === history ? [503, { error: "unavailable" }] : path === history + "-v2" ? [status, second]
+      const [code, data] = path === history ? [503, { error: "unavailable" }] : path === history + "-v3" ? [status, third]
         : path === base + "/works/" + documentId + "/submission-versions/8" ? [200, version] : [200, work];
       return Response.json(data, { status: code as number });
     };
     return { paths, baseUrl: "https://primjer.invalid", fetchImpl };
   }
-  it("lists the rounds of the second route without times, without the withdrawn one, and opens a round", async () => {
+  it("lists the rounds of the third route without times, without the withdrawn one, and opens a round", async () => {
     const options = hidden({ withheld: true, events: [event("submission", 1, 7), event("withdrawal", 1, 7), event("submission", 2, 8), event("submission", 3, 9)] });
     const list = await readRounds(documentId, ASSIGNMENT, options);
     if (list.kind !== "ready") throw new Error(list.kind);
     expect(list.data.map(r => [r.attempt, r.revision, r.at, r.afterDeadline, r.readable])).toEqual([[3, 9, null, null, true], [2, 8, null, null, true]]);
-    expect(options.paths.slice(1)).toEqual([history, history + "-v2"]);
+    // The label is the one the other routes give for the same submission while names are hidden.
+    expect(list.data.map(r => r.submissionId)).toEqual([label(3), label(2)]);
+    expect(options.paths.slice(1)).toEqual([history, history + "-v3"]);
     expect(await readRound(documentId, list.data[1]!, options)).toEqual({ kind: "ready", data: version.document });
   });
-  it("reads the full second answer exactly as the first one", async () => {
+  it("reads the full third answer exactly as the first one", async () => {
     const list = await readRounds(documentId, ASSIGNMENT, hidden({ withheld: false, events: FAKE_EVENTS }));
     expect(list).toEqual(await readRounds(documentId, ASSIGNMENT, server([...FAKE_EVENTS])));
   });
-  it("does not guess when one attempt is listed twice, or when the second route is refused", async () => {
+  it("does not guess when one attempt is listed twice, or when the third route is refused", async () => {
     const twice = hidden({ withheld: true, events: [event("submission", 1, 7), event("submission", 1, 8)] });
     expect((await readRounds(documentId, ASSIGNMENT, twice)).kind).toBe("unavailable");
+    const oneLabel = hidden({ withheld: true, events: [event("submission", 1, 7), event("submission", 2, 8, label(1))] });
+    expect((await readRounds(documentId, ASSIGNMENT, oneLabel)).kind).toBe("unavailable");
     expect((await readRounds(documentId, ASSIGNMENT, hidden({ error: "unavailable" }, 503))).kind).toBe("unavailable");
     expect((await readRounds(documentId, ASSIGNMENT, hidden({ error: "unauthenticated" }, 401))).kind).toBe("signedOut");
   });
