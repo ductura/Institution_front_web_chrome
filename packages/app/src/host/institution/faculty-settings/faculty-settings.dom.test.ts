@@ -27,7 +27,7 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 const rules = { rules: [{ workType: "essay", versions: [{ versionNo: 1, aiPolicy: "partially_allowed", aiPurposes: ["formatting"], evidenceProfile: "basic", importAllowed: false, origin: "administrator", publishedAt: "2026-10-01T10:00:00.000Z" }] }] };
-const thresholds = { thresholds: [{ origin: "typed", thresholdPercent: 20, strictness: "soft" }] };
+const thresholds = { thresholds: [{ origin: "imported_file", thresholdPercent: 20, strictness: "soft" }] };
 const thesisForms = { forms: [
   { code: "izjava-mentora", version: 2, title: "Izjava mentora", workTypes: ["bachelor_thesis", "master_thesis"], active: true, publishedAt: "2026-10-02T10:00:00.000Z" },
   { code: "stari-obrazac", version: 1, title: "Stari obrazac", workTypes: ["doctoral_thesis"], active: false, publishedAt: "2026-09-02T10:00:00.000Z" },
@@ -83,7 +83,7 @@ describe("Postavke fakulteta (OA-2)", () => {
     await mount("/ustanova/postavke-fakulteta", "settings");
     expect(host!.querySelector("h1")?.textContent).toBe(t.title);
     expect(text()).toContain(t.rules.count(1, 7));
-    expect(text()).toContain(t.thresholds.count(1, 7));
+    expect(text()).toContain(t.thresholds.count(1, 5));
     expect(text()).toContain(t.retention.awaiting);
     expect(text()).toContain(t.forms.count(1, 2));
     expect(text()).toContain("Izjava mentora (izjava-mentora)");
