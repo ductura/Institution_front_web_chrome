@@ -83,7 +83,8 @@ describe("assignment switch", () => {
     // Driven by the extract's own vectors: today teacher.input-rhythm.get/put carry no `source`, after the
     // refresh from SRV #652 they do, and the same test then checks the level they name.
     for (const v of [...ok("teacher.input-rhythm.get"), ...ok("teacher.input-rhythm.put")]) {
-      const body = v.response.body as { enabled: boolean; source?: string };
+      const body = v.response.body as { enabled: boolean; source?: string; offByFaculty?: true };
+      if (body.offByFaculty) continue; // its own test below
       const port = assignmentRhythmPort(apiAnswering(200, body).call, TASK);
       const answer = v.route.endsWith(".get") ? await port.read() : await port.set(body.enabled);
       expect({ name: `${v.route} ${v.name}`, answer })
@@ -122,6 +123,16 @@ describe("assignment switch", () => {
     expect(fetchImpl.mock.calls[0]![1]?.method).toBe("DELETE");
     expect(await assignmentRhythmPort(vectorApi("teacher.input-rhythm.delete", "default-holds").call, TASK).reset!())
       .toMatchObject({ kind: "ready", state: { enabled: true, source: "default" } });
+  });
+
+  it("passes on from every route that the faculty switched the recording off (D-338)", async () => {
+    const off = answerOf("teacher.input-rhythm.get", "faculty-off").body;
+    const course = () => courseRhythmPort(apiAnswering(200, off).call, COURSE);
+    const task = () => assignmentRhythmPort(apiAnswering(200, off).call, TASK);
+    for (const answer of [await course().read(), await course().set(true), await course().set(false),
+      await task().read(), await task().set(true), await task().set(false), await task().reset!()]) {
+      expect(answer).toEqual({ kind: "unavailable", offByFaculty: true });
+    }
   });
 
   it("401 is signedOut and 404 is unavailable on every assignment route", async () => {
