@@ -40,10 +40,11 @@ async function fakeServer(page: Page, segmentsFail = false) {
         documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: null, nextDocumentId: null,
       } });
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return route.fulfill({ json: { eligible: true } });
-      case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
-        { kind: "typed", percent: 70 }, { kind: "assistant_inserted", percent: 15 }, { kind: "assistant_match", percent: 0 },
-        { kind: "imported_file", percent: 0 }, { kind: "pasted_known", percent: 0 }, { kind: "pasted_unknown", percent: 15 },
-      ] } });
+      case `/api/v1/works/${documentId}/origin-composition/v2`: return route.fulfill({ json: { parts: [
+        { kind: "typed", percent: 70, characters: 700, changes: 70 }, { kind: "assistant_inserted", percent: 15, characters: 150, changes: 15 }, { kind: "assistant_match", percent: 0, characters: 0, changes: 0 },
+        { kind: "imported_file", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 15, characters: 150, changes: 15 },
+        { kind: "unknown_input", percent: 0, characters: 0, changes: 0 },
+      ], basis: { characters: 1000, changes: 100 } } });
       case `/api/v1/works/${documentId}/assistant-match`: return route.fulfill({ json: { findings: [] } });
       case `/api/v1/works/${documentId}/origin-segments`: return fail
         ? route.fulfill({ status: 503, json: { code: "unavailable" } }) : route.fulfill({ json: SEGMENTS });

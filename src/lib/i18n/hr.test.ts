@@ -8,6 +8,7 @@ import {
   formatDateHr,
   formatDateTimeHr,
   partsHr,
+  percentHr,
   pluralHr,
   problemsHr,
   projectsHr,
@@ -238,5 +239,12 @@ describe("the nouns the UI counts", () => {
       "2 problema",
       "5 problema",
     ]);
+  });
+});
+
+describe("percentHr", () => {
+  it("keeps one decimal, and a share above nothing never reads as nothing", () => {
+    expect([percentHr(18.4, 5), percentHr(0.4, 5), percentHr(100, 5)]).toEqual(["18,4 %", "0,4 %", "100 %"]);
+    expect([percentHr(0, 1), percentHr(0, 0)]).toEqual(["manje od 1 %", "0 %"]);
   });
 });

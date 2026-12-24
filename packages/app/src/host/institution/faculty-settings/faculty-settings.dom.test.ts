@@ -81,7 +81,7 @@ describe("Postavke fakulteta (OA-2)", () => {
     await mount("/ustanova/postavke-fakulteta", "settings");
     expect(host!.querySelector("h1")?.textContent).toBe(t.title);
     expect(text()).toContain(t.rules.count(1, 7));
-    expect(text()).toContain(t.thresholds.count(1, 6));
+    expect(text()).toContain(t.thresholds.count(1, 7));
     expect(text()).toContain(t.retention.awaiting);
     expect(text()).toContain(t.forms.count(1, 2));
     expect(text()).toContain("Izjava mentora (izjava-mentora)");

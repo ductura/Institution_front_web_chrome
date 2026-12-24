@@ -102,7 +102,7 @@ const EMPTY: Record<string, unknown> = {
   "teacher.courses.get": { courses: [] },
   "teacher.mentorships.get": { works: [] },
   "student-work.works.get": { works: [] },
-  "institution.origin-thresholds.get": { thresholds: [] },
+  "institution.origin-thresholds-second.get": { thresholds: [] },
 };
 
 const STATUS = { checkedAt: "2026-11-05T08:00:00Z", components: { writing: "radi", submission: "radi", mentorView: "nije_ukljuceno" } };

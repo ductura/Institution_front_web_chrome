@@ -3243,7 +3243,7 @@ export const whatIsRecordedHr = {
       imported_file: "Uvezeno iz datoteke",
       pasted_known: "Zalijepljeno, s objašnjenjem",
       pasted_unknown: "Zalijepljeno, bez objašnjenja",
-      percent: "{percent} %",
+      unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
     },
     attachments: {
       heading: "Prilozi",

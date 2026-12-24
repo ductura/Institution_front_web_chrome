@@ -38,7 +38,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
-  const realClient = useMemo(() => client ?? (createApi() as unknown as ComparisonApi), [client]);
+  const realClient = useMemo(() => client ?? createApi(), [client]);
   // Only once the document is known: before that a request is not taken, so it is not kept for later.
   const known = documentId !== "";
   useEffect(() => {

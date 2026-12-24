@@ -68,7 +68,7 @@ export function FacultyExamTermsView({ terms, lang = "hr" }: { terms: ExamTerms;
   );
 }
 
-const realCall = () => createApi() as unknown as ExamTermsCall;
+const realCall = () => createApi();
 /** One stable function: a default made inside the component would be new at every render and the effect would read again without end. */
 const realRead = () => readExamTerms(realCall());
 

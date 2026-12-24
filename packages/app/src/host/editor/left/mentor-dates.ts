@@ -8,15 +8,13 @@ import migrationContracts from "../../../../../../src/client/migration-contracts
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
 import { readKeyDates, type KeyDatesCall } from "../../teacher/key-dates/contract";
 import { keyDatesView, relativeDays, dayDiff, type KeyDateRow } from "../../teacher/key-dates/model";
-
-type None = { readonly params: undefined; readonly query: undefined; readonly body: undefined };
-type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
+import type { ApiCall } from "../../shared/api-call.ts";
 
 /** The two reads, as createApi() gives them; tests pass a fake. */
-export type MentorDatesCall = KeyDatesCall & ((id: "mentorship.student-mentorships.get", input: None) => Promise<Answer>);
+export type MentorDatesCall = ApiCall<"mentorship.student-mentorships.get" | "mentorship.key-dates.get">;
 
 const MENTORSHIPS = migrationContracts["mentorship.student-mentorships.get"].responses["200"].content["application/json"].schema as Schema;
-const NONE: None = { params: undefined, query: undefined, body: undefined };
+const NONE = { params: undefined, query: undefined, body: undefined };
 
 export type MentorDateRow = KeyDateRow & { readonly relative: string };
 
@@ -33,10 +31,10 @@ const UNAVAILABLE = { kind: "unavailable" } as const;
 
 /** The mentorship whose assignment is this work, or null; an answer outside the contract is "unavailable". */
 async function mentorshipOf(call: MentorDatesCall, assignmentId: string): Promise<string | null | MentorDates> {
-  const result = await (call as (id: "mentorship.student-mentorships.get", input: None) => Promise<Answer>)("mentorship.student-mentorships.get", NONE);
+  const result = await call("mentorship.student-mentorships.get", NONE);
   if (!result.ok) return result.status === 401 ? { kind: "signedOut" } : UNAVAILABLE;
   if (result.status !== 200 || !matchesSchema(MENTORSHIPS, result.body)) return UNAVAILABLE;
-  const rows = (result.body as { mentorships: { mentorshipId: string; assignmentId: string | null }[] }).mentorships;
+  const rows = result.body.mentorships;
   return rows.find((m) => m.assignmentId === assignmentId)?.mentorshipId ?? null;
 }
 

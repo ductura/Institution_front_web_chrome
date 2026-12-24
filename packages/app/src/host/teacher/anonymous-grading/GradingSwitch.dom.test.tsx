@@ -146,6 +146,25 @@ describe("anonymous grading of an assignment", () => {
     expect(onChanged).toHaveBeenCalledTimes(reloads);
   });
 
+  it("two open tabs: the second one shows what the first one did, reads the page again and does not warn", async () => {
+    const { s, call } = server("hidden");
+    const first = await show(call);
+    const firstRoot = root;
+    const second = await show(call);
+    s.write = { status: 200, leaves: "revealed" };
+    await first.press(t.actions.reveal);
+    await first.press(t.actions.reveal);
+    s.write = { status: 409, leaves: "revealed" };
+    await second.press(t.actions.disable);
+    await second.press(t.actions.disable);
+    expect(second.el.querySelector('[role="alert"]')).toBeNull();
+    expect(second.el.querySelector('[role="status"]')!.textContent).toBe("");
+    expect(second.el.textContent).toContain(t.state.revealed);
+    expect(second.names()).toEqual([]);
+    expect(second.onChanged).toHaveBeenCalledTimes(1);
+    act(() => firstRoot?.unmount());
+  });
+
   it("an ended session is handed back", async () => {
     const { s, call } = server("hidden", 1);
     s.write = { status: 401, leaves: "hidden" };

@@ -10,9 +10,11 @@ import { provenanceReader } from "./read";
 // Invented work; no real person or text.
 const ORIGIN = "https://ductura.example.invalid";
 const DOCUMENT = "izmisljeni-rad-1";
-const KINDS = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"] as const;
+const KINDS = ["typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input"] as const;
 const parts = (over: Partial<Record<(typeof KINDS)[number], number>> = {}) =>
   KINDS.map((kind) => ({ kind, percent: over[kind] ?? 0 }));
+/** The same parts as the server sends them, with their counts out of 100 characters. */
+const counted = (over: Parameters<typeof parts>[0]) => parts(over).map((p) => ({ ...p, characters: p.percent, changes: p.percent === 0 ? 0 : 1 }));
 
 function reader(response: Response | Error) {
   const transport = vi.fn<typeof fetch>();
@@ -34,7 +36,7 @@ describe("WEB-2158 Karta podrijetla: model", () => {
 
   // PG-2 (WEB-NF5-KARTA): a work whose only mark is the match with an answer of the Asistent reads its marked text.
   it("has marks for any paste, import, assistant transfer or assistant match, also below one percent", () => {
-    for (const kind of ["pasted_known", "pasted_unknown", "imported_file", "assistant_inserted", "assistant_match"] as const) {
+    for (const kind of ["pasted_known", "pasted_unknown", "unknown_input", "imported_file", "assistant_inserted", "assistant_match"] as const) {
       expect(readOfParts(parts({ typed: 99.6, [kind]: 0.4 }))).toEqual({ kind: "marked" });
     }
   });
@@ -48,11 +50,11 @@ describe("WEB-2158 Karta podrijetla: model", () => {
 });
 
 describe("WEB-2158 Karta podrijetla: read", () => {
-  it("asks work.origin-composition.get for the work and reads only whether marks exist", async () => {
-    const { transport, read } = reader(Response.json({ parts: parts({ typed: 80, pasted_unknown: 20 }) }));
+  it("asks work.origin-composition-second.get for the work and reads only whether marks exist", async () => {
+    const { transport, read } = reader(Response.json({ parts: counted({ typed: 80, pasted_unknown: 15, unknown_input: 5 }), basis: { characters: 100, changes: 10 } }));
     expect(await read(DOCUMENT)).toEqual({ kind: "marked" });
     const [url, init] = transport.mock.calls[0] ?? [];
-    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition`);
+    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition/v2`);
     expect(init?.method).toBe("GET");
   });
 

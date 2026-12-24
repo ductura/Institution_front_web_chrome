@@ -32,6 +32,7 @@ export const pgMessages = {
     imported_file: "Tekst je uvezen iz datoteke u Ducturu.",
     pasted_known: "Tekst je zalijepljen, a Ductura zna odakle: iz drugog mjesta u radu ili iz Asistenta.",
     pasted_unknown: "Tekst je zalijepljen, a Ductura ne zna odakle dolazi.",
+    unknown_input: "Tekst je ušao bez tipkanja, na primjer diktiranjem ili zaslonskom tipkovnicom, a Ductura izvor nije opazila.",
   } satisfies Record<OriginKind, string>,
   notMeans: {
     typed: "Ne znači da je baš ta osoba tipkala; Ductura vidi unos, ne tko sjedi za tipkovnicom.",
@@ -40,6 +41,7 @@ export const pgMessages = {
     imported_file: "Ne znači da je tekst tuđ; student ga je mogao sam napisati drugdje.",
     pasted_known: "Ne znači da je lijepljenje neprimjereno.",
     pasted_unknown: "Ne znači prekršaj. Mogući su bilješke, drugi program ili izvor koji Ductura ne vidi.",
+    unknown_input: "Ne znači da je tekst zalijepljen ni da je tuđ; Ductura samo ne vidi kako je unesen.",
   } satisfies Record<OriginKind, string>,
 
   // PG-5: important places of the replay; times identify a session, not a unique change.

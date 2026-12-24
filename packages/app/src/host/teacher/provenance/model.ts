@@ -4,10 +4,10 @@
 import { provenanceText as t } from "./messages.hr";
 
 /**
- * The origin kinds that put a mark on the map: paste, import, transfer from the assistant (prototype) and the match
- * with an answer of the Asistent, which the marked text names in words (PG-2, WEB-NF5-KARTA).
+ * The origin kinds that put a mark on the map: paste, import, transfer from the assistant (prototype), the match
+ * with an answer of the Asistent (PG-2, WEB-NF5-KARTA) and text entered without typing; the marked text names each.
  */
-export const MARKED_KINDS = ["pasted_known", "pasted_unknown", "imported_file", "assistant_inserted", "assistant_match"] as const;
+export const MARKED_KINDS = ["pasted_known", "pasted_unknown", "unknown_input", "imported_file", "assistant_inserted", "assistant_match"] as const;
 
 export type ProvenancePart = { readonly kind: string; readonly percent: number };
 

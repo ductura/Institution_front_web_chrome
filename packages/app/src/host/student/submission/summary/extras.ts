@@ -1,10 +1,11 @@
 // F4-PRE-R04 (PD-1): the sections of the process summary that the summary route does not carry, each read
 // from its own existing route through the shared client: versions (work.versions.get), the assistant
 // (student.assignment-assistant.get, student.assistant-conversations.get), the declaration's blocks
-// (student.declaration-third.get) and the provenance map (work.origin-composition.get, work.origin-segments.get).
+// (student.declaration-third.get) and the provenance map (work.origin-composition-second.get, work.origin-segments.get).
 // Every read fails alone: a failed one says "unavailable" for its section and changes nothing else.
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { readOwnVersions } from "../../../../../../../src/client/time-machine.ts";
+import { percentHr } from "../../../../../../../src/lib/i18n/hr";
 
 import { summaryText as t } from "./messages.hr";
 import { at } from "./panel-model";
@@ -86,19 +87,17 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
   try {
     const params = { documentId };
     const [composition, segments] = await Promise.all([
-      call("work.origin-composition.get", { params, query: undefined, body: undefined }),
+      call("work.origin-composition-second.get", { params, query: undefined, body: undefined }),
       call("work.origin-segments.get", { params, query: {}, body: undefined }),
     ]);
     if (!composition.ok || !segments.ok) return UNAVAILABLE;
-    const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: Math.round(p.percent) }));
+    const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: percentHr(p.percent, p.characters) }));
     // `unknownInput`: text entered without a key (dictation, an on-screen keyboard), named apart from a paste.
-    const { segments: ranges } = segments.body;
-    const line = (kind: string, n: number) => n === 0 ? [] : [fill(t.provenance.mark, { kind, n })];
-    const marks = [
-      ...(Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[])
-        .flatMap((kind) => line(t.provenance.kinds[kind], ranges.filter((s) => s.kind === kind && s.unknownInput !== true).length)),
-      ...line(t.provenance.unknownInput, ranges.filter((s) => s.unknownInput === true).length),
-    ];
+    const ranges = segments.body.segments.map((s) => (s.unknownInput === true ? "unknown_input" : s.kind));
+    const marks = (Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[]).flatMap((kind) => {
+      const n = ranges.filter((range) => range === kind).length;
+      return n === 0 ? [] : [fill(t.provenance.mark, { kind: t.provenance.kinds[kind], n })];
+    });
     return { kind: "ready", value: { shares, marks } };
   } catch {
     return UNAVAILABLE;

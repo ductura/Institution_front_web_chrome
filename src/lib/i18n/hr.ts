@@ -163,3 +163,12 @@ export function partsHr(n: number): string {
 export function problemsHr(n: number): string {
   return countHr(n, "problem", "problema", "problema");
 }
+
+/**
+ * A percent as the server gives it, to one decimal with a decimal comma („18,4 %”), and „manje od 1 %” for a share
+ * above nothing that the server rounds to 0. Every screen uses it, so the student and the teacher read the same number.
+ */
+export function percentHr(percent: number, characters: number): string {
+  const tenth = Math.round(percent * 10) / 10;
+  return tenth === 0 && characters > 0 ? "manje od 1 %" : `${String(tenth).replace(".", ",")} %`;
+}
