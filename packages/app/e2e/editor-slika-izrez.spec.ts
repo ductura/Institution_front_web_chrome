@@ -9,7 +9,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { settle } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
@@ -52,34 +52,40 @@ function savedImage(body: string | undefined): unknown {
   return nodes.find((node) => node.type === "image");
 }
 
+/** Opens the invented work with its picture; what the page commits goes to `commits`. */
+async function openPicture(page: Page, commits: string[] = []) {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") { commits.push(request.postData() ?? ""); return; }
+    if (path === `/api/v1/work-attachments/${image.attachmentId}`) return route.fulfill({ json: {
+      attachmentId: image.attachmentId, attachmentSha256: imageHash, imageBase64: png.toString("base64"),
+      mediaType: "image/png", byteSize: png.length, pixelWidth: 200, pixelHeight: 100,
+    } });
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
 for (const [width, height] of [[390, 844], [1280, 900]] as const) {
   test(`cutting a picture shows only the kept part and Ctrl+Z brings it back at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const fake = generatedServer("puno");
     const commits: string[] = [];
-    await page.route("**/api/v1/**", (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (path === "/api/v1/evidence/commit") { commits.push(request.postData() ?? ""); return; }
-      if (path === `/api/v1/work-attachments/${image.attachmentId}`) return route.fulfill({ json: {
-        attachmentId: image.attachmentId, attachmentSha256: imageHash, imageBase64: png.toString("base64"),
-        mediaType: "image/png", byteSize: png.length, pixelWidth: 200, pixelHeight: 100,
-      } });
-      const response = fake.answer("student", request.method(), path, request.postData());
-      if (response === "hang") return;
-      if (path !== "/api/v1/evidence/open") return route.fulfill(response);
-      const result = JSON.parse(response.body ?? "{}");
-      delete result.schemaVersion;
-      return route.fulfill({ json: {
-        ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-        documentHash: createHash("sha256").update(jcs).digest("hex"),
-        document: Buffer.from(jcs).toString("base64"),
-      } });
-    });
-    await page.goto(`/aplikacija${work.path}`);
-    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
-    await expect(editor).toBeVisible({ timeout: 20_000 });
-    await skipGuide(page);
+    const editor = await openPicture(page, commits);
 
     const picture = editor.locator("[data-image] canvas");
     const frame = picture.locator("xpath=..");
@@ -111,3 +117,28 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect.poll(ratio).toBe(2);
   });
 }
+
+test("the width handle is on the sheet only while the picture is chosen (ED-OKVIR-I-RUCICA)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const editor = await openPicture(page);
+  const picture = editor.locator("[data-image] canvas");
+  const handle = editor.locator("[data-image-resize]");
+  const text = editor.locator("p").first();
+  await expect(picture).toBeVisible();
+  await text.click();
+  await expect(handle).toBeHidden();
+
+  // Another place on the screen: a second click on the same one would count as a double click.
+  await picture.scrollIntoViewIfNeeded();
+  await picture.click({ position: { x: 20, y: 20 } });
+  await expect(handle).toBeVisible();
+  // By keyboard: the focus keeps the handle, and a new width keeps the picture chosen.
+  await handle.focus();
+  const before = Number(await handle.getAttribute("aria-valuenow"));
+  await page.keyboard.press("ArrowLeft");
+  await expect(handle).toHaveAttribute("aria-valuenow", String(before - 1));
+  await expect(handle).toBeVisible();
+
+  await text.click();
+  await expect(handle).toBeHidden();
+});

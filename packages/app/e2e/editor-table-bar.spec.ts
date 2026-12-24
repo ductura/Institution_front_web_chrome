@@ -227,6 +227,35 @@ test.describe("Several cells (ED-POB-85)", () => {
     await expect(first).toHaveText(`${before[0]}!`);
   });
 
+  test("one cell shows only the caret, several are shaded (ED-OKVIR-I-RUCICA)", async ({ page }) => {
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
+    const plain = async (cell: typeof first) => {
+      await expect(cell).toBeFocused();
+      await expect(cell).toHaveCSS("outline-style", "none");
+      await expect(cell).toHaveCSS("box-shadow", "none");
+    };
+    await first.click();
+    await plain(first);
+    await page.keyboard.press("Tab");
+    await plain(next);
+    await page.keyboard.press("Shift+Tab");
+    await plain(first);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(chosen(page)).toHaveCount(2);
+    for (const cell of [first, next]) {
+      await expect(cell).toHaveCSS("outline-style", "none");
+      await expect(cell).toHaveCSS("box-shadow", /inset/);
+    }
+    // High contrast drops the shade, so the chosen cells are lined instead.
+    await page.emulateMedia({ forcedColors: "active" });
+    for (const cell of [first, next]) await expect(cell).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("ArrowLeft");
+    await expect(chosen(page)).toHaveCount(0);
+    await expect(first).toHaveCSS("outline-style", "none");
+  });
+
   test("Shift and the arrows choose cells; what is typed next goes only into the first", async ({ page }) => {
     await openWork(page);
     const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
