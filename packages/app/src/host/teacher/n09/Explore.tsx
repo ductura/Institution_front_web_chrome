@@ -3,6 +3,9 @@ import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
 import { groupTitle } from "./PanelChanges";
+import { HiddenCount } from "./HiddenCount";
+import { hiddenChanges, type Condition } from "./hidden-changes";
+import { hiddenMessages as hm } from "./hidden.messages.hr";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
@@ -64,6 +67,16 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     const part = snippet(hit);
     return (part.cutBefore ? "…" : "") + part.before + part.match + part.after + (part.cutAfter ? "…" : "");
   };
+  // The list and the count of what it leaves out read the same conditions, so they cannot disagree.
+  const conditions = useMemo(() => {
+    const active: Condition[] = [];
+    if (session) active.push({ reason: hm.session, keeps: g => String(g.session) === session });
+    if (kind) active.push({ reason: hm.kind, keeps: g => g.kind === kind });
+    if (needle) active.push({ reason: hm.query, keeps: matches.size ? (_, index) => matches.has(index) : g => normalizeQuery(title(g)).includes(needle) });
+    if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
+    return active;
+  }, [session, kind, needle, matches, marked, bookmarks.items]);
+  const hidden = useMemo(() => hiddenChanges(groups, conditions), [groups, conditions]);
   const filtered = useMemo(() => {
     const exact = (index: number) => {
       const group = groups[groupIndexAt(groups, index)];
@@ -73,9 +86,8 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     // change that completed it or removed it, even within a long typing group.
     const source = marked ? bookmarks.items.flatMap(exact)
       : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
-    return source.filter(g => (!session || String(g.session) === session) && (!kind || g.kind === kind)
-      && (!needle || (matches.size ? matches.has(g.first) : normalizeQuery(title(g)).includes(needle))));
-  }, [groups, session, kind, needle, marked, bookmarks.items, texts, matches]);
+    return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
+  }, [groups, conditions, needle, marked, bookmarks.items, texts, matches]);
   const [external, setExternal] = useState<number | null>(null);
   const seen = useRef(cursor);
   useLayoutEffect(() => {
@@ -130,6 +142,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
         {kinds.map(k => <option value={k} key={k}>{groupTitle(k)}</option>)}
       </select>
     </div>
+    <HiddenCount result={hidden} />
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
       <button type="button" onClick={() => setExternal(null)}><u>Vrati rezultate</u></button></p>}
     {!current ? <div className={css.empty} role="status">
