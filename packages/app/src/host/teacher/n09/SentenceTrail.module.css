@@ -14,7 +14,8 @@
 .trail b {
   font-weight: 600;
 }
-.trail button, .trail select, .trail input {
+/* The class twice: the prototype's reset (.rp-uzor button) ties with a class and an element. */
+.trail.trail button, .trail.trail select, .trail.trail input {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -23,7 +24,7 @@
   cursor: pointer;
   accent-color: var(--rp-ink);
 }
-.trail button, .trail select {
+.trail.trail button, .trail.trail select {
   border: 0;
   border-top: 1px solid var(--rp-border);
   padding: 8px 0;
@@ -32,5 +33,5 @@
   color: var(--rp-ink);
   font: 500 1rem/1.25 var(--rp-ui);
 }
-.trail button:hover { background: var(--rp-hover); }
+.trail.trail button:hover { background: var(--rp-hover); }
 .trail :focus-visible { outline: 2px solid var(--rp-ring); outline-offset: -2px; }

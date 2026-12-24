@@ -256,8 +256,8 @@ for (const role of ["student", "teacher"] as const) {
   });
 }
 
-for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 }]) {
-  test("whole player matches between roles in both themes at " + viewport.width, async ({ page }, info) => {
+for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 }]) for (const theme of themes)
+  test("whole player matches between roles in the " + theme[0] + " theme at " + viewport.width, async ({ page }, info) => {
     const shots = new Map<string, Buffer>();
     await page.setViewportSize(viewport);
     for (const role of ["student", "teacher"] as const) {
@@ -269,7 +269,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 
       await expect(named).toHaveText(role === "teacher" ? "Ogledni student, Seminarski rad „Ogledni rad za reprodukciju”" : "Ogledni rad za reprodukciju");
       // Through the style object: the page's Content-Security-Policy takes no inline style sheet.
       await named.evaluate((line) => (line as HTMLElement).style.setProperty("display", "none", "important"));
-      for (const theme of themes) {
+      {
         await chooseTheme(page, theme);
         await page.evaluate(async () => { await document.fonts.ready; });
         await page.mouse.move(0, 0);
@@ -287,12 +287,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 400, height: 844 
       }
     }
   });
-}
 
 // e2e/css/jedno-pravilo.spec.ts sees the page with the window closed; the window, its list and its dialogs are held to the same rule here.
-test("one CSS rule per property in the window, its list and its dialogs", async ({ page }) => {
+// One test for each theme, so that a slow machine does not time out one long test; the checks are the same.
+for (const theme of themes) {
+  test("one CSS rule per property in the window, its list and its dialogs, " + theme[0], async ({ page }) => {
   await open(page, "student", 3);
-  for (const theme of themes) {
+  {
     await page.setViewportSize({ width: 1250, height: 900 });
     await chooseTheme(page, theme);
     for (const width of [1250, 390]) {
@@ -305,6 +306,17 @@ test("one CSS rule per property in the window, its list and its dialogs", async 
         await settle(page);
         await check("list");
         await hideChanges(page);
+      } else {
+        const compare = player(page).getByRole("button", { name: "Usporedi verzije", exact: true });
+        await compare.click();
+        await expect(player(page).getByRole("button", { name: "Zadrži ovu verziju", exact: true })).toBeVisible();
+        await check("compare");
+        await compare.click();
+        await player(page).locator("[data-open-paragraph]").first().click();
+        await expect(page.locator("dialog[open]")).toBeVisible();
+        await check("paragraph");
+        await page.keyboard.press("Escape");
+        await expect(page.locator("dialog[open]")).toHaveCount(0);
       }
       const settings = await openSettings(page);
       await check("settings");
@@ -314,4 +326,23 @@ test("one CSS rule per property in the window, its list and its dialogs", async 
       await more.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
     }
   }
+  });
+}
+
+// Two rules of unequal weight are no tie, so the check above does not see a control that lost its look to the prototype's reset of
+// every bare button. The list's controls are read as they are drawn.
+test("the list's own controls keep their look over the prototype's reset", async ({ page }) => {
+  await open(page, "student", 3);
+  const list = player(page).getByRole("complementary");
+  const style = (target: ReturnType<typeof list.locator>, names: string[]) =>
+    target.evaluate((el, wanted) => wanted.map((name) => getComputedStyle(el).getPropertyValue(name)), names);
+  const tab = (name: RegExp) => list.getByRole("tab", { name });
+  const border = ["border-bottom-style", "border-bottom-width"];
+  expect(await style(tab(/^Promjene/), border)).toEqual(["solid", "2px"]);
+  const [chosen, other] = [await style(tab(/^Promjene/), ["border-bottom-color", "color"]), await style(tab(/^Riječi/), ["border-bottom-color", "color"])];
+  expect(chosen[0]).not.toBe(other[0]);
+  expect(chosen[1]).not.toBe(other[1]);
+  expect(await style(list.getByRole("button", { name: /ponovi/i }).first(), ["font-size", "padding-left"])).toEqual(["14px", "13px"]);
+  await tab(/^Sesije/).click();
+  expect(await style(list.getByRole("tabpanel").getByRole("listitem").first().getByRole("button").first(), ["padding-top", "padding-left"])).toEqual(["11px", "4px"]);
 });

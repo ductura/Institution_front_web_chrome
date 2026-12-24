@@ -44,7 +44,8 @@
   min-height: 0;
 }
 
-.follow {
+/* Under .main, as the panel's controls under .panel (Panel.module.css): the prototype's reset outweighs one class. */
+.main .follow {
   position: absolute;
   bottom: 15px;
   left: 50%;
@@ -118,7 +119,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
   }
-  .follow { bottom: 8px; }
+  .main .follow { bottom: 8px; }
   .aside[data-open] { height: min(94dvh, 500px); }
 }
 
@@ -153,7 +154,7 @@
 
 .versionBar strong { color: var(--rp-ink); font-weight: 600; }
 
-.versionBar button {
+.main .versionBar button {
   min-height: 44px;
   padding-inline: 8px;
   border: 0;
@@ -221,7 +222,7 @@
 
 /* The number of the change a difference comes from: a control in the text whose number is drawn by the stylesheet, so the
    text's own characters stay the record's. */
-.changeNo {
+.main .changeNo {
   display: inline-block;
   min-width: 24px;
   min-height: 24px;
