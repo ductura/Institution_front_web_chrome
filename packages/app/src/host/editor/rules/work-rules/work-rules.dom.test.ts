@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+// FAK-3 (attack plan Ductus#2098, D-349): the student sees which rules the work follows, why, and what is offered; the
+// choice is the student's. The profile ids are real ones of Lekta's registry; no person or work appears here.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { requestDialog } from "../../../../../../../src/components/editor/commands/dialog-request.ts";
+import { RulesHost } from "../RulesHost";
+import { workRulesHr as t } from "./messages.hr";
+import { PROFILE_NAMES, searchFaculties } from "./names";
+import { REASONS, workRulesOf, type SaveOutcome, type WorkRulesRead } from "./port";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const FACULTY = { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: ["fsb-diplomski"] };
+const none = (reason: string, offered: string[] = []) => ({ profileId: null, source: "none", reason, confirmed: null, offered });
+const answer = (inForce: unknown, more: object = {}) => ({ mode: "unit", profileId: null, inForce, mayChoose: true, submitted: null, ...more });
+
+describe("workRulesOf", () => {
+  it("reads the rules of the faculty and every reason why there are none", () => {
+    expect(workRulesOf(answer(FACULTY))).toEqual({ mode: "unit", inForce: FACULTY, mayChoose: true, submittedWithoutRules: false });
+    for (const reason of REASONS) expect(workRulesOf(answer(none(reason)))?.inForce?.reason).toBe(reason);
+  });
+  it("takes a server without the new part as one that does not say", () => {
+    expect(workRulesOf({ mode: "free", profileId: null })).toMatchObject({ mode: "free", inForce: null, mayChoose: true });
+  });
+  it("tells a submission whose rules could not be determined from one that was not recorded", () => {
+    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: "not_computed" } }))?.submittedWithoutRules).toBe(true);
+    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: null } }))?.submittedWithoutRules).toBe(false);
+  });
+  it.each([
+    ["no object", null], ["an unknown mode", { ...answer(FACULTY), mode: "locked" }],
+    ["a profile without a source", answer({ ...FACULTY, source: "none" })], ["an unknown reason", answer(none("because"))],
+    ["no word on confirmation", answer({ ...FACULTY, confirmed: null })], ["no offers", answer({ ...FACULTY, offered: null })],
+  ])("refuses %s, so it never looks like a work without rules", (_name, body) => {
+    expect(workRulesOf(body)).toBeNull();
+  });
+});
+
+describe("the names of the profiles", () => {
+  it("names the faculty and the kind of every profile", () => {
+    expect(PROFILE_NAMES.size).toBeGreaterThan(400);
+    expect(PROFILE_NAMES.get("fsb-diplomski")).toMatchObject({ faculty: "Fakultet strojarstva i brodogradnje", kind: "Diplomski rad", study: null });
+  });
+  it("adds the study only where the faculty has more profiles of the kind", () => {
+    expect(PROFILE_NAMES.get("fpzg-politologija-zavrsni")?.study).toContain("Politologija");
+  });
+  it("finds a faculty by a part of its name, without diacritics, and by its short name", () => {
+    expect(searchFaculties("STROJARSTVA zagreb")).toEqual([]);
+    expect(searchFaculties("politickih").map((f) => f.unitId)).toContain("fpzg");
+    expect(searchFaculties("fsb").map((f) => f.unitId)).toContain("fsb");
+    expect(searchFaculties("  ")).toEqual([]);
+  });
+
+  it("never names two rules of a faculty alike", () => {
+    const seen = [...PROFILE_NAMES.values()].map((n) => `${n.unitId} ${n.kind} ${n.study ?? ""}`);
+    expect(seen.filter((name, i) => seen.indexOf(name) !== i)).toEqual([]);
+    expect(PROFILE_NAMES.get("fpzg-novinarstvo-zavrsni-av")?.kind).toBe("Audiovizualni završni rad");
+  });
+});
+
+describe("Zahtjevi rada of a real work", () => {
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+
+  const open = async (first: object, then: object = first, outcome: SaveOutcome = "saved", props: object = {}) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    let body = first;
+    const readWork = vi.fn(async (): Promise<WorkRulesRead> => {
+      const rules = workRulesOf(body);
+      return rules ? { kind: "ready", rules } : { kind: "unavailable" };
+    });
+    const saveWork = vi.fn(async () => { if (outcome === "saved") body = then; return outcome; });
+    const readFormat = async () => ({ kind: "unavailable" }) as const;
+    await act(async () => {
+      root?.render(h(RulesHost, { role: "student", assignmentId: "a-1", readFormat, readReal: async () => null, readTools: async () => ({ ok: false, reason: "unavailable" }) as const, readWork, saveWork, ...props }));
+    });
+    await act(async () => { requestDialog("rules"); });
+    await vi.waitFor(async () => { await act(async () => undefined); if (body.hasOwnProperty("inForce")) expect(section()).not.toBeNull(); });
+    return { readWork, saveWork };
+  };
+  const section = () => document.querySelector("[data-work-rules]");
+  const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label));
+  const click = (label: string) => act(async () => { button(label)!.click(); });
+
+  it("names the student's faculty and says why its rules hold, with nothing invented beside it", async () => {
+    await open(answer(FACULTY));
+    const text = document.body.textContent!;
+    expect(text).toContain("Fakultet strojarstva i brodogradnje");
+    expect(text).toContain(t.source.faculty);
+    expect(text).toContain(t.confirmed);
+    expect(text).not.toContain("Primjer");
+    expect(text).not.toContain("ogledn");
+    expect(section()!.querySelector("[aria-pressed]")).toBeNull();
+  });
+  it("offers an essay the rules for a seminar paper, which hold once the student takes them (9.20)", async () => {
+    const taken = { profileId: "effectus-seminarski", source: "student", reason: null, confirmed: false, offered: ["effectus-seminarski"] };
+    const { saveWork, readWork } = await open(answer(none("offered", ["effectus-seminarski"])), answer(taken, { mode: "other", profileId: "effectus-seminarski" }));
+    expect(section()!.textContent).toContain(t.general);
+    expect(section()!.textContent).toContain(t.reason.offered);
+    expect(button(t.back)).toBeUndefined();
+    await click("Seminarski rad");
+    expect(saveWork).toHaveBeenCalledWith("a-1", "other", "effectus-seminarski");
+    expect(readWork).toHaveBeenCalledTimes(2);
+    expect(section()!.textContent).toContain(t.source.student);
+    expect(section()!.textContent).toContain(t.partly);
+    expect(document.querySelector("[role=status]")!.textContent).toBe(t.saved);
+    await click(t.back);
+    expect(saveWork).toHaveBeenLastCalledWith("a-1", "unit", null);
+  });
+  it("keeps the rules and says so when the choice was refused", async () => {
+    const { readWork } = await open(answer(FACULTY), answer(FACULTY), "notServed");
+    await click(t.free);
+    expect(document.body.textContent).toContain(t.failed.notServed);
+    expect(section()!.textContent).toContain(t.source.faculty);
+    expect(readWork).toHaveBeenCalledTimes(1);
+  });
+  it("takes the rules of another faculty found by its name", async () => {
+    const { saveWork } = await open(answer(none("no_unit")));
+    await click(t.other);
+    const search = document.querySelector<HTMLInputElement>("input[type=search]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "fsb");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Diplomski rad");
+    expect(saveWork).toHaveBeenCalledWith("a-1", "other", "fsb-diplomski");
+  });
+  it("only shows the rules to a member whose team's document another member holds, and in a read-only work", async () => {
+    await open(answer(none("study", ["beta", "gama"]), { mayChoose: false }));
+    expect(section()!.textContent).toContain(t.team);
+    expect(section()!.querySelector("button")).toBeNull();
+    act(() => root?.unmount());
+    await open(answer(FACULTY), answer(FACULTY), "saved", { readOnly: true });
+    expect(section()!.querySelector("button")).toBeNull();
+  });
+  it("leaves the window as it was with a server that does not say", async () => {
+    await open({ mode: "unit", profileId: null });
+    expect(section()).toBeNull();
+    expect(button("Promijeni profil")).toBeDefined();
+  });
+});
