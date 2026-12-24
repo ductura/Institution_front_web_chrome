@@ -45,10 +45,11 @@ export function slozi() {
   izlaz.set("studio-nastavnik.css", s["studio-nastavnik.css"]);
   izlaz.set("znak.svg", s["znak.svg"]);
   izlaz.set("studio-nastavnik-odstupanja.css", readFileSync(join(repo, IZVORI, "odstupanja.css"), "utf8").replace(/\r\n/g, "\n"));
+  izlaz.set("studio-nastavnik-aplikacija.css", readFileSync(join(repo, IZVORI, "aplikacija.css"), "utf8").replace(/\r\n/g, "\n"));
 
   let html = tekst("studio.html");
   html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./studio-nastavnik.css">',
-    '<link rel="stylesheet" href="./studio-nastavnik.css">\n<link rel="stylesheet" href="./studio-nastavnik-odstupanja.css">');
+    '<link rel="stylesheet" href="./studio-nastavnik.css">\n<link rel="stylesheet" href="./studio-nastavnik-odstupanja.css">\n<link rel="stylesheet" href="./studio-nastavnik-aplikacija.css">');
   // Tema iz adrese (?tema=light) postavlja se prije prvog iscrtavanja, pa korisnik svijetle teme ne vidi tamni okvir dok ne stigne studio-init.
   html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./style.css">', '<script src="./studio/tema.js"></script>\n<link rel="stylesheet" href="./style.css">');
   // Kao review.html: skripta izvora se učitava s CORS-om jer okvir ima neprozirno podrijetlo.
