@@ -29,7 +29,7 @@
 .header button, .role { padding: 8px; min-height: 39px; color: var(--studio-sub); font-size: .9rem; }
 .role, .logo { display: inline-flex; align-items: center; gap: 9px; }
 .role { line-height: 1.28; border-radius: 8px; border: 1px solid var(--studio-border); color: inherit; padding-inline: 12px; }
-.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 1.61rem/1 var(--studio-display); letter-spacing: -.035em; }
+.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 1.61rem/1 var(--ff-brand); letter-spacing: -.035em; }
 .logo svg { width: 31px; height: 28px; }
 .title { min-width: 0; flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; color: var(--studio-sub); }
 .title span { margin-left: 10px; color: var(--studio-muted); }
