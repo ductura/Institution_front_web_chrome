@@ -43,6 +43,11 @@ export class Par {
   async korak(naUzoru, kodNas = naUzoru) {
     this.zbroj.koraka++;
     const [a, b] = await Promise.allSettled([this.A.korak(naUzoru), this.B.korak(kodNas)]);
+    if (a.status === "rejected" || b.status === "rejected") {
+      // Dok se preglednik gasi, element se čini nevidljivim prije nego što se gašenje javi.
+      await zastoj(200);
+      if (!this.A.ziva || !this.B.ziva) throw new Error("preglednik: browser has been closed");
+    }
     if (a.status === "rejected") throw new Nedosegnuto(`korak ${naUzoru[0]} na uzoru: ${poruka(a.reason)}`);
     // Pad preglednika kod nas nije ponašanje našeg zaslona.
     if (b.status === "rejected" && preglednikPao(b.reason)) throw b.reason;

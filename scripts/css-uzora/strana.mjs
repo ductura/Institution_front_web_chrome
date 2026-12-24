@@ -75,6 +75,9 @@ export class Strana {
     } catch (e) { await s.zatvori(); throw e; }
   }
 
+  /** Zatvorena stranica ili ugašen preglednik; tada i obične provjere (npr. položaj elementa) vraćaju pogrešan odgovor. */
+  get ziva() { return !this.stranica.isClosed() && (this.#kontekst.browser()?.isConnected() ?? true); }
+
   #funkcije = null;
   async zatvori() {
     if (this.#funkcije) for (const l of await this.stranica.coverage.stopJSCoverage().catch(() => [])) for (const f of l.functions) {
