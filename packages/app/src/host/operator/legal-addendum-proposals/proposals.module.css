@@ -10,11 +10,11 @@
 .text { margin: 0; max-inline-size: 70ch; padding-block: 8px; color: var(--ink); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .about { margin: 0; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
 
-/* The doubled class outranks the shared list's own rules. */
-.page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.page li.row.row:hover { background: none; }
+/* The page's rows keep the page's edge and colours. */
+.page li.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.page li.row:hover { background: none; }
 .page .row:last-child { border-block-end: 0; }
 
 @media (max-width: 640px) {
-  .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
+  .page li.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
 }

@@ -11,9 +11,9 @@
 .dense details[open]:not(:last-child) { margin-block-end: 8px; }
 
 /* The text starts where the headings and the notes above it do; the control's 44 px sets the height of the row. */
-.dense li.setting.setting { position: relative; padding: 4px 0; align-items: center; }
-.dense li.setting.setting > div:first-child { gap: 0; }
-.dense li.setting.setting:last-child { border-block-end: 0; }
+.dense li.setting { --row-pad: 4px 0; position: relative; align-items: center; }
+.dense li.setting > div:first-child { gap: 0; }
+.dense li.setting:last-child { border-block-end: 0; }
 .name { display: block; font: 500 var(--dens-text, 14px)/1.4 var(--ff-ui); letter-spacing: 0; }
 /* A tick box is small: the whole row is its label, so the target is as wide as the row and at least 44 px high. */
 .setting:has(input[type="checkbox"]) { min-block-size: 44px; }
@@ -23,7 +23,6 @@
 .control { display: inline-flex; align-items: center; justify-content: flex-end; inline-size: 88px; min-block-size: 44px; }
 .control[data-wide] { inline-size: var(--control-wide, 220px); }
 .control[data-wide="names"] { inline-size: 420px; }
-.setting.setting > :has(> .control[data-wide="names"]) { gap: var(--dens-gap, 12px); }
 .control:has(input[type="checkbox"]) { inline-size: 44px; }
 .control input[type="checkbox"] { inline-size: 20px; block-size: 20px; margin: 0; }
 .control :is(input:not([type="checkbox"]), select) { inline-size: 100%; font-size: var(--dens-text, 14px); }
@@ -32,12 +31,16 @@
 .control[data-fixed] input:not([type="checkbox"]) { padding-inline-end: 0; border-color: transparent; border-inline-end-width: 0; background: none; box-shadow: none; }
 
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--dens-gap, 12px); }
-.setting.setting > :last-child:has(> .line) { padding-block: 0 5px; }
+.setting > :last-child:has(> .line) { padding-block: 0 5px; }
+
+@media (min-width: 641px) {
+  .setting > :has(> .control[data-wide="names"]) { gap: var(--dens-gap, 12px); }
+}
 
 @media (max-width: 640px) {
-  .dense li.setting.setting { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; }
+  .dense li.setting { grid-template-columns: var(--setting-columns, minmax(0, 1fr) auto); grid-template-areas: var(--setting-areas, "body actions" "details details"); }
   /* The control keeps its place on the right in every row; an action goes under it. */
-  .setting.setting.setting > :has(> .control) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
+  .setting > :has(> .control) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
   .control[data-wide] { inline-size: var(--control-wide, 160px); }
   /* A long name breaks into lines instead of being cut off. */
   .control[data-wide="names"] select { block-size: auto; min-block-size: 44px; white-space: normal; }

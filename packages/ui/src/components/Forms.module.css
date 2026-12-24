@@ -46,10 +46,11 @@
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
-.details { border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
-.summary { min-height: var(--target); padding: 0 var(--space-3); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.details[open] > .summary { border-bottom: 1px solid var(--rule-2); }
-.detailsBody { padding: var(--space-2h) var(--space-3); display: grid; gap: var(--space-2); }
+/* A screen that wants the details without the box sets --details-line, -radius, -ground, -pad and -rule; it does not write a second rule. */
+.details { border: solid var(--rule-2); border-width: var(--details-line, 1px); border-radius: var(--details-radius, var(--radius)); background: var(--details-ground, var(--card)); }
+.summary { min-height: var(--target); padding: 0 var(--details-pad, var(--space-3)); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.details[open] > .summary { border-bottom: var(--details-rule, 1px) solid var(--rule-2); }
+.detailsBody { padding: var(--space-2h) var(--details-pad, var(--space-3)); display: grid; gap: var(--space-2); }
 
 /* The focus outline appears immediately. Only the inset tint eases in. */
 @media (prefers-reduced-motion: no-preference) {
