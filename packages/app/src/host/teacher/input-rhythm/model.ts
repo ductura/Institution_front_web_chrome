@@ -16,7 +16,7 @@ export function canReset(level: RhythmLevel, state: RhythmState): boolean {
 }
 
 /** The line after a change: saved only on the server's confirmation; null means "go to sign-in". */
-export function changeNote(answer: RhythmAnswer): RhythmNote | null {
+export function changeNote(answer: Exclude<RhythmAnswer, { kind: "offByFaculty" }>): RhythmNote | null {
   if (answer.kind === "signedOut") return null;
   return answer.kind === "ready" ? { tone: "status", text: text.saved } : { tone: "alert", text: text.notSaved };
 }
