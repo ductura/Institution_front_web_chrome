@@ -100,7 +100,7 @@ import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestSubmitDialog } from "../../../../../../src/components/editor/commands/submit-dialog-event";
 import { goToStudentPage } from "../../../../../../src/components/editor/commands/palette-sample-a";
-import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
+import { selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
@@ -159,7 +159,7 @@ import { statusHostHr } from "../status/messages.hr";
 import { countTextWords } from "@/lib/i18n/length-line";
 import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
-import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
+import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
@@ -882,13 +882,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
-        else if (id === "toQuote" && live(editor) && !selectionToQuote(editor)) toast("Označite citat unutar jednog odlomka.");
         else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
-        // ED-95: after the menu has given the focus back, as the prototype's toFn.
-        else if (id === "toFootnote" && writeOk) setTimeout(() => {
-          const done = selectionToFootnote(editor, confirmedWorkSchemaVersion);
-          if (done !== "done") toast(selectionToFootnoteHr[done], "error");
-        }, 0);
+        // ED-POB-76: the same action as the right click and the palette, once the menu has given the focus back.
+        else if ((id === "toQuote" || id === "toFootnote") && writeOk) setTimeout(() => runSelectionAction(id), 0);
         else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
         // ED-129: after the menu has given the focus back, so the caret is the one in the text.
         else if ((id === "sentenceUp" || id === "sentenceDown") && writeOk) setTimeout(() => {

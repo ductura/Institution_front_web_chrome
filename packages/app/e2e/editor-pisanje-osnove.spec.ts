@@ -311,3 +311,41 @@ test("ED-POB-100: Prenesi oblikovanje gives the look to one word, or to more unt
   await expect(bold).toHaveCount(3);
   await expect(line).toHaveCount(1);
 });
+
+// The quoted sentence is selected with its marks; the three ways must give the same sheet.
+for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
+  test(`ED-POB-76: U blok-citat leaves the quote in its place without its marks (${way})`, async ({ page }) => {
+    await newLine(page);
+    const after = " To je polazište.";
+    const quoted = "„Vrt je mali svijet.”";
+    await page.keyboard.type(`Autor piše: ${quoted}${after}`);
+    const line = page.locator(".ProseMirror p", { hasText: `Autor piše: ${quoted}${after}` });
+    await line.evaluate(async (p, text) => {
+      const node = p.firstChild!;
+      const at = node.textContent!.indexOf(text);
+      getSelection()!.setBaseAndExtent(node, at, node, at + text.length);
+      // The editor reads the browser's selection a moment later.
+      await new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done); }); });
+    }, quoted);
+    await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(quoted);
+    if (way === "Uredi") {
+      await clickBarTool(page, "convert", /^Uredi$/u);
+      await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+    } else if (way === "desni klik") {
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "U blok-citat" }).click();
+    } else {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox").last().fill("U blok-citat");
+      await page.getByRole("option", { name: /^U blok-citat/u }).click();
+    }
+    const quote = page.locator('.ProseMirror [data-block="quote"]').filter({ hasText: /^Vrt je mali svijet\.$/u });
+    await expect(quote).toHaveCount(1);
+    await expect.poll(() => quote.evaluate((el) => [el.previousElementSibling?.textContent, el.nextElementSibling?.textContent])).toEqual(["Autor piše: ", "To je polazište."]);
+    // The caret stays with the quote, and one Ctrl+Z takes back only the quote, not what was typed before it.
+    await expect.poll(() => quote.evaluate((el) => el.contains(getSelection()!.anchorNode))).toBe(true);
+    await page.keyboard.press("Control+z");
+    await expect(line).toHaveCount(1);
+    await expect(quote).toHaveCount(0);
+  });
+}

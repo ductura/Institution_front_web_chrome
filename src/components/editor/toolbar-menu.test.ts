@@ -5,7 +5,7 @@ import { createEditorExtensionsV2 } from "@/editor/schema";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import {
-  COLLAPSE_ORDER, convertBlock, copyText, glyphOf, insertChar, insertHole, MAX_COLLAPSED, menuKey, openerKey,
+  COLLAPSE_ORDER, convertBlock, copyText, glyphOf, insertChar, insertHole, insideQuotes, MAX_COLLAPSED, menuKey, openerKey,
   pushRecent, readRecent, rovingIndex, SPECIAL_CHARS, splitTools, writeRecent,
 } from "./toolbar-menu";
 
@@ -152,6 +152,35 @@ describe("WEB-6C menus (E§3.3, E§3.6)", () => {
     const doc = editor.getJSON().content ?? [];
     expect(doc.map((n) => n.type)).toEqual(["paragraph", "quote", "paragraph"]);
     expect(editor.getText({ blockSeparator: "|" })).toBe("Sintetična |rečenica|.");
+  });
+
+  it("a quoted part becomes a quote where it stood, without its quotation marks (ED-POB-76)", () => {
+    const text = "Autor piše: „Vrt je „mali” svijet.” To je polazište.";
+    const quoteOf = (from: number, to: number) => {
+      const editor = sheet([{ type: "paragraph", content: [{ type: "text", text }] }]);
+      editor.commands.setTextSelection({ from: from + 1, to: to + 1 });
+      expect(convertBlock(editor, "quote")).toBe(true);
+      expect(editor.state.selection.$from.parent.type.name).toBe("quote");
+      return editor.getText({ blockSeparator: "|" });
+    };
+    const from = text.indexOf("„Vrt");
+    const to = text.indexOf("” To") + 1;
+    expect(quoteOf(from, to)).toBe("Autor piše: |Vrt je „mali” svijet.|To je polazište.");
+    // Spaces selected with it are not quoted; a mark without its pair stays.
+    expect(quoteOf(from - 1, to + 1)).toBe("Autor piše:|Vrt je „mali” svijet.|To je polazište.");
+    expect(quoteOf(from, to - 1)).toBe("Autor piše: |„Vrt je „mali” svijet.|” To je polazište.");
+  });
+
+  it("takes only a pair of marks that belongs together, and quotes no spaces", () => {
+    const inside = (text: string) => { const { from, to } = insideQuotes(text); return text.slice(from, to); };
+    expect(inside("\"vrt\"")).toBe("vrt");
+    expect(inside("»vrt«")).toBe("vrt");
+    expect(inside("\"vrt\" i \"polje\"")).toBe("\"vrt\" i \"polje\"");
+    expect(inside("„vrt” i „polje”")).toBe("„vrt” i „polje”");
+    const editor = sheet([{ type: "paragraph", content: [{ type: "text", text: "Vrt   polje" }] }]);
+    editor.commands.setTextSelection({ from: 4, to: 7 });
+    expect(convertBlock(editor, "quote")).toBe(false);
+    expect(blocks(editor)).toEqual(["paragraph"]);
   });
 
   it("writes nothing into an editor that may not be written in", () => {
