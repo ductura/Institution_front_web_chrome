@@ -66,5 +66,42 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
         return document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".ProseMirror") != null;
       }), mark).toBe(true);
     }
+
+    // The other jumps of Provjera take the same step: a row of the draft view leads to its paragraph, now off the screen.
+    const end = sheet.getByText("Kraj oglednog rada.");
+    await expect(end).not.toBeInViewport();
+    if (!(await row.isVisible())) await openProvjera();
+    await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
+    const tools = page.getByRole("dialog", { name: "Svi alati pregleda" });
+    await tools.getByRole("button", { name: "Cijeli rad", exact: true }).click();
+    await tools.getByRole("button", { name: "Nacrt", exact: true }).click();
+    await tools.getByRole("button", { name: /Kraj oglednog rada/ }).click();
+    await expect(sheet).toBeFocused();
+    await expect(end).toBeInViewport();
   });
 }
+
+test("a work that is opened with marked places has them counted before anything is typed", async ({ page }) => {
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response !== "hang") return route.fulfill(response);
+  });
+  const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await page.goto(`/aplikacija${work.path}`);
+  await expect(sheet).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await sheet.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("Ogledna [?] i [izvor].");
+  // Longer than the pause after which the text is kept on the device.
+  await page.waitForTimeout(1500);
+
+  await page.reload();
+  await expect(sheet).toContainText("Ogledna [?] i [izvor].", { timeout: 20_000 });
+  await page.getByRole("tab", { name: /Pregled/ }).click();
+  await expect(page.locator('[data-provjera-row="praznine"]')).toContainText("2 mjesta čekaju dopunu");
+});
