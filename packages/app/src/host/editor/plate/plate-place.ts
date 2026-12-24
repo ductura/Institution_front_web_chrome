@@ -34,7 +34,8 @@ export function plateTop(first: number, object: Box, height: number, stage: Box)
   if (object.bottom <= stage.top || object.top >= stage.bottom) return null;
   const inSight = Math.max(first, stage.top + EDGE);
   const withObject = Math.min(inSight, Math.max(first, object.bottom - height));
-  return Math.min(withObject, stage.bottom - height - EDGE);
+  // In a very low window it runs out at the bottom, never over the bar above the stage.
+  return Math.min(withObject, Math.max(stage.top + EDGE, stage.bottom - height - EDGE));
 }
 
 /** The arrows, Home and End along the tools; null for any other key. */

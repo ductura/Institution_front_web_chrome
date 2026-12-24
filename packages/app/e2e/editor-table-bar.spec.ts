@@ -211,6 +211,80 @@ test("the plate comes with the mouse and stays on the way to its tools", async (
   await expect(bar(page)).toHaveCount(0);
 });
 
+test.describe("the plate acts on the table the student works in, wherever the mouse is", () => {
+  const counts = (page: Page) => page.locator('.ProseMirror [data-atom="table"]').evaluateAll((all) => all.map((one) => one.querySelectorAll("tr").length));
+  /** Two tables one under the other, both in sight. */
+  async function two(page: Page) {
+    const editor = await openWork(page);
+    await editor.locator("p").first().click();
+    await clickBarTool(page, "insert", /^Umetni\b/u);
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+    const dialog = page.getByRole("dialog", { name: "Tablica" });
+    await dialog.getByText("Ćelije i izvor", { exact: true }).click();
+    await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nPrvi | 1901\nDrugi | 1902");
+    await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+    await expect(page.locator('.ProseMirror [data-atom="table"]')).toHaveCount(2);
+    await cellOf(page, 1, 0, 0).scrollIntoViewIfNeeded();
+    return counts(page);
+  }
+
+  test("the keyboard: Alt+F10 goes to the table with the focus while the mouse rests over the other", async ({ page }) => {
+    const [first, second] = await two(page);
+    await cellOf(page, 1, 0, 0).hover();
+    await expect(bar(page)).toHaveAttribute("data-shown", "true");
+    await cellOf(page, 0, 1, 0).focus();
+    await cellOf(page, 1, 1, 0).hover();
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Alt+F10");
+    await page.keyboard.press("Escape");
+    await expect(cellOf(page, 0, 1, 0)).toBeFocused();
+    await page.keyboard.press("Alt+F10");
+    await pressBarItem(page, "Redak", "Ukloni redak");
+    await expect.poll(() => counts(page)).toEqual([first! - 1, second]);
+  });
+
+  test("the mouse: an open menu keeps its table while the mouse crosses the other", async ({ page }) => {
+    const [first, second] = await two(page);
+    // Only the mouse is in the first table: the focus stays in the text.
+    await page.locator(".ProseMirror p").first().click();
+    await cellOf(page, 0, 1, 0).hover();
+    const item = await barItem(page, "Redak", "Ukloni redak");
+    await cellOf(page, 1, 1, 0).hover();
+    await page.waitForTimeout(700);
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect.poll(() => counts(page)).toEqual([first! - 1, second]);
+  });
+});
+
+test.describe("the plate and the keyboard of a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("stands above the keyboard, with the cell in sight, and goes back down with it", async ({ page }) => {
+    // The keyboard of a phone covers the page and shrinks only the visual viewport.
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "visualViewport", { value: Object.assign(new EventTarget(), { height: 844, width: 390, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 }) });
+    });
+    await openWork(page);
+    const cell = cellOf(page, 0, 1, 0);
+    await cell.tap();
+    await expect(bar(page)).toHaveAttribute("data-shown", "true");
+    const bottom = async () => { const box = (await bar(page).boundingBox())!; return box.y + box.height; };
+    const keyboard = (height: number) => page.evaluate((to) => {
+      Object.assign(window.visualViewport!, { height: to });
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    }, height);
+    const before = await bottom();
+    await keyboard(500);
+    await expect.poll(bottom).toBeLessThanOrEqual(500);
+    const at = (await cell.boundingBox())!, plate = (await bar(page).boundingBox())!;
+    expect(at.y).toBeGreaterThan(0);
+    expect(at.y + at.height).toBeLessThanOrEqual(plate.y);
+    await keyboard(844);
+    await expect.poll(bottom).toBeCloseTo(before, 0);
+  });
+});
+
 test("on a phone the chosen cell moves up from under the plate", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWork(page);

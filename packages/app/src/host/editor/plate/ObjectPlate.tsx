@@ -3,10 +3,11 @@
 // boxes are to use it too). It never lies over the text: it stands upright in the left margin beside the object, or
 // beside the sheet. Without that room (a phone, a zoomed page) it lies at the foot of the stage, which gives it the
 // place. It is always in the document for the keyboard and a screen reader; it shows while the mouse is near the object
-// or the plate, and while the focus is in the object (at the foot only then).
+// or the plate, and while the focus is in the object (at the foot only then). An object that is being worked in keeps the
+// plate: the mouse over another one takes it only once nothing holds it.
 import { cssZoomOf } from "@ductura/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import styles from "./ObjectPlate.module.css";
 import { isNear, plateColumn, plateMoveTarget, plateTop } from "./plate-place";
@@ -32,12 +33,15 @@ type Props = {
 /** The focus is in the plate, or one of its menus is open. */
 const inUse = (plate: HTMLElement | null) => !!plate && (plate.contains(plate.ownerDocument.activeElement) || plate.querySelector('[aria-expanded="true"]') !== null);
 
-/** The focus is in an object, or the object is chosen as a whole. */
-function atObject(root: HTMLElement, selector: string, object: HTMLElement | null): boolean {
+/** The object with the focus in it, or the one chosen as a whole. */
+function focusedObject(root: HTMLElement, selector: string): HTMLElement | null {
   const active = root.ownerDocument.activeElement;
-  if (active === root) return !!object?.classList.contains("ProseMirror-selectednode");
-  return !!active && root.contains(active) && active.closest(selector) !== null;
+  if (active === root) return [...root.querySelectorAll<HTMLElement>(selector)].find((one) => one.classList.contains("ProseMirror-selectednode")) ?? null;
+  return active && root.contains(active) ? active.closest<HTMLElement>(selector) : null;
 }
+
+/** Where the part of the page above the keyboard of a phone ends; a zoomed page has no such end. */
+const keyboardTop = (view: Window) => view.visualViewport && view.visualViewport.scale < 1.1 ? view.visualViewport.offsetTop + view.visualViewport.height : Infinity;
 
 export function ObjectPlate({ root, selector, object, onNear, hold = false, onLeave, children, ...rest }: Props) {
   const plate = useRef<HTMLDivElement>(null);
@@ -48,7 +52,8 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
   useEffect(() => {
     const page = root.ownerDocument, view = page.defaultView ?? window;
     let timer: number | undefined, frame = 0, near = false, coming: HTMLElement | null = null;
-    const focused = () => atObject(root, selector, now.current.object);
+    const focused = () => focusedObject(root, selector);
+    const busy = () => now.current.hold || inUse(plate.current) || focused() !== null;
     const stop = () => { view.clearTimeout(timer); coming = null; };
     const later = () => {
       stop();
@@ -56,7 +61,7 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
         if (now.current.hold || inUse(plate.current)) { later(); return; }
         // The mouse is gone; the plate goes back to the object with the focus, if there is one.
         now.current.onNear(null);
-        setShown(focused());
+        setShown(focused() !== null);
       }, HIDE_MS);
     };
     const point = (event: PointerEvent) => {
@@ -73,6 +78,7 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
           if (current?.isConnected && isNear({ x, y }, current.getBoundingClientRect(), open && own.dataset["place"] === "side" ? own.getBoundingClientRect() : null)) found = current;
           else found = [...root.querySelectorAll<HTMLElement>(selector)].find((one) => isNear({ x, y }, one.getBoundingClientRect(), null)) ?? null;
         }
+        if (found !== current && busy()) found = null;
         if (found && open && found === current) { stop(); near = true; }
         else if (found) {
           if (coming === found) return;
@@ -80,7 +86,7 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
           const at = found;
           stop();
           coming = at;
-          timer = view.setTimeout(() => { coming = null; near = true; now.current.onNear(at); setShown(true); }, SHOW_MS);
+          timer = view.setTimeout(() => { coming = null; if (at !== now.current.object && busy()) return; near = true; now.current.onNear(at); setShown(true); }, SHOW_MS);
         } else if (near) { near = false; later(); }
         else if (coming) stop();
       });
@@ -88,14 +94,21 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
     const gone = () => { view.cancelAnimationFrame(frame); if (near) { near = false; later(); } };
     const key = (event: globalThis.KeyboardEvent) => {
       // The way from the object to its tools; a second press in the plate goes on to the main bar.
-      if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !focused()) return;
+      if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const object = focused();
+      if (!object) return;
+      if (object !== now.current.object) flushSync(() => now.current.onNear(null));
+      if (plate.current?.hasAttribute("data-out")) (page.activeElement === root ? object : page.activeElement!).scrollIntoView({ block: "center", behavior: "instant" });
       const first = plate.current?.querySelector<HTMLElement>("button:not(:disabled)");
       if (!first) return;
       event.preventDefault();
       first.focus({ preventScroll: true });
     };
     const focus = () => {
-      if (focused() || inUse(plate.current)) { if (!near) stop(); setShown(true); }
+      const object = focused();
+      // The mouse may still lie over another object: the one with the focus takes the plate from it.
+      if (object && object !== now.current.object) { near = false; now.current.onNear(null); }
+      if (object || inUse(plate.current)) { if (!near) stop(); setShown(true); }
       else if (!near) later();
     };
     const blur = () => { if (!near) later(); };
@@ -135,12 +148,14 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
         if (stage) stage.style.marginBlockEnd = "";
       } else {
         own.dataset["place"] = "foot";
-        const open = own.dataset["shown"] === "true" && (now.current.hold || inUse(own) || atObject(root, selector, object));
+        const open = own.dataset["shown"] === "true" && (now.current.hold || inUse(own) || focusedObject(root, selector) !== null);
         const height = own.getBoundingClientRect().height;
-        // The stage gives up its foot, so that the text ends above the plate and stays where it is.
-        if (stage) stage.style.marginBlockEnd = open ? `${Math.ceil(height + 8)}px` : "";
+        // The stage gives up its foot, so that the text ends above the plate and stays where it is; and also what the
+        // keyboard of a phone covers.
+        const covered = Math.max(0, room.bottom + (Number.parseFloat(stage?.style.marginBlockEnd ?? "") || 0) - keyboardTop(view));
+        if (stage) stage.style.marginBlockEnd = open ? `${Math.ceil(height + 8 + covered)}px` : "";
         const foot = stage?.getBoundingClientRect() ?? room;
-        at = open ? { x: (foot.left + foot.right - own.getBoundingClientRect().width) / 2, y: stage ? foot.bottom + 4 : foot.bottom - height - 4 } : null;
+        at = open ? { x: (foot.left + foot.right - own.getBoundingClientRect().width) / 2, y: stage ? foot.bottom + 4 : foot.bottom - covered - height - 4 } : null;
         const cell = page.activeElement && object.contains(page.activeElement) ? page.activeElement : null;
         if (open && stage && cell && cell !== seen.current) {
           const line = cell.getBoundingClientRect(), over = line.bottom + 8 - foot.bottom;
@@ -149,6 +164,7 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
         seen.current = open ? cell ?? seen.current : null;
       }
       own.toggleAttribute("data-out", at === null);
+      own.querySelector('[role="toolbar"]')?.setAttribute("aria-orientation", own.dataset["place"] === "side" ? "vertical" : "horizontal");
       if (at) own.style.translate = `${Math.round(at.x) / zoom}px ${Math.round(at.y) / zoom}px`;
     };
     // The keyboard of a phone opens after the tap: the cell must stay in sight then too.
@@ -158,6 +174,8 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
     place();
     view.addEventListener("scroll", place, true);
     view.addEventListener("resize", resized);
+    view.visualViewport?.addEventListener("resize", resized);
+    view.visualViewport?.addEventListener("scroll", place);
     page.addEventListener("focusin", focus);
     page.addEventListener("focusout", focus);
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
@@ -171,6 +189,8 @@ export function ObjectPlate({ root, selector, object, onNear, hold = false, onLe
       sizes?.disconnect();
       view.removeEventListener("scroll", place, true);
       view.removeEventListener("resize", resized);
+      view.visualViewport?.removeEventListener("resize", resized);
+      view.visualViewport?.removeEventListener("scroll", place);
       page.removeEventListener("focusin", focus);
       page.removeEventListener("focusout", focus);
     };
