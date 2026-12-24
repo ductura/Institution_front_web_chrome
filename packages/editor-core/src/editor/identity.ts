@@ -294,7 +294,10 @@ function trace(oldDoc: PmNode, newDoc: PmNode, mapping: Mapping): Trace {
 
   for (const old of blocksOf(oldDoc)) {
     const at = survivingContent(old, mapPosition);
-    const heir = at === null ? undefined : holderOf(next, at);
+    const holder = at === null ? undefined : holderOf(next, at);
+    // The text of a box is its paragraphs' own: a box taken off them, with their kind changed in the same step
+    // (convert-block.ts), must not take the id of the first one.
+    const heir = !old.node.isTextblock && holder?.node.isTextblock ? undefined : holder;
     if (at === null || !heir) {
       (at === null ? empty : removed).push(old);
       continue;
