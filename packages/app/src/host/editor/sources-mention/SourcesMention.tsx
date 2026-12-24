@@ -13,7 +13,6 @@ import { documentSources } from "@/components/editor/sources/proofs/proof-source
 import { ClaimSearchLinks } from "../claim-source/ClaimSearchLinks";
 import { claimSourceHr } from "../claim-source/messages.hr";
 import { ImportTextHost } from "../import-text/ImportTextHost";
-import { HolesBanner } from "../praznine/HolesBanner";
 import { readLocally } from "../quick-citation/read-entry";
 import { ProofMarksHost } from "../proof-marks/ProofMarksHost";
 import { TriggerPopover } from "@/components/editor/triggers/TriggerPopover";
@@ -141,7 +140,6 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   return <>
     <CitationLabels editor={editor} assignmentId={assignmentId} />
     <ImportTextHost workId={documentId} />
-    <HolesBanner />
     {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
     <CiteDialog editor={editor} sources={items} recent={recent} writable={writable}
       onInserted={(sourceId) => { setRecent(rememberRecent(deviceStore(), documentId, sourceId)); setProblem(null); }}

@@ -1,0 +1,59 @@
+// ED-STUD-OBAVIJEST-OZNAKE: a place marked [?] or [izvor] puts nothing on the sheet and moves no text; Provjera counts
+// the places and leads from one to the next, on a phone too. Invented texts and the shared invented server.
+import { axe, setTheme, settle } from "./a11y/check";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+
+for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] as const) {
+  test(`the marked places are in Provjera and not on the sheet at ${width}px, ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const fake = generatedServer("puno");
+    await page.route("**/api/v1/**", (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/v1/evidence/commit") return;
+      const response = fake.answer("student", request.method(), path, request.postData());
+      if (response !== "hang") return route.fulfill(response);
+    });
+    await page.goto(`/aplikacija${work.path}`);
+    const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await setTheme(page, theme);
+
+    await sheet.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Ogledna rečenica ");
+    await settle(page);
+    const line = sheet.locator("p").last();
+    const before = await line.boundingBox();
+    await page.keyboard.insertText("[?] i [izvor].");
+    // Longer than the pause after which the places are counted.
+    await page.waitForTimeout(600);
+    expect((await line.boundingBox())!.y).toBe(before!.y);
+    await expect(page.locator("article.sheet").getByText("s oznakom")).toHaveCount(0);
+
+    const openProvjera = async () => {
+      const tab = page.getByRole("tab", { name: /Pregled/ });
+      if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+      await tab.click();
+    };
+    await openProvjera();
+    const row = page.locator('[data-provjera-row="praznine"]');
+    await expect(row).toContainText("2 mjesta čekaju dopunu, idi na sljedeće");
+    await row.scrollIntoViewIfNeeded();
+    await settle(page);
+    await axe(page, info, `oznake-${width}`);
+    for (const mark of ["[?]", "[izvor]"]) {
+      if (!(await row.isVisible())) await openProvjera();
+      await row.click();
+      await expect(sheet).toBeFocused();
+      expect(await page.evaluate(() => getSelection()!.toString())).toBe(mark);
+    }
+  });
+}

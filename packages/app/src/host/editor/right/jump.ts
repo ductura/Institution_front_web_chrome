@@ -1,5 +1,6 @@
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
+import { nextHole } from "../praznine/holes";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 
@@ -8,6 +9,16 @@ export function jumpToBlock(editor: Editor, pos: number): boolean {
   if (editor.isDestroyed || pos < 0 || pos >= editor.state.doc.content.size) return false;
   closeDrawer();
   editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
+  editor.view.focus();
+  return true;
+}
+
+/** Selects the next place marked [?] or [izvor] after the cursor (prototype `railNext`), ready to be written over. */
+export function jumpToNextHole(editor: Editor): boolean {
+  const hole = editor.isDestroyed ? null : nextHole(editor.state.doc, editor.state.selection.to);
+  if (hole === null) return false;
+  closeDrawer();
+  editor.chain().setTextSelection(hole).scrollIntoView().run();
   editor.view.focus();
   return true;
 }
