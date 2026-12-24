@@ -5,6 +5,7 @@ import { PAGES, resolve } from "../../../routes";
 import { myRightsMessages } from "../../public/my-rights/messages.hr";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { parseThesisForms, parseThesisSettings, summariseThesisForms } from "./thesis-read";
+import { THRESHOLD_KINDS } from "../origin-thresholds/contract";
 import { WORK_TYPES, assistantRows, summariseRetention, summariseRules, summariseThresholds } from "./read";
 
 const v = (versionNo: number, publishedAt: string, over = {}) => ({
@@ -25,9 +26,9 @@ describe("Postavke fakulteta: sažeci", () => {
     expect(summariseRules([]).latest).toBeNull();
   });
   it("pragovi i čuvanje: broje upisano i određeno, rok koji čeka odluku se vidi", () => {
-    expect(summariseThresholds([{ origin: "typed", thresholdPercent: 10, strictness: "soft" }])).toEqual({ set: 1, total: 7 });
+    expect(summariseThresholds([{ origin: "typed", thresholdPercent: 10, strictness: "soft" }])).toEqual({ set: 1, total: 6 });
     expect(summariseThresholds([]).set).toBe(0);
-    expect(summariseThresholds([{ origin: "unknown_input", thresholdPercent: 5, strictness: "hard" }])).toEqual({ set: 1, total: 7 });
+    expect(summariseThresholds(THRESHOLD_KINDS.map((origin) => ({ origin, thresholdPercent: 5, strictness: "hard" as const })))).toEqual({ set: 6, total: 6 });
     const row = (retentionDays: number | null) => ({ key: "sessions", retentionDays, mode: "dry_run", candidates: null, lastRunAt: null }) as never;
     expect(summariseRetention([row(30), row(null)])).toEqual({ decided: 1, total: 2, awaiting: true });
     expect(summariseRetention([row(30)]).awaiting).toBe(false);

@@ -45,7 +45,7 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await page.goto(PATH);
     const typed = page.locator('[data-origin="typed"]');
     const save = page.getByRole("button", { name: "Spremi", exact: true });
-    await expect(page.locator("[data-origin]")).toHaveCount(7);
+    await expect(page.locator("[data-origin]")).toHaveCount(6);
     await expect(typed).toContainText("Bez praga");
     await axe(page);
     // Nothing to save until a value changes.
@@ -73,16 +73,17 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
   });
 }
 
-test("spremljen prag za sedmu vrstu se vidi, a nakon uklanjanja redak ostaje bez praga", async ({ page }) => {
+test("D-343: prag koji stariji poslužitelj još vraća za nepoznat unos nema redak, a ostali rade", async ({ page }) => {
   const writes = await fake(page, [PASTED, { origin: "unknown_input", thresholdPercent: 20, strictness: "hard" }]);
   await page.goto(PATH);
-  const seventh = page.locator('[data-origin="unknown_input"]');
-  await expect(seventh).toContainText("20 %, strogi");
+  await expect(page.locator("[data-origin]")).toHaveCount(6);
+  await expect(page.locator('[data-origin="unknown_input"]')).toHaveCount(0);
+  const pasted = page.locator('[data-origin="pasted_unknown"]');
+  await expect(pasted).toContainText("15 %, blagi");
   await axe(page);
-  await seventh.getByRole("button", { name: /^Ukloni prag/ }).click();
-  await expect(seventh).toContainText("Bez praga");
-  await expect(page.locator("[data-origin]")).toHaveCount(7);
-  expect(writes).toEqual(["DELETE unknown_input"]);
+  await pasted.getByRole("button", { name: /^Ukloni prag/ }).click();
+  await expect(pasted).toContainText("Bez praga");
+  expect(writes).toEqual(["DELETE pasted_unknown"]);
 });
 
 test("nastavnik ne vidi pragove fakulteta", async ({ page }) => {

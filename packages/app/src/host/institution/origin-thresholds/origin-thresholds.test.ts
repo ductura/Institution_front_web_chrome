@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createApi } from "../../../../../../src/client/api";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { PAGES, resolve, type Page } from "../../../routes";
-import { deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall } from "./contract";
+import { ORIGIN_KINDS } from "../../shared/provenance/origin";
+import { THRESHOLD_KINDS, deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall, type ThresholdKind } from "./contract";
 import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 import { DEMO_THRESHOLDS, fakeThresholdServer } from "./fake-port";
 import { thresholdMessages as t } from "./messages.hr";
@@ -17,14 +18,22 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
     expect(await readThresholds(fakeThresholdServer().call)).toEqual({ kind: "ready", thresholds: [] });
   });
 
-  it("reads and writes a threshold of unknown input, last in the order", async () => {
-    const row = { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" } as const;
-    const server = fakeThresholdServer({ thresholds: [row, ...DEMO_THRESHOLDS] });
-    const read = await readThresholds(server.call);
-    expect(read.kind === "ready" && read.thresholds.map((r) => r.origin)).toEqual(["assistant_inserted", "pasted_unknown", "unknown_input"]);
-    expect(await putThreshold(server.call, "unknown_input", "7", "soft")).toEqual({ kind: "saved" });
-    expect(await deleteThreshold(server.call, "unknown_input")).toEqual({ kind: "saved" });
-    expect(server.calls.slice(1).map((c) => c.params)).toEqual([{ origin: "unknown_input" }, { origin: "unknown_input" }]);
+  it("D-343: unknown input holds no threshold; a row an older server still lists is left out and the rest is read", async () => {
+    // Last in the closed list: an administrator's older page writes the kinds in this order and stops at the first
+    // refusal, so a refused unknown_input comes after every other kind is written.
+    expect(ORIGIN_KINDS.at(-1)).toBe("unknown_input");
+    expect(THRESHOLD_KINDS).toEqual(ORIGIN_KINDS.slice(0, -1));
+    const old = { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" };
+    const read = await readThresholds(fakeThresholdServer({ body: { thresholds: [old, ...DEMO_THRESHOLDS] } }).call);
+    expect(read).toEqual({ kind: "ready", thresholds: [DEMO_THRESHOLDS[1], DEMO_THRESHOLDS[0]] });
+    expect(await readThresholds(fakeThresholdServer({ body: { thresholds: [old] } }).call)).toEqual({ kind: "ready", thresholds: [] });
+    // Left out only once the whole answer is checked: a bad or a doubled row of it still makes the answer unusable.
+    for (const thresholds of [[{ ...old, thresholdPercent: 101 }], [old, old]])
+      expect(await readThresholds(fakeThresholdServer({ body: { thresholds } }).call)).toEqual({ kind: "unavailable" });
+    const server = fakeThresholdServer();
+    expect(await putThreshold(server.call, "unknown_input" as ThresholdKind, "7", "soft")).toEqual({ kind: "notSent" });
+    expect(await deleteThreshold(server.call, "unknown_input" as ThresholdKind)).toEqual({ kind: "notSent" });
+    expect(server.calls).toEqual([]);
   });
 
   it("refuses an answer outside the contract as a whole", async () => {

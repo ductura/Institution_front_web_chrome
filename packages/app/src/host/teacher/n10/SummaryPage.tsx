@@ -15,7 +15,7 @@ import {
 } from "./model";
 import { leafOf } from "../../student/home/taskCard";
 import { originText } from "../../shared/provenance/origin-messages.hr";
-import type { OriginKind } from "../../shared/provenance/origin";
+import type { ThresholdKind } from "../../shared/provenance/origin";
 import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import { n10Messages as text } from "./messages.hr";
 
@@ -69,14 +69,13 @@ function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
   );
 }
 
-const KIND_LABEL: Record<OriginKind, string> = {
+const KIND_LABEL: Record<ThresholdKind, string> = {
   typed: originText.kindTyped,
   assistant_inserted: originText.kindAssistantInserted,
   assistant_match: originText.kindAssistantMatch,
   imported_file: originText.kindImportedFile,
   pasted_known: originText.kindPastedKnown,
   pasted_unknown: originText.kindPastedUnknown,
-  unknown_input: originText.kindUnknownInput,
 };
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 

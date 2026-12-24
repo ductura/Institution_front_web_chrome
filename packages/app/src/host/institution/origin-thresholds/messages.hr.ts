@@ -7,7 +7,7 @@ const strictness = { hard: "Strogi", soft: "Blagi" } satisfies Record<Strictness
 
 export const thresholdMessages = {
   title: "Pragovi po vrsti podrijetla",
-  lead: "Fakultet za svaku vrstu podrijetla teksta može upisati prag u postotcima. Nema zadanih pragova: vrsta bez upisanog praga u sažetku nema oznaku.",
+  lead: "Fakultet za ove vrste podrijetla teksta može upisati prag u postotcima. Nema zadanih pragova: vrsta bez upisanog praga u sažetku nema oznaku.",
   notice: "Prag nije ocjena studenta i ne blokira predaju. Student vidi isto što i nastavnik.",
   kinds: {
     typed: originText.kindTyped,
@@ -16,7 +16,6 @@ export const thresholdMessages = {
     imported_file: originText.kindImportedFile,
     pasted_known: originText.kindPastedKnown,
     pasted_unknown: originText.kindPastedUnknown,
-    unknown_input: "Uneseno bez tipkanja, izvor nije opažen",
   } satisfies Record<ThresholdKind, string>,
   listTitle: "Vrste podrijetla",
   loading: "Učitavam pragove.",

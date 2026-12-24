@@ -81,16 +81,14 @@ describe("faculty rules: read", () => {
     expect(init?.method).toBe("GET");
   });
 
-  it("reads the threshold the faculty set for text entered without typing (unknown_input), last in the closed list", async () => {
-    const comparison = [
-      { origin: "unknown_input", state: "exceeded", measuredPercent: 9, thresholdPercent: 5 },
-      { origin: "pasted_unknown", state: "in_line", measuredPercent: 3, thresholdPercent: 5 },
-    ];
-    // Only the second route has the kind; the first one never names it, so nobody would see this rule.
-    const transport = vi.fn<typeof fetch>(async (url) =>
-      Response.json({ comparison: String(url).endsWith("/origin-thresholds/v2") ? comparison : comparison.slice(1) }));
-    const read = await readOriginThresholds(DOCUMENT, () => true, { baseUrl: ORIGIN, fetchImpl: transport });
-    expect(read).toEqual({ kind: "ok", rows: [comparison[1], comparison[0]] });
+  it("D-343: a comparison an older server still sends for text entered without typing is left out, the rest is shown", async () => {
+    const old = { origin: "unknown_input", state: "exceeded", measuredPercent: 9, thresholdPercent: 5 };
+    const pasted = { origin: "pasted_unknown", state: "in_line", measuredPercent: 3, thresholdPercent: 5 };
+    expect(await reader(Response.json({ comparison: [old, pasted] })).read()).toEqual({ kind: "ok", rows: [pasted] });
+    expect(await reader(Response.json({ comparison: [old] })).read()).toEqual({ kind: "ok", rows: [] });
+    // Left out only once the whole answer is checked.
+    for (const comparison of [[old, old], [{ ...old, state: "in_line" }]])
+      expect(await reader(Response.json({ comparison })).read()).toEqual({ kind: "unavailable" });
   });
 
   it("gives no rows when the faculty has no thresholds", async () => {
@@ -181,13 +179,12 @@ describe("faculty rules: view", () => {
     expect(items[1]).not.toMatch(/\d|%/);
   });
 
-  it("names the rule for text entered without typing, with its label, X and Y and the notice", async () => {
-    const rows = [{ origin: "unknown_input", state: "for_review", measuredPercent: 9, thresholdPercent: 5 }] as const;
-    const section = rulesSection(await show(withRules({ kind: "ok", rows })));
-    const item = section!.querySelector('[data-origin="unknown_input"]');
-    expect(item?.textContent).toContain("Uneseno bez tipkanja, izvor nije opažen");
-    expect(item?.textContent).toContain("izmjereno 9 % prema pravilu 5 %, nije dokaz autorstva");
-    expect(section!.textContent).toContain(text.rulesNotice);
+  it("D-343: shows no faculty rules when the only one is an old rule for text entered without typing", async () => {
+    const old = { origin: "unknown_input", state: "for_review", measuredPercent: 9, thresholdPercent: 5 };
+    const rules = await reader(Response.json({ comparison: [old] })).read();
+    const host = await show(withRules(rules));
+    expect(host.textContent).toContain(text.stateTitle);
+    expect(rulesSection(host)).toBeNull();
   });
 
   it("shows nothing about faculty rules without thresholds or when they cannot be read", async () => {
