@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createApi } from "@/client/api";
 import { listComments } from "@/client/comments";
 import { readRevisionDue } from "@/client/revision-due";
@@ -61,11 +61,11 @@ function Changes({ work, assignmentId, round }: Comparison) {
     void changedText({ work: { documentId, revision }, assignmentId, round }).catch(() => null).then(result => { if (active) setData(result); });
     return () => { active = false; };
   }, [documentId, revision, attempt, assignmentId, round]);
+  const rows = useMemo(() => changedRows(data?.blocks ?? []), [data]);
   if (data === undefined) return <p role="status">Uspoređujem tekst…</p>;
   if (!data) return <p role="status">Usporedba nije dostupna. <button type="button" onClick={() => {
     setData(undefined); retry(n => n + 1);
   }}>Pokušaj ponovno</button></p>;
-  const rows = changedRows(data.blocks);
   return <>
     <p>Zadnja predaja V{data.from} i spremljeni tekst V{revision}. Novije lokalne izmjene nisu uključene.</p>
     {!rows.length ? <p>Nema promjena u tekstu.</p> :

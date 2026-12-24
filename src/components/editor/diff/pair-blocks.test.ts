@@ -63,6 +63,27 @@ describe("pairedRows", () => {
     }));
   });
 
+  const ONE = "Mreža ima tri razine i sedam čvorova.", TWO = "Podatke smo skupljali dva tjedna u svibnju.";
+
+  it("pairs a split paragraph with its longer part, the first of two equal ones, and shows the other as added", () => {
+    expect(changedRows([b("removed", `${ONE} ${TWO}`), b("added", ONE), b("added", TWO)]))
+      .toEqual([{ before: `${ONE} ${TWO}`, after: ONE }, { after: TWO }]);
+    expect(changedRows([b("removed", `${ONE} ${TWO} Bilo ih je sto.`), b("added", ONE), b("added", `${TWO} Bilo ih je sto.`), b("unchanged", "Kraj.")]))
+      .toEqual([{ after: ONE }, { before: `${ONE} ${TWO} Bilo ih je sto.`, after: `${TWO} Bilo ih je sto.` }]);
+  });
+
+  it("shows two paragraphs joined into one as one of them extended, and the other as removed", () => {
+    expect(changedRows([b("removed", ONE), b("removed", TWO), b("added", `${ONE} ${TWO}`)]))
+      .toEqual([{ before: ONE, after: `${ONE} ${TWO}` }, { before: TWO }]);
+  });
+
+  it("pairs a paragraph that stood twice only once", () => {
+    const rows = changedRows([b("removed", ONE), b("removed", ONE), b("added", `Danas ${ONE}`)]);
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((row) => row.before && row.after)).toEqual([{ before: ONE, after: `Danas ${ONE}` }]);
+    expect(changedRows([b("removed", ONE), b("added", `Danas ${ONE}`), b("added", `Danas ${ONE}`)])).toHaveLength(2);
+  });
+
   it("does not pair a removal with an addition that stood before it", () => {
     expect(changedRows([b("added", "C"), b("removed", "D")])).toEqual([{ after: "C" }, { before: "D" }]);
   });

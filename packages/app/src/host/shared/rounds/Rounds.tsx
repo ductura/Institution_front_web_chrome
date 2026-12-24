@@ -1,7 +1,7 @@
 "use client";
 
 import { Acceptance } from "./Acceptance";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createApi } from "@/client/api";
 import type { TimeMachineBlock } from "@/client/time-machine";
 import { changedRows } from "@/components/editor/diff/pair-blocks";
@@ -30,7 +30,7 @@ export async function compare(a: Event, b: Event) {
 
 function Diff({ blocks }: { blocks: TimeMachineBlock[] }) {
   const [limit, setLimit] = useState(8);
-  const rows = changedRows(blocks);
+  const rows = useMemo(() => changedRows(blocks), [blocks]);
   if (!rows.length) return <p role="status">Nema razlika u tekstu.</p>;
   return <>
     {rows.slice(0, limit).map(({ before, after }, i) => {
