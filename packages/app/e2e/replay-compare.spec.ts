@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures/test";
 import { interruptedReplay, annotatedReplay, FIRST_PART, OWN_TEXT, SECOND_PART, serveReplay } from "./fixtures/replay-annotations";
 
@@ -90,4 +91,103 @@ test("comparison marks removed and new text on their own pages", async ({ page }
   await expect(pages.first().locator('[data-diff="removed"]')).toHaveText(["Prvo", "zadnje"]);
   await expect(pages.last().locator('[data-diff="added"]')).toHaveText(["Novo", "drugo"]);
   await expect(pages.last()).toHaveText("Novo isto drugo.", { useInnerText: true });
+});
+
+/** Two chapters over three sessions; the second session adds to the first chapter, and writes and deletes a word. */
+async function chapterReplay() {
+  const { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS } = await import("../../../src/client/replay-record/replay-record-v4.fixture");
+  type Step = Extract<Parameters<typeof buildRecordV4>[0][number][number], (...args: never[]) => unknown>;
+  const id = (n: number) => "cccccccc-cccc-4ccc-8ccc-00000000000" + n;
+  const append = (text: string): Step => s => s.tr.insertText(text, s.doc.content.size - 1);
+  const next = (n: number, heading: boolean): Step => s => s.tr.split(s.doc.content.size - 1, 1, [heading
+    ? { type: s.schema.nodes.heading!, attrs: { level: 1, nodeId: id(n) } } : { type: s.schema.nodes.paragraph!, attrs: { nodeId: id(n) } }]);
+  const endOfFirstChapter: (s: Parameters<Step>[0]) => number = s => s.doc.child(0).nodeSize + s.doc.child(1).nodeSize - 1;
+  const b = await buildRecordV4([
+    [append("Uvod"), s => s.tr.setBlockType(1, 1, s.schema.nodes.heading!, { nodeId: s.doc.firstChild!.attrs.nodeId, level: 1 }),
+      next(1, false), append("Rečenica uvoda. ".repeat(160) + "Kraj uvoda."), next(2, true), append("Metode"), next(3, false), append("Opis metoda. ".repeat(160))],
+    [s => s.tr.insertText(" Dopuna.", endOfFirstChapter(s)), append("privremeno"),
+      s => s.tr.delete(s.doc.content.size - 11, s.doc.content.size - 1)],
+    [append("Kasnije.")],
+  ]);
+  return { workId: V4_DOCUMENT_ID, total: 15, record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } };
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " compares the ends of two sessions by chapter", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await chapterReplay());
+    await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto(path + "?promjena=15");
+    const pop = page.locator("[data-rp-window]");
+    await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+    const pages = pop.getByRole("document");
+    const controls = pop.getByRole("group", { name: "Izbor usporedbe" });
+    const second = controls.getByLabel("Druga verzija");
+    await expect(second).toHaveValue("3");
+    await controls.getByLabel("Prva verzija").selectOption("1");
+    await second.selectOption("2");
+    await expect(pop.getByText("Stanje na kraju sesije 1", { exact: true })).toBeVisible();
+    await expect(pop.getByText("Stanje na kraju sesije 2", { exact: true })).toBeVisible();
+    await expect(controls.getByRole("status")).toHaveText("Dodano znakova: 8. Uklonjeno: 0.");
+    await expect(controls).toContainText("dodano pa obrisano, ovdje se ne vidi");
+    await expect(pages.first()).not.toContainText("Dopuna.");
+    await expect(pages.last().locator("[data-diff]").first()).toBeInViewport({ ratio: 1 });
+    await expect(pages.first().getByText(/Kraj uvoda\./)).toBeInViewport();
+    await expect(pages.last()).not.toContainText(/privremeno|Kasnije/, { useInnerText: true });
+
+    const axe = await new AxeBuilder({ page }).include('[role="group"][aria-label="Izbor usporedbe"]').analyze();
+    expect(axe.violations.map(v => v.id)).toEqual([]);
+
+    const chapter = controls.getByRole("combobox", { name: "Poglavlje", exact: true });
+    await chapter.selectOption({ label: "Metode" });
+    await expect(controls.getByRole("status")).toHaveText("Nema razlike.");
+    const heights = () => pages.evaluateAll(els => els.map(el => {
+      const heading = [...el.querySelectorAll("[data-node-id]")].find(b => b.textContent === "Metode")!;
+      let view = el.parentElement!;
+      while (view.scrollHeight <= view.clientHeight + 1 || getComputedStyle(view).overflowY === "visible") view = view.parentElement!;
+      return heading.getBoundingClientRect().top - view.getBoundingClientRect().top;
+    }));
+    await expect.poll(async () => { const [a, b] = await heights(); return Math.abs(a! - b!); }).toBeLessThan(3);
+    await expect(pages.last().getByText("Metode", { exact: true })).toBeInViewport();
+
+    await controls.getByLabel("Samo poglavlja s razlikom").check();
+    await expect(chapter).toHaveValue("");
+    await expect(pages.first()).not.toContainText("Opis metoda.");
+    await expect(pages.last()).not.toContainText("Opis metoda.");
+    await expect(pages.last()).toContainText("Dopuna.");
+    await expect(chapter.locator("option")).toHaveText(["Cijeli rad", "Uvod"]);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => pop.evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
+    }
+    await pop.getByRole("button", { name: "Otpusti verziju" }).click();
+    await expect(controls.getByLabel("Prva verzija")).toHaveValue("");
+  });
+}
+
+test("comparison names a reversed order and returns to the place it was opened from", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await chapterReplay());
+  await page.goto(path + "?promjena=15");
+  const pop = page.locator("[data-rp-window]");
+  const place = pop.getByLabel("Pomak kroz cijeli rad");
+  await expect(place).toHaveValue("15");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  const controls = pop.getByRole("group", { name: "Izbor usporedbe" });
+  await controls.getByLabel("Prva verzija").selectOption("2");
+  await expect(controls.getByRole("status")).not.toContainText("Prva je verzija kasnija od druge.");
+  await controls.getByLabel("Druga verzija").selectOption("1");
+  await expect(controls.getByRole("status")).toContainText("Prva je verzija kasnija od druge.");
+  await expect(controls.getByRole("status")).toContainText("Dodano znakova: 0. Uklonjeno: 8.");
+  await expect(place).not.toHaveValue("15");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  await expect(controls).toHaveCount(0);
+  await expect(place).toHaveValue("15");
+});
+
+test("comparison says when the record has a gap between the two versions", async ({ page }) => {
+  const { path } = await serveReplay(page, "student", interruptedReplay());
+  await page.goto(path + "?promjena=2");
+  const pop = page.locator("[data-rp-window]");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  await pop.getByLabel("Prva verzija").selectOption("1");
+  await expect(pop.getByRole("group", { name: "Izbor usporedbe" }).getByRole("status")).toContainText("Između ove dvije verzije je praznina u zapisu.");
 });
