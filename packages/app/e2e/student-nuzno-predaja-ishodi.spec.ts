@@ -9,6 +9,7 @@ import { skipGuide } from "./fixtures/guide";
 import { axe, setTheme } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
@@ -26,8 +27,8 @@ const CONFIRMED = {
   },
 };
 
-/** The invented text on the server: one place before any heading, one under a heading. */
-const DOCUMENT = Buffer.from(JSON.stringify({
+/** The invented text on the server, in the canonical bytes the server keeps (the editor opens no others): one place before any heading, one under a heading. */
+const DOCUMENT = Buffer.from(canonicalizeJcs({
   nodes: [
     { id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Kućno kompostiranje u gradu [izvor] širi se među susjedima.", marks: [] }] },
     { id: "8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46", type: "heading", level: 1, children: [{ type: "text", text: "2. Ogledna analiza", marks: [] }] },
