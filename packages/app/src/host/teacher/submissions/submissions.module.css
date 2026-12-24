@@ -43,7 +43,6 @@
 .status > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: 0; }
 .status > div > div { display: flex; flex-wrap: wrap; }
 .status > div > p { flex: 1 1 280px; }
-.status a { padding-inline: var(--space-3); border-radius: var(--radius-control); }
 
 /* Narrow: the choice stays beside the student, the actions share the line under them. */
 @container (max-width: 640px) {
