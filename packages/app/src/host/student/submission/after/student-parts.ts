@@ -14,14 +14,14 @@ export type StudentScreen = {
   readonly tasks: readonly { readonly id: string; readonly text: string; readonly anchor: Anchor | null }[];
   readonly replayHref: string | null;
   /** What could not be read, so the screen says so instead of showing nothing. */
-  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly comments: boolean; readonly tasks: boolean };
+  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly history: boolean; readonly comments: boolean; readonly tasks: boolean };
 };
 export type StudentActions = {
   readonly screen: () => StudentScreen;
   /** Null when the reply was sent, otherwise why not. */
   readonly reply: (thread: string, text: string) => Promise<string | null>;
-  /** Reads again what could not be read; false when something is still missing. */
-  readonly refresh: () => Promise<boolean>;
+  /** Reads again what could not be read, and says so when something is still missing. */
+  readonly refresh: () => void;
   readonly saveConclusion: () => void;
   readonly openEditor: () => void;
   /** Withdrawal, attachments, grade, instructions and how the work came about: what the prototype has no place for. */
@@ -55,7 +55,7 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
     const { state, about, submittedAt, unread } = s();
     return `<section class="fr-proof"><div class="fr-between"><h2>${NASLOV[state]}</h2><span class="fr-status">${I("LockKeyhole", 15)} Zaključano</span></div>
  <div class="fr-dateline">${I("CalendarDays", 16)} ${h(submittedAt)}</div>
- <p class="st-opis">${h(about)}</p>${unread.standing ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
+ <p class="st-opis">${h(about)}</p>${unread.standing || unread.history ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
  ${kit.timeline()}
  <div class="fr-row st-potvrda">${B("proof", "Preuzmi potvrdu", "FileDown", "secondary")}${B("view:receipt", "Podaci o predaji", "", "quiet")}</div></section>`;
   }
@@ -84,10 +84,6 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   function atBlock(id: string) {
     const t = linked(id); if (!t.length) return;
     dlg(h(chapterName(id)) + ", komentari", `<div class="fr-stack">${t.map(commentBox).join("")}</div>`, B("dismiss", "Zatvori", "", "soft"));
-  }
-  async function ponovno() {
-    const read = await act.refresh().catch(() => false);
-    if (!read && body.contains(kit.popup)) message("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.", true);
   }
   async function salji(id: string) {
     const text = nacrti[id]?.trim();
@@ -137,7 +133,7 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
       if (a === "odustani") { delete nacrti[k]; osvjezi(k); }
       if (a === "salji") void salji(k);
       if (a === "stavka") kit.locateAnchor(s().tasks[Number(k)]?.anchor);
-      if (a === "osvjezi") void ponovno();
+      if (a === "osvjezi") act.refresh();
       if (a === "shared") { if (kit.popup.open) kit.popup.close(); act.saveConclusion(); }
       if (a === "nastavi") dlg("Nastavi pisati", `<div class="fr-stack"><p>Otvara se editor s tekstom verzije ${kit.data().revision} i popisom izmjena uz njega.</p><p class="fr-fine">Predana verzija ${kit.data().revision} ostaje zaključana. Kad završiš, predaješ novu verziju.</p></div>`,
         B("dismiss", "Odustani", "", "soft") + B("editor", "Otvori editor", "SquarePen", "primary"));

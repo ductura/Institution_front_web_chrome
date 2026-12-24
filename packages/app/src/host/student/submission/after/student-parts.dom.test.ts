@@ -16,7 +16,7 @@ const data = (s: string): ReaderData => ({
 const screenOf = (s: string, more: Partial<StudentScreen> = {}): StudentScreen => ({
   state: "ceka", about: s, submittedAt: s, conclusion: null, replayHref: null,
   tasks: [{ id: "z1", text: s, anchor: { block: "p1", start: 0, end: s.length, quote: s } }, { id: "z2", text: s, anchor: null }],
-  unread: { text: false, standing: false, comments: false, tasks: false }, ...more,
+  unread: { text: false, standing: false, history: false, comments: false, tasks: false }, ...more,
 });
 
 let root: HTMLElement, body: HTMLElement;
@@ -34,7 +34,6 @@ const type = (text: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   act.reply.mockResolvedValue(null);
-  act.refresh.mockResolvedValue(true);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -85,7 +84,7 @@ describe("the student's submitted work", () => {
   });
 
   it("says that something could not be read instead of showing none", () => {
-    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, comments: true, tasks: true } }));
+    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, history: false, comments: true, tasks: true } }));
     expect($(".fr-sidebody").textContent).toContain("Popis za doradu trenutačno nije moguće učitati");
     press("panel:remarks");
     expect($(".fr-sidebody").textContent).toContain("Komentare trenutačno nije moguće učitati");
@@ -93,18 +92,10 @@ describe("the student's submitted work", () => {
     expect(act.refresh).toHaveBeenCalled();
   });
 
-  it("says so when another try did not read everything either", async () => {
-    start(screenOf("Tekst", { unread: { text: false, standing: false, comments: true, tasks: false } }));
-    press("panel:remarks");
+  it("offers another read when only the earlier submissions could not be read", () => {
+    start(screenOf("Tekst", { unread: { text: false, standing: false, history: true, comments: false, tasks: false } }));
     press("osvjezi");
-    await Promise.resolve();
-    expect($("#notice").textContent).toBe("");
-    for (const answer of [() => Promise.resolve(false), () => Promise.reject(new Error("offline"))]) {
-      $("#notice").textContent = "";
-      act.refresh.mockImplementationOnce(answer);
-      press("osvjezi");
-      await vi.waitFor(() => expect($("#notice").textContent).toBe("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije."));
-    }
+    expect(act.refresh).toHaveBeenCalledOnce();
   });
 
   it("leads to the rest of the submission and out of the work from the menu", () => {

@@ -4,15 +4,16 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ calls: [] as Array<{ operation: string; input: unknown }>, answer: null as unknown }));
+const api = vi.hoisted(() => ({ calls: [] as Array<{ operation: string; input: unknown }>, answer: null as unknown, rest: {} as Record<string, unknown> }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (operation: string, input: unknown) => {
     api.calls.push({ operation, input });
-    return operation === "work.version.get" ? api.answer : { ok: false, status: 404, code: "not_found" };
+    return operation === "work.version.get" ? api.answer : api.rest[operation] ?? { ok: false, status: 404, code: "not_found" };
   },
 }));
 
+import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import type { AfterSubmission } from "./read";
 import StudentSubmitted from "./StudentSubmitted";
 
@@ -36,8 +37,19 @@ let root: Root;
 let host: HTMLDivElement;
 const openJournal = vi.fn(() => { throw new Error("A submitted work must not open IndexedDB"); });
 
+/** Everything beside the text can be read, and the teacher has not answered yet. */
+const ok = (body: unknown) => ({ ok: true, status: 200, body });
+const READ = {
+  "student.submission-history.get": ok({ ...vectors.find((v) => v.route === "student.submission-history.get" && v.name === "history")!.response.body, events: [] }),
+  "work.revision-due.get": ok({ returned: null }), "work.revision-plans.get": ok({ plans: [] }), "collaboration.comments.post": ok({ comments: [] }),
+};
+const AGAIN = "Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.";
+const notice = () => host.querySelector("#notice")!.textContent;
+const retry = () => act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });
+
 beforeEach(() => {
   api.calls.length = 0;
+  api.rest = {};
   api.answer = { ok: true, status: 200, body: { revision: 7, document: JSON.stringify(DOCUMENT) } };
   openJournal.mockClear();
   vi.stubGlobal("indexedDB", { open: openJournal });
@@ -111,18 +123,33 @@ describe("the student's submitted work", () => {
   it("says that the text cannot be read and reads it again on request", async () => {
     const readable = api.answer;
     api.answer = { ok: false, status: 503, code: "unavailable" };
-    await mount({ ...workOf(7), standing: null, unread: ["due", "conclusion"] });
+    api.rest = READ;
+    await mount(workOf(7));
     await until(() => host.querySelector("#material [role=alert]") !== null);
     expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
-    await act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });
-    await until(() => host.querySelector("#notice")!.textContent !== "");
-    expect(host.querySelector("#notice")!.textContent).toBe("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.");
+    await retry();
+    await until(() => notice() !== "");
+    expect(notice()).toBe(AGAIN);
     expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
     api.answer = readable;
-    await act(async () => { host.querySelector<HTMLButtonElement>('#material [data-act="osvjezi"]')!.click(); });
+    await retry();
     await until(() => text().length === 2);
     expect(host.querySelector("#material [role=alert]")).toBeNull();
+    expect(notice()).toBe("");
     expectNoWriting();
+  });
+
+  it("says that the text failed again also when the state of the work has come meanwhile", async () => {
+    api.answer = { ok: false, status: 503, code: "unavailable" };
+    api.rest = READ;
+    await mount({ ...workOf(7), standing: null, unread: ["due"] });
+    await until(() => host.querySelector("#material [role=alert]") !== null);
+    const before = host.querySelector("#notice");
+    await retry();
+    await until(() => notice() !== "");
+    expect(host.querySelector("#notice")).not.toBe(before);
+    expect(notice()).toBe(AGAIN);
+    expect(paper()!.textContent).toContain("Predani tekst se trenutačno ne može pročitati.");
   });
 
   it("opens the rest of the submission in its own window, and only then", async () => {
