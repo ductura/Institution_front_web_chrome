@@ -1,8 +1,7 @@
 {
   // The page middleware (src/middleware.ts), which the build of packages/app
   // takes from here. Every other package checks its own files (`pnpm -r run
-  // typecheck`). src/_cekanje holds the pages and components that still read
-  // the database directly (@/server, withActor); nothing builds or checks it.
+  // typecheck`).
   "extends": "./packages/ui/tsconfig.json",
   "compilerOptions": {
     // WEB-TEST-BRZINA: `pnpm typecheck` keeps what it learned in .tsbuildinfo
@@ -42,5 +41,5 @@
     }
   },
   "include": ["src/middleware.ts"],
-  "exclude": ["node_modules", "src/_cekanje", "**/*.test.ts", "**/*.test.tsx"]
+  "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx"]
 }

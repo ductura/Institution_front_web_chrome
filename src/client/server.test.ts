@@ -401,7 +401,7 @@ describe("edge-ip stays out of the browser bundle", () => {
   const ROOT = resolve(import.meta.dirname, "../..");
   const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs)$/;
   const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-  const SKIP = new Set(["node_modules", ".git", ".next", "dist", "e2e", "test-results", "playwright-report", "_cekanje"]);
+  const SKIP = new Set(["node_modules", ".git", ".next", "dist", "e2e", "test-results", "playwright-report"]);
 
   function walk(dir: string, out: string[] = []): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

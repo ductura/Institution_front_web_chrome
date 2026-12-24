@@ -82,7 +82,7 @@ Nije obrisano iako nema uvoza iz proizvoda, jer traži odluku:
 | `src/platform/**` | priprema za uređaje (DAN-754), još nije spojena |
 | `src/domain/projection/process-summary.ts` | sažetak procesa; nije utvrđeno hoće li ga trebati nastavnički ekran |
 | `src/components/outline/**`, uređivač i `teacher/n06/**` | rad na uređivaču traje |
-| `src/_cekanje/**` | namjerno odloženo |
+| `src/_cekanje/**` | tada odloženo; obrisano na grani `claude/arh-g5-stari-zaslon-rada`, vidi „Mapa `src/_cekanje`” |
 | `packages/app/src/host/`: `student/{conversations,portable-record,statistical-analysis}`, `student/qual-*`, `teacher/{rubric-history,similarity-categories}`, `shared/actions` | nove mogućnosti koje još nisu spojene na ekran, a ne naslijeđe |
 
 ## Nastavak: grana `claude/arh-g5-stara-aplikacija`
@@ -192,20 +192,52 @@ Sve se vraća iz `54297180b2f6717ae109ac0b6c335c9053d824af`: `git checkout 54297
 
 `src/middleware.ts` ostaje jer ga koristi izgradnja `packages/app`; čuva ga `scripts/ci/middleware-manifest.mjs`.
 
-`src/_cekanje` (40 datoteka) nije diran. Bio je namijenjen povratku u `src/app`; hoće li se vratiti u `packages/app/app` ili obrisati, odluka je za poseban zadatak.
+### Mapa `src/_cekanje`
+
+Obrisana je cijela mapa (40 datoteka). Bila je izvan gradnje i čekala povratak u `src/app`, kojeg više nema. S njom su obrisani `src/components/home/Home.module.css` i `home-date.ts`, jer ih je koristila samo njezina početna stranica.
+
+Zadnji commit na `main` koji ju sadrži: `git checkout 0d22c6a3600272f0bb319cacca70a0242e8913ad -- src/_cekanje src/components/home`.
+
+Rute u drugom stupcu su pod `/aplikacija`, a njihove stranice u `packages/app/app/(host)`. Testovi bez putanje su u `packages/app/e2e/`.
+
+| Stara stranica | Ruta nove aplikacije | Test |
+| --- | --- | --- |
+| `/`, prijavljen | početna prema ulozi | `session.spec.ts` |
+| `/`, neprijavljen | javna početna | `session.spec.ts` |
+| `/`, obavijest o istekloj sesiji | `/prijava?stanje=istekla` | `packages/app/src/host/signin/sign-in-view.test.ts` |
+| `/rad`, uz zadatak | `/student/radni-prostor/[assignmentId]` | `editor-spremanje-osvjezi.spec.ts` |
+| `/rad`, bez zadatka | `/student/nastavi-pisati`; bez starog slobodnog nacrta, vidi niže | `session.spec.ts`, `packages/app/src/host/student/work/WorkIndex.dom.test.ts` |
+| `/rad/[assignmentId]/reprodukcija` | `/student/radni-prostor/[assignmentId]/reprodukcija` | `student-other.spec.ts`, `replay-roles.spec.ts` |
+| `/zadatak/[id]` | `/student/zadatak/[id]` | `student-notice.spec.ts` |
+| `/nastavnik/zadatak/novi` | ista putanja | `teacher-assignment.spec.ts` |
+| `/nastavnik/zadatak/[assignmentId]/uredi` | ista putanja | `teacher-assignment.spec.ts` |
+| `/nastavnik/zadatak/[assignmentId]/rad/[documentId]/jezik` | ista putanja | `teacher-assignment.spec.ts` |
+| `/nastavnik/rad/[id]/reprodukcija` | ista putanja | `replay-roles.spec.ts`, `teacher-work.spec.ts` |
+
+Svih 28 starih API rukovatelja ima rutu iste putanje i metode pod `/api/v1` na Institution_serveru. Ne vraćaju se.
+
+**Nedostaje** (kod nije zadržan, zadnji commit je gore):
+
+| Što je stara stranica imala | Gdje je bilo | Danas |
+| --- | --- | --- |
+| Pisanje bez zadatka: slobodni nacrt spremljen samo na uređaju | `/rad` bez zadatka | nema zamjene; `/student/nastavi-pisati` upućuje na karticu zadatka |
+| Ponuda da se taj raniji nacrt preuzme u rad na zadatku (`EarlierDraft`) | `/rad` uz zadatak | nema zamjene za slobodni nacrt; `RecoveryOffer` nudi samo kopije već započetog rada |
+| Napomena uz tekst da je rok prošao i da će predaja biti označena kao zakašnjela | `/rad` uz zadatak | piše u predaji i na obavijesti o zadatku, ne u uređivaču |
+
+Pregled „kako rad vidi nastavnik” (`TeacherViewSheet`) nije na popisu: namjerno ga je zamijenio „Mentor” u gornjoj traci (`editor-mentor-view.spec.ts`).
 
 ## Skupina C: ostaje dok ju netko koristi
 
-Ove datoteke uvoze ili čitaju novi host (`packages/app/src/host/{teacher,student,editor,shell,nastavnik}`, `packages/app/app/(host)/student`), `src/components/index.ts`, `src/components/editor/*`, `src/client/student-notice.ts`, `src/lib/i18n/demo-*.hr.ts`, `catalog/src/entries.tsx`, `src/_cekanje/**` ili e2e. Brišu se tek kad se ti uvozi presele i završi rad na uređivaču.
+Ove datoteke uvoze ili čitaju novi host (`packages/app/src/host/{teacher,student,editor,shell,nastavnik}`, `packages/app/app/(host)/student`), `src/components/index.ts`, `src/components/editor/*`, `src/client/student-notice.ts`, `src/lib/i18n/demo-*.hr.ts`, `catalog/src/entries.tsx` ili e2e. Brišu se tek kad se ti uvozi presele i završi rad na uređivaču.
 
-Putanje bez `src/` na početku su pod `src/components/`.
+Putanje bez `src/` na početku su pod `src/components/`. Osam datoteka koje je koristila samo mapa `src/_cekanje` obrisano je s njom: `shell/{AppHeader,ShellRail,WorkspaceShell}.tsx`, `shell/shell-session.ts`, `student/TeacherViewSheet.{tsx,module.css}`, `student/WorkDocumentProvider.tsx` i `teacher/TeacherSetup.tsx`.
 
-- `student/`: AccessLogView.tsx, AssignmentNotice.module.css, AssignmentNotice.tsx, EmptyHome.module.css, EmptyHome.tsx, MyAssignments.module.css, MyAssignments.read.test.ts, MyAssignments.tsx, NoticeCourse.tsx, StudentHome.module.css, StudentHome.test.ts, StudentHome.tsx, Submission.test.ts, Submission.tsx, SubmissionView.test.tsx, SubmissionView.tsx, TeacherViewSheet.module.css, TeacherViewSheet.tsx, WorkDocumentProvider.tsx, access-log-days.test.ts, access-log-days.ts, access-log-read.test.ts, access-log-read.ts, access-log-view.test.ts, assignment-notice-copy.test.ts, assignment-notice-read.test.ts, assignment-notice-read.ts, course-motif.ts, mentored-assignments.test.ts, mentored-assignments.ts, my-assignments-read.test.ts, my-assignments-read.ts, notice-course.test.ts, notice-course.ts, notice-gate.property.test.ts, notice-gate.test.ts, notice-gate.ts, notice-window.test.ts, notice-window.ts, sheet-title.test.ts, sheet-title.ts, stable-mark.test.ts, stable-mark.ts, teacher-view.test.ts, teacher-view.ts, work-context-read.test.ts, work-context-read.ts, work-document-plan.test.ts, work-document-plan.ts
+- `student/`: AccessLogView.tsx, AssignmentNotice.module.css, AssignmentNotice.tsx, EmptyHome.module.css, EmptyHome.tsx, MyAssignments.module.css, MyAssignments.read.test.ts, MyAssignments.tsx, NoticeCourse.tsx, StudentHome.module.css, StudentHome.test.ts, StudentHome.tsx, Submission.test.ts, Submission.tsx, SubmissionView.test.tsx, SubmissionView.tsx, access-log-days.test.ts, access-log-days.ts, access-log-read.test.ts, access-log-read.ts, access-log-view.test.ts, assignment-notice-copy.test.ts, assignment-notice-read.test.ts, assignment-notice-read.ts, course-motif.ts, mentored-assignments.test.ts, mentored-assignments.ts, my-assignments-read.test.ts, my-assignments-read.ts, notice-course.test.ts, notice-course.ts, notice-gate.property.test.ts, notice-gate.test.ts, notice-gate.ts, notice-window.test.ts, notice-window.ts, sheet-title.test.ts, sheet-title.ts, stable-mark.test.ts, stable-mark.ts, teacher-view.test.ts, teacher-view.ts, work-context-read.test.ts, work-context-read.ts, work-document-plan.test.ts, work-document-plan.ts
 - `student/fixtures/`: student.assignments.get.json
 - `student/motivi/`: city.webp, folio.webp, research.webp
 - `student/obavijest/`: notice-fingerprint.test.ts, notice-fingerprint.ts
 - `student/radovi/`: works-read.ts, works-view.ts, works.test.ts
-- `teacher/`: README.md, AssignmentOverview.module.css, AssignmentOverview.test.ts, AssignmentOverview.tsx, AssignmentVersionForm.module.css, AssignmentVersionForm.tsx, CourseStudents.tsx, LiveText.test.ts, LiveText.tsx, LiveWorkFrame.test.ts, LiveWorkFrame.tsx, LiveWorkView.module.css, LiveWorkView.test.ts, LiveWorkView.tsx, MentoredWorks.module.css, MentoredWorks.test.ts, MentoredWorks.tsx, MentorshipRequests.test.ts, MentorshipRequests.tsx, RecordLimits.tsx, SummaryCard.test.ts, SummaryCard.tsx, TeacherComments.tsx, TeacherCourses.module.css, TeacherCourses.test.ts, TeacherCourses.tsx, TeacherSetup.module.css, TeacherSetup.tsx, WorkLanguageCard.test.ts, WorkLanguageCard.tsx, WorkLanguageExceptionCard.module.css, WorkLanguageExceptionCard.test.ts, WorkLanguageExceptionCard.tsx, assignment-create.test.ts, assignment-create.ts, assignment-overview-choice.ts, assignment-version-read.test.ts, assignment-version-read.ts, assignment-version.test.ts, assignment-version.ts, comment-place.test.ts, comment-place.ts, course-create.test.ts, course-create.ts, existing-course.test.ts, existing-course.ts, fast-path.test.ts, fast-path.ts, index.ts, links.ts, live-age.test.ts, live-age.ts, mentored-works-read.ts, mentored-works-view.ts, purpose-reasons.test.ts, purpose-reasons.ts, selection.test.ts, selection.ts, teacher-access.test.ts, teacher-access.ts, teacher-courses-read.ts, work-language-exception-read.test.ts, work-language-exception-read.ts, work-language.test.ts, work-language.ts
+- `teacher/`: README.md, AssignmentOverview.module.css, AssignmentOverview.test.ts, AssignmentOverview.tsx, AssignmentVersionForm.module.css, AssignmentVersionForm.tsx, CourseStudents.tsx, LiveText.test.ts, LiveText.tsx, LiveWorkFrame.test.ts, LiveWorkFrame.tsx, LiveWorkView.module.css, LiveWorkView.test.ts, LiveWorkView.tsx, MentoredWorks.module.css, MentoredWorks.test.ts, MentoredWorks.tsx, MentorshipRequests.test.ts, MentorshipRequests.tsx, RecordLimits.tsx, SummaryCard.test.ts, SummaryCard.tsx, TeacherComments.tsx, TeacherCourses.module.css, TeacherCourses.test.ts, TeacherCourses.tsx, TeacherSetup.module.css, WorkLanguageCard.test.ts, WorkLanguageCard.tsx, WorkLanguageExceptionCard.module.css, WorkLanguageExceptionCard.test.ts, WorkLanguageExceptionCard.tsx, assignment-create.test.ts, assignment-create.ts, assignment-overview-choice.ts, assignment-version-read.test.ts, assignment-version-read.ts, assignment-version.test.ts, assignment-version.ts, comment-place.test.ts, comment-place.ts, course-create.test.ts, course-create.ts, existing-course.test.ts, existing-course.ts, fast-path.test.ts, fast-path.ts, index.ts, links.ts, live-age.test.ts, live-age.ts, mentored-works-read.ts, mentored-works-view.ts, purpose-reasons.test.ts, purpose-reasons.ts, selection.test.ts, selection.ts, teacher-access.test.ts, teacher-access.ts, teacher-courses-read.ts, work-language-exception-read.test.ts, work-language-exception-read.ts, work-language.test.ts, work-language.ts
 - `teacher/TeacherSetup/`: assignment-mutations.ts
 - `teacher/comments/`: consultation.module.css, consultation.test.ts, consultation.ts, messages.hr.ts
 - `teacher/consultation-records/`: messages.hr.ts
