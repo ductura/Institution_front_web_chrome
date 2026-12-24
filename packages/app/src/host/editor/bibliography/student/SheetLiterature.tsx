@@ -130,12 +130,12 @@ function Live({ editor, assignmentId, readOnly }: { editor: LiteratureEditor; as
   return <SheetLiteratureView {...snapshotProps} shown={effectiveStyle(read)} readOnly={readOnly} />;
 }
 
-function Plain({ editor, readOnly }: { editor: LiteratureEditor; readOnly: boolean }) {
-  return <SheetLiteratureView {...useDocumentJson(editor)} shown={defaultEffectiveStyle()} readOnly={readOnly} />;
+function Plain({ editor, shown, readOnly }: { editor: LiteratureEditor; shown: EffectiveStyle; readOnly: boolean }) {
+  return <SheetLiteratureView {...useDocumentJson(editor)} shown={shown} readOnly={readOnly} />;
 }
 
-/** The list and the notes on the sheet; without an assignment the default FPZG style is used and nothing is read. */
-export function SheetLiterature({ editor, assignmentId, readOnly = false }: { editor: LiteratureEditor | null; assignmentId?: string; readOnly?: boolean }) {
+/** The list and the notes on the sheet; without an assignment the default FPZG style is used and nothing is read. `shown` is the style of a submission (D-332) and replaces both. */
+export function SheetLiterature({ editor, assignmentId, shown, readOnly = false }: { editor: LiteratureEditor | null; assignmentId?: string; shown?: EffectiveStyle; readOnly?: boolean }) {
   if (editor === null) return null;
-  return assignmentId === undefined ? <Plain editor={editor} readOnly={readOnly} /> : <Live editor={editor} assignmentId={assignmentId} readOnly={readOnly} />;
+  return shown !== undefined || assignmentId === undefined ? <Plain editor={editor} shown={shown ?? defaultEffectiveStyle()} readOnly={readOnly} /> : <Live editor={editor} assignmentId={assignmentId} readOnly={readOnly} />;
 }

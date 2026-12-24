@@ -154,7 +154,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     <>
       <div ref={source} hidden>
         <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId}
-          showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
+          submissionId={submitted.submissionId} showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
       </div>
       {texts.has(submitted.revision) ? <SubmittedView key={`${submitted.submissionId} ${work.standing}`} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
