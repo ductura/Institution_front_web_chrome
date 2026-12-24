@@ -13,5 +13,7 @@ describe("uputeSummary", () => {
     expect(summaryLine({ places: 0, warnings: 3 })).toBe("Zahtjevi fakulteta su u lijevom panelu, pod Zahtjevi rada. Nema oznaka za dopunu, 3 upozorenja. Ne zaustavljaju predaju.");
     expect(summaryLine({ places: 1, warnings: 1 })).toContain("1 mjesto za dopunu, 1 upozorenje. Ne zaustavljaju predaju.");
     expect(summaryLine({ places: 2, warnings: 0 })).not.toContain("blokira");
+    expect(summaryLine({ places: 21, warnings: 21 })).toContain("21 mjesto za dopunu, 21 upozorenje.");
+    expect(summaryLine({ places: 0, warnings: 0 })).toBe("Zahtjevi fakulteta su u lijevom panelu, pod Zahtjevi rada. Nema oznaka za dopunu ni upozorenja.");
   });
 });
