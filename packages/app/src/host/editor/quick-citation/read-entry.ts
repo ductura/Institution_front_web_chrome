@@ -3,6 +3,7 @@
 import type { SourceDraft } from "@ductura/ui";
 
 import type { LocalRead } from "@/components/editor/sources/quick-source/lookup";
+import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
 import { readEntry } from "./entry";
 import type { CitationInput } from "./lekta-faculty-style.mjs";
@@ -58,7 +59,8 @@ export async function readLocally(input: string, today = new Date()): Promise<Lo
   if (entry.kind === "identifier") return null;
   const url = pageOf(input.trim());
   if (url) {
-    const accessed = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    // The day in Zagreb, as every date in the app, not on the device's clock.
+    const accessed = zagrebLocalMinute(today.toISOString()).slice(0, 10);
     // No year: the form shows the field empty and asks for it.
     return { kind: "page", draft: { type: "web", authors: [], title: "", year: undefined as unknown as number, url, accessed } };
   }

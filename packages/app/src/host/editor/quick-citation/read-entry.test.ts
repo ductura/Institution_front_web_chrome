@@ -21,8 +21,8 @@ describe("readLocally", () => {
       draft: { type: "web", authors: [{ kind: "organization", name: "Ministarstvo ogleda" }], url: "https://primjer.invalid/a", accessed: "" } });
   });
 
-  it("takes a page's address with today's date", async () => {
-    expect(await readLocally(" https://primjer.invalid/clanak ", new Date(2026, 0, 5))).toMatchObject({
+  it("takes a page's address with today's date in Zagreb, not on the device's clock", async () => {
+    expect(await readLocally(" https://primjer.invalid/clanak ", new Date("2026-01-04T23:30:00.000Z"))).toMatchObject({
       kind: "page", draft: { type: "web", url: "https://primjer.invalid/clanak", accessed: "2026-01-05", title: "" } });
   });
 
