@@ -25,6 +25,7 @@ import { readJson, storageKey, writeJson } from "../left/left-model";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteWhatHr as t } from "./messages.hr";
 import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, stashText, wordCount, type PastedRange } from "./paste-what";
+import look from "@/components/editor/layout-prefs/PrikazMenu.module.css";
 import styles from "./PasteWhat.module.css";
 
 type Offer = { readonly range: PastedRange; readonly text: string; readonly doc: unknown };
@@ -161,9 +162,9 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   if (sources !== null) {
     return (
       <div className={styles.menu} role="group" aria-label={t.whichSource} data-paste-what="sources">
-        <b>{t.whichSource}</b>
+        <b className={look.head}>{t.whichSource}</b>
         {sources.map((s) => (
-          <button key={s.id} type="button" data-bare="" className={styles.item} disabled={busy} onClick={() => void noteTo(s.id)}><span>{s.label}</span></button>
+          <button key={s.id} type="button" data-bare="" className={look.item} disabled={busy} onClick={() => void noteTo(s.id)}><span className={styles.label}>{s.label}</span></button>
         ))}
         {note === "failed" ? <p className={styles.note} role="alert">{t.failed}</p> : null}
         <span className={styles.row}>
@@ -173,11 +174,11 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     );
   }
   const item = (label: string, hint: string, onClick: () => void) => (
-    <button type="button" data-bare="" className={styles.item} onClick={onClick}><span>{label}</span> <small>{hint}</small></button>
+    <button type="button" data-bare="" className={look.item} onClick={onClick}><span className={styles.label}>{label}</span> <small className={styles.hint}>{hint}</small></button>
   );
   return (
     <div className={styles.menu} role="group" aria-label={t.title} data-paste-what="">
-      <b>{t.title}</b>
+      <b className={look.head}>{t.title}</b>
       {item(t.quote, t.quoteHint, quote)}
       {item(t.note, t.noteHint, askSource)}
       {item(t.stash, t.stashHint, stash)}

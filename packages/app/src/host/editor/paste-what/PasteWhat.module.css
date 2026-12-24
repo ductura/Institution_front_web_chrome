@@ -1,17 +1,11 @@
-/* ED-108: the "Zalijepljeno. Što je ovo?" menu after a paste, as the prototype's `#pop` (editor.css .mh, .mi, .pad): a small
-   heading, then rows of one width with the hint at their end, no ground until the pointer is on them. The negative margin
-   takes the frame of the offers (PasteOffers .place, 12px 16px) to the 6px of `#pop`. */
-.menu { font-family: var(--ff-ui); font-size: 13.5px; line-height: 1.5; color: var(--ink); display: flex; flex-direction: column; inline-size: 326px; max-inline-size: calc(100% + 20px); margin: -6px -10px; }
-.menu b { padding: 6px 9px 2px; color: var(--ink-3); font-size: 11.5px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
-.item {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; inline-size: 100%; min-block-size: 34px; padding: 7px 9px;
-  border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
-}
-.item:hover { background: var(--hover); }
-.item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.item:disabled { opacity: 0.42; cursor: default; }
-.item small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-.record { margin: 0; padding: 8px 9px; color: var(--ink-2); font-size: 12px; }
-.row { padding: 4px 9px; }
-.note { font-family: var(--ff-ui); font-size: 12.5px; color: var(--ink-2); margin: 0; }
-@media (max-width: 640px) { .menu { font-size: 14px; } }
+/* ED-108: the "Zalijepljeno. Što je ovo?" menu after a paste. It is the menu of the sample editor (public/ogledni-rad/editor.css
+   `.subhead`, `.row`) with the head and the rows of "Prikaz" (PrikazMenu.module.css); only what that menu has not stands here:
+   the action in the main ink, its hint at the end of the row, and the line about the record. The negative margin takes the
+   frame of the offers (PasteOffers .place, 12px 16px) to the padding of "Prikaz" (6px 8px 8px). */
+.menu { display: grid; inline-size: 332px; max-inline-size: calc(100% + 16px); margin: -6px -8px -4px; font-size: 0.912rem; }
+.label { color: var(--ink); font-weight: 570; overflow-wrap: anywhere; }
+/* `.row small` of the sample (0.78rem, 500), in the sub ink. */
+.hint { margin-inline-start: auto; flex: none; font-size: 0.78rem; font-weight: 500; color: var(--ink-2); }
+.record { margin: 0; padding: 6px 8px 4px; font-size: 0.78rem; line-height: 1.45; color: var(--ink-2); }
+.row { padding: 4px 8px; }
+.note { margin: 0; }
