@@ -212,27 +212,33 @@ async function pokusaj(r, stanje, elementi, poznato) {
     if (zaPar !== r.par) [zaPar, popis] = [r.par, await r.par.pokusaji(await r.par.A.kontrole())];
     return popis.find((x) => x.kljuc === kljuc);
   };
-  const probaj = async (kljuc) => {
-    const x = await nadji(kljuc);
-    if (!x) return null;
-    try {
-      if (x.mis) { const m = await r.izvedi("mišem", ["misTocno"], x); if (m.promjena || !x.klik) return m; }
-      return await r.izvedi("klik", ["klikTocno"], x);
-    } catch (e) {
-      // Element bez ijedne svoje točke (cijelog ga prekrivaju njegova djeca) miš ne pogađa izravno.
-      if (!nedohvatljivo(e)) throw e;
-      r.stanje = null;
-      return null;
+  /** Prelazak pa klik, svaki iz istog stanja: i kad prelazak promijeni zaslon, klik se svejedno pokuša. */
+  const probaj = async (kljuc, nakon = async () => {}) => {
+    for (const [naziv, radnja] of [["mišem", "misTocno"], ["klik", "klikTocno"]]) {
+      const x = await nadji(kljuc);
+      if (!x) return;
+      if (radnja === "misTocno" ? !x.mis : x.mis && !x.klik) continue;
+      let i;
+      try { i = await r.izvedi(naziv, [radnja], x); } catch (e) {
+        // Element bez ijedne svoje točke (cijelog ga prekrivaju njegova djeca) miš ne pogađa izravno.
+        if (!nedohvatljivo(e)) throw e;
+        r.stanje = null;
+        return;
+      }
+      await nakon(i, radnja);
     }
   };
   for (const e of elementi) {
-    const i = await probaj(e.kljuc);
-    if (!i) continue;
-    p.pokusane.add(e.skupina);
-    if (!i.promjena || i.razisloSe || r.par.a.mjesto.startsWith("otvoreno")) continue;
-    p.reagirale.add(e.skupina);
-    if (poznato(r.par.a.ponasanje)) continue;
-    nova.push({ ime: i.gdje, put: [...stanje.put, { radnja: "klikTocno", kljuc: e.kljuc, skupina: e.skupina, ulaz: [] }], znak: r.par.a.ponasanje, ...await procitaj(r.par, p) });
+    let imaNovo = false;
+    await probaj(e.kljuc, async (i, radnja) => {
+      p.pokusane.add(e.skupina);
+      if (!i.promjena || i.razisloSe || r.par.a.mjesto.startsWith("otvoreno")) return;
+      p.reagirale.add(e.skupina);
+      if (poznato(r.par.a.ponasanje)) return;
+      imaNovo = true;
+      nova.push({ ime: i.gdje, put: [...stanje.put, { radnja, kljuc: e.kljuc, skupina: e.skupina, ulaz: [] }], znak: r.par.a.ponasanje, ...await procitaj(r.par, p) });
+    });
+    if (!imaNovo) continue;
     await nadji(e.kljuc);
     for (const x of popis.filter((y) => y.skupina === e.skupina && y.kljuc !== e.kljuc)) await probaj(x.kljuc);
   }

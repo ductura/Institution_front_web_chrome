@@ -294,6 +294,22 @@ test("a row that reacts through a listener on the document or on the frame aroun
   ima(await prema(zamijeni("if(r)", "if(e.target.tagName==='H1'||r)"), uvjeti, slusa(klik).replace("r.textContent}", "(r??e.target).textContent}")), /ponašanje h1.*: ne mijenja ništa → mijenja zaslon/);
 });
 
+test("a click is tried also when the hover before it already changes the screen", async () => {
+  const uvjeti = { sirine: [1050], teme: ["light"], istrazi: true, granice: { dubina: 1 } };
+  const redci = ["Prvi", "Drugi", "Treći", "Četvrti"].map((t) => `<tr><td>${t}</td></tr>`).join("");
+  const stranica = (prelazak) => `<!doctype html><html lang="hr"><body><button>Gumb</button><table><tbody>${redci}</tbody></table><p id="ispis"></p>
+<script>document.addEventListener("click",(e)=>{const r=e.target.closest?.("tr");if(r)document.querySelector("#ispis").textContent=r.textContent});
+document.addEventListener("mouseover",(e)=>{const r=e.target.closest?.("tr");if(r)${prelazak}})</script></body></html>`;
+  const [naslov, oznaka] = ['r.title="Otvori "+r.textContent', 'for(const x of document.querySelectorAll("tr"))x.setAttribute("aria-current",String(x===r))'];
+  const isto = await prema((t) => t, uvjeti, stranica(naslov));
+  assert.deepEqual([isto.redci, isto.nedosegnuto], [[], []]);
+  for (const [prelazak, a, b] of [
+    [naslov, "if(r)document", "if(!r)document"], // klik ne radi ni na jednom retku
+    [naslov, "if(r)document", 'if(r&&r.textContent!=="Treći")document'], // ne radi samo na jednom
+    [oznaka, "=r.textContent}", '=(r.textContent==="Treći"?r.previousElementSibling:r).textContent}'], // otvara krivi redak
+  ]) ima(await prema(zamijeni(a, b), uvjeti, stranica(prelazak)), /klik|Treći|Prvi/);
+});
+
 test("console errors, attributes and images are compared", async () => {
   const uvjeti = { sirine: [400], teme: ["light"] };
   ima(await prema(zamijeni("<script>", "<script>console.error('pukla veza');"), uvjeti), /konzola .*samo kod nas: \(nema\) → pukla veza/);
