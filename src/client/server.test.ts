@@ -268,7 +268,7 @@ describe("forwardToServer with the client address", () => {
 });
 
 // Codex on WEB#1334: the deployed host (packages/app, basePath /aplikacija) proxies the root /api/v1/* through its own
-// route (vercel.json rewrites it to /aplikacija/api/v1/*); that route must sign as forwardRequest does.
+// route (vercel.json rewrites it to /aplikacija/api/v1/*); that route must sign the client address.
 describe("hostForwarder (the deployed host's API route) with the client address", () => {
   const HOST_ENV = { ...ON_VERCEL, INSTITUTION_SERVER_URL: "http://srv.test/" };
 

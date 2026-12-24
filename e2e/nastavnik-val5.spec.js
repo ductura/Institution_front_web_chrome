@@ -46,7 +46,6 @@ function fixtureEntry(receipt) {
   return `
 import '@ductura/ui/fonts.css';
 import '@ductura/ui/tokens.css';
-import '@/app/globals.css';
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import CourseStudents from '@/components/teacher/CourseStudents';

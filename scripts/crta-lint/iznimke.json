@@ -30,12 +30,6 @@
     "razlog": "Citat u površini editora i rukopisu (blockquote, stariji nacrt); čisti STUD-4."
   },
   {
-    "datoteka": "src/app/globals.css",
-    "broj": 1,
-    "vrsta": "editor-STUD-4",
-    "razlog": "Citatni odlomak u površini editora; čisti STUD-4."
-  },
-  {
     "datoteka": "src/components/editor/CommentPanel.module.css",
     "broj": 1,
     "vrsta": "editor-STUD-4",

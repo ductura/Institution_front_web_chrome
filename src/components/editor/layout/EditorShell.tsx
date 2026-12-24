@@ -224,7 +224,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
   return <div ref={frame} className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
-    {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
+    {/* ED-CIJELI: the one skip link of the page is the root layout's (packages/app/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
     {tools != null && <div className={styles.tools} data-editor-chrome data-editor-tools="">{tools}</div>}

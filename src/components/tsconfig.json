@@ -54,7 +54,6 @@
     "editor/revision-view.test.ts",
     "editor/sources.test.ts",
     "how-it-works/copy.test.ts",
-    "shell/dev-indicator.test.ts",
     "shell/shell-role.test.ts",
     "shell/shell-role.ts",
     "shell/shell-session.ts",

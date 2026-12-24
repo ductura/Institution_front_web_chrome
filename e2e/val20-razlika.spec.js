@@ -2,7 +2,7 @@
 // A made-up student (demo-student of the server's seed) turns on the dyslexia font and a reading mode, hears the work
 // read aloud (fake speechSynthesis: pause, stop) and a foreign student gets 404. axe runs at 1250 and 400 px.
 //
-// Like editor-val6.spec.js it registers its tests only on the stack (DUCTURA_STOG=1); without it nothing here runs.
+// It registers its tests only on the stack (DUCTURA_STOG=1); without it nothing here runs.
 // Start the stack as in e2e/sistem/README.md (Institution_server, `pnpm build && pnpm start`, the Preloader's edge on
 // :8000, STOG_EDGE_PORT if it is elsewhere), then:
 //   DUCTURA_STOG=1 pnpm exec playwright test --project=chromium e2e/val20-razlika.spec.js

@@ -80,7 +80,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "shell/SessionObserver.tsx",
   "shell/SheetFrame.tsx",
   "shell/ShellRail.tsx",
-  "shell/ThemeRestore.tsx",
   "shell/WorkspaceShell.tsx",
   "status/StatusBoard.tsx",
   "student/AccessLogView.tsx",
