@@ -142,10 +142,11 @@ for (const width of [390, 1280]) {
   for (const theme of ["dark", "light"] as const) {
     test(`a11y: ${width} px, ${theme}: the tour passes axe, no overflow, focus stays on its card`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await setTheme(page, theme);
       await server(page);
       await open(page);
       await expect(tour(page)).toBeVisible();
+      // After the page is there: a theme set before the visit is gone with it.
+      await setTheme(page, theme);
       // The toolbar under the tour may still be fading in its colours.
       await settle(page);
       await axe(page, test.info(), `vodic ${width} ${theme}`);
