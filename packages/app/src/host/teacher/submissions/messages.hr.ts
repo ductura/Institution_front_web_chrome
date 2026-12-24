@@ -25,6 +25,7 @@ export const submissionsMessages = {
   versionTitle: "Predana verzija",
   versionNote: "Predana verzija je samo za čitanje.",
   versionLoading: "Učitavam predanu verziju.",
+  styleFailed: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu.",
   replay: "Reprodukcija predane verzije",
   replayLoading: "Provjeravamo zapis predane verzije.",
   replayUnavailable: "Zapis nije moguće povezati s ovom predajom. Radna verzija nije prikazana.",

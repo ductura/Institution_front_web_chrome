@@ -28,6 +28,7 @@ import { OFFER_ENABLE } from "../anonymous-grading/offer";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
+import { workStylePort } from "./work-style";
 import { objavaPort } from "./objava/port";
 import styles from "./submissions.module.css";
 
@@ -40,6 +41,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const history = useMemo(() => clientHistoryCall(call), [call]);
   const skupno = useMemo(() => skupnoPort(call, signIn), [call, signIn]);
   const objava = useMemo(() => objavaPort(call, signIn), [call, signIn]);
+  const workStyle = useMemo(() => workStylePort(call, signIn), [call, signIn]);
   // ARH-S8c: hiding or showing the names changes the ids of the works, so every list is read again from the start.
   const [reload, setReload] = useState(0);
   const { names, hidden } = useAssignmentNames(call, assignmentId, signIn, reload);
@@ -55,7 +57,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
         <GradingSwitch call={call} assignmentId={assignmentId} offerEnable={OFFER_ENABLE} onChanged={changed} onSignedOut={signIn} />
       )}
       {practice && <PracticeNotice />}
-      <TeacherSubmissions key={`predaje-${reload}`} port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} />
+      <TeacherSubmissions key={`predaje-${reload}`} port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
       {!practice && (
         <GradeGate read={grade.read} onRetry={grade.retry}>
           <BulkDownload key={`zip-${reload}`} namesHidden={hidden} call={call} assignmentId={assignmentId} onSignedOut={signIn}>

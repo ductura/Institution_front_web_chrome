@@ -1,0 +1,14 @@
+/* The reader fills the window, as the frame of a work in progress does (n06/live.module.css). The way back is in its menu. */
+:global([data-shell-role="teacher"]):has(.screen) > :not(:global([data-page])) { display: none; }
+:global([data-shell-role="teacher"]):has(.screen) { display: block; }
+:global([data-page]):has(.screen) { margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; }
+.screen { height: 100dvh; }
+/* On paper only the work itself (uzor, #fr-print), on white in either theme. */
+@media print {
+  :global(html):has(.screen), :global(body):has(.screen), :global([data-shell-role="teacher"]):has(.screen), :global([data-page]):has(.screen) { background: #fff; }
+  .screen { height: auto; }
+  /* The printed page is taken at once: an entrance or a layout still in motion would print pale and shifted. */
+  :global(body):has(.screen) * { animation: none !important; transition: none !important; }
+  /* The paper is narrower than the window, so the shell glides the page to a new place (SideShell); !important outranks that motion. */
+  :global([data-page]):has(.screen) { transform: none !important; }
+}
