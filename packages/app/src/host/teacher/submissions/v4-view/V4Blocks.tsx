@@ -11,6 +11,7 @@ import type {
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
@@ -122,7 +123,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
     case "footnote": {
       const number = references.footnoteNumbers.get(node);
       if (node.type === "citation" && number === undefined) {
-        return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+        return <span data-atom={node.type}>{references.citations.get(node) ?? MISSING_SOURCE}</span>;
       }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }

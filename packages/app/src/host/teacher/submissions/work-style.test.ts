@@ -15,7 +15,7 @@ describe("workStylePort", () => {
   });
 
   it("reads the footnote style as numbered notes", async () => {
-    expect(await workStylePort(ready("fusnote"), () => {})("d")).toEqual({ kind: "ready", style: { style: { ...DEFAULT_REFERENCE_STYLE.style, yearLetters: false }, footnotes: true } });
+    expect(await workStylePort(ready("fusnote"), () => {})("d")).toEqual({ kind: "ready", style: { ...DEFAULT_REFERENCE_STYLE, footnotes: true } });
   });
 
   it("fails on a style it does not know, instead of guessing", async () => {

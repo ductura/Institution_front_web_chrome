@@ -1,9 +1,10 @@
 import type { CanonicalDocumentV2, CanonicalDocumentV3, CitationNode, DocumentSource, SourceId } from "../document/schema";
 import {
+  assignYearSuffixes,
   formatBibliographyEntry,
   formatCitationInText,
   formatNumericCitation,
-  listByAuthor,
+  sortBibliography,
 } from "./format";
 import { formatNumberedBibliographyEntry } from "./numbered";
 import type { CitationStyle } from "./style";
@@ -72,7 +73,7 @@ export function deriveBibliography(document: CanonicalDocumentV2 | CanonicalDocu
     });
     return { entries, orphanCitations };
   }
-  const ordered = listByAuthor([...cited.values()].sort(compareIds), style);
+  const ordered = sortBibliography(assignYearSuffixes([...cited.values()].sort(compareIds)));
   const entries = ordered.map(({ sourceId, ...rest }) => {
     const source = rest as Source;
     return { sourceId, source, text: formatBibliographyEntry(source, style) };

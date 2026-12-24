@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
-import { citationStyleOf, DEFAULT_STYLE_ID, footnoteStyle, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
+import { citationStyleOf, DEFAULT_STYLE_ID, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
 import type { ApiCall } from "../../shared/api-call.ts";
 
 export type InstitutionStyle =
@@ -29,7 +29,7 @@ const fallback = (): InstitutionStyle => ({ kind: "fallback", id: DEFAULT_STYLE_
 /** What a style id sent by the server is shown as. */
 export function institutionStyleOf(id: unknown): InstitutionStyle {
   if (isStyleId(id)) return { kind: "style", id, style: citationStyleOf(id)! };
-  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: footnoteStyle() };
+  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: citationStyleOf(DEFAULT_STYLE_ID)! };
   return fallback();
 }
 

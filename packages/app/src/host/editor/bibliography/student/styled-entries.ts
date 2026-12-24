@@ -3,16 +3,16 @@
  * institution. Pure and read only: the document JSON goes in, text comes out; nothing is written to the document
  * and nothing is sent anywhere. The student does not choose the style (see ../../citation-styles).
  *
- * Author-date styles use listByAuthor, formatBibliographyEntry and formatCitationInText
+ * Author-date styles use assignYearSuffixes, sortBibliography, formatBibliographyEntry and formatCitationInText
  * (the same steps as deriveBibliography, which does not look at the numeric branch here); numeric styles number the
  * sources by first citation and list them in that order, as deriveBibliography does.
  */
 import {
+  assignYearSuffixes,
   formatBibliographyEntry,
   formatCitationInText,
   formatNumberedBibliographyEntry,
   formatNumericCitation,
-  listByAuthor,
   sortBibliography,
   type CitationStyle,
   type Source,
@@ -20,6 +20,7 @@ import {
 import { citationStyleOf, DEFAULT_STYLE_ID, styleNameOf, type StyleId } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import type { InstitutionStyleRead } from "../../citation-styles/use-institution-style";
+import { withVia } from "../../sources-mention/citation-text";
 
 type Json = { type?: unknown; attrs?: Record<string, unknown>; content?: readonly Json[] };
 
@@ -107,13 +108,6 @@ export function toSource(raw: Record<string, unknown>): Source | null {
 
 type Cited = { sourceId: string; locator: string | undefined; via: string | undefined };
 
-/** ED-CIJELI (prototype app.js citeInner): "(Bell, 1973, cit. prema Autor, 2020)"; the brackets of the style stay outside. */
-export function withVia(line: string, via: string | undefined): string {
-  if (via === undefined || via.trim() === "") return line;
-  const wrapped = /^([([])(.*)([)\]])$/s.exec(line);
-  return wrapped ? `${wrapped[1]}${via}, cit. prema ${wrapped[2]}${wrapped[3]}` : `${via}, cit. prema ${line}`;
-}
-
 function citationsOf(doc: Json | null | undefined): Cited[] {
   const out: Cited[] = [];
   const walk = (node: Json) => {
@@ -159,7 +153,7 @@ export function citationToCopy(doc: Json | null | undefined, style: CitationStyl
     const s = id === sourceId ? source : toSource(rawOf(id) ?? {});
     return s ? [{ ...s, sourceId: id }] : [];
   });
-  const lettered = listByAuthor(keyed, style).find((s) => s.sourceId === sourceId);
+  const lettered = assignYearSuffixes(keyed).find((s) => s.sourceId === sourceId);
   if (!lettered) return null;
   const { sourceId: _id, ...rest } = lettered;
   return safely(() => formatCitationInText(rest as Source, style, undefined));
@@ -225,7 +219,7 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
 
   // Author-date: ids are ordered first so the result does not depend on the order of citations (as deriveBibliography).
   const keyed = [...formattable].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([sourceId, source]) => ({ ...source, sourceId }));
-  const ordered = listByAuthor(keyed, style);
+  const ordered = sortBibliography(assignYearSuffixes(keyed));
   const withSuffix = new Map(ordered.map(({ sourceId, ...rest }) => [sourceId, rest as Source]));
   const entries: StyledEntry[] = ordered.map(({ sourceId, ...rest }) => ({ sourceId, text: formatBibliographyEntry(rest as Source, style) }));
   const citations: StyledCitation[] = [];

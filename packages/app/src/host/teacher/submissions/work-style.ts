@@ -2,7 +2,7 @@
 // the style kept at the submission, so a later change of the institution's setting never re-forms submitted work.
 // No network primitive here: the transport is createApi's, passed in by the page.
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
-import { citationStyleOf, DEFAULT_STYLE_ID, footnoteStyle, FOOTNOTE_STYLE_ID } from "../../editor/citation-styles/catalog";
+import { citationStyleOf, DEFAULT_STYLE_ID, FOOTNOTE_STYLE_ID } from "../../editor/citation-styles/catalog";
 import type { ApiCall } from "../../shared/api-call";
 
 /** How citations are formed. With `footnotes` (fusnota) each citation is a numbered note, formed by `style`. */
@@ -22,7 +22,7 @@ export type WorkStyleCall = ApiCall<typeof ROUTE>;
 
 /** What a style id sent by the server is shown as; an unknown one is a failed read. */
 export function styleOf(id: string): WorkStyleRead {
-  if (id === FOOTNOTE_STYLE_ID) return { kind: "ready", style: { style: footnoteStyle(), footnotes: true } };
+  if (id === FOOTNOTE_STYLE_ID) return { kind: "ready", style: { ...DEFAULT_REFERENCE_STYLE, footnotes: true } };
   const style = citationStyleOf(id);
   return style === null ? { kind: "failed" } : { kind: "ready", style: { style, footnotes: false } };
 }

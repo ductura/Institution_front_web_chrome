@@ -28,8 +28,6 @@ export type CitationStyle = {
     accessedLabel: string;
   };
   rangeDash: string;
-  /** False in the footnote system: a note names the work, so its year has no letter (2020a). Never read from a file. */
-  yearLetters?: false;
 };
 
 export class CitationStyleError extends Error {

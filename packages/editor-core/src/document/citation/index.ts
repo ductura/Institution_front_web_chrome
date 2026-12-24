@@ -5,7 +5,6 @@ export {
   formatCitationInText,
   formatInText,
   formatNumericCitation,
-  listByAuthor,
   normalizePages,
   sortBibliography,
 } from "./format";

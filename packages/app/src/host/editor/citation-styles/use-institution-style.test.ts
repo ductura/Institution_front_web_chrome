@@ -26,7 +26,7 @@ describe("readInstitutionStyle", () => {
 
   it("returns the footnote system for fusnote (ED-CIJELI C-63), formatted with the FPZG style", async () => {
     const out = await readInstitutionStyle(reply(200, config("fusnote")), ID);
-    expect(out).toEqual({ kind: "footnote", style: { ...citationStyleOf("fpzg"), yearLetters: false } });
+    expect(out).toEqual({ kind: "footnote", style: citationStyleOf("fpzg") });
   });
 
   it("falls back to FPZG, marked as not available, for an unknown id and a missing field", async () => {
