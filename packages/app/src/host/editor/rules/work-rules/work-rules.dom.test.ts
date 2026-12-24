@@ -9,10 +9,13 @@ import { requestDialog } from "../../../../../../../src/components/editor/comman
 import { RulesHost } from "../RulesHost";
 import { workRulesHr as t } from "./messages.hr";
 import { PROFILE_NAMES, searchFaculties } from "./names";
+import type { RulesRead } from "../../format-check/format-rules-port";
+import { rulesHr } from "../messages.hr";
 import { REASONS, workRulesOf, type SaveOutcome, type WorkRulesRead } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const BASE = { wordMin: null, wordMax: 3000, minSources: 0, requiredSections: [], citationStyle: "apa" as const, font: "Arial", size: 12, spacing: 1.5 };
 const FACULTY = { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: ["fsb-diplomski"] };
 const none = (reason: string, offered: string[] = []) => ({ profileId: null, source: "none", reason, confirmed: null, offered });
 const answer = (inForce: unknown, more: object = {}) => ({ mode: "unit", profileId: null, inForce, mayChoose: true, submitted: null, ...more });
@@ -66,7 +69,7 @@ describe("Zahtjevi rada of a real work", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
-  const open = async (first: object, then: object = first, outcome: SaveOutcome = "saved", props: object = {}) => {
+  const open = async (first: object, then: object = first, outcome: SaveOutcome = "saved", { waits = false, ...props }: { waits?: boolean; [prop: string]: unknown } = {}) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -76,13 +79,13 @@ describe("Zahtjevi rada of a real work", () => {
       return rules ? { kind: "ready", rules } : { kind: "unavailable" };
     });
     const saveWork = vi.fn(async () => { if (outcome === "saved") body = then; return outcome; });
-    const readFormat = async () => ({ kind: "unavailable" }) as const;
+    const readFormat = vi.fn(async (): Promise<RulesRead> => ({ kind: "ready", rules: BASE, faculty: null }));
     await act(async () => {
-      root?.render(h(RulesHost, { role: "student", assignmentId: "a-1", readFormat, readReal: async () => null, readTools: async () => ({ ok: false, reason: "unavailable" }) as const, readWork, saveWork, ...props }));
+      root?.render(h(RulesHost, { assignmentId: "a-1", readFormat, readReal: async () => null, readTools: async () => ({ ok: false, reason: "unavailable" }) as const, readWork, saveWork, ...props }));
     });
     await act(async () => { requestDialog("rules"); });
-    await vi.waitFor(async () => { await act(async () => undefined); if (body.hasOwnProperty("inForce")) expect(section()).not.toBeNull(); });
-    return { readWork, saveWork };
+    await vi.waitFor(async () => { await act(async () => undefined); if (!waits && body.hasOwnProperty("inForce")) expect(section()).not.toBeNull(); });
+    return { readWork, saveWork, readFormat };
   };
   const section = () => document.querySelector("[data-work-rules]");
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label));
@@ -139,9 +142,44 @@ describe("Zahtjevi rada of a real work", () => {
     await open(answer(FACULTY), answer(FACULTY), "saved", { readOnly: true });
     expect(section()!.querySelector("button")).toBeNull();
   });
-  it("leaves the window as it was with a server that does not say", async () => {
+
+  // Nothing that is not the work's own rule may show, whichever read is missing.
+  const SAMPLE = /Primjer|ogledn|Promijeni profil|metoda istraživanja/u;
+  const PENDING = new Promise<never>(() => undefined);
+  const shown = () => document.querySelector("dialog")!.textContent!;
+  it.each([
+    ["the rules the work follows", { readWork: () => PENDING }], ["their values", { readFormat: () => PENDING }],
+  ])("only says that it is loading while %s are on their way", async (_name, props) => {
+    await open(answer(FACULTY), undefined, "saved", { waits: true, ...props });
+    expect(document.querySelector("[data-rules=loading]")!.textContent).toBe(rulesHr.facultyRules.loading);
+    expect(section()).toBeNull();
+    expect(document.querySelector("[data-rule-line], [data-real-rules], [data-rules-unavailable]")).toBeNull();
+    expect(shown()).not.toMatch(SAMPLE);
+  });
+  it.each([
+    ["the rules the work follows", { readWork: async () => ({ kind: "unavailable" }) }],
+    ["their values", { readFormat: async () => ({ kind: "unavailable" }) }],
+  ])("says that the rules are not available when the read of %s fails, and names no rule", async (_name, props) => {
+    await open(answer(FACULTY), undefined, "saved", { waits: true, ...props });
+    expect(document.querySelector("[data-rules-unavailable] [role=alert]")!.textContent).toBe("Pravila trenutačno nisu dostupna.");
+    expect(document.querySelector("[data-rule-line]")).toBeNull();
+    expect(shown()).not.toMatch(SAMPLE);
+  });
+  it("asks again on 'Pokušaj ponovno' and then shows the rules", async () => {
+    let fails = true;
+    const read = vi.fn(async (): Promise<WorkRulesRead> => (fails ? { kind: "unavailable" } : { kind: "ready", rules: workRulesOf(answer(none("no_profile")))! }));
+    const { readFormat } = await open(answer(FACULTY), undefined, "saved", { waits: true, readWork: read });
+    fails = false;
+    await click("Pokušaj ponovno");
+    await vi.waitFor(() => expect(section()!.textContent).toContain(t.reason.no_profile));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(readFormat).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("[data-rules-unavailable]")).toBeNull();
+  });
+  it("takes a server that does not say which rules hold as rules that are not available", async () => {
     await open({ mode: "unit", profileId: null });
     expect(section()).toBeNull();
-    expect(button("Promijeni profil")).toBeDefined();
+    expect(document.querySelector("[data-rules-unavailable]")).not.toBeNull();
+    expect(shown()).not.toMatch(SAMPLE);
   });
 });
