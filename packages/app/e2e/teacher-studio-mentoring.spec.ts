@@ -289,7 +289,9 @@ test("phones keep the student example in place and expose comment transfer throu
   await expect(page.locator("body")).not.toHaveAttribute("data-comment");
   await page.setViewportSize({ width: 400, height: 900 });
   await menu.press("Enter");
-  await menu.press("Tab");
+  // The window opens with focus inside it; its rows come after the close button and the replay rows, so the transfer is reached by Tab.
+  await expect(frame.locator("dialog.su-vise")).toHaveAttribute("open", "");
+  for (let step = 0; step < 8 && !(await transfer.evaluate(button => button === document.activeElement)); step++) await page.keyboard.press("Tab");
   await expect(transfer).toBeFocused();
   await transfer.press("Enter");
   await expect(transfer).toBeHidden();

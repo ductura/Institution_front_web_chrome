@@ -121,7 +121,8 @@ function zaglavlje() {
     meni.querySelector('.su-vise-x').addEventListener('click', e => { e.stopPropagation(); zatvori(true); });
     okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });
     // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.
-    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) setTimeout(() => zatvori(false)); });
+    // Prozor se zatvara prije nego što radnja (core.js) fokusira svoj element: modalni prozor odbija fokus izvan sebe.
+    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) { okno.close(); setTimeout(() => zatvori(false)); } }, true);
     // core.js može sam zatvoriti izbornik i tražiti fokus za gumb „Više”, što modalni prozor odbija: ako je fokus ostao bez mjesta, vraća se na gumb.
     okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); const a = document.activeElement; if (!a || a === document.body) tipka.focus(); });
   }
