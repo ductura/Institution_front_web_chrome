@@ -378,12 +378,12 @@ importers:
   src/client:
     dependencies:
       '@ductura/contracts':
-        specifier: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz
-        version: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz
+        specifier: https://github.com/ductura/Institution_server/releases/download/contracts-v6.0.0/ductura-contracts-6.0.0.tgz
+        version: https://github.com/ductura/Institution_server/releases/download/contracts-v6.0.0/ductura-contracts-6.0.0.tgz
     devDependencies:
       '@ductura/test-fakes':
-        specifier: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz
-        version: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz
+        specifier: https://github.com/ductura/Institution_server/releases/download/test-fakes-v7.0.0/ductura-test-fakes-7.0.0.tgz
+        version: https://github.com/ductura/Institution_server/releases/download/test-fakes-v7.0.0/ductura-test-fakes-7.0.0.tgz
       '@tiptap/pm':
         specifier: 3.35.2
         version: 3.35.2
@@ -568,17 +568,17 @@ packages:
   '@dmsnell/diff-match-patch@1.1.0':
     resolution: {integrity: sha512-yejLPmM5pjsGvxS9gXablUSbInW7H976c/FJ4iQxWIm7/38xBySRemTPDe34lhg1gVLbJntX0+sH0jYfU+PN9A==}
 
-  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz':
-    resolution: {integrity: sha512-rSG7+Y+43apZtlWE/kMJNLeQzFCmfzoVrCB4UxcOZdLtWaRyZI+28jWEFxncKbTcSKQOEnEx+T/J8sr4nB2LNA==, tarball: https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz}
-    version: 3.3.0
+  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v6.0.0/ductura-contracts-6.0.0.tgz':
+    resolution: {integrity: sha512-8T7tLozfbL8xYET5gLIRAFheZGVmSz+CZbk6bDq0oIohD20ZvcRfiNDFRZWWhQR6JfvFL1s1yBpAYLMDskr9Rg==, tarball: https://github.com/ductura/Institution_server/releases/download/contracts-v6.0.0/ductura-contracts-6.0.0.tgz}
+    version: 6.0.0
 
   '@ductura/device-platform@https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3#path:/src/detect/device-platform':
     resolution: {gitHosted: true, path: /src/detect/device-platform, tarball: https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3}
     version: 0.1.0
 
-  '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
-    resolution: {integrity: sha512-LlI5u430msORZMiIW5KaxcZ5HbLrZKOPg9JmGlJS8Ui4IHlNwtlkxlfx7HWKet5UaRioYmbwT1LgGyKkK3mDlA==, tarball: https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz}
-    version: 5.0.0
+  '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v7.0.0/ductura-test-fakes-7.0.0.tgz':
+    resolution: {integrity: sha512-P0oRgUVA+fKw+mNhZa2qFnsvsBk6LKWk0A0+MeLMTw1HZAMnZbVsJ8oLmCZRs/iwOXbl1lrge38rcwM3+fYkvw==, tarball: https://github.com/ductura/Institution_server/releases/download/test-fakes-v7.0.0/ductura-test-fakes-7.0.0.tgz}
+    version: 7.0.0
 
   '@emnapi/core@2.0.0-beta.3':
     resolution: {integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==}
@@ -2080,8 +2080,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  oidc-provider@9.12.2:
-    resolution: {integrity: sha512-UaqeVpeijTocxVbDowPqPKloGjb49bxRSzHfChyI86teR+6xxoiI1V5jv8CHL2AIUmA2rg0xTZcYaC9GguympA==}
+  oidc-provider@9.16.1:
+    resolution: {integrity: sha512-J8b7JY9OSYoAfruEwazIYeo1Tou5AuFh49c+JYH4Oxcw/UpLhJThirUQAp7slqNFKWSuMDZhao0ogS8qi5B0Bw==}
 
   on-finished@2.4.2:
     resolution: {integrity: sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ==}
@@ -2588,13 +2588,13 @@ snapshots:
 
   '@dmsnell/diff-match-patch@1.1.0': {}
 
-  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v3.3.0/ductura-contracts-3.3.0.tgz': {}
+  '@ductura/contracts@https://github.com/ductura/Institution_server/releases/download/contracts-v6.0.0/ductura-contracts-6.0.0.tgz': {}
 
   '@ductura/device-platform@https://codeload.github.com/ductura/Preloader/tar.gz/2116e4f491fe3aa33cf019ece84ad866ddfd20a3#path:/src/detect/device-platform': {}
 
-  '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v5.0.0/ductura-test-fakes-5.0.0.tgz':
+  '@ductura/test-fakes@https://github.com/ductura/Institution_server/releases/download/test-fakes-v7.0.0/ductura-test-fakes-7.0.0.tgz':
     dependencies:
-      oidc-provider: 9.12.2
+      oidc-provider: 9.16.1
     transitivePeerDependencies:
       - supports-color
 
@@ -3717,7 +3717,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  oidc-provider@9.12.2:
+  oidc-provider@9.16.1:
     dependencies:
       debug: 4.4.3
       jose: 6.2.18

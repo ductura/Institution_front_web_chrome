@@ -156,7 +156,7 @@ function bodyNames(schema: BodySchema): string[] | null {
 const NAMES: ReadonlyMap<string, Readonly<Record<Part, ReadonlySet<string> | null>>> = new Map(
   OPERATIONS.map((op) => {
     const of = (where: string) => new Set((op.parameters ?? []).filter((p) => p.in === where).map((p) => p.name));
-    const bodies = Object.values(op.requestBody?.content ?? {}).map((media) => bodyNames(media.schema));
+    const bodies = Object.values(op.requestBody?.content ?? {}).flatMap((media) => (media.schema === undefined ? [] : [bodyNames(media.schema)]));
     const body = bodies.includes(null) ? null : new Set(bodies.flatMap((names) => names ?? []));
     return [op.operationId, { params: of("path"), query: of("query"), body }] as const;
   }),
@@ -454,6 +454,7 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
  */
 export const PROTOCOL_ROUTES: ReadonlySet<string> = new Set([
   "evidence.open.post", "evidence.commit.post", "evidence.replay.post", "submission.submit.post", "submission.submit-second.post", "live.document.get",
+  "submission.submit-third.post", "submission.submit-fourth.post", "evidence.commit-four.post", "evidence.commit-paste.post",
 ]);
 export type ProtocolVersion = "1" | "2";
 

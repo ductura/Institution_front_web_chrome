@@ -51,7 +51,7 @@ function compactOperation(operation) {
   const out = { operationId: operation.operationId };
   if (operation.parameters !== undefined) out.parameters = operation.parameters.map(({ name, in: where }) => ({ name, in: where }));
   if (operation.requestBody !== undefined) {
-    out.requestBody = { content: mapValues(operation.requestBody.content, (media) => ({ schema: bodyNames(media.schema) })) };
+    out.requestBody = { content: mapValues(operation.requestBody.content, (media) => (media.schema === undefined ? {} : { schema: bodyNames(media.schema) })) };
   }
   out.responses = mapValues(operation.responses, compactResponse);
   return out;
