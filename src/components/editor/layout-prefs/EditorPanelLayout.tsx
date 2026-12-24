@@ -2,6 +2,7 @@
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -25,7 +26,7 @@ import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
-import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
+import { CLOSE_DRAWER_EVENT, OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
@@ -227,6 +228,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
   }, [panelQuery, allowed]);
+
+  useEffect(() => {
+    // At once: the caller puts the cursor in the text right after, and closing gives the focus back to the drawer's opener.
+    const closeNow = () => flushSync(() => setDrawer(null));
+    document.addEventListener(CLOSE_DRAWER_EVENT, closeNow);
+    return () => document.removeEventListener(CLOSE_DRAWER_EVENT, closeNow);
+  }, []);
 
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.

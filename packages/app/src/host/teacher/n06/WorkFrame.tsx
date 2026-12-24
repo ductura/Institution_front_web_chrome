@@ -11,7 +11,7 @@ import { openingView } from "../../editor/opening/opening-view";
 import LiveShell from "./LiveShell";
 import { trackCommentViewport } from "../../editor/shell/comment-viewport";
 import { LockIcon } from "../../public/landing/icons";
-import { WorkPage } from "../n07/WorkPage";
+import { WorkPage } from "../../shared/work-page/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
 import type { OutlineEntry } from "./outline-model";

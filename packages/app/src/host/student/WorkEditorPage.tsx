@@ -32,7 +32,7 @@ import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
 import { PracticeBadge, SaveState } from "@ductura/ui";
-import { replayLink } from "../teacher/n09/entry";
+import { replayLink } from "../shared/replay-entry/entry";
 import { studentHostHr } from "./i18n/messages.hr";
 import { practiceOf } from "./courses/model";
 import { nextPath } from "../../bases";

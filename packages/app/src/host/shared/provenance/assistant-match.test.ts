@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { forbiddenInReview } from "../work/review/forbidden";
+import { forbiddenInReview } from "../work-review/forbidden";
 import { AssistantMatchView } from "./AssistantMatchSection";
 import { ProvenanceMapView } from "./ProvenanceMap";
 import { assistantMatchReader } from "./contract";

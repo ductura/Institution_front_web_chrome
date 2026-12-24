@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/test";
-import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
+import { annotatedReplay, interruptedReplay, serveReplay } from "./fixtures/replay-annotations";
 
 test.use({ hasTouch: true });
 for (const role of ["student", "teacher"] as const) {
@@ -140,3 +140,37 @@ for (const role of ["student", "teacher"] as const) {
     await expect(count).toBeEmpty();
   });
 }
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " reads a moment between the changes before and after it, by keyboard at 360 px", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const around = view.getByRole("list", { name: "Prije i poslije ovog trenutka" });
+    await expect(around.getByRole("listitem").first()).toHaveText("Početak zapisa");
+    await expect(around.locator("[aria-current=true]")).toHaveText("Odabrani trenutak, 1");
+    // The neighbours come from the whole record, also when the filters leave them out.
+    await view.getByRole("combobox", { name: "Filtriraj po sesiji" }).selectOption("1");
+    const next = around.getByRole("button").first();
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await expect(around.locator("[aria-current=true]")).toHaveText("Odabrani trenutak, 2");
+    await expect(around.locator("[aria-current=true]")).toBeFocused();
+    await expect(view.getByRole("status")).toContainText("Promjena 2 je izvan odabranih filtara.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+}
+
+test("a gap in the record stands between the changes it separates", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", interruptedReplay());
+  await page.goto(path);
+  await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+  const rows = page.locator("[data-explore]").getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("listitem");
+  await expect(rows.filter({ hasText: "Praznina u zapisu nakon promjene 1" })).toHaveCount(1);
+  const texts = await rows.allTextContents();
+  const gap = texts.indexOf("Praznina u zapisu nakon promjene 1");
+  expect(texts[gap - 1]).toBe("Odabrani trenutak, 1");
+  expect(texts[gap + 1]).toContain("NASTAVAK");
+});

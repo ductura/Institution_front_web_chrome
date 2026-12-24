@@ -18,7 +18,7 @@ import { appHref } from "@/components/shell/nav";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { StudentWorkFrame } from "../../student/work/StudentWorkFrame";
 import { useHost } from "../../context";
-import { pinReplay } from "../n09/entry";
+import { pinReplay } from "../../shared/replay-entry/entry";
 import type { RevisionDraft } from "../revision/RevisionSection";
 import { WORK_TYPES, type Context } from "../work/review/model";
 import { LiveHistoryDialog } from "./VersionsDialog";

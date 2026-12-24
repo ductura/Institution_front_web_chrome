@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import MiniSessions from "./MiniSessions";
 import { sessionRows } from "./timeline-model";
-import { replayEntry } from "../n09/entry";
+import { replayEntry } from "../../shared/replay-entry/entry";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

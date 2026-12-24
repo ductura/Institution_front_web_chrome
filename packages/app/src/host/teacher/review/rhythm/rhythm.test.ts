@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { forbiddenInReview, NEVER } from "../../work/review/forbidden";
+import { forbiddenInReview, NEVER } from "../../../shared/work-review/forbidden";
 import { rhythmMessages as t } from "./messages.hr";
 import * as model from "./model";
 import { PAGE_SIZE, gapsText, rowsOf, visibleRows, type RhythmBurst } from "./model";

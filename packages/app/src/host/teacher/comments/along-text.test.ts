@@ -70,7 +70,7 @@ describe("the breakpoint of the text beside the panel", () => {
   it("is the one the layout uses: wide from 1051 px, as the prototype's innerWidth > 1050", async () => {
     const { readFileSync } = await import("node:fs");
     expect(ALONG_WIDE).toBe("(min-width: 1051px)");
-    for (const css of ["../n06/frame.module.css", "../n07/work-page.module.css"]) {
+    for (const css of ["../n06/frame.module.css", "../../shared/work-page/work-page.module.css"]) {
       const text = readFileSync(new URL(css, import.meta.url), "utf8");
       expect(text).toContain("@media (min-width: 1051px)");
       expect(text).not.toContain("@media (min-width: 1050px)");
