@@ -22,7 +22,7 @@ import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
 import { CiteDialog } from "./CiteDialog";
-import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
+import { announceSource, NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
 import { addSourceAt, canCiteAfterSelection, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
@@ -118,7 +118,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
   const write = (draft: SourceDraft, action: SourceFormAction) => {
     setQuick(null);
     if (editor.isDestroyed || !editor.isEditable) return setProblem("addFailed");
-    const outcome = addSourceAt(editor.view, draft, crypto.randomUUID(), action === "cite");
+    const id = crypto.randomUUID();
+    const outcome = addSourceAt(editor.view, draft, id, action === "cite");
+    if (outcome === "ok") announceSource(id);
     setProblem(outcome === "ok" ? null : outcome === "limit" ? "limit" : "addFailed");
     editor.commands.focus();
   };
