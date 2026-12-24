@@ -75,9 +75,10 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     if (kind) active.push({ reason: hm.kind, keeps: g => g.kind === kind });
     if (needle && matches.size) active.push({ reason: hm.query, keeps: (_, index) => matches.has(index) });
     else if (needle) {
-      // `keeps` runs for every single change, so the titles are compared once for each group.
-      const named = new Set(groups.filter(g => normalizeQuery(title(g)).includes(needle)));
-      active.push({ reason: hm.query, keeps: g => named.has(g) });
+      // `keeps` runs for every single change, so each title is compared once. The set holds titles, not groups:
+      // the list also asks about copies of a group.
+      const named = new Set(groups.map(title).filter(t => normalizeQuery(t).includes(needle)));
+      active.push({ reason: hm.query, keeps: g => named.has(title(g)) });
     }
     if (marked) active.push({ reason: hm.marked, keeps: (_, index) => bookmarks.items.includes(index) });
     return active;

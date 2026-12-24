@@ -144,6 +144,27 @@ for (const role of ["student", "teacher"] as const) {
 }
 
 for (const role of ["student", "teacher"] as const) {
+  test(role + " finds a bookmarked change by the name of its kind, and the count agrees with the list", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const rows = view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button");
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
+    await expect(rows).toHaveCount(1);
+    // The name stands only in the title of the change, never in the recorded text.
+    const name = await rows.locator("strong").innerText();
+    await rows.tap();
+    await view.getByRole("button", { name: "Dodaj oznaku" }).tap();
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("");
+    await view.getByRole("button", { name: "Oznake (1)", exact: true }).tap();
+    await view.getByRole("searchbox").fill(name);
+    await expect(rows.locator("strong")).toHaveText([name]);
+    await expect(view.locator("[data-hidden-count] p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
   test(role + " reads a moment between the changes before and after it, by keyboard at 360 px", async ({ page }) => {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize({ width: 360, height: 780 });
