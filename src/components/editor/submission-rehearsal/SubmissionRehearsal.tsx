@@ -2,7 +2,7 @@
 
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Button, Dialog } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
@@ -158,9 +158,10 @@ function Rehearsal(props: SubmissionRehearsalProps) {
   if (!editor || editor.isDestroyed) return null;
   return <>
     <Button tone="quiet" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.title}</Button>
-    {open && <div {...dialogBoundaryEvents}>
+    {/* Asked for from another tab or the palette, this card is hidden: the window goes to the body, or it would open unseen. */}
+    {open && createPortal(<div {...dialogBoundaryEvents}>
       <RehearsalDialog {...props} editor={editor} close={close} />
-    </div>}
+    </div>, document.body)}
   </>;
 }
 
