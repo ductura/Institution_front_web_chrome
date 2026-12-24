@@ -54,6 +54,7 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
+import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
@@ -1084,6 +1085,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {richBlocks.dialog}
       {table.dialog}
       {image.ui}
+      <CaptionHost editor={editor} />
       {blocks.dialog}
     </>
   );

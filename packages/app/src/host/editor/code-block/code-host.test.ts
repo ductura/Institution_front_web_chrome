@@ -168,7 +168,7 @@ describe("useCodeBlockHost", () => {
     const head = element.querySelector("[data-code-block]")!.firstElementChild!;
     const headButtons = () => Array.from(head.querySelectorAll("button")).map((b) => b.textContent);
     expect(headButtons()).toEqual(["C, C# ▾", "Naslov", "U međuspremnik"]);
-    await act(async () => { head.querySelectorAll("button")[1]!.click(); });
+    await act(async () => { head.querySelectorAll("button")[0]!.click(); });
     expect(document.querySelector("dialog[open]")).not.toBeNull();
     await choose("input", "Deklaracija", HTMLInputElement.prototype);
     await act(async () => { button("Spremi")!.click(); });
@@ -176,6 +176,14 @@ describe("useCodeBlockHost", () => {
     await act(async () => { element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[2]!.click(); });
     expect(writeText).toHaveBeenCalledWith("int x;");
     expect(toast).toHaveBeenCalledWith("Kod je u međuspremniku.");
+  });
+  it("asks for the caption's own window from Naslov, not for the dialog", async () => {
+    const { element } = await render(4, undefined, { type: "doc", content: [{ type: "paragraph" }, { type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
+    const asked = vi.fn();
+    editor!.view.dom.addEventListener("ductura-caption", (event) => asked((event as CustomEvent).detail));
+    await act(async () => { element.querySelector("[data-code-block]")!.firstElementChild!.querySelectorAll("button")[1]!.click(); });
+    expect(asked).toHaveBeenCalledWith({ pos: 2 });
+    expect(document.querySelector("dialog[open]")).toBeNull();
   });
   it("shows only the number and the clipboard button on a work that cannot be edited", async () => {
     const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] });
