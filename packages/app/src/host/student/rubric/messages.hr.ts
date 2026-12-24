@@ -58,7 +58,7 @@ export const selfCheckHr = {
   marks: { ispunjeno: "Mislim da je ispunjeno", radim: "Još radim na tome", nesigurno: "Ne znam je li ispunjeno" },
   markOf: (mark: string, criterion: string) => `${mark}: ${criterion}`,
   overview: "Pregled po kriterijima",
-  status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", nesigurno: "Nije sigurno je li ispunjeno", neoznaceno: "Još nije označeno" },
+  status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", nesigurno: "Označeno kao nesigurno", neoznaceno: "Još nije označeno" },
   inParts: (parts: string) => `u dijelovima: ${parts}`,
   notSaved: "Bilješka se ne može spremiti u ovom pregledniku; vrijedi dok je stranica otvorena.",
 } as const;
