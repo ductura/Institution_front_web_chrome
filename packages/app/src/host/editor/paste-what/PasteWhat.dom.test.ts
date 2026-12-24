@@ -8,9 +8,10 @@ import { createEditorExtensionsV2 } from "@/editor";
 import type { createSourceNote } from "@/client/source-notebook";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { DUCTURA_CLIPBOARD_TYPE } from "../../../../../editor-core/src/editor/paste-claim.ts";
 import { parseStash, storageKey } from "../left/left-model";
 import { pasteWhatHr as t } from "./messages.hr";
-import { PasteWhat } from "./PasteWhatHost";
+import { PasteWhat, RECORDED_MS } from "./PasteWhatHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom measures nothing; ProseMirror asks text ranges where they stand when the editor scrolls to the
@@ -21,6 +22,7 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects: un
   proto.getBoundingClientRect ??= rect;
 }
 
+const DOCUMENT = "00000000-0000-4000-8000-0000000000d1";
 const SOURCE = "00000000-0000-4000-8000-00000000c0a1";
 const PASTE = "Kišni vrt zadržava vodu s krova.";
 const doc = (sources: unknown[]) => ({
@@ -39,7 +41,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     document.body.innerHTML = ""; localStorage.clear();
   });
 
-  const mount = async (sources: unknown[] = [garden], create?: typeof createSourceNote) => {
+  const mount = async (sources: unknown[] = [garden], create?: typeof createSourceNote, workId = "rad-1") => {
     const place = document.createElement("div");
     document.body.append(place);
     editor = new Editor({ element: place, extensions: createEditorExtensionsV2(), content: doc(sources) });
@@ -47,14 +49,16 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: "d", workId: "rad-1", create })); });
+    await act(async () => { root?.render(h(PasteWhat, { editor: editor!, documentId: DOCUMENT, workId, create })); });
   };
-  const paste = async (text: string) => {
+  const paste = async (text: string, copiedFrom = "") => {
     const event = new Event("paste", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "clipboardData", { value: { getData: (type: string) => (type === "text/plain" ? text : ""), types: ["text/plain"], files: [] } });
+    Object.defineProperty(event, "clipboardData", { value: { getData: (type: string) => (type === "text/plain" ? text : type === DUCTURA_CLIPBOARD_TYPE ? copiedFrom : ""), types: ["text/plain"], files: [] } });
     await act(async () => { editor!.view.dom.dispatchEvent(event); await new Promise((r) => setTimeout(r, 0)); });
   };
   const button = (start: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(start)) as HTMLButtonElement | undefined;
+  const said = () => document.querySelector('[role="status"]')?.textContent;
+  const leave = () => { act(() => root?.unmount()); editor?.destroy(); root = undefined; document.body.innerHTML = ""; };
   const click = async (start: string) => { await act(async () => { button(start)!.click(); await new Promise((r) => setTimeout(r, 0)); }); };
   const text = () => editor!.state.doc.textContent;
 
@@ -64,7 +68,94 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     expect(document.querySelector("[data-paste-what]")).toBeNull();
     await paste(PASTE);
     expect(document.body.textContent).toContain(t.title);
+    expect(document.body.textContent).toContain(t.record);
     for (const label of [t.quote, t.note, t.stash, t.keep]) expect(button(label)).toBeDefined();
+  });
+
+  it("says what the record keeps when there is nothing to ask, until the text changes", async () => {
+    await mount();
+    await paste("dvije riječi");
+    expect(said()).toBe(t.recorded);
+    act(() => { editor!.commands.insertContent("x"); });
+    expect(said()).toBeUndefined();
+    leave();
+    await mount([garden], undefined, "rad-2");
+    await paste("Prvi zalijepljeni odlomak.\n\nDrugi zalijepljeni odlomak.");
+    expect(document.querySelector("[data-paste-what]")).toBeNull();
+    expect(said()).toBe(t.recorded);
+  });
+
+  it("says it on its own once per work, also after the page is opened again", async () => {
+    await mount();
+    await paste("dvije riječi");
+    expect(said()).toBe(t.recorded);
+    await paste("još dvije");
+    expect(text()).toContain("još dvije");
+    expect(said()).toBeUndefined();
+    leave();
+    await mount();
+    await paste("dvije riječi");
+    expect(said()).toBeUndefined();
+    // The offer keeps its line every time.
+    await paste(PASTE);
+    expect(document.querySelector("[data-paste-what]")?.textContent).toContain(t.record);
+    leave();
+    await mount([garden], undefined, "rad-2");
+    await paste("dvije riječi");
+    expect(said()).toBe(t.recorded);
+  });
+
+  it("counts a paste that brought the offer as the first one", async () => {
+    await mount();
+    await paste(PASTE);
+    await click(t.keep);
+    await paste("dvije riječi");
+    expect(said()).toBeUndefined();
+  });
+
+  it("says it once per visit where the browser keeps nothing", async () => {
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    try {
+      await mount();
+      await paste("dvije riječi");
+      expect(said()).toBe(t.recorded);
+      await paste("još dvije");
+      expect(said()).toBeUndefined();
+    } finally { refuse.mockRestore(); }
+  });
+
+  it("neither asks about nor counts text moved within the same work, but asks about text from another work", async () => {
+    await mount();
+    await paste(PASTE, DOCUMENT);
+    expect(text()).toBe(`Uvod. ${PASTE}`);
+    expect(document.querySelector('[role="status"], [data-paste-what]')).toBeNull();
+    await paste("dvije riječi", DOCUMENT);
+    expect(document.querySelector('[role="status"], [data-paste-what]')).toBeNull();
+    await paste("dvije riječi");
+    expect(said()).toBe(t.recorded);
+    await paste(PASTE, "00000000-0000-4000-8000-0000000000d2");
+    expect(document.querySelector("[data-paste-what]")).not.toBeNull();
+  });
+
+  it("takes the line about the record away by itself", async () => {
+    await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pasted = paste("dvije riječi");
+      await vi.advanceTimersByTimeAsync(1);
+      await pasted;
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(t.recorded);
+      await act(async () => { await vi.advanceTimersByTimeAsync(RECORDED_MS); });
+      expect(document.querySelector('[role="status"]')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("says nothing when the work cannot be written in", async () => {
+    await mount();
+    act(() => editor!.setEditable(false));
+    await paste(PASTE);
+    expect(text()).toBe("Uvod. ");
+    expect(document.querySelector('[role="status"], [data-paste-what]')).toBeNull();
   });
 
   it("puts a literal quote in Croatian quotes with the cursor after it", async () => {
@@ -93,7 +184,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await click(t.note);
     expect(document.body.textContent).toContain(t.whichSource);
     await click("Ogledni institut");
-    expect(create).toHaveBeenCalledWith("d", SOURCE, { quote: PASTE });
+    expect(create).toHaveBeenCalledWith(DOCUMENT, SOURCE, { quote: PASTE });
     expect(text()).toBe("Uvod. ");
     expect(document.body.textContent).toContain(t.noted);
   });

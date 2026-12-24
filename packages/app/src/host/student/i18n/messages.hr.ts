@@ -75,8 +75,6 @@ export const studentHostHr = {
     notOpen: "Zadatak se otvara {time}. Obavijest potvrđujete kad se zadatak otvori.",
     pastDue: "Rok zadatka je prošao {time}.",
     dueAt: "Rok: {time}",
-    toolsHeading: "Uporaba alata u ovom zadatku (FPZG čl. 8)",
-    noTools: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
     recordedHeading: "Što se bilježi",
     recorded: {
       steps: "Promjene teksta, sažete u odsječke od najviše 30 sekundi. Odsječak nosi jedno vrijeme, zaokruženo na minutu.",
@@ -128,33 +126,6 @@ export const studentHostHr = {
     },
   },
   teacher: {
-    tools: {
-      allowed: "Dopušteno u ovom zadatku",
-      banned: "Nije dopušteno",
-      source: "Izvor: Smjernice za uporabu generativne umjetne inteligencije u nastavi i izradi studentskih radova, Fakultetsko vijeće FPZG-a, 21. 5. 2026., članak 8. Treća natuknica stavka 1 skraćena je, a stavak 3 nije prikazan; puni tekst je u Smjernicama.",
-      purposes: {
-        formatting: "korištenje za formatiranje vlastitih pisanih radova;",
-        proofreading: "korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova;",
-        literature_search: "pronalaženje znanstvene i stručne literature (stavak 1, treća natuknica)",
-        transcription: "transkribiranje intervjua te audiozapisa ili videozapisa, uz obveznu provjeru točnosti transkribiranog sadržaja i brigu o zaštiti osobnih podataka;",
-        translation: "prevođenje sa stranih jezika na hrvatski jezik ili s hrvatskog jezika na strani jezik, uz obveznu provjeru značenja i terminologije.",
-      },
-      conditions: {
-        own: "2) U svim navedenim slučajevima, konačni sadržaj mora proizaći iz individualnog promišljanja i rada studenta.",
-      },
-      alwaysBanned: {
-        texts: "generiranje dijelova ili cijelih usmenih izlaganja, podnesaka, eseja, seminarskih, završnih ili diplomskih radova;",
-        media: "generiranje dijelova ili cijelih medijskih sadržaja, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        data: "generiranje i kodiranje kvalitativnih i kvantitativnih podataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        graded: "korištenje GenUI-ja za savladavanje i rješavanje ocjenskih problemskih i analitičkih zadataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        arguments: "preuzimanje argumenata, interpretacija ili zaključaka;",
-        asOwn: "prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;",
-        unverified: "korištenje neprovjerenih izvora, citata ili empirijskih podataka koji su nastali GenUI-jem te su dijelom ili u potpunosti izmišljeni;",
-        exams: "korištenje GenUI-ja tijekom ispita ili provjera znanja ako to nije izrijekom dopušteno i samo u onom obliku u kojemu je to eksplicitno dopušteno;",
-        notes: "izrada sažetaka i vlastitih bilješki bez čitanja radova iz kojih se bilješke rade;",
-        ideas: "generiranje ideja za studentske radove bez aktivnog sudjelovanja studenta u razvoju argumentacije.",
-      },
-    },
     assignment: {
       workTypes: {
         seminar_paper: "Seminarski rad",

@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@ductura/ui";
-import { useId, useRef, useState, type SyntheticEvent } from "react";
+import { useId, type SyntheticEvent } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -62,7 +62,33 @@ function OrderRow({ label, checked, disabled, hint, first, last, onShown, onMove
   </div>;
 }
 
-export function PanelSettings({ side, value, onChange, width, onWidth, allowed = RIGHT_GROUPS, teacher = false }: {
+/** What stands in the panel itself: the button that asks for the dialog. The dialog is `PanelSettingsDialog`. */
+export function PanelSettingsOpener({ side, onOpen }: { side: Side; onOpen: () => void }) {
+  const title = t.customize[side];
+  return side === "left"
+    // The entry of the "Prikaz" menu (ED-PRIKAZ): an item of the menu, in the sample's menu-action look.
+    ? <button type="button" role="menuitem" className={PRIKAZ_ITEM} aria-haspopup="dialog" aria-label={title} onClick={onOpen}>
+      <OglIcon name="SlidersHorizontal" size={17} /><span>{title}</span>
+    </button>
+    : <button type="button" className={styles.ib} aria-haspopup="dialog" aria-label={title} title={title} onClick={onOpen}>
+      <OglIcon name="SlidersHorizontal" size={20} />
+    </button>;
+}
+
+/** Where the focus goes when what opened the dialog went away with the old layout: the side's own way back to its settings, nearest first. */
+const WAY_BACK: Record<Side, readonly string[]> = {
+  left: ["details[data-rail-view] > summary", "[data-side-toggle=\"left\"]"],
+  right: ["[data-right-settings] button", ".mentor-tab__dots", "[data-panel-scroll] [role=\"tab\"][aria-selected=\"true\"]", "[data-side-toggle=\"right\"]"],
+};
+
+/**
+ * The dialog of one side's settings. It stands beside the panels, not inside them (EditorPanelLayout): a panel, its tab or
+ * the closed "Prikaz" menu can be hidden, and a modal window inside a hidden element does not show but still blocks the
+ * page. It also stays open when the choice made in it draws the panel anew.
+ */
+export function PanelSettingsDialog({ side, open, onOpenChange, value, onChange, width, onWidth, allowed = RIGHT_GROUPS, teacher = false }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   allowed?: readonly PanelGroup[];
   teacher?: boolean;
   side: Side;
@@ -72,17 +98,18 @@ export function PanelSettings({ side, value, onChange, width, onWidth, allowed =
   width?: Width;
   onWidth?: (width: Width, reset?: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  usePanelSettingsRequest(side, () => setOpen(true));
-  const opener = useRef<HTMLButtonElement>(null);
-  // The left opener sits in "Prikaz", a menu that closes when the dialog opens: focus goes back to "Prikaz" itself then.
+  usePanelSettingsRequest(side, () => onOpenChange(true));
+  // The left opener sits in "Prikaz", a menu that closes with the dialog: the focus goes back to "Prikaz" itself then.
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     requestAnimationFrame(() => {
-      const button = opener.current;
-      const menu = button?.closest<HTMLDetailsElement>("details[data-rail-view]");
-      if (menu) menu.open = false;
-      (menu?.querySelector("summary") ?? button)?.focus();
+      const menu = document.activeElement?.closest<HTMLDetailsElement>("details[data-rail-view]");
+      if (menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      for (const target of WAY_BACK[side].flatMap((selector) => [...document.querySelectorAll<HTMLElement>(selector)])) {
+        target.focus();
+        if (document.activeElement === target) return;
+      }
     });
   };
   const title = t.customize[side];
@@ -96,16 +123,8 @@ export function PanelSettings({ side, value, onChange, width, onWidth, allowed =
     : <Choices legend={t.mobile} options={["same", ...LAYOUTS] as const} chosen={value.mobile}
       label={(m) => m === "same" ? words.same : t.mobileRight[m]} onPick={(next) => onChange({ ...value, mobile: next })} />;
 
-  return <>
-    {side === "left"
-      // The entry of the "Prikaz" menu (ED-PRIKAZ): an item of the menu, in the sample's menu-action look.
-      ? <button ref={opener} type="button" role="menuitem" className={PRIKAZ_ITEM} aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
-        <OglIcon name="SlidersHorizontal" size={17} /><span>{title}</span>
-      </button>
-      : <button ref={opener} type="button" className={styles.ib} aria-haspopup="dialog" aria-label={title} title={title} onClick={() => setOpen(true)}>
-        <OglIcon name="SlidersHorizontal" size={20} />
-      </button>}
-    {open && <div {...{ onCancel: (event: SyntheticEvent) => event.stopPropagation() }}
+  if (!open) return null;
+  return <div {...{ onCancel: (event: SyntheticEvent) => event.stopPropagation() }}
       onKeyDown={(event) => { if (event.defaultPrevented) event.stopPropagation(); }}>
       <Dialog open sheet wide title={title} onClose={close}>
         <OglScope />
@@ -159,7 +178,6 @@ export function PanelSettings({ side, value, onChange, width, onWidth, allowed =
           <button type="button" className={oglStyles.primary} onClick={close}><OglIcon name="Check" size={16} />{t.done}</button>
         </div>
       </Dialog>
-    </div>}
-  </>;
+    </div>;
 }
 

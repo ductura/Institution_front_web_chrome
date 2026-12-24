@@ -48,3 +48,10 @@ it("offers first-level manuscript chapters only when the host includes them", ()
   expect(expanded).toContain(title);
   expect(expanded).toContain("Sintetičko drugo poglavlje");
 });
+
+it("offers the click on the sheet only where the host answers for it", () => {
+  const insert = { mode: "insert", includeFirstLevelChapters: true, onInsert: () => true, onClose() {}, document: work(heading(targetId, "Ogledno poglavlje")) } as const;
+  expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} onPick={() => {}} />)).toContain("Odaberi na listu");
+  expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} />)).not.toContain("Odaberi na listu");
+  expect(renderToStaticMarkup(<CrossReferenceDialog {...insert} document={work(schema.node("paragraph"))} onPick={() => {}} />)).not.toContain("Odaberi na listu");
+});

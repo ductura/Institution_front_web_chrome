@@ -12,7 +12,7 @@ Rad se nastavlja na `df051b67ee997a03059d5ffd0d2e4c5b04eb9fb0` ([PR #2183](https
 
 **Stvarni pozivatelji:** studentska i nastavnikova ruta reprodukcije, uključujući postojeće ulaze iz rada, Studija, povijesti, sažetka i predane verzije. `loadSubmittedReplay` ostaje vezan uz potvrdu predaje, identitet rada i točan head zapisa.
 
-Pregled svih montiranih ruta potvrdio je tri omotača zajedničkog N09: `StudentReplay`, nastavnički `ReplayPage` i `teacher/submissions/SubmittedReplay`. Sva tri sada prosljeđuju isti prag velikog lijepljenja. Stari izravni prikaz `ReplayView` ima pozivatelje samo u isključenom stablu `src/_cekanje/app`.
+Pregled svih montiranih ruta potvrdio je tri omotača zajedničkog N09: `StudentReplay`, nastavnički `ReplayPage` i `teacher/submissions/SubmittedReplay`. Sva tri sada prosljeđuju isti prag velikog lijepljenja. Stari izravni prikaz `ReplayView` ima pozivatelje samo u testovima; zadnja stranica bila je u obrisanoj mapi `src/_cekanje/app` (ARH-G5).
 
 **Poznate granice:** lokalni testovi s ugovornim oglednim odgovorima nisu dokaz prolaza cijelog produkcijskog stoga. Priprema grane nije kanonski review ili QA PASS za spajanje. Rezultati iz izgubljenog ranijeg checkouta ne prenose se na ovaj kod.
 

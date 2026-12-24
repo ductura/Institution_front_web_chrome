@@ -125,6 +125,8 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   "tab:assistant": "Lightbulb",
   notes: "NotebookPen",
   timer: "Timer",
+  jumpBack: "ArrowLeft",
+  jumpForward: "ArrowRight",
   prevChange: "ArrowLeft",
   nextChange: "ArrowRight",
   defenceSkeleton: "Speech",

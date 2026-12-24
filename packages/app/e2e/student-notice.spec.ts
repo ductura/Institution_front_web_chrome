@@ -122,6 +122,7 @@ for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) for (const width of [390
     const computed = page.getByText("Vi i nastavnik vidite iste brojke.", { exact: false });
     await expect(templateVersion === 2 ? denied : computed).toBeVisible();
     await expect(templateVersion === 2 ? computed : denied).toHaveCount(0);
+    await expect(page.getByText("svi članovi tima vide cijelu njegovu reprodukciju", { exact: false })).toHaveCount(templateVersion === 2 ? 0 : 1);
     await expect(page.getByText("Ritam se čuva uz rad i briše zajedno s njim.", { exact: false })).toHaveCount(templateVersion === 2 ? 0 : 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await settle(page);

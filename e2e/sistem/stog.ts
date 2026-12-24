@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 // origin, the Preloader's local edge (deploy/edge/dev-proxy.mjs of
 // ductura/Preloader): `/` is the Preloader's build, `/api/v1/*` the real
 // Institution_server and `/aplikacija/*` the production build of packages/app
-// (`pnpm build` + `pnpm start` in this repo). The root Next app in src/app is
-// not served.
+// (`pnpm build` + `pnpm start` in this repo).
 const webRoot = fileURLToPath(new URL('../..', import.meta.url));
 const startHelp = 'Pokreni stog kao .github/workflows/sistem.yml: Institution_server (pnpm lokalno --izvor=http://localhost:8000), '
   + 'ovaj front (pnpm build && pnpm start) i edge Preloadera (pnpm build && pnpm edge).';
@@ -23,7 +22,7 @@ export const oidcOrigin = 'http://localhost:8090';
 export const appBase = '/aplikacija';
 /** The direct address of Institution_server, for the health check after a restart. */
 export const serverHealthUrl = 'http://127.0.0.1:4000/api/v1/health';
-/** The host the tests exercise: the shipped package, not src/app. */
+/** The host the tests exercise: the shipped package. */
 export const shippedHost = 'packages/app';
 
 /** A path of the shipped app, e.g. app('/student/moji-zadaci') = '/aplikacija/student/moji-zadaci'. */

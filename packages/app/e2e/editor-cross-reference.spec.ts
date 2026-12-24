@@ -6,6 +6,7 @@ import { SCREENS } from "./a11y/screens";
 import { clickBarTool, pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
+import type { Locator } from "@playwright/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
@@ -93,6 +94,52 @@ for (const width of [1440, 400]) {
       await expect(marker).toHaveText("[referenca?]");
       await page.keyboard.press("ControlOrMeta+z");
       await expect(marker).toHaveText("Tablica 1");
+    });
+  });
+}
+
+for (const width of [1440, 400]) {
+  test.describe(`${width} px`, () => {
+    const touch = width === 400;
+    test.use({ hasTouch: touch });
+    test(`ED-POB-126: the reference takes its target from the sheet at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const editor = await openWork(page);
+      const first = editor.locator("p").first();
+      await first.click();
+      await page.keyboard.press("End");
+      await page.keyboard.insertText("Vidi ");
+      await clickBarTool(page, "insert", /^Umetni\b/u);
+      await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Unakrsna uputnica/u }).click();
+      await page.getByRole("dialog", { name: "Unakrsna uputnica", exact: true }).getByRole("button", { name: /^Odaberi na listu/u }).click();
+
+      const cancel = page.getByRole("button", { name: "Odustani", exact: true });
+      await expect(cancel).toBeFocused();
+      expect((await cancel.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      const press = (target: Locator) => (touch ? target.tap() : target.click());
+      if (touch) {
+        // The message says what a finger does, and stands above the bottom menu.
+        const says = page.getByRole("status").filter({ hasText: "Dodirnite tablicu" });
+        await expect(says).not.toContainText("Esc");
+        const [bar, menu] = [await says.boundingBox(), await page.getByRole("navigation", { name: "Dijelovi radnog prostora" }).boundingBox()];
+        expect(bar).not.toBeNull();
+        expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(menu?.y ?? 0);
+      }
+      await press(first);
+      await expect(page.getByRole("status").filter({ hasText: "Ovdje nema ničega" })).toBeVisible();
+      await press(editor.locator(`[data-node-id="${tableId}"]`).locator("td, th").first());
+      await expect(cancel).toHaveCount(0);
+      const marker = first.locator("[data-cross-reference]");
+      await expect(marker).toHaveAttribute("data-target-id", tableId);
+      await expect(marker).toHaveText("Tablica 1");
+      await expect(editor).toBeFocused();
+
+      // The keyboard's way, without a window: "@slika kompost" and Enter.
+      await page.keyboard.type("i @slika kompost");
+      await expect(page.getByRole("option", { name: /^Slika 1\. Kompostište/u })).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(marker).toHaveText(["Tablica 1", "Slika 1"]);
+      await expect(first).not.toContainText("@");
     });
   });
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { AI_PURPOSES, assignmentBody, createAssignment, type AssignmentDraft } from "./assignment-create";
@@ -128,12 +129,14 @@ describe("F-6 assignment transport contract", () => {
   });
 });
 
-describe("čl. 8 catalogue", () => {
-  it("labels exactly the database purposes, in the order of the article, and names its source", () => {
+describe("the catalogue of tool uses", () => {
+  it("labels exactly the database purposes, in the order of the list, and names no faculty (FAK-10, D-340)", () => {
     expect(Object.keys(t.teacher.tools.purposes).sort()).toEqual([...AI_PURPOSES].sort());
     expect(AI_PURPOSES).toEqual(["formatting", "proofreading", "literature_search", "transcription", "translation"]);
-    expect(t.teacher.tools.source).toContain("21. 5. 2026., članak 8.");
-    expect(Object.keys(t.teacher.tools.alwaysBanned)).toHaveLength(10);
+    // Every faculty reads these texts, so none of them may carry the rule of one.
+    for (const m of [t, messagesEn]) {
+      expect(JSON.stringify([m.teacher.tools, m.student.toolsHeading, m.workspace.upute.toolsAllowed])).not.toMatch(/FPZG|čl\.|članak|Article|Art\./);
+    }
   });
 });
 
