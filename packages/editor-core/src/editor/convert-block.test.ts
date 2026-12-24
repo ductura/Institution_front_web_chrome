@@ -5,7 +5,7 @@
  */
 import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5 } from "../document/document/edit-step";
@@ -16,12 +16,15 @@ import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
 import { commentHighlightKey, commentHighlightPlugin } from "./comment-anchor";
-import { convertTargets, currentKind, planConversion, type ConvertTarget } from "./convert-block";
+import { convertTargets, currentKind, planConversion as planWith, type ConvertTarget, type OriginIn } from "./convert-block";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5 } from "./interop-v4";
-import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+import { createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 
 const context = { documentId: "rad-ogledni", sessionId: "sesija-ogledna", segmentId: "segment-ogledni", evidenceProfileId: "profil-ogledni", sequenceFrom: 1, predecessorSegmentHash: null };
+
+/** Every text here is typed, unless a test says otherwise. */
+const planConversion = (state: EditorState, target: ConvertTarget, origin: OriginIn = () => "typed") => planWith(state, target, origin);
 
 function open(version: 4 | 5 = 4) {
   const zero = version === 4 ? revisionZeroDocumentV4() : revisionZeroDocumentV5();
@@ -92,7 +95,7 @@ describe.each([4, 5] as const)("a conversion in a v%i work", (version) => {
     const { doc } = sheet.editor.state;
     sheet.editor.view.dispatch(sheet.editor.state.tr.setSelection(TextSelection.create(doc, doc.child(0).nodeSize + 3, doc.content.size - doc.child(3).nodeSize - 3)));
     const before = sheet.editor.getJSON();
-    expect(sheet.to("table")).toEqual([]);
+    expect(sheet.to("table")).toEqual(["cellOrigin"]);
     expect(sheet.kinds()).toEqual(["paragraph:Uvod", "table", "paragraph:Kraj"]);
     expect(sheet.editor.state.doc.child(1).attrs).toMatchObject({ header: true, rows: [["Grad", "Broj", ""], ["Zadar", "2", "luka"]] });
     sheet.editor.commands.undo();
@@ -103,6 +106,32 @@ describe.each([4, 5] as const)("a conversion in a v%i work", (version) => {
     expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
     expect(sheet.kinds()).toEqual(["paragraph:Uvod", "paragraph:Gradovi", "paragraph:Grad | Broj | ", "paragraph:Zadar | 2 | luka", "paragraph:izrada autora", "paragraph:Kraj"]);
     await sheet.replays();
+  });
+});
+
+describe.each([[1, createEditorExtensions], [2, createEditorExtensionsV2], [3, createEditorExtensionsV3]] as const)("a work in schema v%i", (_version, extensions) => {
+  it("offers only the kinds it can hold, and each keeps the text and the id and undoes in one step", () => {
+    const editor = new Editor({ element: null, extensions: extensions(), content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Grad | Broj" }] }] } });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    editor.view.dispatch(editor.state.tr.insertText("Moj ", 1));
+    const targets = convertTargets(editor.state);
+    expect(targets).toEqual(["paragraph", "heading1", "heading2", "heading3", "bulletItem", "quote"]);
+    expect(planConversion(editor.state, "table")).toEqual({ blocked: "nothing" });
+    expect(planConversion(editor.state, "box:definition")).toEqual({ blocked: "nothing" });
+    const id = editor.state.doc.firstChild!.attrs.nodeId as string;
+    for (const target of [...targets.slice(1), "paragraph" as const]) {
+      const before = editor.getJSON();
+      const plan = planConversion(editor.state, target);
+      if (plan.blocked !== null) throw new Error(`${target}: ${plan.blocked}`);
+      editor.view.dispatch(plan.tr);
+      expect(currentKind(editor.state)).toBe(target);
+      expect(editor.state.doc.firstChild!.textContent).toBe("Moj Grad | Broj");
+      expect(editor.state.doc.firstChild!.attrs.nodeId).toBe(id);
+      editor.commands.undo();
+      expect(editor.getJSON()).toEqual(before);
+      editor.commands.redo();
+    }
+    editor.destroy();
   });
 });
 
@@ -120,9 +149,32 @@ describe("what a conversion cannot carry", () => {
     const pasted = open();
     const { schema, tr } = pasted.editor.state;
     pasted.editor.view.dispatch(tr.insert(1, schema.text("a | b", [schema.marks.paste!.create({ pasteId: "7a0f3a52-0000-4000-8000-000000000001" })])));
-    expect(pasted.to("table")).toBe("pasted");
+    expect(pasted.to("table")).toBe("origin");
     expect(pasted.to("heading1")).toEqual([]);
     expect(pasted.editor.state.doc.firstChild!.firstChild!.marks.map((mark) => mark.type.name)).toEqual(["paste"]);
+  });
+
+  it("asks the sheet's record of origin before text goes into cells, which keep none", () => {
+    const sheet = open();
+    sheet.lines("Uvod", "Grad | Broj");
+    const { state } = sheet.editor;
+    const asked: number[][] = [];
+    expect(planConversion(state, "table", (from, to) => { asked.push([from, to]); return "other"; })).toEqual({ blocked: "origin" });
+    expect(asked).toEqual([[6, 19]]);
+    expect(planConversion(state, "table", () => "unknown")).toEqual({ blocked: "originUnknown" });
+    expect(planConversion(state, "quote", () => "other")).toMatchObject({ blocked: null });
+  });
+
+  it("leaves one empty paragraph where a table held no text", () => {
+    const sheet = open();
+    sheet.lines("a |");
+    sheet.to("table");
+    sheet.pick("table");
+    sheet.editor.commands.updateBlockAtom({ rows: [[""]], header: false });
+    sheet.pick("table");
+    expect(sheet.to("paragraph")).toEqual(["tableOrigin"]);
+    expect(sheet.kinds()).toEqual(["paragraph", "paragraph"]);
+    expect(sheet.editor.state.selection.$from.parent.type.name).toBe("paragraph");
   });
 
   it("is refused without a |, on a picture and for the kind the block already has", () => {
@@ -140,7 +192,7 @@ describe("what a conversion cannot carry", () => {
     sheet.lines("Grad | Broj");
     sheet.all();
     sheet.editor.commands.toggleBold();
-    expect(sheet.to("table")).toEqual(["marks"]);
+    expect(sheet.to("table")).toEqual(["cellOrigin", "marks"]);
     sheet.pick("table");
     sheet.editor.commands.updateBlockAtom({ stripes: true });
     expect(sheet.to("paragraph")).toEqual(["tableLook", "tableOrigin"]);
@@ -170,7 +222,7 @@ describe("what a conversion cannot carry", () => {
     sheet.editor.registerPlugin(commentHighlightPlugin());
     sheet.lines("Grad | Broj");
     sheet.editor.view.dispatch(sheet.editor.state.tr.setMeta(commentHighlightKey, [{ from: 1, to: 5 }]));
-    expect(planConversion(sheet.editor.state, "table")).toMatchObject({ losses: ["comments"] });
+    expect(planConversion(sheet.editor.state, "table")).toMatchObject({ losses: ["cellOrigin", "comments"] });
     expect(planConversion(sheet.editor.state, "quote")).toMatchObject({ losses: [] });
   });
 

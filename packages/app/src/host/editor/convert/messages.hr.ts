@@ -25,18 +25,22 @@ export const convertHr = {
     comments: "mjesto komentara na ovom tekstu",
     tableLook: "boje, spojene ćelije i položaj tablice",
     tableOrigin: "zapis o tome kako je tekst nastao: nastavnik će ga vidjeti kao unos bez potvrđenog izvora",
+    cellOrigin: "zapis o tome kako je tekst nastao: ćelije ga ne čuvaju, pa tekst vraćen iz tablice nastavnik vidi kao unos bez potvrđenog izvora",
   },
   blockedTitle: "To se ne može pretvoriti",
   blocked: {
     nothing: "Tekst je već u tom obliku.",
     otherBlock: "Označite samo odlomke, bez slike, tablice, formule i koda.",
     atoms: "Taj oblik ne može držati navod, fusnotu, formulu ni unakrsnu referencu, a oni se ne smiju izgubiti. Prvo ih premjestite u drugi odlomak.",
-    pasted: "Dio teksta je zalijepljen ili uvezen, a ćelije tablice ne čuvaju tu oznaku. Upišite taj tekst u tablicu sami.",
+    origin: "Dio teksta je zalijepljen, uvezen ili nema potvrđen izvor, a ćelije tablice ne čuvaju taj zapis. Umetnite praznu tablicu i upišite tekst u nju.",
+    originUnknown: "Zapis o tome kako je ovaj tekst nastao sada nije dostupan, a ćelije tablice ga ne čuvaju. Otvorite rad ponovno uz vezu ili umetnite praznu tablicu i upišite tekst u nju.",
     separator: "U svaki redak upišite znak | između stupaca, npr. „Grad | Broj stanovnika”.",
     tableInvalid: "Tablica bi bila prevelika. Označite manje redaka.",
   },
   convert: "Pretvori",
   cancel: "Odustani",
   close: "U redu",
+  /** Said to a screen reader once the text has its new form. */
+  done: (kind: string) => `Pretvoreno u: ${kind}.`,
   refused: "Tekst se u međuvremenu promijenio. Pokušajte ponovno.",
 } as const;

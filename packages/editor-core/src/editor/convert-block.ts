@@ -3,7 +3,7 @@
  *
  * `planConversion` never changes anything. It says what the new form cannot carry, so the student sees it first:
  *   - `blocked`: content of the work or the record of where text came from would be gone (a citation in a heading,
- *     pasted text in a table, whose cells hold no marks). There is no transaction then.
+ *     text that was not typed here in a table, whose cells keep no origin). There is no transaction then.
  *   - `losses`: only the look or a link to the block goes (alignment, colours, a cross-reference without its target).
  * All text stays, in its order. A block that only changes its kind keeps its id, so comments and origin stay with it.
  */
@@ -19,8 +19,10 @@ import { validBlockAtom } from "./extensions-v4";
 import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
-export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin";
-export type Blocked = "nothing" | "otherBlock" | "atoms" | "pasted" | "separator" | "tableInvalid";
+export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin" | "cellOrigin";
+export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "separator" | "tableInvalid";
+/** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
+export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
 export type Conversion =
   | { readonly blocked: Blocked }
   | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null };
@@ -72,7 +74,7 @@ export function convertTargets(state: EditorState): ConvertTarget[] {
   ];
 }
 
-export function planConversion(state: EditorState, target: ConvertTarget): Conversion {
+export function planConversion(state: EditorState, target: ConvertTarget, origin: OriginIn): Conversion {
   const span = spanOf(state);
   if (!span || currentKind(state) === target) return { blocked: "nothing" };
   if (span.blocks.length === 1 && span.blocks[0]!.type.name === "table") {
@@ -81,7 +83,7 @@ export function planConversion(state: EditorState, target: ConvertTarget): Conve
   if (span.blocks.some((node) => node.type.name !== "box" && !TEXT_BLOCKS.includes(node.type.name))) return { blocked: "otherBlock" };
   // A box holds paragraphs only: it is read through them.
   const lines = span.blocks.flatMap((node) => (node.type.name === "box" ? node.children : [node]));
-  if (target === "table") return linesToTable(state, span, lines);
+  if (target === "table") return linesToTable(state, span, lines, origin);
   return linesToBlocks(state, span, lines, target);
 }
 
@@ -141,20 +143,22 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
 }
 
 /** Lines "a | b" become rows; a shorter line gets empty cells at its end. */
-function linesToTable(state: EditorState, span: Span, all: readonly PmNode[]): Conversion {
+function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn): Conversion {
   const type = state.schema.nodes.table;
   if (!type) return { blocked: "nothing" };
   const lines = all.filter((line) => line.content.size > 0);
   if (lines.some((line) => some(line, (child) => !child.isText))) return { blocked: "atoms" };
-  if (lines.some((line) => some(line, (child) => child.marks.some((mark) => PROVENANCE.includes(mark.type.name))))) return { blocked: "pasted" };
+  if (lines.some((line) => some(line, (child) => child.marks.some((mark) => PROVENANCE.includes(mark.type.name))))) return { blocked: "origin" };
   if (!lines.some((line) => line.textContent.includes(CELL))) return { blocked: "separator" };
+  const from = origin(span.from, span.to);
+  if (from !== "typed") return { blocked: from === "other" ? "origin" : "originUnknown" };
   const cells = lines.map((line) => line.textContent.split(CELL).map((cell) => cell.trim()));
   const width = Math.max(...cells.map((row) => row.length));
   if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
   const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
   const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
   if (!valid) return { blocked: "tableInvalid" };
-  const losses: Loss[] = [];
+  const losses: Loss[] = ["cellOrigin"];
   if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
   if (losesReferences(state, span, false)) losses.push("references");
   if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
@@ -178,7 +182,7 @@ function tableToText(state: EditorState, span: Span): Conversion {
   if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
   if (losesReferences(state, span, false)) losses.push("references");
   const tr = closeHistory(state.tr);
-  tr.replaceWith(span.from, span.to, texts.map(line));
+  tr.replaceWith(span.from, span.to, (texts.length > 0 ? texts : [""]).map(line));
   tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
   return { blocked: null, losses, tr, tablePos: null };
 }

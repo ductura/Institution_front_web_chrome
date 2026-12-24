@@ -462,7 +462,7 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
   it("Pretvori u (ED-POB-99): a new kind of block or a box keeps the kinds, and lines read out of a table are unknown_input", () => {
     const parts = [["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]];
     const to = (s: ReturnType<typeof sheet>, target: ConvertTarget) => {
-      const plan = planConversion(s.e.state, target);
+      const plan = planConversion(s.e.state, target, (from, end) => s.tracker.originIn(s.e.state.doc, from, end));
       if (plan.blocked !== null) throw new Error(plan.blocked);
       s.e.view.dispatch(plan.tr);
     };
@@ -472,6 +472,8 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
       to(s, target);
       expect(s.kinds(), target).toEqual(parts);
     }
+    s.select(3);
+    expect(() => to(s, "table")).toThrow("separator");
     const t = sheet({ [A]: "", [B]: "Kraj." });
     t.put(1, "Grad | Broj", "typed");
     t.select(2);

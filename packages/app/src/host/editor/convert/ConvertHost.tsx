@@ -7,6 +7,7 @@ import type { Editor } from "@tiptap/core";
 import { Button, ContextMenu, Dialog, type MenuEntry } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { originOfText } from "@/components/editor/origin/origin-query";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { convertTargets, currentKind, planConversion, type Blocked, type ConvertTarget, type Loss } from "../../../../../editor-core/src/editor/convert-block";
 import { useStudentToast } from "../../student/toast/StudentToasts";
@@ -45,19 +46,21 @@ function caretPoint(editor: Editor): { x: number; y: number } {
 export function ConvertHost({ editor }: { editor: Editor }) {
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; entries: readonly MenuEntry[] } | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  const [said, setSaid] = useState("");
   const toast = useStudentToast();
   const writable = () => !editor.isDestroyed && editor.isEditable;
 
   const convert = (target: ConvertTarget, agreed: readonly Loss[] | null) => {
     if (!writable()) return;
     // Planned again at the moment of the change: the text may have changed while the window was open.
-    const plan = planConversion(editor.state, target);
+    const plan = planConversion(editor.state, target, (from, to) => originOfText(editor, from, to));
     if (plan.blocked !== null) return setAsked({ target, blocked: plan.blocked });
     if (plan.losses.some((loss) => !agreed?.includes(loss))) return setAsked({ target, blocked: null, losses: plan.losses });
     setAsked(null);
     const before = editor.state.doc;
     editor.view.dispatch(plan.tr.scrollIntoView());
     if (editor.state.doc.eq(before)) return toast(t.refused, "error");
+    setSaid(t.done(target.startsWith("box:") ? t.boxes[target.slice(4)]! : t.targets[target]!));
     const { tablePos } = plan;
     // A closing window hands the focus back to its button, which may be gone with the table: the text takes it after that.
     requestAnimationFrame(() => {
@@ -73,6 +76,7 @@ export function ConvertHost({ editor }: { editor: Editor }) {
     const onAsk = (event: Event) => {
       const target = (event as CustomEvent<ConvertTarget | null>).detail;
       if (editor.isDestroyed || !editor.isEditable) return;
+      setSaid(""); // The same words twice in a row would not be said again.
       // The menu that asked closes first and gives the focus back, then the list opens.
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -90,6 +94,7 @@ export function ConvertHost({ editor }: { editor: Editor }) {
   const close = () => setAsked(null);
   const leave = () => { close(); requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); }); };
   return <>
+    <p role="status" className="visually-hidden">{said}</p>
     <ContextMenu anchor={menu?.at ?? null} entries={menu?.entries ?? []} label={t.menuLabel} onClose={() => setMenu(null)}
       onSelect={(id) => {
         setTimeout(() => {

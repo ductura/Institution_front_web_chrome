@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { provideOrigins } from "@/components/editor/origin/origin-query";
+import type { TextOrigin } from "@/components/editor/origin/origin-tracker";
 import { ConvertHost } from "./ConvertHost";
 import { askToConvert } from "./ask-to-convert";
 
@@ -21,13 +23,15 @@ Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, ri
 Element.prototype.getClientRects = rects as never;
 
 let editor: Editor;
+let origin: TextOrigin = "typed";
 let root: Root;
 let mount: HTMLElement;
-afterEach(() => { act(() => root.unmount()); editor.destroy(); document.body.replaceChildren(); });
+afterEach(() => { origin = "typed"; act(() => root.unmount()); editor.destroy(); document.body.replaceChildren(); });
 
 const text = (value: string, ...marks: string[]) => ({ type: "text", text: value, marks: marks.map((type) => ({ type })) });
 async function render(...content: JSONContent[]) {
   editor = new Editor({ element: document.body.appendChild(document.createElement("div")), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content: { type: "doc", content } });
+  provideOrigins(editor, { originIn: () => origin });
   editor.commands.setTextSelection(2);
   mount = document.body.appendChild(document.createElement("div"));
   root = createRoot(mount);
@@ -53,6 +57,7 @@ describe("ConvertHost", () => {
     await pick("Poglavlje");
     expect(dialog()).toBeNull();
     expect(kinds()).toEqual(["heading"]);
+    expect(document.querySelector('[role="status"]')!.textContent).toBe("Pretvoreno u: Poglavlje.");
     editor.commands.undo();
     expect(kinds()).toEqual(["paragraph"]);
   });
@@ -83,6 +88,18 @@ describe("ConvertHost", () => {
     expect(dialog()).toBeNull();
     expect(kinds()).toEqual(["table", "paragraph"]);
     expect(asked).toHaveBeenCalledWith({ pos: 0 });
+  });
+
+  it("refuses a table for text whose origin its cells would drop, and while that is not known", async () => {
+    await render({ type: "paragraph", content: [text("Grad | Broj")] });
+    const before = editor.state.doc;
+    for (const [is, says] of [["other", "nema potvrđen izvor"], ["unknown", "sada nije dostupan"]] as const) {
+      origin = is;
+      await ask("table");
+      expect(dialog()!.textContent).toContain(says);
+      await press("U redu");
+      expect(editor.state.doc).toBe(before);
+    }
   });
 
   it("refuses to drop a footnote and says what to do", async () => {
