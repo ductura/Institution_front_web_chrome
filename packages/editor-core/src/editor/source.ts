@@ -441,7 +441,10 @@ export class SourceObserver {
    * or composed text that changed, where it reads as that text (F-130, F-131).
    * A change that does not edit the document takes nothing.
    */
-  take(transactions: readonly Transaction[]): SourceObservation {
+  take(all: readonly Transaction[]): SourceObservation {
+    // Another writer's change is not what was seen here: that waits for this writer's own change.
+    const transactions = all.filter((tr) => !isForeign(tr));
+    if (transactions.length === 0 && all.length > 0) return NO_OBSERVATION;
     if (!transactions.some((tr) => tr.docChanged)) return this.observation;
     const seen = this.seen;
     const table = tableChangeOf(transactions);

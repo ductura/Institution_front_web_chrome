@@ -52,6 +52,8 @@ const PUBLIC_NAMES = [
     "isFindReplaceTransaction",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
+    // what another writer saved enters the sheet by its own way (IP-3; no page uses it before IP-4)
+    "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins",
 ];
 
 describe("editor-core entry @/editor", () => {

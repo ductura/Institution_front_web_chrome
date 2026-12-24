@@ -4,13 +4,15 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { DocAttrStep, Step, type Mappable } from "@tiptap/pm/transform";
+import { AddMarkStep, DocAttrStep, RemoveMarkStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 
 import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
-import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { checkBlockIdentity } from "../document/forensics/replay/edit-steps-v4-rules";
+import { academicStepFormat, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { movedNodeIds, nodeIdFixesOf } from "./identity";
+import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 
 // Object identity only, as for stored documents (`isStoredLoad`): metadata could be set by any plugin or paste.
 // The value says which of the transaction's steps are the other writer's: the rest take this writer's unconfirmed
@@ -71,9 +73,32 @@ function editorStep(doc: PmNode, step: EditStepV4): Step {
 
 export type ForeignSteps = { ok: true; steps: Step[]; doc: PmNode } | { ok: false };
 
+/** A mark over a citation or another inline atom: the format's replay takes it off right after the step, and so does the sheet. */
+function unmarkAtoms(doc: PmNode, step: Step): RemoveMarkStep[] {
+  const out: RemoveMarkStep[] = [];
+  if (step instanceof AddMarkStep) {
+    doc.nodesBetween(step.from, step.to, (node, pos) => {
+      if (node.isInline && node.isAtom && !node.isText) for (const mark of node.marks) out.push(new RemoveMarkStep(pos, pos + 1, mark));
+    });
+  }
+  return out;
+}
+
+const noNewId = (): never => {
+  throw new Error("a block without an id");
+};
+
+/** The check the replay makes of a finished segment: every block has its own id, and the document is one of the format. */
+function isWorkDocument(doc: PmNode, version: 4 | 5): boolean {
+  checkBlockIdentity(doc);
+  const candidate = (version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(doc.toJSON(), noNewId);
+  return candidate.ok && doc.eq(doc.type.schema.nodeFromJSON(canonicalToTiptapV4(candidate.doc)));
+}
+
 /**
  * Written events as steps on `doc`, the last document the server confirmed, and the document they lead to.
- * All or nothing: one step that cannot be read or applied refuses the whole batch.
+ * All or nothing: one step that cannot be read or applied, or a result that is no valid work, refuses the whole batch.
+ * Otherwise this writer's next repair (ids, characters, marks on citations) would mend the other's text as their own.
  */
 export function readForeignSteps(doc: PmNode, version: 4 | 5, events: readonly { steps: unknown }[]): ForeignSteps {
   const steps: Step[] = [];
@@ -86,12 +111,14 @@ export function readForeignSteps(doc: PmNode, version: 4 | 5, events: readonly {
         const step = editorStep(next, written);
         const applied = step.apply(next).doc;
         if (!applied) return { ok: false };
-        next = unmarkInlineAtoms(applied);
-        steps.push(step);
+        const unmark = unmarkAtoms(applied, step);
+        next = unmark.reduce((held, remove) => remove.apply(held).doc!, applied);
+        steps.push(step, ...unmark);
       }
     }
+    if (!isWorkDocument(next, version)) return { ok: false };
   } catch {
-    // ProseMirror throws on positions outside the document and on content the schema does not know.
+    // ProseMirror throws on positions outside the document and on content the schema does not know, the checks on ids.
     return { ok: false };
   }
   return { ok: true, steps, doc: next };
@@ -154,6 +181,8 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Tra
   return tr
     .setMeta("rebased", own.length)
     .setMeta("addToHistory", false)
+    // Not this writer's edit: the sheet's `onUpdate` counts edits and saves them as typed here.
+    .setMeta("preventUpdate", true)
     .setMeta(plugin, { version: getVersion(state) + steps.length, unconfirmed });
 }
 

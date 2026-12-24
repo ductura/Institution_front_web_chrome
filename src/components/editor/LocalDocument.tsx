@@ -56,7 +56,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
-  createEditorExtensionsV5, tiptapToCanonicalV5, coreExtensionsFor, isForeign, NO_OBSERVATION,
+  createEditorExtensionsV5, tiptapToCanonicalV5, coreExtensionsFor,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -614,8 +614,7 @@ export function LocalDocumentProvider({
       const evidence = evidenceRef.current;
       if (!evidence) return;
       const all = [transaction, ...appendedTransactions];
-      // Another writer's change is not what the observer saw: that waits for the author's own change.
-      const seen = isForeign(transaction) ? NO_OBSERVATION : observer.take(all.filter((tr) => !isForeign(tr)));
+      const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
       originsRef.current?.note(all, source, undoDepth(editor.state), composition.composed(seen), pace.impossible);

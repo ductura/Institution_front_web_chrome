@@ -138,7 +138,7 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
 export function originOfChange(group: readonly Transaction[], source: string | null, composed = false, paced = false): SegmentKind | null {
   // Only this student's part of the group: another writer's text takes no kind, whatever was pressed here meanwhile.
   const transactions = group.filter((tr) => !isForeign(tr));
-  if (transactions.length === 0) return null;
+  if (group.length > 0 && transactions.length === 0) return null;
   if (source === "editor" && paced) return "unknown_input";
   if (source === "unattributed" || source === "keyless-input") {
     // Text the application put in on the student's click is not input without a key: a stored document (a version,
