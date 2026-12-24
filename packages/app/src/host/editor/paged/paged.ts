@@ -156,8 +156,8 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
 
 export type PageView = "continuous" | "paper" | "a4";
 
-/** FAK-21: a work opens as pages with its title page, on a computer and on a phone. */
-export const DEFAULT_PAGE_VIEW: PageView = "a4";
+/** A work opens on its sheet without the title page (owner, 24 Dec 2026); the title page is the A4 view in the menu Prikaz. */
+export const DEFAULT_PAGE_VIEW: PageView = "paper";
 
 /** Phones keep the readable text size: the pages and the title page follow it, the A4 page is not scaled down. */
 export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;

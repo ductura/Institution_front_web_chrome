@@ -12,8 +12,6 @@ async function open(page: Page, role: Role, theme: Theme, view: typeof views[num
   await page.addInitScript((value) => {
     localStorage.setItem("ductura.theme", value);
     localStorage.setItem("ductus.sheetTheme", value);
-    // The sample is the plain sheet; the pages with the title page set the faculty's own typeface (FAK-21).
-    localStorage.setItem("ductura:editor:paged", "2");
   }, theme);
   if (role !== "sample") {
     await openDraft(page, role);

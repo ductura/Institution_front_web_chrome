@@ -1,8 +1,10 @@
-// FAK-20, FAK-21: a work opens with its title page, which follows the faculty's template and is already filled in.
+// FAK-20, FAK-21: the title page follows the faculty's template and is already filled in. A work opens without it
+// (owner, 24 Dec 2026); it stands in the menu Prikaz as "Prikaz A4 s naslovnicom", and a choice once made is kept.
 // Invented assignment, invented people, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { me } from "./fixtures/me";
 import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
@@ -17,6 +19,9 @@ const FACULTIES = [
   { unit: "mefst", profile: "mefst-diplomski", template: "mefst-graduate", last: "Split, prosinac 2099." },
   { unit: "ffos", profile: "ffos-diplomski", template: "ffos-graduate", last: "Osijek, 2099." },
 ] as const;
+
+/** What "Prikaz A4 s naslovnicom" keeps in this browser. */
+const withTitlePage = (page: Page) => page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
 
 async function openWork(page: Page, { profile, template }: { profile: string; template: string }) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
@@ -47,6 +52,7 @@ async function openWork(page: Page, { profile, template }: { profile: string; te
 }
 
 for (const { unit, last, ...faculty } of FACULTIES) test(`FAK-20: the title page of ${unit} follows its own template with the data of the assignment`, async ({ page }) => {
+  await withTitlePage(page);
   await openWork(page, faculty);
   const cover = page.locator("[data-faculty-cover]");
   await expect(cover).toBeVisible();
@@ -62,8 +68,9 @@ for (const { unit, last, ...faculty } of FACULTIES) test(`FAK-20: the title page
   expect(results.violations).toEqual([]);
 });
 
-for (const { unit, last, ...faculty } of FACULTIES.slice(1, 3)) test(`FAK-21: a phone opens with the same title page of ${unit}, in a size that can be read`, async ({ page }) => {
+for (const { unit, last, ...faculty } of FACULTIES.slice(1, 3)) test(`FAK-21: a phone shows the same title page of ${unit}, in a size that can be read`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await withTitlePage(page);
   await openWork(page, faculty);
   const cover = page.locator("[data-faculty-cover]");
   await expect(cover).toBeVisible();
@@ -82,6 +89,7 @@ for (const { unit, last, ...faculty } of FACULTIES.slice(1, 3)) test(`FAK-21: a 
 
 for (const width of [1440, 390]) test(`after the title page the work goes straight to the contents at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
+  await withTitlePage(page);
   await openWork(page, FACULTIES[2]!);
   await expect(page.locator("[data-faculty-cover]")).toBeVisible();
   const sheet = page.locator("main > .sheet");
@@ -98,6 +106,32 @@ for (const width of [1440, 390]) test(`after the title page the work goes straig
   // The save mark of the header says a send that was not received; the paper holds the work only.
   await expect(sheet.getByRole("button", { name: "Izvezi tekst" })).toHaveCount(0);
   await expect(page.locator('[data-save="err"], [data-save-dot="err"]').first()).toBeAttached();
+});
+
+for (const width of [1440, 390]) test(`a work opens without the title page, which the menu Prikaz adds and keeps, at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openWork(page, FACULTIES[1]);
+  const sheet = page.locator("main > .sheet");
+  const cover = page.locator("[data-faculty-cover]");
+  await expect(sheet).toHaveAttribute("data-pages", "paper");
+  await expect(cover).toHaveCount(0);
+  await expect(page.locator("[data-paged-cover] > *")).toHaveCount(0);
+  await expect(sheet.getByRole("heading", { level: 1, name: "Ogledni rad o riječnim lukama" })).toBeVisible();
+
+  const choose = async (name: RegExp) => {
+    await clickBarTool(page, "view", /^Prikaz ›/u);
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await choose(/Prikaz A4 s naslovnicom/u);
+  await expect(cover).toBeVisible();
+  await page.reload();
+  await expect(cover).toBeVisible();
+  // One piece and back to pages: again without the title page.
+  await choose(/List podijeljen na stranice/u);
+  await expect(sheet).not.toHaveAttribute("data-pages");
+  await choose(/List podijeljen na stranice/u);
+  await expect(sheet).toHaveAttribute("data-pages", "paper");
+  await expect(cover).toHaveCount(0);
 });
 
 for (const [choice, name] of [["0", "one piece"], ["2", "the plain sheet"]] as const) test(`FAK-21: the person's own choice of ${name} stays`, async ({ page }) => {

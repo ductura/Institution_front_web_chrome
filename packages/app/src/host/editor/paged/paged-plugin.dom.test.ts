@@ -108,9 +108,9 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("opens the pages with the title page", () => {
+  it("opens the sheet without the title page", () => {
     window.localStorage.removeItem("ductura:editor:paged");
-    expect(readPageView()).toBe("a4");
+    expect(readPageView()).toBe("paper");
   });
 
   it("respects the person's own choice of the sheet, A4 and continuous", () => {

@@ -154,10 +154,9 @@ for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) te
   const editor = await newLine(page);
   await page.setViewportSize({ width, height: 900 });
   // The pages are laid out again for the new width a moment after the resize; only then is a place on the sheet final.
-  await expect.poll(() => page.locator("main > .sheet").evaluate((sheet, view) =>
-    (sheet as HTMLElement).dataset.pages === view && parseFloat(getComputedStyle(sheet).getPropertyValue("--pg-w")) === sheet.clientWidth,
-  width === 400 ? "paper" : "a4")).toBe(true);
-  // Both places are set here: the title page above the text would otherwise decide how low the caret stands.
+  await expect.poll(() => page.locator("main > .sheet").evaluate((sheet) =>
+    (sheet as HTMLElement).dataset.pages === "paper" && parseFloat(getComputedStyle(sheet).getPropertyValue("--pg-w")) === sheet.clientWidth)).toBe(true);
+  // Both places are set here: the header above the text would otherwise decide how low the caret stands.
   await editor.evaluate((el, low) => {
     let stage = el.parentElement!;
     while (stage.scrollHeight <= stage.clientHeight || !/auto|scroll/u.test(getComputedStyle(stage).overflowY)) stage = stage.parentElement!;

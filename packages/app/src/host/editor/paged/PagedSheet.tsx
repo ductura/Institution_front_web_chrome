@@ -55,8 +55,9 @@ export function pagedCover(editor: Pick<Editor, "schema" | "state">, work: Cover
   return buildCover(kept, { ...work, kind: work.kind?.trim() ? work.kind : "Seminarski rad" }, now);
 }
 
-export function sheetLabels(mode: PageView, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
-  return pageNumbers(pages, intro, format, mode === "a4", contents);
+/** `titlePage`: the work has one. Its page counts for the numbers also while the sheet does not show it, as in the exported file. */
+export function sheetLabels(titlePage: boolean, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
+  return pageNumbers(pages, intro, format, titlePage, contents);
 }
 
 /** Canvas decoding and table layout can finish without a document transaction.
@@ -207,7 +208,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
-      draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
+      draw({ ...pages, align, ...sheetLabels(drawsTitlePage, format, pages.pages, pages.introPage, !!contents) });
     };
     const later = () => {
       if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
