@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
-import { settle } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -38,11 +38,11 @@ const axe = async (page: Page) => {
 for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
   test(`administrator postavlja stil citiranja i zaključava postavku, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const puts = await fake(page);
     await page.goto(PATH);
     const style = page.locator('[data-setting="citation.style"]');
     await expect(style.getByRole("combobox")).toHaveValue("fpzg");
+    await setTheme(page, colorScheme);
     await axe(page);
     // Nothing to save until the value changes.
     await expect(page.getByRole("button", { name: "Spremi", exact: true })).toHaveCount(0);

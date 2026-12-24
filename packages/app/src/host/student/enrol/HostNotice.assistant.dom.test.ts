@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import HostNotice from "./HostNotice";
+import { noticeTools } from "../../../../../../src/components/student/obavijest/notice-tools";
+import { noticeText } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,5 +102,41 @@ describe("HostNotice names the tool rule (AI-RAZINA-OBAVIJEST-IME)", () => {
   it("names nothing for a rule this app does not know", async () => {
     expect(await level({ ...base, aiPolicy: "experimental" })).toBe("|0");
     expect(await level({ ...base, aiPolicy: "toString" })).toBe("|0");
+  });
+});
+
+describe("HostNotice and the faculty's rule about AI (FAK-10, D-340)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  const three = { ...base, templateVersion: 3 };
+  const [old, now] = [noticeTools(2), noticeTools(3)];
+  const toolLines = (view: Record<string, unknown>) =>
+    render(view, (host) => String(host.querySelectorAll("section[aria-labelledby=alati] li").length));
+
+  it("keeps every word of template 2, which students have confirmed", async () => {
+    const text = await textOf({ ...base });
+    for (const said of [old.heading, ...old.conditions, ...old.alwaysBanned, old.faculty!.summary, old.source]) expect(text).toContain(said);
+    expect(text).not.toContain(now.source);
+    expect(await toolLines({ ...base })).toBe("30");
+  });
+  it("lists in template 3 only what the teacher set and says that the faculty's text is not entered", async () => {
+    const text = await textOf(three);
+    expect(text).toContain(now.source);
+    expect(text).not.toMatch(/FPZG|GenUI|Pravilo fakulteta/);
+    expect(await toolLines(three)).toBe("5");
+  });
+  it("never says that the faculty's rule is not entered next to saying that the assignment differs from it", async () => {
+    const differs = await textOf({ ...three, differsFromFacultyRules: true });
+    expect(differs).toContain(noticeText.differsFromFaculty);
+    expect(differs).not.toContain(now.source);
+    for (const known of [false, null]) {
+      const text = await textOf({ ...three, differsFromFacultyRules: known });
+      expect(text).toContain(now.source);
+      expect(text).not.toContain(noticeText.differsFromFaculty);
+    }
+  });
+  it("has no empty list of what is not allowed when the teacher allows every use", async () => {
+    const all = ["formatting", "proofreading", "literature_search", "transcription", "translation"];
+    expect(await textOf({ ...three, aiPurposes: all })).not.toContain(now.banned);
+    expect(await textOf(three)).toContain(now.banned);
   });
 });

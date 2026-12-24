@@ -5,7 +5,7 @@
  * (pokrenute animacije, glatko pomicanje, ispis, novi prozor) i uklanja slučajnost.
  */
 export function uvod() {
-  const u = (window.__uzor = { raf: window.requestAnimationFrame.bind(window), elementi: [], brojevi: new WeakMap(), zapis: [], zapisa: 0, dogadaji: [], slusa: new WeakMap(), promjene: 0, podMisem: [], promijenjeni: new Set(), miruje: false });
+  const u = (window.__uzor = { raf: window.requestAnimationFrame.bind(window), elementi: [], brojevi: new WeakMap(), zapis: [], zapisa: 0, dogadaji: [], slusa: new WeakMap(), slusaVani: new Map(), promjene: 0, podMisem: [], promijenjeni: new Set(), miruje: false });
   // Isti niz „slučajnih” brojeva na obje strane.
   let s = 1;
   Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -90,6 +90,7 @@ export function uvod() {
   EventTarget.prototype.addEventListener = function (vrsta, ...x) {
     const cilj = this ?? window;
     if (cilj instanceof Element) { if (!u.slusa.has(cilj)) u.slusa.set(cilj, new Set()); u.slusa.get(cilj).add(vrsta); }
+    else if (cilj === window || cilj === document) { if (!u.slusaVani.has(cilj)) u.slusaVani.set(cilj, new Set()); u.slusaVani.get(cilj).add(vrsta); }
     return dodaj.call(cilj, vrsta, ...x);
   };
   dodaj.call(document, "DOMContentLoaded", () => new MutationObserver((m) => { u.promjene += m.length; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }));
@@ -358,7 +359,7 @@ export function kontrole(preskoci) {
   const brojac = new Map();
   const nadjene = [];
   u.elementi.forEach((e, broj) => {
-    const slusa = [...(u.slusa.get(e) ?? [])].filter((v) => RADNJE.includes(v));
+    const slusa = RADNJE.filter((v) => u.slusa.get(e)?.has(v) || (typeof e[`on${v}`] === "function" && e !== document.body));
     const nativna = e.matches(NATIVNE);
     // Element s pokazivačem ruke bez vlastite uloge: radnju mu vjerojatno daje osluškivač na pretku.
     const ruka = !nativna && getComputedStyle(e).cursor === "pointer" && getComputedStyle(e.parentElement ?? e).cursor !== "pointer" && !e.closest("label,button,a");
@@ -417,7 +418,7 @@ export const pomicni = () => window.__uzor.pomicni.map((e) => ({ broj: window.__
 export const skripte = () => [...document.scripts].map((s) => (s.src ? { adresa: s.src } : { tekst: s.textContent }));
 
 /** Pomiče element u vidno polje i vraća točku u njemu (udio širine i visine) koju ništa ne prekriva. */
-export function tocka(e) {
+export function tocka(e, samo = false) {
   const probaj = () => {
     const r = e.getClientRects()[0] ?? e.getBoundingClientRect();
     const o = e.getBoundingClientRect();
@@ -425,7 +426,7 @@ export function tocka(e) {
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.2], [0.5, 0.8], [0.08, 0.5], [0.5, 0.05], [0.02, 0.02], [0.98, 0.98]]) {
       const [x, y] = [r.x + r.width * fx, r.y + r.height * fy];
       const pod = e.getRootNode().elementFromPoint(x, y);
-      if (pod && (e.contains(pod) || (e.tagName === "LABEL" && pod === e.control))) return { x: x - o.x, y: y - o.y };
+      if (pod && (pod === e || (!samo && e.contains(pod)) || (e.tagName === "LABEL" && pod === e.control))) return { x: x - o.x, y: y - o.y };
     }
     return null;
   };

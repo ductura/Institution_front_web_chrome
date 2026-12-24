@@ -21,7 +21,7 @@ const MODIFIERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((bi
 
 /** "Ctrl+K", "Cmd+K", "Alt+F10": how the list writes the chord. */
 function chordText({ ctrlKey, metaKey, altKey, shiftKey, key }: Chord): string {
-  const named: Record<string, string> = { Escape: "Esc", ArrowUp: "↑", ArrowDown: "↓" };
+  const named: Record<string, string> = { Escape: "Esc", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
   return [ctrlKey && "Ctrl", metaKey && "Cmd", altKey && "Alt", shiftKey && "Shift", named[key] ?? (key.length === 1 ? key.toUpperCase() : key)]
     .filter(Boolean).join("+");
 }

@@ -87,12 +87,14 @@ export async function readConversations(call: Api, before?: string): Promise<Pag
   return pageOf(await attempt(() => call("messages.conversations.get", { params: undefined, query: before === undefined ? {} : { before }, body: undefined })));
 }
 
-/** One page (50) of the messages of a conversation, newest first. */
+/** One page (50) of the messages of a conversation, newest first. An answer for another conversation is no answer. */
 export async function readMessages(call: Api, conversationId: string, before?: string): Promise<PageRead<MessagePage>> {
   if (!isId(conversationId) || (before !== undefined && !isId(before))) return { kind: "notFound" };
-  return pageOf(await attempt(() => call("messages.conversation-messages.get", {
-    params: { conversationId: conversationId.toLowerCase() }, query: before === undefined ? {} : { before }, body: undefined,
+  const id = conversationId.toLowerCase();
+  const read: PageRead<MessagePage> = pageOf(await attempt(() => call("messages.conversation-messages.get", {
+    params: { conversationId: id }, query: before === undefined ? {} : { before }, body: undefined,
   })));
+  return read.kind === "ok" && read.page.conversationId.toLowerCase() !== id ? { kind: "unavailable" } : read;
 }
 
 const messageWrite = (conversationId: string) => `messages.conversation-messages.post:${conversationId.toLowerCase()}`;
@@ -141,9 +143,10 @@ export async function markConversationRead(call: Api, conversationId: string): P
 
 // Characters the server refuses in a text or a title: control characters (a line break and a tab excepted in a text)
 // and invisible ones (zero width, joiners, direction marks and overrides, the byte order mark, soft hyphen).
+// Half of a split character (a lone surrogate) cannot be sent as UTF-8 at all.
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/u;
 const CONTROL_IN_TITLE = /[\u0000-\u001f\u007f-\u009f]/u;
-const INVISIBLE = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/u;
+const INVISIBLE = /[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\p{Cs}]/u;
 
 export type TextProblem = "empty" | "tooLong" | "badCharacter";
 

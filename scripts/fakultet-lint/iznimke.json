@@ -31,15 +31,21 @@
   },
   {
     "datoteka": "src/lib/i18n/messages.en.ts",
-    "broj": 6,
-    "zadatak": "FAK-10",
-    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+    "broj": 2,
+    "zadatak": "FAK-4",
+    "razlog": "Naslov provjere oblika i stil navođenja su FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
   },
   {
     "datoteka": "src/lib/i18n/messages.hr.ts",
-    "broj": 6,
+    "broj": 2,
+    "zadatak": "FAK-4",
+    "razlog": "Naslov provjere oblika i stil navođenja su FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
+  },
+  {
+    "datoteka": "src/components/student/obavijest/notice-tools.ts",
+    "broj": 3,
     "zadatak": "FAK-10",
-    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
+    "razlog": "Verzija 2 obavijesti, koju su studenti već potvrdili, ostaje riječ po riječ; uklanja se kad poslužitelj svugdje šalje verziju 3."
   },
   {
     "datoteka": "packages/app/src/host/editor/citation-styles/catalog.ts",
@@ -124,18 +130,6 @@
     "broj": 249,
     "zadatak": "trajno",
     "razlog": "Nazivi svih fakulteta i studija za ispis; to je popis, a ne pravilo."
-  },
-  {
-    "datoteka": "packages/app/src/host/student/enrol/messages.hr.ts",
-    "broj": 1,
-    "zadatak": "FAK-10",
-    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
-  },
-  {
-    "datoteka": "packages/app/src/host/student/i18n/messages.hr.ts",
-    "broj": 2,
-    "zadatak": "FAK-10",
-    "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
   },
   {
     "datoteka": "packages/app/src/host/student/start-work/template.ts",

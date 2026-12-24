@@ -11,10 +11,11 @@ import type { NoticeView } from "./assignment-notice-read";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "./notice-gate";
 import type { NoticeWindow } from "./notice-window";
 import { NOTICE_TEMPLATE_VERSION } from "./obavijest/notice-fingerprint";
+import { noticeTools } from "./obavijest/notice-tools";
 import styles from "./AssignmentNotice.module.css";
 
 const s = t.student;
-const tools = t.teacher.tools;
+const tools = noticeTools(NOTICE_TEMPLATE_VERSION);
 const workTypes: Record<string, string> = t.teacher.assignment.workTypes;
 
 const never = () => () => {};
@@ -67,23 +68,24 @@ function ToolsCard({ view }: { view: NoticeView }) {
   const reasons = view.aiPurposeReasons ?? {};
   const banned: { text: string; why?: string }[] = [
     ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
-    ...Object.values(tools.alwaysBanned).map((text) => ({ text }))];
+    ...tools.alwaysBanned.map((text) => ({ text }))];
   return (
     <section className={styles.card} aria-labelledby="alati">
       <p className={styles.brief}>{view.instructions}</p>
       <div className={styles.rule}>
-        <h2 id="alati">{s.toolsHeading}</h2>
+        <h2 id="alati">{tools.heading}</h2>
         {allowed.length ? (
           <>
             <p className={styles.listHead}>{tools.allowed}</p>
             <ul className={styles.marks}>
               {allowed.map((p) => <li key={p}><span aria-hidden="true" className={styles.yes}>✓</span>{tools.purposes[p]}</li>)}
             </ul>
-            {Object.values(tools.conditions).map((text) => <p key={text}>{text}</p>)}
+            {tools.conditions.map((text) => <p key={text}>{text}</p>)}
           </>
         ) : (
-          <p>{s.noTools}</p>
+          <p>{tools.noTools}</p>
         )}
+        {banned.length ? <>
         <p className={styles.listHead}>{tools.banned}</p>
         <ul className={styles.marks}>
           {banned.map(({ text, why }) => (
@@ -93,6 +95,7 @@ function ToolsCard({ view }: { view: NoticeView }) {
             </li>
           ))}
         </ul>
+        </> : null}
         <p className={styles.source}>{tools.source}</p>
       </div>
     </section>

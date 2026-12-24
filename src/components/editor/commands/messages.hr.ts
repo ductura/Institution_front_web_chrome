@@ -10,6 +10,8 @@ export const editorCommandsHr = {
   find: "Traži",
   findAndReplace: "Traži i zamijeni",
   findList: "Popis pojava i zamjena",
+  jumpBack: "Natrag na mjesto prije skoka",
+  jumpForward: "Naprijed na mjesto skoka",
   focus: "Način fokusa",
   outline: "Struktura rada",
   comment: "Komentar",

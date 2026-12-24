@@ -333,9 +333,11 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
-              review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
+              review: ({ editor, scope, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
                   task={<><NoticeInstructions assignmentId={assignmentId} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
+                  {/* OC-36: the student's own check stands under the criteria it is about: the same place in every panel layout and on a phone. */}
+                  <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
                   <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
@@ -362,9 +364,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost feed={feed} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own check against the rubric goes with the notes of the part under the cursor.
-              hints: ({ editor, scope }) => <><ChapterHints editor={editor} scope={scope} workId={assignmentId} />
-                <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} /></>,
+              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
               instructions: ({ documentId, session, signedOut }) => <>

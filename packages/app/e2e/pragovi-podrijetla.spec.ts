@@ -1,7 +1,7 @@
 // ARH-E5 (D-298): the faculty's origin thresholds, read and written through the v2 routes.
 import AxeBuilder from "@axe-core/playwright";
 
-import { settle } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -40,13 +40,13 @@ const PASTED: Row = { origin: "pasted_unknown", thresholdPercent: 15, strictness
 for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
   test(`administrator upisuje i uklanja prag, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const writes = await fake(page, [PASTED]);
     await page.goto(PATH);
     const typed = page.locator('[data-origin="typed"]');
     const save = page.getByRole("button", { name: "Spremi", exact: true });
     await expect(page.locator("[data-origin]")).toHaveCount(7);
     await expect(typed).toContainText("Bez praga");
+    await setTheme(page, colorScheme);
     await axe(page);
     // Nothing to save until a value changes.
     await expect(save).toHaveCount(0);
