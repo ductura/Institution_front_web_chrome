@@ -66,8 +66,7 @@ function ToolsCard({ view }: { view: NoticeView }) {
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
   const reasons = view.aiPurposeReasons ?? {};
   const banned: { text: string; why?: string }[] = [
-    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
-    ...Object.values(tools.alwaysBanned).map((text) => ({ text }))];
+    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] }))];
   return (
     <section className={styles.card} aria-labelledby="alati">
       <p className={styles.brief}>{view.instructions}</p>
@@ -79,11 +78,11 @@ function ToolsCard({ view }: { view: NoticeView }) {
             <ul className={styles.marks}>
               {allowed.map((p) => <li key={p}><span aria-hidden="true" className={styles.yes}>✓</span>{tools.purposes[p]}</li>)}
             </ul>
-            {Object.values(tools.conditions).map((text) => <p key={text}>{text}</p>)}
           </>
         ) : (
           <p>{s.noTools}</p>
         )}
+        {banned.length ? <>
         <p className={styles.listHead}>{tools.banned}</p>
         <ul className={styles.marks}>
           {banned.map(({ text, why }) => (
@@ -93,7 +92,7 @@ function ToolsCard({ view }: { view: NoticeView }) {
             </li>
           ))}
         </ul>
-        <p className={styles.source}>{tools.source}</p>
+        </> : null}
       </div>
     </section>
   );

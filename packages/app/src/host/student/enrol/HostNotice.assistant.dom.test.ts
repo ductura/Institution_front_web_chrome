@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import HostNotice from "./HostNotice";
+import { noticeText } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,5 +101,22 @@ describe("HostNotice names the tool rule (AI-RAZINA-OBAVIJEST-IME)", () => {
   it("names nothing for a rule this app does not know", async () => {
     expect(await level({ ...base, aiPolicy: "experimental" })).toBe("|0");
     expect(await level({ ...base, aiPolicy: "toString" })).toBe("|0");
+  });
+});
+
+describe("HostNotice and the faculty's rule about AI (FAK-10, D-340)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  it("lists only what the teacher set and says that the faculty's text is not entered", async () => {
+    const listed = await render({ ...base }, (host) => {
+      expect(host.textContent).toContain(noticeText.facultyRuleNotEntered);
+      expect(host.textContent).not.toMatch(/FPZG|GenUI|Pravilo fakulteta/);
+      return String(host.querySelectorAll("section[aria-labelledby=alati] li").length);
+    });
+    expect(listed).toBe("5");
+  });
+  it("has no empty list of what is not allowed when the teacher allows every use", async () => {
+    const all = ["formatting", "proofreading", "literature_search", "transcription", "translation"];
+    expect(await textOf({ ...base, aiPurposes: all })).not.toContain(t.teacher.tools.banned);
+    expect(await textOf({ ...base })).toContain(t.teacher.tools.banned);
   });
 });

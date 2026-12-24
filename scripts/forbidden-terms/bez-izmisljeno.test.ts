@@ -13,7 +13,8 @@ const REPO = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const STEM = new RegExp(["izmi", "šlj"].join(""), "i");
 const ASCII_STEM = new RegExp(["izmi", "slj"].join(""), "i");
 const EXCEPTION_SENTENCE = ["dijelom ili u potpunosti izmi", "šljeni"].join("");
-const EXCEPTION_FILES = new Set(["locales/hr.ts", "src/lib/i18n/messages.hr.ts", "packages/app/src/host/student/i18n/messages.hr.ts"]);
+// FAK-10 (D-340): the app no longer quotes that sentence; only the copy of the server catalogue does, until the server drops it.
+const EXCEPTION_FILES = new Set(["locales/hr.ts"]);
 
 // Copies of server contract vectors and recorded golden vectors. They must stay byte-equal to the server's until
 // BEZ-IZMISLJENO-SRV lands and the generated contract is regenerated (never by hand); then this list shrinks to nothing.

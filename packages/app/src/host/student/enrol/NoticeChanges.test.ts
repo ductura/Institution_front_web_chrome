@@ -27,7 +27,7 @@ describe("noticeChanges", () => {
     expect(rows.map((row) => row.label)).toEqual([changesText.due, changesText.words, changesText.tools]);
     expect(rows[0]).toMatchObject({ before: "vrijeme 2099-01-08", after: "vrijeme 2099-01-15", changed: true });
     expect(rows[1]?.before).not.toBe(rows[1]?.after);
-    expect(rows[2]?.before).toBe("Dopušteno: korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova.");
+    expect(rows[2]?.before).toBe("Dopušteno: lektoriranje i jezična provjera vlastitih pisanih radova.");
     expect(rows[2]?.after).toContain("; pronalaženje znanstvene i stručne literature");
     expect(rows.every((row) => row.changed)).toBe(true);
   });

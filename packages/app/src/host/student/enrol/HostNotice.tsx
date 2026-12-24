@@ -1,7 +1,7 @@
 "use client";
 
 // E-6 for the app host: the notice of the shared screen with what the prototype
-// adds (who set the rule, the faculty rule, three columns) and an editor link
+// adds (who set the rule, three columns) and an editor link
 // that goes to /rad/<assignmentId>. The acknowledgment is the shared one.
 import { useEffect, useReducer, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 
@@ -67,11 +67,7 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
   ].filter(Boolean).join(" ");
   const allowed = AI_PURPOSES.filter((p) => view.aiPurposes.includes(p));
   const reasons = view.aiPurposeReasons ?? {};
-  const banned: Mark[] = [
-    ...AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] })),
-    ...Object.values(tools.alwaysBanned),
-  ];
-  const always = Object.values(tools.alwaysBanned);
+  const banned: Mark[] = AI_PURPOSES.filter((p) => !allowed.includes(p)).map((p) => ({ text: tools.purposes[p], why: reasons[p] }));
   return (
     <section className={styles.card} aria-labelledby="alati">
       <p className={styles.brief}>{view.instructions}</p>
@@ -86,22 +82,17 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
           <>
             <p className={styles.listHead}>{tools.allowed}</p>
             <Marks mark="yes" items={allowed.map((p) => tools.purposes[p])} />
-            {Object.values(tools.conditions).map((text) => <p key={text}>{text}</p>)}
           </>
         ) : (
           <p>{s.noTools}</p>
         )}
-        <p className={styles.listHead}>{tools.banned}</p>
-        <Marks mark="no" items={banned} />
-        <details className={own.faculty}>
-          <summary>{noticeText.facultyRule}</summary>
-          <h3>{noticeText.facultyAllowed}</h3>
-          <Marks mark="yes" items={AI_PURPOSES.map((p) => tools.purposes[p])} />
-          <p>{tools.conditions.own}</p>
-          <h3>{noticeText.facultyBanned}</h3>
-          <Marks mark="no" items={always} />
-        </details>
-        <p className={styles.source}>{tools.source}</p>
+        {banned.length ? (
+          <>
+            <p className={styles.listHead}>{tools.banned}</p>
+            <Marks mark="no" items={banned} />
+          </>
+        ) : null}
+        <p className={styles.source}>{noticeText.facultyRuleNotEntered}</p>
       </div>
     </section>
   );

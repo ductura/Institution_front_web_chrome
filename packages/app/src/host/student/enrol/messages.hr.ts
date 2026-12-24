@@ -29,9 +29,8 @@ export const noticeText = {
   ruleByMentor: "Pravilo je postavio {mentor}.",
   course: "Kolegij: {course}.",
   differsFromFaculty: "Razlikuje se od pravila fakulteta.",
-  facultyRule: "Pravilo fakulteta (FPZG čl. 8)",
-  facultyAllowed: "Dopušteno pravilom fakulteta",
-  facultyBanned: "Nije dopušteno pravilom fakulteta",
+  // FAK-10 (D-340, 1a): the page names no faculty's rule until that faculty's own text is on record.
+  facultyRuleNotEntered: "Za Vaš fakultet ovdje nije upisan tekst pravila o uporabi umjetne inteligencije. Vrijedi ono što odredi nastavnik.",
   eyebrow: "Prije pisanja",
   heroBefore: "Prije prve",
   heroAccent: "rečenice",
