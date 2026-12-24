@@ -3,7 +3,7 @@
 export const importHostHr = {
   open: "Uvezi tekst iz datoteke",
   title: "Uvezi tekst iz datoteke",
-  note: "Uvezeni tekst dobiva oznaku uvezeno i vrijeme uvoza, a ne oznaku teksta napisanog u Ducturi. To je zapis o tome odakle tekst dolazi, a ne dokaz o njegovu nastanku.",
+  note: "Uvezeni tekst dobiva oznaku uvezeno i vrijeme uvoza, a ne oznaku teksta upisanog u Ducturi. To je zapis o tome odakle tekst dolazi, a ne dokaz o njegovu nastanku.",
   file: "Datoteka (.docx ili .pdf, do 2 MB)",
   run: "Pregledaj uvoz",
   reading: "Čitam datoteku…",
