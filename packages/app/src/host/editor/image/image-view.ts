@@ -120,7 +120,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const crop = picture.hidden ? null : (node.attrs.crop as ImageCrop | null | undefined) ?? null;
     if (crop === null) {
       Object.assign(frame.style, { position: "", overflow: "", aspectRatio: "" });
-      Object.assign(picture.style, { position: "", width: "100%", height: "", left: "", top: "" });
+      Object.assign(picture.style, { position: "", width: "100%", height: "", inset: "" });
       return;
     }
     const across = 100 - crop.left - crop.right;
@@ -128,7 +128,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     Object.assign(frame.style, { position: "relative", overflow: "hidden", aspectRatio: `${picture.width * across} / ${picture.height * down}` });
     Object.assign(picture.style, {
       position: "absolute", width: `${10_000 / across}%`, height: `${10_000 / down}%`,
-      left: `${(-100 * crop.left) / across}%`, top: `${(-100 * crop.top) / down}%`,
+      inset: `${(-100 * crop.top) / down}% auto auto ${(-100 * crop.left) / across}%`,
     });
   };
   const save = (width: number) => {
