@@ -19,6 +19,14 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect(rows.map((r) => [r.words, r.perMinute])).toEqual([[600, 10], [300, 10]]);
   });
 
+  it("gives no speed for a session with an insertion, and leaves it out of the speed of the work", () => {
+    const spans = [s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T13:30:00Z"), s("2026-11-04T13:00:00Z", "2026-11-04T13:30:00Z")];
+    const paste = { at: s("2026-11-03T13:10:00Z", "2026-11-03T13:10:00Z"), characters: 6400, origin: "not_observed" as const };
+    const rows = sessionRows(spans, [paste], [600, 1500, 2000], ["2026-11-04T13:05:00Z"]);
+    expect(rows.map((r) => [r.inserted, r.perMinute])).toEqual([[false, 10], [true, null], [true, null]]);
+    expect(totals(rows)).toMatchObject({ words: 4100, perMinute: 10 });
+  });
+
   it("puts a listed paste into the session whose minutes hold it", () => {
     const paste = { at: s("2026-11-02T13:20:00Z", "2026-11-02T13:20:00Z"), characters: 640, origin: "not_observed" as const };
     const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T14:00:00Z")], [paste]);

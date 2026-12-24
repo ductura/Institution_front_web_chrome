@@ -10,7 +10,7 @@ import HostNotice from "./HostNotice";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const base = {
-  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, title: "Ogledni zadatak", instructions: "Upute.",
+  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, templateVersion: 2, title: "Ogledni zadatak", instructions: "Upute.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2020-01-01T00:00:00.000Z", dueAt: "2099-01-01T00:00:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], wordMin: null, wordMax: null, acknowledgedAt: null,
 } as const;

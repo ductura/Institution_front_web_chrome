@@ -2,6 +2,7 @@
 // Tables, pictures, formulas and the list of literature are taken whole, so nothing of the work is lost.
 
 import literature from "../editor/bibliography/student/SheetLiterature.module.css";
+import { writeLabel } from "./cite-label";
 
 /** The list of literature our engine derives; it is a chapter of its own, as in the prototype. */
 export const LITERATURE = "popis-literature";
@@ -49,6 +50,7 @@ export function engineSheet(source: HTMLElement): EngineSheet | null {
       const copy = part.element.cloneNode(true) as HTMLElement;
       // The copy is only read; the ids stay with the source, so nothing is found twice.
       for (const n of [copy, ...copy.querySelectorAll("[id],[contenteditable],[tabindex]")]) for (const name of ["id", "contenteditable", "tabindex"]) n.removeAttribute(name);
+      for (const n of [copy, ...copy.querySelectorAll<HTMLElement>("[data-cite-label]")]) writeLabel(n);
       if (id === LITERATURE) copy.querySelector("h2")?.remove();
       if (part.whole) paragraph.append(copy); else paragraph.append(...copy.childNodes);
     },

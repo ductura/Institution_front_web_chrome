@@ -35,4 +35,18 @@ describe("the text of our engine on the copied paper", () => {
     expect(p.querySelector("h2")).toBeNull();
     expect(list("").order).toEqual(["a"]);
   });
+
+  it("writes a citation's label as text that is not the author's own, and leaves the source as it was", () => {
+    const source = document.createElement("div");
+    source.innerHTML = `<div data-submitted-editor=""><div class="ProseMirror"><p data-node-id="a">Tekst <span class="cite" data-cite-label="[1]" contenteditable="false"></span>.<span class="cite-fn" data-cite-label="2"></span></p>
+<table><tbody><tr><td><p data-node-id="c1">Polje <span class="cite" data-cite-label="[2]"></span></p></td></tr></tbody></table></div></div>`;
+    const sheet = engineSheet(source)!;
+    const [passage, table] = sheet.order.map((id) => { const p = document.createElement("p"); sheet.fill(p, id); return p; });
+    expect(passage!.textContent).toBe("Tekst [1].2");
+    expect(passage!.querySelector("sup")!.textContent).toBe("2");
+    expect([...passage!.querySelectorAll("[data-atom]")].map((part) => part.textContent)).toEqual(["[1]", "2"]);
+    expect(passage!.querySelector("[data-cite-label]")).toBeNull();
+    expect(table!.textContent).toContain("Polje [2]");
+    expect(source.querySelectorAll("[data-cite-label]")).toHaveLength(3);
+  });
 });

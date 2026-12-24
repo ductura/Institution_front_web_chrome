@@ -77,6 +77,7 @@ const SKELETON = `<a class="skip" href="#material">Na rad</a>
 <header id="mast"></header>
 <div id="spread">
 <section id="reading" aria-label="Predani rad"><div id="bar"></div>
+<p id="standing" role="status"></p>
 <div id="flow" tabindex="0" role="region" aria-label="Čitanje rada"><article id="material" tabindex="-1"></article></div>
 </section>
 <button type="button" id="veil" aria-label="Zatvori bočni pregled" data-act="hideAside" hidden></button>
@@ -129,6 +130,10 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const small = () => matchMedia("(max-width:980px)").matches;
   const short = (n: number) => String(n).padStart(2, "0");
 
+  function standing() {
+    const box = el("standing"), text = data.notice ?? "";
+    if (box.textContent !== text) box.textContent = text;
+  }
   function message(text: string, sticky = false) {
     const box = el("notice"); clearTimeout(infoTimer); box.textContent = text;
     if (!sticky) infoTimer = setTimeout(() => { box.textContent = ""; }, 2950);
@@ -606,7 +611,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   window.addEventListener("afterprint", () => $("#fr-print")?.remove(), on);
   window.addEventListener("resize", () => { if (!small()) { hideAside(); if (panel === "info") { panel = "contents"; renderSide(); } } float.hidden = true; syncChapter(); }, on);
 
-  theme(); view("read");
+  theme(); standing(); view("read");
 
   return {
     kit,
@@ -621,7 +626,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
       if (next.place !== data.place) place = next.place;
       data = next;
       if (!versionOf(from) || from >= data.revision) from = earlier().at(-1)?.revision ?? 0;
-      mast(); bar(); draw(); renderSide();
+      standing(); mast(); bar(); draw(); renderSide();
       flow.scrollTop = kept; syncChapter();
     },
     destroy() {

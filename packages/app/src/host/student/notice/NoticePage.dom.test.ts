@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const notice = (assignmentId: string, title: string) => ({
   kind: "available", readAt: null, view: {
-    assignmentId, title, versionNo: 1, instructions: "Pročitajte upute prije početka.",
+    assignmentId, title, versionNo: 1, templateVersion: 2, instructions: "Pročitajte upute prije početka.",
     opensAt: "2020-01-01T00:00:00.000Z", dueAt: "2099-01-01T00:00:00.000Z",
     workType: "essay", evidenceProfile: "basic", wordMin: 1000, wordMax: 2000,
     aiPolicy: "prohibited", aiPurposes: [], acknowledgedAt: null,

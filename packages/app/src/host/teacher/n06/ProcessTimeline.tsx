@@ -3,7 +3,7 @@
 // PRIKAZ-RADA-GRAF (Daniel 5. 12. 2026.): "Kako je rad nastao" as a picture the teacher reads at a glance: the work in
 // big figures, the sessions as the curve of the public page's "Kako radi", the chosen session as the public page's
 // "Ta sesija" panel with arrows to step through, and the share of the work as its "Nastanak teksta". Measures per
-// D-317: a fact, not a verdict. With the rhythm off, neither pauses nor rhythm are shown.
+// D-317: a fact, not a verdict. With the rhythm off, neither pauses, rhythm nor speed are shown.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LinkArrow, reducedMotion } from "@ductura/ui";
 
@@ -17,7 +17,7 @@ import { curveOf } from "./curve-model";
 import { workFrameMessages as text } from "./messages.hr";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { pauseText, rhythmOf, sessionRows, sessionShare, shareSegments, totals } from "./timeline-model";
-import { readTimelineRhythm } from "./timeline-read";
+import { readTimelineRhythm, readTimelineWords, type TimelineWords } from "./timeline-read";
 import { SAMPLE_ON, sampleBursts, sampleComposition, samplePastes, sampleSessions, sampleWords } from "./timeline-sample";
 import styles from "./timeline.module.css";
 import MiniSessions, { type SessionOrigin } from "./MiniSessions";
@@ -42,16 +42,18 @@ function Count({ n }: { n: number }) {
   return <b ref={ref}>{n}</b>;
 }
 
-export default function ProcessTimeline({ documentId, summary, replayHref, replayOrigin = "summary", summaryHref = null }: {
+export default function ProcessTimeline({ documentId, summary, replayHref, replayOrigin = "summary", summaryHref = null, plain = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null;
   replayOrigin?: SessionOrigin;
   /** The live work page keeps the session strip but links out for the full curve and details. */
   summaryHref?: string | null;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
 }) {
   const compact = summaryHref !== null;
   const [composition, setComposition] = useState<OriginComposition | null>(SAMPLE_ON ? sampleComposition : null);
   const [chosen, setChosen] = useState<number | null>(null);
-  // Null while the rhythm is off for the work or cannot be read: then neither pauses nor rhythm are shown.
+  // Null while the rhythm is off for the work or cannot be read: then neither pauses, rhythm nor speed are shown.
   const [bursts, setBursts] = useState<readonly { gapsMs: readonly number[]; recordedAt: string }[] | null>(SAMPLE_ON ? sampleBursts : null);
   useEffect(() => {
     if (SAMPLE_ON) return;
@@ -62,9 +64,18 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
   }, [documentId]);
 
   const read = summary?.kind === "ok" ? summary.summary : null;
+  const items = read?.sessions.items;
+  const [added, setAdded] = useState<{ readonly of: typeof items; readonly read: TimelineWords | null } | null>(null);
+  useEffect(() => {
+    if (SAMPLE_ON || items === undefined || items.length === 0) return;
+    let live = true;
+    void readTimelineWords(documentId, items).then((next) => { if (live) setAdded({ of: items, read: next }); });
+    return () => { live = false; };
+  }, [documentId, items]);
+  const known = added !== null && added.of === items ? added.read : null;
   // Memoised so the curve is drawn again only when the record changes, not when a session is chosen.
   const rows = useMemo(() => (SAMPLE_ON ? sessionRows(sampleSessions, samplePastes, sampleWords)
-    : read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed)), [read]);
+    : read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed, known?.words ?? null, known?.insertedAt)), [read, known]);
   // A return from replay reselects the same session even if newer sessions have arrived.
   const restored = useRef<string | null>(null);
   useEffect(() => {
@@ -89,7 +100,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
   const step = (by: number) => current !== null && setChosen(Math.max(0, Math.min(rows.length - 1, current + by)));
 
   return (
-    <section className={`panel ${styles.timeline}${compact ? ` ${styles.compact}` : ""}`} aria-labelledby="kako-je-nastao">
+    <section className={plain ? styles.plain : `panel ${styles.timeline}${compact ? ` ${styles.compact}` : ""}`} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {SAMPLE_ON && <p className={styles.sample}>{text.timelineSample}</p>}
@@ -103,7 +114,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
           {sum.words !== null && <div><dt>{text.statWords(sum.words)}</dt><dd><Count n={sum.words} /></dd></div>}
           <div><dt>{text.statSessions(rows.length)}</dt><dd><Count n={rows.length} /></dd></div>
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
-          {sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
+          {bursts !== null && sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
         {!SAMPLE_ON && replayHref && <MiniSessions key={documentId} rows={rows} replayHref={replayHref}
           replayOrigin={replayOrigin} selected={chosen ?? 0} />}
@@ -125,7 +136,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                 <dl className={styles.facts}>
                   <div><dt>{text.sLength}</dt><dd>{duration(open.minutes)}</dd></div>
                   <div><dt>{text.sWords}</dt><dd>{dash(open.words, String)}</dd></div>
-                  <div><dt>{text.sSpeed}</dt><dd>{dash(open.perMinute, text.perMinute)}</dd></div>
+                  {bursts !== null && <div><dt>{text.sSpeed}</dt><dd>{open.inserted ? text.speedInserted : dash(open.perMinute, text.perMinute)}</dd></div>}
                 </dl>
                 {part !== null && (
                   <div className={styles.part}>

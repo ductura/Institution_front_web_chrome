@@ -26,6 +26,13 @@ export type StyleCall = ApiCall<"student.text-check-config.get">;
 
 const fallback = (): InstitutionStyle => ({ kind: "fallback", id: DEFAULT_STYLE_ID, style: citationStyleOf(DEFAULT_STYLE_ID)! });
 
+/** What a style id sent by the server is shown as. */
+export function institutionStyleOf(id: unknown): InstitutionStyle {
+  if (isStyleId(id)) return { kind: "style", id, style: citationStyleOf(id)! };
+  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: citationStyleOf(DEFAULT_STYLE_ID)! };
+  return fallback();
+}
+
 /** Reads the style through the shared client. Anything but a 200 with a body is "error", never "empty". */
 export async function readInstitutionStyle(call: StyleCall, assignmentId: string): Promise<InstitutionStyle> {
   let answer: Awaited<ReturnType<StyleCall>>;
@@ -36,10 +43,7 @@ export async function readInstitutionStyle(call: StyleCall, assignmentId: string
   }
   if (!answer.ok || answer.status !== 200) return { kind: "error" };
   if (typeof answer.body !== "object" || answer.body === null) return { kind: "error" };
-  const id = (answer.body as { citationStyle?: unknown }).citationStyle;
-  if (isStyleId(id)) return { kind: "style", id, style: citationStyleOf(id)! };
-  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: citationStyleOf(DEFAULT_STYLE_ID)! };
-  return fallback();
+  return institutionStyleOf((answer.body as { citationStyle?: unknown }).citationStyle);
 }
 
 export const liveInstitutionStyle = (assignmentId: string) =>

@@ -11,6 +11,8 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { TableBar, type TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_ACTION_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { askForCaption } from "../caption/caption-edit.ts";
+import { captionHr } from "../caption/messages.hr.ts";
 import { ColumnPreview } from "./ColumnPreview";
 import { tableHr as t } from "./messages.hr.ts";
 import {
@@ -125,6 +127,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       </div>
       <p role="status" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}</p>
       <p data-table-keys="">{t.keysHint}</p>
+      <Button tone="quiet" aria-haspopup="dialog" onClick={() => { const now = tableTarget(editor); if (now) askForCaption(editor.view.dom, { pos: now.pos }); }}>{captionHr.open}</Button>
       <ColumnPreview table={table} />
       <p role="status" data-table-announce="">{announce}</p>
       {refused && <p role="alert">{t.barRefused}</p>}

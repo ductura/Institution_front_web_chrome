@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+// ED-POB-94: a click on the caption or the source of a table, a picture or a listing opens its fields; saving is one undo
+// step that touches only what changed, and a work that cannot be written in opens nothing.
+import { Editor, type JSONContent } from "@tiptap/core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
+import { codeViewPlugin } from "../code-block/code-view";
+import { imageViewPlugin } from "../image/image-view";
+import { CaptionHost } from "./CaptionHost";
+import { askForCaption } from "./caption-edit";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame = (cb) => { cb(); return 0; };
+const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
+Range.prototype.getClientRects = rects as never;
+Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 })) as never;
+Element.prototype.getClientRects = rects as never;
+
+const table = { type: "table", attrs: { rows: [["Grad", "Broj"], ["Zadar", "2"]], header: true, stripes: false, landscape: false, title: "Stari naslov", source: "izrada autora" } };
+const image = { type: "image", attrs: { widthPercent: 60, align: "center", landscape: false, title: "Vrt" } };
+const code = { type: "codeBlock", attrs: { language: "c", caption: "Zbroj" }, content: [{ type: "text", text: "int x;" }] };
+const content: JSONContent = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "uvod" }] }, table, image, code] };
+
+let editor: Editor;
+let root: Root | null = null;
+let mount: HTMLElement;
+afterEach(() => { act(() => root?.unmount()); editor.destroy(); document.body.replaceChildren(); });
+
+async function render(version: 4 | 5 = 4) {
+  const element = document.body.appendChild(document.createElement("div"));
+  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), content });
+  editor.registerPlugin(imageViewPlugin(() => undefined));
+  editor.registerPlugin(codeViewPlugin(() => undefined));
+  // A new block gets its id a moment later; compared documents must have them already.
+  await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  mount = document.body.appendChild(document.createElement("div"));
+  root = createRoot(mount);
+  await act(async () => { root!.render(createElement(CaptionHost, { editor })); });
+}
+const click = (selector: string) => act(async () => { editor.view.dom.querySelector(selector)!.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })); });
+const windowOf = () => mount.querySelector<HTMLElement>('[role="dialog"]');
+const inputs = () => Array.from(windowOf()!.querySelectorAll("input"));
+const type = (input: HTMLInputElement, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const press = (label: string) => act(async () => { Array.from(windowOf()!.querySelectorAll("button")).find((b) => b.textContent === label)!.click(); });
+const attrs = (name: string) => editor.getJSON().content!.find((node) => node.type === name)!.attrs!;
+
+describe("CaptionHost", () => {
+  it("opens a table's title and source at the clicked one, and saves both without touching the cells", async () => {
+    await render();
+    await click("[data-table-source]");
+    expect(windowOf()!.getAttribute("aria-label")).toBe("Natpis tablice");
+    expect(inputs().map((input) => input.value)).toEqual(["Stari naslov", "izrada autora"]);
+    expect(document.activeElement).toBe(inputs()[1]);
+    await type(inputs()[0]!, "  Novi naslov ");
+    await type(inputs()[1]!, "");
+    await press("Spremi");
+    expect(windowOf()).toBeNull();
+    expect(attrs("table")).toMatchObject({ title: "Novi naslov", source: null, rows: table.attrs.rows, header: true });
+    editor.commands.undo();
+    expect(attrs("table")).toMatchObject({ title: "Stari naslov", source: "izrada autora" });
+  });
+
+  it("changes a picture's caption and a listing's title in place, and Enter saves", async () => {
+    await render();
+    await click("figure[data-image] figcaption");
+    expect(document.activeElement).toBe(inputs()[0]);
+    await type(inputs()[0]!, "Vrt u proljeće");
+    await act(async () => { inputs()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    expect(attrs("image")).toMatchObject({ title: "Vrt u proljeće", widthPercent: 60 });
+    await click("[data-code-title]");
+    expect(inputs()).toHaveLength(1);
+    await type(inputs()[0]!, "Zbroj brojeva");
+    await press("Spremi");
+    expect(attrs("codeBlock")).toMatchObject({ caption: "Zbroj brojeva", language: "c" });
+  });
+
+  it("offers the picture's description only in a document that can hold it", async () => {
+    await render();
+    await click("figure[data-image] figcaption");
+    expect(inputs()).toHaveLength(2);
+    act(() => root!.unmount()); root = null; editor.destroy(); document.body.replaceChildren();
+    await render(5);
+    await click("figure[data-image] figcaption");
+    expect(inputs()).toHaveLength(3);
+    await type(inputs()[2]!, "Tri gredice uz zid");
+    await press("Spremi");
+    expect(attrs("image")).toMatchObject({ alt: "Tri gredice uz zid", title: "Vrt" });
+  });
+
+  it("changes nothing on Odustani or an unchanged save, and keeps the change on a click back into the text", async () => {
+    await render();
+    const before = editor.state.doc;
+    await click('[data-atom="table"] caption');
+    await type(inputs()[0]!, "Drugo");
+    await press("Odustani");
+    await click('[data-atom="table"] caption');
+    await press("Spremi");
+    expect(editor.state.doc).toBe(before);
+    await click('[data-atom="table"] caption');
+    await type(inputs()[0]!, "Treće");
+    await act(async () => { editor.view.dom.querySelector("p")!.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    expect(windowOf()).toBeNull();
+    expect(attrs("table").title).toBe("Treće");
+  });
+
+  it("keeps the fields and says why when the document refuses the text", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await type(inputs()[0]!, "Naslov\u202e obrnut");
+    await press("Spremi");
+    expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
+    expect(inputs()[0]!.value).toBe("Naslov\u202e obrnut");
+    expect(attrs("table").title).toBe("Stari naslov");
+  });
+
+  it("opens from the bar's button, and not at all from a cell or in a work that cannot be written in", async () => {
+    await render();
+    await click('[data-row="1"][data-col="0"]');
+    expect(windowOf()).toBeNull();
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "image") pos = offset; });
+    await act(async () => { askForCaption(editor.view.dom, { pos }); });
+    expect(windowOf()!.getAttribute("aria-label")).toBe("Natpis slike");
+    await press("Odustani");
+    editor.setEditable(false);
+    await click('[data-atom="table"] caption');
+    await act(async () => { askForCaption(editor.view.dom, { pos }); });
+    expect(windowOf()).toBeNull();
+  });
+});

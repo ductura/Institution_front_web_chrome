@@ -4,17 +4,17 @@
 export const rhythmMessages = {
   title: "Ritam unosa",
   intro:
-    "Sirovi zapis: kada je zabilježen svaki niz unosa, koliko razmaka ima i koliko je milisekundi trajao svaki razmak. Ništa se ne zbraja, ne uspoređuje i ne ocjenjuje.",
+    "Sirovi zapis: kada je zabilježen svaki niz unosa, koliko razmaka ima i koliko je milisekundi trajao svaki razmak. To je zapis, ne ocjena.",
   notProof: "Ritam je zapis o unosu, ne o autorstvu. To nije dokaz autorstva.",
-  kept: "Bilježe se razmaci u milisekundama, ne tipke, i samo u polju za pisanje u Ducturi. Ritam se briše 30 dana nakon predaje.",
+  kept: "Bilježe se razmaci u milisekundama, ne tipke, i samo u polju za pisanje u Ducturi. Ritam se čuva uz rad i briše zajedno s njim.",
   part:
-    "Dio teksta uz pojedini niz poslužitelj zasad ne daje, pa su nizovi poredani po vremenu. Što je u tom razdoblju upisano, vidi se u kartici „Reprodukcija”.",
+    "Dio teksta uz pojedini niz poslužitelj zasad ne daje, pa su nizovi poredani po vremenu. Što je u tom razdoblju upisano, vidi se u reprodukciji.",
   loading: "Učitavanje ritma unosa…",
   unavailable: "Ritam unosa trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty:
-    "Nema zabilježenog ritma. Ritam se ne bilježi dok je isključen, a briše se 30 dana nakon predaje; to je uobičajeno stanje, ne greška.",
+    "Nema zabilježenog ritma. Ritam se ne bilježi dok je isključen, a student ga može obrisati; to je uobičajeno stanje, ne greška.",
   caption: (shown: number, total: number) =>
     shown === total ? `Nizovi unosa (${total})` : `Nizovi unosa: prikazano ${shown} od ${total}`,
   colAt: "Zabilježeno",

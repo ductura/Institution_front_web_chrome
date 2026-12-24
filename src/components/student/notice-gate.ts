@@ -4,13 +4,13 @@
 // no evidence for this assignment may leave the browser before it.
 //
 // DAN-306 (#1502 B1): the request carries the fingerprint of the notice this
-// screen showed, computed here with the template version of this bundle. The
+// screen showed, computed here with the template version it showed. The
 // server records the acknowledgment only if its own fingerprint of the
 // stored version is the same, so a student never confirms a text they did
 // not see.
 import { createApi } from "../../client/api";
 
-import { NOTICE_TEMPLATE_VERSION, noticeFingerprint, type NoticeFingerprintInput } from "./obavijest/notice-fingerprint";
+import { noticeFingerprint, type NoticeFingerprintInput, type NoticeTemplateVersion } from "./obavijest/notice-fingerprint";
 
 export type AckError = "stale" | "unauthorized" | "forbidden" | "invalid" | "unavailable";
 
@@ -63,7 +63,7 @@ function isInstant(value: string): boolean {
 }
 
 /** The notice as the screen shows it: the version and every field that enters its fingerprint. */
-export type ShownNotice = Omit<NoticeFingerprintInput, "templateVersion"> & { assignmentId: string; versionNo: number };
+export type ShownNotice = Omit<NoticeFingerprintInput, "templateVersion"> & { templateVersion: NoticeTemplateVersion; assignmentId: string; versionNo: number };
 
 /**
  * WEB-12: the acknowledgment goes through createApi on
@@ -80,7 +80,7 @@ export async function acknowledgeNotice(notice: ShownNotice, api: Api = createAp
     // Only the fields of the fingerprint, so that nothing else of the view
     // can change it. Without Web Crypto it fails and nothing is sent.
     fingerprint = await noticeFingerprint({
-      templateVersion: NOTICE_TEMPLATE_VERSION,
+      templateVersion: notice.templateVersion,
       title: notice.title,
       instructions: notice.instructions,
       workType: notice.workType,

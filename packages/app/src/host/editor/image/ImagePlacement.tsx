@@ -6,6 +6,8 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Button, Dialog } from "@ductura/ui";
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar";
+import { askForCaption } from "../caption/caption-edit";
+import { captionHr } from "../caption/messages.hr";
 import { imageHostHr as t } from "./messages.hr";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
@@ -86,6 +88,7 @@ export function ImagePlacement({ editor }: { editor: Editor }) {
   if (!selected && !target) return null;
   return <BelowBar>
     <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setTarget(selected)}>{t.placement}</Button>
+    {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
     {target && <Placement editor={editor} selection={target} close={() => setTarget(null)} />}
   </BelowBar>;
 }

@@ -1,4 +1,6 @@
 // Interface copy of the teacher's submissions table and the submitted version (WEB-1502).
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
+
 export const submissionsMessages = {
   pageTitle: "Predaje zadatka",
   pageLead: "Predane verzije rada po studentu. Predana verzija otvara se samo za čitanje, a svako otvaranje se bilježi.",
@@ -26,7 +28,7 @@ export const submissionsMessages = {
   versionTitle: "Predana verzija",
   versionNote: "Predana verzija je samo za čitanje.",
   versionLoading: "Učitavam predanu verziju.",
-  styleFailed: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu.",
+  styleFailed: submissionStyleHr.failed,
   replay: "Reprodukcija predane verzije",
   replayLoading: "Provjeravamo zapis predane verzije.",
   replayUnavailable: "Zapis nije moguće povezati s ovom predajom. Radna verzija nije prikazana.",

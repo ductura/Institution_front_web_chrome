@@ -2,12 +2,12 @@ import { expect, it, vi } from "vitest";
 import { createApi } from "./api";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { readStudentNotice } from "./student-notice";
-import { NOTICE_TEMPLATE_VERSION } from "../components/student/obavijest/notice-fingerprint";
+import { NOTICE_TEMPLATE_VERSIONS } from "../components/student/obavijest/notice-fingerprint";
 
 const ORIGIN = "https://ductura.example.invalid";
 const vector = vectors.find(({ route, name }) => route === "student.notice.get" && name === "unread")!;
 // The contract example is used as is: if the server template and the client
-// template differ, this test must fail.
+// templates differ, this test must fail.
 const body = vector.response.body;
 const assignmentId = vector.request.params!.assignmentId!;
 
@@ -27,6 +27,10 @@ it("reads the current notice and its read and acknowledgment status from the ser
     new URL(`${ORIGIN}/api/v1/student/assignments/${assignmentId}/notice`),
     expect.objectContaining({ method: "GET" }),
   );
+});
+
+it.each(NOTICE_TEMPLATE_VERSIONS)("reads template %s and says which one it is, for the text and the fingerprint", async (templateVersion) => {
+  expect(await readStudentNotice(assignmentId, client({ ...body, templateVersion }).api)).toMatchObject({ kind: "available", view: { templateVersion } });
 });
 
 // F4-STU-R11: the previous version the student saw, when the teacher changed the notice (API 1.170.0).
@@ -71,7 +75,7 @@ it("treats an invalid assignment id as not found before issuing the request", as
 it.each([
   { assignmentId: "00000000-0000-4000-8000-000000000002" },
   { templateVersion: 1 },
-  { templateVersion: NOTICE_TEMPLATE_VERSION + 1 },
+  { templateVersion: Math.max(...NOTICE_TEMPLATE_VERSIONS) + 1 },
   { opensAt: "2026-02-31T08:00:00.000Z" },
   { aiPolicy: "prohibited" },
   { unexpected: true },
