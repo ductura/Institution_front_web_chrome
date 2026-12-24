@@ -222,6 +222,7 @@ export const panelMessages = {
   noChanges: "Nema promjena za prikaz.",
   kindStudio: "Iz Studija",
   kindType: "Utipkavanje",
+  kindAdded: "Dodavanje teksta",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",
   kindReplace: "Zamjena teksta",

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createApi } from "../../../../../../src/client/api";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { PAGES, resolve, type Page } from "../../../routes";
-import { deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall } from "./contract";
+import { ORIGIN_KINDS } from "../../shared/provenance/origin";
+import { THRESHOLD_KINDS, deleteThreshold, parsePercent, putThreshold, readThresholds, type ThresholdCall, type ThresholdKind } from "./contract";
 import { stubCall, type LooseReply } from "../../shared/api-call-stub";
 import { DEMO_THRESHOLDS, fakeThresholdServer } from "./fake-port";
 import { thresholdMessages as t } from "./messages.hr";
@@ -17,14 +18,35 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
     expect(await readThresholds(fakeThresholdServer().call)).toEqual({ kind: "ready", thresholds: [] });
   });
 
-  it("reads and writes a threshold of unknown input, last in the order", async () => {
-    const row = { origin: "unknown_input", thresholdPercent: 5, strictness: "hard" } as const;
-    const server = fakeThresholdServer({ thresholds: [row, ...DEMO_THRESHOLDS] });
-    const read = await readThresholds(server.call);
-    expect(read.kind === "ready" && read.thresholds.map((r) => r.origin)).toEqual(["assistant_inserted", "pasted_unknown", "unknown_input"]);
-    expect(await putThreshold(server.call, "unknown_input", "7", "soft")).toEqual({ kind: "saved" });
-    expect(await deleteThreshold(server.call, "unknown_input")).toEqual({ kind: "saved" });
-    expect(server.calls.slice(1).map((c) => c.params)).toEqual([{ origin: "unknown_input" }, { origin: "unknown_input" }]);
+  it.each([["D-345", "typed"], ["D-343", "unknown_input"]])("%s: %s holds no threshold; a row an older server still lists is left out and the rest is read", async (_decision, origin) => {
+    const old = { origin, thresholdPercent: 5, strictness: "hard" };
+    const read = await readThresholds(fakeThresholdServer({ body: { thresholds: [old, ...DEMO_THRESHOLDS] } }).call);
+    expect(read).toEqual({ kind: "ready", thresholds: [DEMO_THRESHOLDS[1], DEMO_THRESHOLDS[0]] });
+    expect(await readThresholds(fakeThresholdServer({ body: { thresholds: [old] } }).call)).toEqual({ kind: "ready", thresholds: [] });
+    // Left out only once the whole answer is checked: a bad or a doubled row of it still makes the answer unusable.
+    for (const thresholds of [[{ ...old, thresholdPercent: 101 }], [old, old]])
+      expect(await readThresholds(fakeThresholdServer({ body: { thresholds } }).call)).toEqual({ kind: "unavailable" });
+    const server = fakeThresholdServer();
+    expect(await putThreshold(server.call, origin as ThresholdKind, "7", "soft")).toEqual({ kind: "notSent" });
+    expect(await deleteThreshold(server.call, origin as ThresholdKind)).toEqual({ kind: "notSent" });
+    expect(server.calls).toEqual([]);
+  });
+
+  it("reads the five kinds from an older server that lists both old thresholds, or all seven", async () => {
+    const row = (origin: string) => ({ origin, thresholdPercent: 5, strictness: "hard" });
+    const read = async (origins: readonly string[]) => {
+      const answer = await readThresholds(fakeThresholdServer({ body: { thresholds: origins.map(row) } }).call);
+      return answer.kind === "ready" ? answer.thresholds.map((threshold) => threshold.origin) : answer.kind;
+    };
+    expect(await read(["typed", "unknown_input"])).toEqual([]);
+    expect(await read(ORIGIN_KINDS)).toEqual(THRESHOLD_KINDS);
+  });
+
+  it("the five kinds with a threshold keep the order of the closed list, whose last kind is unknown_input", () => {
+    expect(THRESHOLD_KINDS).toEqual(["assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"]);
+    // An administrator's older page writes the kinds in this order and stops at the first refusal, so a refused
+    // unknown_input comes after every other kind is written.
+    expect(ORIGIN_KINDS).toEqual(["typed", ...THRESHOLD_KINDS, "unknown_input"]);
   });
 
   it("refuses an answer outside the contract as a whole", async () => {
@@ -53,7 +75,7 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
 
   it("claims a write neither done nor undone unless the server said so", async () => {
     const answer = (result: LooseReply): ThresholdCall => stubCall<ThresholdCall>(async () => result);
-    const both = async (call: ThresholdCall) => [(await putThreshold(call, "typed", "20", "soft")).kind, (await deleteThreshold(call, "typed")).kind];
+    const both = async (call: ThresholdCall) => [(await putThreshold(call, "imported_file", "20", "soft")).kind, (await deleteThreshold(call, "imported_file")).kind];
     // The server's own refusals: nothing was written.
     expect(await both(fakeThresholdServer({ status: 401 }).call)).toEqual(["signedOut", "signedOut"]);
     expect(await both(fakeThresholdServer({ status: 403 }).call)).toEqual(["denied", "denied"]);
@@ -78,13 +100,13 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
   it("never sends an invalid percent or strictness", async () => {
     for (const typed of ["", "abc", "-1", "101", "1.5", "1e2", "15%", "+5", "0x10", "1000"]) {
       const server = fakeThresholdServer();
-      expect(await putThreshold(server.call, "typed", typed, "hard")).toEqual({ kind: "notSent" });
+      expect(await putThreshold(server.call, "imported_file", typed, "hard")).toEqual({ kind: "notSent" });
       expect(server.calls).toEqual([]);
       expect(parsePercent(typed)).toBeNull();
       expect(checkDraft({ percent: typed, strictness: "hard" })).toEqual({ percent: t.percentInvalid });
     }
     const server = fakeThresholdServer();
-    expect(await putThreshold(server.call, "typed", "10", "")).toEqual({ kind: "notSent" });
+    expect(await putThreshold(server.call, "imported_file", "10", "")).toEqual({ kind: "notSent" });
     expect(server.calls).toEqual([]);
     expect(checkDraft({ percent: "0", strictness: "" })).toEqual({ strictness: t.strictnessMissing });
     expect(checkDraft({ percent: "100", strictness: "soft" })).toEqual({});
@@ -111,7 +133,7 @@ describe("PIL-P1-PRAGOVI-ADMIN route and text", () => {
   });
 
   it("holds no forbidden term in its text", () => {
-    const texts = [t.title, t.lead, t.notice, t.listTitle, t.loading, t.none, t.shown(15, "soft"), t.percent, t.hint, t.fieldFor(t.percent, t.kinds.typed), t.percentInvalid,
+    const texts = [t.title, t.lead, t.notice, t.listTitle, t.loading, t.none, t.shown(15, "soft"), t.percent, t.hint, t.fieldFor(t.percent, t.kinds.imported_file), t.percentInvalid,
       t.strictnessLabel, t.strictnessPick, t.strictnessMissing, t.save, t.remove, t.saved(1), t.saved(3), t.removed,
       t.retry, t.reload, t.stale, t.denied, t.removeFor("x"),
       ...Object.values(t.strictness), ...Object.values(t.kinds), ...Object.values(t.readErrors), ...Object.values(t.writeErrors)];

@@ -3,6 +3,7 @@
 // The top bar of the replay window (REP-1): brand mark and title on the left; search, look, help, text-only, the sheet theme
 // and the close button on the right. The four tools only call the optional callbacks they are given; their work is wired in
 // by other steps. No role="group" here: the first group of the window is the deck.
+import { DucturaMark } from "@ductura/ui";
 import type { ReactNode, Ref } from "react";
 
 import { displayMessages as dm } from "./display.messages.hr";
@@ -23,12 +24,7 @@ export function TopBar({ review, compare, onCompare, note, onSearch, onLook, onH
     <header className={styles.top}>
       <div className={styles.row}>
         <span className={styles.brand}>
-          <svg className={styles.mark} viewBox="0 0 46 40" aria-hidden="true" focusable="false" fill="none">
-            <path fill="currentColor" d="M1 1 28.5 16.2 23 22 13 16Z" />
-            <path fill="currentColor" opacity=".69" d="m13.3 17.4 10.1 6.2-5.3 3.1Z" />
-            <path fill="currentColor" d="M5 38 24.7 22.2l7.8-8.3c1.7-1.6 3.3-2.1 5.3-1.1l6.5 2-6.1 1.4-8 9.2L17.6 29l-1.2 8.6-2.4-6.8z" />
-            <path fill="currentColor" opacity=".77" d="m22.5 11.6 6.1 3.4 3.4-3.4 4.5-9.5z" />
-          </svg>
+          <DucturaMark className={styles.mark} />
           <span>{m.barBrand}<i className={styles.dot}>.</i></span>
         </span>
         <h2 className={styles.title}>{m.barTitle}</h2>

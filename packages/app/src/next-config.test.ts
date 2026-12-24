@@ -30,6 +30,11 @@ describe("next.config (LOK-WEB-6)", () => {
     expect(nextConfig.allowedDevOrigins).toContain("127.0.0.1");
   });
 
+  it("draws no dev tools button over the shell and sends no X-Powered-By", () => {
+    expect(nextConfig.devIndicators).toBe(false);
+    expect(nextConfig.poweredByHeader).toBe(false);
+  });
+
   it("keeps the host under /aplikacija/", () => {
     expect(nextConfig.basePath).toBe("/aplikacija");
     // The build's own files go under the basePath too (/aplikacija/_next/); no second prefix (D-318).

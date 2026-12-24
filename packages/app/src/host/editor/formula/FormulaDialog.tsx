@@ -18,6 +18,7 @@ import ogl from "../shell/ogl-dialog.module.css";
 import { offerTex, tabOfShape, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
 import { FormulaGallery } from "./FormulaGallery.tsx";
+import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
 import { FormulaShapePanel } from "./FormulaShapePanel.tsx";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
@@ -27,8 +28,6 @@ import { renderTex } from "./render.ts";
 import { buildShape, findShapes, shapeAtCaret, shapeKeys, type FoundShape, type ShapeOptions } from "./shapes.ts";
 import { HOLE, applyTemplate, countHoles, hasHoles, nextHole } from "./templates.ts";
 import { isMultiline } from "./units.ts";
-
-import "katex/dist/katex.min.css";
 
 export type FormulaDialogResult = { kind: FormulaKind; tex: string };
 
@@ -259,8 +258,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
       <div className={styles.stage}>
         <div className={`${styles.math} ${styles.preview}`} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
           {typed && limit.reason !== "too-long"
-            // KaTeX output with trust off (render.ts).
-            ? <span dangerouslySetInnerHTML={{ __html: stretchBars(preview.html) }} />
+            ? <FormulaHtml html={stretchBars(preview.html)} />
             : <span className={styles.empty}>{t.previewEmpty}</span>}
         </div>
         <div className={styles.bar} data-empty={typed || past.length ? undefined : ""}>

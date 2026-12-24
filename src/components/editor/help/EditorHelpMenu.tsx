@@ -1,6 +1,7 @@
 "use client";
 
 import { ContextMenu, type MenuPoint } from "@ductura/ui";
+import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 
 import { anchorBox, OPEN_FROM_MORE } from "../../../../packages/app/src/host/editor/toolbar/toolbar-fit";
@@ -28,7 +29,7 @@ export function requestEditorGuide() {
   document.querySelector("[data-student-tools]")?.dispatchEvent(new Event(OPEN_GUIDE));
 }
 
-export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) => void }) {
+export function EditorHelpMenu({ editor, onSelect }: { editor: Editor | null; onSelect: (view: EditorHelpView) => void }) {
   const [open, setOpen] = useState(false);
   // ED-DIZ: folded into Više, the box is hidden, so its own list cannot show; the same items open at Više instead.
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
@@ -56,6 +57,8 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
     if (key === TOUR_ITEM) guide.start();
     else if (Object.hasOwn(views, key)) onSelect(key as EditorHelpView);
   };
+  // Through the view: the focus of the bare element makes ProseMirror scroll the sheet to the cursor.
+  const focusText = () => { if (editor && !editor.isDestroyed && editor.isEditable) editor.view.focus(); };
   return <>
     <div ref={menu} data-tool="help" title={HELP}>
       <ToolbarMenu label={HELP} menuLabel={HELP} items={items} roving="editor-help" tabIndex={0}
@@ -66,6 +69,6 @@ export function EditorHelpMenu({ onSelect }: { onSelect: (view: EditorHelpView) 
     </div>
     <ContextMenu anchor={moreAt} label={HELP} entries={items.map((item) => ({ kind: "item", id: item.key, label: item.label }))}
       onClose={() => setMoreAt(null)} onSelect={(key) => { setMoreAt(null); choose(key); }} />
-    {guide.open && <SpotlightTour steps={TOUR_STEPS} onClose={guide.close} />}
+    {guide.open && <SpotlightTour steps={TOUR_STEPS} onClose={guide.close} focusText={focusText} />}
   </>;
 }
