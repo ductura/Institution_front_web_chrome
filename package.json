@@ -31,6 +31,8 @@
     "fakultet:lint": "node scripts/fakultet-lint/cli.mjs",
     "crta:lint": "node scripts/crta-lint/cli.mjs",
     "css:uzora": "node scripts/css-uzora/cli.mjs",
+    "uzor:usporedi": "node scripts/css-uzora/usporedi.mjs",
+    "test:uzor-usporedba": "node --test \"scripts/css-uzora/preglednik/*.test.mjs\"",
     "uzor:kopiraj": "node scripts/uzor-kopija/cli.mjs",
     "test:uzor-zivo": "playwright test --config scripts/uzor-zivo/playwright.config.ts",
     "uzor:zivo": "node scripts/uzor-zivo/cli.mjs zivo",
