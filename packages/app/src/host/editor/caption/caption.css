@@ -1,0 +1,3 @@
+/* ED-POB-94: while the work can be written in, a caption says it opens; a preview or a submitted work stays plain text. */
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]) { cursor: pointer; }
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):hover { text-decoration: underline dotted; text-underline-offset: 3px; }
