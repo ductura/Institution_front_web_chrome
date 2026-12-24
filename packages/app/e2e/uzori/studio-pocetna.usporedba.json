@@ -1,14 +1,330 @@
 {
-  "uzor": { "adresa": "docs/uzori/studio-nastavnik/studio.html", "priprema": "packages/app/e2e/uzori/studio-pocetna.uzor.mjs", "cekaj": ".su-pocetna" },
-  "nas": { "adresa": "http://127.0.0.1:5195/aplikacija/studio60/studio.html?tema={tema}", "priprema": "packages/app/e2e/uzori/studio-pocetna.nas.mjs", "cekaj": ".su-pocetna" },
-  "korijeni": [[".d30", ".d30"]],
+  "uzor": {
+    "adresa": "docs/uzori/studio-nastavnik/studio.html",
+    "priprema": "packages/app/e2e/uzori/studio-pocetna.uzor.mjs",
+    "cekaj": ".su-pocetna"
+  },
+  "nas": {
+    "adresa": "http://127.0.0.1:5195/aplikacija/studio60/studio.html?tema={tema}",
+    "priprema": "packages/app/e2e/uzori/studio-pocetna.nas.mjs",
+    "cekaj": ".su-pocetna"
+  },
+  "korijeni": [
+    [
+      ".d30",
+      ".d30"
+    ]
+  ],
   "probniPodaci": false,
   "odstupanja": [
-    { "selektor": "h1.su-naslov", "svojstvo": "font-family", "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)" },
-    { "selektor": "h1.su-naslov", "svojstvo": "font-weight", "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)" },
-    { "selektor": "h2", "svojstvo": "font-family", "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)" },
-    { "selektor": "h2", "svojstvo": "font-weight", "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)" },
-    { "selektor": "input[type=search]", "svojstvo": "aria-label", "razlog": "pristupačnost: ime polja počinje riječima iz vidljivog natpisa i kaže da pretražuje sve alate (test traži točan naziv polja)" }
+    {
+      "selektor": "h1.su-naslov",
+      "svojstvo": "font-family",
+      "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)"
+    },
+    {
+      "selektor": "h1.su-naslov",
+      "svojstvo": "font-weight",
+      "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)"
+    },
+    {
+      "selektor": "h2",
+      "svojstvo": "font-family",
+      "razlog": "svijetla tema iz #2914: naslovi u fontu sučelja (tokens.css, --ff-heading)"
+    },
+    {
+      "selektor": "h2",
+      "svojstvo": "font-weight",
+      "razlog": "svijetla tema iz #2914: težina naslova 560 (tokens.css, --fw-heading)"
+    },
+    {
+      "selektor": "input[type=search]",
+      "svojstvo": "aria-label",
+      "razlog": "pristupačnost: ime polja počinje riječima iz vidljivog natpisa i kaže da pretražuje sve alate (test traži točan naziv polja)"
+    },
+    {
+      "selektor": "[data-pogled=review]",
+      "svojstvo": "element",
+      "razlog": "Završni osvrt: čeka pogled (orkestrator, Ductus#2083, c.8039383293): pogled nije u `views` dok ga aplikacija ne pošalje"
+    },
+    {
+      "selektor": "[data-pogled=preview]",
+      "svojstvo": "element",
+      "razlog": "Prikaz studenta: čeka pogled (orkestrator, Ductus#2083, c.8039383293): pogled nije u `views` dok ga aplikacija ne pošalje"
+    },
+    {
+      "selektor": "[data-pogled=receipt]",
+      "svojstvo": "polozaj",
+      "razlog": "slijedi iz izostanka Završnog osvrta i Prikaza studenta u istom redu (čeka pogled, Ductus#2083, c.8039383293)"
+    },
+    {
+      "selektor": ".su-nema",
+      "svojstvo": "polozaj",
+      "razlog": "ispod 400 px red pogleda ima jedan redak manje jer nema Završnog osvrta i Prikaza studenta (čeka pogled, Ductus#2083, c.8039383293)"
+    },
+    {
+      "selektor": ".su-svi",
+      "svojstvo": "polozaj",
+      "razlog": "isto: pomak za jedan redak pogleda (čeka pogled, Ductus#2083, c.8039383293)"
+    },
+    {
+      "selektor": ".su-dno",
+      "svojstvo": "polozaj",
+      "razlog": "isto: pomak za jedan redak pogleda (čeka pogled, Ductus#2083, c.8039383293)"
+    },
+    {
+      "selektor": ".su-vise-gumb",
+      "svojstvo": "element",
+      "razlog": "Više: prototip nema taj gumb; drži radnje nastavnika starog zaglavlja koje aplikacija mora zadržati. Odobreno: Daniel, 24. 12. 2026., nakon snimaka na 1440 i 400 px: \"Pa ako dobro izgleda, smije, da.\""
+    },
+    {
+      "selektor": ".su-vise",
+      "svojstvo": "element",
+      "razlog": "Više: prozor s pet radnji; dva retka za istu radnju (Reprodukcija rada iz zaglavlja i Reprodukcija iz izbornika, oba host.replay za odabrani odlomak) spojena su našom odlukom, ne Danielovom. Prozor Više odobrio Daniel, 24. 12. 2026., nakon snimaka na 1440 i 400 px: \"Pa ako dobro izgleda, smije, da.\""
+    },
+    {
+      "selektor": ".su-rad",
+      "svojstvo": "polozaj",
+      "razlog": "slijedi iz gumba Više u zaglavlju. Odobreno: Daniel, 24. 12. 2026., nakon snimaka na 1440 i 400 px: \"Pa ako dobro izgleda, smije, da.\""
+    },
+    {
+      "selektor": ".d-head",
+      "svojstvo": "position",
+      "razlog": "gumb Više se pozicionira unutar zaglavlja. Odobreno: Daniel, 24. 12. 2026., nakon snimaka na 1440 i 400 px: \"Pa ako dobro izgleda, smije, da.\""
+    },
+    {
+      "selektor": "p.su-dno",
+      "svojstvo": "tekst",
+      "razlog": "uzor kaže da se bilješke čuvaju na uređaju; aplikacija ih sprema privatno na poslužitelju, pa tekst prati stanje spremanja (host.status), istinitost teksta"
+    },
+    {
+      "selektor": ".d-local",
+      "svojstvo": "element",
+      "razlog": "redak „Pregled rada, bilješke su privatne.” / „Otvorena je kopija za čitanje.”: stanje koje prototip nema (privatni pregled i kopija za čitanje)"
+    },
+    {
+      "selektor": ".d-note",
+      "svojstvo": "element",
+      "razlog": "skriveno upozorenje o spremanju s gumbom „Ponovi spremanje”: radnja aplikacije koju prototip nema"
+    },
+    {
+      "selektor": ".d-content > :not(.su-pocetna)",
+      "svojstvo": "*",
+      "razlog": "ekrani alata nisu opseg ovog PR-a (granica alata, README alata uzora, odjeljak Granice: nastavnički Studio nema potpunu usporedbu ni sa samim sobom); ekran obrane je otvoren za korak D"
+    },
+    {
+      "selektor": ".d-intro",
+      "svojstvo": "*",
+      "razlog": "zaglavlje ekrana alata, isti razlog: ekrani alata nisu opseg ovog PR-a"
+    },
+    {
+      "selektor": "button.d-btn.quiet",
+      "svojstvo": "*",
+      "razlog": "gumb alatne trake ekrana obrane: prijelaz boje u stanju nakon povratka na 400 px; ekran obrane je otvoren za korak D, ekrani alata nisu opseg ovog PR-a"
+    }
   ],
-  "preskoci": []
+  "preskoci": [],
+  "istrazi": false,
+  "stanja": [
+    {
+      "ime": "miš i pritisak na redak Za ovaj rad",
+      "koraci": [
+        [
+          "mis",
+          ".su-redci .su-red"
+        ],
+        [
+          "pritisak",
+          ".su-redci .su-red"
+        ],
+        [
+          "makni"
+        ],
+        [
+          "otpusti"
+        ]
+      ]
+    },
+    {
+      "ime": "miš i pritisak na alat",
+      "koraci": [
+        [
+          "mis",
+          ".su-popis button"
+        ],
+        [
+          "pritisak",
+          ".su-popis button"
+        ],
+        [
+          "makni"
+        ],
+        [
+          "otpusti"
+        ]
+      ]
+    },
+    {
+      "ime": "miš i pritisak na poveznicu pogleda",
+      "koraci": [
+        [
+          "mis",
+          "[data-pogled=diff]"
+        ],
+        [
+          "pritisak",
+          "[data-pogled=diff]"
+        ],
+        [
+          "makni"
+        ],
+        [
+          "otpusti"
+        ]
+      ]
+    },
+    {
+      "ime": "fokus Tabom kroz pretragu, retke, poveznice i alate",
+      "koraci": [
+        [
+          "fokus",
+          "input[type=search]"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "fokus",
+          "[data-pogled=receipt]"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Tab"
+        ],
+        [
+          "tipka",
+          "Shift+Tab"
+        ]
+      ]
+    },
+    {
+      "ime": "pretraga: rezultat, bez rezultata, brisanje",
+      "koraci": [
+        [
+          "upis",
+          "input[type=search]",
+          "obrana"
+        ],
+        [
+          "upis",
+          "input[type=search]",
+          "zzzz"
+        ],
+        [
+          "upis",
+          "input[type=search]",
+          ""
+        ]
+      ]
+    },
+    {
+      "ime": "pretraga i Esc",
+      "koraci": [
+        [
+          "upis",
+          "input[type=search]",
+          "obrana"
+        ],
+        [
+          "tipka",
+          "Escape"
+        ]
+      ]
+    },
+    {
+      "ime": "klik na redak pa povratak na Svi alati",
+      "koraci": [
+        [
+          "klik",
+          ".su-redci .su-red"
+        ],
+        [
+          "cekaj",
+          ".su-alati"
+        ],
+        [
+          "klik",
+          ".su-alati"
+        ],
+        [
+          "cekaj",
+          ".su-pocetna"
+        ]
+      ]
+    },
+    {
+      "ime": "klik na alat pa povratak na Svi alati",
+      "koraci": [
+        [
+          "klik",
+          ".su-popis button"
+        ],
+        [
+          "cekaj",
+          ".su-alati"
+        ],
+        [
+          "klik",
+          ".su-alati"
+        ],
+        [
+          "cekaj",
+          ".su-pocetna"
+        ]
+      ]
+    },
+    {
+      "ime": "Esc zatvara Studio",
+      "koraci": [
+        [
+          "tipka",
+          "Escape"
+        ]
+      ]
+    },
+    {
+      "ime": "gumb zatvaranja",
+      "koraci": [
+        [
+          "klik",
+          ".su-x"
+        ]
+      ]
+    }
+  ]
 }

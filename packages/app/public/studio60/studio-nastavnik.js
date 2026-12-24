@@ -79,7 +79,7 @@ function zaglavlje() {
   g.replaceChildren(n);
   const alati = n.querySelector('.su-alati');
   const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');
-  const povrat = stari.find(el => el.dataset.sys === 'work-replay');
+  let povrat = stari.find(el => el.dataset.sys === 'work-replay');
   // Fokus se vraća samo ako je upravo fokusirani element premješten; polju u kojem nastavnik piše fokus se ne dira.
   preselio = !!fokus && stari.some(el => el === fokus || el.contains(fokus));
   for (const el of stari) {
@@ -95,9 +95,12 @@ function zaglavlje() {
     const tijelo = document.createElement('div');
     tijelo.className = 'modal-body';
     // Radnje u prozoru su redovi kao „Za ovaj rad” u uzoru: ikona, naziv, strelica; bilješke idu ispod popisa kao sitan tekst.
+    // „Reprodukcija rada” u zaglavlju i redak „Reprodukcija” u izborniku otvaraju isto (host.replay za odabrani odlomak): u prozoru ostaje jedan redak.
+    const redReplay = meni.querySelector('[data-sys=replay], [data-do=wr-replay]');
+    if (povrat && redReplay) { if (redReplay.dataset.sys === 'replay') redReplay.disabled = povrat.disabled; povrat.remove(); povrat = null; }
     if (povrat) { povrat.classList.remove('d-work-replay'); meni.querySelector('.modal-title').after(povrat); }
     for (const r of meni.querySelectorAll('button:not(.su-vise-x)')) {
-      const ikona = r.querySelector('svg'), naziv = r === povrat ? 'Reprodukcija rada' : r.textContent.replace(/\s+/g, ' ').trim();
+      const ikona = r.querySelector('svg'), naziv = r === povrat || r.dataset.sys === 'replay' ? 'Reprodukcija rada' : r.textContent.replace(/\s+/g, ' ').trim();
       r.textContent = '';
       const b = document.createElement('b'), s = document.createElement('span');
       b.textContent = naziv; s.append(b);

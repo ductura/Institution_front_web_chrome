@@ -87,7 +87,7 @@ export function slozi() {
     "  g.replaceChildren(n);\n" +
     "  const alati = n.querySelector('.su-alati');\n" +
     "  const meni = stari.find(el => el.id === 'd-teacher'), tipka = stari.find(el => el.dataset.sys === 'teacher');\n" +
-    "  const povrat = stari.find(el => el.dataset.sys === 'work-replay');\n" +
+    "  let povrat = stari.find(el => el.dataset.sys === 'work-replay');\n" +
     "  // Fokus se vraća samo ako je upravo fokusirani element premješten; polju u kojem nastavnik piše fokus se ne dira.\n" +
     "  preselio = !!fokus && stari.some(el => el === fokus || el.contains(fokus));\n" +
     "  for (const el of stari) {\n" +
@@ -103,9 +103,12 @@ export function slozi() {
     "    const tijelo = document.createElement('div');\n" +
     "    tijelo.className = 'modal-body';\n" +
     "    // Radnje u prozoru su redovi kao „Za ovaj rad” u uzoru: ikona, naziv, strelica; bilješke idu ispod popisa kao sitan tekst.\n" +
+    "    // „Reprodukcija rada” u zaglavlju i redak „Reprodukcija” u izborniku otvaraju isto (host.replay za odabrani odlomak): u prozoru ostaje jedan redak.\n" +
+    "    const redReplay = meni.querySelector('[data-sys=replay], [data-do=wr-replay]');\n" +
+    "    if (povrat && redReplay) { if (redReplay.dataset.sys === 'replay') redReplay.disabled = povrat.disabled; povrat.remove(); povrat = null; }\n" +
     "    if (povrat) { povrat.classList.remove('d-work-replay'); meni.querySelector('.modal-title').after(povrat); }\n" +
     "    for (const r of meni.querySelectorAll('button:not(.su-vise-x)')) {\n" +
-    "      const ikona = r.querySelector('svg'), naziv = r === povrat ? 'Reprodukcija rada' : r.textContent.replace(/\\s+/g, ' ').trim();\n" +
+    "      const ikona = r.querySelector('svg'), naziv = r === povrat || r.dataset.sys === 'replay' ? 'Reprodukcija rada' : r.textContent.replace(/\\s+/g, ' ').trim();\n" +
     "      r.textContent = '';\n" +
     "      const b = document.createElement('b'), s = document.createElement('span');\n" +
     "      b.textContent = naziv; s.append(b);\n" +

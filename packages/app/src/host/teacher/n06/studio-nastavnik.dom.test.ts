@@ -165,7 +165,8 @@ it("keeps every action of the old header: the same data-sys set, moved into the 
   await open({ title: "Rad", blocks });
   const head = document.querySelector(".d30 .d-head")!;
   expect(head.querySelector(".su-glava")).toBeTruthy();
-  expect(sys(document)).toEqual(before);
+  // „Reprodukcija rada” (header) and „Reprodukcija” (menu) both call host.replay for the selected paragraph, so the window keeps one row: the menu one, named „Reprodukcija rada”.
+  expect(sys(document)).toEqual(before.filter((name) => name !== "work-replay"));
   const more = head.querySelector<HTMLButtonElement>("[data-sys=teacher]")!;
   expect(more.textContent).toContain("Više");
   expect(head.querySelector(".su-glava")!.contains(more)).toBe(true);
@@ -175,9 +176,13 @@ it("keeps every action of the old header: the same data-sys set, moved into the 
   expect(more.querySelector("svg")).toBeNull();
   const header = head.querySelector(".su-glava")!;
   expect(header.querySelector(":scope > [data-sys=work-replay]")).toBeNull();
-  const replay = head.querySelector<HTMLElement>("dialog.su-vise [data-sys=work-replay]")!;
+  expect(head.querySelector("[data-sys=work-replay]")).toBeNull();
+  const replay = head.querySelector<HTMLElement>("dialog.su-vise [data-sys=replay]")!;
   expect(replay.classList.contains("su-red")).toBe(true);
   expect(replay.textContent).toContain("Reprodukcija rada");
+  expect([...head.querySelectorAll("dialog.su-vise button")].filter((row) => /Reprodukcij/.test(row.textContent ?? ""))).toHaveLength(1);
+  // The row keeps the old header button's disabled state: nothing to replay, nothing to click.
+  expect((replay as HTMLButtonElement).disabled).toBe(false);
   for (const row of head.querySelectorAll("dialog.su-vise #d-teacher button:not(.su-vise-x)")) expect(row.classList.contains("su-red")).toBe(true);
   // „Više” is a window in the prototype's dialog style: core.js still owns #d-teacher, the dialog follows it.
   const window_ = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
@@ -192,6 +197,13 @@ it("keeps every action of the old header: the same data-sys set, moved into the 
   expect(window_.open).toBe(false);
   expect(head.querySelector("#d-teacher")!.hasAttribute("hidden")).toBe(true);
   expect(more.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("disables the single replay row while the work has no text", async () => {
+  await open({ title: "Rad", blocks: [] });
+  const replay = document.querySelector<HTMLButtonElement>("dialog.su-vise [data-sys=replay]")!;
+  expect(replay.textContent).toContain("Reprodukcija rada");
+  expect(replay.disabled).toBe(true);
 });
 
 it("finds a tool by its number and by its exact title field name", async () => {

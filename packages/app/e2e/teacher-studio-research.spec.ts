@@ -111,6 +111,25 @@ test("mentor replay opens from the Više window and returns focus without losing
   await expect(search).toHaveValue("24");
 });
 
+test("mentor replay opened from the keyboard returns focus to the Više button", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 750 });
+  const { frame } = await openReview(page, "empty");
+  const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
+  const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+  const more = frame.getByRole("button", { name: "Više", exact: true });
+  await search.fill("24");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(replay).toBeEnabled();
+  await replay.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-replay-return")));
+  await expect(more).toBeFocused();
+  await expect(search).toHaveValue("24");
+});
+
 for (const way of ["frame focus", "a click"]) {
   test("the return message arrives before the frame has focus, then " + way, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
