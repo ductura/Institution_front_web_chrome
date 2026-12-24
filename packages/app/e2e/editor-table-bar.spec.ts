@@ -25,12 +25,13 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-async function openWork(page: Page) {
+async function openWork(page: Page, formatRules?: object) {
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/evidence/commit") return;
+    if (formatRules && path.endsWith("/format-rules/v3")) return route.fulfill({ json: formatRules });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -154,6 +155,21 @@ for (const width of [1440, 390]) {
     expect(look).toEqual({ wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
   });
 }
+
+test("the faculty's confirmed rule puts a table's title under it and a picture's above, the source last", async ({ page }) => {
+  const editor = await openWork(page, {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
+      ruleId: "primjer--element-caption-rules", category: "elements", label: "Naslovi", status: "verified",
+      value: { captionPosition: { table: "below", figure: "above" } },
+    }] },
+  });
+  const tops = (block: string, parts: string[]) => editor.locator(block).first().evaluate((element, selectors) =>
+    selectors.map((selector) => Math.round(element.querySelector(selector)!.getBoundingClientRect().top)), parts);
+  const rising = (values: number[]) => values.every((value, i) => i === 0 || value > values[i - 1]!);
+  await expect.poll(async () => rising(await tops('[data-atom="table"]', ["tbody", "caption", "[data-table-source]"]))).toBe(true);
+  await expect.poll(async () => rising(await tops("figure[data-image]", ["figcaption", "div"]))).toBe(true);
+});
 
 /** The parts of the text the plate lies over: every line of text, title and cell that is in sight on the stage. */
 const covered = (page: Page) => bar(page).evaluate((plate) => {

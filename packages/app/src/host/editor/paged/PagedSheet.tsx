@@ -129,6 +129,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
     if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
   }, [editor, zoom]);
+  // Before the pages are measured, and in every view of the sheet (table-sheet.css draws it).
+  useLayoutEffect(() => {
+    const sheet = editor && !editor.isDestroyed ? sheetOf(editor.view.dom as HTMLElement) : null;
+    if (!sheet) return;
+    if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
+    if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
+  }, [editor, format.captions?.table, format.captions?.figure]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;

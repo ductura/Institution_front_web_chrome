@@ -9,6 +9,7 @@ import type {
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
+import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
 import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
@@ -179,7 +180,7 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const body = node.header ? rest : node.rows;
   return (
     <table>
-      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
+      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
     </table>

@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { v4ViewMessages as text } from "../submissions/v4-view/messages.hr";
 import styles from "./RichSheet.module.css";
 
@@ -34,7 +35,7 @@ function Grid({ node }: { node: TableNode }) {
       for (let c = cell.column; c < cell.column + cell.columnSpan; c++) spans.set(key(r,c), null);
     spans.set(key(cell.row, cell.column), {rowSpan:cell.rowSpan, colSpan:cell.columnSpan});
   }
-  return <table data-stripes={node.stripes}>
+  return <><table data-stripes={node.stripes}>
     <caption>{text.tableLabel}{node.title && ", " + node.title}</caption>
     <tbody>{node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
@@ -44,8 +45,8 @@ function Grid({ node }: { node: TableNode }) {
       const fill = fills.get(key(r,c)) ?? (header ? node.headerFill : undefined);
       return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
     })}</tr>)}</tbody>
-    {node.source && <tfoot><tr><td colSpan={node.rows[0]?.length}>{text.source}, {node.source}</td></tr></tfoot>}
-  </table>;
+  </table>
+  {node.source && <p data-table-source>{sourceLine(node.source)}</p>}</>;
 }
 
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[]) {

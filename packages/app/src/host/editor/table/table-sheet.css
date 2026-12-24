@@ -8,3 +8,9 @@
 .ProseMirror [data-atom="table"] caption { padding-block-end: 4pt; }
 .ProseMirror [data-atom="table"] [data-table-source] { padding-block-start: 4pt; }
 .ProseMirror [data-atom="table"] { margin-block: 8pt; }
+/* The cell colours are light ones, so their text stays dark on the dark sheet too. */
+.ProseMirror [data-atom="table"] :is(td, th)[style*="background-color"] { color: #191917; }
+/* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
+[data-table-title="below"] .ProseMirror [data-atom="table"] caption { caption-side: bottom; padding-block: 4pt 0; }
+[data-figure-title="above"] .ProseMirror figure[data-image] { display: flex; flex-direction: column; }
+[data-figure-title="above"] .ProseMirror figure[data-image] > figcaption { order: -1; }
