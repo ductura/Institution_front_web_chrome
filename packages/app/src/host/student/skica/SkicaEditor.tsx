@@ -1,15 +1,33 @@
 "use client";
 
-// A skica opens on the editor's own sheet (same schema and `manuscript` text), but with no Mentor, no comments, no sync
-// and no predaja: it is a blank work on this device only. How it was written is not recorded, and the page says so.
+// A skica opens in the editor's own frame (top bar, tools, contents, paper, status bar; the same schema and `manuscript`
+// text), but with no Mentor, no comments, no sync and no predaja: it is a blank work on this device only. How it was
+// written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
 import { Button, TextField } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
+import EditorCommands from "../../../../../../src/components/editor/commands/EditorCommands";
+import helpStyles from "../../../../../../src/components/editor/help/EditorHelp.module.css";
+import layout from "../../../../../../src/components/editor/layout/Layout.module.css";
+import { BareEditorProvider } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { trackManuscriptEntry } from "../../../../../../src/components/editor/manuscript-entry";
-import { useSheetTheme } from "../../../../../../src/components/shell/useSheetTheme";
+import StatusBar from "../../../../../../src/components/editor/StatusBar";
+import { ReadingSlot, SavedMark, WorkspaceHeader, WorkspaceModes } from "../../../../../../src/components/editor/WorkspaceTopBar";
+import { SheetChapterAction } from "../../../../../../src/components/editor/layout-prefs/LeftPanel";
+import type { PanelGroup } from "../../../../../../src/components/editor/layout-prefs/RightPanel";
+import { CoverCardMount } from "../../../../../../src/components/editor/pages/cover-card-mount";
+import { useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
+import { useSheetEsc } from "../../../../../../src/components/editor/use-sheet-esc";
+import { snapshotWords } from "./words";
+import { PregledGroup } from "../../editor/right/PregledGroup";
+import { ShellView } from "../../editor/shell/ShellView";
+import { StatusTools } from "../../editor/status/StatusTools";
+import { StatusZoom } from "../../editor/status/StatusZoom";
+import { StudentToolbar } from "../../editor/toolbar/StudentToolbar";
+import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import { skicaText as t } from "./messages.hr";
 import { SkicaSaver, type SaveState } from "./saver.ts";
 import styles from "./Skica.module.css";
@@ -30,20 +48,32 @@ export function SkicaEditor(props: Props) {
     return () => { live = false; };
   }, [store, id]);
 
+  if (doc !== null && typeof doc === "object") return <Sheet {...props} doc={doc} />;
   return (
     <div className={styles.page} data-skica-editor="">
       <p className={styles.back}><a href={appHref(base, "/student/moji-zadaci")}>{t.back}</a></p>
       {doc === "loading" ? <p role="status">{t.loading}</p>
         : doc === "failed" ? <p role="alert">{t.unavailable}</p>
-        : doc === null ? <p role="status">{t.notFound}</p>
-        : <Sheet {...props} doc={doc} />}
+        : <p role="status">{t.notFound}</p>}
     </div>
   );
 }
 
+/** Nothing here belongs to an assignment: no mentor, no comments and no sources kept on the server. */
+const GROUPS: readonly PanelGroup[] = ["review", "work"];
+/** The version of `createEditorExtensionsV4`, which the tools read to offer what the document can hold. */
+const SCHEMA_VERSION = 4;
+/** Commands of "Svi alati" that belong to a work from an assignment: its mentor, submission, history, sources and plan. */
+const ASSIGNMENT_COMMANDS: ReadonlySet<string> = new Set([
+  "tab:sources", "tab:comments", "tab:work", "tab:assistant", "cite", "newSource", "comment", "nextComment", "prevComment", "nextChange", "prevChange",
+  "noteSelf", "docx", "print", "aiDeclaration", "importText", "textHelp", "defenceSkeleton",
+  ...["lekta", "facts", "rules", "history", "compare", "submit", "rehearsal", "visibility", "role", "plan", "minutes", "library", "planner",
+    "changes", "origin", "duplicate", "editWork", "importBib", "bibliography", "importDoc", "panels"].map((id) => `sample:${id}`),
+]);
+
 const PROBLEM = { full: t.full, unavailable: t.saveUnavailable, conflict: t.conflict, gone: t.gone } as const;
 
-function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaDoc }) {
+function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: SkicaDoc }) {
   const host = useRef<HTMLDivElement>(null);
   const saver = useRef<SkicaSaver | null>(null);
   const read = useRef<() => { title: string; text: string }>(() => ({ title: doc.title, text: doc.text ?? "" }));
@@ -51,7 +81,12 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
   const [title, setTitle] = useState(doc.title);
   const [state, setState] = useState<SaveState>("saved");
   const [copyFailed, setCopyFailed] = useState(false);
-  const theme = useSheetTheme();
+  const [live, setLive] = useState<Editor | null>(null);
+  const [reading, setReading] = useState(false);
+  const words = useEditorRead(live, snapshotWords, 0);
+  const leaveReading = useCallback(() => setReading(false), []);
+  useSheetEsc(live, reading, leaveReading);
+  useEffect(() => { if (live && !live.isDestroyed) live.setEditable(!reading, false); }, [live, reading]);
 
   useEffect(() => {
     const element = host.current;
@@ -70,6 +105,7 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
     editor.on("update", () => own.changed());
 
     const stopEntry = trackManuscriptEntry(editor.view.dom);
+    setLive(editor);
 
     // Back in this tab with nothing unsaved: show what another tab saved meanwhile, instead of a conflict on the next key.
     const refresh = async () => {
@@ -97,6 +133,7 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("beforeunload", ask);
       stopEntry();
+      setLive(null);
       void own.flush();
       editor.destroy();
     };
@@ -111,22 +148,50 @@ function Sheet({ store, id, doc, onOpen, now = Date.now }: Props & { doc: SkicaD
   const problem = state === "saved" || state === "waiting" ? null : state;
   const elsewhere = problem === "conflict" || problem === "gone";
 
+  const shown = title.trim() === "" ? t.untitled : title;
+  const said = state === "saved" ? t.saved : t.waiting;
+  const header = (
+    <WorkspaceHeader title={shown} backHref={appHref(base, "/student/moji-zadaci")} backLabel={t.back} barLabel={t.barLabel} tabsLabel={t.tabsLabel}
+      tabs={<WorkspaceModes readOnly={false} end={null} />}
+      actions={problem ? undefined : <SavedMark text={said} dot={state === "saved" ? "ok" : "saving"} />} />
+  );
   return (
-    <>
-      <TextField label={t.titleLabel} value={title} maxLength={200} onChange={(event) => {
-        titleNow.current = event.target.value;
-        setTitle(event.target.value);
-        saver.current?.changed();
-      }} />
-      <p className={styles.note}>{t.localNote} {t.historyNote}</p>
-      {problem ? (
-        <div className={styles.problem} role="alert" data-skica-problem={problem}>
-          <p>{PROBLEM[problem]}</p>
-          {copyFailed && elsewhere && <p>{t.createFailed}</p>}
-          <Button tone="secondary" onClick={() => void (elsewhere ? saveAsNew() : saver.current?.flush())}>{elsewhere ? t.saveAsNew : t.retry}</Button>
+    <BareEditorProvider editor={live}>
+    <ReadingSlot.Provider value={live ? { active: reading, change: setReading } : null}>
+      <StudentWorkFrame base={base} title={shown} byline={{ kind: t.kind }} header={<ShellView historyAvailable={false}>{header}</ShellView>}
+        tools={<EditorCommands omit={ASSIGNMENT_COMMANDS}>{(commandTrigger, openCommands) => <>
+          {reading && <button className={layout.resume} type="button" onClick={leaveReading}>{t.leaveReading}</button>}
+          <div className={helpStyles.toolbar} data-student-tools="">
+            <StudentToolbar workPartsKey={`ductura.editor.work-parts:skica:${id}`} confirmedWorkSchemaVersion={SCHEMA_VERSION} personal
+              openCommands={openCommands} trailingTools={commandTrigger} />
+          </div>
+        </>}</EditorCommands>}
+        status={<StatusBar save={null} idleText={said} length={{ words, range: null }} zoom={<><StatusZoom /><StatusTools /></>} />}
+        rightSections={{
+          commentsAvailable: false,
+          review: <PregledGroup editor={live} documentId={id} personal />,
+          work: <CoverCardMount editor={live} schemaVersion={SCHEMA_VERSION} readOnly={false} />,
+        }} rightGroups={GROUPS}>
+        <div className={styles.intro} data-skica-editor="">
+          <TextField label={t.titleLabel} value={title} maxLength={200} onChange={(event) => {
+            titleNow.current = event.target.value;
+            setTitle(event.target.value);
+            saver.current?.changed();
+          }} />
+          <p className={styles.note}>{t.localNote} {t.historyNote}</p>
+          {problem ? null : <p className={styles.said} role="status" data-skica-state={state}>{said}</p>}
+          {problem && (
+            <div className={styles.problem} role="alert" data-skica-problem={problem}>
+              <p>{PROBLEM[problem]}</p>
+              {copyFailed && elsewhere && <p>{t.createFailed}</p>}
+              <Button tone="secondary" onClick={() => void (elsewhere ? saveAsNew() : saver.current?.flush())}>{elsewhere ? t.saveAsNew : t.retry}</Button>
+            </div>
+          )}
         </div>
-      ) : <p className={styles.note} role="status" data-skica-state={state}>{state === "saved" ? t.saved : t.waiting}</p>}
-      <article className={`sheet ${styles.sheet}`} data-sheet-theme={theme}><div ref={host} /></article>
-    </>
+        <div ref={host} className={styles.text} />
+        {!reading && <SheetChapterAction />}
+      </StudentWorkFrame>
+    </ReadingSlot.Provider>
+    </BareEditorProvider>
   );
 }
