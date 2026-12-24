@@ -147,6 +147,10 @@ Obje strane uvijek otvara isti preglednik, zadano Chromium. Redom: `UZOR_PREGLED
 - Radnja koja napusti zaslon uspoređuje se samo po tome kamo vodi, a kod preuzimanja samo ime datoteke.
 - Stil elemenata koji nisu na zaslonu ne čita se dok se ne prikažu. Ispis na papir, zvuk, dodir i pomagala (čitač zaslona) se ne mjere.
 - Slika se uspoređuje samo kad u elementima i stilu nema razlike.
+- Nastavnički Studio (`studio-nastavnik`) nema potpunu usporedbu ni sa samim sobom, pa nalaz za njega provjeri ručno:
+  - Tri razlike u pokretu javile su se i kad su obje strane ista datoteka: `lit-ribbon` na `path` (1250, svijetla, „Spremi vezu”) i par `background-color` na `button.d-btn.quiet` (400, tamna, „Uloga odlomka” pa „Pitanje”). Uzrok nije utvrđen. Takav nalaz ponovi prije nego što ga popravljaš.
+  - Kontrola ima više od zadane granice od 500, pa je izlaz 3 dok se ne podigne `granice.kontrola`. Puna proba traje oko dva sata.
+  - Oznake „Metoda”, „Uzorak”, „Nalaz” i „Ograničenje” u „Matrici literature” miš ne može dohvatiti, pa ostaju neizmjerene.
 - Firefox i WebKit nisu isprobani, samo odabir preglednika. U njima se ne mjeri koje su funkcije uzora izvedene.
 - Podatak zapisan u slici ili platnu provjera probnih podataka ne vidi, a ni onaj koji nije na popisu.
 - Ne pokriva stanja kojih u uzoru nema (prazno, učitavanje, greška, vrlo duga imena, bez mreže).
