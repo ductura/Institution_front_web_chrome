@@ -11,7 +11,6 @@ const E2E = fileURLToPath(new URL("../e2e/", import.meta.url));
 /** Files that may set the browser's colour scheme, and why. */
 const EXEMPT: Record<string, string> = {
   "display-settings.regression.spec.ts": "the institution locks the theme to the system one; the test asserts data-theme",
-  "faculty-settings.spec.ts": "moves to setTheme in its own pull request (#2993); drop this line once that is in main",
 };
 
 /** The Playwright calls that take a colour scheme as an option. */
