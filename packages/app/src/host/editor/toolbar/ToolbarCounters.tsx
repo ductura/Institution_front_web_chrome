@@ -66,7 +66,7 @@ export function jumpToNext(editor: Editor | null, id: CounterId): boolean {
   return true;
 }
 
-export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | null; assignmentId?: string }) {
+export function ToolbarCounters({ editor, assignmentId, canSend = true }: { editor: Editor | null; assignmentId?: string; canSend?: boolean }) {
   const counts = useCounts(editor);
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -86,6 +86,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
           <span className={styles.counterWord} aria-hidden="true">{counterWord(b.id, b.count)}</span>
         </Button>
       ))}
+      {canSend && <>
       {total > 0 && <span data-tool-sep="" aria-hidden="true" />}
       <Button ref={anchor} tone="quiet" data-tool="send" aria-haspopup="dialog" aria-expanded={open} title={hr.tbSendTip}
         aria-label={total ? `${hr.tbSend}: ${total}` : hr.tbSend}
@@ -105,6 +106,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
         {editor?.isEditable && assignmentId && <a href={`/aplikacija/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`}>{hr.tbSend}</a>}
         <Button tone="quiet" onClick={() => setOpen(false)}>{hr.sendClose}</Button>
       </Popover>
+      </>}
     </span>
   );
 }

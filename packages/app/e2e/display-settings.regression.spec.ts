@@ -51,6 +51,25 @@ test("less motion from the profile stops the unfolding of <details>", async ({ p
   await expect.poll(duration).toBe("none");
 });
 
+// ARH-E5: the institution can lock the theme to the system one. The answer is stubbed in the shape of settings.personal.get.
+test("the institution's locked theme holds on a page of the signed-in host and the profile explains it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openScreen(page, screen("/profil", "student"));
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [
+    { key: "display.theme", value: "system", source: "institution", bound: { locked: true }, updatedAt: null },
+  ] } }));
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("main").getByText("Temu određuje Vaša ustanova", { exact: false })).toBeVisible();
+  // The person's own choice (dark) stays kept on the device and returns once the lock is gone.
+  await page.unroute("**/api/v1/settings/personal");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("main").getByText("Temu određuje Vaša ustanova", { exact: false })).toHaveCount(0);
+});
+
 for (const look of ["Original", "Glass"]) {
   test(`higher contrast makes the notifications and the page's sheets opaque, look ${look}`, async ({ page }) => {
     await keep(page, { contrast: "more" }, look);

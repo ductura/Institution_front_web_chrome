@@ -184,9 +184,25 @@ type LocalDocumentValue = {
 
 const LocalDocumentContext = createContext<LocalDocumentValue | null>(null);
 
+/** The editor of a page with no journal, session or server work (a skica kept on the device). */
+const BareEditorContext = createContext<Editor | null | undefined>(undefined);
+
+/** Gives the toolbar and the side panels an editor that saves by itself, without a LocalDocumentProvider. */
+export function BareEditorProvider({ editor, children }: { editor: Editor | null; children: ReactNode }) {
+  return <BareEditorContext.Provider value={editor}>{children}</BareEditorContext.Provider>;
+}
+
 function useLocalDocument(): LocalDocumentValue {
   const value = useContext(LocalDocumentContext);
   if (!value) throw new Error("LocalEditor and the status bar need a LocalDocumentProvider");
+  return value;
+}
+
+/** null: a bare editor, which has no session to sign out of and no submission. */
+function useLocalDocumentOrBare(): LocalDocumentValue | null {
+  const value = useContext(LocalDocumentContext);
+  const bare = useContext(BareEditorContext);
+  if (!value && bare === undefined) throw new Error("LocalEditor and the status bar need a LocalDocumentProvider");
   return value;
 }
 
@@ -197,12 +213,16 @@ function useLocalDocument(): LocalDocumentValue {
  * is the editor's own `isEditable`, which only this provider sets.
  */
 export function useLocalEditor(): Editor | null {
-  return useLocalDocument().editor;
+  const value = useLocalDocumentOrBare();
+  const bare = useContext(BareEditorContext);
+  return value ? value.editor : (bare ?? null);
 }
 
 /** The editor of the provider, or null outside one (for a list that only adds to what the page already shows). */
 export function useLocalEditorIfAny(): Editor | null {
-  return useContext(LocalDocumentContext)?.editor ?? null;
+  const value = useContext(LocalDocumentContext);
+  const bare = useContext(BareEditorContext);
+  return value ? value.editor : (bare ?? null);
 }
 
 /** Special edits use the same held editor and verified save path; unavailable outside its provider. */
@@ -227,7 +247,8 @@ export function useLocalDocumentId(): string {
  * comment panel, must drop it at that moment, as the sheet does.
  */
 export function useLocalSignedOut(): boolean {
-  return useLocalDocument().phase === "signed-out";
+  const value = useLocalDocumentOrBare();
+  return value !== null && value.phase === "signed-out";
 }
 
 /** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
@@ -241,7 +262,8 @@ export function useLocalSignedOutIfAny(): boolean {
  * local state (review codex:cxcr1742, c.6726896384).
  */
 export function useLocalSubmitted(): boolean {
-  return submittedOf(useLocalDocument().snapshot);
+  const value = useLocalDocumentOrBare();
+  return value !== null && submittedOf(value.snapshot);
 }
 
 /** As `useLocalSubmitted`, but null outside a provider (for parts that also render without a document). */

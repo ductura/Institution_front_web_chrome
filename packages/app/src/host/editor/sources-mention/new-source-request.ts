@@ -10,6 +10,13 @@ import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover"
 
 export const NEW_SOURCE_REQUEST = "ductura:source-new";
 
+/** ED-POB-106: a source was added to the work; the list on the sheet marks its place. */
+export const SOURCE_PLACED = "ductura:source-placed";
+
+export function announceSource(id: string, target: EventTarget = document): void {
+  target.dispatchEvent(new CustomEvent<string>(SOURCE_PLACED, { detail: id }));
+}
+
 /**
  * Asks the open work's quick source dialog to open; false when nothing on the page took it.
  * ED-CIJELI (prototype sources2.js scan): `identifier` (a scanned ISBN) fills the quick source's identifier field.

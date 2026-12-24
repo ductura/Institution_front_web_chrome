@@ -1,11 +1,13 @@
 // The work template's rules as the page checks them before sending (the server checks again): a title page of up to five
 // fields from a closed list, at most 30 sections with a title of 1 to 120 characters and a hint of up to 400 characters,
-// and one citation style (fpzg). The draft keeps the text as typed.
+// and one of the six citation styles, or null: the works then follow the style of the institution. The draft keeps the
+// text as typed.
 export const WORK_TYPES = ["short_paper", "essay", "seminar_paper", "bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;
 export type WorkType = (typeof WORK_TYPES)[number];
 export const TITLE_FIELDS = ["title", "author", "mentor", "course", "date"] as const;
 export type TitleField = (typeof TITLE_FIELDS)[number];
-export const CITATION_STYLE = "fpzg" as const;
+export const CITATION_STYLES = ["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote"] as const;
+export type CitationStyleId = (typeof CITATION_STYLES)[number];
 export const MAX_SECTIONS = 30;
 export const MAX_SECTION_TITLE = 120;
 export const MAX_HINT = 400;
@@ -16,15 +18,18 @@ export type TemplateVersion = {
   readonly effectiveFrom: string;
   readonly titlePage: readonly TitleField[];
   readonly sections: readonly SectionRow[];
-  readonly citationStyle: typeof CITATION_STYLE;
+  /** Null leaves the style to the setting of the institution. */
+  readonly citationStyle: CitationStyleId | null;
 };
 
 export type DraftSection = { readonly key: number; readonly title: string; readonly hint: string };
-export type Draft = { readonly titlePage: readonly TitleField[]; readonly sections: readonly DraftSection[] };
+export type Draft = { readonly titlePage: readonly TitleField[]; readonly sections: readonly DraftSection[]; readonly citationStyle: CitationStyleId | null };
 export type RowError = { title?: "titleRequired" | "titleTooLong"; hint?: "hintTooLong" };
 export type DraftErrors = { form?: "tooMany"; rows: Readonly<Record<number, RowError>> };
 
 export const isWorkType = (value: string | undefined): value is WorkType => WORK_TYPES.includes(value as WorkType);
+/** The value of the style field: an id of the list, anything else is "as the institution". */
+export const styleOf = (value: string): CitationStyleId | null => CITATION_STYLES.find((id) => id === value) ?? null;
 
 let nextKey = 1;
 export const newKey = () => nextKey++;
@@ -34,6 +39,7 @@ export const emptySection = (): DraftSection => ({ key: newKey(), title: "", hin
 export const draftOf = (version: TemplateVersion | null): Draft => ({
   titlePage: version?.titlePage ?? [],
   sections: (version?.sections ?? []).map((s) => ({ key: newKey(), title: s.title, hint: s.hint })),
+  citationStyle: version?.citationStyle ?? null,
 });
 
 /** Switches a title-page field; the list always keeps the order of TITLE_FIELDS, so the same choice is the same body. */
@@ -60,8 +66,8 @@ export const sectionsOf = (draft: Draft): SectionRow[] => draft.sections.map((s)
 
 /** Whether the draft differs from the version in force (the order of sections counts). */
 export function changed(version: TemplateVersion | null, draft: Draft): boolean {
-  const before = JSON.stringify({ t: version?.titlePage ?? [], s: version?.sections.map((s) => [s.title, s.hint]) ?? [] });
-  const after = JSON.stringify({ t: draft.titlePage, s: draft.sections.map((s) => [s.title.trim(), s.hint.trim()]) });
+  const before = JSON.stringify({ t: version?.titlePage ?? [], s: version?.sections.map((s) => [s.title, s.hint]) ?? [], c: version?.citationStyle ?? null });
+  const after = JSON.stringify({ t: draft.titlePage, s: draft.sections.map((s) => [s.title.trim(), s.hint.trim()]), c: draft.citationStyle });
   return before !== after;
 }
 

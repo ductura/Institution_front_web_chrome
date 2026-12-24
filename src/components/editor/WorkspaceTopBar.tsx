@@ -116,6 +116,19 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
   );
 }
 
+/**
+ * The save state of a page without a journal (a skica) as the sample's `.saved`: the cloud with its words, only the cloud
+ * where the bar is narrow. The words are whole ("na uređaju"), so nobody reads them as kept on the server.
+ */
+export function SavedMark({ text, dot }: { text: string; dot: "ok" | "saving" }) {
+  return <>
+    <span className={styles.cloud} data-cloud={dot} role="img" aria-label={text} title={text}><Icon name="cloud" /></span>
+    <span className={styles.acts}>
+      <span className={styles.savedChip} role="img" data-save={dot} title={text} aria-label={text}><Icon name="cloud" /><span aria-hidden="true">{text}</span></span>
+    </span>
+  </>;
+}
+
 /** Both hosts use the same eye and label. Only a genuine preview toggle has a pressed state. */
 export function WorkspaceRoleButton({ target, label, title, pressed, disabled, onClick }: {
   target: "mentor" | "student"; label: string; title: string; pressed?: boolean | undefined; disabled?: boolean; onClick: () => void;

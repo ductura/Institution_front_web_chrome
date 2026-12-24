@@ -1,5 +1,6 @@
 // WEB-V17-FORMAT-CHECK: the pure form check. `checkFormat(doc, rules)` compares the text the server holds with
 // the assignment's format rules and names every deviation per item. It never blocks: the caller shows it.
+import type { SERVER_STYLE_IDS } from "../citation-styles/catalog";
 import type { TextNode } from "../../student/submission/work-read";
 
 export type FormatRules = {
@@ -7,7 +8,8 @@ export type FormatRules = {
   readonly wordMax: number | null;
   readonly minSources: number;
   readonly requiredSections: readonly string[];
-  readonly citationStyle: "fpzg";
+  /** The style of the work: the one in force at submission, otherwise the institution's current one. */
+  readonly citationStyle: (typeof SERVER_STYLE_IDS)[number];
   readonly font: string | null;
   readonly size: number | null;
   readonly spacing: number | null;
@@ -26,13 +28,17 @@ const normal = (title: string) => title.trim().replace(/^\d+(?:\.\d+)*\.?\s*/u, 
 export const sectionKey = (title: string) => LITERATURE.test(title.trim()) ? "literatura" : normal(title);
 export const wordsOf = (text: string) => text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
-/** FPZG in-text citation, as src/domain/citation writes it: `(Becker, 2007: 9)`, `(Becker i Strauss, 2007a)`. */
-const FPZG_CITATION = /^\(\p{Lu}[^(),;:]*(?:, \p{Lu}[^(),;:]*)*, \d{4}[a-z]?(?:: [^()]+)?\)$/u;
-/** Anything that looks like an author-year citation, whether or not it is FPZG's. */
+/** The in-text form of a style, where one is known. FPZG as src/domain/citation writes it: `(Becker, 2007: 9)`, `(Becker i Strauss, 2007a)`.
+    A style without a form here is named, never judged by the form of another. */
+const IN_TEXT_FORMS: ReadonlyMap<FormatRules["citationStyle"], RegExp> = new Map([
+  ["fpzg", /^\(\p{Lu}[^(),;:]*(?:, \p{Lu}[^(),;:]*)*, \d{4}[a-z]?(?:: [^()]+)?\)$/u],
+]);
+/** Anything that looks like an author-year citation, whether or not it has the form of the style. */
 const CITATION_LIKE = /\(\p{Lu}[^()]{0,120}?\d{4}[a-z]?[^()]{0,40}\)|\[\d+(?:[,–-]\s*\d+)*\]/gu;
 const PLACE_MARK = /^\[(?:\?|izvor|provjeri|broj|stranica|citat)/iu;
 
 export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): FormatResult {
+  const form = IN_TEXT_FORMS.get(rules.citationStyle);
   let inLiterature = false;
   let body = 0;
   let sources = 0;
@@ -52,9 +58,10 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
       continue;
     }
     body += wordsOf(text);
+    if (form === undefined) continue;
     for (const match of text.matchAll(CITATION_LIKE)) {
       if (PLACE_MARK.test(match[0])) continue;
-      if (!FPZG_CITATION.test(match[0])) {
+      if (!form.test(match[0])) {
         firstCitation ??= { node: index, offset: match.index, text: match[0] };
         badCitations.push(match[0]);
       }
@@ -74,7 +81,8 @@ export function checkFormat(nodes: readonly TextNode[], rules: FormatRules): For
   items.push(rules.requiredSections.length === 0 ? { id: "sections", status: "none", values: {} }
     : missing.length > 0 ? { id: "sections", status: "deviation", values: { names: missing.join(", ") } }
     : { id: "sections", status: "ok", values: {} });
-  items.push(badCitations.length > 0
+  items.push(form === undefined ? { id: "citations", status: "rule", values: { style: rules.citationStyle } }
+    : badCitations.length > 0
     ? { id: "citations", status: "deviation", values: { n: badCitations.length, example: badCitations[0] as string } }
     : { id: "citations", status: "ok", values: {} });
   // The text carries no font, size or spacing: these come from Lekta and are applied at export, so the check

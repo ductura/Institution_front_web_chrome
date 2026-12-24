@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { askWordDownload } from "@/components/editor/print-export/print-event";
 import { toolbarBehaviourHr as t } from "../toolbar/messages.hr.ts";
+import { oglAlatiHr } from "../ogl-alati/messages.hr.ts";
 import { Icon } from "../shell/sample-icons";
 import { currentShell, setShell } from "../toolbar/view-menu.ts";
 
@@ -17,7 +18,7 @@ const button: React.CSSProperties = {
  * STUD-3 (package `bottom()`): the two icons at the right of the status bar. The first switches the app's light and dark
  * ("Ljuska", the same switch as the toolbar's Prikaz, view-menu.ts); the second is the Word download of the toolbar's Izvezi.
  */
-export function StatusTools({ exportOff }: { exportOff?: string } = {}) {
+export function StatusTools({ exportOff, onExport }: { exportOff?: string; /** Opens the page's own export in place of the Word download. */ onExport?: () => void } = {}) {
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   useEffect(() => {
     const root = document.documentElement;
@@ -28,6 +29,7 @@ export function StatusTools({ exportOff }: { exportOff?: string } = {}) {
     return () => watch.disconnect();
   }, []);
   const label = theme === "dark" ? t.statusThemeToLight : t.statusThemeToDark;
+  const exportLabel = onExport ? oglAlatiHr.export.title : t.statusExportWord;
   return (
     <>
       <i aria-hidden="true" style={{ alignSelf: "center", inlineSize: 1, blockSize: 17, background: "var(--rule-2)", flex: "none", marginInline: 6 }} />
@@ -35,8 +37,8 @@ export function StatusTools({ exportOff }: { exportOff?: string } = {}) {
         onClick={() => setShell(document.documentElement, localStore, theme === "dark" ? "light" : "dark")}>
         <Icon name="SunMoon" size={15} />
       </button>
-      <button type="button" style={exportOff ? { ...button, opacity: 0.5, cursor: "not-allowed" } : button} title={exportOff ? `${t.statusExportWord}: ${exportOff}` : t.statusExportWord}
-        aria-label={t.statusExportWord} data-status-act="export" disabled={Boolean(exportOff)} onClick={() => { askWordDownload(); }}>
+      <button type="button" style={exportOff ? { ...button, opacity: 0.5, cursor: "not-allowed" } : button} title={exportOff ? `${exportLabel}: ${exportOff}` : exportLabel}
+        aria-label={exportLabel} data-status-act="export" disabled={Boolean(exportOff)} onClick={() => { if (onExport) onExport(); else askWordDownload(); }}>
         <Icon name="FileDown" size={15} />
       </button>
     </>

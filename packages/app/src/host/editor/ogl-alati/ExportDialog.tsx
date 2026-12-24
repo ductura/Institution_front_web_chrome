@@ -17,7 +17,8 @@ import { downloadPlainText, plainTextFileName, workToPlainText } from "./plain-t
 
 const t = oglAlatiHr.export;
 
-export function ExportDialog({ title }: { title: string }) {
+/** `saved`: false for a text no version of which is kept as a work (a skica): the Word file and the print preview are made from one. */
+export function ExportDialog({ title, saved = true }: { title: string; saved?: boolean }) {
   const [open, setOpen] = useState(false);
   const [manual, setManual] = useState<string | null>(null);
   const editor = useLocalEditorIfAny();
@@ -67,8 +68,8 @@ export function ExportDialog({ title }: { title: string }) {
       ) : (
         <>
           <OglLead title={title} />
-          <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />
-          <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
+          {saved && <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />}
+          {saved && <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />}
           {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
           {latex && <OglEntry icon="FileText" title={t.latex.title} small={t.latex.note} onClick={() => { close(); requestDialog("latex"); }} />}
           {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}

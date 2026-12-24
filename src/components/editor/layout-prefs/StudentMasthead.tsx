@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/core";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t } from "../../../lib/i18n/messages.hr";
 
@@ -17,13 +17,14 @@ export type StudentByline = {
   course?: string | null;
 };
 
-/** The same cover before and after Start. A fragment keeps the direct h1 used by PagedSheet. */
-export function StudentMasthead({ title, kind, author, institution, course, editor }: StudentByline & { title: string; editor?: Editor | null }) {
+/** `titleField`: the title as a field, where the person names the work on the sheet itself (a skica).
+ * The same cover before and after Start. A fragment keeps the direct h1 used by PagedSheet. */
+export function StudentMasthead({ title, titleField, kind, author, institution, course, editor }: StudentByline & { title: string; titleField?: ReactNode; editor?: Editor | null }) {
   return <>
     <div className={manuscript.mast}>
       <span className={manuscript.kind}>{kind?.trim() || t.groups.work}</span>
     </div>
-    <h1 className={sheet.title} data-work-title>{title}</h1>
+    <h1 className={sheet.title} data-work-title aria-label={titleField ? title : undefined}>{titleField ?? title}</h1>
     <div className={manuscript.byline}>
       {author && <span>{author}</span>}
       {institution && <span>{institution}</span>}

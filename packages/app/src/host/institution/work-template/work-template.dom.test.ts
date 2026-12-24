@@ -29,7 +29,7 @@ function stub(handlers: { get: (type: string) => Response; put?: (body: unknown,
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
-    const type = new URL(request.url).pathname.split("/").pop()!;
+    const type = new URL(request.url).pathname.split("/").at(-2)!;
     const body = request.method === "PUT" ? JSON.parse(await request.text()) : undefined;
     calls.push({ method: request.method, url: request.url, body });
     return request.method === "PUT" ? handlers.put!(body, type) : handlers.get(type);
@@ -68,7 +68,7 @@ describe("Predložak rada", () => {
     const calls = stub({ get: () => Response.json({ current: v2, versions: [v1, v2] }) });
     await mount();
     expect(host!.querySelector("h1")?.textContent).toBe("Predložak rada");
-    expect(calls[0]!.url).toContain("/api/v1/institution/work-templates/short_paper");
+    expect(calls[0]!.url).toContain("/api/v1/institution/work-templates/short_paper/v2");
     expect(text()).toContain("Verzija 2");
     expect(text()).toContain("Uvod");
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
@@ -78,7 +78,7 @@ describe("Predložak rada", () => {
     const calls = stub({ get: (type) => Response.json(type === "essay" ? { current: null, versions: [] } : { current: v1, versions: [v1] }) });
     await mount();
     await pick("essay");
-    expect(calls.map((c) => c.url.split("/").pop())).toEqual(["short_paper", "essay"]);
+    expect(calls.map((c) => c.url.split("/").at(-2))).toEqual(["short_paper", "essay"]);
     expect(text()).toContain("još nije spremljen");
     expect(text()).not.toContain("Verzija 1");
   });
@@ -94,9 +94,30 @@ describe("Predložak rada", () => {
     await click("Spremi novu verziju");
     const put = calls.filter((c) => c.method === "PUT");
     expect(put).toHaveLength(1);
-    expect(put[0]!.url).toContain("/short_paper");
+    expect(put[0]!.url).toContain("/short_paper/v2");
     expect(put[0]!.body).toEqual({ expectedVersion: 1, titlePage: ["title", "author"], sections: [{ title: "Uvod", hint: "Cilj rada" }, { title: "Zaključak", hint: "" }], citationStyle: "fpzg" });
     expect(text()).toContain("spremljen na poslužitelju kao verzija 2.");
+  });
+
+  it("sprema odabrani stil navođenja, a prazan odabir šalje null (postavka ustanove)", async () => {
+    const styled = { ...v2, citationStyle: "ieee" };
+    let gets = 0;
+    const calls = stub({
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current: styled, versions: [v1, styled] }),
+      put: () => Response.json(styled),
+    });
+    await mount();
+    expect(text()).toContain("Stil navođenja: FPZG");
+    const style = () => inputByLabel("Stil navođenja") as unknown as HTMLSelectElement;
+    expect([...style().options].map((o) => o.textContent)).toEqual(["Prema postavci ustanove", "FPZG", "APA", "Chicago", "IEEE", "Vancouver", "Fusnote"]);
+    const choose = (value: string) => act(async () => { style().value = value; style().dispatchEvent(new Event("change", { bubbles: true })); });
+    await choose("ieee");
+    await click("Spremi novu verziju");
+    expect(text()).toContain("Stil navođenja: IEEE");
+    expect(style().value).toBe("ieee");
+    await choose("");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT").map((c) => (c.body as { citationStyle: unknown }).citationStyle)).toEqual(["ieee", null]);
   });
 
   it("ne dopušta 31. odjeljak i ne šalje nepromijenjen predložak", async () => {
