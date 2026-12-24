@@ -1,5 +1,5 @@
-// D-332: a submitted work keeps the citation style of the moment it was submitted. The institution changed its
-// setting to IEEE afterwards; every submission is still shown in its own style, matched by submissionId and never
+// D-332: a submitted work keeps the citation style of the moment it was submitted. The student's institution
+// changed its setting to IEEE afterwards; every submission is still shown in its own style, matched by submissionId and never
 // by its place in the list. Every person, text and identifier is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { PREDANI_RAD } from "../test-fakes/viz-nastavnik";
@@ -62,8 +62,11 @@ test("the student's work returned for revision keeps the style it was submitted 
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
   const sheet = page.locator("[data-submitted-editor]");
   await expect(sheet.getByText(TEXT.trim())).toBeVisible();
-  await expect(sheet).toContainText("(Oglednić, 2019)");
-  await expect(sheet).not.toContainText("[1]");
+  // The label is generated content over an empty span, so it is read as a screen reader gets it.
+  await expect(sheet).toMatchAriaSnapshot(`
+    - textbox "Tekst predanog rada":
+      - paragraph: Kompost nastaje razgradnjom biljnih ostataka (Oglednić, 2019)
+  `);
   expect(new Set(reads)).toEqual(new Set([`/api/v1/student/assignments/${T3}/submissions/citation-styles`]));
 });
 
@@ -78,8 +81,8 @@ test("the teacher opens an earlier round in the style of that round", async ({ p
     if (version) return { revision: Number(version[1]), round: version[1] === "2" ? 1 : 2, current: false, document: CITED };
     // The newest first: the order is not the order of the rounds.
     if (path.endsWith("/submissions/citation-styles")) return { submissions: [
-      { submissionId: id(3), citationStyle: "vancouver" }, { submissionId: id(2), citationStyle: "ieee" },
-      { submissionId: id(1), citationStyle: "apa" }] };
+      { submissionId: id(3), citationStyle: "vancouver" }, { submissionId: id(2), citationStyle: "apa" },
+      { submissionId: id(1), citationStyle: "ieee" }] };
     return null;
   });
   await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
@@ -88,7 +91,8 @@ test("the teacher opens an earlier round in the style of that round", async ({ p
   await dialog.getByRole("button", { name: "Sve predaje" }).click();
   await dialog.getByRole("button", { name: /^Predaja 1/ }).click();
   await expect(dialog.getByText(TEXT.trim())).toBeVisible();
-  await expect(dialog).toContainText("(Oglednić, 2019)");
-  await expect(dialog).not.toContainText("[1]");
+  // IEEE differs from the default style, so an ignored answer cannot pass.
+  await expect(dialog).toContainText(`${TEXT}[1]`);
+  await expect(dialog).not.toContainText("(Oglednić, 2019)");
   expect(new Set(reads)).toEqual(new Set([`/api/v1/teacher/works/${PREDANI_RAD}/submissions/citation-styles`]));
 });

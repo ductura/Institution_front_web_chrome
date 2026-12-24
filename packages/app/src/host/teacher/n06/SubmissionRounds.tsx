@@ -45,6 +45,7 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
     return () => { active = false; };
   }, [documentId, assignmentId, retry, selected]);
 
+  const style = answer && !Array.isArray(answer) && answer.style.kind === "ready" ? answer.style.style : DEFAULT_REFERENCE_STYLE;
   const selectRound = (round: Round | null) => { setAnswer(undefined); select(round); };
   return <ReviewDialog key={selected?.submissionId ?? "list"} title={selected ? "Predaja " + selected.attempt : "Sve predaje"}
     close={close} wide={!!selected}>
@@ -58,7 +59,7 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
       <p className={s.hint}>V{selected.revision}, {region.dateTime(selected.at)}, samo za čitanje</p>
       {answer.style.kind === "failed" && <p role="status">{submissionsMessages.styleFailed}</p>}
       <div className={s.edition}>
-        <DocumentText view={documentBlocks(answer.document)} style={answer.style.kind === "ready" ? answer.style.style : DEFAULT_REFERENCE_STYLE} />
+        <DocumentText view={documentBlocks(answer.document, style)} style={style} />
       </div>
     </> : Array.isArray(answer) && <>
       <p className={s.hint}>{answer.length ? "Povučene predaje nisu prikazane. Komentari ostaju uz otvoreni rad." : "Nema dostupnih predaja."}</p>
