@@ -7,6 +7,7 @@ import type { TextRange } from "@/components/teacher/comment-place";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import type { Block, Elements, Piece } from "./model";
 import { textElementsMessages as text } from "./messages.hr";
+import { v4ViewMessages } from "../submissions/v4-view/messages.hr";
 import styles from "./TextElements.module.css";
 
 // Comment offsets count UTF-16 text only. Each label keeps its link and consumes no offsets.
@@ -81,6 +82,12 @@ export function TextElementsView({ elements, marks = [] }: { elements: Elements;
             <p key={n.number} id={`fn-${n.number}`}><sup>{n.number}</sup> {n.text}{" "}
               <a href={`#fn-ref-${n.number}`} aria-label={text.noteBack(n.number)}>↩</a></p>
           ))}
+        </div>
+      )}
+      {elements.literature !== undefined && elements.literature.length > 0 && (
+        <div className={`${styles.notes} ${styles.literature}`} role="doc-bibliography" aria-label={v4ViewMessages.literatureTitle}>
+          <p>{v4ViewMessages.literatureTitle}</p>
+          {elements.literature.map((entry, i) => <p key={i}>{entry}</p>)}
         </div>
       )}
     </>

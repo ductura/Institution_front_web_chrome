@@ -26,6 +26,7 @@ vi.mock("../../shared/submission-styles", () => ({ readStudentSubmissionStyle: s
 import { slidesRevisionZeroDocument, slidesSnapshotText, type SlidesDocument } from "../../../../../editor-core/src/slides/index";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { citationStyleText } from "../../editor/citation-styles/messages.hr";
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import { SubmittedWork } from "./SubmittedWork";
 import { submittedBlocksOf } from "./submitted-text";
 
@@ -127,8 +128,8 @@ describe("SubmittedWork", () => {
   };
   it("draws the citation text and the readable note list in the locked editor (footnote system)", async () => {
     answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
-    answer.style = { ok: true, status: 200, body: { citationStyle: "fusnote" } };
-    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
+    submissionStyle.mockResolvedValue({ kind: "ready", citationStyle: "fusnote" });
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001", undefined, "izmisljena-predaja-0001");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     const notes = host.querySelector("[data-sheet-footnotes]");
     expect(notes?.textContent).toContain("Ogledna bilješka koja se mora moći pročitati");
@@ -139,8 +140,8 @@ describe("SubmittedWork", () => {
   });
   it("lists the plain notes under the locked text also in an author-year style (APA)", async () => {
     answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
-    answer.style = { ok: true, status: 200, body: { citationStyle: "apa" } };
-    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
+    submissionStyle.mockResolvedValue({ kind: "ready", citationStyle: "apa" });
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001", undefined, "izmisljena-predaja-0001");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(host.querySelector("[data-sheet-footnotes]")?.textContent).toContain("Ogledna bilješka koja se mora moći pročitati");
     answer.style = { ok: false, status: 503 };
@@ -168,6 +169,25 @@ describe("SubmittedWork", () => {
       expect(shown.label).toBe("(Alfa, 2020: 3)");
       expect(shown.text).toContain(citationStyleText.readFailed);
     }
+    answer.style = { ok: false, status: 503 };
+  });
+  it("shows no text until the style of the submission is known, so no citation is drawn in another one", async () => {
+    answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+    let release: (style: unknown) => void = () => {};
+    submissionStyle.mockReturnValue(new Promise((done) => { release = done; }));
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001", undefined, "izmisljena-predaja-0001");
+    await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+    expect(host.querySelector("[data-cite-label]")).toBeNull();
+    await act(async () => { release({ kind: "ready", citationStyle: "apa" }); await new Promise((done) => setTimeout(done, 100)); });
+    expect(host.querySelector("[data-cite-label]")?.getAttribute("data-cite-label")).toBe("(Alfa, 2020, str. 3)");
+  });
+  it("says so when the submission is not named, and never takes the institution's present style", async () => {
+    answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+    answer.style = { ok: true, status: 200, body: { citationStyle: "apa" } };
+    const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
+    await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+    expect(host.querySelector("[data-cite-label]")?.getAttribute("data-cite-label")).toBe("(Alfa, 2020: 3)");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(submissionStyleHr.failed);
     answer.style = { ok: false, status: 503 };
   });
   it("shows the literature list under the locked text without an assignment", async () => {

@@ -27,6 +27,8 @@ export type ReaderData = {
   /** The paragraph the reader marked to go on from; null for none, left out until it is read. */
   readonly place?: string | null;
   readonly railLabel: string; readonly railTitle: string;
+  /** What holds for as long as the work is read; it stands above the text and short messages do not replace it. */
+  readonly notice?: string | null;
 };
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };

@@ -127,6 +127,9 @@ describe("citations in the style kept at the submission (D-332)", () => {
     const out = html(v4(nodes), IEEE);
     expect(out).toContain("[1");
     expect(out).not.toBe(html(v4(nodes)));
+    // A numbered entry has its number only; an entry without one keeps the bullet.
+    expect(out).toMatch(/data-notes="literature".*<ul role="list" style="list-style:none/s);
+    expect(html(v4(nodes))).not.toContain("list-style:none");
   });
 
   it("numbers citations together with footnotes in the footnote style and lists both notes in order", () => {

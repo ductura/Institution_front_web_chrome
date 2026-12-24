@@ -166,7 +166,8 @@ test("the submitted work, its print and its file cite in the style of that submi
   const download = page.waitForEvent("download");
   await page.locator('#mast [data-act="exports"]').click();
   await page.locator('#popup [data-act="text"]').click();
-  expect((await readFile(await (await download).path(), "utf8")).replace(/<[^>]*>/g, "")).toContain(cited);
+  const file = await readFile(await (await download).path(), "utf8");
+  expect(await page.evaluate((html) => new DOMParser().parseFromString(html, "text/html").body.textContent, file)).toContain(cited);
 
   await page.evaluate(() => { window.print = () => {}; });
   await page.locator('#mast [data-act="exports"]').click();
@@ -177,6 +178,31 @@ test("the submitted work, its print and its file cite in the style of that submi
 test("a submitted work whose style cannot be read says so and cites in the default style", async ({ page }) => {
   await teacherSubmitted(page, { work: CITED, style: null });
   await page.goto(submittedPath);
-  await expect(page.getByRole("status").filter({ hasText: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu." })).toBeVisible();
+  const notice = page.getByRole("status").filter({ hasText: "Stil navođenja ovog rada nije bilo moguće učitati. Navodi su prikazani u zadanom stilu." });
+  await expect(notice).toBeVisible();
   await expect(page.getByRole("region", { name: "Predani rad", exact: true }).locator(`[data-p="${id(13)}"]`)).toHaveText("Vrt opstaje (Oglednić, 2019) kada posao nije ovisan o jednoj osobi.");
+
+  // It pushes the text down instead of lying over it, at every width, and another message does not take its place.
+  await page.locator('#mast [data-act="exports"]').click();
+  await page.locator('#popup [data-act="text"]').click();
+  await expect(page.getByText("Rad je preuzet.")).toBeVisible();
+  for (const width of [1440, 1250, 1050, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(notice).toBeVisible();
+    const [bar, own, text] = await Promise.all(["#bar", "#standing", "#flow"].map((at) => page.locator(at).boundingBox()));
+    expect(own!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
+    expect(own!.y + own!.height).toBeLessThanOrEqual(text!.y + 1);
+  }
+});
+
+test("a submitted work waits for its style, so no citation is shown in another one", async ({ page }) => {
+  await teacherSubmitted(page, { work: CITED, style: "ieee" });
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route("**/submissions/citation-styles", async (route) => { await held; await route.fallback(); });
+  await page.goto(submittedPath);
+  await expect(page.getByText("Učitavam rad s poslužitelja…")).toBeVisible();
+  await expect(page.getByText("Vrt opstaje")).toHaveCount(0);
+  release();
+  await expect(page.getByRole("region", { name: "Predani rad", exact: true }).locator(`[data-p="${id(13)}"]`)).toHaveText("Vrt opstaje [1] kada posao nije ovisan o jednoj osobi.");
 });

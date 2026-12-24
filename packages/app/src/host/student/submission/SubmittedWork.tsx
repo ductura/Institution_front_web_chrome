@@ -21,6 +21,7 @@ import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 import { parseRevisionDocument } from "../../shared/slides/document.ts";
+import { submissionStyleHr } from "../../shared/submission-style/messages.hr";
 import { readStudentSubmissionStyle } from "../../shared/submission-styles";
 import { readTeam } from "../work-team/read";
 
@@ -128,25 +129,32 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
 /** How the read of the submission's style ended; "failed" is also a style this app does not know, shown in the default one. */
 export type StyleOutcome = "ready" | "failed" | "signedOut";
 
-/** D-332: the style the work was submitted in, or undefined when the caller does not name the submission. */
-function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined, onStyle: ((outcome: StyleOutcome) => void) | undefined): EffectiveStyle | undefined {
+const UNNAMED: InstitutionStyleRead = { kind: "error" };
+
+/**
+ * D-332: the style the work was submitted in; `null` while it is read. A submission the caller cannot name has no known
+ * style: it is shown in the default one and told as failed, never silently in the institution's current style.
+ */
+function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined, onStyle: ((outcome: StyleOutcome) => void) | undefined): { readonly style: EffectiveStyle | null; readonly failed: boolean } {
   const named = assignmentId !== undefined && submissionId !== undefined;
   const [state, setState] = useState<{ readonly of: string; readonly read: InstitutionStyleRead } | null>(null);
   useEffect(() => {
-    if (assignmentId === undefined || submissionId === undefined) return;
+    if (assignmentId === undefined || submissionId === undefined) { onStyle?.("failed"); return; }
     let live = true;
     void readStudentSubmissionStyle(createApi(), assignmentId, submissionId).then((style) => {
       if (!live) return;
       const read: InstitutionStyleRead = style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" };
       setState({ of: submissionId, read });
-      onStyle?.(style.kind === "signedOut" ? "signedOut" : read.kind === "error" || read.kind === "fallback" ? "failed" : "ready");
+      onStyle?.(style.kind === "signedOut" ? "signedOut" : unknownStyle(read) ? "failed" : "ready");
     });
     return () => { live = false; };
   }, [assignmentId, submissionId, onStyle]);
   // One object per read: the labels are drawn again whenever the style they get changes.
-  const read = state !== null && state.of === submissionId ? state.read : null;
-  return useMemo(() => (named ? effectiveStyle(read ?? { kind: "loading" }) : undefined), [named, read]);
+  const read = !named ? UNNAMED : state !== null && state.of === submissionId ? state.read : null;
+  return useMemo(() => ({ style: read && effectiveStyle(read), failed: read !== null && unknownStyle(read) }), [read]);
 }
+
+const unknownStyle = (read: InstitutionStyleRead): boolean => read.kind === "error" || read.kind === "fallback";
 
 /** The real editor with editable false; the same `manuscript` class and ProseMirror styles as the student sheet. */
 function ReadOnlyEditor({ source, assignmentId, style, onEditor }: { source: SubmittedEditorContent; assignmentId?: string; style?: EffectiveStyle; onEditor?: (editor: Editor | null) => void }) {
@@ -205,20 +213,22 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
   onWordCount?: (words: number | null) => void;
   /** The blocks of the text shown, or null when it could not be read. */
   onBlocks?: (blocks: readonly SubmittedBlock[] | null) => void;
-  /** Keep it stable; it is told once for every submission read. */
+  /** Keep it stable; it is told once for every submission read. Without it the notice of an unknown style stands above the text. */
   onStyle?: (outcome: StyleOutcome) => void;
 }) {
-  const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
+  const [loaded, setLoaded] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
-    if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
+    if (documentId === undefined || revision === undefined) { setLoaded(UNAVAILABLE); return; }
     let live = true;
-    void readLoaded(documentId, revision, slides ? assignmentId : undefined).then((loaded) => {
-      if (live) setShown(loaded);
+    void readLoaded(documentId, revision, slides ? assignmentId : undefined).then((next) => {
+      if (live) setLoaded(next);
     });
     return () => { live = false; };
   }, [documentId, revision, assignmentId, slides]);
 
-  const style = useSubmissionStyle(assignmentId, submissionId, onStyle);
+  const { style, failed } = useSubmissionStyle(assignmentId, submissionId, onStyle);
+  // The text waits for its style, so no citation is shown in another one first.
+  const shown: Shown = loaded.kind === "text" && style === null ? { kind: "loading" } : loaded;
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   const read = shown.kind === "text" ? shown.blocks : null;
@@ -233,8 +243,9 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
       {shown.kind === "loading" && <p role="status">{t.loading}</p>}
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "slides" && <SubmittedSlides document={shown.document} />}
+      {shown.kind === "text" && failed && onStyle === undefined && <p role="status">{submissionStyleHr.failed}</p>}
       {shown.kind === "text" && (shown.editor
-        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} style={style} onEditor={onEditor} />
+        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} style={style ?? undefined} onEditor={onEditor} />
         : (
           <article aria-label={t.text} data-submitted-text="" tabIndex={0}>
             <Blocks blocks={shown.blocks} />

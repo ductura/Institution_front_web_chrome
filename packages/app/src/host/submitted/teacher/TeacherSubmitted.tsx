@@ -1,7 +1,7 @@
 "use client";
 
-import { saveTheme, themeOf } from "@ductura/ui";
-import { createApi, goToSignIn } from "@/client/api";
+import { saveTheme, Skeleton, themeOf } from "@ductura/ui";
+import { createApi } from "@/client/api";
 import { readTeacherWorkReceiptPdf } from "@/client/teacher-submissions";
 import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,13 +9,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { effectiveStyle } from "../../editor/bibliography/student/styled-entries";
-import { institutionStyleOf, type InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
-import { readTeacherSubmissionStyle } from "../../shared/submission-styles";
+import type { InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
 import { commentBankPort } from "../../teacher/comment-bank/port";
+import { workFrameMessages } from "../../teacher/n06/messages.hr";
 import type { Facts } from "../../teacher/n06/model";
 import { readRound, readRounds, type Round } from "../../teacher/n06/submission-rounds";
 import { pinReplay } from "../../teacher/n09/entry";
 import { submissionsMessages } from "../../teacher/submissions/messages.hr";
+import { useSubmissionStyle } from "../../teacher/submissions/use-submission-style";
 import { WORK_TYPES, type Context } from "../../teacher/work/review/model";
 import EngineText, { fillFrom } from "../EngineText";
 import type { ReaderComment, ReaderData, ReaderVersion } from "../reader-model";
@@ -50,8 +51,17 @@ function commentsOf(placed: readonly PlacedThread[], text: ReadonlyMap<string, s
   });
 }
 
-/** The teacher's reading of a submitted work: the prototype's screen over the work, comments and review the page already holds. */
-export default function TeacherSubmitted({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref }: Props) {
+/** The teacher's reading of a submitted work, drawn once its citation style is known, so no citation is shown in another one. */
+export default function TeacherSubmitted(props: Props) {
+  const { submissionId } = props.receipt;
+  const style = useSubmissionStyle(props.documentId, submissionId);
+  return <div className={styles.screen}>
+    {style === null ? <Skeleton label={workFrameMessages.loading} /> : <SubmittedReader key={submissionId} {...props} style={style} />}
+  </div>;
+}
+
+/** The prototype's screen over the work, comments and review the page already holds. */
+function SubmittedReader({ documentId, assignmentId, document: work, receipt, studentName, context, placed, workHref, backHref, previousHref, nextHref, style }: Props & { readonly style: InstitutionStyleRead }) {
   const view = useRef<SubmittedViewHandle>(null);
   const engine = useRef<HTMLDivElement>(null);
   const [rounds, setRounds] = useState<readonly Round[]>([]);
@@ -77,7 +87,9 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
     ],
     chapters: structure.chapters, comments: commentsOf(placed, structure.text),
     railLabel: "Nastavnički pregled", railTitle: "Moj pregled",
-  }), [context, studentName, receipt, rounds, older, structure, placed]);
+    notice: style.kind === "error" ? submissionsMessages.styleFailed : null,
+  }), [context, studentName, receipt, rounds, older, structure, placed, style]);
+  const citationStyle = useMemo(() => effectiveStyle(style), [style]);
 
   const latest = useRef({ structure, rounds, placed });
   latest.current = { structure, rounds, placed };
@@ -150,32 +162,10 @@ export default function TeacherSubmitted({ documentId, assignmentId, document: w
   });
   useEffect(() => () => { frame.current = null; void review.current?.close(); }, []);
 
-  // The style is bound to the submission, never to its round; the page changes to another submission without a new mount.
-  const { submissionId } = receipt;
-  const [style, setStyle] = useState<{ readonly of: string | undefined; readonly read: InstitutionStyleRead } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const show = (read: InstitutionStyleRead) => {
-      setStyle({ of: submissionId, read });
-      if (read.kind === "error") frame.current?.message(submissionsMessages.styleFailed, true);
-    };
-    if (submissionId === undefined) { show({ kind: "error" }); return; }
-    void readTeacherSubmissionStyle(createApi(), documentId, submissionId).then((read) => {
-      if (!live) return;
-      if (read.kind === "signedOut") { goToSignIn(window.location.pathname); return; }
-      const known = read.kind === "ready" ? institutionStyleOf(read.citationStyle) : null;
-      // A style this app does not know is a failed read, as in the earlier rounds.
-      show(known === null || known.kind === "fallback" ? { kind: "error" } : known);
-    });
-    return () => { live = false; };
-  }, [documentId, submissionId]);
-  const read = style !== null && style.of === submissionId ? style.read : null;
-  const citationStyle = useMemo(() => effectiveStyle(read ?? { kind: "loading" }), [read]);
-
   const drawn = useCallback(() => view.current?.redraw(), []);
 
-  return <div className={styles.screen}>
+  return <>
     <SubmittedView ref={view} data={data} ports={ports.current} parts={parts.current} />
     <EngineText document={work} citationStyle={citationStyle} host={engine} onDrawn={drawn} />
-  </div>;
+  </>;
 }

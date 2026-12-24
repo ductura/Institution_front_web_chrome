@@ -148,7 +148,7 @@ describe("the student's submitted work", () => {
       nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Navedena tvrdnja ", marks: [] }, { type: "citation", sourceId }] }] }) } };
   };
   const styles = (...submissions: Array<[string, string]>) => ({ ok: true, status: 200, body: { submissions: submissions.map(([submissionId, citationStyle]) => ({ submissionId, citationStyle })) } });
-  const notice = () => host.querySelector("#notice")!.textContent;
+  const notice = () => host.querySelector("#standing")?.textContent ?? "";
 
   it("cites in the style of the submission shown, found by its identifier", async () => {
     cited();
@@ -175,14 +175,16 @@ describe("the student's submitted work", () => {
     expect(onSignedOut).not.toHaveBeenCalled();
   });
 
-  it("says it also when the answer comes after the text is already open", async () => {
+  it("shows no citation until the style is known, then says that it could not be read", async () => {
     cited();
     let answer = (_: unknown) => {};
     api.styles = new Promise((resolve) => { answer = resolve; });
     await mount(workOf(7));
-    await until(() => text().some((t) => t!.includes("(Oglednić, 2019)")));
-    expect(notice()).toBe("");
+    await until(() => api.calls.some(({ operation }) => operation === STYLES));
+    await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+    expect(host.textContent).not.toContain("Navedena tvrdnja");
     await act(async () => answer({ ok: false, status: 503, code: "unavailable" }));
+    await until(() => text().some((t) => t!.includes("(Oglednić, 2019)")));
     expect(notice()).toBe(submissionStyleHr.failed);
   });
 

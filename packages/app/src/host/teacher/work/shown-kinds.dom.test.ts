@@ -26,7 +26,7 @@ vi.mock("./shown-revision", () => ({
 vi.mock("./shown-submission", () => ({
   useShownSubmission: (documentId: string, options: { revision: number | null; snapshot: string }) => {
     seen.asked(documentId, options.revision, options.snapshot);
-    return { state: "checking" };
+    return { target: { kind: "checking" }, href: "", recheck: vi.fn() };
   },
 }));
 vi.mock("./sheet/SheetReview", () => ({ SheetOrWork: ({ below }: { below: (shown: number | null) => ReactNode }) => below(seen.below) }));
