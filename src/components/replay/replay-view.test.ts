@@ -111,10 +111,10 @@ describe("replay words (DAN-537)", () => {
     ];
     expect(historyRows(history, 0)).toEqual([]);
     expect(historyRows(history, 4)).toEqual([
-      { row: "version", label: "Sadašnja (promjena 4)", text: t.historyDeleted, replacedBy: t.historyNotYet, source: "utipkano" },
-      { row: "version", label: "Prethodna (promjena 3)", text: "„ABC”", replacedBy: "promjena 4", source: "utipkano" },
+      { row: "version", label: "Sadašnja (promjena 4)", text: t.historyDeleted, replacedBy: t.historyNotYet, source: "upisano" },
+      { row: "version", label: "Prethodna (promjena 3)", text: "„ABC”", replacedBy: "promjena 4", source: "upisano" },
       { row: "gap", text: fill(t.gapBetween, { a: 2, b: 3 }) },
-      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„A”", replacedBy: "promjena 2", source: "utipkano" },
+      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„A”", replacedBy: "promjena 2", source: "upisano" },
     ]);
     // Up to change 2 the paragraph has two versions and no gap yet.
     expect(historyRows(history, 2).map((row) => (row.row === "version" ? row.label : row.text))).toEqual([
@@ -136,10 +136,10 @@ describe("replay words (DAN-537)", () => {
       change(2, "Novo!", "editor", "Novo"),
     ];
     expect(historyRows(history, 2)).toEqual([
-      { row: "version", label: "Sadašnja (promjena 2)", text: "„Novo!”", replacedBy: t.historyNotYet, source: "utipkano" },
+      { row: "version", label: "Sadašnja (promjena 2)", text: "„Novo!”", replacedBy: t.historyNotYet, source: "upisano" },
       { row: "version", label: "Iz provjerenog nastavka (prije promjene 2)", text: "„Novo”", replacedBy: "promjena 2", source: t.historyUnobserved },
       { row: "gap", text: fill(t.gapBetween, { a: 1, b: 2 }) },
-      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„Staro”", replacedBy: t.historyInGap, source: "utipkano" },
+      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„Staro”", replacedBy: t.historyInGap, source: "upisano" },
     ]);
   });
 
@@ -149,7 +149,7 @@ describe("replay words (DAN-537)", () => {
       change(2, null, "editor", "Tekst iz nastavka."),
     ];
     expect(historyRows(history, 2)).toEqual([
-      { row: "version", label: "Sadašnja (promjena 2)", text: t.historyDeleted, replacedBy: t.historyNotYet, source: "utipkano" },
+      { row: "version", label: "Sadašnja (promjena 2)", text: t.historyDeleted, replacedBy: t.historyNotYet, source: "upisano" },
       { row: "version", label: "Iz provjerenog nastavka (prije promjene 2)", text: "„Tekst iz nastavka.”", replacedBy: "promjena 2", source: t.historyUnobserved },
       { row: "gap", text: fill(t.gapBetween, { a: 1, b: 2 }) },
     ]);
@@ -160,7 +160,7 @@ describe("replay words (DAN-537)", () => {
     expect(historyRows(history, 3, "Novo")).toEqual([
       { row: "version", label: t.historyResumedNow, text: "„Novo”", replacedBy: t.historyNotYet, source: t.historyUnobserved },
       { row: "gap", text: fill(t.gapBetween, { a: 1, b: 2 }) },
-      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„Staro”", replacedBy: t.historyInGap, source: "utipkano" },
+      { row: "version", label: "Prva zabilježena (promjena 1)", text: "„Staro”", replacedBy: t.historyInGap, source: "upisano" },
     ]);
     // Unchanged across the gap: the version of change 1 is still the current one.
     expect(historyRows(history, 3, "Staro")[1]).toMatchObject({ label: "Sadašnja (promjena 1)", replacedBy: t.historyNotYet });
@@ -189,9 +189,9 @@ describe("replay words (DAN-537)", () => {
       at: 3,
       current: "ABC",
       rows: [
-        `Sadašnja (promjena 3) | „ABC” | ${t.historyNotYet} | utipkano`,
-        "Prethodna (promjena 2) | „AB” | promjena 3 | utipkano",
-        "Prva zabilježena (promjena 1) | „A” | promjena 2 | utipkano",
+        `Sadašnja (promjena 3) | „ABC” | ${t.historyNotYet} | upisano`,
+        "Prethodna (promjena 2) | „AB” | promjena 3 | upisano",
+        "Prva zabilježena (promjena 1) | „A” | promjena 2 | upisano",
       ],
     },
     {
@@ -199,28 +199,28 @@ describe("replay words (DAN-537)", () => {
       history: [change(1, "A"), change(3, "AB", "editor", "A"), { entry: "gap", gap: "not_resumed", beforeIndex: 4 }],
       at: 3,
       current: "AB",
-      rows: [stopped(3), `Sadašnja (promjena 3) | „AB” | ${t.historyNotYet} | utipkano`, "Prva zabilježena (promjena 1) | „A” | promjena 3 | utipkano"],
+      rows: [stopped(3), `Sadašnja (promjena 3) | „AB” | ${t.historyNotYet} | upisano`, "Prva zabilježena (promjena 1) | „A” | promjena 3 | upisano"],
     },
     {
       name: "K2 the record stops after a change of another paragraph",
       history: [change(1, "A"), { entry: "gap", gap: "not_resumed", beforeIndex: 4 }],
       at: 3,
       current: "A",
-      rows: [stopped(3), `Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | utipkano`],
+      rows: [stopped(3), `Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | upisano`],
     },
     {
       name: "K2 one paragraph replayed: the stop shows at its last change",
       history: [change(1, "A"), { entry: "gap", gap: "not_resumed", beforeIndex: 4 }],
       at: 1,
       current: "A",
-      rows: [stopped(3), `Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | utipkano`],
+      rows: [stopped(3), `Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | upisano`],
     },
     {
       name: "K2 before a later change of the paragraph, the stop is not shown yet",
       history: [change(1, "A"), change(3, "AB", "editor", "A"), { entry: "gap", gap: "not_resumed", beforeIndex: 4 }],
       at: 2,
       current: "A",
-      rows: [`Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | utipkano`],
+      rows: [`Sadašnja (promjena 1) | „A” | ${t.historyNotYet} | upisano`],
     },
     {
       name: "K3 a replacement inside a resumed gap is not credited to the next change",
@@ -228,10 +228,10 @@ describe("replay words (DAN-537)", () => {
       at: 2,
       current: "Novo!",
       rows: [
-        `Sadašnja (promjena 2) | „Novo!” | ${t.historyNotYet} | utipkano`,
+        `Sadašnja (promjena 2) | „Novo!” | ${t.historyNotYet} | upisano`,
         `Iz provjerenog nastavka (prije promjene 2) | „Novo” | promjena 2 | ${t.historyUnobserved}`,
         between(1, 2),
-        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | utipkano`,
+        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | upisano`,
       ],
     },
     {
@@ -240,10 +240,10 @@ describe("replay words (DAN-537)", () => {
       at: 2,
       current: null,
       rows: [
-        `Sadašnja (promjena 2) | ${t.historyDeleted} | ${t.historyNotYet} | utipkano`,
+        `Sadašnja (promjena 2) | ${t.historyDeleted} | ${t.historyNotYet} | upisano`,
         `Iz provjerenog nastavka (prije promjene 2) | „Iz nastavka.” | promjena 2 | ${t.historyUnobserved}`,
         between(1, 2),
-        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | utipkano`,
+        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | upisano`,
       ],
     },
     {
@@ -259,7 +259,7 @@ describe("replay words (DAN-537)", () => {
       current: "AB",
       rows: [
         stopped(4),
-        `Sadašnja (promjena 3) | „AB” | ${t.historyNotYet} | utipkano`,
+        `Sadašnja (promjena 3) | „AB” | ${t.historyNotYet} | upisano`,
         between(2, 3),
         `Prva zabilježena (promjena 1) | „A” | promjena 3 | ${t.sources.paste}`,
         `— ${t.gapStartsLater}`,
@@ -276,11 +276,11 @@ describe("replay words (DAN-537)", () => {
       at: 3,
       current: "XY",
       rows: [
-        `Sadašnja (promjena 3) | „XY” | ${t.historyNotYet} | utipkano`,
+        `Sadašnja (promjena 3) | „XY” | ${t.historyNotYet} | upisano`,
         `Iz provjerenog nastavka (prije promjene 3) | „X” | promjena 3 | ${t.historyUnobserved}`,
         between(2, 3),
         between(1, 2),
-        `Prva zabilježena (promjena 1) | „A” | ${t.historyInGap} | utipkano`,
+        `Prva zabilježena (promjena 1) | „A” | ${t.historyInGap} | upisano`,
       ],
     },
     {
@@ -288,7 +288,7 @@ describe("replay words (DAN-537)", () => {
       history: [{ entry: "gap", gap: "resumed", beforeIndex: 2 }, change(2, "Novi")],
       at: 2,
       current: "Novi",
-      rows: [`Sadašnja (promjena 2) | „Novi” | ${t.historyNotYet} | utipkano`, between(1, 2)],
+      rows: [`Sadašnja (promjena 2) | „Novi” | ${t.historyNotYet} | upisano`, between(1, 2)],
     },
     {
       name: "K7 a gap after the current version: replaced inside it",
@@ -298,7 +298,7 @@ describe("replay words (DAN-537)", () => {
       rows: [
         `${t.historyResumedNow} | „Novo” | ${t.historyNotYet} | ${t.historyUnobserved}`,
         between(1, 2),
-        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | utipkano`,
+        `Prva zabilježena (promjena 1) | „Staro” | ${t.historyInGap} | upisano`,
       ],
     },
     {
@@ -306,7 +306,7 @@ describe("replay words (DAN-537)", () => {
       history: [change(1, "Staro"), { entry: "gap", gap: "resumed", beforeIndex: 2 }],
       at: 3,
       current: "Staro",
-      rows: [between(1, 2), `Sadašnja (promjena 1) | „Staro” | ${t.historyNotYet} | utipkano`],
+      rows: [between(1, 2), `Sadašnja (promjena 1) | „Staro” | ${t.historyNotYet} | upisano`],
     },
     {
       name: "K8 before the paragraph's first change: no history",

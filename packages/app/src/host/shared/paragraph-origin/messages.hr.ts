@@ -12,7 +12,7 @@ const UNRECORDED_CAPITAL = UNRECORDED[0]!.toUpperCase() + UNRECORDED.slice(1);
 export const paragraphOriginMessages = {
   title: "Nastanak po odlomcima",
   intro: `Za svaki odlomak: koji je dio njegovih znakova zalijepljen, koji je uređivač primio bez tipkanja i bez potvrđenog izvora, a koji je dio ${UNRECORDED}. Isto vide student i nastavnik. Redoslijed je redoslijed teksta.`,
-  basis: "Udio je dio znakova tog odlomka. Opisuje unos, ne ocjenjuje rad. Tekst napisan u Ducturi ova tablica ne broji.",
+  basis: "Udio je dio znakova tog odlomka. Opisuje unos, ne ocjenjuje rad. Tekst upisan u Ducturi ova tablica ne broji.",
   context: "Isto izgleda i unos vlastitog teksta iz bilješki. Ovo je slika nastanka teksta, povod za razgovor, a ne zaključak.",
   unrecordedNote: `„${UNRECORDED_CAPITAL}” znači samo da za taj dio teksta nema zabilježenog odsječka podrijetla ili da se zabilježeni odsječak nije mogao smjestiti u tekst; ne govori ništa o načinu unosa.`,
   revision: (revision: number) => `Udjeli vrijede za verziju ${revision}.`,

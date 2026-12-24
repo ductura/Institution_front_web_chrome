@@ -88,7 +88,7 @@ describe("PG-2 Karta podrijetla: the mounted map with the text of the work", () 
     expect(button(host)?.disabled).toBe(true);
   });
 
-  it("never shows a typed row in the counts, with „Napisano u Ducturi” on or „Podrijetlo teksta” off (D-127)", async () => {
+  it("never shows a typed row in the counts, with „Upisano u Ducturi” on or „Podrijetlo teksta” off (D-127)", async () => {
     const { host } = await mount(async () => ({ kind: "marked" as const }));
     const ways = () => [...host.querySelectorAll("[data-origin-facts] tbody th")].map((cell) => cell.textContent);
     await act(async () => { host.querySelector<HTMLInputElement>('input[data-sw="typed"]')?.click(); });

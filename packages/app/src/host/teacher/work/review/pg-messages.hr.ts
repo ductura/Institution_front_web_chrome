@@ -26,13 +26,13 @@ export const pgMessages = {
   ],
   unknownNotice: "Nepoznato podrijetlo traži objašnjenje, ne sankciju.",
   means: {
-    typed: "Tekst je tipkan u uređivaču Ducture.",
+    typed: "Tekst je upisan u uređivaču Ducture.",
     assistant_inserted: "Tekst je prenesen iz razgovora s Asistentom u rad. Student je prijenos učinio u Ducturi.",
     assistant_match: "Osam ili više riječi zaredom jednako je odgovoru koji je student dobio od Asistenta u Ducturi.",
     imported_file: "Tekst je uvezen iz datoteke u Ducturu.",
     pasted_known: "Tekst je zalijepljen, a Ductura zna odakle: iz drugog mjesta u radu ili iz Asistenta.",
     pasted_unknown: "Tekst je zalijepljen, a Ductura ne zna odakle dolazi.",
-    unknown_input: "Tekst je ušao bez tipkanja, na primjer diktiranjem ili zaslonskom tipkovnicom, a Ductura izvor nije opazila.",
+    unknown_input: "Tekst je ušao bez pritiska tipke, na primjer zaslonskom tipkovnicom ili diktiranjem koje nudi uređaj, a Ductura izvor nije opazila.",
   } satisfies Record<OriginKind, string>,
   notMeans: {
     typed: "Ne znači da je baš ta osoba tipkala; Ductura vidi unos, ne tko sjedi za tipkovnicom.",
