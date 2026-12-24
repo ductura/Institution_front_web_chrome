@@ -178,11 +178,34 @@ function linesOf(view: EditorView, dom: HTMLElement, marginTop: number, zoom: nu
   return out;
 }
 
+/**
+ * ED-POB-18: the elements of the top-level blocks in one pass over the sheet. `view.nodeDOM` looks for each block from the
+ * start of the document, so on 300 pages asking it for every block took longer than measuring them. The view's own mark on
+ * an element says which block it draws; a block that is not next in the sheet is still asked for the slow way.
+ */
+export function blockElements(view: EditorView): (Node | null)[] {
+  type Drawing = { readonly node?: PmNode; readonly nodeDOM?: Node };
+  const out: (Node | null)[] = [];
+  let next = view.dom.firstElementChild;
+  view.state.doc.forEach((node, offset) => {
+    let at = next;
+    let drawing: Drawing | undefined;
+    // Only the page gaps and other widgets stand between two blocks.
+    while (at && !(drawing = (at as Element & { pmViewDesc?: Drawing }).pmViewDesc)?.node) at = at.nextElementSibling;
+    if (at && drawing?.node === node && drawing.nodeDOM) {
+      out.push(drawing.nodeDOM);
+      next = at.nextElementSibling;
+    } else out.push(view.nodeDOM(offset));
+  });
+  return out;
+}
+
 /** The top-level blocks as drawn now, each with its height and its margins; the gaps are not counted. */
 export function measureBlocks(view: EditorView): Block[] {
   const out: Block[] = [];
-  view.state.doc.forEach((node, offset) => {
-    const dom = view.nodeDOM(offset);
+  const elements = blockElements(view);
+  view.state.doc.forEach((node, offset, index) => {
+    const dom = elements[index];
     if (!(dom instanceof HTMLElement)) return;
     const style = window.getComputedStyle(dom);
     // The rect is in screen px; under the editor's zoom (ED-TECNA-LJESTVICA) it is divided back, so the pages break the same at any width.
