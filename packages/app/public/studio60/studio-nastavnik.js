@@ -38,7 +38,7 @@ register('home', {
       <section class="su-pogledi su-vrh"><h2>Pogledi na rad</h2><div>${pogledi.filter(([k]) => D.host.views?.().includes(k)).map(([k, t]) => `<button type="button" data-pogled="${k}">${h(t)}</button>`).join('')}</div></section>
       <section class="su-svi"><h2>Svi alati</h2><div class="su-popis">${groups.map(([g, , sub]) => `<section><h3>${h(g)}</h3>${sub.map(([id, t, ic, opis]) => `<button type="button" data-dgo="${id}" title="${h(opis)}">${icon(ic, 16)}<span>${h(t)}</span></button>`).join('')}</section>`).join('')}</div>
       <p role="status" class="su-nema" hidden>Nema takvog alata. Pokušaj s drugom riječi.</p></section>
-      <p class="su-dno" data-save-home></p></div>`;
+      ${c.imported ? '' : '<p class="su-dno" data-save-home></p>'}${c.imported || c.privateReview ? `<p class="d-local su-dno">${c.imported ? 'Otvorena je kopija za čitanje.' : 'Pregled rada, bilješke su privatne.'}</p>` : ''}</div>`;
   },
   mount(c) {
     const q = c.root.querySelector('input'), popis = c.root.querySelector('.su-popis');
@@ -111,19 +111,19 @@ function zaglavlje() {
     // #d-teacher.hidden vodi core.js (klik na gumb, Esc); prozor samo prati to stanje.
     const uskladi = () => {
       if (!meni.hidden && !okno.open) okno.showModal();
-      else if (meni.hidden && okno.open) okno.close();
+      else if (meni.hidden && okno.open) { okno.close(); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) (tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'))?.focus(); }); }
     };
-    // core.js zatvara izbornik pa odmah fokusira gumb: prozor se zato zatvara u istom koraku (inače bi modalni prozor odbio fokus), a promatrač hvata ostale promjene.
-    const opis = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
-    Object.defineProperty(meni, 'hidden', { configurable: true, get() { return opis.get.call(this); }, set(v) { opis.set.call(this, v); uskladi(); } });
     new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });
-    meni.querySelector('.su-vise-x').addEventListener('click', () => okno.close());
-    // Esc, X i klik na pozadinu zatvaraju prozor; core.js zatvara izbornik istim klikom na gumb, a fokus se vraća na njega.
+    // Esc, X i klik na pozadinu zatvaraju prozor u istom koraku, prije nego što fokus ponovno dobije gumb „Više” (modalni prozor odbija fokus izvan sebe);
+    // izbornik se zatvara istim klikom na gumb kao i prije, pa core.js zna njegovo stanje.
+    const zatvori = vrati => { if (okno.open) okno.close(); if (!meni.hidden) tipka.click(); if (vrati) tipka.focus(); else setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) (tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'))?.focus(); }); };
+    okno.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zatvori(true); } });
+    meni.querySelector('.su-vise-x').addEventListener('click', e => { e.stopPropagation(); zatvori(true); });
+    okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });
     // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.
-    let izRadnje = false;
-    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) setTimeout(() => { if (okno.open) { izRadnje = true; okno.close(); } }); });
-    okno.addEventListener('close', () => { if (okno.open) return; if (!meni.hidden) tipka.click(); if (!izRadnje) tipka.focus(); izRadnje = false; });
-    okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });
+    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) setTimeout(() => zatvori(false)); });
+    // core.js može sam zatvoriti izbornik i tražiti fokus za gumb „Više”, što modalni prozor odbija: ako je fokus ostao bez mjesta, vraća se na gumb.
+    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); const a = document.activeElement; if (!a || a === document.body) tipka.focus(); });
   }
   // Premještanje čvora oduzima mu fokus: ako je core.js upravo fokusirao premješteni gumb, vrati ga.
   if (preselio && fokus.isConnected && document.activeElement !== fokus && !fokus.hidden) fokus.focus({ preventScroll: true });

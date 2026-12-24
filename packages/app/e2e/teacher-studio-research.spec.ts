@@ -106,7 +106,8 @@ test("mentor replay opens from the Više window and returns focus without losing
   await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
   await expect(page.locator("body")).toHaveAttribute("data-target", "2");
   await page.evaluate(() => window.dispatchEvent(new Event("test-replay-return")));
-  await expect(replay).toBeFocused();
+  // The row that opened the replay closed with the Više window, so focus goes back to the button that opens it.
+  await expect(more).toBeFocused();
   await expect(search).toHaveValue("24");
 });
 
@@ -115,14 +116,15 @@ for (const way of ["frame focus", "a click"]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     const { frame } = await openReview(page, "empty");
     const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
+    const more = frame.getByRole("button", { name: "Više", exact: true });
     const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
     await search.fill("24");
     await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
-    await frame.getByRole("button", { name: "Više", exact: true }).click();
+    await more.click();
     await replay.click();
     await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
-    // The screen above the frame holds the focus, and the button it held inside is no longer active.
-    await replay.evaluate(button => {
+    // The screen above the frame holds the focus, and the button that opens the Više window (the replay row closed with it) is no longer active.
+    await more.evaluate(button => {
       button.blur();
       button.addEventListener("focus", () => button.setAttribute("data-returned", ""));
       window.addEventListener("studio-defence", () => button.setAttribute("data-handled", ""));
@@ -132,21 +134,21 @@ for (const way of ["frame focus", "a click"]) {
       document.body.append(close);
       close.focus();
     });
-    await expect.poll(() => replay.evaluate(() => document.hasFocus())).toBe(false);
+    await expect.poll(() => more.evaluate(() => document.hasFocus())).toBe(false);
     // The second message on the same port shows that the first one has been handled.
     await page.evaluate(() => {
       window.dispatchEvent(new Event("test-replay-return"));
       window.dispatchEvent(new CustomEvent("test-discussion", { detail: { rounds: [] } }));
     });
-    await expect(replay).toHaveAttribute("data-handled", "");
-    await expect(replay).not.toHaveAttribute("data-returned", "");
+    await expect(more).toHaveAttribute("data-handled", "");
+    await expect(more).not.toHaveAttribute("data-returned", "");
     if (way === "a click") {
       await search.click();
       await expect(search).toBeFocused();
-      await expect(replay).not.toHaveAttribute("data-returned", "");
+      await expect(more).not.toHaveAttribute("data-returned", "");
     } else {
       await page.evaluate(() => document.querySelector("iframe")!.focus());
-      await expect(replay).toBeFocused();
+      await expect(more).toBeFocused();
     }
   });
 }
@@ -163,7 +165,8 @@ test("the first paragraph waits for the teacher menu to close by Escape or outsi
     await expect(frame.locator("#d-teacher")).toBeVisible();
     await expect(note).toHaveCount(0);
     if (dismiss === "escape") await page.keyboard.press("Escape");
-    else await frame.locator(".d-content .d-empty").click();
+    // The Više window is modal: a click outside it lands on its backdrop, here the corner of the screen.
+    else await page.mouse.click(4, 4);
     await expect(frame.locator("#d-teacher")).toBeHidden();
     await expect(note).toBeVisible();
     await expect(frame.locator(".as-blind-line")).toContainText("Uvjeti rasta utječu na prinos.");

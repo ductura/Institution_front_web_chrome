@@ -1445,7 +1445,13 @@ test("both sample defence tabs stay separate from the teacher's private question
   await page.getByRole("button", { name: "Natrag u Studio" }).click();
   await expect(open).toBeFocused();
   await expect(studio.locator("#cm-question")).toHaveValue(question);
-  await expect(studio.locator(".d-role")).toHaveText("Nastavnik");
+  // The role label is gone from the header (the prototype has none). The teacher side is proved by the menu button that only
+  // the teacher review renders, by its teacher-only rows in the Više window, and by the teacher's own question (the student's tab never saw it).
+  await expect(studio.locator("[data-sys=teacher]")).toHaveText("Više");
+  await studio.locator("[data-sys=teacher]").click();
+  await expect(studio.locator("#d-teacher [data-sys=rehearse]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(studio.locator(".d-role")).toHaveCount(0);
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 

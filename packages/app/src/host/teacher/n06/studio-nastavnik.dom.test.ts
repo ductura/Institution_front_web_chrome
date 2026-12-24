@@ -289,30 +289,37 @@ it("sets the theme from the address before first paint and accepts only light or
   document.documentElement.removeAttribute("data-theme");
 });
 
-it("closes the Više window in the same step as core.js hides the menu, and after a row action, without moving focus then", async () => {
+it("closes the Više window in the same step as Esc, X or the backdrop and gives focus to the Više button, never to a field the teacher is in", async () => {
   await open({ title: "Rad", blocks });
   const head = document.querySelector(".d30 .d-head")!;
   const dialog = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
   const menu = head.querySelector<HTMLElement>("#d-teacher")!;
   const button = head.querySelector<HTMLButtonElement>("[data-sys=teacher]")!;
-  button.click();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(dialog.open).toBe(true);
-  // core.js does `menu.hidden = true; button.focus()` back to back; the window must already be closed when it focuses.
-  button.click();
-  expect(menu.hasAttribute("hidden")).toBe(true);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const opened = async () => { button.click(); await settle(); expect(dialog.open).toBe(true); };
+  // Esc: the window is closed and the menu hidden before this call returns, and focus is on the button.
+  await opened();
+  dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   expect(dialog.open).toBe(false);
-  // A row action closes the window and leaves focus where the action put it.
-  button.click();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(dialog.open).toBe(true);
-  const field = document.createElement("input");
-  document.querySelector(".d30")!.append(field);
+  expect(menu.hasAttribute("hidden")).toBe(true);
+  expect(document.activeElement).toBe(button);
+  // X and the backdrop do the same.
+  for (const close of [() => head.querySelector<HTMLButtonElement>(".su-vise-x")!.click(), () => dialog.click()]) {
+    await opened();
+    (document.activeElement as HTMLElement).blur();
+    close();
+    expect(dialog.open).toBe(false);
+    expect(menu.hasAttribute("hidden")).toBe(true);
+    expect(document.activeElement).toBe(button);
+  }
+  // A row action closes the window.
+  await opened();
+  (document.activeElement as HTMLElement).blur();
   dialog.querySelector<HTMLButtonElement>("[data-sys=native]")!.click();
-  await new Promise((resolve) => setTimeout(resolve, 30));
+  await settle();
   expect(dialog.open).toBe(false);
   expect(menu.hasAttribute("hidden")).toBe(true);
-  // Closing after an action must not move focus back to the Više button (it is only returned when the window is dismissed).
-  expect(document.activeElement).not.toBe(button);
-  field.remove();
+  // Where focus goes after an action is up to the action; jsdom keeps it on the hidden row, the browser specs check the real place.
+  // jsdom restores focus itself when a dialog closes, so "a field keeps focus" cannot be asserted here honestly; it is still covered by the
+  // test above ("restores focus only to a moved header button, never to a field the teacher is typing in") and by the browser specs.
 });

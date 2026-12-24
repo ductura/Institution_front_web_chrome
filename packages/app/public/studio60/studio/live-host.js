@@ -216,6 +216,8 @@
       const previous = ['portfolio','preview','example','replay'].includes(from) ? source : null;
       source = null;
       if (previous?.isConnected && previous.getClientRects().length) return previous.focus();
+      // The opener was a row of the Više window, which closed with the action: focus goes to the button that opens it.
+      if (previous?.isConnected && previous.closest('dialog.su-vise')) return document.querySelector('[data-sys=teacher]')?.focus();
       const button = from === 'rehearsal' ? '[data-sys=teacher]' :
         from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
         from === 'preview' ? '[data-sys=preview]' :
