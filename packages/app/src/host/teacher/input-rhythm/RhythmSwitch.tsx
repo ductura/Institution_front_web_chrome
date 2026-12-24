@@ -81,8 +81,8 @@ export function RhythmSwitch({ level, port, name, refresh = 0, fold = false, onS
   // A folded task switch adds nothing to the page until it has something to say: the course's own switch
   // already shows the loading and the failure once.
   if (read === null || read.kind === "signedOut") return folded ? null : <p className="meta" role="status">{text.loading}</p>;
-  if (read.kind === "offByFaculty" && (!folded || replaced !== null)) {
-    return <p ref={message} className="meta" role="status" tabIndex={-1}>{text.offByFaculty}</p>;
+  if (read.kind === "offByFaculty") {
+    return folded && replaced === null ? null : <p ref={message} className="meta" role="status" tabIndex={-1}>{text.offByFaculty}</p>;
   }
   if (read.kind !== "ready" && folded) return null;
   if (read.kind === "unavailable") {

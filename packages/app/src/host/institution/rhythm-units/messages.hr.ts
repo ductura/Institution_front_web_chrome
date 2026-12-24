@@ -3,7 +3,7 @@ import { oneDot } from "../../../i18n/date-dot";
 /** D-338: the administrator's switch of the rhythm of typing, per faculty. */
 export const rhythmUnitsHr = {
   title: "Ritam tipkanja",
-  lead: "Fakultet može isključiti bilježenje ritma tipkanja. To vrijedi iznad postavki predmeta i zadatka.",
+  lead: "Fakultet može isključiti bilježenje ritma tipkanja. To vrijedi iznad postavki kolegija i zadatka.",
   /** The row without a faculty: what the university runs itself, what has no known faculty, and mentorships there. */
   rest: "Ostali kolegiji i mentorstva",
   restNote: "Kolegiji koje izvodi samo sveučilište, kolegiji bez upisanog fakulteta i mentorstva.",
@@ -17,7 +17,7 @@ export const rhythmUnitsHr = {
   turnOnFor: (name: string) => `Uključi bilježenje ritma: ${name}`,
   dialogTitle: (name: string) => `Ritam tipkanja: ${name}`,
   dialogOff: "Ritam tipkanja više se neće bilježiti ni prikazivati, ni studentu ni nastavniku. Ono što je već zabilježeno ne briše se i opet će se vidjeti ako bilježenje uključite.",
-  dialogOn: "O bilježenju će opet odlučivati nastavnik, za predmet ili pojedini zadatak. Ono što je prije zabilježeno opet će se vidjeti.",
+  dialogOn: "O bilježenju će opet odlučivati nastavnik, za kolegij ili pojedini zadatak. Ono što je prije zabilježeno opet će se vidjeti.",
   confirmOff: "Isključi bilježenje",
   confirmOn: "Uključi bilježenje",
   cancel: "Odustani",
