@@ -26,6 +26,7 @@ import { useStudentNames } from "./names";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
+import { workStylePort } from "./work-style";
 import { objavaPort } from "./objava/port";
 
 export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string }) {
@@ -37,6 +38,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const history = useMemo(() => clientHistoryCall(call), [call]);
   const skupno = useMemo(() => skupnoPort(call, signIn), [call, signIn]);
   const objava = useMemo(() => objavaPort(call, signIn), [call, signIn]);
+  const workStyle = useMemo(() => workStylePort(call, signIn), [call, signIn]);
   const names = useStudentNames(call, assignmentId, signIn);
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
   const grade = useGradeRead(call, assignmentId, signIn);
@@ -47,7 +49,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
         {/* NF-N-IZVOZ-WEB: the status of every student of this assignment as CSV or Excel, with the personal-data note. */}
         <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />
       </GradeGate>
-      <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} />
+      <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
       {/* NF-N-PRIGOVOR-WEB: the objections to the published assessments of this assignment; answered in the review of the work. */}
       <ObjectionsList call={call as RubricCall} assignmentId={assignmentId} names={names} workHref={workLink} onSignedOut={signIn} />
     </TeacherFrame>

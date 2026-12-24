@@ -37,6 +37,15 @@ describe("checkFormat", () => {
     expect(status([p("A (Becker, Strauss, 2007a: 9) i (Horvat, 2019).")])).toMatchObject({ citations: "ok" });
     expect(status([])).toMatchObject({ words: "deviation", sections: "deviation", sources: "deviation" });
   });
+  it.each([["apa", "APA"], ["ieee", "IEEE"], ["fusnote", "Fusnote"]] as const)("names the style %s without judging it by the FPZG form", (citationStyle, name) => {
+    const result = checkFormat([h("Uvod"), p("Prema izvoru [1] i (Horvat 2019).")], { ...RULES, wordMin: null, wordMax: null, minSources: 0, requiredSections: [], citationStyle });
+    expect(result.deviations).toBe(0);
+    expect(result.firstCitation).toBeUndefined();
+    const line = linesOf(result).find((l) => l.id === "citations");
+    expect(line?.label).toBe("Navođenje");
+    expect(line?.state).toBe("pravilo");
+    expect(line?.detail).toContain(name);
+  });
   it("counts words, not punctuation", () => { expect(wordsOf("Jedan, dva — tri.")).toBe(3); });
   it("names a font rule from Lekta without judging the text, and says so in words", () => {
     const result = checkFormat(GOOD, { ...RULES, font: "Times New Roman", size: 12, spacing: 1.5 });

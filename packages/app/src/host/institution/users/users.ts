@@ -11,7 +11,7 @@ export type InstitutionUser = Body["users"][number];
 export type UserRole = InstitutionUser["roles"][number];
 export type UserState = InstitutionUser["state"];
 export type UsersPage = { readonly users: readonly InstitutionUser[]; readonly page: number; readonly total: number };
-export type UsersRead = { kind: "ok"; value: UsersPage } | { kind: FailedKind };
+export type UsersRead = { kind: "ok"; value: UsersPage } | { kind: FailedKind | "tooMany" };
 
 export const ROLES: readonly UserRole[] = ["admin", "network_engineer", "teacher", "student"];
 export const STATES: readonly UserState[] = ["active", "pending", "left"];
@@ -36,7 +36,7 @@ export async function readInstitutionUsers(query: UsersQuery = {}, options: ApiO
   } catch {
     return { kind: "unavailable" };
   }
-  if (!result.ok) return { kind: failed(result.status) };
+  if (!result.ok) return { kind: result.status === 429 ? "tooMany" : failed(result.status) };
   const { users, page: answered, total } = result.body;
   if (answered !== page || users.length > PAGE_SIZE) return { kind: "unavailable" };
   return { kind: "ok", value: { users, page: answered, total } };
