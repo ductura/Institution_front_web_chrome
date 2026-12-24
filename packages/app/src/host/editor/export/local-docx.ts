@@ -7,7 +7,7 @@ import type {
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
 import {
-  SAFE_LINK, citer, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
+  SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
 } from "./local-model";
 import { localExportText as t } from "./messages.hr";
 
@@ -340,7 +340,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   }
   if (literature.length > 0) {
     turn(false);
-    body += styled("Heading1", run(t.bibliography)) + literature.map((entry) => styled("Bibliography", run(entry))).join("");
+    body += (endsWithLiterature(doc) ? "" : styled("Heading1", run(t.bibliography))) + literature.map((entry) => styled("Bibliography", run(entry))).join("");
   }
 
   const text = new TextEncoder();
