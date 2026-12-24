@@ -260,6 +260,28 @@ describe("safety of the copied script", () => {
     expect($("#popup .fr-between b").textContent).toBe("100 %");
   });
 
+  it("marks a place to go on from, and says when it was not saved", async () => {
+    const onPlace = vi.fn(async (_: string | null) => true), flush = () => act(async () => {});
+    again({ ports: { onPlace } });
+    expect(actOn("bookmark")).toBeNull();
+    render({ ports: { onPlace }, data: { ...sample, place: null } });
+    click(actOn("bookmark")); click($('#popup [data-act^="mark:"]')); await flush();
+    const marked = onPlace.mock.calls[0]![0]!;
+    expect(sample.chapters.flatMap((c) => c.blocks)).toContain(marked);
+    expect(actOn("bookmark").getAttribute("aria-label")).toBe("Nastavi čitati ili promijeni oznaku");
+    click(actOn("bookmark")); click(actOn("resume"));
+    expect($("#material .fr-hit").closest<HTMLElement>("[data-p]")!.dataset.p).toBe(marked);
+    onPlace.mockResolvedValueOnce(false);
+    click(actOn("bookmark")); click(actOn("unmark")); await flush();
+    expect($("#notice").textContent).toContain("nije spremljena");
+    expect(actOn("bookmark").getAttribute("aria-label")).toContain("Nastavi čitati");
+  });
+
+  it("states no size for a text that was not read", () => {
+    again({ data: { ...sample, versions: sample.versions.map((v) => ({ ...v, text: null })), chapters: [] } });
+    expect($("#bar").textContent).not.toMatch(/riječ|poglavlj/);
+  });
+
   it("leaves the keys to a field the reader is typing in", () => {
     again({ parts: () => ({ foot: () => "<textarea></textarea>" }) });
     key("f", $("#rail textarea"));

@@ -4,7 +4,7 @@
 // drawn formula asks the host to open the dialog; the plugin never changes the document.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import type { NodeView } from "@tiptap/pm/view";
+import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { ToolKey } from "../rules/profiles.ts";
 import type { FormulaKind } from "./limits.ts";
@@ -57,6 +57,16 @@ export function formulaAt(doc: PmNode, pos: number): FormulaTarget | null {
 
 export const formulaViewKey = new PluginKey("ductura-formula-view");
 
+/** Opens the formula at `pos` as a double click does, or null when it cannot be edited here. */
+export function openFormulaOf(view: EditorView, pos: number): (() => void) | null {
+  const target = formulaAt(view.state.doc, pos);
+  const open = (formulaViewKey.get(view.state)?.spec as FormulaViewSpec | undefined)?.openFormula;
+  return target && open?.(target, false) ? () => { open(target, true); } : null;
+}
+
+/** Whether the formula can be edited; with `run` the host also opens it. */
+type FormulaViewSpec = { readonly openFormula?: (target: FormulaTarget, run: boolean) => boolean };
+
 function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
   const dom = document.createElement(kind === "block" ? "div" : "span");
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
@@ -85,6 +95,11 @@ function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
 export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEdit: () => boolean): Plugin {
   return new Plugin({
     key: formulaViewKey,
+    openFormula: (target: FormulaTarget, run: boolean) => {
+      if (!canEdit()) return false;
+      if (run) onOpen(target);
+      return true;
+    },
     props: {
       nodeViews: {
         [FORMULA_NODE.block]: (node) => drawFormula(node, "block"),
