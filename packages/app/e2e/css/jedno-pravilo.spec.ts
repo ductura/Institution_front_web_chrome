@@ -3,10 +3,11 @@
 // When this fails: decide which rule holds and delete the other. If the losing rule is a shared part's own and other
 // screens need it, let the shared part read the value from a custom property (as --seg-h, --btn-radius, --pin-size) and
 // set that property on the screen. Do not make one of the two selectors heavier.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { setTheme, settle } from "../a11y/check";
 import { SCREENS } from "../a11y/screens";
+import { DOCUMENT, withheldWork } from "../fixtures/withheld-work";
 import { otvori } from "../viz/otvori";
 import { cssTies } from "./pravila";
 
@@ -14,22 +15,35 @@ const WINDOWS = [{ width: 1250, height: 900 }, { width: 390, height: 844 }];
 
 const EDITOR = /radni-prostor\/[^/]+$|nastavi-pisati/;
 
+async function noTies(page: Page): Promise<void> {
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
+    for (const size of WINDOWS) {
+      await page.setViewportSize(size);
+      await settle(page);
+      expect.soft(await page.evaluate(cssTies), `${theme}, ${size.width} px`).toEqual([]);
+    }
+  }
+}
+
 for (const screen of SCREENS) {
   test(`one CSS rule per property: ${screen.name}`, async ({ page }) => {
     await page.setViewportSize(WINDOWS[0]!);
     await otvori(page, screen, "puno");
     // The editor's own sheet and panels appear once the document is read.
     if (EDITOR.test(screen.path)) await page.locator('.ProseMirror[contenteditable="true"]').first().waitFor();
-    for (const theme of ["dark", "light"] as const) {
-      await setTheme(page, theme);
-      for (const size of WINDOWS) {
-        await page.setViewportSize(size);
-        await settle(page);
-        expect.soft(await page.evaluate(cssTies), `${theme}, ${size.width} px`).toEqual([]);
-      }
-    }
+    await noTies(page);
   });
 }
+
+// The full scenario above holds one submitted version, so its comparison shows no compared text.
+test("one CSS rule per property: the comparison of two versions", async ({ page }) => {
+  await page.setViewportSize(WINDOWS[0]!);
+  await withheldWork(page);
+  await page.goto(`/aplikacija/nastavnik/rad/${DOCUMENT}/usporedba`);
+  await page.getByText("Novi odlomak.").first().waitFor();
+  await noTies(page);
+});
 
 test.describe("the check itself", () => {
   const sample = (css: string) => `<!doctype html><html lang="hr"><title>Proba</title><style>${css}</style>

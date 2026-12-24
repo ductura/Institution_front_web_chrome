@@ -196,6 +196,9 @@ function kratko(prije, poslije, n = 90) {
 }
 
 /** Skuplja iste uzroke s raznih širina, tema i stanja u jedan redak. */
+/** Najkraći opis, dakle put s najmanje koraka, ide prvi. Redoslijed kojim su mjesta nađena ovisi o opterećenju računala. */
+export const poredana = (mjesta) => [...mjesta].toSorted((a, b) => a.length - b.length || (a < b ? -1 : 1));
+
 export class Zbirka {
   #redci = new Map();
   #mjerenja = new Set();
@@ -221,7 +224,7 @@ export class Zbirka {
   redci() {
     return [...this.#redci.values()].map((z) => {
       const mjesta = [...z.mjesta];
-      const gdje = z.gdje.size === this.#mjerenja.size ? "svugdje" : [...z.gdje].slice(0, 3).join("; ") + (z.gdje.size > 3 ? ` i još ${z.gdje.size - 3}` : "");
+      const gdje = z.gdje.size === this.#mjerenja.size ? "svugdje" : poredana(z.gdje).slice(0, 3).join("; ") + (z.gdje.size > 3 ? ` i još ${z.gdje.size - 3}` : "");
       const sto = z.vrsta === "element" && (z.prije === "" || z.poslije === "") ? `${z.svojstvo}: ${z.prije || z.poslije}` : `${mjesta.slice(0, 2).join(", ")}${mjesta.length > 2 ? ` i još ${mjesta.length - 2}` : ""}${z.u ? ` (u ${z.u})` : ""}${mjesta[0] ? "  " : ""}${z.svojstvo}: ${kratko(z.prije, z.poslije).join(" → ")}`;
       return `${z.vrsta.padEnd(9)} ${sto}  [${gdje}]`;
     });

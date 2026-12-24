@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { crossReferenceTargets } from "@/editor/cross-references";
 import { CrossReferenceDialog } from "../crossref/CrossReferenceDialog";
 import { PickTargetOnSheet } from "../crossref/PickTargetOnSheet";
+import { recordJump } from "../crossref/jump-trail";
 import { FootnoteDialog } from "./FootnoteDialog";
 import { insertAcademicAtom, supportsAcademicAtoms, type AcademicAtom } from "./inline-atoms";
 
@@ -176,6 +177,7 @@ export function useV3EditorDialogs(
       if (active.state.doc.nodeAt(target.pos)?.isTextblock) chain.setTextSelection(target.pos + 1);
       else chain.setNodeSelection(target.pos);
       if (!chain.scrollIntoView().run()) return false;
+      recordJump(active, request.pos);
       if (target.group !== "figures") closeToEditor();
       else {
         close();

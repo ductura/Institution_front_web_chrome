@@ -16,7 +16,7 @@ vi.mock("../../teacher/n06/read", () => ({ readFrame: async () => ({ kind: "read
 vi.mock("../../teacher/n06/task-context", () => ({ useTaskContext: () => null, taskHeading: () => "Rad" }));
 vi.mock("../../teacher/n06/LiveShell", () => ({ default: () => "draft" }));
 vi.mock("../../teacher/n06/StudioFrame", () => ({ default: () => "submission" }));
-vi.mock("../../teacher/n07/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => children }));
+vi.mock("../../shared/work-page/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => children }));
 vi.mock("../../teacher/revision", () => ({
   RevisionSection: ({ children }: { children: (slots: object) => ReactNode }) => children({}),
 }));

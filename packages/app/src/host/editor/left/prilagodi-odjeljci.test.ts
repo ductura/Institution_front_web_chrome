@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activeChapterOf, foldedBySubs, LeftPanel, visibleParts } from "@/components/editor/layout-prefs/LeftPanel";
-import { PanelSettings } from "@/components/editor/layout-prefs/PanelSettings";
+import { PanelSettingsDialog } from "@/components/editor/layout-prefs/PanelSettings";
 import { DEFAULT_PREFERENCES, type LayoutPreferences } from "@/components/editor/layout-prefs/preferences";
 import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
@@ -27,7 +27,6 @@ async function mount(node: ReactNode) {
 }
 
 const byLabel = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-const byText = (el: HTMLElement, text: string) => [...el.querySelectorAll("button")].find((b) => b.textContent === text)!;
 
 describe("ED-70: Donji dijelovi", () => {
   it("the left panel shows the parts in the person's order, then Zahtjevi, then Povijest last (the prototype's accordion)", async () => {
@@ -52,8 +51,7 @@ describe("ED-70: Donji dijelovi", () => {
   it("Prilagodi panel moves a part with its arrows, disabled at the ends, and hides it with its box", async () => {
     let value: LayoutPreferences["left"] = DEFAULT_PREFERENCES.left;
     const onChange = vi.fn((next: LayoutPreferences["left"]) => { value = next; });
-    const el = await mount(createElement(PanelSettings, { side: "left", value, onChange }));
-    await act(async () => { byText(el, t.customize.left).click(); });
+    const el = await mount(createElement(PanelSettingsDialog, { side: "left", open: true, onOpenChange: () => undefined, value, onChange }));
     expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.parts]));
     // ED-PRIKAZ: a field is the sample's label over a select, its name in the first span.
     expect([...el.querySelectorAll("label > span:first-child")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters]));
@@ -70,8 +68,8 @@ describe("ED-70: Donji dijelovi", () => {
   });
 
   it("the right panel's settings have no left parts", async () => {
-    const el = await mount(createElement(PanelSettings, { side: "right", value: DEFAULT_PREFERENCES.right, onChange: () => undefined }));
-    await act(async () => { byLabel(el, t.customize.right).click(); });
+    const el = await mount(createElement(PanelSettingsDialog, { side: "right", open: true, onOpenChange: () => undefined, value: DEFAULT_PREFERENCES.right, onChange: () => undefined }));
+    expect(el.querySelector("[data-panel-settings]")).not.toBeNull();
     expect(el.textContent).not.toContain(t.parts);
     expect(el.textContent).not.toContain(t.subModes.active);
   });

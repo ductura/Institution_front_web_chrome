@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { forbiddenInReview } from "../work/review/forbidden";
+import { forbiddenInReview } from "../work-review/forbidden";
 import { exclusionText } from "./messages.hr";
 import { activeKeys, candidatesOf, checkText, exclusionRows, labelMap, targetKey } from "./model";
 import { exclusionsPort } from "./port";

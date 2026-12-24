@@ -57,6 +57,14 @@ test("the same cause on several elements and widths is one line", () => {
   assert.match(zbirka.redci()[0], /gap: 8px → 12px {2}\[svugdje\]/);
 });
 
+test("the places of a difference are listed the same way however they were found", () => {
+  const mjesta = ["400 light, promjena širine na 1050", "1440 light smanjeno kretanje, mišem na gumb", "1440 light, mišem na gumb", "1440 dark, pritisak na gumb"];
+  const razlika = { vrsta: "stil", uzor: e("a"), nas: null, svojstvo: "opacity", prije: "0.5", poslije: "1" };
+  const ispis = (redoslijed) => { const z = new Zbirka(); z.dodaj([], "400 dark"); for (const gdje of redoslijed) z.dodaj([razlika], gdje); return z.redci(); };
+  assert.deepEqual(ispis(mjesta.toReversed()), ispis(mjesta));
+  assert.match(ispis(mjesta)[0], /\[1440 light, mišem na gumb; .* i još 1\]/);
+});
+
 test("an agreed deviation needs a selector match, and used ones are remembered", () => {
   const iskoristeno = new Map();
   const r = [{ vrsta: "stil", uzor: e("a", { odstupanja: [0] }), nas: null, svojstvo: "color" }, { vrsta: "stil", uzor: e("b"), nas: null, svojstvo: "color" }];

@@ -1,6 +1,7 @@
 // ARH-D3: /operater/pravni-dodaci over a fake institution server (page.route). The proposed addenda, a decision after a
 // confirmation, and what is offered for an own or unreadable proposal. Made-up example data only.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -187,8 +188,8 @@ test("the institution's administrator does not reach the page", async ({ page })
 for (const theme of ["light", "dark"] as const) {
   test(`is accessible at 400 px in the ${theme} theme`, async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 900 });
-    await page.emulateMedia({ colorScheme: theme });
     await open(page, fresh({ unreadable: [unreadable("22", null)], truncated: true }));
+    await setTheme(page, theme);
     await buttons(page, 0).filter({ hasText: "Prikaži tekst" }).click();
     await expect(rows(page).first()).toContainText("Druga ogledna odredba.");
     for (const button of await page.locator("main li button").all()) {

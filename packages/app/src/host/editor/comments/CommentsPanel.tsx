@@ -12,7 +12,7 @@ import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
-import { commentReturn } from "../../teacher/n09/entry";
+import { commentReturn } from "../../shared/replay-entry/entry";
 import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";

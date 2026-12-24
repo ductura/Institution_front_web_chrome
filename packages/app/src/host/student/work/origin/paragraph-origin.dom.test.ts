@@ -3,14 +3,14 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DOCUMENT, fakeMatchCall } from "../../../teacher/provenance/fake-match";
-import { placeRanges } from "../../../teacher/provenance/marked-text";
-import type { OriginRead } from "../../../teacher/provenance/origin";
-import type { TextCall, TextRead } from "../../../teacher/provenance/text-read";
-import { paragraphOriginMessages as t } from "../../../teacher/paragraph-origin/messages.hr";
-import ParagraphOrigin from "../../../teacher/paragraph-origin/ParagraphOrigin";
+import { DOCUMENT, fakeMatchCall } from "../../../shared/provenance/fake-match";
+import { placeRanges } from "../../../shared/provenance/marked-text";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import type { TextCall, TextRead } from "../../../shared/provenance/text-read";
+import { paragraphOriginMessages as t } from "../../../shared/paragraph-origin/messages.hr";
+import ParagraphOrigin from "../../../shared/paragraph-origin/ParagraphOrigin";
 import { OriginBody } from "./OriginBody";
-import { readOfParts } from "./model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

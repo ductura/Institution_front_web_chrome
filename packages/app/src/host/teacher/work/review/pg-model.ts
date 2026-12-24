@@ -6,8 +6,8 @@ import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-s
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
-import type { OriginComposition, OriginKind } from "../../provenance/origin";
-import { kindLabel, shareOfBasis, unknownShares } from "../../provenance/origin-model";
+import type { OriginComposition, OriginKind } from "../../../shared/provenance/origin";
+import { kindLabel, shareOfBasis, unknownShares } from "../../../shared/provenance/origin-model";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
