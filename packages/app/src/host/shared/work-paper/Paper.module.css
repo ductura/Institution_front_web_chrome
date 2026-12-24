@@ -1,4 +1,4 @@
-/* The replay's sheet is the editor's sheet. The measures (`--pg-*`) come from the editor's own paged/sheet-geometry.ts, the gaps
+/* A sheet that is only read (the replay, the work's history) is the editor's sheet. The measures (`--pg-*`) come from the editor's own paged/sheet-geometry.ts, the gaps
    between pages from Paged.module.css, and the sheet that is not an A4 page (a phone) from StudentManuscript.module.css.
    Here are only the A4 page and its type, which in the editor hang on ProseMirror (shell/prototype-look.css, "the paged sheet"):
    e2e/replay-paper.spec.ts opens one work on both sheets and fails when they differ. */
@@ -17,8 +17,6 @@
   display: flex;
   flex-direction: column;
   box-shadow: none;
-  /* The band between two pages is a piece of the window's own ground. */
-  --ground: var(--rp-bg);
 }
 
 /* One long sheet, in the comparison: half a window wide, with the page's type and a narrow margin. */
@@ -29,8 +27,19 @@
   padding: var(--narrow) var(--narrow) var(--sheet-tail, var(--narrow));
 }
 
-/* A column, so on a sheet without pages the notes stand at its foot. */
+/* A column, so on a sheet without pages the notes stand at its foot. The washes: each pair sets its own background and ink. */
 .text {
+  --rp-type: #dcebcf;
+  --rp-type-ink: #25251f;
+  --rp-replace: #d6e4f6;
+  --rp-replace-ink: #25251f;
+  --rp-suggest: #cdeae7;
+  --rp-suggest-ink: #25251f;
+  --rp-paste: #ecd8f1;
+  --rp-paste-ink: #25251f;
+  --rp-paste-line: #84359a;
+  --rp-del: #f8dfd8;
+  --rp-del-ink: #8b3029;
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
@@ -113,3 +122,52 @@
 }
 
 .footNotes p { margin: 0 0 0.3em; }
+
+.page[data-sheet-theme="dark"] > .text {
+  --rp-type: #33452a;
+  --rp-type-ink: #d8efc9;
+  --rp-replace: #26405f;
+  --rp-replace-ink: #d3e6ff;
+  --rp-suggest: #1d4a48;
+  --rp-suggest-ink: #c9f3f0;
+  --rp-paste: #4b2f55;
+  --rp-paste-ink: #f1d5fa;
+  --rp-del: #532d2d;
+  --rp-del-ink: #ffcbc3;
+}
+
+/* What was added and what was removed; the line through the words says it without the colour. */
+.text [data-diff] {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.text [data-diff="added"] {
+  background: var(--rp-type);
+  color: var(--rp-type-ink);
+  text-decoration: none;
+}
+
+.text [data-diff="removed"] {
+  background: var(--rp-del);
+  color: var(--rp-del-ink);
+  text-decoration: line-through;
+}
+
+/* A new word right after the struck out one: a gap to see, not a character of the work. */
+/* The gap is the margin of the first line only: a cloned margin would indent every line the word runs on to. */
+.text [data-apart] { margin-inline-start: 0.28em; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
+
+/* Footnotes as on the editor's sheet: a raised number in the text, the note's words at the foot of the page. */
+.noteRef {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+/* Where the sheet stands on a screen of its own width, a window's too. */
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}

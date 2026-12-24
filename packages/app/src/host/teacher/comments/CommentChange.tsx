@@ -4,7 +4,7 @@ import type { CommentThread } from "@/client/comments";
 import { blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
 import type { TextAnchor } from "@/domain/collaboration";
 import { readEarlierPlace, type EarlierPlace } from "../../editor/comments/earlier-place";
-import { wordDiff } from "../n11/model";
+import { wordDiff } from "../../shared/text-diff/word-diff";
 import { previousPassage, type PendingComparisons } from "./previous-passage";
 import s from "./change.module.css";
 

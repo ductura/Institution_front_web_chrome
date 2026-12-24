@@ -7,7 +7,7 @@ import type { TextRange } from "@/components/teacher/comment-place";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import type { Block, Elements, Piece } from "./model";
 import { textElementsMessages as text } from "./messages.hr";
-import { v4ViewMessages } from "../submissions/v4-view/messages.hr";
+import { v4ViewMessages } from "../../shared/work-paper/messages.hr";
 import styles from "./TextElements.module.css";
 
 // Comment offsets count UTF-16 text only. Each label keeps its link and consumes no offsets.

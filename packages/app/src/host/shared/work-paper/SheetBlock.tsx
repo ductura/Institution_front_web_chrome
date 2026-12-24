@@ -10,10 +10,14 @@ import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/rep
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import display from "./Display.module.css";
-import { kindMessages } from "./messages.hr";
-import { apartPieces, blockPieces, type Origin, type SheetPiece } from "./sheet";
-import styles from "./Replay.module.css";
+import paper from "./Paper.module.css";
+import { apartPieces, blockPieces, WORD, type Origin, type SheetPiece } from "./pieces";
+
+/** The classes of what only the replay draws on the sheet, from its own stylesheet, and the words of its numbers. */
+export type SheetLook = Partial<Record<"caption" | "typed" | "replaced" | "pasted" | "gone" | "caret" | "changeNo", string>> & {
+  readonly jumpToChange?: (change: number) => string;
+};
+const NO_LOOK: SheetLook = {};
 
 type Focus = "on" | "dim" | "off";
 
@@ -23,8 +27,8 @@ const NO_TEXT: DocumentNodeV3["children"] = [{ type: "text", text: "", marks: []
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
 // Pasted text inside a run of typing is an insertion only when the shown change is itself the paste; otherwise it keeps its wash.
-// Each kind has its own wash (Replay.module.css), the same colour as its icon in the list; what was taken out is struck through.
-const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
+// Each kind has its own wash (the replay's stylesheet), the same colour as its icon in the list; what was taken out is struck through.
+const pieceClass = (styles: SheetLook, p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
   // A paste into a word marks that whole word as the paste, the letters already there included.
   if (p.kind === "inserted" && (!p.pasted || pasteNow)) return pasteNow ? styles.pasted : replacement ? styles.replaced : styles.typed;
@@ -34,10 +38,10 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
   p.kind === "removed" ? "del" : p.kind === "inserted" && (!p.pasted || pasteNow) ? "ins" : p.pasted ? "mark" : "span";
 
 /**
- * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
+ * One paragraph of the sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align }: {
+export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
   highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
@@ -47,7 +51,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
   /** A heading's number, drawn before it as on the editor's sheet. */
   chapter?: string | undefined;
   /** Where a page ends between two lines of this paragraph, by its drawn characters (pages.ts `drawnText`). */
-  cuts?: readonly PageCut[]; align?: "center" | "right";
+  cuts?: readonly PageCut[]; align?: "center" | "right"; look?: SheetLook | undefined;
 }) {
   const rich = replayRichBlock(node);
   const inline = rich?.type === "box" ? rich.children.flatMap(p => p.children)
@@ -61,7 +65,8 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
   // deletions are not part of the current document's text.
   let offset = 0;
   let cursor = 0;
-  const highlight = (text: string): ReactNode => {
+  let struck = false;
+  const highlight = (text: string, inPiece: boolean): ReactNode => {
     if (!highlights) return text;
     const from = offset;
     offset += text.length;
@@ -75,8 +80,13 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       if (a > start) parts.push(text.slice(start, a));
       // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
       const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
-      parts.push(<Fragment key={cursor}><span data-diff={range.kind} data-by={range.tone}>{text.slice(a, b)}</span>{no !== undefined && onChange !== undefined && (
-        <button type="button" className={display.changeNo} data-n={no} aria-label={kindMessages.jumpToChange(no)}
+      // Inside the shown change the piece itself is already the inserted text.
+      const Mark = inPiece ? "span" : range.kind === "added" ? "ins" : "del";
+      // A new word right after the removed one is set apart, as in the replay itself (`apartPieces`).
+      const apart = struck && range.kind === "added" && highlights[cursor - 1]?.to === range.from && range.from >= from && WORD.test(text[a]!);
+      struck = range.kind === "removed" && WORD.test(text[b - 1] ?? "");
+      parts.push(<Fragment key={cursor}><Mark data-diff={range.kind} data-by={range.tone} data-apart={apart ? "" : undefined}>{text.slice(a, b)}</Mark>{no !== undefined && onChange !== undefined && (
+        <button type="button" className={look.changeNo} data-n={no} aria-label={look.jumpToChange?.(no)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); onChange(no); }} />
       )}</Fragment>);
@@ -103,7 +113,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       drawn++;
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
       return <Fragment key={i}>{gap}{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
-        : number !== undefined ? <sup data-atom="footnote" className={styles.noteRef}>{number}</sup>
+        : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
         : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Fragment>;
     }
@@ -115,9 +125,9 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
     };
     return (
       <span key={i}>{(all[i] ?? []).map((p, k) => {
-        if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
+        if (p.kind === "caret") return <span key={k} aria-hidden="true" className={look.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        const part = (text: string, from: number) => <Tag key={`${k}-${from}`} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={from === 0 && apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? text : highlight(text))}</Tag>;
+        const part = (text: string, from: number) => <Tag key={`${k}-${from}`} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(look, p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={from === 0 && apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? text : highlight(text, Tag !== "span"))}</Tag>;
         const parts: ReactNode[] = [];
         let from = 0;
         for (let gap = gapBefore(p.text.length); gap !== null; gap = gapBefore(p.text.length)) {
