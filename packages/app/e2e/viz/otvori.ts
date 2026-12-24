@@ -11,7 +11,7 @@ import { generatedServer } from "./server";
 export async function otvori(page: Page, screen: Screen, scenarij: Scenarij) {
   // Direct visual checks of the submitted reader need its published bytes.
   // The separate course flow also exercises a live response pending publication.
-  const potvrdeniRad = screen.role === "teacher" && screen.path === `/nastavnik/rad/${PREDANI_RAD}`;
+  const potvrdeniRad = screen.role === "teacher" && screen.path.split("?")[0] === `/nastavnik/rad/${PREDANI_RAD}`;
   const server = generatedServer(scenarij, { potvrdeniRad });
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/auth/login**", (route) => route.fulfill({

@@ -70,7 +70,7 @@ test("nastavnik izričito objavljuje odabranu razinu i zasebnu poruku", async ({
       await route.fulfill({ json: { ...answered(body), publishedAt } });
     }
   });
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
   const form = page.getByRole("region", { name: teacher.heading });
@@ -125,7 +125,7 @@ for (const width of [1440, 1050]) test(`potvrde objave i etape stoje u sredini p
     ...stage, state: "submitted", everSubmitted: true, submittedRevisionId: 1, submittedAt: "2026-10-18T10:00:00.000Z",
     revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
   }] } }));
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   // Up to 1050 px the tools of a submitted work stand in a drawer, which the teacher opens first.
   if (width <= 1050) await page.getByRole("button", { name: "Sadržaj i alati" }).click();
   await openWorkFolds(page);
@@ -158,7 +158,7 @@ test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je pon
   await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
     route.fulfill({ status, json: { code: status === 404 ? "not_found" : "unavailable" } }));
   const missing = expectDefinitionResponse(page, submitted.documentId, 404);
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   await missing;
   await openWorkFolds(page);
   await expect(page.getByLabel("Bilješka za kriterij Tema vježbe")).toHaveValue(NOTE);
@@ -206,7 +206,7 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
     await route.fulfill({ json: { ...answered(body), publishedAt } });
   });
 
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   await openWorkFolds(page);
   const form = page.getByRole("region", { name: teacher.heading });
   await expect(form.getByRole("radio", { name: teacher.skip })).toBeChecked();
@@ -365,7 +365,7 @@ for (const locale of ["hr", "en"] as const) {
     await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale } }));
     await page.route("**/api/v1/teacher/works/" + submitted.documentId + definitionPath, (route) =>
       route.fulfill({ json: { version: 0, criteria: [] } }));
-    await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+    await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
     await openWorkFolds(page);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const form = page.getByRole("region", { name: copy.teacher, exact: true });

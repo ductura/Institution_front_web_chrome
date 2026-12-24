@@ -83,7 +83,7 @@ Test u `SubmittedView.dom.test.ts` stavlja `<img src=x onerror=…>` i navodnike
 
 ### Nastavnikov zaslon
 
-`teacher/teacher-parts.ts` dodaje nastavnikove dijelove, `teacher/TeacherSubmitted.tsx` spaja ih s podacima rada. Dok izgled nije odobren, otvara se samo adresom s `?prikaz=predano`; bez toga stranica ostaje kakva je bila.
+`teacher/teacher-parts.ts` dodaje nastavnikove dijelove, `teacher/TeacherSubmitted.tsx` spaja ih s podacima rada. Predan rad se otvara u njemu. Adresa s dodatkom (`?prikaz=mentorski`, `?studio=1`, `?komentar=…`) otvara mentorski prikaz s alatima, a „Cijeli rad” vodi natrag (`teacher/opens.ts`).
 
 | Dio | U uzoru | Kod nas | Razlog |
 |---|---|---|---|

@@ -38,7 +38,7 @@ test("mentor opens an earlier round on a phone without switching the submitted w
     });
     return route.fulfill(result);
   });
-  await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
+  await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}?prikaz=mentorski`);
   const current = page.getByRole("button", { name: /^Verzija 7/ });
   await current.click();
   const dialog = page.getByRole("dialog");

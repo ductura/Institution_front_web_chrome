@@ -6,7 +6,7 @@ for (const width of [320, 1440]) {
   test("confirmed teacher review keeps all Studio links at " + width, async ({ page }) => {
     const path = `/nastavnik/rad/${PREDANI_RAD}`;
     await page.setViewportSize({ width, height: 844 });
-    await otvori(page, { name: "nastavnik: rad studenta", role: "teacher", path }, "puno");
+    await otvori(page, { name: "nastavnik: rad studenta", role: "teacher", path: path + "?prikaz=mentorski" }, "puno");
     const paragraph = page.locator("p[data-node-id]").first();
     await expect(paragraph).toBeVisible();
     const text = await paragraph.innerText();

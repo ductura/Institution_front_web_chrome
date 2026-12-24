@@ -139,9 +139,16 @@ test("the submitted work has no accessibility findings in either theme", async (
   }
 });
 
-test("without the address of the reader the page stays as it was", async ({ page }) => {
+test("a submitted work opens in the reader, and its other views lead back to it", async ({ page }) => {
   await teacherSubmitted(page);
-  await page.goto(submittedPath.replace("?prikaz=predano", ""));
+  const plain = submittedPath.replace("?prikaz=predano", "");
+  await page.goto(plain);
+  await expect(page.locator("[data-predani-rad]").getByText(PASSAGE)).toBeVisible();
+  await page.locator('[data-act="menu"]:visible').first().click();
+  await page.getByRole("link", { name: "Mentorski prikaz" }).click();
+  await expect(page).toHaveURL(plain + "?prikaz=mentorski");
   await expect(page.locator("[data-predani-rad]")).toHaveCount(0);
   await expect(page.getByText(PASSAGE).first()).toBeVisible();
+  await page.getByRole("link", { name: "Cijeli rad", exact: true }).click();
+  await expect(page.locator("[data-predani-rad]").getByText(PASSAGE)).toBeVisible();
 });

@@ -32,7 +32,7 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
     }
     await route.fulfill({ json: { official: false, current, shown: history.findLast((e) => e.published) ?? null, history } });
   });
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   await openWorkFolds(page);
   const card = page.getByRole("region", { name: t.heading });
   await expect(card.getByText(t.note)).toBeVisible();
@@ -76,7 +76,7 @@ test("nova predaja stigla prije spremanja: ocjena ostaje u obrascu, put vodi do 
     arrived = true;
     return route.fulfill({ status: 409, json: { error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409, requestId: "00000000-0000-4000-8000-000000000409" } });
   });
-  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId);
+  await page.goto("/aplikacija/nastavnik/rad/" + submitted.documentId + "?prikaz=mentorski");
   await openWorkFolds(page);
   const card = page.getByRole("region", { name: t.heading });
   await card.getByRole("radio", { name: t.gradeNames["4"]! }).check();

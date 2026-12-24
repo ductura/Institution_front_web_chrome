@@ -5,7 +5,7 @@ import { otvori } from "./viz/otvori";
 for (const width of [320, 1440]) {
   test("teacher reader typography at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
-    await otvori(page, { name: "nastavnik: rad studenta", role: "teacher", path: `/nastavnik/rad/${PREDANI_RAD}` }, "puno");
+    await otvori(page, { name: "nastavnik: rad studenta", role: "teacher", path: `/nastavnik/rad/${PREDANI_RAD}?prikaz=mentorski` }, "puno");
     const paragraph = page.locator("p[data-node-id]").first();
     await expect(paragraph).toBeVisible();
     const text = await paragraph.textContent();
