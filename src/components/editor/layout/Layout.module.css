@@ -292,7 +292,7 @@
   .app.framed[data-writing-viewport="short"] > .status { display: none; }
 }
 
-.app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 2px #916d2c; }
+.app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 2px #9a7530; }
 
 /* Keep the manuscript reachable while a touch user picks both ends of a range. */
 .tools [data-table-range] { display: none; }

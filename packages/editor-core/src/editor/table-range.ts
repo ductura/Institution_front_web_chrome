@@ -4,7 +4,7 @@
  * announces itself (`TABLE_RANGE_EVENT`), and the host decides what one action does to all of them.
  */
 export const TABLE_RANGE_EVENT = "ductura-table-range";
-/** The chosen cells went to the clipboard. */
+/** The chosen cells went to the clipboard; `detail` is true when they were cut, so they are empty now. */
 export const TABLE_COPIED_EVENT = "ductura-table-copied";
 /** The host asks for a choice (a touch screen has no Shift): `null` drops it. */
 export const TABLE_CHOOSE_EVENT = "ductura-table-choose";
@@ -150,9 +150,10 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
     choose(place(anchor), place(cell));
   }
   const onFocusIn = (event: FocusEvent) => { last = deps.cellFrom(event.target) ?? last; };
-  /** Chosen cells leave as a table for Word and Excel, and as tabbed lines for the rest. Nothing chosen: the browser copies letters. */
+  /** Ctrl+C, and Ctrl+X, which also empties the cells. Chosen cells leave as a table for Word and Excel, and as tabbed lines for the rest. Nothing chosen: the browser copies letters. */
   function onCopy(event: ClipboardEvent): void {
-    if (!range || !event.clipboardData || !deps.cellFrom(event.target)) return;
+    const cut = event.type === "cut";
+    if (!range || (cut && !deps.editable()) || !event.clipboardData || !deps.cellFrom(event.target)) return;
     const { rect } = range;
     const lines = Array.from({ length: rect.rowSpan }, () => Array.from({ length: rect.columnSpan }, () => ""));
     const table = page.createElement("table");
@@ -170,7 +171,8 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
     event.preventDefault();
     event.clipboardData.setData("text/plain", lines.map((line) => line.join("\t")).join("\n"));
     event.clipboardData.setData("text/html", table.outerHTML);
-    dom.dispatchEvent(new CustomEvent(TABLE_COPIED_EVENT, { bubbles: true }));
+    if (cut) deps.empty(rect);
+    dom.dispatchEvent(new CustomEvent<boolean>(TABLE_COPIED_EVENT, { bubbles: true, detail: cut }));
   }
   const onChoose = (event: Event) => {
     const wanted = (event as CustomEvent<TableChooseDetail>).detail;
@@ -187,6 +189,7 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
   dom.addEventListener("mousedown", onMouseDown);
   dom.addEventListener("click", onClick);
   dom.addEventListener("copy", onCopy);
+  dom.addEventListener("cut", onCopy);
   dom.addEventListener("focusin", onFocusIn);
   dom.addEventListener(TABLE_CHOOSE_EVENT, onChoose);
   page.addEventListener("pointerup", onPointerUp);
@@ -195,9 +198,9 @@ export function createTableRange(dom: HTMLElement, deps: TableRangeDeps) {
   return {
     onKey,
     clear,
-    /** After the grid is drawn again: the choice stays only while its cells are the same ones. */
+    /** After the grid is drawn again: the choice stays only while its cells are the same ones and can be changed. */
     redrawn(): void {
-      if (range && layout() !== grid) clear();
+      if (range && (!deps.editable() || layout() !== grid)) clear();
       else mark();
     },
     destroy(): void {

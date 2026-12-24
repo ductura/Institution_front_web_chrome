@@ -255,6 +255,50 @@ test.describe("Several cells (ED-POB-85)", () => {
     expect(await Promise.all(line.map((cell) => cell.textContent()))).toEqual(texts);
   });
 
+  test("a paste into a cell is its own undo step, and a sentence written before it stays", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const editor = await openWork(page);
+    const paragraph = editor.locator("p").first(), cell = cellOf(page, 0, 2, 0);
+    await paragraph.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("Ogledna");
+    await expect(paragraph).toContainText("Ogledna");
+    const kept = await cell.textContent();
+    await page.evaluate(() => navigator.clipboard.writeText("umetnuto"));
+    await cell.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Control+v");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await page.keyboard.type("!");
+    await page.keyboard.press("Control+z");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await page.keyboard.press("Control+z");
+    await expect(cell).toHaveText(kept!);
+    await expect(paragraph).toContainText("Ogledna");
+    await page.keyboard.press("Control+y");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await expect(paragraph).toContainText("Ogledna");
+  });
+
+  test("Ctrl+X takes the chosen cells out, and a click on the caption drops a choice", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
+    const texts = [await first.textContent(), await next.textContent()];
+    await first.click();
+    await next.click({ modifiers: ["Shift"] });
+    await page.keyboard.press("Control+x");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(texts.join("\t"));
+    await expect(first).toHaveText("");
+    await expect(next).toHaveText("");
+    await page.keyboard.press("Control+z");
+    await expect(first).toHaveText(texts[0]!);
+    await expect(next).toHaveText(texts[1]!);
+    await expect(chosen(page)).toHaveCount(2);
+    await page.locator('[data-atom="table"] caption').first().click();
+    await expect(chosen(page)).toHaveCount(0);
+  });
+
   test("coloured cells merge into one that keeps the first colour, and undo goes back step by step", async ({ page }) => {
     await openWork(page);
     const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);

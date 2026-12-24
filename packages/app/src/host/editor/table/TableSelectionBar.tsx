@@ -54,7 +54,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       setRange(chosen && event.target instanceof Node ? { grid: event.target, rect: chosen.rect } : null);
       if (chosen) setAt(chosen.cell);
     };
-    const onCopied = () => setAnnounce(t.copied);
+    const onCopied = (event: Event) => setAnnounce((event as CustomEvent<boolean>).detail ? t.cut : t.copied);
     const onEmptied = (event: Event) => setAnnounce(t.emptied((event as CustomEvent<number>).detail));
     // A cell that takes the focus (Tab, arrows, click) is the cell the bar acts on.
     const onFocusIn = (event: FocusEvent) => { choose(event); refresh(); };

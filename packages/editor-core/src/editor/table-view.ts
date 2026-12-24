@@ -235,6 +235,16 @@ export function createTableView(deps: TableViewDeps) {
       const letter = (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing ? event.key.toLowerCase() : "";
       if (letter === "z" || (letter === "y" && !event.shiftKey)) {
         event.preventDefault();
+        // Text the document has not taken (it refused it) goes first: undo must not reach past it to an older change.
+        const { row, column } = gridOf(cell);
+        const stored = rows()[row]?.[column] ?? "";
+        if (deps.tidy(cell.textContent ?? "") !== stored) {
+          if (letter === "y" || event.shiftKey) return;
+          cell.textContent = stored;
+          cell.removeAttribute("aria-invalid");
+          focusCell(cell);
+          return;
+        }
         (letter === "y" || event.shiftKey ? redo : undo)(view.state, view.dispatch);
         const active = cellFrom(dom.ownerDocument.activeElement);
         if (active && dom.contains(active)) focusCell(active);
@@ -303,6 +313,10 @@ export function createTableView(deps: TableViewDeps) {
       range.collapse(true);
       selection.removeAllRanges();
       selection.addRange(range);
+      // One undo takes back exactly what was pasted: neither the letters written before it nor those after it.
+      view.dispatch(closeHistory(view.state.tr));
+      commit(cell, true);
+      view.dispatch(closeHistory(view.state.tr));
     }
 
     dom.addEventListener("keydown", onKeyDown);

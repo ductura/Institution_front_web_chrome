@@ -143,6 +143,64 @@ describe("several cells of a table (ED-POB-85)", () => {
     expect(chosen()).toHaveLength(3);
   });
 
+  it("cut cells go out and are empty in one step", async () => {
+    await render();
+    const before = rowsNow();
+    await focus(1, 0);
+    await key("ArrowRight", { shiftKey: true });
+    const out = new Map<string, string>();
+    const event = Object.assign(new Event("cut", { bubbles: true, cancelable: true }), { clipboardData: { setData: (type: string, value: string) => out.set(type, value) } });
+    await act(async () => { cellAt(1, 0).dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(out.get("text/plain")).toBe(before[1]!.slice(0, 2).join("\t"));
+    expect(rowsNow()[1]).toEqual(["", "", before[1]![2]]);
+    expect(document.querySelector("[data-table-announce]")!.textContent).toBe(tableHr.cut);
+    await key("z", { ctrlKey: true });
+    expect(rowsNow()).toEqual(before);
+  });
+
+  it("a pasted text is its own step: undo leaves the change made before it, redo brings the text back", async () => {
+    await render();
+    const before = rowsNow();
+    const end = editor!.state.doc.content.size - 1;
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insertText("Ranija rečenica.", end)); });
+    const text = () => editor!.state.doc.lastChild!.textContent;
+    const written = text();
+    await focus(1, 0);
+    const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: () => " dodano" } });
+    await act(async () => { cellAt(1, 0).dispatchEvent(event); });
+    const pasted = rowsNow()[1]![0];
+    expect(pasted).not.toBe(before[1]![0]);
+    expect(cellAt(1, 0).textContent).toBe(pasted);
+    await key("z", { ctrlKey: true });
+    expect([rowsNow(), cellAt(1, 0).textContent, text()]).toEqual([before, before[1]![0], written]);
+    await key("y", { ctrlKey: true });
+    expect([rowsNow()[1]![0], cellAt(1, 0).textContent, text()]).toEqual([pasted, pasted, written]);
+  });
+
+  it("undo in a cell whose text the document did not take drops only that text", async () => {
+    await render();
+    const before = rowsNow();
+    await act(async () => { editor!.view.dispatch(editor!.state.tr.insertText("Ranija rečenica.", editor!.state.doc.content.size - 1)); });
+    const written = editor!.state.doc.lastChild!.textContent;
+    await focus(1, 0);
+    cellAt(1, 0).textContent = "nije preuzeto";
+    await key("z", { ctrlKey: true });
+    expect([rowsNow(), cellAt(1, 0).textContent, editor!.state.doc.lastChild!.textContent]).toEqual([before, before[1]![0], written]);
+  });
+
+  it("a work that goes over to reading keeps no choice", async () => {
+    await render();
+    await focus(1, 0);
+    await key("ArrowRight", { shiftKey: true });
+    expect(chosen()).toHaveLength(2);
+    await act(async () => { editor!.setEditable(false); });
+    expect(chosen()).toEqual([]);
+    expect(editor!.view.dom.querySelector("[aria-selected]")).toBeNull();
+    await act(async () => { editor!.setEditable(true); });
+    expect(chosen()).toEqual([]);
+  });
+
   it("Escape, writing or moving on drops the choice and changes nothing", async () => {
     await render();
     for (const name of ["Escape", "x", "Tab", "ArrowDown"]) {

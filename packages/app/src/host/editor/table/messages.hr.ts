@@ -33,6 +33,7 @@ export const tableHr = {
   rangeStatus: (rows: number, columns: number) => rows * columns === 1 ? "Dodirnite zadnju ćeliju." : `Raspon ${rows} × ${columns}`,
   barCell: (row: number, column: number) => `Odabrana ćelija: ${row}. redak, ${column}. stupac. Kliknite drugu ćeliju za odabir.`,
   copied: "Odabrane ćelije su u međuspremniku.",
+  cut: "Odabrane ćelije su u međuspremniku, a u tablici su sada prazne.",
   emptied: (count: number) => count === 1 ? "Ispražnjena je 1 ćelija." : `Broj ispražnjenih ćelija: ${count}.`,
   barRefused: "Dokument ne prihvaća ovu izmjenu tablice. Ništa nije promijenjeno.",
   cellRefused: "Dokument ne prihvaća ovaj tekst u ćeliji. Vraćen je prijašnji tekst.",
