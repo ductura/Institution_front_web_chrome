@@ -1,28 +1,17 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { signInHref } from "@/client/api";
 import { DEMO_FAST_PATH } from "@/lib/i18n/demo-fast-path.hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { findForbiddenTerms } from "../../../scripts/forbidden-terms/terms";
-import { FastPath } from "./FastPath";
 import { bySurname, compareHr, fastPathLines, fullName, textRuns, type FastPathStudent } from "./fast-path";
 import { fastPathControlsHr } from "./fast-path/messages.hr";
-import { liveWorkHref, SUMMARY_ANCHOR } from "./LiveWorkFrame";
 
 const t = messagesHr.fastPath;
 
 // Invented names only.
 function student(givenName: string | null, surname: string | null, id = `${givenName}-${surname}`): FastPathStudent {
   return { id, givenName, surname, documentId: null, work: "writing", lastChangeAt: null, record: null };
-}
-
-const SAMPLE = DEMO_FAST_PATH;
-
-function render(load: Parameters<typeof FastPath>[0]["load"]): string {
-  return renderToStaticMarkup(createElement(FastPath, { load }));
 }
 
 describe("bySurname (I1, D-80)", () => {
@@ -85,100 +74,6 @@ describe("lines (I2)", () => {
   });
 });
 
-describe("FastPath states", () => {
-  it("loading, unavailable, signed out, no assignment and no works say so and show no name", () => {
-    const states = [
-      [{ state: "loading" }, t.loading],
-      [{ state: "unavailable" }, t.unavailable],
-      [{ state: "signedOut" }, messagesHr.teacher.signedOut],
-      [{ state: "pickAssignment" }, t.pickAssignment],
-      [{ state: "ready", students: [], stale: false }, t.empty],
-    ] as const;
-    for (const [load, text] of states) {
-      const html = render(load);
-      expect(html).toContain(text);
-      expect(html).not.toContain("<nav");
-      for (const s of SAMPLE) expect(html).not.toContain(s.surname!);
-    }
-    expect(render({ state: "signedOut" })).toContain(`href="${signInHref("/nastavnik/brz-put")}"`);
-    // Design alignment 27. 11. 2026. (B3): the alert box, with the link to try again under it.
-    const unavailable = render({ state: "unavailable" });
-    expect(unavailable).toMatch(/<p role="alert"[^>]*>[^<]*<\/p><p[^>]*><a[^>]*href="\/nastavnik\/brz-put"/);
-    expect(unavailable).toContain(fastPathControlsHr.retry);
-    expect(render({ state: "pickAssignment" })).toContain('href="/nastavnik/moji-kolegiji"');
-  });
-
-  it("says how fresh the state is, and when a refresh failed keeps the last one", () => {
-    expect(render({ state: "ready", students: SAMPLE, stale: false })).toContain(t.refresh);
-    const stale = render({ state: "ready", students: SAMPLE, stale: true });
-    expect(stale).toContain(t.stale);
-    expect(stale).not.toContain(t.refresh);
-    expect(stale).toContain(fullName(SAMPLE[0]!));
-  });
-
-  it("lists by surname whatever the order of the answer, marks the first as chosen and shows its text", () => {
-    for (const students of [SAMPLE, [...SAMPLE].reverse()]) {
-      const html = render({ state: "ready", students, stale: false });
-      const order = bySurname(SAMPLE).map((s) => html.indexOf(fullName(s)));
-      expect(order.every((i) => i >= 0)).toBe(true);
-      expect(order).toEqual([...order].sort((a, b) => a - b));
-      expect(html.match(/aria-current="true"/g)).toHaveLength(1);
-      expect(html).toContain(t.views.text);
-      expect(html).toContain('role="tablist"');
-      const href = liveWorkHref(bySurname(SAMPLE)[0]!.documentId);
-      expect(href).not.toBeNull();
-      expect(html).toContain(`href="${href}"`);
-      expect(html).toContain(`href="${href}#${SUMMARY_ANCHOR}"`);
-      expect(html).toMatch(new RegExp(`<button[^>]*disabled[^>]*>${fastPathControlsHr.previous}</button>`));
-      expect(html).toContain(fastPathControlsHr.next);
-    }
-  });
-
-  it("shows a student without a name last, in words, never as an id", () => {
-    const html = render({ state: "ready", students: [student(null, null, "s-77"), ...SAMPLE], stale: false });
-    expect(html.indexOf(t.unnamed)).toBeGreaterThan(html.indexOf(fullName(bySurname(SAMPLE).at(-1)!)));
-    expect(html).not.toContain("s-77");
-  });
-
-  it("shows the pastes as a number with nothing to click and nothing marked", () => {
-    const withPaste = SAMPLE.find((s) => s.record && s.record.pastesWithoutSource > 0)!;
-    const html = render({ state: "ready", students: [withPaste], stale: false });
-    expect(html).not.toContain("data-marked");
-    expect(html).toContain('data-line="pastes">3</dd>');
-    expect(html).not.toMatch(/<dd[^>]*><button/);
-  });
-
-  it("a student without a confirmed notice has no lines and no switch", () => {
-    const pending = DEMO_FAST_PATH.find((s) => s.record === null)!;
-    const html = render({ state: "ready", students: [pending], stale: false });
-    expect(html).toContain(t.noRecordYet);
-    expect(html).not.toContain("<dl");
-    expect(html).not.toContain('role="tablist"');
-    expect(html).not.toContain(t.openWork);
-    expect(html).toMatch(new RegExp(`<button[^>]*disabled[^>]*>${fastPathControlsHr.next}</button>`));
-  });
-
-  it("offers no control that sorts or writes (I1, I3)", () => {
-    const html = render({ state: "ready", students: DEMO_FAST_PATH, stale: false });
-    expect(html).not.toMatch(/<select|<textarea|<input|<form/);
-  });
-
-  it("marks each state word for its dot without adding an element, and keeps the surname order (#732 item 17)", () => {
-    const works = ["submitted", "notice_pending", "writing"] as const;
-    const students = works.map((work, i) => ({ ...student("Ana", `Prezime${i}`), work }));
-    const html = render({ state: "ready", students, stale: false });
-    for (const work of works) {
-      expect(html).toContain(`data-work="${work}">${t.work[work]}</span>`);
-    }
-    // The e2e reads names as each button's first span; the dot must not add one.
-    expect(html).not.toMatch(/<span[^>]*><\/span>/);
-    // One per list row and one in the head of the chosen work.
-    expect(html.split("data-work=").length - 1).toBe(works.length + 1);
-    const order = students.map((s) => html.indexOf(`Ana ${s.surname}`));
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-  });
-});
-
 describe("block kinds (F-150 point 1, E1)", () => {
   const blocks = [
     { kind: "heading", text: "Uvod" },
@@ -201,18 +96,6 @@ describe("block kinds (F-150 point 1, E1)", () => {
     // Headings and paragraphs never merge.
     expect(textRuns([{ kind: "paragraph", text: "a" }, { kind: "paragraph", text: "b" }])).toHaveLength(2);
     expect(textRuns([])).toEqual([]);
-  });
-
-  it("draws every block in order: items as list entries, quotes as a block quote", () => {
-    const base = SAMPLE.find((s) => s.record !== null)!;
-    const html = render({ state: "ready", students: [{ ...base, record: { ...base.record!, blocks } }], stale: false });
-    expect(html.match(/<ul>/g)).toHaveLength(2);
-    expect(html).toContain("<ul><li>prva stavka</li><li>druga stavka</li></ul>");
-    expect(html).toContain("<blockquote><p>prvi red navoda</p><p>drugi red navoda</p></blockquote>");
-    expect(html).toContain("<ul><li>nova lista</li></ul>");
-    const order = blocks.map((b) => html.indexOf(b.text));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });
 

@@ -40,7 +40,7 @@ describe("howItWorksShell", () => {
 
 describe("/kako-radi", () => {
   it("is a route that exists", () => {
-    expect(existsSync(join(import.meta.dirname, "../../app", HOW_IT_WORKS_HREF, "page.tsx"))).toBe(true);
+    expect(existsSync(join(import.meta.dirname, "../../../packages/app/app/(host)", HOW_IT_WORKS_HREF, "page.tsx"))).toBe(true);
   });
 
   it("renders the same page without any reader input", () => {

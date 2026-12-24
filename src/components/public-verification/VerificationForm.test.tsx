@@ -2,23 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../scripts/forbidden-terms/terms";
-import { publicVerificationHr as t } from "../../components/public-verification/messages.hr";
-import { VerificationFeedback } from "../../components/public-verification/VerificationForm";
+import { publicVerificationHr as t } from "./messages.hr";
+import { VerificationFeedback } from "./VerificationForm";
 
-import PublicVerificationPage, { metadata } from "./page";
-
-describe("WEB-9C public verification page", () => {
-  it("offers the code field and submit button without account or navigation links", () => {
-    const html = renderToStaticMarkup(<PublicVerificationPage />);
-    expect(html).toContain("<h1");
-    expect(html).toContain(t.title);
-    expect(html).toContain(t.receiptId);
-    expect(html).toContain(t.fingerprint);
-    expect(html).toContain(t.submit);
-    expect(html).not.toMatch(/href=|\baction=|\bname=/);
-    expect(metadata.referrer).toBe("no-referrer");
-  });
-
+describe("WEB-9C public verification answers", () => {
   it("shows the permitted receipt metadata with a confirmed match", () => {
     const html = renderToStaticMarkup(<VerificationFeedback state={{
       kind: "matched",

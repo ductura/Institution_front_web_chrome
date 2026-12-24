@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   addConsultationNote, readConsultationList, readConsultations, readConsultationVersions, saveConsultation,
-} from "../../../client/consultation-records";
+} from "./consultation-records";
 
 const baseUrl = "https://ductura.example.invalid";
 const work = "demo-rad";

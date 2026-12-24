@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseVerificationCode, readVerificationFields } from "../../components/public-verification/code";
+import { parseVerificationCode, readVerificationFields } from "./code";
 
 const receiptId = "11111111-2222-4333-8444-555555555555";
 const fingerprint = "ab".repeat(32);
