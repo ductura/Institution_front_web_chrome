@@ -337,7 +337,7 @@ function start(version: TrialVersion, people: number, now: () => number = () => 
 async function opening(version: TrialVersion, people: number, now?: () => number) {
   const trial = start(version, people, now);
   const first = trial.writers[0]!;
-  for (const [i, text] of ["Prvi izmišljeni odlomak.", "Drugi odlomak o vrtu.", "Treći odlomak za kraj."].entries()) {
+  for (const [i, text] of ["Prvi probni odlomak.", "Drugi odlomak o vrtu.", "Treći odlomak za kraj."].entries()) {
     if (i > 0) first.dispatch(first.state.tr.split(first.state.doc.content.size - 1));
     first.dispatch(first.state.tr.insertText(text, first.state.doc.content.size - 1));
   }
@@ -408,10 +408,10 @@ describe("writing together (IP-1 trial)", () => {
   it("known limit, IP-9: of two sources added at once only one stays", async () => {
     const trial = await opening(5, 2);
     const [ana, ivo] = trial.writers as [TrialWriter, TrialWriter];
-    ana.dispatch(ana.state.tr.setDocAttribute("sources", [source("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Prva izmišljena")]));
-    ivo.dispatch(ivo.state.tr.setDocAttribute("sources", [source("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Druga izmišljena")]));
+    ana.dispatch(ana.state.tr.setDocAttribute("sources", [source("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Prva probna")]));
+    ivo.dispatch(ivo.state.tr.setDocAttribute("sources", [source("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Druga probna")]));
     await settle(trial.writers, trial.server);
-    expect((ana.state.doc.attrs.sources as { title: string }[]).map(({ title }) => title)).toEqual(["Druga izmišljena"]);
+    expect((ana.state.doc.attrs.sources as { title: string }[]).map(({ title }) => title)).toEqual(["Druga probna"]);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
@@ -450,7 +450,7 @@ describe("writing together (IP-1 trial)", () => {
       const first = writers[0]!;
       const { paragraph } = first.state.schema.nodes;
       // About 300 words on a page, in three paragraphs.
-      const text = "Izmišljena rečenica o vrtu i vodi za ovaj pokus. ".repeat(13).trim();
+      const text = "Probna rečenica o vrtu i vodi za ovaj pokus. ".repeat(13).trim();
       first.dispatch(first.state.tr.insert(first.state.doc.content.size, Array.from({ length: pages * 3 }, () => paragraph!.create(null, first.state.schema.text(text)))));
       await settle(writers, server);
       const opened = server.revision;
