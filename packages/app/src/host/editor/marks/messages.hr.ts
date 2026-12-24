@@ -83,6 +83,9 @@ export const marksHr = {
     pageSave: "Spremi",
     pageInvalid: "Stranica nije valjana. Upišite npr. 14 ili 14-16.",
     removeCite: "Ukloni navod",
+    // ED-POB-96: another source for the same citation.
+    changeSource: "Promijeni izvor",
+    changeSourcePage: "Upisana stranica ostaje. Provjerite vrijedi li i za novi izvor.",
     goOn: "Nastavi pisati",
     // ED-CIJELI (prototype sources2.js "Citirano prema"): the secondary source of a citation.
     viaMore: "Potvrda iz izvora i citirano prema",

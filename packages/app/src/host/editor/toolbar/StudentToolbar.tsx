@@ -125,6 +125,7 @@ import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-t
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
+import { citationAtCursor, removeCitation } from "../marks/cite-source";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -381,6 +382,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
+    citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
@@ -973,10 +975,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
+            else if (id === "citation.open") requestDialog("cite");
+            else if (id === "citation.remove") {
+              const at = live(editor) ? citationAtCursor(editor.state) : null;
+              const tr = at === null ? null : removeCitation(editor!.state, at);
+              if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
+            }
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
