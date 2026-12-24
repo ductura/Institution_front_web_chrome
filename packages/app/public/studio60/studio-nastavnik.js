@@ -113,10 +113,16 @@ function zaglavlje() {
       if (!meni.hidden && !okno.open) okno.showModal();
       else if (meni.hidden && okno.open) okno.close();
     };
+    // core.js zatvara izbornik pa odmah fokusira gumb: prozor se zato zatvara u istom koraku (inače bi modalni prozor odbio fokus), a promatrač hvata ostale promjene.
+    const opis = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
+    Object.defineProperty(meni, 'hidden', { configurable: true, get() { return opis.get.call(this); }, set(v) { opis.set.call(this, v); uskladi(); } });
     new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });
     meni.querySelector('.su-vise-x').addEventListener('click', () => okno.close());
     // Esc, X i klik na pozadinu zatvaraju prozor; core.js zatvara izbornik istim klikom na gumb, a fokus se vraća na njega.
-    okno.addEventListener('close', () => { if (!meni.hidden) tipka.click(); tipka.focus(); });
+    // Radnja iz prozora zatvara prozor (modalni prozor ne smije ostati nad radom); fokus tada ostaje gdje ga je radnja postavila.
+    let izRadnje = false;
+    okno.addEventListener('click', e => { if (e.target.closest('button.su-red:not(:disabled)')) setTimeout(() => { if (okno.open) { izRadnje = true; okno.close(); } }); });
+    okno.addEventListener('close', () => { if (okno.open) return; if (!meni.hidden) tipka.click(); if (!izRadnje) tipka.focus(); izRadnje = false; });
     okno.addEventListener('click', e => { if (e.target === okno) okno.close(); });
   }
   // Premještanje čvora oduzima mu fokus: ako je core.js upravo fokusirao premješteni gumb, vrati ga.

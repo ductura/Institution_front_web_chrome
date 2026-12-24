@@ -39,7 +39,7 @@ async function open(input: Record<string, unknown>, { header = true } = {}) {
   window.addEventListener("error", onError);
   cleanups.push(() => window.removeEventListener("error", onError));
   const env = vm.createContext({
-    document, MutationObserver, NodeFilter, MessageChannel, URL, Event, queueMicrotask, setTimeout, clearTimeout,
+    document, HTMLElement, MutationObserver, NodeFilter, MessageChannel, URL, Event, queueMicrotask, setTimeout, clearTimeout,
     localStorage: window.localStorage, ResizeObserver: undefined,
     console: { ...console, error: (...args: unknown[]) => errors.push(args), warn: (...args: unknown[]) => errors.push(args) },
   }) as Env;
@@ -287,4 +287,32 @@ it("sets the theme from the address before first paint and accepts only light or
   expect(run("?tema=%3Cscript%3E")).toBe("dark");
   expect(run("?tema=lightx")).toBe("dark");
   document.documentElement.removeAttribute("data-theme");
+});
+
+it("closes the Više window in the same step as core.js hides the menu, and after a row action, without moving focus then", async () => {
+  await open({ title: "Rad", blocks });
+  const head = document.querySelector(".d30 .d-head")!;
+  const dialog = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
+  const menu = head.querySelector<HTMLElement>("#d-teacher")!;
+  const button = head.querySelector<HTMLButtonElement>("[data-sys=teacher]")!;
+  button.click();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(dialog.open).toBe(true);
+  // core.js does `menu.hidden = true; button.focus()` back to back; the window must already be closed when it focuses.
+  button.click();
+  expect(menu.hasAttribute("hidden")).toBe(true);
+  expect(dialog.open).toBe(false);
+  // A row action closes the window and leaves focus where the action put it.
+  button.click();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(dialog.open).toBe(true);
+  const field = document.createElement("input");
+  document.querySelector(".d30")!.append(field);
+  dialog.querySelector<HTMLButtonElement>("[data-sys=native]")!.click();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(dialog.open).toBe(false);
+  expect(menu.hasAttribute("hidden")).toBe(true);
+  // Closing after an action must not move focus back to the Više button (it is only returned when the window is dismissed).
+  expect(document.activeElement).not.toBe(button);
+  field.remove();
 });
