@@ -19,7 +19,7 @@ import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
 import { geometryOf, pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
+import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
@@ -151,14 +151,8 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const draw = (drawn: Drawn) => {
       const changed = edited;
       edited = false;
-      if (editor.isDestroyed || (!(changed && toc) && JSON.stringify(PAGED_KEY.getState(view.state)) === JSON.stringify(drawn))) return;
-      const tr = view.state.tr.setMeta(PAGED_KEY, drawn).setMeta("addToHistory", false);
-      if (changed && drawn.pages && view.hasFocus() && view.state.selection.empty) {
-        const caret = view.coordsAtPos(view.state.selection.head);
-        const box = sheet.closest("[data-work-scroll]")?.getBoundingClientRect();
-        if (box && caret.bottom > box.top && caret.top < box.bottom) tr.scrollIntoView();
-      }
-      view.dispatch(tr);
+      if (editor.isDestroyed) return;
+      showPages(view, drawn, { typed: changed, contents: toc });
     };
     const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; delete sheet.dataset.cover; VARS.forEach((k) => sheet.style.removeProperty(k)); };
     let disposed = false;

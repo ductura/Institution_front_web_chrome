@@ -54,6 +54,26 @@ describe("deriveFootnoteNotes (F4-EDI-R19)", () => {
     expect(t.every((x) => !x.endsWith(".."))).toBe(true);
   });
 
+  // The rules themselves stand in the shared examples "nav. dj.: ..." (config/citation-examples).
+  it("adds the title only when both works of one author are cited", () => {
+    const two = [book(1, "Horvat"), book(2, "Horvat"), book(3)];
+    expect(texts(doc(two, [cite(1), cite(3), cite(1)]))[2]).toBe("Horvat, nav. dj.");
+    expect(texts(doc(two, [cite(1), cite(3), cite(1), cite(2)]))[2]).toBe("Horvat, Izvor 1, nav. dj.");
+    expect(texts(doc(two, [cite(1), cite(2, "4", "Drugi (2019)"), cite(1), cite(2, "5", "Drugi (2019)")]))[3])
+      .toBe("Drugi (2019), cit. prema: Horvat, Izvor 2, nav. dj., str. 5.");
+  });
+
+  it("writes no comma after a title that ends in a question mark or an ellipsis, nor '.,' after a period", () => {
+    const titled = (title: string) => {
+      const first = { ...book(1, "Horvat"), title } as DocumentSource;
+      return texts(doc([first, book(2, "Horvat")], [cite(1), cite(2), cite(1)]))[2];
+    };
+    expect(titled("Kamo?")).toBe("Horvat, Kamo? nav. dj.");
+    expect(titled("Ogledi…")).toBe("Horvat, Ogledi… nav. dj.");
+    expect(titled("Ogledi...")).toBe("Horvat, Ogledi... nav. dj.");
+    expect(titled("Ogledi.")).toBe("Horvat, Ogledi, nav. dj.");
+  });
+
   it("shows an unknown source honestly and breaks the sequence", () => {
     const d = doc([book(1)], [cite(1), cite(9), cite(1)]);
     const n = deriveFootnoteNotes(d, style);

@@ -20,6 +20,8 @@ type List = { readonly rows: readonly HistoryRow[]; readonly more: boolean } | "
 type Text = VersionText | "loading" | "failed" | "signedOut";
 type Shown = { readonly row: HistoryRow; readonly text: Text };
 
+export type CopyReaders = keyof typeof t.copyInfo;
+
 export type WorkHistoryDialogProps = {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -30,6 +32,8 @@ export type WorkHistoryDialogProps = {
   readonly replayHref: string;
   /** Whether the work is still being written (the prototype offers "Spremi točku" only then). */
   readonly canSave?: boolean;
+  /** Who else reads the copies; "unknown" while the server has not said whether the work is a team's. */
+  readonly readers?: CopyReaders;
   readonly saveCheckpoint?: (documentId: string, name: string) => Promise<CheckpointResult>;
   /** The text now in the editor; without it a version is not offered for comparison with the current text. */
   readonly readCurrent?: () => VersionText;
@@ -37,7 +41,7 @@ export type WorkHistoryDialogProps = {
 
 type Compared = { readonly row: HistoryRow; readonly result: "loading" | "failed" | "signedOut" | "unreadable" | CurrentComparison };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -139,6 +143,18 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     const href = historyReplayLink(replayHref, row.revision);
     return href === null ? null : <a className={`${o.soft} ${styles.link}`} href={href}><OglIcon name="CirclePlay" />{t.replayVersion}</a>;
   };
+  const rows = list !== null && typeof list !== "string" ? list.rows : [];
+  const sent = rows.filter((row) => row.kind === "submission");
+  const copies = rows.filter((row) => row.kind === "checkpoint");
+  const rowList = (shownRows: readonly HistoryRow[]) => (
+    <ul className={styles.list}>
+      {shownRows.map((row) => (
+        <li key={row.revision}>
+          <OglEntry icon={row.kind === "submission" ? "FileCheck2" : "FileClock"} title={row.name} small={row.day} onClick={() => void (readCurrent !== undefined ? compare(row) : show(row))} />
+        </li>
+      ))}
+    </ul>
+  );
   // The header's X closes the dialog; the sample's buttons (retry, back) sit in the body's own foot, not in a Dialog footer.
   const back = (to: () => void) => <button type="button" className={o.quiet} onClick={to}><OglIcon name="History" />{t.back}</button>;
 
@@ -182,38 +198,28 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 </button>
                 {replay}
               </div>
-              {/* The sample's `showVersionHistory`: the h3 "Poslane verzije" stands over the list or over its empty line. */}
-              {list.rows.length === 0 ? (
-                <section className={styles.section} aria-labelledby="work-history-list">
-                  <h3 id="work-history-list">{t.listTitle}</h3>
-                  <div role="status" className={o.empty}>{t.empty}</div>
-                </section>
-              ) : (
-                <section className={styles.section} aria-labelledby="work-history-list">
-                  <h3 id="work-history-list">{t.listTitle}</h3>
-                  {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
-                  <ul className={styles.list}>
-                    {list.rows.map((row) => (
-                      <li key={row.revision}>
-                        <OglEntry icon="FileCheck2" title={row.name} small={row.day} onClick={() => void (readCurrent !== undefined ? compare(row) : show(row))} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {canSave ? (
-                <section className={styles.section} aria-labelledby="work-history-copies" data-save-point>
+              {/* The sample's `showVersionHistory`: the sent versions, then the copies: name, save, their list and one note. */}
+              <section className={styles.section} aria-labelledby="work-history-list">
+                <h3 id="work-history-list">{t.listTitle}</h3>
+                {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
+                {sent.length === 0 ? <div role="status" className={o.empty}>{t.empty}</div> : rowList(sent)}
+              </section>
+              {canSave || copies.length > 0 ? (
+                <section className={styles.section} aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>
                   <h3 id="work-history-copies">{t.copiesTitle}</h3>
-                  <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
-                    <label className={o.field}>
-                      <span>{t.copyLabel}</span>
-                      <input type="text" placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
-                        onChange={(e) => setNaming(e.target.value)} />
-                    </label>
-                    <button type="submit" className={o.soft} aria-disabled={saving || (naming ?? "").trim().length < 1}><OglIcon name="Save" />{saving ? t.saving : t.copySave}</button>
-                  </form>
+                  {canSave ? (
+                    <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
+                      <label className={o.field}>
+                        <span>{t.copyLabel}</span>
+                        <input type="text" placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
+                          onChange={(e) => setNaming(e.target.value)} />
+                      </label>
+                      <button type="submit" className={o.soft} aria-disabled={saving || (naming ?? "").trim().length < 1}><OglIcon name="Save" />{saving ? t.saving : t.copySave}</button>
+                    </form>
+                  ) : null}
                   {saveNote !== null ? <p role={saveNote.ok ? "status" : "alert"} className={styles.saveNote}>{saveNote.text}</p> : null}
-                  <OglNote>{t.copyInfo}</OglNote>
+                  {copies.length === 0 ? null : rowList(copies)}
+                  <OglNote>{t.copyInfo[readers]}</OglNote>
                 </section>
               ) : null}
             </>

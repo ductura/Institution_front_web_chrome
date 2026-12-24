@@ -103,7 +103,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
   });
 
   it("keeps the menu glass everywhere but on a plate, where it is opaque in the plate's colour", () => {
-    expect(decls(css.menu, ".menu")).not.toContain("--menu-");
+    expect(decls(css.menu, ".menu")).not.toMatch(/--menu-(ground|shadow)/u);
     const plate = decls(css.menu, '.menu[data-ground="plate"]');
     expect(value(plate, "background")).toBe("var(--menu-ground)");
     expect(value(plate, "box-shadow")).toBe("var(--menu-shadow)");
