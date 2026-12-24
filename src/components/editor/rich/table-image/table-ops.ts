@@ -108,6 +108,14 @@ function removeAt(t: TableState, axis: Axis, at: number): TableState {
   return tidied({ ...t, rows: next }, merges, keptFills);
 }
 
+/** Lines in another order (`order[new] = old`); a merge moves whole, so its lines must stand together in it. */
+export function reorderLines(t: TableState, axis: Axis, order: readonly number[]): TableState {
+  const place = new Map(order.map((old, now) => [old, now]));
+  const rows = axis === "row" ? order.map((old) => t.rows[old]!) : t.rows.map((r) => order.map((old) => r[old]!));
+  const moved = <T extends Cell>(item: T): T => ({ ...item, [axis]: place.get(item[axis])! });
+  return tidied({ ...t, rows }, (t.merges ?? []).map(moved), (t.cellFills ?? []).map(moved));
+}
+
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
 
 /** Insert beside a zero-based row or column. The cell limit applies in both directions. */

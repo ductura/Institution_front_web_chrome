@@ -6,9 +6,11 @@ import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import type { TableMoveDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
+import { linesTogether, movedOrder, openBorders } from "../../../../../editor-core/src/editor/table-lines.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
-  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, coveredCells, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, coveredCells, deleteColumn, deleteRow, mergeCells, reorderLines, setCellFill, setHeader, setHeaderFill,
   setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
 } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
@@ -210,7 +212,29 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
   }).run();
 }
 
-/** The four entries of "Uredi tablicu". */
+const countOf = (table: TableState, axis: "row" | "column") => axis === "row" ? table.rows.length : table.rows[0]!.length;
+
+/** ED-POB-87: the table with a row or column in another place; null when it may not go there. */
+export function moveLines(table: TableState, { axis, at, border }: TableMoveDetail): TableState | null {
+  const order = movedOrder(table.merges ?? [], axis, countOf(table, axis), table.header, at, border);
+  return order && reorderLines(table, axis, order);
+}
+
+const MOVES = { rowUp: ["row", false], rowDown: ["row", true], columnLeft: ["column", false], columnRight: ["column", true] } as const;
+export type CellMove = keyof typeof MOVES;
+
+/** One step for the line of the cell, past a merged cell whole; null at the edge. `cell` is where the cell stands after it. */
+export function moveAtCell(table: TableState, move: CellMove, cell: Cell): { table: TableState; cell: Cell } | null {
+  const [axis, forward] = MOVES[move];
+  const boxes = table.merges ?? [];
+  const [from, to] = linesTogether(boxes, axis, cell[axis]);
+  const open = openBorders(boxes, axis, countOf(table, axis), table.header);
+  const border = forward ? open.find((n) => n > to) : open.filter((n) => n < from).at(-1);
+  const next = border === undefined ? null : moveLines(table, { axis, at: from, border });
+  return next && { table: next, cell: { ...cell, [axis]: cell[axis] - from + (forward ? border! - (to - from) : border!) } };
+}
+
+/** The adding and removing entries of "Uredi tablicu". */
 export type CellEdit = "rowAdd" | "columnAdd" | "rowDelete" | "columnDelete";
 
 /**

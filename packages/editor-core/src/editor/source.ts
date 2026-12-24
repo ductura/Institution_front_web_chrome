@@ -542,7 +542,8 @@ export class SourceObserver {
     else if (event.type === "compositionstart" || event.type === "compositionend") this.composition(event as CompositionEvent);
     else this.clipboardInCell(event.type as StandaloneSource, event);
     if (!event.isTrusted) return;
-    const before = this.trimmed?.element === cell.element ? this.trimmed.count : 0;
+    // Escape and undo give the cell its stored text back without an `input`: only spaces still in it count.
+    const before = this.trimmed?.element === cell.element ? Math.min(this.trimmed.count, spacesAtEnd(cell.element.textContent ?? "")) : 0;
     const brought = this.cellData ?? this.inputData ?? this.replacementText ?? this.composedText ?? "";
     this.spaces = { before, with: before + spacesAtEnd(brought) };
   }

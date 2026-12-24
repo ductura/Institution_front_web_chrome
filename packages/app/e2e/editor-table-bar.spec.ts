@@ -603,3 +603,61 @@ test.describe("Several cells (ED-POB-85)", () => {
     expect(await page.evaluate(() => String(getSelection()))).not.toBe("");
   });
 });
+
+test.describe("Rows and columns on the table itself (ED-POB-87)", () => {
+  const texts = (page: Page, axis: "row" | "col", at: number) => page.locator('[data-atom="table"]').first().locator(`[data-${axis}="${at}"]`).allTextContents();
+  const edge = (page: Page, name: string) => page.locator('[data-atom="table"]').first().getByRole("button", { name, exact: true });
+  const middle = async (target: ReturnType<typeof edge>) => { const b = (await target.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b }; };
+
+  test("a row is dragged to another place, Escape gives up, and one undo brings it back", async ({ page }) => {
+    await openWork(page);
+    await cellOf(page, 0, 2, 2).click();
+    await expect(bar(page)).toBeVisible();
+    const second = await texts(page, "row", 1), third = await texts(page, "row", 2);
+    const from = await middle(edge(page, "Pomakni redak")), above = await middle(cellOf(page, 0, 1, 0));
+    const lift = async () => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x, above.box.y + 3, { steps: 6 });
+      await expect(page.locator("[data-table-drop]")).toBeVisible();
+    };
+    await lift();
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    expect(await texts(page, "row", 1)).toEqual(second);
+    await lift();
+    await page.mouse.up();
+    await expect(page.locator("[data-table-drop]")).toBeHidden();
+    await expect.poll(() => texts(page, "row", 1)).toEqual(third);
+    expect(await texts(page, "row", 2)).toEqual(second);
+    await expect(cellOf(page, 0, 1, 2)).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => texts(page, "row", 1)).toEqual(second);
+  });
+
+  test("the plus adds a last row and column, and what is typed goes into it", async ({ page }) => {
+    await openWork(page);
+    await cellOf(page, 0, 0, 0).click();
+    const rows = await rowsOf(page, 0).count();
+    await edge(page, "Dodaj redak na kraj").click();
+    await expect(rowsOf(page, 0)).toHaveCount(rows + 1);
+    await page.keyboard.type("Ogledni redak");
+    await expect(cellOf(page, 0, rows, 0)).toHaveText("Ogledni redak");
+    await edge(page, "Dodaj stupac na kraj").click();
+    await page.keyboard.type("Ogledni stupac");
+    await expect(cellOf(page, 0, 0, 3)).toHaveText("Ogledni stupac");
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test("the edges stay on the screen, and the move is also a single tap", async ({ page }) => {
+      await openWork(page);
+      await cellOf(page, 0, 2, 0).tap();
+      for (const name of ["Pomakni redak", "Pomakni stupac", "Dodaj redak na kraj"]) await expect(edge(page, name)).toBeInViewport({ ratio: 0.99 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      const second = await texts(page, "row", 1);
+      await pressBarItem(page, "Redak", "Pomakni redak gore");
+      await expect.poll(() => texts(page, "row", 2)).toEqual(second);
+    });
+  });
+});
