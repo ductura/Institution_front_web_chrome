@@ -8,7 +8,7 @@
 /** KaTeX markup with every style attribute moved to data-style. KaTeX writes a quote inside text or a value as &quot;, so only a real attribute matches. */
 export const styleAsData = (html: string): string => html.replaceAll(' style="', ' data-style="');
 
-/** Every style property KaTeX writes (0.19.1), and the only ones a formula may set. `paint.test.ts` fails when KaTeX writes another. */
+/** Every style property KaTeX writes (0.19.1), and the only ones a formula may set. A test fails when KaTeX writes another. */
 export const FORMULA_STYLES: ReadonlySet<string> = new Set([
   "background-color", "border", "border-bottom-width", "border-color", "border-right-style", "border-right-width",
   "border-style", "border-top-width", "border-width", "bottom", "color", "height", "left", "margin", "margin-left",
