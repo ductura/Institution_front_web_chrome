@@ -244,8 +244,8 @@ body .rp-uzor:focus{outline:0}
 .rp-uzor .nasrada, .rp-izvan.nasrada, .rp-izvan .nasrada{flex:0 1 70%;min-width:0;text-align:right;overflow-wrap:anywhere}
 
 /* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
-/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): WorkspaceTopBar.module.css, .brand and .wordmark. */
-.rp-uzor .brand, .rp-izvan.brand, .rp-izvan .brand{gap:8px;font:500 30px/1 var(--serif)}
+/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): --ff-brand, the face the whole app gives it; the fallback is the same face until that token is on main. */
+.rp-uzor .brand, .rp-izvan.brand, .rp-izvan .brand{gap:8px;font:500 30px/1 var(--ff-brand,var(--serif))}
 .rp-uzor .brand span, .rp-izvan.brand span, .rp-izvan .brand span{padding-top:4px;letter-spacing:-.048em}
 .rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 

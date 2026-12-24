@@ -31,8 +31,8 @@ button:active:not(:disabled){scale:none}
 .nasrada{flex:0 1 70%;min-width:0;text-align:right;overflow-wrap:anywhere}
 
 /* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
-/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): WorkspaceTopBar.module.css, .brand and .wordmark. */
-.brand{gap:8px;font:500 30px/1 var(--serif)}
+/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): --ff-brand, the face the whole app gives it; the fallback is the same face until that token is on main. */
+.brand{gap:8px;font:500 30px/1 var(--ff-brand,var(--serif))}
 .brand span{padding-top:4px;letter-spacing:-.048em}
 .brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 
