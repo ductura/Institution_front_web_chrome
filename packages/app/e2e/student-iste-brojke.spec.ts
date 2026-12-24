@@ -76,6 +76,9 @@ for (const width of [390, 1280]) {
     await expect(window.getByRole("region", { name: "Kako je rad nastao" }).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    // D-338: the student does not delete the rhythm; the text says where to ask for one's data to be deleted.
+    await expect(window.getByRole("button", { name: /ritam/i })).toHaveCount(0);
+    await expect(window.getByTestId("rhythm-kept")).toContainText("u referadi svog fakulteta");
     await settle(page);
     await axe(page, info, `iste-brojke-pisanje-${width}`);
   });

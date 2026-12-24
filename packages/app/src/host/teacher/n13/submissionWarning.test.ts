@@ -45,4 +45,12 @@ describe("readExtensionSubmissions", () => {
     expect(await readExtensionSubmissions((async () => { throw new Error("x"); }) as SubmissionsCall, A)).toBeNull();
     expect(await readExtensionSubmissions(answer({ assignments: [{ assignmentId: "00000000-0000-4000-8000-0000000000b2", submissions: rows }] }), A)).toBeNull();
   });
+  it("while names are withheld it reads the second route and keeps the submitted row without a time (ARH-S8c)", async () => {
+    const call = (async (id: string) => (id === "teacher.assignment-submissions.post" ? { ok: false, status: 503, code: "x" }
+      : { ok: true, status: 200, body: { assignments: [{ assignmentId: A, submissions: [{ ...rows[0], requestedMinute: null }, rows[1]] }] } })) as SubmissionsCall;
+    const read = await readExtensionSubmissions(call, A);
+    expect(read).toEqual([{ studentId: "s-1", requestedMinute: null }]);
+    expect(submissionWarning("one", "s-1", students, read)?.bold).toMatch(/već postoji \(vrijeme se ne prikazuje\)\.$/);
+    expect(submissionWarning("all", "", students, read)?.rest).toContain("(vrijeme se ne prikazuje)");
+  });
 });

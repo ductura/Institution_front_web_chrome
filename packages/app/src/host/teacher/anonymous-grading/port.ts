@@ -1,5 +1,5 @@
 // ANON-OCJENJIVANJE-LOGIKA: anonymous grading of one assignment through the contract only
-// (teacher.anonymous-grading.get/put and .reveal.post). A refusal is never an empty answer, and a write whose
+// (teacher.anonymous-grading-second.get, .put and .reveal.post). A refusal is never an empty answer, and a write whose
 // answer was lost is "unknown", never "done". Who may write is the server's decision: a seminar group teacher
 // reads the state, and their write is "notFound" (C-23).
 import { createApi } from "../../../../../../src/client/api";
@@ -13,6 +13,8 @@ export type GradingState = {
   readonly changedByName: string | null;
   /** Submitted works without a published grade; the reveal waits for zero. */
   readonly ungradedCount: number;
+  /** At least one student has a work; until the names are hidden the teacher could open it by name. */
+  readonly worksStarted: boolean;
 };
 
 type Refusal = { readonly kind: "notFound" } | { readonly kind: "signedOut" };
@@ -45,7 +47,7 @@ function write(answer: { ok: true; body: { changed: boolean } } | { ok: false; s
 export function anonymousGradingPort(client: () => GradingCall = () => createApi()): AnonymousGradingPort {
   return {
     async read(assignmentId) {
-      const r = await client()("teacher.anonymous-grading.get", { params: { assignmentId }, query: {}, body: undefined }).catch(() => null);
+      const r = await client()("teacher.anonymous-grading-second.get", { params: { assignmentId }, query: {}, body: undefined }).catch(() => null);
       if (r === null) return { kind: "unavailable" };
       if (r.ok) return { kind: "ready", ...r.body };
       if (r.status === 401) return { kind: "signedOut" };

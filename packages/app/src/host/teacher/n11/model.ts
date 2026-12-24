@@ -1,10 +1,11 @@
 // Pure rules of N-11 "Usporedba verzija" (WEB-2160; INVENTAR-nastavnik 3.11, PARITET N-11). One select
 // "Usporedi s …": only submitted versions are offered, the newest is the current one and the default
 // is the previous one. The counts are words, described without colour or threshold. No network call here.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { n11Messages as text } from "./messages.hr";
 
-export type N11Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string };
+export type N11Version = { readonly kind: "checkpoint" | "submission"; readonly revision: number; readonly savedMinute: string | null };
 export type N11Block = { readonly kind: "paragraph" | "bulletItem" | "quote" | "heading"; readonly level?: number; readonly change: "unchanged" | "removed" | "added"; readonly text: string };
 
 export type N11Versions = { readonly kind: "ready"; readonly versions: readonly N11Version[] } | { readonly kind: "signedOut" | "unavailable" };
@@ -49,8 +50,8 @@ export function defaultFrom(submitted: readonly N11Version[]): number | null {
   return submitted[1]?.revision ?? null;
 }
 
-export const currentLine = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.current(stamp.dateTime(v.savedMinute), v.revision);
-export const optionLabel = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.option(stamp.dateTime(v.savedMinute), v.revision);
+export const currentLine = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.current(v.savedMinute === null ? HIDDEN_TIME : stamp.dateTime(v.savedMinute), v.revision);
+export const optionLabel = (v: N11Version, stamp: Stamp = DEFAULT_STAMP): string => text.option(v.savedMinute === null ? HIDDEN_TIME : stamp.dateTime(v.savedMinute), v.revision);
 
 export type N11Part = { readonly kind: "same" | "added" | "removed"; readonly text: string };
 /** One displayed block: whole-block change, or `changed` = a removed and an added paragraph compared word by word. */

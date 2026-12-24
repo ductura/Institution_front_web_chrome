@@ -3,8 +3,9 @@ export const objavaMessages = {
   barLabel: "Objava pripremljenog studentima",
   publish: "Objavi pripremljeno",
   stateLabel: "Objava",
-  /** The server has no read route for the state of a publication: only what this page sent and the server confirmed is shown. */
-  stateUnknown: "Stanje objave nije dostupno na ovoj stranici",
+  /** The server has no read route for the state of a publication: only what this page sent and the server confirmed is shown,
+   *  and that is said once above the list. */
+  stateNote: "Uz rad ovdje piše samo objava koju ste poslali s ove stranice.",
   published: (date: string) => `Objavljeno ${date}`,
   publishedNoDate: "Objavljeno",
   dialogTitle: "Objavi pripremljeno studentima",

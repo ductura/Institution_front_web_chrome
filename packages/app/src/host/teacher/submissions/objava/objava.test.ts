@@ -177,8 +177,8 @@ describe("model", () => {
     expect([...remember(new Map(), sent, named(S2, 2)).keys()]).toEqual(["same"]);
   });
   it("the state is a date only when the server confirmed it", () => {
-    expect(stateOf(new Map(), "w1")).toBe(objavaMessages.stateUnknown);
-    expect(stateOf(new Map(), null)).toBe(objavaMessages.stateUnknown);
+    expect(stateOf(new Map(), "w1")).toBeNull();
+    expect(stateOf(new Map(), null)).toBeNull();
     expect(stateOf(new Map([["w1", at]]), "w1")).toMatch(/^Objavljeno 13\.\s*prosinca\s*2026/);
     expect(stateOf(new Map([["w1", "kvar"]]), "w1")).toBe(objavaMessages.publishedNoDate);
   });

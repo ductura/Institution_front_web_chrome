@@ -13,6 +13,7 @@ import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/e
 import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, moveSentenceInEditor, removeBlocksInEditor } from "../../../../packages/editor-core/src/outline/index";
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
 import { addParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { planConversion, type ConvertTarget } from "../../../../packages/editor-core/src/editor/convert-block";
 import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
 import { workPartsMessages } from "../parts/messages.hr";
 import { writeWorkParts } from "../parts/work-parts-document";
@@ -34,7 +35,7 @@ afterEach(() => { editor?.destroy(); editor = null; });
 function sheet(blocks: Record<string, string> = { [A]: "Uvod. ", [B]: "Kraj." }) {
   editor = new Editor({
     element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
-    content: { type: "doc", content: Object.entries(blocks).map(([nodeId, text]) => ({ type: "paragraph", attrs: { nodeId }, content: [{ type: "text", text }] })) },
+    content: { type: "doc", content: Object.entries(blocks).map(([nodeId, text]) => ({ type: "paragraph", attrs: { nodeId }, content: text ? [{ type: "text", text }] : [] })) },
   });
   const e = editor;
   const tracker = new OriginTracker();
@@ -456,5 +457,32 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
     s.force("typed");
     s.e.view.dispatch(s.e.state.tr.insertText("Tuđe", 3).setMeta("history$", { redo: false, historyState: null }));
     expect(s.kinds()).toEqual([["Tuđe", "unknown_input"]]);
+  });
+
+  it("Pretvori u (ED-POB-99): a new kind of block or a box keeps the kinds, and lines read out of a table are unknown_input", () => {
+    const parts = [["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]];
+    const to = (s: ReturnType<typeof sheet>, target: ConvertTarget) => {
+      const plan = planConversion(s.e.state, target, (from, end) => s.tracker.originIn(s.e.state.doc, from, end));
+      if (plan.blocked !== null) throw new Error(plan.blocked);
+      s.e.view.dispatch(plan.tr);
+    };
+    const s = mixed();
+    for (const target of ["heading2", "box:definition", "quote", "box:example", "orderedItem", "paragraph"] as const) {
+      s.select(target === "quote" || target === "orderedItem" ? 4 : 3);
+      to(s, target);
+      expect(s.kinds(), target).toEqual(parts);
+    }
+    s.select(3);
+    expect(() => to(s, "table")).toThrow("separator");
+    const t = sheet({ [A]: "", [B]: "Kraj." });
+    t.put(1, "Grad | Broj", "typed");
+    t.select(2);
+    to(t, "table");
+    t.e.commands.setNodeSelection(0);
+    to(t, "paragraph");
+    expect(t.kinds()).toEqual([["Grad | Broj", "unknown_input"]]);
+    undoIn(t);
+    undoIn(t);
+    expect(t.kinds()).toEqual([["Grad | Broj", "typed"]]);
   });
 });

@@ -1,7 +1,6 @@
 // Rhythm of entry and the kind of origin of an input (P-1, WEB-0910), behind a port.
-// `createRhythmPort` is the real adapter over work.input-rhythm-setting.get, work.input-rhythm.post
-// (PIL-P1-RITAM-EDITOR) and work.input-rhythm.delete (PIL-P1-RITAM-PREKIDAC); input-rhythm-fake.ts
-// stays for tests and the demo.
+// `createRhythmPort` is the real adapter over work.input-rhythm-setting.get and work.input-rhythm.post
+// (PIL-P1-RITAM-EDITOR); input-rhythm-fake.ts stays for tests and the demo.
 //
 // What is kept, by construction (P-1 rule 4, Constitution v1.7 to v1.9):
 // - gaps in milliseconds between inputs inside one burst, nothing else: no key, no character,
@@ -171,28 +170,20 @@ export type RhythmSettingAnswer =
   | { readonly kind: "ready"; readonly state: RhythmSettingState }
   | { readonly kind: "signedOut" }
   | { readonly kind: "unavailable" };
-/** "Obriši zabilježeni ritam": how many bursts the server deleted, never more than it confirmed. */
-export type RhythmEraseAnswer =
-  | { readonly kind: "deleted"; readonly count: number }
-  | { readonly kind: "signedOut" }
-  | { readonly kind: "unavailable" };
-
 /**
  * The port of SRV-0910. The setting is the teacher's (per course, an assignment may override it):
- * only a teacher changes it, so there is no write method for it here. The student may read it and
- * delete what was recorded of their own work.
+ * only a teacher changes it, so there is no write method for it here. The student may read it;
+ * the recorded rhythm is deleted with the work, never by the student (D-338).
  */
 export interface RhythmPort {
   /** True only when the server says exactly `enabled: true`; anything else, a failure included, is off. */
   recording(documentId: string): Promise<boolean>;
   setting(documentId: string): Promise<RhythmSettingAnswer>;
-  erase(documentId: string): Promise<RhythmEraseAnswer>;
   send(documentId: string, payload: RhythmPayload): Promise<void>;
 }
 
 type Call = ReturnType<typeof createApi>;
 type SettingResult = ApiResult<"work.input-rhythm-setting.get">;
-type EraseResult = ApiResult<"work.input-rhythm.delete">;
 
 const UNAVAILABLE = { kind: "unavailable" } as const;
 
@@ -209,11 +200,6 @@ export function settingOf(result: SettingResult): RhythmSettingAnswer {
   if (!result.ok) return refused(result);
   const { enabled, source, changedBy, changedAt } = result.body;
   return { kind: "ready", state: { enabled, level: source ?? (changedAt === null ? "default" : null), changedBy, changedAt } };
-}
-
-/** The count from an answer of work.input-rhythm.delete: only what the server confirmed. */
-export function erasedOf(result: EraseResult): RhythmEraseAnswer {
-  return result.ok ? { kind: "deleted", count: result.body.deleted } : refused(result);
 }
 
 /**
@@ -235,13 +221,6 @@ export function createRhythmPort(call: Call = createApi()): RhythmPort {
     async recording(documentId) {
       const answer = await setting(documentId);
       return answer.kind === "ready" && answer.state.enabled === true;
-    },
-    async erase(documentId) {
-      try {
-        return erasedOf(await call("work.input-rhythm.delete", { params: { documentId }, query: undefined, body: undefined }));
-      } catch {
-        return UNAVAILABLE;
-      }
     },
     async send(documentId, payload) {
       for (const burst of payload.bursts) {

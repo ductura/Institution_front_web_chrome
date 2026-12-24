@@ -34,7 +34,7 @@ export default function SubmissionHistory(
     return () => { live = false; };
   }, [call, assignmentId, studentId, key, attempt]);
 
-  if (read !== null && read.kind !== "ready") {
+  if (read !== null && read.kind !== "ready" && read.kind !== "zadrzano") {
     return <PageState kind="error" text={failureMessage(read)} retryLabel={t.retry} onRetry={() => { setState(null); setAttempt((n) => n + 1); }} />;
   }
   return (
@@ -43,7 +43,17 @@ export default function SubmissionHistory(
       <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
-          : (
+          : read.kind === "zadrzano" ? (
+            <>
+              <TaskCardList label={t.caption}>
+                {read.events.map((e, i) => (
+                  <TaskCard key={i} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
+                    leaf={null} title={eventText(e)} meta={t.withheldMeta(e.attempt, e.revision)} />
+                )).reverse()}
+              </TaskCardList>
+              <p className="meta">{t.withheldNote}</p>
+            </>
+          ) : (
             <TaskCardList label={t.caption}>
               {newestFirst(read.events).map((e: HistoryEvent) => (
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}

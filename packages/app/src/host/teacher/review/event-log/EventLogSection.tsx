@@ -48,6 +48,7 @@ function statusLines(log: EventLog): string[] {
   if (signature?.kind === "verified") return [t.verified, t.keysNote];
   const second = signature === null || signature.kind === "unavailable" ? t.signatureUnavailable
     : signature.kind === "none" ? t.signatureNone
+    : signature.kind === "withheld" ? t.signatureWithheld
     : signature.kind === "failed" ? t.signatureFailed
     : signature.kind === "otherHead" && signature.segment !== null ? t.signatureOtherHeadAt(signature.segment)
     : t.signatureOtherHead;
@@ -73,6 +74,7 @@ export function EventLogView({ state, onRetry }: { state: EventLogState; onRetry
         <p><b>{t.notProof}</b></p>
         {state.kind === "loading" ? <Skeleton label={t.loading} />
           : state.kind === "signedOut" ? <p role="alert">{t.signedOut}</p>
+          : state.kind === "withheld" ? <p className="note" role="status">{t.withheld}</p>
           : state.kind === "unavailable" ? <>
             <p className="note" role="alert">{t.unavailable}</p>
             <Button onClick={onRetry}>{t.retry}</Button>

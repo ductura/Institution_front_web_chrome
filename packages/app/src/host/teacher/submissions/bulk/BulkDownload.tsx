@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Button, Card, SegmentedControl } from "@ductura/ui";
 
 import { useRegion } from "../../../settings/region/use-region";
@@ -21,7 +21,7 @@ const FORMAT_LABEL: Record<BulkFormat, string> = { pdf: t.formatPdf, docx: t.for
  * to the link or the button that replaces the focused element; one live status region only changes its text.
  */
 export default function BulkDownload(
-  { call, assignmentId, now = () => new Date(), onSignedOut }: { call: BulkCall; assignmentId: string; now?: () => Date; onSignedOut?: () => void },
+  { call, assignmentId, namesHidden = false, now = () => new Date(), onSignedOut, children }: { call: BulkCall; assignmentId: string; namesHidden?: boolean; now?: () => Date; onSignedOut?: () => void; children?: ReactNode },
 ) {
   const port = useMemo(() => bulkPort(call, () => onSignedOut?.()), [call, onSignedOut]);
   const region = useRegion("hr");
@@ -106,25 +106,25 @@ export default function BulkDownload(
   const status = busy ? t.requesting : view?.kind === "ready" ? (started ? t.started : t.ready) : view?.kind === "expired" ? t.expired : "";
   return (
     <Card level={2} title={t.title}>
-      <p>{t.idle}</p>
+      <p>{namesHidden ? t.idleHidden : t.idle}</p>
       <div className={styles.formats}>
-        <span>{t.formatLegend}</span>
+        <span className={styles.legend}>{t.formatLegend}</span>
         <SegmentedControl slide label={t.formatLegend} value={format} onChange={(value) => choose(value as BulkFormat)}
           options={BULK_FORMATS.map((value) => ({ value, label: FORMAT_LABEL[value], disabled: busy }))} />
+        {view?.kind !== "ready" && (
+          <Button ref={buttonRef} onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
+        )}
       </div>
-      <p role="status">{status}</p>
+      <p role="status" className={styles.live}>{status}</p>
       {view?.kind === "ready" && (
         <>
           <a ref={linkRef} href={view.href} download onClick={follow}>{t.download}</a>
           <p>{t.expiresAt} {view.until}.</p>
         </>
       )}
-      {view?.kind === "ready" ? (
-        started && <Button ref={buttonRef} tone="quiet" onClick={() => void request()} disabled={busy}>{t.requestAgain}</Button>
-      ) : (
-        <Button ref={buttonRef} onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
-      )}
-      <p role="alert">{note ?? ""}</p>
+      {started && <Button ref={buttonRef} tone="quiet" onClick={() => void request()} disabled={busy}>{t.requestAgain}</Button>}
+      <p role="alert" className={styles.live}>{note ?? ""}</p>
+      {children}
     </Card>
   );
 }

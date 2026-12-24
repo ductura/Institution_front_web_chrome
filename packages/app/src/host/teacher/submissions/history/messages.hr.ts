@@ -5,6 +5,8 @@ export const historyText = {
   withdrawn: "Povučeno",
   afterDeadline: "(nakon roka)",
   eventMeta: (attempt: number, revision: number, time: string) => `Pokušaj ${attempt}, revizija ${revision}, ${time}`,
+  withheldMeta: (attempt: number, revision: number) => `Pokušaj ${attempt}, revizija ${revision}`,
+  withheldNote: "Vremena predaje i povlačenja vide se kad se prikažu imena studenata.", // nacrt (ARH-S8c)
   empty: "Još nema predaja ni povlačenja.",
   loading: "Učitavam povijest.",
   unavailable: "Povijest trenutačno nije dostupna. Pokušajte ponovno.",

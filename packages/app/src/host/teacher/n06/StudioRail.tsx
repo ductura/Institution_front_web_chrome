@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { BASE_PATH } from "../../../bases";
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
@@ -14,7 +15,7 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { elementsById } from "../comments/along-text";
 import { reviewPath, WORK_TYPES, type Context } from "../work/review/model";
 import { submittedVersions, type N11Version } from "../n11/model";
-import type { Facts } from "./model";
+import type { HandIn } from "./model";
 import { curveOf } from "./curve-model";
 import { workFrameMessages as t } from "./messages.hr";
 import type { OutlineEntry } from "./outline-model";
@@ -23,7 +24,7 @@ import s from "./rail.module.css";
 
 type RailProps = {
   studentName: string | null; context: Context | null; outline: readonly OutlineEntry[];
-  receipt?: Facts["receipt"]; versions?: readonly N11Version[];
+  receipt?: HandIn | null; versions?: readonly N11Version[];
   workHref: string; backHref?: string; summary?: SummaryOutcome | null; placed?: readonly PlacedThread[];
   onTool: (tool: "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources" | "facts" | "studio" | "criteria" | "grade") => void;
   onClose: () => void; search: boolean; closeSearch: () => void; manuscript: RefObject<HTMLDivElement | null>;
@@ -140,7 +141,7 @@ function VersionGraph({ versions = [], receipt }: Pick<RailProps, "versions" | "
       <circle cx={last.x} cy={last.y} r="9" fill="currentColor" opacity=".17" />
     </svg>
     <small className={s.versions}>{points.map(({ revision, savedMinute }) =>
-      <span key={revision}><b>V{revision}</b><time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time></span>)}</small>
+      <span key={revision}><b>V{revision}</b>{savedMinute === null ? <small>{HIDDEN_TIME}</small> : <time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time>}</span>)}</small>
   </>;
 }
 

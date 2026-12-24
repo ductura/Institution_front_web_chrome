@@ -16,6 +16,7 @@ import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { claimSourceHr } from "../claim-source/messages.hr";
 
+import { ConvertHost } from "../convert/ConvertHost";
 import { cssZoomOf } from "@ductura/ui";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
@@ -38,6 +39,7 @@ export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVer
       <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
       <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <ConvertHost editor={editor} />
     </>
   );
 }

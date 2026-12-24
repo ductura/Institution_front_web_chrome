@@ -1,11 +1,12 @@
 "use client";
 
+import { HIDDEN_TIME, HIDDEN_TIME_NOTE } from "@/client/hidden-time";
 import { useId, type ReactNode, type RefObject } from "react";
 import { Icon as SampleIcon } from "../../editor/shell/sample-icons";
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { submittedVersions, type N11Version } from "../n11/model";
-import type { Facts } from "./model";
+import type { HandIn } from "./model";
 import type { OutlineEntry } from "./outline-model";
 import { History, RailTools, SearchDialog, useRailOutline } from "./StudioRail";
 import { workFrameMessages as t } from "./messages.hr";
@@ -32,7 +33,7 @@ const clock = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", hour
 const shortDay = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric" });
 
 type Props = {
-  receipt: NonNullable<Facts["receipt"]>; versions: readonly N11Version[]; outline: readonly OutlineEntry[];
+  receipt: HandIn; versions: readonly N11Version[]; outline: readonly OutlineEntry[];
   placed: readonly PlacedThread[]; open: number; manuscript: RefObject<HTMLDivElement | null>;
   summary: SummaryOutcome | null; workHref: string; backHref: string;
   tab: SubmittedTab; setTab: (tab: SubmittedTab) => void; onTool: Tool; onVersions: () => void;
@@ -47,12 +48,12 @@ export default function SubmittedRail({ receipt, versions, outline, placed, open
   tab, setTab, onTool, onVersions, onPreview, onClose, search, closeSearch, comments, tools }: Props) {
   const ids = useId();
   const { blocks, active, counts, jump } = useRailOutline({ outline, placed, manuscript, onClose, search, closeSearch });
-  const at = new Date(receipt.submittedAt);
+  const at = receipt.submittedAt === null ? null : new Date(receipt.submittedAt);
   const line = submittedVersions([...versions, { kind: "submission", revision: receipt.version, savedMinute: receipt.submittedAt }])
     .filter(({ revision }) => revision <= receipt.version).slice(0, 4).reverse();
   // The name carries the visible labels in the order shown, so voice control can match them (WCAG 2.5.3).
   const lineName = "Predane verzije, otvorena V" + receipt.version + ": "
-    + line.map(({ revision, savedMinute }) => "V" + revision + " " + shortDay.format(new Date(savedMinute))).join(" ");
+    + line.map(({ revision, savedMinute }) => "V" + revision + " " + (savedMinute === null ? HIDDEN_TIME : shortDay.format(new Date(savedMinute)))).join(" ");
   const tabs: readonly [SubmittedTab, string, number | null][] = [["contents", "Sadržaj", null], ["comments", "Komentari", open], ["tools", "Alati", null]];
   const pick = (next: SubmittedTab) => () => setTab(next);
   return <div className={s.rail}>
@@ -61,10 +62,10 @@ export default function SubmittedRail({ receipt, versions, outline, placed, open
         <h2 id={ids + "h"}>Predaja</h2>
         <span className={s.state}><Glyph name="done" size={13} />Predano</span>
       </div>
-      <p className={s.when}><Glyph name="calendar" /><time dateTime={receipt.submittedAt}>{longDate.format(at)} u {clock.format(at)}</time></p>
+      <p className={s.when}><Glyph name="calendar" />{at === null || receipt.submittedAt === null ? <span>{HIDDEN_TIME_NOTE}</span> : <time dateTime={receipt.submittedAt}>{longDate.format(at)} u {clock.format(at)}</time>}</p>
       {line.length > 0 && <button type="button" className={s.line} aria-haspopup="dialog" aria-label={lineName} onClick={onVersions}>
         {line.map(({ revision, savedMinute }) => <span key={revision} data-current={revision === receipt.version || undefined}>
-          <b>V{revision}</b><i aria-hidden="true" />{" "}<time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time>{" "}
+          <b>V{revision}</b><i aria-hidden="true" />{" "}{savedMinute === null ? <span>{HIDDEN_TIME}</span> : <time dateTime={savedMinute}>{shortDay.format(new Date(savedMinute))}</time>}{" "}
         </span>)}
       </button>}
     </section>

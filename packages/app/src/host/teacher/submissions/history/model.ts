@@ -8,7 +8,7 @@ export function newestFirst(events: readonly HistoryEvent[]): HistoryEvent[] {
 }
 
 /** What happened; a submission after the deadline says so, as the server recorded it. */
-export function eventText(event: HistoryEvent): string {
+export function eventText(event: Pick<HistoryEvent, "kind" | "afterDeadline">): string {
   if (event.kind === "withdrawal") return t.withdrawn;
   return event.afterDeadline === true ? `${t.submitted} ${t.afterDeadline}` : t.submitted;
 }

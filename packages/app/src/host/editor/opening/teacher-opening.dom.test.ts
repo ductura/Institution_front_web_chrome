@@ -108,3 +108,12 @@ it("waits for the first returned draft, then binds only the resubmitted receipt"
   expect(openingView({ ...next, reader: { ...submitted, studioEdition: 4, shownSubmission: snapshot(4) } }))
     .toEqual({ view: "submission", visibleSubmissionId: "B" });
 });
+
+it("keeps the hand-in view while the names are not shown, without a return target", async () => {
+  const hidden = { ...input, facts: { ...facts, receipt: null, withheld: { version: 3, record: "continuous" as const } } };
+  expect(openingView(hidden)).toEqual({ view: "submission", visibleSubmissionId: null });
+  expect(await renderedView(hidden)).toBe("submission");
+  const waiting = { ...hidden, facts: { ...hidden.facts, withheld: { version: 3, record: null } } };
+  expect(openingView(waiting).view).toBe("pending");
+  expect(await renderedView(waiting)).toBe("pending");
+});

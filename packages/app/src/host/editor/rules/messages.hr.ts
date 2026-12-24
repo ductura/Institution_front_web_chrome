@@ -44,7 +44,7 @@ export const rulesHr = {
     citeStyle: { t: "Stil citiranja: {name}", d: "Navodi i popis literature oblikuju se sami.", custom: "Fakultet ima vlastiti stil; do unosa vrijedi uobičajeni za područje." },
     duct: [
       { t: "Izjava o AI-ju", d: "Potvrđuje se pri predaji." },
-      { t: "Mjesta za izvor", d: "Označena mjesta „ovdje treba izvor” riješite prije predaje." },
+      { t: "Mjesta za izvor", d: "Označena mjesta „ovdje treba izvor” provjerite prije predaje. Ne zaustavljaju je." },
     ],
     chapter: { missing: "Poglavlje još ne postoji.", empty: "Naslov postoji, teksta još nema.", words: "{n} riječi." },
   },

@@ -4,6 +4,7 @@
 // the routes do not give (task kind, earlier versions sent for review, due date of a pending receipt) is left
 // out, never invented. No network call here.
 import type { SubmissionState } from "@/client/submission";
+import { isWithheld, type WithheldSubmission } from "@/client/teacher-reads";
 import { readVerificationFields } from "@/components/public-verification/code";
 import { zagrebEpochMs, zagrebWall } from "@/lib/i18n/zagreb";
 
@@ -19,7 +20,7 @@ export type ReceiptInput =
   | { readonly kind: "unavailable" }
   | {
     readonly kind: "ready"; readonly state: ServerState; readonly studentName: string | null;
-    readonly submission: SubmissionState;
+    readonly submission: SubmissionState | WithheldSubmission;
     /** For the confirmation code (S-08); absent in reads made before it was asked for. */
     readonly assignmentId?: string; readonly studentId?: string;
   };
@@ -32,6 +33,8 @@ export type ReceiptView =
   | { readonly kind: "notFound" }
   | { readonly kind: "notSubmitted"; readonly body: string }
   | { readonly kind: "pending"; readonly title: string; readonly body: string; readonly rows: readonly Row[] }
+  /** Submitted; the receipt opens when the assignment shows its students' names (ARH-S8c). No time, code, fingerprint or PDF. */
+  | { readonly kind: "withheld"; readonly title: string; readonly body: string; readonly rows: readonly Row[] }
   | {
     readonly kind: "submitted"; readonly title: string; readonly rows: readonly Row[]; readonly utc: readonly Row[];
     readonly fingerprint: string; readonly groups: string; readonly record: string;
@@ -78,6 +81,16 @@ export function receiptView(input: ReceiptInput, code: string | null = null): Re
     const line = stateLine({ studentName: input.studentName, assignmentId: "", state, previousId: null, nextId: null, receipt: null });
     return { kind: "notSubmitted", body: text.notSubmitted(line) };
   }
+  if (isWithheld(submission)) {
+    return {
+      kind: "withheld", title: text.withheldTitle,
+      body: submission.kind === "zadrzano" ? text.withheldBody : text.withheldPendingBody,
+      rows: [
+        { id: "version", label: text.version, value: text.versionValue(submission.revision) },
+        ...(submission.kind === "zadrzano" ? [{ id: "record", label: text.record, value: text.records[submission.evidenceRecord] }] : []),
+      ],
+    };
+  }
   if (submission.kind === "ceka") {
     return {
       kind: "pending", title: text.pendingTitle, body: text.pendingBody(shortTime(submission.requestedAt)),
@@ -113,7 +126,8 @@ export function receiptView(input: ReceiptInput, code: string | null = null): Re
 
 /** The receipt kind the "zamjenski postupak" panel (WEB-2156) keys on. */
 export function fallbackKey(view: ReceiptView): "potvrdeno" | "ceka" | "error" | "loading" | "none" {
-  if (view.kind === "submitted") return "potvrdeno";
+  // A withheld receipt is a calm state, not a failed signature: like a bound one, no panel.
+  if (view.kind === "submitted" || view.kind === "withheld") return "potvrdeno";
   if (view.kind === "pending") return "ceka";
   if (view.kind === "notSubmitted") return "none";
   return view.kind === "loading" ? "loading" : "error";

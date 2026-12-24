@@ -87,3 +87,9 @@ it("offers manual copy for a draft without requesting a latest Word version", as
   await show();
   expect(document.querySelector("textarea")).toBeNull();
 });
+
+it("offers no file while the names are not shown", async () => {
+  await show({ ...props, facts: { ...props.facts, studentName: null, receipt: null, withheld: { version: 7, record: "continuous" } } });
+  expect(document.querySelector("[role=status]")!.textContent).toBe("Izvoz je dostupan kad se prikažu imena studenata.");
+  expect(document.querySelectorAll("button")).toHaveLength(0);
+});

@@ -52,3 +52,16 @@
 }
 .replayActions .play:hover { background: var(--cta-fill-hover, var(--accent-hover)); }
 .replayActions .play:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+/* The state of the work and its export: what is true on the left, what can be done on the right, so the tabs
+   with the work itself start higher on the page. */
+.strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3) var(--space-7); align-items: center; }
+.strip > * { min-width: 0; }
+.strip > [role], .strip > .printOnly { grid-column: 1 / -1; }
+.lines { display: grid; gap: var(--space-1); }
+.strip p { margin: 0; }
+.steps { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+@media (max-width: 800px) {
+  .strip { grid-template-columns: minmax(0, 1fr); }
+  .steps > * { flex: 1 1 auto; }
+}

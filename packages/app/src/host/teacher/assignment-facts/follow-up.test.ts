@@ -35,4 +35,16 @@ describe("followUp (NAS-R02)", () => {
   it("an assignment without students has zero open revisions, not unavailable", async () => {
     expect(openRevisions(await followUp(fake(ok([])), A1))).toBe(0);
   });
+  it("while names are withheld it reads the second route, and a row says nothing of the notice (ARH-S8c)", async () => {
+    const asked: string[] = [];
+    const withheld = (async (id: string) => {
+      asked.push(id);
+      return id === "teacher.assignment-follow-up.get" ? { ok: false, status: 503, code: "unavailable" }
+        : ok([{ studentId: S1, withheld: true, revisionState: "open", openRevisionCount: 1 }]);
+    }) as unknown as FactsCall;
+    const read = await followUp(withheld, A1);
+    expect(asked).toEqual(["teacher.assignment-follow-up.get", "teacher.assignment-follow-up-second.get"]);
+    expect(read?.get(S1)).toEqual({ studentId: S1, withheld: true, revisionState: "open", openRevisionCount: 1 });
+    expect(openRevisions(read)).toBe(1);
+  });
 });

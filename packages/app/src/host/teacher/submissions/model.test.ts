@@ -15,10 +15,10 @@ describe("submissions rows (WEB-1502)", () => {
     expect(lateTag({ ...onTime, requestedMinute: "2099-12-31T23:59:00.000Z" })).toBeNull();
   });
 
-  it("shows the time in Zagreb time and a dash when there is none", () => {
+  it("shows the time in Zagreb time, and says it is withheld when there is none", () => {
     expect(submittedAt(onTime)).toContain("22:30");
     expect(submittedAt(onTime)).toContain("2026");
-    expect(submittedAt(late)).toBe("—");
+    expect(submittedAt(late)).toBe("vrijeme se ne prikazuje");
   });
 
   it("opens every submitted row, late or without a time", () => {

@@ -28,6 +28,15 @@ describe("WEB-NUZ-PG PG-1: header with the context of the work", () => {
     expect(stateOf(header({ context: null }))).toContain(t.dueUnavailable);
   });
 
+  it("names the work alone and keeps only the deadline while names are not shown (ARH-S8c)", () => {
+    const hidden = (over: Partial<Parameters<typeof header>[0]> = {}) => header({ withheld: true, facts: { ...FACTS, studentName: null, state: "predano" }, ...over });
+    expect(headingOf(hidden())).toBe("Seminarski rad „Lokalni mediji”");
+    expect(headingOf(hidden({ context: null }))).toBe(t.workKind);
+    expect(stateOf(hidden())).toBe("Predano, rok 30. studenoga 2026. u 23:59. Vrijeme predaje vidi se kad se prikažu imena studenata.");
+    expect(stateOf(hidden({ facts: { ...FACTS, studentName: null, state: "nakon_roka" } }))).toMatch(/^Predano nakon roka, rok /);
+    expect(stateOf(hidden())).not.toContain("nisu dostupni");
+  });
+
   it("marks a practice assignment and keeps the receipt line of a submitted work", () => {
     expect(contextLine(header({ grade: "practice" }))).toBe("Kolegij A, zadatak „Lokalni mediji”, probni zadatak");
     const receipt = { submittedAt: "2026-11-20T10:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", afterDeadline: false, version: 2, record: "continuous" } as const;
