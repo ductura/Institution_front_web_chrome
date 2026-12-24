@@ -8,8 +8,9 @@ import { writingPaceHr as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => vi.fn());
+const team = vi.hoisted(() => vi.fn());
 const liveWords = vi.hoisted(() => vi.fn<() => number | null>(() => null));
-vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
+vi.mock("@/client/api", () => ({ createApi: () => (route: string, ...rest: unknown[]) => (route === "student.work-team.get" ? team(route, ...rest) : api(route, ...rest)), goToSignIn: signIn }));
 // The editor's own (schema-aware) word count, the status bar's; the footer line must read exactly this.
 const signedOut = vi.hoisted(() => vi.fn<() => boolean>(() => false));
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalWordsIfAny: () => liveWords(), useLocalSignedOutIfAny: () => signedOut() }));
@@ -25,7 +26,7 @@ const BODY = {
 
 let host: HTMLElement;
 let root: Root;
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); liveWords.mockReset(); liveWords.mockReturnValue(null); signedOut.mockReset(); signedOut.mockReturnValue(false); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); team.mockReset(); team.mockResolvedValue({ ok: true, status: 200, body: { state: "disabled" } }); signIn.mockReset(); liveWords.mockReset(); liveWords.mockReturnValue(null); signedOut.mockReset(); signedOut.mockReturnValue(false); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 const mount = async () => { await act(async () => { root.render(h(WritingPaceCard, { assignmentId: A, here: "/student/radni-prostor/x" })); }); };
 
@@ -39,6 +40,29 @@ describe("WritingPaceCard", () => {
     expect(host.querySelector("[data-testid=pace-due]")?.textContent).toBe("Rok: 20. 12. 2026.");
     expect(host.querySelectorAll("[data-testid=pace-history] li")).toHaveLength(2);
     expect(host.textContent).not.toMatch(/ocjen|bodov|%/i);
+  });
+  const MEMBER = { state: "member", team: { teamId: A, members: [{ givenName: "Ana", familyName: "Primjer" }] } };
+  it.each([
+    ["no teams", { state: "disabled" }, t.own],
+    ["not in a team yet", { state: "none", formation: "teacher_assigned", openTeams: [], documentMode: "shared_document" }, t.own],
+    ["a team with separate parts", { ...MEMBER, documentMode: "separate_parts" }, t.own],
+    ["a team with one shared work", { ...MEMBER, documentMode: "shared_document" }, t.shared],
+  ])("says who sees the figures: %s", async (_name, body, text) => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    team.mockResolvedValue({ ok: true, status: 200, body });
+    await mount();
+    expect(host.querySelector("[data-testid=pace-readers]")?.textContent).toBe(text);
+    expect(team).toHaveBeenCalledWith("student.work-team.get", expect.objectContaining({ params: { assignmentId: A } }));
+  });
+  it.each([[503, "unavailable"], [404, "not_found"]])("an unread team (%i) is not taken for an own work", async (status, code) => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    team.mockResolvedValue({ ok: false, status, code });
+    await mount();
+    expect(host.querySelector("[data-testid=pace-readers]")?.textContent).toBe(t.either);
+  });
+  it("no sentence claims that only the student sees the figures", () => {
+    for (const text of [t.own, t.shared, t.either]) { expect(text).toContain("nastavnik"); expect(text).not.toMatch(/samo vi/i); }
+    for (const text of [t.shared, t.either]) expect(text).toMatch(/članovi tima/);
   });
   it("the card counts the editor's live words (same source as the footer), not the stored count", async () => {
     api.mockResolvedValue({ ok: true, status: 200, body: BODY });
