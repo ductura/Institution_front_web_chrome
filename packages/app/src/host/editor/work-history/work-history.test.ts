@@ -199,6 +199,15 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector('[data-work-history] a[href="/r"]')?.textContent).toBe(t.replay);
   });
 
+  it("says that no version was sent only when there is no older page that may hold one", async () => {
+    const copies = [{ kind: "checkpoint" as const, revision: 31, savedMinute: "2026-11-02T10:00:00.000Z" }];
+    const versions = vi.fn<TimeMachinePort["versions"]>().mockResolvedValue({ kind: "ready", versions: copies, more: true });
+    const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: { ...fakeTimeMachinePort(), versions }, client: noComparison }));
+    await ask();
+    expect(el.querySelector("[data-older-versions]")?.textContent).toBe(t.more);
+    expect(el.textContent).not.toContain(t.empty);
+  });
+
   it("does not offer replay after the session expires", async () => {
     const versions = vi.fn<TimeMachinePort["versions"]>().mockResolvedValue({ kind: "signedOut" });
     const el = await mount(createElement(WorkHistoryHost, {

@@ -109,8 +109,10 @@ export default function RestoreVersion({
               )}
               <p>{text.newVersionNote}</p>
               {online ? null : <p role="status">{text.offline}</p>}
-              <Button onClick={() => setConfirming(false)}>{text.cancel}</Button>
-              <Button disabled={busy || !online} onClick={() => void run()}>{text.confirm}</Button>
+              <div data-restore-answers>
+                <Button tone="secondary" onClick={() => setConfirming(false)}>{text.cancel}</Button>
+                <Button disabled={busy || !online} onClick={() => void run()}>{text.confirm}</Button>
+              </div>
             </div>
           ) : null}
         </>

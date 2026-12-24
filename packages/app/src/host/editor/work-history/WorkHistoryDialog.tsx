@@ -202,7 +202,8 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
               <section className={styles.section} aria-labelledby="work-history-list">
                 <h3 id="work-history-list">{t.listTitle}</h3>
                 {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
-                {sent.length === 0 ? <div role="status" className={o.empty}>{t.empty}</div> : rowList(sent)}
+                {/* With an older page unread nobody here knows that none was sent; the note above says what is shown. */}
+                {sent.length > 0 ? rowList(sent) : list.more ? null : <div role="status" className={o.empty}>{t.empty}</div>}
               </section>
               {canSave || copies.length > 0 ? (
                 <section className={styles.section} aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>

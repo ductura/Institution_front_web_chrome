@@ -64,6 +64,18 @@ for (const theme of ["dark", "light"] as const) {
       await expect(step).toContainText("poslije.");
       await expect(step).not.toContainText("uvod ostaje");
       expect(compares).toEqual(["?from=3&to=4"]);
+      // The chosen version is not cut off, and the two answers stand apart and do not look alike.
+      const room = await restore.getByRole("combobox").evaluate((el) => {
+        const s = getComputedStyle(el);
+        return el.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - parseFloat(s.lineHeight);
+      });
+      expect(room).toBeGreaterThanOrEqual(0);
+      const [no, yes] = await Promise.all(["Odustani", "Da, vrati"].map((name) => step.getByRole("button", { name }).evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return { left: box.left, right: box.right, tone: getComputedStyle(el).backgroundColor };
+      })));
+      expect(yes!.left - no!.right).toBeGreaterThanOrEqual(8);
+      expect(yes!.tone).not.toBe(no!.tone);
       await expect(step.getByRole("button", { name: "Da, vrati" })).toBeEnabled();
       await axe(page, info, `restore-diff-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
