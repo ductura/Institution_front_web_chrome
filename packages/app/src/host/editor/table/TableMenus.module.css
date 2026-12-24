@@ -1,0 +1,21 @@
+/* The buttons of the table bar look like the flat tools of the main bar above them. */
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 32px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: 550 0.87rem var(--ff-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tool:is(:hover, [aria-expanded="true"]) { background: var(--hover); color: var(--ink); }
+.tool:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: -2px; }
+.tool > svg { inline-size: 11px; block-size: 11px; }
+@media (any-pointer: coarse) and (max-width: 920px) {
+  .tool { min-inline-size: 44px; block-size: 44px; justify-content: center; }
+}

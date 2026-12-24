@@ -34,7 +34,7 @@
 /* The row under the merged bar (below-bar.tsx): no height or glass of its own; what opens there (the find row, the
    table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
 .tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
-.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
 /* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
    above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
    bar down to the bottom. Every editor with a tools row (Daniel 13. 12.: "na sve"); the DOM and the tab order stay
@@ -294,36 +294,35 @@
 
 .app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 2px #9a7530; }
 
-/* The table's bar: its tools, then the chosen cell and the three windows in one row, then the keys in small print. */
-.tools [data-table-bar] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-block-end: 6px; font-size: 0.8125rem; }
-.tools [data-table-bar] > [role="toolbar"] { flex: 1 1 100%; min-width: 0; }
-.tools [data-table-bar] > p { margin: 0; }
-.tools [data-table-bar] > [data-table-keys] { order: 1; flex: 1 1 100%; font-size: 0.75rem; line-height: 1.4; color: var(--ink-2); }
-/* Narrow, and a page enlarged to 400 %: the tools are one row that scrolls, so the sheet stays in view. */
-@media (max-width: 560px) {
-  .tools [data-table-bar] > [role="toolbar"] { flex-wrap: nowrap; overflow-x: auto; }
-  .tools [data-table-bar] > [role="toolbar"] > * { flex: none; white-space: nowrap; }
+/* The table bar: one row as high as the main bar, over the top of the stage, so the sheet stays where it is. */
+.tools [data-table-bar] {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 44px;
+  padding-inline: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--rule-2);
 }
-@media (pointer: coarse) {
-  .tools [data-table-bar] :is(button, select) { min-height: 44px; }
+.tools [data-table-bar] > * { flex: none; }
+.tools [data-table-bar] > [role="toolbar"] { display: flex; align-items: center; gap: 2px; }
+.tools [data-table-range] { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; font-size: 0.875rem; }
+/* Said by a screen reader, not shown. */
+.tools [data-table-bar] > :is([data-table-keys], [data-table-bar-cell], [data-table-announce]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-
-/* Keep the manuscript reachable while a touch user picks both ends of a range. */
-.tools [data-table-range] { display: none; }
+.app:has([data-table-bar]) .stage { scroll-padding-top: 56px; }
 @media (any-pointer: coarse) and (max-width: 920px) {
-  .tools [data-table-bar] > [role="toolbar"] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-block: 2px;
-  }
-  .tools [data-table-bar] > [role="toolbar"] > * { flex: none; white-space: nowrap; }
-  .tools [data-table-bar] button { min-height: 44px; }
-  .tools [data-table-range] {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.875rem;
-  }
-  .tools [data-table-range] button { flex: none; }
-  .tools [data-table-bar] :is([data-table-keys], [data-table-bar-cell]) { display: none; }
+  .tools [data-table-range] button { min-block-size: 44px; }
 }

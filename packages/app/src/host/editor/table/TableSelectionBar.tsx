@@ -1,25 +1,23 @@
 "use client";
 
-// ED-CIJELI (C-60): the cell bar of the prototype. While a table block is selected in the sheet, the bar adds and
-// removes rows and columns, switches header, stripes and landscape, merges cells and sets fills. Click a cell to
-// choose it; several cells chosen in the grid (`table-range.ts`) take the merge, the fill and the removal together. In a work that cannot hold or write the table it
-// says why instead of vanishing.
+// ED-CIJELI (C-60): the table bar. While a table block is selected in the sheet, one row of menus (`TableMenus.tsx`)
+// acts on it. Click a cell to choose it; several cells chosen in the grid (`table-range.ts`) take the merge, the fill
+// and the removal together. In a work that cannot hold or write the table it says why instead of vanishing.
 import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useReducer, useRef, useState } from "react";
 
-import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import { TableBar, type TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
+import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_CHOOSE_EVENT, TABLE_COPIED_EVENT, TABLE_RANGE_EVENT, type TableChooseDetail, type TableRangeDetail } from "../../../../../editor-core/src/editor/table-range.ts";
 import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
 import { askForCaption } from "../caption/caption-edit.ts";
-import { captionHr } from "../caption/messages.hr.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
-import { convertHr } from "../convert/messages.hr.ts";
 import { ColumnPreview } from "./ColumnPreview";
+import { TableMenus } from "./TableMenus";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  TABLE_FILLS, canMergeRect, cellOfTarget, clampCell, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, writeTable,
+  canMergeRect, cellOfTarget, clampCell, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, writeTable,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
 
@@ -94,7 +92,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     };
   }, [editor]);
 
-  // The bar would push the sheet down under a pressed mouse, and a drag would choose other cells: it waits for the release.
+  // The bar would cover the cells under a pressed mouse, and a drag would choose other ones: it waits for the release.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return undefined;
     const dom = editor.view.dom, page = dom.ownerDocument;
@@ -123,12 +121,18 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   useEffect(() => {
     if (start && editor?.isEditable) grid?.dispatchEvent(new CustomEvent<TableChooseDetail>(TABLE_CHOOSE_EVENT, { detail: { anchor: start, cell: at } }));
   }, [start, at, grid, editor]);
-  const several = chosen !== null;
+  const [preview, setPreview] = useState<TableState | null>(null);
+  const shown = Boolean(editor && !editor.isDestroyed && table && !pressed);
+  // The bar lies over the top of the sheet: a chosen cell under it moves out by just that much.
   useEffect(() => {
-    const merge = several ? bar.current?.querySelector<HTMLElement>("[data-merge-cells]") : null;
-    const row = merge?.parentElement;
-    if (merge && row) row.scrollLeft += merge.getBoundingClientRect().left - row.getBoundingClientRect().left;
-  }, [several]);
+    if (!shown || !(grid instanceof HTMLElement)) return;
+    const cell = grid.querySelector<HTMLElement>("[data-range-cell]") ?? document.activeElement;
+    const stage = cell?.closest<HTMLElement>("[data-work-scroll]");
+    const own = bar.current?.getBoundingClientRect();
+    if (!own || !stage || !cell || !grid.contains(cell)) return;
+    const box = cell.getBoundingClientRect(), over = own.bottom + 8 - box.top;
+    if (over > 0 && box.bottom > own.top) stage.scrollBy({ top: -over, behavior: "instant" });
+  }, [shown, grid]);
   if (!editor || editor.isDestroyed || !table || pressed) return null;
   const availability = tableAvailability(editor.schema, schemaVersion, editor.isEditable);
   if (!availability.enabled) return <p role="status" data-table-bar-off="">{availability.reason}</p>;
@@ -149,18 +153,18 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   return (
     <div ref={bar} data-table-bar="">
-      <TableBar table={table} cell={cell} canMerge={canMergeRect(table, rect)} fills={TABLE_FILLS} onAction={act}
+      <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+        picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withRectFill(table, rect, color))}
-        {...(chosen ? { chosenFill: rectFill(table, chosen) } : {})} />
-      <div data-table-range="">
-        <Button tone="quiet" aria-pressed={!!start} onClick={toggleRange}>{start ? t.cancelRange : t.chooseRange}</Button>
-        <span role="status">{start ? t.rangeStatus(rect.rowSpan, rect.columnSpan) : t.currentCell(cell.row + 1, cell.column + 1)}</span>
-      </div>
+        onCaption={() => { const now = tableTarget(editor); if (now) askForCaption(editor.view.dom, { pos: now.pos }); }}
+        onConvert={() => { const now = tableTarget(editor); if (now && editor.commands.setNodeSelection(now.pos)) askToConvert(editor, "paragraph"); }} />
+      {start && <div data-table-range="">
+        <span role="status">{t.rangeStatus(rect.rowSpan, rect.columnSpan)}</span>
+        <Button tone="quiet" aria-pressed onClick={toggleRange}>{t.cancelRange}</Button>
+      </div>}
       <p role="status" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-table-keys="">{t.keysHint}</p>
-      <Button tone="quiet" aria-haspopup="dialog" onClick={() => { const now = tableTarget(editor); if (now) askForCaption(editor.view.dom, { pos: now.pos }); }}>{captionHr.open}</Button>
-      <Button tone="quiet" aria-haspopup="dialog" onClick={() => { const now = tableTarget(editor); if (now && editor.commands.setNodeSelection(now.pos)) askToConvert(editor, "paragraph"); }}>{convertHr.tableToText}</Button>
-      <ColumnPreview table={table} />
+      {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
       <p role="status" data-table-announce="">{announce}</p>
       {refused && <p role="alert">{t.barRefused}</p>}
     </div>
