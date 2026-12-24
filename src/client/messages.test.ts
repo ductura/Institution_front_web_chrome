@@ -142,10 +142,13 @@ describe("text checks", () => {
     expect(textProblem("😀".repeat(MAX_TEXT + 1))).toBe("tooLong");
     expect(textProblem("Prvi red.\nDrugi red.")).toBeNull();
     expect(textProblem("\u202emaskirano")).toBe("badCharacter");
+    expect(textProblem("a\uD800b")).toBe("badCharacter");
   });
   it("a title takes no line break", () => {
     expect(titleProblem("Grupa A")).toBeNull();
     expect(titleProblem("Grupa\nA")).toBe("badCharacter");
+    expect(titleProblem("Grupa\uD800")).toBe("badCharacter");
+    expect(titleProblem("Grupa 😀")).toBeNull();
   });
   it("normalizes line endings of another system", () => {
     expect(normalizeText("a\r\nb\rc")).toBe("a\nb\nc");
