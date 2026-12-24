@@ -1034,7 +1034,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           closeRef={closeRef} onClose={closePop} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onSearch={() => openSearch()} onHelp={openHelp}
           onLook={() => { lookFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setLookOpen(true); }} />
-      <div className={`${panelStyles.main} ${display.main}`}>
+      <div className={panelStyles.main}>
       <div className={compare ? display.pair : display.stageWrap}>
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <div className={display.versionBar}>

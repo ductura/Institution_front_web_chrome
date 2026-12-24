@@ -16,7 +16,7 @@ const data = (s: string): ReaderData => ({
 const screenOf = (s: string, more: Partial<StudentScreen> = {}): StudentScreen => ({
   state: "ceka", about: s, submittedAt: s, conclusion: null, replayHref: null,
   tasks: [{ id: "z1", text: s, anchor: { block: "p1", start: 0, end: s.length, quote: s } }, { id: "z2", text: s, anchor: null }],
-  unread: { text: false, standing: false, comments: false, tasks: false }, ...more,
+  unread: { text: false, standing: false, history: false, comments: false, tasks: false }, ...more,
 });
 
 let root: HTMLElement, body: HTMLElement;
@@ -84,12 +84,18 @@ describe("the student's submitted work", () => {
   });
 
   it("says that something could not be read instead of showing none", () => {
-    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, comments: true, tasks: true } }));
+    start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, history: false, comments: true, tasks: true } }));
     expect($(".fr-sidebody").textContent).toContain("Popis za doradu trenutačno nije moguće učitati");
     press("panel:remarks");
     expect($(".fr-sidebody").textContent).toContain("Komentare trenutačno nije moguće učitati");
     press("osvjezi");
     expect(act.refresh).toHaveBeenCalled();
+  });
+
+  it("offers another read when only the earlier submissions could not be read", () => {
+    start(screenOf("Tekst", { unread: { text: false, standing: false, history: true, comments: false, tasks: false } }));
+    press("osvjezi");
+    expect(act.refresh).toHaveBeenCalledOnce();
   });
 
   it("leads to the rest of the submission and out of the work from the menu", () => {
