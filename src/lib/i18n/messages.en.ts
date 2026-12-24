@@ -310,7 +310,7 @@ const en = {
       items: {
         authorship: {
           q: `Does ${APP_NAME} claim who wrote the work?`,
-          a: `No. ${APP_NAME} shows what was observed in the editor. Sessions, pauses, speed and rhythm of writing only describe how the work came about. A person draws the conclusion.`,
+          a: `No. ${APP_NAME} shows what was observed in the editor. The figures about the work only describe how it came about. A person draws the conclusion.`,
         },
         beforeWriting: {
           q: "What does the student know before writing?",

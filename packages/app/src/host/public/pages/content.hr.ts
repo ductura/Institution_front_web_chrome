@@ -117,7 +117,7 @@ export const helpPage: InfoPageContent = {
             { question: "Kako znam je li rad predan?", answer: "Otvorite Potvrda predaje. Ako ishod još nije poznat, odaberite Provjeri stanje predaje prije novog pokušaja. Predaje se verzija potvrđena na poslužitelju." },
             { question: "Što ako je rok prošao?", answer: "Otvorite zadatak i provjerite prikaz roka. Ako je predaja zatvorena ili trebate produljenje, obratite se nastavniku." },
             { question: "Kako znam koja je pomoć dopuštena?", answer: "Pravila zadatka navode dopuštenu pomoć i traži li se izjava pri predaji." },
-            { question: "Tvrdi li Ductura tko je napisao rad?", answer: "Ne. Ductura prikazuje što je opaženo u uređivaču. Sesije, pauze, brzina i ritam pisanja samo opisuju kako je rad nastajao. Zaključak donosi čovjek." },
+            { question: "Tvrdi li Ductura tko je napisao rad?", answer: "Ne. Ductura prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek." },
             { question: "Treba li instalirati aplikaciju?", answer: ["Ne. Ductura radi u pregledniku. Aplikacija za računalo je izbor, ne uvjet, i ", { href: DOWNLOADS_PATH, label: "stiže uskoro" }, "."] },
           ],
         },
@@ -245,7 +245,7 @@ export const termsPage: InfoPageContent = {
     {
       id: "sto-ductura-ne-tvrdi",
       title: "Što Ductura ne tvrdi",
-      blocks: [{ kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču. Sesije, pauze, brzina i ritam pisanja samo opisuju kako je rad nastajao. Ništa od toga ne blokira predaju i ne ulazi u ocjenu. Odluku donose nastavnik i ustanova, ne sustav." }],
+      blocks: [{ kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Ništa od toga ne blokira predaju i ne ulazi u ocjenu. Odluku donose nastavnik i ustanova, ne sustav." }],
     },
     {
       id: "sadrzaj-i-prava",
@@ -301,7 +301,7 @@ export const privacyPage: InfoPageContent = {
       blocks: [
         { kind: "p", text: [{ b: "Vidite što i nastavnik." }, " Rad i njegovu reprodukciju vidite kao i nastavnik, a svako otvaranje rada upisuje se u dnevnik pristupa koji vidite. Privatne bilješke nastavnika nisu dio tog prikaza."] },
         { kind: "p", text: "Nastavnik zadatka, mentor i administrator ustanove vide samo ono što im odnos prema radu dopušta." },
-        { kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču. Sesije, pauze, brzina i ritam pisanja samo opisuju kako je rad nastajao. Zaključak donosi čovjek." },
+        { kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek." },
       ],
     },
     {

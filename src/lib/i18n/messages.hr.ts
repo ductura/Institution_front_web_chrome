@@ -426,7 +426,7 @@ export const hr = {
       items: {
         authorship: {
           q: `Tvrdi li ${APP_NAME} tko je napisao rad?`,
-          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču. Sesije, pauze, brzina i ritam pisanja samo opisuju kako je rad nastajao. Zaključak donosi čovjek.`,
+          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek.`,
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
