@@ -2673,7 +2673,7 @@ export const hr = {
     },
   },
   replay: {
-    titleStudent: "Reprodukcija Vašeg rada",
+    titleStudent: "Reprodukcija rada",
     titleTeacher: "Reprodukcija rada",
     context: "Reprodukcija",
     backToWork: "Natrag na rad",

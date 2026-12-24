@@ -113,6 +113,8 @@ type Probe = {
   events: { name: string; duration: number; processing: number }[];
   gaps: { at: number; gap: number }[];
   bursts: { start: number; end: number }[];
+  /** How many times the page gaps of the sheet were taken out or put in. */
+  pageDraws: number;
 };
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -184,7 +186,12 @@ async function startProbe(page: Page) {
     let last = performance.now();
     const loop = (now: number) => { gaps.push({ at: now, gap: now - last }); last = now; requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
-    w.__perf = { keys, longTasks, events, gaps, bursts: [] as { start: number; end: number }[] };
+    const perf = { keys, longTasks, events, gaps, bursts: [] as { start: number; end: number }[], pageDraws: 0 };
+    const isGap = (node: Node) => node instanceof HTMLElement && node.classList.contains("ductura-page-gap");
+    new MutationObserver((records) => {
+      if (records.some((r) => [...r.addedNodes, ...r.removedNodes].some(isGap))) perf.pageDraws += 1;
+    }).observe(pm.parentElement!, { childList: true, subtree: true });
+    w.__perf = perf;
   });
 }
 
@@ -244,6 +251,7 @@ async function typeAndMeasure(page: Page, testInfo: TestInfo, paragraphs: number
     longTasksPauseFlushMs: stats(pauseTasks),
     frameGapTypingMs: stats(typingGaps),
     frameGapPauseFlushMs: stats(pauseGaps),
+    pageDraws: perf.pageDraws,
     commits: commits.length,
   };
   await report(testInfo, file, result, [
@@ -279,6 +287,10 @@ test(`typing on a document of ${label} stays within the main-thread limits`, asy
 // (keystroke -> paint among them) are reported for every size; what fails the run is the processing of a key.
 const PARAGRAPHS_PER_PAGE = 300 / WORDS_PER_PARAGRAPH;
 const LIMIT_BENCHMARK_P95_MS = 50 * LOCAL;
+// The sheet is measured four times a second while typing; it is drawn anew only when a page really changed. The 200
+// characters add about three lines, so a few draws are right; drawing after every measure gave about 70 and stopped the
+// typing for a quarter of a second each time on 300 pages.
+const LIMIT_PAGE_DRAWS = 12;
 
 for (const pages of [100, 200, 300]) {
 test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo) => {
@@ -286,6 +298,7 @@ test(`benchmark: typing on a work of ${pages} pages`, async ({ page }, testInfo)
   const { typed, paint, result } = await typeAndMeasure(page, testInfo, pages * PARAGRAPHS_PER_PAGE, `typing-benchmark-${pages}.json`);
   expect(paint.length).toBeGreaterThan(typed * 0.9);
   expect(result.eventTimingSlowEventsProcessingMs.p95).toBeLessThan(LIMIT_BENCHMARK_P95_MS);
+  expect(result.pageDraws).toBeLessThanOrEqual(LIMIT_PAGE_DRAWS);
 });
 }
 

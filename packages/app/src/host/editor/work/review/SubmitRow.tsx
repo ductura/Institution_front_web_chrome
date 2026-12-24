@@ -22,15 +22,19 @@ export type SubmitRowProps = {
   inert?: boolean;
   /** The number of things to look at before submitting (null while unknown). */
   useBeforeCount?: () => number | null;
+  /** What the row says under its name after the deadline (null: nothing). */
+  useLate?: () => string | null;
   /** Called with the submission steps' address when the page holds no submission dialog. */
   onNavigate: (href: string) => void;
 };
 
 const noCount = (): number | null => null;
+const notLate = (): string | null => null;
 
-export function SubmitRow({ assignmentId, base = "", readOnly = false, inert = false, useBeforeCount = noCount, onNavigate }: SubmitRowProps) {
+export function SubmitRow({ assignmentId, base = "", readOnly = false, inert = false, useBeforeCount = noCount, useLate = notLate, onNavigate }: SubmitRowProps) {
   const online = useOnline();
   const before = useBeforeCount();
+  const late = useLate();
   if (readOnly) return null;
   const whole = t.workspace.submitWork;
   const things = before !== null && before > 0 ? beforeCountText(before) : null;
@@ -47,11 +51,12 @@ export function SubmitRow({ assignmentId, base = "", readOnly = false, inert = f
     event.preventDefault();
     if (!requestSubmitDialog()) onNavigate(href);
   };
+  const name = late === null ? whole : `${whole}. ${late}`;
   return (
     <section aria-label={whole}>
-      <a className={styles.entry} href={href} onClick={open} aria-label={things === null ? whole : `${whole}: ${things}`}>
+      <a className={styles.entry} href={href} onClick={open} aria-label={things === null ? name : `${name}: ${things}`}>
         <OglIcon name="Send" />
-        <span><b>{whole}</b></span>
+        <span><b>{whole}</b>{late === null ? null : <>{" "}<small>{late}</small></>}</span>
         {/* The space keeps the visible text "Predaja rada 2" a part of the name read aloud (axe label-content-name-mismatch). */}
         {things === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{before}</b></>}
         <OglIcon name="ChevronRight" size={15} />
