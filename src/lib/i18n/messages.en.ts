@@ -2504,7 +2504,7 @@ const en = {
     },
   },
   replay: {
-    titleStudent: "Replay of your work",
+    titleStudent: "Replay of the work",
     titleTeacher: "Replay of the work",
     context: "Replay",
     backToWork: "Back to the work",
