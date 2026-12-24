@@ -8,7 +8,7 @@ import type { SaveLevel } from "../save-level";
 export const saveStateHr = {
   title: "Spremanje",
   open: "Stanje spremanja",
-  rows: { history: "Povijest rada", export: "Izvoz rada", visibility: "Što vidi mentor?" },
+  rows: { history: "Povijest rada", export: "Izvoz rada" },
   levels: {
     writing: { title: "Spremanje u tijeku", body: "Pričekaj da preglednik potvrdi spremanje zadnjih izmjena prije zatvaranja kartice." },
     server: { title: "Na poslužitelju", body: "Poslužitelj je potvrdio primitak zadnjih izmjena. Kopija ostaje i u pregledniku na ovom uređaju." },
@@ -30,9 +30,9 @@ export function saveStateBox(level: SaveDialogLevel | null, blocked: boolean): S
   return saveStateHr.levels[level];
 }
 
-/** The rows of the sample's `rows('history export visibility')` that have a live target here; the rest are left out. */
-export type SaveStateRow = "history" | "export" | "visibility";
+/** The sample's rows (`rows('history export visibility')`) we can have; one without a live target is left out. */
+export type SaveStateRow = "history" | "export";
 
 export function saveStateRows(offered: Readonly<Record<SaveStateRow, boolean>>): SaveStateRow[] {
-  return (["history", "export", "visibility"] as const).filter((row) => offered[row]);
+  return (["history", "export"] as const).filter((row) => offered[row]);
 }
