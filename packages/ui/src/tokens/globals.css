@@ -611,7 +611,7 @@ main:focus {
  * under the sheet, below 1000 px the right panel does too. The DOM order
  * (sheet, panel, structure) is the same at every width; only grid areas move
  * the rails, never `order`, so Tab and the reader keep one order (FE-D1).
- * A folded rail opens with its own button (ShellRail); the toggle exists in
+ * A folded rail opens with its own button; the toggle exists in
  * the DOM at every width and is shown only while its rail is folded.
  */
 .rail-toggle {
