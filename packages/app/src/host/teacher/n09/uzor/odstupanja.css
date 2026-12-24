@@ -27,8 +27,8 @@ button:active:not(:disabled){scale:none}
 /* The page behind the window has its own first heading, so the window's title is a second one. */
 .naslov h2{font:inherit;font-size:15px;font-weight:600}
 
-/* The mark is drawn in the page, not loaded as a picture. */
-.brand svg{flex-shrink:1;width:30px;height:27px;stroke:none}
+/* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
+.brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 
 /* Light theme (Daniel, 22 Dec 2026, #2914): headings take the interface face and the one main button is graphite, not gold.
    Passages of the work are no headings and keep the serif. */
@@ -41,6 +41,8 @@ button:active:not(:disabled){scale:none}
 
 /* Text added by a source other than the editor is never called typing, so it does not wear the colour of typing either. */
 .k-dod{--k:var(--sub)}
+/* On the page it is marked as every other kind of insertion, in the neutral colour of the rules. */
+ins.k-dod{background:var(--rule)}
 
 /* The way back to another page is a real link; it looks as the prototype's button. */
 .zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}

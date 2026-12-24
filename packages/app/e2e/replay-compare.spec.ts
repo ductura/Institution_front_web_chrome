@@ -51,14 +51,16 @@ for (const role of ["student", "teacher"] as const) {
     await expect(pages).toHaveCount(1);
     await expect(speed).toHaveText("2×");
     await expect(slider).toHaveValue("5");
+    // The track runs over the changes, so its Home is the first change, as the help says.
     await slider.press("Home");
     await toggle.click();
     await expect(pages.first()).not.toContainText(OWN_TEXT);
-    await expect(pages.last()).not.toContainText(OWN_TEXT);
-    await slider.press("ArrowRight");
-    await expect(pages.first()).not.toContainText(OWN_TEXT);
+    await expect(pages.last()).toContainText("Sada, promjena 1");
     await expect(pages.last()).toContainText(OWN_TEXT);
     await expect(pages.last()).not.toContainText(FIRST_PART);
+    await slider.press("ArrowRight");
+    await expect(pages.first()).not.toContainText(OWN_TEXT);
+    await expect(pages.last()).toContainText(OWN_TEXT + FIRST_PART);
   });
 }
 
@@ -101,6 +103,7 @@ test("comparison marks removed and new text on their own pages", async ({ page }
   const pages = pop.getByRole("document");
   // Against the start every word is new; nothing stood there to be removed.
   await expect(pages.first().locator('[data-diff="removed"]')).toHaveCount(0);
-  await expect(pages.last().locator('[data-diff="added"]')).toHaveText("Novo isto drugo.");
+  // Each mark is numbered by the change that wrote it: the full stop is still the one of the first change.
+  await expect(pages.last().locator('[data-diff="added"]')).toHaveText(["Novo isto drugo", "."]);
   await expect(pages.last()).toContainText("Sada, promjena 2");
 });
