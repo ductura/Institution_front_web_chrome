@@ -187,6 +187,22 @@ describe("rhythm setting through createApi", () => {
     }
   });
 
+  it("passes on that the faculty switched the recording off, with no level claimed, and records nothing (D-338)", async () => {
+    const { call } = fromVector("work.input-rhythm-setting.get", "faculty-off");
+    const port = createRhythmPort(call);
+    expect(await port.setting(DOC)).toEqual({
+      kind: "ready",
+      state: { enabled: false, level: null, changedBy: null, changedAt: "2026-12-01T09:30:00.000Z", offByFaculty: true },
+    });
+    expect(await port.recording(DOC)).toBe(false);
+    // Undated it would otherwise read as the default.
+    const undated = await createRhythmPort(api(200, { enabled: false, offByFaculty: true, changedBy: null, changedAt: null }).call).setting(DOC);
+    expect(undated).toMatchObject({ kind: "ready", state: { level: null, offByFaculty: true } });
+    // The field only ever says true.
+    expect(await createRhythmPort(api(200, { enabled: false, offByFaculty: false, changedBy: null, changedAt: null }).call).setting(DOC))
+      .toEqual({ kind: "unavailable" });
+  });
+
   it("negative control: 401 is signedOut, 404 and 503 the same unavailable, a body outside the contract never on", async () => {
     expect(await createRhythmPort(fromVector("work.input-rhythm-setting.get", "unauthorized").call).setting(DOC)).toEqual({ kind: "signedOut" });
     for (const name of ["not-found", "unavailable"]) {
