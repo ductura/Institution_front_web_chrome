@@ -2,6 +2,7 @@
 // the home page continues the nearest started work and lists by deadline, and a student
 // with several courses and no task sees all of them. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -40,7 +41,6 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`P-4: continues the nearest started work and lists by deadline (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [
         task(FAR, "Esej o dalekom roku", FAR_DUE), task(NEAR, "Sažetak o bliskom roku", NEAR_DUE),
         task(LATER, "Završni ogledni rad", LATER_DUE), task(DONE, "Predani ogledni rad", NEAR_DUE),
@@ -74,6 +74,7 @@ for (const width of [390, 1280]) {
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
+      await setTheme(page, colorScheme);
       await axe(page);
     });
   }

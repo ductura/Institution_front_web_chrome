@@ -1,6 +1,7 @@
 // WEB-ROK-V2: the faculty's exam periods v2 in „Rokovi” (student) and the entry form (administrator), at 1440 and
 // 400 px, in both themes. Invented server and data; the periods are the spec's own examples.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
@@ -47,7 +48,6 @@ async function openDeadlines(page: Page, width: number) {
 for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as const) {
   test(`student: ispitni rok u Rokovima, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.emulateMedia({ colorScheme });
     await student(page, { primary: PRIMARY, alsoCurrent: [LEGACY] });
     await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
@@ -56,6 +56,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     const block = page.locator("[data-faculty-exam-terms]");
     await expect(block).toContainText("Zimski ispitni predrok, 18.–22. 1. 2027.");
     await expect(block).toContainText("U tijeku");
+    await setTheme(page, colorScheme);
     await expect(block).toContainText("Pisani termin 1, 20. 1. 2027.");
     await expect(block).toContainText("Stari zapis, od 1. 2. 2027.; završetak nije evidentiran");
     await expect(block.getByRole("link", { name: "Izvor: Zimski ispitni predrok" })).toHaveAttribute("href", SOURCE);
@@ -82,7 +83,6 @@ test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async
 for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as const) {
   test(`administrator: unos ispitnog roka s krajem i vrstom, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1200 });
-    await page.emulateMedia({ colorScheme });
     const posts: unknown[] = [];
     await page.route("**/api/v1/me", (route) => route.fulfill({ json: me({ roles: ["institution_admin"], displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }) }));
     await page.route("**/api/v1/institution/faculty-rules", (route) => route.fulfill({ json: { rules: [] } }));
@@ -97,6 +97,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await page.goto("/aplikacija/ustanova/postavke-fakulteta");
     const card = page.locator("[data-faculty-exam-term-form]");
     await expect(card).toContainText("Zimski ispitni rok, 1.–26. 2. 2027., Redovni rok");
+    await setTheme(page, colorScheme);
     // An inverted range is refused on the page and nothing is sent.
     await card.getByLabel("Naziv").fill("Zimski ispitni predrok");
     await card.getByLabel("Početak").fill("22. 1. 2027.");

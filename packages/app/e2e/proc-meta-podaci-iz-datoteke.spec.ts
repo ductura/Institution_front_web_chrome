@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { openWorkFolds } from "./fixtures/folds";
 import { me } from "./fixtures/me";
@@ -84,12 +85,12 @@ for (const width of [1440, 1250, 1050, 400]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`the student opens "Podaci iz datoteke" on a version not yet sent (${width} px, ${colorScheme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 1000 });
-      await page.emulateMedia({ colorScheme });
       const asked = await studentPage(page);
       await page.getByRole("button", { name: "Datoteke: Ogledni nacrt" }).click();
       const kept = page.getByTestId(`file-facts-${V_KEPT}`);
       await expect(kept).toBeVisible();
       expect(asked).toEqual([]);
+      await setTheme(page, colorScheme);
       await kept.locator("summary").click();
       await expect(kept.getByText(NOTE)).toBeVisible();
       await expect(kept.getByText("Datoteka navodi: zadnja izmjena")).toBeVisible();
