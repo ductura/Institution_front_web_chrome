@@ -40,7 +40,7 @@ Aplikacija je u `packages/app/src/host/` (Vite); `src/app` je stari Next kod i n
 | Student: radni prostor | `host/student/work/` (`WorkIndex.tsx`, `frame.tsx`, `origin/`), `host/student/courses/` | mjesto s kojeg student ulazi u rad; recenzija i tim ne diraju editor |
 | Student: početna i radovi | `host/student/home/`, `host/student/courses/WorksPage.tsx` | ulazna točka za zadatke recenzije i tima |
 | Nastavnik: mentorstva i etape | `host/teacher/mentorships/` (`MentorshipsPage.tsx`, `WorkPlan.tsx`, `PlanActions.tsx`, `model.ts`), `host/teacher/n16/` (`RequestsCard.tsx`, `WorksList.tsx`) | polazište za mentorov popis praksi i potpis |
-| Nastavnik: podrijetlo teksta | `host/teacher/provenance/` (`ProvenanceMap.tsx`, `model.ts`, `contract.ts`, `no-direct-api.test.ts`) | oblik prikaza s napomenom „nije dokaz autorstva”; ne dira se |
+| Nastavnik: podrijetlo teksta | `host/shared/provenance/` (`ProvenanceMap.tsx`, `model.ts`, `contract.ts`, `no-direct-api.test.ts`) | oblik prikaza s napomenom „nije dokaz autorstva”; ne dira se |
 | Nastavnik: obrazac zadatka | `host/teacher/assignment-form/` (`AssignmentForm.tsx`, `PracticeField.tsx`, …) | **`PracticeField` je „Probni zadatak (bez ocjene)”**; ne miješati s praksom; datoteke se ne diraju |
 | Nastavnik: nastavni tim kolegija | `host/teacher/teaching-team/TeachingTeam.tsx`, `locales/hr.ts` (A-03 `kolegiji`, seminarske grupe) | seminarska grupa je administrativna jedinica nastavnika, **nije** tim studenata |
 | Ruta i okvir | `packages/app/src/routes.ts`, `host/ljuska-po-ekranu.ts` (popis `SCREEN_FRAMES`), `host/pages.tsx`, `host/Host.tsx` | zajednički retci za svaku novu stranicu |
