@@ -413,6 +413,23 @@ test.describe("in a table cell", () => {
     await expect.poll(() => seen.slice(before).map((e) => e.source), { timeout: 30_000 }).toEqual(["unattributed"]);
   });
 
+  // A clipboard that is one table goes past the text: the host makes the table block of it.
+  test("a whole table pasted alone is a paste from outside, and typing after it is typed", async ({ page }) => {
+    const { editor, seen } = await openTable(page);
+    await editor.locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" dopisano");
+    await page.evaluate(() => navigator.clipboard.writeText("Mlin\tGodina\nOgledni\t1890"));
+    await page.keyboard.press("Control+V");
+    await expect(page.locator('.ProseMirror [data-atom="table"]').filter({ hasText: "Ogledni" })).toBeVisible();
+    await page.keyboard.type("nastavak");
+    await expect.poll(() => seen.at(-1)?.json ?? "", { timeout: 30_000 }).toContain("nastavak");
+    const pasted = seen.filter((e) => e.steps.includes("Ogledni"));
+    expect(pasted.map((e) => [e.source, e.external])).toEqual([["paste", "other"]]);
+    expect(pasted[0]!.steps).not.toMatch(/dopisano|nastavak/u);
+    expect(seen.filter((e) => e !== pasted[0]).map((e) => e.source).every((source) => source === "editor")).toBe(true);
+  });
+
   test("letters copied in the table window name this work", async ({ page }) => {
     const { editor, seen } = await openTable(page);
     await editor.locator("p").first().click();
