@@ -82,7 +82,8 @@ async function overview(page: Page) {
     ...person(p), assignments: [{ assignmentId: A1, documentId: p.documentId, workState: p.workState }],
   })) });
   const submitted = (p: (typeof PEOPLE)[number]) => p.requestedMinute !== null;
-  await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(broken === "overview" ? UNAVAILABLE : {
+  // An outage closes both versions of the route: a 503 of the first one alone means withheld names (ARH-S8c).
+  await page.route(new RegExp(`/api/v1/teacher/assignments/${A1}/overview(-v2)?$`), (route) => route.fulfill(broken === "overview" ? UNAVAILABLE : {
     json: { students: PEOPLE.map((p) => ({
       ...person(p), submitted: submitted(p), requestedMinute: p.requestedMinute, afterDeadline: submitted(p) ? false : null, evidenceRecord: submitted(p) ? "continuous" : null,
     })) },
