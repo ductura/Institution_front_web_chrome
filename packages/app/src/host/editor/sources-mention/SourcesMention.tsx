@@ -124,6 +124,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     setProblem(outcome === "ok" ? null : outcome === "limit" ? "limit" : "addFailed");
     editor.commands.focus();
   };
+  const { refer, ...slash } = offered;
   const actions = {
     cite: (sourceId: string, page: string) => {
       const range = citationRange(editor.state);
@@ -134,7 +135,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
       setProblem(null);
     },
     addSource: (author: string) => setQuick({ author }),
-    commands: mentionCommands(offered, openOrigin),
+    commands: mentionCommands(slash, openOrigin), refer,
   };
 
   return <>
