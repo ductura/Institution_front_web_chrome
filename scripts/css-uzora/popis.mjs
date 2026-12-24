@@ -9,6 +9,9 @@ export function uvod() {
   // Isti niz „slučajnih” brojeva na obje strane.
   let s = 1;
   Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const bajt = () => Math.floor(Math.random() * 256);
+  Crypto.prototype.getRandomValues = (niz) => { const b = new Uint8Array(niz.buffer, niz.byteOffset, niz.byteLength); for (let i = 0; i < b.length; i++) b[i] = bajt(); return niz; };
+  if (Crypto.prototype.randomUUID) Crypto.prototype.randomUUID = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (z) => (z ^ (bajt() & (15 >> (z / 4)))).toString(16));
 
   const vidjene = new WeakSet();
   const osobine = (k) => Object.fromEntries(Object.entries(k).filter(([x]) => !["computedOffset", "composite"].includes(x)).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -352,7 +355,9 @@ export function kontrole(preskoci) {
     if (e.tagName === "LABEL" && !e.control) return;
     const djelovanje = [...e.attributes].filter((a) => /^(data-|aria-controls|href|name|value)/.test(a.name)).map((a) => [a.name, a.value]);
     // Element s id-om isti je i kad mu se tekst ili stanje promijeni. Vlastite klase nose stanje („tu”, „is-on”), pa ne ulaze.
-    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [e.tagName.toLowerCase(), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), e.parentElement?.id ? `#${e.parentElement.id}` : oblik(e.parentElement)].join("¦");
+    // Velik okvir koji samo sluša događaje svoje djece prepoznaje se po klasi, jer mu se tekst mijenja sa svakim od njih.
+    const spremnik = !nativna && e.children.length > 0 && !e.hasAttribute("aria-label") && !e.hasAttribute("role") && e.textContent.length > 60;
+    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [e.tagName.toLowerCase(), spremnik ? oblik(e) : cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), e.parentElement?.id ? `#${e.parentElement.id}` : oblik(e.parentElement)].join("¦");
     const redni = brojac.get(potpis) ?? 0;
     brojac.set(potpis, redni + 1);
     const r = e.getBoundingClientRect();

@@ -193,6 +193,14 @@ test("discovery catches a removed handler, a broken Esc, a wrong focus, a change
   ima(await istrazeno(zamijeni("!l.textContent.includes(", "l.textContent.includes(")), /hidden|upis u input#trazi/);
 });
 
+test("random ids and values are the same on both sides, and still differ from each other", async () => {
+  const stranica = '<!doctype html><html lang="hr"><body><h1>Oznake</h1><p id="p"></p><p id="r"></p><script>const u=[crypto.randomUUID(),crypto.randomUUID(),...crypto.getRandomValues(new Uint32Array(2)),Math.random()];document.querySelector("#p").textContent=u.join(" ");document.querySelector("#r").textContent=new Set(u).size===5&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(u[0])?"u redu":"ponavlja se"</script></body></html>';
+  const uvjeti = { sirine: [400], teme: ["light"] };
+  assert.deepEqual((await prema((t) => t, uvjeti, stranica)).redci, []);
+  // Naša strana piše stalan tekst, pa razlika postoji samo ako su brojevi neispravni ili se ponavljaju.
+  assert.deepEqual((await prema((t) => t.replace(/new Set\(u\).*"ponavlja se"/, '"u redu"'), uvjeti, stranica)).redci, []);
+});
+
 test("console errors, attributes and images are compared", async () => {
   const uvjeti = { sirine: [400], teme: ["light"] };
   ima(await prema(zamijeni("<script>", "<script>console.error('pukla veza');"), uvjeti), /konzola .*samo kod nas: \(nema\) → pukla veza/);
