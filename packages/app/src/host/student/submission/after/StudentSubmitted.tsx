@@ -18,9 +18,10 @@ import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
+import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
-import { readSubmittedBlocks, SubmittedWork } from "../SubmittedWork";
+import { readSubmittedBlocks, SubmittedWork, type StyleOutcome } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
 import styles from "./beside.module.css";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
@@ -86,6 +87,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     return () => { clearTimeout(timer); watch.disconnect(); };
   }, []);
 
+  const [styleFailed, setStyleFailed] = useState(false);
   /** Undefined until it is read; the frame then does not offer the bookmark. */
   const [mark, setMark] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -95,11 +97,19 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     return () => { live = false; };
   }, [submitted.documentId]);
   const data = useMemo(() => ({
-    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }), ...(mark === undefined ? {} : { place: mark }),
-  }), [work, texts, sheet, title, byline, mark]);
+    ...readerDataOf(work, texts, sheet?.order ?? [], { title, byline }), notice: styleFailed ? submissionStyleHr.failed : null,
+    ...(mark === undefined ? {} : { place: mark }),
+  }), [work, texts, sheet, title, byline, styleFailed, mark]);
   const screen = useMemo(() => studentScreenOf(work, data, replayHref), [work, data, replayHref]);
   const now = useRef({ props, work, screen, sheet, texts });
   now.current = { props, work, screen, sheet, texts };
+
+  // D-332: without the style of this submission the citations stand in the default one, and the screen says so.
+  const onStyle = useCallback((outcome: StyleOutcome) => {
+    if (outcome === "signedOut") now.current.props.onSignedOut();
+    else setStyleFailed(outcome === "failed");
+  }, []);
+  const viewKey = texts.has(submitted.revision) ? `${submitted.submissionId} ${work.standing}` : null;
 
   const [attempt, setAttempt] = useState(0);
   /** True when nothing is missing any more. */
@@ -197,10 +207,10 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   return (
     <>
       <div ref={source} hidden>
-        <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId}
-          showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
+        <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId} submissionId={submitted.submissionId}
+          showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} onStyle={onStyle} />
       </div>
-      {texts.has(submitted.revision) ? <SubmittedView key={`${submitted.submissionId} ${work.standing}`} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
+      {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>

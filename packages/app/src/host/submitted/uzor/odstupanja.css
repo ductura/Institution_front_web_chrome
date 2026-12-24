@@ -46,3 +46,8 @@ button:active{scale:none}
 .fr-progress .quiet{margin-top:12px;padding:0}
 /* Margina uz tekst na užem računalu strši 8 px, pa bi se list pomicao u stranu. */
 #flow{overflow-x:hidden}
+/* Obavijest koja vrijedi dok se rad čita: redak iznad teksta koji ga gura, a ne prekriva. Prazan redak ne zauzima mjesto. */
+#standing{margin:0;padding:10px 24px;border-bottom:1px solid var(--line2);background:var(--panel);color:var(--sub);font:400 .86rem/1.5 var(--ui);overflow-wrap:anywhere}
+#standing:empty{display:none}
+/* Papir ostaje svijetao i u tamnoj temi, pa napomene popisa literature na njemu uzimaju boju papira, a ne teme. */
+.fr-sheet{--ink-2:var(--ink2);--ink-3:var(--ink2)}

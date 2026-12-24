@@ -50,7 +50,7 @@ export default function V4Blocks({ document, marks = [], style }: {
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} marks={byBlock} />)}
         <FootnoteList notes={references.footnotes} />
-        <LiteratureList entries={references.literature} />
+        <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>
   );
