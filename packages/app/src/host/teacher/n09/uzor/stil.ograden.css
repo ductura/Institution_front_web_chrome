@@ -243,10 +243,8 @@ body .rp-uzor:focus{outline:0}
 /* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
 .rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 
-/* Light theme (Daniel, 22 Dec 2026, #2914): headings take the interface face and the one main button is graphite, not gold.
-   Passages of the work are no headings and keep the serif. */
+/* Light theme (Daniel, 22 Dec 2026, #2914): the one main button is graphite, not gold. */
 :root[data-theme=light] .rp-uzor, :root[data-theme=light] .rp-izvan{--gold:var(--accent);--btn:var(--cta-fill);--btn-text:var(--cta-fill-ink);--btn-hover:var(--cta-fill-hover)}
-:root[data-theme=light] .rp-uzor .brand, :root[data-theme=light] .rp-izvan.brand, :root[data-theme=light] .rp-izvan .brand{font-family:var(--ff-display);font-weight:var(--fw-heading)}
 
 /* Kinds the prototype's sample does not have (a new paragraph is a kind of its own: Daniel, 22 Dec 2026). They change no word,
    so they are neutral. */
@@ -259,6 +257,9 @@ body .rp-uzor:focus{outline:0}
 
 /* The way back to another page is a real link; it looks as the prototype's button, without the app's transition on links. */
 .rp-uzor .zatvori, .rp-izvan.zatvori, .rp-izvan .zatvori{transition:initial;text-align:center;text-decoration:none;text-underline-offset:auto}
+
+/* A title that names more than one event breaks into two lines on the phone's row; the prototype has short names only. */
+@media(max-width:900px){.rp-uzor .mob b, .rp-izvan.mob b, .rp-izvan .mob b{display:-webkit-box;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 
 /* A chapter's name longer than any of the prototype's (data-long): it is cut with an ellipsis before it reaches the controls. */
 @media(min-width:901px){.rp-uzor .kon .lij:has([data-long]), .rp-izvan.kon .lij:has([data-long]), .rp-izvan .kon .lij:has([data-long]), .rp-uzor .kon [data-long], .rp-izvan.kon [data-long], .rp-izvan .kon [data-long]{min-width:0}.rp-uzor .kon [data-long], .rp-izvan.kon [data-long], .rp-izvan .kon [data-long]{max-width:230px}.rp-uzor .kon [data-long] span, .rp-izvan.kon [data-long] span, .rp-izvan .kon [data-long] span{overflow:hidden;text-overflow:ellipsis}}

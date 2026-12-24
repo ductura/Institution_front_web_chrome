@@ -21,6 +21,9 @@ export const WINDOW_ABOVE = 80;
 const ROW = 68;
 /** A change with no words of its own (a new paragraph, a format) is one line. */
 const BARE = 45;
+/** A name that says more than one event ("Vraćena verzija 2 kao verzija 6; …") takes a second line; a kind's own name never does. */
+const LINE = 22;
+const ONE_LINE = 24;
 const SESSION = 44;
 const CHAPTER = 35;
 const SENT = 47;
@@ -68,7 +71,8 @@ const wordsUpTo = (g: ChangeGroup, last: number, paragraphs: ChangesProps["parag
   return words === null || (words.removed === "" && words.inserted === "") ? { removed: g.removed, inserted: g.inserted, left: "" } : words;
 };
 const bare = (g: ChangeGroup): boolean => g.inserted.trim() === "" && g.removed.trim() === "";
-const heightOf = (item: Item): number => (item.type === "session" ? SESSION : item.type === "chapter" ? CHAPTER : item.type === "submitted" ? SENT : bare(item.g) ? BARE : ROW);
+const twoLines = (g: ChangeGroup): boolean => (g.annotation?.length ?? 0) > ONE_LINE;
+const heightOf = (item: Item): number => (item.type === "session" ? SESSION : item.type === "chapter" ? CHAPTER : item.type === "submitted" ? SENT : (bare(item.g) ? BARE : ROW) + (twoLines(item.g) ? LINE : 0));
 
 /** The rows in order: a session's head, then a chapter's name wherever the writing moved to another chapter. */
 function itemsOf(groups: readonly ChangeGroup[], spans: readonly SessionSpan[], chapterOf: ChangesProps["chapterOf"], sent: ChangesProps["sent"]): Item[] {
@@ -203,7 +207,7 @@ export function PanelChanges(props: ChangesProps) {
     const removedOnly = g.inserted.trim() === "";
     const phrase = bare(g) ? "" : brief(removedOnly ? wordsOf(g).removed : wordsOf(g).inserted, PHRASE);
     return (
-      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : phrase === "" ? panel.bare : ""}`} data-kind={look} data-tone={look}>
+      <li key={key} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : `${phrase === "" ? panel.bare : ""} ${twoLines(g) ? panel.twoLines : ""}`}`} data-kind={look} data-tone={look}>
         <span className={panel.pin} aria-hidden="true"><KindIcon name={look} size={20} /></span>
         <div className={panel.entryBody}>
           <button type="button" className={panel.go} aria-current={here ? "step" : undefined}

@@ -66,7 +66,7 @@ export const n09Messages = {
   slider: "Promjena",
   sliderValue: (n: number, total: number): string => `Promjena ${n} od ${total}`,
   sourceLead: "izvor ove promjene:",
-  sourceTyped: "utipkano",
+  sourceTyped: "upisano",
   sourcePasted: "zalijepljeno",
   // PASTE-IZVOR: an observation of the editor about the clipboard, with the note that it proves no authorship.
   sourcePastedFrom: {
@@ -152,7 +152,7 @@ export const n09Messages = {
   /** What each kind of a change stands for, beside its icon and its word. */
   legendKinds: {
     type: "Tekst upisan u radu.",
-    add: "Tekst dodan u rad, a zapis ne kaže da je utipkan. Tako se bilježe i neke mobilne tipkovnice.",
+    add: "Tekst dodan u rad, a zapis ne kaže da je upisan u Ducturi. Tako se bilježe i neke mobilne tipkovnice.",
     replace: "Dio teksta zamijenjen drugim.",
     delete: "Tekst uklonjen iz rada.",
     paste: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem.",
@@ -182,7 +182,7 @@ export const displayMessages = {
   sentenceJump: (n: number) => `Prikaži promjenu ${n} u radu`,
   sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
   sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
-  tint: "Istakni utipkani tekst bojom",
+  tint: "Istakni upisani tekst bojom",
   lookSheet: "Papir",
   lookSheetLight: "Svijetli",
   lookSheetDark: "Tamni",
@@ -198,7 +198,7 @@ export const displayMessages = {
   paragraphChanges: "Promjene ovog odlomka",
   paragraphNone: "Ovaj odlomak nema promjena u zapisu.",
   paragraphChange: (n: number): string => `Promjena ${n}`,
-  kind: { replace: "Izmjena", insert: "Utipkavanje", paste: "Lijepljenje", remove: "Brisanje" } satisfies Record<ChangeKind, string>,
+  kind: { replace: "Izmjena", insert: "Upisano u Ducturi", paste: "Lijepljenje", remove: "Brisanje" } satisfies Record<ChangeKind, string>,
   rowStart: "Početak",
   rowStartNote: "Otvori tijek pisanja",
   rowPlace: (chapter: string | null, ordinal: number | null, at: string): string =>
@@ -220,7 +220,7 @@ export const panelMessages = {
   listLabel: "Zapis promjena po skupinama",
   noChanges: "Nema promjena za prikaz.",
   kindStudio: "Iz Studija",
-  kindType: "Utipkavanje",
+  kindType: "Upisano u Ducturi",
   kindAdded: "Dodavanje teksta",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",
@@ -334,11 +334,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
 // The kinds of a change, one word each in the list, on the track and in a session's summary (REPRODUKCIJA-IZGLED-2).
 export const kindMessages = {
   title: {
-    type: "Utipkavanje", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
+    type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
     studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", format: "Oblikovanje",
   },
   done: {
-    type: "utipkano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
+    type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", paste: "zalijepljeno", suggestion: "prijedlog",
     studio: "iz Studija", restore: "vraćeno", paragraph: "novi odlomak", format: "oblikovano",
   },
   filterLabel: "Prikaži samo",

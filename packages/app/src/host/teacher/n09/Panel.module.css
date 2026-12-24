@@ -290,6 +290,9 @@
 }
 
 .bare { height: 45px; }
+/* One more line of the name. */
+.entry.twoLines { height: 90px; }
+.bare.twoLines { height: 67px; }
 .sent { height: 47px; padding-block: 12px; font-weight: 600; }
 .sent strong { font-weight: 600; }
 .pin { display: block; color: var(--tone, var(--rp-dim)); }
@@ -316,9 +319,9 @@
 
 .go strong,
 .rowLink strong { font-weight: 600; }
-/* A row has one line for its name; the row that is open shows all of it. */
-.go strong { display: block; overflow: hidden; color: var(--tone, var(--rp-ink)); text-overflow: ellipsis; white-space: nowrap; }
-.current .go strong { white-space: normal; }
+/* A row has at most two lines for its name (PanelChanges gives a long one the room); the row that is open shows all of it. */
+.go strong { display: -webkit-box; overflow: hidden; color: var(--tone, var(--rp-ink)); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.current .go strong { -webkit-line-clamp: none; }
 
 .go:hover strong,
 .rowLink:hover strong {
