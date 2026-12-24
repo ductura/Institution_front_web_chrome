@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
+import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { ImageHostApi, useImageHost, type ImageApi } from "./ImageHost";
 import { imageHostHr } from "./messages.hr";
 
@@ -342,5 +343,39 @@ describe("ImagePlacement", () => {
     await press(imageHostHr.apply);
     expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.changed);
     expect(imageNodes()[0]!.attrs!.align).toBe("center");
+  });
+
+  it("cuts the picture in one undoable edit and keeps the whole picture for the next cut", async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 200, height: 100, close() {} }));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    const sha = await sha256Hex(BYTES);
+    await render(4, fakeApi({ get: await readable() }).api, ASSIGNMENT, { type: "doc", content: [
+      { type: "image", attrs: { attachmentId: ATT, attachmentSha256: sha, widthPercent: 50, align: "center", landscape: false, title: "Plan" } },
+      { type: "paragraph" },
+    ] });
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    const canvas = editor!.view.dom.querySelector("canvas")!;
+    expect(canvas.hidden).toBe(false);
+    act(() => { editor!.commands.setNodeSelection(0); });
+    const before = imageNodes()[0]!.attrs;
+    const slide = (label: string, value: string) => act(() => {
+      const input = [...document.querySelectorAll("dialog label")].find((l) => l.textContent === label)!.querySelector("input")!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const applyCrop = async () => { await act(async () => { document.querySelector<HTMLButtonElement>("dialog button:last-of-type:not([aria-label])")!.click(); }); };
+    await press(tableImageMessages.crop);
+    slide(tableImageMessages.cropLeft, "25");
+    slide(tableImageMessages.cropTop, "10");
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    await applyCrop();
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, crop: { left: 25, top: 10, right: 0, bottom: 0 } });
+    // 75 % of 200 by 90 % of 100: the window has the shape of the kept part, over a canvas that is still whole.
+    expect(canvas.parentElement!.style.aspectRatio).toBe("15000 / 9000");
+    expect([canvas.width, canvas.height]).toEqual([200, 100]);
+    act(() => { editor!.commands.undo(); });
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    expect(canvas.parentElement!.style.aspectRatio).toBe("");
+    vi.unstubAllGlobals();
   });
 });
