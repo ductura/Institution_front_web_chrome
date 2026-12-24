@@ -59,6 +59,11 @@ describe("readMessages", () => {
     const answer = vector("messages.conversation-messages.get", "newest-first");
     expect(await readMessages(answering(answer).call, C1)).toEqual({ kind: "ok", page: answer.body });
   });
+  it("refuses an answer for another conversation; the case of the letters does not matter", async () => {
+    const answer = vector("messages.conversation-messages.get", "newest-first");
+    expect(await readMessages(answering(answer).call, OTHER)).toEqual({ kind: "unavailable" });
+    expect((await readMessages(answering(answer).call, C1.toUpperCase())).kind).toBe("ok");
+  });
   it("someone else's conversation is the same 404 as an unknown one: not found, not empty", async () => {
     expect(await readMessages(answering(vector("messages.conversation-messages.get", "not-a-member")).call, C1)).toEqual({ kind: "notFound" });
     expect(await readMessages(answering(vector("messages.conversation-messages.get", "not-found")).call, C1)).toEqual({ kind: "notFound" });
