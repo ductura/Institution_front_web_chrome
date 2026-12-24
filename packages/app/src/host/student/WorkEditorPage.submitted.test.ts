@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// F4-STU-R10: the footer of a submitted work says "Predano {moment}" (from the signed receipt), not a bare "read only".
+// F4-STU-R10: a submitted work says when it was submitted (from the signed receipt), not a bare "read only".
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const ID = "11111111-1111-4111-8111-111111111111";
-const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1", submissionId: "submission-1" } } } };
+const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1", submissionId: "predaja-1", revision: 1 } } } };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
 vi.mock("../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -45,21 +45,24 @@ async function open() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root!.render(createElement(WorkEditorPage, { assignmentId: ID })));
-  for (let n = 0; n < 100 && !host.querySelector("footer"); n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  for (let n = 0; n < 100 && !host.querySelector("footer, #rail .fr-proof"); n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
   return host;
 }
 
 describe("WorkEditorPage, a submitted work", { timeout: 120000 }, () => {
-  it("the footer says when it was submitted", async () => {
+  it("the screen says when it was submitted, also when the history cannot be read", async () => {
     const el = await open();
-    expect(el.querySelector("footer")?.textContent).toContain("Predano 8. 11. 2026., 22:30");
-    expect(el.querySelector("footer")?.textContent).toContain("Rad je predan, tekst je zaključan");
+    const card = el.querySelector("#rail .fr-proof")?.textContent;
+    expect(card).toContain("Rad je predan");
+    expect(card).toContain("Zaključano");
+    expect(card).toContain("8. studenoga 2026. u 22:30");
+    expect(card).toContain("Ranije predaje trenutačno nije moguće učitati.");
     expect(el.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]').length).toBe(0);
   });
   it("asks for the style of the submission on the receipt (D-332)", async () => {
     submissionStyle.mockClear();
     await open();
-    expect(submissionStyle).toHaveBeenCalledWith(expect.anything(), ID, "submission-1");
+    expect(submissionStyle).toHaveBeenCalledWith(expect.anything(), ID, "predaja-1");
   });
   it("without a readable receipt the footer keeps the plain read-only chip", async () => {
     answer.receipt = { kind: "nepoznato" };

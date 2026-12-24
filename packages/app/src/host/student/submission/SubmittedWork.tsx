@@ -82,6 +82,12 @@ async function readLoaded(documentId: string, revision: number, slidesOfAssignme
   }
 }
 
+/** The blocks of one submitted revision, or null when it cannot be read as a text. */
+export async function readSubmittedBlocks(documentId: string, revision: number): Promise<readonly SubmittedBlock[] | null> {
+  const loaded = await readLoaded(documentId, revision, undefined);
+  return loaded.kind === "text" ? loaded.blocks : null;
+}
+
 function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
   return runs.map((run, i) => {
     let node: ReactNode = run.text;
@@ -178,7 +184,7 @@ function ReadOnlyEditor({ source, assignmentId, style, onEditor }: { source: Sub
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId, submissionId, slides = false, showToolbar = true, onEditor, onWordCount }: {
+export function SubmittedWork({ documentId, revision, assignmentId, submissionId, slides = false, showToolbar = true, onEditor, onWordCount, onBlocks }: {
   documentId: string | undefined;
   revision: number | undefined;
   assignmentId?: string;
@@ -191,6 +197,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
   onEditor?: (editor: Editor | null) => void;
   /** Count the immutable snapshot, including the plain-renderer fallback. */
   onWordCount?: (words: number | null) => void;
+  /** The blocks of the text shown, or null when it could not be read. */
+  onBlocks?: (blocks: readonly SubmittedBlock[] | null) => void;
 }) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
@@ -205,6 +213,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
   const style = useSubmissionStyle(assignmentId, submissionId);
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
+  const read = shown.kind === "text" ? shown.blocks : null;
+  useEffect(() => { if (shown.kind !== "loading") onBlocks?.(read); }, [onBlocks, read, shown.kind]);
   return (
     <div data-submitted-work="">
       {showToolbar && shown.kind !== "slides" && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
