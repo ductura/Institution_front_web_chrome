@@ -26,7 +26,7 @@ export function readOfParts(parts: readonly ProvenancePart[]): ProvenanceRead {
   return { kind: marked ? "marked" : "noMarks" };
 }
 
-/** The two switches: "Podrijetlo teksta" is on by default; "Napisano u Ducturi" only counts while it is. */
+/** The two switches: "Podrijetlo teksta" is on by default; "Upisano u Ducturi" only counts while it is. */
 export type MapSwitches = { readonly origin: boolean; readonly typed: boolean };
 export const DEFAULT_SWITCHES: MapSwitches = { origin: true, typed: false };
 
@@ -34,7 +34,7 @@ export const typedShown = (s: MapSwitches): boolean => s.origin && s.typed;
 
 export type LegendItem = { readonly key: "paste" | "ai" | "imp" | "teach" | "open" | "typed"; readonly label: string };
 
-/** The legend in the order of the prototype; "napisano u Ducturi" only while both switches are on. */
+/** The legend in the order of the prototype; "upisano u Ducturi" only while both switches are on. */
 export function legendItems(s: MapSwitches): readonly LegendItem[] {
   const items: LegendItem[] = [
     { key: "paste", label: t.legendPaste },

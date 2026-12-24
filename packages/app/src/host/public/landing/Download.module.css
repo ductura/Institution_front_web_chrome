@@ -89,8 +89,7 @@
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  font: 600 18px/1 var(--ff-ui);
-  letter-spacing: -0.03em;
+  font: 500 24px / 1 var(--ff-brand);
 }
 
 .home svg {
@@ -101,7 +100,6 @@
 .home small {
   margin-left: 6px;
   font: 400 14px/1 var(--ff-ui);
-  letter-spacing: 0;
   color: var(--ink-3);
 }
 

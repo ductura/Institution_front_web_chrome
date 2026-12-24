@@ -8,7 +8,7 @@
 // and never use an id from a query parameter for a read.
 import { publishedDocumentIdOf } from "./published-document";
 import { notFound, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Card, PageFrame } from "@ductura/ui";
 
@@ -25,6 +25,7 @@ import type { SessionMark } from "../../../../../../src/client/session-marks.ts"
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { StudentDenied } from "../read/denied";
 
+import { readStudentHistory } from "../submission/history/contract";
 import { nextPath } from "../../../bases";
 import { workPagePath, workPath, type WorkDocumentPage } from "./work-pages";
 import { hostText } from "../../../text";
@@ -42,7 +43,7 @@ export type WorkDocument =
   | { readonly kind: "denied" }
   | { readonly kind: "notStarted" }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string };
+  | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string; /** The title of the work, only to show it. */ readonly title: string };
 
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
@@ -88,7 +89,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
         }
         const documentId = publishedDocumentIdOf(assignmentId, own);
         if (!documentId) return setShown({ kind: "unavailable" });
-        return setShown({ kind: "document", assignmentId, documentId });
+        return setShown({ kind: "document", assignmentId, documentId, title: read.title });
       }
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });
       const submission = await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
@@ -96,7 +97,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       if (!live) return;
       if (submission.kind === "session-expired") return goToSignIn(here);
       if (submission.kind !== "potvrdeno") return setShown({ kind: "unavailable" });
-      setShown({ kind: "document", assignmentId, documentId: submission.receipt.payload.documentId });
+      setShown({ kind: "document", assignmentId, documentId: submission.receipt.payload.documentId, title: read.title });
     })();
     return () => {
       live = false;
@@ -197,6 +198,10 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   const session = useSessionMark();
   const id = assignmentIdOf(raw);
   const entry = useReplayEntry(id === null ? "" : appHref(base, workPath(id)), "student");
+  const readSubmissions = useCallback(async () => {
+    const read = id === null ? null : await readStudentHistory(createApi(), id);
+    return read?.kind === "ready" ? read.history.events : [];
+  }, [id]);
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
   const back = id === null ? null : { href: entry.backHref, label: entry.label ?? t.replay.backToWork };
@@ -211,7 +216,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <StudentReplay documentId={work.documentId} session={session ?? null} target={entry.target}
+    body = <StudentReplay documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
       submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;

@@ -1,13 +1,39 @@
+import { cssZoomOf } from "@ductura/ui";
+
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
+import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
+import { QUIET_SELECTION } from "../selection-bubble/bubble-model";
+import { nextHole } from "../praznine/holes";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
+
+/**
+ * Selects a place and brings it to the upper third of the visible sheet, with the text around it. The focus comes first,
+ * because leaving the panel takes the page's selection with it. The student did not mark this text, so no bubble opens over it.
+ */
+function showInText(editor: Editor, selection: Parameters<Editor["commands"]["setTextSelection"]>[0]): void {
+  closeDrawer();
+  editor.view.focus();
+  editor.chain().setTextSelection(selection).setMeta(QUIET_SELECTION, true).run();
+  const stage = scrollBoxOf(editor.view.dom);
+  if (!stage) return;
+  const box = stage.getBoundingClientRect();
+  const away = editor.view.coordsAtPos(editor.state.selection.from).top - box.top - box.height / 3;
+  stage.scrollBy({ ["top"]: away / (cssZoomOf(stage) || 1), behavior: "instant" });
+}
 
 /** Puts the cursor in the block at `pos` (a position of the document when it was read, checked again now). */
 export function jumpToBlock(editor: Editor, pos: number): boolean {
   if (editor.isDestroyed || pos < 0 || pos >= editor.state.doc.content.size) return false;
-  closeDrawer();
-  editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
-  editor.view.focus();
+  showInText(editor, pos + 1);
+  return true;
+}
+
+/** Selects the next place marked [?] or [izvor] after the cursor (prototype `railNext`), ready to be written over. */
+export function jumpToNextHole(editor: Editor): boolean {
+  const hole = editor.isDestroyed ? null : nextHole(editor.state.doc, editor.state.selection.to);
+  if (hole === null) return false;
+  showInText(editor, hole);
   return true;
 }

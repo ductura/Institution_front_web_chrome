@@ -93,6 +93,10 @@ export function insertTable(editor: Editor | null, input: TableInput): boolean {
   return editor.chain().focus().insertTable(input).run();
 }
 
+/** The same for a table from the clipboard, marked as ProseMirror marks its own paste. */
+export const insertPastedTable = (editor: Editor, input: TableInput): boolean =>
+  editor.chain().focus().setMeta("paste", true).setMeta("uiEvent", "paste").insertTable(input).run();
+
 export const MAX_GRID_ROWS = 50;
 export const MAX_GRID_COLUMNS = 10;
 

@@ -172,3 +172,39 @@ describe("PASTE-IZVOR: the source of a paste in the log", () => {
     expect(rows({ pasteExternal: "constructor" })).toBe(t.sources.paste);
   });
 });
+
+describe("VR-1: a restore of an earlier version in the log", () => {
+  /** Two segments of the record; the second ends with a change without an observed source, as the editor writes a restore. */
+  const record = (last: "unattributed" | "editor" = "unattributed") => buildRecord(start, [
+    { at: "10:00", events: [typeAt(1, "Prvi ")] },
+    { at: "10:05", events: [{ ...typeAt(1, "a"), source: "unattributed" }, { ...typeAt(1, "b"), source: last }] },
+  ]);
+  const mark = { kind: "restore", revision: 2, restoredFromRevision: 1 } as const;
+  const kinds = async (r: BuiltRecord, restores?: Record<string, typeof mark>, segments = r.segments) =>
+    (await checkEventLog(DOC, read(r, { kind: "none" }, { ...(restores && { restores }), segments }))).rows.map((row) => row.kind);
+
+  it("names the version on the last event of the marked segment only", async () => {
+    const r = record();
+    expect(await kinds(r, { [r.hashes[1]!]: mark })).toEqual([t.sources.editor, t.sources.unattributed, "vraćena verzija 1"]);
+  });
+
+  it("guesses nothing without a mark, or for a mark of a segment that is not here", async () => {
+    const r = record();
+    const plain = [t.sources.editor, t.sources.unattributed, t.sources.unattributed];
+    expect(await kinds(r)).toEqual(plain);
+    expect(await kinds(r, { ["ab".repeat(32)]: mark })).toEqual(plain);
+  });
+
+  it("keeps the rows and shows no restore when the marked segment ends with typing", async () => {
+    const r = record("editor");
+    expect(await kinds(r, { [r.hashes[1]!]: mark })).toEqual([t.sources.editor, t.sources.unattributed, t.sources.editor]);
+  });
+
+  it("does not soften a broken chain", async () => {
+    const r = record();
+    const segments = [r.segments[0]!, r.segments[1]!.replace('"b"', '"c"')];
+    const log = await checkEventLog(DOC, read(r, { kind: "none" }, { segments, restores: { [r.hashes[1]!]: mark } }));
+    expect(log.chain.kind).not.toBe("intact");
+    expect(log.rows.every((row) => !row.kind.startsWith("vraćena"))).toBe(true);
+  });
+});

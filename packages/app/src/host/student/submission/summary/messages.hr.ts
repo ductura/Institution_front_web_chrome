@@ -125,7 +125,7 @@ export const summaryText = {
     mark: "{kind}: {n}",
     notice: "Ovaj prikaz nije dokaz autorstva. Ne ulazi u ocjenu i ne zaustavlja predaju.",
     kinds: {
-      typed: "Tipkano",
+      typed: "Upisano u Ducturi",
       assistant_inserted: "Preneseno iz Asistenta",
       assistant_match: "Podudara se s odgovorom Asistenta",
       imported_file: "Uvezeno iz datoteke",

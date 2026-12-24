@@ -61,7 +61,7 @@ export const workTeamText = {
     disabled: "Ovaj zadatak se ne radi u timu.",
     total: "Ukupno znakova",
     categories: {
-      written: "napisano u Ducturi",
+      written: "upisano u Ducturi",
       ai_transferred: "preneseno iz AI pomoćnika",
       pasted: "zalijepljeno",
       imported: "uvezeno",

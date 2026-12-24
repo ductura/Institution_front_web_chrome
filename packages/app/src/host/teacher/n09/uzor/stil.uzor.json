@@ -1,0 +1,12 @@
+{
+  "izvor": { "repo": "ductura/.github", "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539", "putanja": "prototipovi/reprodukcija-izgled/izvor/stil.css" },
+  "datoteka": "/docs/uzori/reprodukcija/stil.css",
+  "sha256": "b9f50e6a2c25e13e61f3a359e7c2e95eb4908ae0e84d4ab3bb1ccdae655d4ca9",
+  "izlaz": "stil.ograden.css",
+  "odstupanja": "odstupanja.css",
+  "korijen": ".rp-uzor",
+  "izvan": [".rp-izvan"],
+  "kljuc": "rp",
+  "fontovi": "zadrzi",
+  "url": "zadrzi"
+}

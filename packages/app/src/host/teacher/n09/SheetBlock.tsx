@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Highlight } from "./comparison";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
@@ -8,18 +8,23 @@ import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/rep
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { blockPieces, type Origin, type SheetPiece } from "./sheet";
+import display from "./Display.module.css";
+import { kindMessages } from "./messages.hr";
+import { apartPieces, blockPieces, type Origin, type SheetPiece } from "./sheet";
 import styles from "./Replay.module.css";
 
 type Focus = "on" | "dim" | "off";
 
+const NO_TEXT: DocumentNodeV3["children"] = [{ type: "text", text: "", marks: [] }];
+
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
-// Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
-// The colours are the replay prototype's: a warm wash for pasted text, a red strike for what was taken out, typed text plain.
+// Pasted text inside a run of typing is an insertion only when the shown change is itself the paste; otherwise it keeps its wash.
+// Each kind has its own wash (Replay.module.css), the same colour as its icon in the list; what was taken out is struck through.
 const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
-  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : replacement ? styles.replaced : styles.typed;
+  // A paste into a word marks that whole word as the paste, the letters already there included.
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return pasteNow ? styles.pasted : replacement ? styles.replaced : styles.typed;
   return p.pasted ? styles.pasted : undefined;
 };
 const pieceTag = (p: Shown, pasteNow: boolean) =>
@@ -29,8 +34,8 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
-  highlights?: Highlight[] | undefined;
+export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
+  highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
@@ -40,7 +45,10 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
   const rich = replayRichBlock(node);
   const inline = rich?.type === "box" ? rich.children.flatMap(p => p.children)
     : rich && "children" in rich ? rich.children : undefined;
-  const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  // A paragraph emptied by the shown change has no text left to carry what was taken out, so an empty one stands in for it.
+  const texts = node.children.length === 0 && edit !== null ? NO_TEXT : node.children;
+  const all = blockPieces(texts.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  const apart = apartPieces(all);
   const replacement = all.some((parts) => parts?.some((part) => part.kind === "removed"));
   // Offsets span all marked runs in this block. Decorations and struck
   // deletions are not part of the current document's text.
@@ -58,7 +66,13 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
       const a = Math.max(0, range.from - from);
       const b = Math.min(text.length, range.to - from);
       if (a > start) parts.push(text.slice(start, a));
-      parts.push(<span key={cursor} data-diff={range.kind}>{text.slice(a, b)}</span>);
+      // The number stands once, after the last piece of its change; it is drawn by the stylesheet and is no text of the work.
+      const no = range.to <= offset && range.change !== undefined && highlights[cursor + 1]?.change !== range.change ? range.change : undefined;
+      parts.push(<Fragment key={cursor}><span data-diff={range.kind} data-by={range.tone}>{text.slice(a, b)}</span>{no !== undefined && onChange !== undefined && (
+        <button type="button" className={display.changeNo} data-n={no} aria-label={kindMessages.jumpToChange(no)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); onChange(no); }} />
+      )}</Fragment>);
       start = b;
       if (range.to > offset) break;
       cursor++;
@@ -66,7 +80,7 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
     parts.push(text.slice(start));
     return parts;
   };
-  const children = node.children.map((child, i) => {
+  const children = texts.map((child, i) => {
     const original = inline?.[i];
     if (original?.type === "inlineFormula") return <span key={i} data-atom="inlineFormula"><Equation tex={original.tex} /></span>;
     const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
@@ -83,7 +97,7 @@ export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, e
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
+        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
       })}</span>
     );
   });

@@ -4,7 +4,7 @@ import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  asAiTransfer, asFindReplace, createEditorExtensions, NODE_ID_ATTRIBUTE, tiptapToCanonical,
+  asAiTransfer, asDictation, asFindReplace, createEditorExtensions, NODE_ID_ATTRIBUTE, tiptapToCanonical,
 } from "@/editor";
 import { applyKeptDocument } from "../conflict-resolution";
 import type { OriginRecordAnswer, OriginSegment, OriginSegmentsPort, OriginStoredAnswer } from "@/client/origin-segments";
@@ -286,6 +286,20 @@ describe("OriginReporter (PM1-R01)", () => {
       { blockId: A, start: 0, end: 10, kind: "pasted_known" },
       { blockId: B, start: 0, end: 5, kind: "imported_file" },
       { blockId: B, start: points(TEXT_B), end: points(TEXT_B) + 5, kind: "typed" },
+    ]);
+  });
+
+  it("a phrase dictated before D-343 keeps its stored unknown_input; one dictated now is typed", async () => {
+    const s = sheet();
+    const loaded = s.confirmedDoc();
+    const { port, record } = fakePort({ kind: "ready", revision: 8, segments: [{ blockId: B, start: 0, end: points(TEXT_B), kind: "unknown_input" }] });
+    const reporter = new OriginReporter(port, DOCUMENT);
+    await reporter.seed(8, loaded);
+    reporter.note(s.change((current) => asDictation(current.tr.insertText(" nova fraza", s.endOf(B)))), "keyless-input", undoDepth(s.state()));
+    await reporter.confirmed(9, s.confirmedDoc());
+    expect(record.mock.calls[0]![2]).toEqual([
+      { blockId: B, start: 0, end: points(TEXT_B), kind: "unknown_input" },
+      { blockId: B, start: points(TEXT_B), end: points(`${TEXT_B} nova fraza`), kind: "typed" },
     ]);
   });
 
