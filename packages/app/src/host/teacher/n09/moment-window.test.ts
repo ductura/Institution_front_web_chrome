@@ -21,8 +21,13 @@ describe("momentWindow", () => {
 
   it("shows a gap exactly where the record has it, on the right side of the moment", () => {
     const around = momentWindow(groups, [5, 7, 10, 11], 7, 1)!;
-    expect([words(around.before), words(around.after)]).toEqual([["5", "gap 5"], ["gap 7", "10"]]);
+    expect([words(around.before), words(around.after)]).toEqual([["5", "gap 5"], ["gap 7", "10", "gap 10"]]);
     expect(words(momentWindow(groups, [6], 7, 1)!.before)).toEqual(["5", "gap 6"]);
+  });
+
+  it("shows a gap that touches the outer edge of the window", () => {
+    const around = momentWindow(groups, [4, 10], 7, 1)!;
+    expect([words(around.before), words(around.after)]).toEqual([["gap 4", "5"], ["10", "gap 10"]]);
   });
 
   it("keeps the gaps at the very start and end of the record", () => {
