@@ -4,7 +4,7 @@
 // text), but with no Mentor, no comments, no sync and no predaja: it is a blank work on this device only. How it was
 // written is not recorded, and the page says so.
 import { Editor } from "@tiptap/core";
-import { Button, TextField } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema.ts";
@@ -33,6 +33,7 @@ import { StudentToolbar } from "../../editor/toolbar/StudentToolbar";
 import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import { skicaText as t } from "./messages.hr";
 import { SkicaSaver, type SaveState } from "./saver.ts";
+import { TitleField } from "./TitleField";
 import styles from "./Skica.module.css";
 import type { SkicaDoc, SkicaStore } from "./store.ts";
 
@@ -161,7 +162,13 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
   return (
     <BareEditorProvider editor={live}>
     <ReadingSlot.Provider value={live ? { active: reading, change: setReading } : null}>
-      <StudentWorkFrame base={base} title={shown} byline={{ kind: t.kind }} header={<ShellView historyAvailable={false}>{header}</ShellView>}
+      <StudentWorkFrame base={base} title={shown}
+        titleField={<TitleField value={title} readOnly={reading} onChange={(next) => {
+          titleNow.current = next;
+          setTitle(next);
+          saver.current?.changed();
+        }} onEnter={() => { live?.commands.focus("start"); }} />}
+        byline={{ kind: t.kind }} header={<ShellView historyAvailable={false}>{header}</ShellView>}
         tools={<EditorCommands omit={ASSIGNMENT_COMMANDS}>{(commandTrigger, openCommands) => <>
           {reading && <button className={layout.resume} type="button" onClick={leaveReading}>{t.leaveReading}</button>}
           <div className={helpStyles.toolbar} data-student-tools="">
@@ -176,11 +183,6 @@ function Sheet({ store, id, base, doc, onOpen, now = Date.now }: Props & { doc: 
           work: <CoverCardMount editor={live} schemaVersion={SCHEMA_VERSION} readOnly={false} />,
         }} rightGroups={GROUPS}>
         <div className={styles.intro} data-skica-editor="">
-          <TextField label={t.titleLabel} value={title} maxLength={200} onChange={(event) => {
-            titleNow.current = event.target.value;
-            setTitle(event.target.value);
-            saver.current?.changed();
-          }} />
           <p className={styles.note}>{t.localNote} {t.historyNote}</p>
           {problem ? null : <p className={styles.said} role="status" data-skica-state={state}>{said}</p>}
           {problem && (

@@ -1,5 +1,6 @@
 // ED-SKICA-WEB-LOKALNO: "Novi rad" opens a blank skica at its own address, and the text is still there after a reload
 // and from the home page. Local only: the browser's own IndexedDB, no request carries the text. Invented person.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures/test";
 import { settle } from "./a11y/check";
 import { cssTies } from "./css/pravila";
@@ -60,12 +61,22 @@ test("the skica in the editor's frame: one CSS rule per property and no sideways
   }));
   await page.goto("/aplikacija/student/skica/nova");
   await expect(page.getByRole("textbox", { name: t.textLabel })).toBeVisible();
+  // The name stands once, on the sheet, and no title page names a faculty the skica does not have.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.locator("[data-paged-cover] > *")).toHaveCount(0);
+  const title = page.getByRole("heading", { level: 1 }).getByRole("textbox", { name: t.titleLabel });
+  await title.fill("Vrlo dug ogledni naslov skice koji se na listu lomi u nekoliko redaka i ostaje cijeli vidljiv");
   for (const size of [{ width: 1250, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
     await settle(page);
     expect.soft(await page.evaluate(cssTies), `${size.width} px`).toEqual([]);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${size.width} px`).toBeLessThanOrEqual(0);
+    expect.soft(await title.evaluate((field) => field.scrollHeight - field.clientHeight), `${size.width} px`).toBeLessThanOrEqual(1);
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect.soft(axe.violations.map((found) => `${found.id}: ${found.nodes.map((node) => node.target.join(" ")).join(", ")}`), `${size.width} px`).toEqual([]);
   }
+  await title.press("Enter");
+  await expect(page.getByRole("textbox", { name: t.textLabel })).toBeFocused();
 });
 
 test("the frame's own actions work in a skica: the three-step start, the export and the checks", async ({ page }) => {
