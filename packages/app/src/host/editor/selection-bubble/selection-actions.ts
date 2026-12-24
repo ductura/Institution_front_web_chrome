@@ -17,7 +17,7 @@ import { claimSourceHr } from "../claim-source/messages.hr";
 import { requestClaimSource } from "../sources-mention/new-source-request";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
-import { prepareFootnoteText } from "../footnote/footnote-model";
+import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { parseStash, stashAdd } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
@@ -80,12 +80,8 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         if (!convertBlock(editor, "quote")) toast(t.failed, "error");
         return;
       case "toFootnote": {
-        const note = prepareFootnoteText(text);
-        const tr = note ? insertAcademicAtom(editor.state, version, "footnote", { text: note }) : null;
-        if (tr === null) return toast(t.failed, "error");
-        editor.view.dispatch(tr.scrollIntoView());
-        editor.commands.focus();
-        return toast(t.footnoteDone);
+        const done = selectionToFootnote(editor, version);
+        return done === "done" ? toast(t.footnoteDone) : toast(selectionToFootnoteHr[done], "error");
       }
       case "stash":
         if (text.trim() === "") return;

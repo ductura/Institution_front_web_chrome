@@ -227,7 +227,7 @@
 @media (max-width: 640px) {
   :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select,
   :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
-    appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background-color: transparent;
+    appearance: none; -webkit-appearance: none; border: 0; background-color: transparent;
     background-image: url("./icons/style-caret.svg");
     background-repeat: no-repeat; background-position: right 4px center;
     color: var(--ink-2); font: inherit; font-size: .84rem; font-weight: 550; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;

@@ -47,3 +47,30 @@ test("the editor's controls change colour and are rounded as in the sample paper
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [name, style] of Object.entries(await read(page))) expect(style?.transitionProperty, name).toBe("none");
 });
+
+// Every control of the bars, also where the two name it differently: [the sample's name, the editor's]. The style control is named by the current style,
+// so it is found by its action.
+const ROUNDED: readonly (readonly [string, string])[] = [
+  ["Poništi", "Poništi"], ["Ponovi", "Ponovi"], ["Stil odlomka", "[data-toolbar-action=block]"], ["Podebljano", "Podebljano"], ["Kurziv", "Kurziv"],
+  ["Svi alati i naredbe", "Svi alati i naredbe"], ["Pisanje bez ometanja", "Fokus"], ["Dodaj poglavlje", "Dodaj poglavlje"],
+];
+const WIDE: typeof ROUNDED = [["Pisanje", "Pisanje"], ["Čitanje", "Čitanje"], ["Izvoz rada", "Preuzmi kao Word"], ["Promijeni temu", "Prebaci na svijetlu temu"]];
+const NARROW: typeof ROUNDED = [["Sadržaj i alati", "Sadržaj i alati"]];
+
+const radii = (page: Page, names: string[]) => page.evaluate((wanted) => wanted.map((name) => {
+  const found = [...document.querySelectorAll<HTMLElement>("button, select")].filter((e) => e.offsetWidth > 0
+    && (name.startsWith("[") ? e.matches(name) : (e.getAttribute("aria-label") ?? e.innerText).replace(/\s+/gu, " ").trim() === name));
+  return found.length === 0 ? "none" : [...new Set(found.map((e) => getComputedStyle(e).borderRadius))].join(", ");
+}), names);
+
+for (const [width, controls] of [[1440, [...ROUNDED, ...WIDE]], [390, [...ROUNDED, ...NARROW]]] as const) {
+  test(`every control of the bars is rounded as in the sample paper at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "sample");
+    const sample = await radii(page, controls.map(([name]) => name));
+    expect(sample).not.toContain("none");
+    await open(page, "editor");
+    const said = (found: string[]) => Object.fromEntries(controls.map(([, name], i) => [name, found[i]]));
+    await expect.poll(async () => said(await radii(page, controls.map(([, name]) => name)))).toEqual(said(sample));
+  });
+}
