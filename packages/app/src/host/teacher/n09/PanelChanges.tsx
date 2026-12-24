@@ -19,7 +19,8 @@ const LONG = 240;
 
 const TITLE: Record<PinKind, string> = { type: pm.kindType, studio: pm.kindStudio, paste: pm.kindPaste, delete: pm.kindDelete, replace: pm.kindReplace, format: pm.kindFormat };
 const ICON: Record<PinKind, PanelIconName> = { type: "type", studio: "paste", paste: "paste", delete: "delete", replace: "replace", format: "format" };
-export const groupTitle = (kind: PinKind): string => TITLE[kind];
+/** The one name of a group, for the list, the search, the card and its facts. Only the editor's own source is called typing. */
+export const groupTitle = (g: Pick<ChangeGroup, "kind" | "annotation" | "untyped">): string => g.annotation ?? (g.untyped ? pm.kindAdded : TITLE[g.kind]);
 const marked = (kind: PinKind): boolean => kind === "paste" || kind === "delete" || kind === "replace";
 
 export type ChangesProps = {
@@ -90,7 +91,7 @@ export function PanelChanges(props: ChangesProps) {
         {rows.map((g, i) => {
           const here = range.from + i === at;
           const where = [pm.paragraph(ordinalOf(g)), ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
-          const title = g.annotation ?? TITLE[g.kind];
+          const title = groupTitle(g);
           const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
           return (
             <li key={g.first} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : ""}`} data-kind={g.kind}>

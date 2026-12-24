@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
+import { afterPaste } from "../paste-offers/after-paste";
 import { pasteLinesHr as t } from "./messages.hr";
 import { brokenLines, joinLines, type Line } from "./paste-lines";
 import styles from "./PasteLines.module.css";
@@ -36,8 +37,7 @@ export function PasteLines({ editor }: { editor: Editor }) {
       const lines = brokenLines(event.clipboardData?.getData("text/plain") ?? "");
       if (lines === null) return;
       const { from } = editor.state.selection;
-      // The editor applies the paste in this same event; its result is read after it.
-      void Promise.resolve().then(() => {
+      afterPaste(() => {
         if (!live || editor.isDestroyed) return;
         const { doc, selection } = editor.state;
         if (joinLines(editor.state, from, selection.from, lines)) setOffer({ from, to: selection.from, lines, doc });

@@ -1,13 +1,14 @@
-// WEB-LEKTA-JEZGRA: identity with Lekta. The core's text rules and checks are run next to the vendored Lekta
-// code (packages/lekta, pinned in LEKTA-PIN.json) on the same examples, taken from Lekta's own tests; the answers
-// must agree. A drift in either side, or a new Lekta pin that changes a rule, fails here.
+/**
+ * Lektina jezgra (src/core), koju čita editor, daje iste odgovore kao Lektina analiza .docx-a (src/analysis).
+ * Lektin vlastiti test (tests/l1-core-identitet.test.ts) uz to čita .docx fixture koji se ne prenose, pa se ne može
+ * pokrenuti ovdje; ovo su isti slučajevi bez njih.
+ */
 import { describe, expect, it } from "vitest";
 
-import { analyzeRequiredSectionsStructure, detectHeadingStructure, headingNumberPrefix as lektaPrefix, manualTocCandidates } from "./lekta-reference.mjs";
-import { manualContents } from "./contents";
-import { levelWarnings } from "./headings";
-import { aliasesOf, checkSections } from "./sections";
-import { headingNumberPrefix } from "./text";
+import { manualTocCandidates } from '../src/analysis/field-integrity.ts';
+import { detectHeadingStructure, headingNumberPrefix as lektaPrefix } from '../src/analysis/heading-structure.ts';
+import { analyzeRequiredSectionsStructure } from '../src/analysis/required-sections-structure.ts';
+import { aliasesOf, checkSections, headingNumberPrefix, levelWarnings, manualContents } from '../src/core/index.ts';
 
 const PREFIXES = ["1. Uvod", "2.1 Metode", "2.1.3. Podatci", "IV. Rasprava", "I UVOD", "II PREGLED LITERATURE", "3) Zaključak", "Uvod", "Vidi prilog 3", "A. Prilog", "2019. godina", "  1.2   Razmaci", "12 Dvanaesto"];
 

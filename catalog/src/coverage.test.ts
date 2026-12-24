@@ -41,6 +41,8 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/citations/ReviewPlaces.tsx",
   "editor/commands/EditorCommands.tsx",
   "editor/crossref/CrossReferenceDialog.tsx",
+  "editor/crossref/PickTargetOnSheet.tsx", // ED-POB-126: waits for a click on a live editor's sheet; its ToastRegion is catalogued in @ductura/ui.
+  "editor/crossref/FormulaDrawing.tsx", // ED-POB-126: a formula beside its number in the lists above.
   "editor/footnotes/FootnoteDialog.tsx",
   "editor/footnotes/useV3EditorDialogs.tsx",
   "editor/help/EditorHelp.tsx",

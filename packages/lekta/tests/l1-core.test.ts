@@ -1,13 +1,11 @@
+// @vitest-environment node
+/**
+ * L1 (DAN-1629): provjere zajednicke jezgre nad modelom dokumenta. Slucajevi preneseni iz Ducturina
+ * lekta-core/core.test.ts, da obje strane dijele isti ugovor ponasanja.
+ */
 import { describe, expect, it } from "vitest";
-
-import { checkConsistency } from "./consistency";
-import { checkContents } from "./contents";
-import { checkElements } from "./elements";
-import { checkHeadings } from "./headings";
-import { runCore } from "./report";
-import { checkScope } from "./scope";
-import { checkSections } from "./sections";
-import type { CoreBlock, CoreDoc } from "./types";
+import { checkConsistency, checkContents, checkElements, checkHeadings, checkScope, checkSections, runCore } from "../src/core/index.ts";
+import type { CoreBlock, CoreDoc } from "../src/core/index.ts";
 
 const h = (text: string, level = 1): Omit<CoreBlock, "index"> => ({ kind: "heading", text, level });
 const p = (text: string): Omit<CoreBlock, "index"> => ({ kind: "paragraph", text });
@@ -106,7 +104,8 @@ describe("consistency", () => {
 describe("runCore", () => {
   it("collects every area and counts the deviations", () => {
     const report = runCore(doc(h("Uvod"), p("Kratak tekst.")), { wordMin: 100, wordMax: null, requiredSections: ["Uvod", "Zaključak"] });
-    expect(new Set(report.findings.map((f) => f.area))).toEqual(new Set(["headings", "sections", "scope", "contents", "elements", "consistency", "references"]));
+    // "references" nije u L1-A: navodi ovise o Lektinim citatnim vratima (zaseban korak).
+    expect(new Set(report.findings.map((f) => f.area))).toEqual(new Set(["headings", "sections", "scope", "contents", "elements", "consistency"]));
     expect(report.deviations).toBe(2);
   });
 });
