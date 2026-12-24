@@ -64,7 +64,7 @@ export const n09Messages = {
   slider: "Promjena",
   sliderValue: (n: number, total: number): string => `Promjena ${n} od ${total}`,
   sourceLead: "izvor ove promjene:",
-  sourceTyped: "utipkano",
+  sourceTyped: "upisano",
   sourcePasted: "zalijepljeno",
   // PASTE-IZVOR: an observation of the editor about the clipboard, with the note that it proves no authorship.
   sourcePastedFrom: {
@@ -173,7 +173,7 @@ export const displayMessages = {
   sentenceJump: (n: number) => `Prikaži promjenu ${n} u radu`,
   sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
   sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
-  tint: "Istakni tipkanje zelenom bojom",
+  tint: "Istakni upisani tekst zelenom bojom",
   lookTitle: "Izgled prikaza",
   lookPalette: "Tema",
   palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II", plum: "Šljiva i bakar", ice: "Tinta i led", linen: "Lan i maslina" },

@@ -5,7 +5,7 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 import type { MarkKind } from "./origin";
 
 const KIND: Record<MarkKind, string> = {
-  typed: "napisano u Ducturi",
+  typed: "upisano u Ducturi",
   assistant_inserted: "umetnuto iz Asistenta",
   assistant_match: "podudara se s odgovorom Asistenta",
   imported_file: "uvezeno iz datoteke",
@@ -34,7 +34,7 @@ export const markedTextMessages = {
   place: (block: number) => `${block}. odlomak`,
   tableEmpty: "Nema odsječaka koji su ušli lijepljenjem, uvozom ili prijenosom.",
   factsHeading: "Kako je tekst ušao, po zapisu",
-  factsIntro: "Broj zabilježenih odsječaka i njihova duljina u znakovima, po načinu unosa, za verziju iz oznaka. Tekst napisan u Ducturi ova tablica ne broji. Bez udjela i bez zbroja; brojke opisuju unos, ne ocjenjuju rad.",
+  factsIntro: "Broj zabilježenih odsječaka i njihova duljina u znakovima, po načinu unosa, za verziju iz oznaka. Tekst upisan u Ducturi ova tablica ne broji. Bez udjela i bez zbroja; brojke opisuju unos, ne ocjenjuju rad.",
   factsCaption: "Zabilježeni odsječci po načinu unosa",
   colWay: "Način unosa",
   colRanges: "Odsječaka",

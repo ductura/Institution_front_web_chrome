@@ -93,7 +93,7 @@ describe("WEB-NUZ-PG PG-4: not available apart from an error", () => {
 
   it("names faculty rules in words", () => {
     expect(ruleLines([{ origin: "imported_file", state: "for_review" }, { origin: "typed", state: "in_line" }]))
-      .toEqual(["Uvezeno iz datoteke: za pregled", "Tipkano u Ducturi: u skladu"]);
+      .toEqual(["Uvezeno iz datoteke: za pregled", "Upisano u Ducturi: u skladu"]);
   });
 
   it("NF-NAS-6B: puts X and Y beside the label when the server sends them", () => {
@@ -102,7 +102,7 @@ describe("WEB-NUZ-PG PG-4: not available apart from an error", () => {
       { origin: "typed", state: "in_line" },
     ])).toEqual([
       "Uvezeno iz datoteke: prekoračeno, izmjereno 24,5 % prema pravilu 20 %, nije dokaz autorstva",
-      "Tipkano u Ducturi: u skladu",
+      "Upisano u Ducturi: u skladu",
     ]);
   });
 });
