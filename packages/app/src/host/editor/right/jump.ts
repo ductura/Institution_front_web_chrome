@@ -1,14 +1,26 @@
+import { cssZoomOf } from "@ductura/ui";
+
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { closeDrawer } from "../../../../../../src/components/editor/layout-prefs/open-panel";
+import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
+import { QUIET_SELECTION } from "../selection-bubble/bubble-model";
 import { nextHole } from "../praznine/holes";
 
 type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 
-/** Focus comes first: ProseMirror skips the scroll while the page's selection is still in the panel. */
+/**
+ * Selects a place and brings it to the upper third of the visible sheet, with the text around it. The focus comes first,
+ * because leaving the panel takes the page's selection with it. The student did not mark this text, so no bubble opens over it.
+ */
 function showInText(editor: Editor, selection: Parameters<Editor["commands"]["setTextSelection"]>[0]): void {
   closeDrawer();
   editor.view.focus();
-  editor.chain().setTextSelection(selection).scrollIntoView().run();
+  editor.chain().setTextSelection(selection).setMeta(QUIET_SELECTION, true).run();
+  const stage = scrollBoxOf(editor.view.dom);
+  if (!stage) return;
+  const box = stage.getBoundingClientRect();
+  const away = editor.view.coordsAtPos(editor.state.selection.from).top - box.top - box.height / 3;
+  stage.scrollBy({ ["top"]: away / (cssZoomOf(stage) || 1), behavior: "instant" });
 }
 
 /** Puts the cursor in the block at `pos` (a position of the document when it was read, checked again now). */

@@ -25,17 +25,21 @@ describe("bubbleActions", () => {
 });
 
 describe("bubblePlace", () => {
-  const view = { width: 1200, height: 800 };
-  it("stands 44 px above the selection, centred on it", () => {
-    expect(bubblePlace({ left: 400, top: 300, width: 100, bottom: 320 }, 200, view)).toEqual({ left: 350, top: 256 });
+  const size = { width: 200, height: 38 };
+  // The sheet between the two columns, under the tools.
+  const sheet = { left: 240, top: 120, width: 720, bottom: 780 };
+  it("stands 6 px above the selection, centred on it", () => {
+    expect(bubblePlace({ left: 500, top: 300, width: 100, bottom: 320 }, size, sheet)).toEqual({ left: 450, top: 256 });
   });
-  it("goes below near the top or on a narrow screen", () => {
-    expect(bubblePlace({ left: 400, top: 80, width: 100, bottom: 100 }, 200, view).top).toBe(110);
-    expect(bubblePlace({ left: 100, top: 300, width: 100, bottom: 320 }, 200, { width: 600, height: 800 }).top).toBe(330);
+  it("goes below when there is no room above or on a narrow sheet", () => {
+    expect(bubblePlace({ left: 500, top: 130, width: 100, bottom: 150 }, size, sheet).top).toBe(160);
+    expect(bubblePlace({ left: 100, top: 300, width: 100, bottom: 320 }, size, { left: 0, top: 0, width: 600, bottom: 800 }).top).toBe(330);
   });
-  it("never leaves the screen", () => {
-    expect(bubblePlace({ left: 0, top: 300, width: 10, bottom: 320 }, 200, view).left).toBe(8);
-    expect(bubblePlace({ left: 1190, top: 300, width: 10, bottom: 320 }, 200, view).left).toBe(992);
+  it("never leaves the sheet for a column, the tools or the bottom bar", () => {
+    expect(bubblePlace({ left: 250, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(248);
+    expect(bubblePlace({ left: 940, top: 300, width: 10, bottom: 320 }, size, sheet).left).toBe(752);
+    expect(bubblePlace({ left: 500, top: 90, width: 10, bottom: 100 }, size, sheet).top).toBe(128);
+    expect(bubblePlace({ left: 500, top: 90, width: 10, bottom: 900 }, size, sheet).top).toBe(734);
   });
 });
 

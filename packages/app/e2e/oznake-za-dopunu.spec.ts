@@ -50,6 +50,15 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
       await tab.click();
     };
     await openProvjera();
+    const atThird = async (text: string) => {
+      const share = await sheet.getByText(text).last().evaluate((el) => {
+        const box = document.querySelector("[data-work-scroll]")!.getBoundingClientRect();
+        return (el.getBoundingClientRect().top - box.top) / box.height;
+      });
+      expect(share).toBeGreaterThan(0.25);
+      expect(share).toBeLessThan(0.4);
+    };
+    const bubble = page.locator("[data-selection-bubble]");
     const row = page.locator('[data-provjera-row="praznine"]');
     await expect(row).toContainText("2 mjesta čekaju dopunu, idi na sljedeće");
     await row.scrollIntoViewIfNeeded();
@@ -65,19 +74,39 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
         const { left, top, width, height } = getSelection()!.getRangeAt(0).getBoundingClientRect();
         return document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".ProseMirror") != null;
       }), mark).toBe(true);
+      // About a third of the way down the visible sheet, and without the bubble that belongs to text the student marks.
+      await atThird(mark);
+      // Longer than the pause after which the bubble comes.
+      await page.waitForTimeout(600);
+      await expect(bubble).toHaveCount(0);
     }
 
+    // Text the student marks brings the bubble, which stays on the sheet and covers no column and no tools.
+    await sheet.getByText("Ogledna rečenica").dblclick({ position: { x: 8, y: 8 } });
+    await expect(bubble).toBeVisible();
+    expect(await bubble.evaluate((el) => {
+      const a = el.getBoundingClientRect(), b = document.querySelector("[data-work-scroll]")!.getBoundingClientRect();
+      return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+    })).toBe(true);
+    await page.keyboard.press("ArrowRight");
+
     // The other jumps of Provjera take the same step: a row of the draft view leads to its paragraph, now off the screen.
-    const end = sheet.getByText("Kraj oglednog rada.");
-    await expect(end).not.toBeInViewport();
-    if (!(await row.isVisible())) await openProvjera();
-    await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
-    const tools = page.getByRole("dialog", { name: "Svi alati pregleda" });
-    await tools.getByRole("button", { name: "Cijeli rad", exact: true }).click();
-    await tools.getByRole("button", { name: "Nacrt", exact: true }).click();
-    await tools.getByRole("button", { name: /Kraj oglednog rada/ }).click();
-    await expect(sheet).toBeFocused();
-    await expect(end).toBeInViewport();
+    // The last line of the work comes only as far up as the sheet goes.
+    const toParagraph = async (text: string) => {
+      const paragraph = sheet.getByText(text);
+      await expect(paragraph).not.toBeInViewport();
+      if (!(await row.isVisible())) await openProvjera();
+      await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
+      const tools = page.getByRole("dialog", { name: "Svi alati pregleda" });
+      await tools.getByRole("button", { name: "Cijeli rad", exact: true }).click();
+      await tools.getByRole("button", { name: "Nacrt", exact: true }).click();
+      await tools.getByRole("button", { name: text }).click();
+      await expect(sheet).toBeFocused();
+      await expect(paragraph).toBeInViewport();
+    };
+    await toParagraph("Kraj oglednog rada");
+    await toParagraph("Ogledna rečenica");
+    await atThird("Ogledna rečenica");
   });
 }
 
