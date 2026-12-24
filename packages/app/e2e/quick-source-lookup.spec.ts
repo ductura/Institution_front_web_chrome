@@ -175,13 +175,13 @@ test("editing the identifier while a lookup is pending allows a fresh lookup and
     response.request().postDataJSON().identifier === DOI);
   try {
     await field.fill(DOI);
-    await lookup.click();
+    // Enter and not the button: the entry is also looked up by itself, and the button would then already be off.
+    await field.press("Enter");
     await expect.poll(() => bodies.length).toBe(1);
     await expect(lookup).toBeDisabled();
     await expect(field).toBeEditable();
     await field.fill(`${DOI}.drugi`);
-    await expect(lookup).toBeEnabled();
-    await lookup.click();
+    await field.press("Enter");
     await expect(title).toHaveValue(replacement.title);
   } finally {
     releaseEarlier();
@@ -190,6 +190,38 @@ test("editing the identifier while a lookup is pending allows a fresh lookup and
   await page.keyboard.press("Tab");
   await expect(title).toHaveValue(replacement.title);
   expect(bodies).toEqual([{ kind: "doi", identifier: DOI }, { kind: "doi", identifier: `${DOI}.drugi` }]);
+});
+
+test("ED-POB-105: a DOI is looked up without the button, a whole reference is read without a request", async ({ page }) => {
+  const { dialog, bodies } = await openQuick(page, [{ status: 200, json: { source: article } }]);
+  const field = dialog.getByLabel("DOI, ISBN ili naslov");
+  const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
+  await field.pressSequentially(DOI);
+  await expect(title).toHaveValue(article.title);
+  expect(bodies).toEqual([{ kind: "doi", identifier: DOI }]);
+  await field.fill("Babić, M. (2019). Ogledna knjiga o tlu. Zagreb: Ogledna naklada.");
+  await expect(title).toHaveValue("Ogledna knjiga o tlu");
+  await expect(dialog.getByLabel("Nakladnik")).toHaveValue("Ogledna naklada");
+  expect(bodies).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Dodaj i citiraj" }).click();
+  await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(1);
+});
+
+test("ED-POB-106: a source added without a citation takes its place in the list, marked, and the place is said", async ({ page }) => {
+  const { dialog } = await openQuick(page);
+  const field = dialog.getByLabel("DOI, ISBN ili naslov");
+  await field.fill("Babić, M. (2019). Ogledna knjiga o tlu. Zagreb: Ogledna naklada.");
+  await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue("Ogledna knjiga o tlu");
+  await dialog.getByRole("button", { name: "Samo u literaturu" }).click();
+  const entry = page.locator("#bib p").filter({ hasText: "Ogledna knjiga o tlu" });
+  await expect(entry).toHaveAttribute("data-uncited", "true");
+  await expect(entry).toHaveAttribute("data-placed", "true");
+  await expect(entry).toContainText("nije naveden u tekstu, ne ide u izvoz");
+  await expect(page.getByText("Izvor je dodan u literaturu, 1. od 1.")).toBeVisible();
+  // The mark goes by itself, and paper never shows a source that is not cited.
+  await expect(entry).not.toHaveAttribute("data-placed", "true", { timeout: 10_000 });
+  await page.emulateMedia({ media: "print" });
+  await expect(entry).toBeHidden();
 });
 
 test("at 400 px the three actions fit on one row with mobile touch targets", async ({ page }) => {

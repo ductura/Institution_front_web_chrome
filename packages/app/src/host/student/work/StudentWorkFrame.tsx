@@ -25,9 +25,11 @@ const empty: ToolbarState = {
 };
 
 /** The normal writing frame before a live document exists, or around an immutable submitted document. */
-export function StudentWorkFrame({ base, title, byline, header, headerNote, status, leftSections, rightSections, children, toolbarIntro = "write", readOnly = false, tools, rightGroups }: {
+export function StudentWorkFrame({ base, title, titleField, byline, header, headerNote, status, leftSections, rightSections, children, toolbarIntro = "write", readOnly = false, tools, rightGroups }: {
   base: string;
   title: string;
+  /** The title as a field on the sheet (a skica). */
+  titleField?: ReactNode;
   byline: StudentByline;
   header: ReactNode;
   headerNote?: ReactNode;
@@ -45,7 +47,7 @@ export function StudentWorkFrame({ base, title, byline, header, headerNote, stat
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   useEffect(() => { setPrefs(loadPrefs()); }, []);
   const changePrefs = (next: ToolbarPrefs) => { setPrefs(next); savePrefs(next); };
-  return <EditorPanelLayout title={title} header={header} headerNote={headerNote} status={status} toolsInHeader focusInTools readOnly={readOnly}
+  return <EditorPanelLayout title={title} titleField={titleField} header={header} headerNote={headerNote} status={status} toolsInHeader focusInTools readOnly={readOnly}
     tools={tools ?? <div className={helpStyles.toolbar} data-student-tools="">
       <EditorToolbarHost state={empty} commands={commands} label={messagesHr.toolbar.label}
         labels={{ paragraph: messagesHr.toolbar.paragraph, heading1: messagesHr.toolbar.heading1,

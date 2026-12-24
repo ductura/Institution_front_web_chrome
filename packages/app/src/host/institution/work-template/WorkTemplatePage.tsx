@@ -15,8 +15,8 @@ import { ActionResult } from "../../shared/actions/ActionResult";
 import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 import { workTemplateMessages as t } from "./messages.hr";
 import {
-  MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, withField,
-  type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
+  CITATION_STYLES, MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, styleOf, withField,
+  type CitationStyleId, type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
 } from "./model";
 import { readTemplate, saveTemplate, type Template } from "./read";
 import { useRegion } from "../../settings/region/use-region";
@@ -25,6 +25,9 @@ import type { Stamp } from "../../settings/region/region";
 const PATH = "/ustanova/predlozak-rada";
 
 const versionLine = (v: TemplateVersion, date: Stamp["date"]) => t.versionOf.replace("{n}", String(v.version)).replace("{date}", date(v.effectiveFrom));
+
+const styleName = (style: CitationStyleId | null) => (style === null ? t.citationFromInstitution : t.citationStyles[style]);
+const STYLE_OPTIONS = [{ value: "", label: t.citationFromInstitution }, ...CITATION_STYLES.map((id) => ({ value: id, label: t.citationStyles[id] }))];
 
 const historyColumns = (date: Stamp["date"]): DataTableColumn<TemplateVersion>[] => [
   { id: "version", header: t.colVersion, cell: (v) => v.version, numeric: true, rowHeader: true },
@@ -46,7 +49,7 @@ function Current({ version }: { version: TemplateVersion | null }) {
         {version.sections.length === 0 ? <p>{t.noSections}</p> : (
           <ol>{version.sections.map((s, i) => <li key={i}>{s.title}, {s.hint === "" ? t.noHint : s.hint}</li>)}</ol>
         )}
-        <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
+        <p className={fields.message}>{t.citationHeading}: {styleName(version.citationStyle)}</p>
       </div>
     </Card>
   );
@@ -127,7 +130,10 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
         </Card>
         <Card level={2} title={t.formHeading}>
           <div className={fields.fields}>
-            <p className={fields.message}>{t.citationHeading}: {t.citationStyle}</p>
+            <Select
+              label={t.citationHeading} hint={t.citationHint} value={draft.citationStyle ?? ""} disabled={locked} options={STYLE_OPTIONS}
+              onChange={(e) => edit({ ...draft, citationStyle: styleOf(e.target.value) })}
+            />
             <div className={fields.actions}>
               <Button busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
               <Button tone="quiet" disabled={locked} onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
@@ -139,7 +145,7 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
     </>
   );
 }
-/** The template of one type of work: reads and saves over institution.work-template.get/.put; a 409 reloads the version in force and keeps the draft. */
+/** The template of one type of work: reads and saves over institution.work-template-second.get/.put; a 409 reloads the version in force and keeps the draft. */
 function TypeEditor({ workType, onBusy }: { workType: WorkType; onBusy: (busy: boolean) => void }) {
   const { date } = useRegion("hr");
   const { base } = useHost();

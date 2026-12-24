@@ -1,10 +1,10 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import type { ListRead } from "../../shared/actions/action-list";
-import { CITATION_STYLE, sectionsOf, type Draft, type TemplateVersion, type WorkType } from "./model";
+import { sectionsOf, type Draft, type TemplateVersion, type WorkType } from "./model";
 
-const READ = "institution.work-template.get";
-const WRITE = "institution.work-template.put";
+const READ = "institution.work-template-second.get";
+const WRITE = "institution.work-template-second.put";
 
 export type Template = { current: TemplateVersion | null; versions: readonly TemplateVersion[] };
 
@@ -24,5 +24,5 @@ export async function readTemplate(workType: WorkType, options?: ApiOptions): Pr
 export const saveTemplate = (workType: WorkType, expectedVersion: number, draft: Draft): Promise<ApiResult<typeof WRITE>> =>
   createApi()(WRITE, {
     params: { workType }, query: undefined,
-    body: { expectedVersion, titlePage: [...draft.titlePage], sections: sectionsOf(draft), citationStyle: CITATION_STYLE },
+    body: { expectedVersion, titlePage: [...draft.titlePage], sections: sectionsOf(draft), citationStyle: draft.citationStyle },
   });

@@ -12,6 +12,8 @@ export const crossReferenceMessages = {
   },
   heading: "Poglavlje",
   follow: "Idi na cilj",
+  change: "Promijeni cilj",
+  back: "Natrag",
   remove: "Ukloni",
   unavailable: "Referencu sada nije moguće promijeniti.",
 } as const;

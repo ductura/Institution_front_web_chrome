@@ -30,7 +30,7 @@ async function open(page: Page, formatRules: { status?: number; json?: unknown }
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
-  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) =>
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) =>
     formatRules.status ? route.fulfill({ status: formatRules.status, json: {} }) : route.fulfill({ json: formatRules.json }));
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });

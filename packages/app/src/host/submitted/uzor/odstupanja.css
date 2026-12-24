@@ -4,8 +4,45 @@
 .fr-brand i{width:1px;background:var(--line2)}
 /* Globalni stil aplikacije (tokens/prototype.css) daje naslovima svoj prored i pismo; ovdje vraćamo vrijednosti uzora. */
 h1,h2,h3{line-height:inherit}
-:root[data-theme=light] :is(.fr-proof,.fr-dtop) h2{font-family:var(--ui)}
+:root[data-theme=light] :is(.fr-proof h2,.fr-dtop h2,.fr-dbody>.fr-stack>h3){font-family:var(--ui)}
 /* Kontrast oznake „Predano” u svijetloj temi: u uzoru je ispod 4,5 : 1 (WCAG 1.4.3). */
 :root[data-theme=light] .fr-status{color:color-mix(in srgb,var(--green) 85%,#000)}
 /* Aplikacija na pritisak smanji svaki gumb (scale), pa se zastor ladice izmakne ispod prsta; uzor ima svoj pomak od 0,5 px. */
 button:active{scale:none}
+/* Isto za ikonu pod mišem i za polje pretrage: uzor ih ostavlja mirnima i s manjim zaobljenjem. */
+:is(button,a):hover>svg{animation:none}
+#query{font-family:var(--ui);border-radius:8px}
+/* Bez kartica zapisi u prozoru gube razmak; student.css ga ukida za popis u ploči, gdje su samo zapisi. */
+#popup .fr-stack:has(>.fr-record){gap:17px}
+#popup .fr-record{padding:0 2px 17px}
+#popup .fr-record:last-child{padding-bottom:0;border-bottom:0}
+/* Podnaslovi, popisi i citati: ogledni tekst ih nema, stvarni rad ima. Citat je uvučen, bez lijeve crte. */
+.fr-sheet h3[data-p]{font:500 calc(clamp(1.18rem,2.2cqw,1.42rem) * var(--reading-size))/1.35 var(--serif);letter-spacing:-.012em;margin-top:.55em}
+.fr-sheet [data-marker]{position:relative;margin-left:calc((var(--razina,0) + 1) * 1.5em)}
+.fr-sheet [data-marker]::before{content:attr(data-marker);position:absolute;right:calc(100% + .45em);color:var(--ink2);white-space:nowrap}
+.fr-para:has([data-marker])+.fr-para:has([data-marker]){margin-top:calc(.42rem * var(--reading-size))}
+.fr-sheet [data-quote]{margin-inline:2em;font-size:calc(clamp(1.12rem,2.1cqw,1.36rem) * var(--reading-size))}
+.fr-sheet div[data-p]{max-width:100%;overflow-x:auto}
+.fr-sheet div[data-p] :is(table,img){max-width:100%}
+.fr-sheet div[data-p] table{border-collapse:collapse;font:400 calc(.95rem * var(--reading-size))/1.45 var(--ui)}
+.fr-sheet div[data-p] caption{text-align:left;padding-bottom:6px;color:var(--ink2)}
+.fr-sheet div[data-p] :is(td,th){border:1px solid var(--linepaper);padding:7px 10px;text-align:left;vertical-align:top}
+/* U dugom radu poglavlja izvan ekrana preglednik ne crta. Oznake na margini strše izvan poglavlja, pa im treba ovaj rub. */
+@supports(overflow-clip-margin:80px){.fr-long .fr-chapter{content-visibility:auto;contain-intrinsic-size:auto 1600px;overflow-clip-margin:80px}}
+.fr-picker .fr-pick{content-visibility:auto;contain-intrinsic-size:auto 90px}
+/* Rad predan jednom: crta između verzija nema kamo voditi. */
+.fr-timeline:has(>button:only-child)::before{display:none}
+/* Ispis: stavke popisa bliže jedna drugoj, tablica se ne lomi. */
+@media print{#fr-print [data-marker]{margin-bottom:.35em}#fr-print div[data-p]{overflow:visible;margin-bottom:1em;break-inside:avoid}}
+/* Promjena odlomka u prozoru: boje i pismo iz „Usporedbe”, na listu iz „Prikaza studenta”. */
+.fr-change p{font:400 1.12rem/1.6 var(--serif);margin:14px 0 18px;overflow-wrap:anywhere}
+.fr-change :is(del,ins){color:inherit;background:#d4796730;border-radius:2px;text-decoration-color:#c5877c}
+.fr-change ins{background:#61a68535;text-decoration:underline;text-decoration-color:#729e88;text-underline-offset:.2em}
+.fr-change .fr-row{gap:19px}
+/* Znak uz odlomak promijenjen od prošle predaje: na lijevoj margini, bez crte. Na uskom zaslonu margina ga ne prima. */
+.fr-changed{position:absolute;right:calc(100% + 7px);top:0;width:30px;min-height:30px;color:var(--paperaccent)}
+@media(max-width:620px){.fr-changed,.fr-signs{display:none}}
+.fr-next{justify-content:flex-end;margin-bottom:8px}
+.fr-progress .quiet{margin-top:12px;padding:0}
+/* Margina uz tekst na užem računalu strši 8 px, pa bi se list pomicao u stranu. */
+#flow{overflow-x:hidden}

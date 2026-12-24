@@ -192,6 +192,52 @@ describe("footnote mark in the editor", () => {
     await act(async () => { root.unmount(); });
   });
 
+  // ED-POB-96: the text changes in the small window beside the mark.
+  const open = async () => {
+    const root = await setUp();
+    await act(async () => { marks()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    await click("Uredi");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[role="dialog"][aria-label="Fusnota 2"] textarea'));
+    return root;
+  };
+  const outside = () => act(async () => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  const notes = () => marks().map((mark) => mark.getAttribute("data-text"));
+  const [FIRST, SECOND] = ["Prva ogledna napomena.", "Druga ogledna napomena."];
+
+  it("a click outside keeps the new text, Escape leaves the old one", async () => {
+    let root = await open();
+    await type("Nova ogledna napomena.");
+    await outside();
+    expect(notes()).toEqual([FIRST, "Nova ogledna napomena."]);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await act(async () => { root.unmount(); });
+    mount?.remove(); editor?.destroy();
+    root = await open();
+    await type("Nova ogledna napomena.");
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
+    expect(notes()).toEqual([FIRST, SECOND]);
+    expect(document.activeElement).toBe(marks()[1]);
+    await act(async () => { root.unmount(); });
+  });
+
+  it("an emptied note goes only by its button, and a text that is too long stays in the window", async () => {
+    let root = await open();
+    await type("x".repeat(2001));
+    await outside();
+    expect(document.querySelector("textarea")?.value).toHaveLength(2001);
+    await type("");
+    await outside();
+    expect(notes()).toEqual([FIRST, SECOND]);
+    await act(async () => { root.unmount(); });
+    mount?.remove(); editor?.destroy();
+    root = await open();
+    await type("");
+    await click("Ukloni");
+    expect(notes()).toEqual([FIRST]);
+    await act(async () => { root.unmount(); });
+  });
+
   it("another key on the mark opens nothing", async () => {
     const root = await setUp();
     await act(async () => { marks()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true })); });
@@ -251,5 +297,35 @@ describe("cross-reference jump", () => {
       await act(async () => { root.unmount(); });
       element.remove();
     }
+  });
+});
+
+describe("cross-reference target (ED-POB-96)", () => {
+  const second = "00000000-0000-4000-8000-000000000004";
+  it.each([["a live", ID], ["a broken", "00000000-0000-4000-8000-00000000000a"]])("%s reference is pointed to another place where it stands", async (_name, targetId) => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const heading = (nodeId: string, text: string) => ({ type: "heading", attrs: { nodeId, level: 2 }, content: [{ type: "text", text }] });
+    editor = new Editor({ element, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: { type: "doc", content: [
+      heading(ID, "Prvo ogledno"), heading(second, "Drugo ogledno"),
+      { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000002" }, content: [{ type: "text", text: "Vidi " }, { type: "crossReference", attrs: { targetId } }, { type: "text", text: "." }] },
+    ] } });
+    const Harness = () => createElement("div", null, useV3EditorDialogs(editor, 4).dialog);
+    mount = document.createElement("div");
+    document.body.append(mount);
+    const root = createRoot(mount);
+    await act(async () => { root.render(createElement(Harness)); });
+    await act(async () => { editor!.view.dom.querySelector("[data-cross-reference]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    await click("Promijeni cilj");
+    const window = document.querySelector('[role="dialog"][aria-label="Promijeni cilj"]')!;
+    // The place it points to now is not offered again.
+    expect(window.textContent?.includes("Prvo ogledno")).toBe(targetId !== ID);
+    expect(window.contains(document.activeElement)).toBe(true);
+    await act(async () => { Array.from(window.querySelectorAll("button")).find((b) => b.textContent?.includes("Drugo ogledno"))!.click(); });
+    expect(editor.view.dom.querySelector("[data-cross-reference]")!.getAttribute("data-target-id")).toBe(second);
+    expect(editor.state.doc.lastChild!.childCount).toBe(3);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await act(async () => { root.unmount(); });
+    element.remove();
   });
 });

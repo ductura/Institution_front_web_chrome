@@ -38,6 +38,10 @@ describe("readInstitutionUsers", () => {
     expect(await readInstitutionUsers({}, { baseUrl: BASE, fetchImpl: vi.fn(async () => { throw new Error("offline"); }) })).toEqual({ kind: "unavailable" });
   });
 
+  it("tells too many requests from an unavailable server", async () => {
+    expect(await readInstitutionUsers({}, { baseUrl: BASE, fetchImpl: reply(429, error("too_many_requests")) })).toEqual({ kind: "tooMany" });
+  });
+
   it("refuses a bad page without calling and an answer for another page", async () => {
     const never = reply(200, { users: [], page: 1, total: 0 });
     expect(await readInstitutionUsers({ page: 0 }, { baseUrl: BASE, fetchImpl: never })).toEqual({ kind: "unavailable" });

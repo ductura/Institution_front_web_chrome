@@ -323,9 +323,19 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   await test.step('Ponovno otvaranje rada dopušta samo čitanje', async () => {
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
-    await expect(page.getByRole('status').filter({ hasText: 'Tekst je zaključan.' }).getByRole('link', { name: 'Otvori potvrdu o predaji' })).toBeVisible();
-    // The footer says the lock itself (a read only work shows its chip in the bar; there is no details button).
-    await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
+    // ED-PREDANO-STUDENT-WEB: a work made and submitted in this run opens on the submitted work's own screen, with its text.
+    const paper = page.locator('[data-predani-rad] #material');
+    for (const paragraph of paragraphs) await expect(paper.locator('[data-p]').filter({ hasText: paragraph })).toBeVisible({ timeout: 30_000 });
+    await expect(paper).not.toContainText(UNCONFIRMED_V2);
+    const rail = page.getByRole('complementary', { name: 'Pregled predanog rada' });
+    await expect(rail.getByRole('heading', { name: 'Rad je predan', exact: true })).toBeVisible();
+    await expect(rail.getByText('Zaključano', { exact: true })).toBeVisible();
+    await expect(statusBar, 'Editor se ne otvara').toHaveCount(0);
+    await page.locator('#mast').getByRole('button', { name: 'O predaji' }).click();
+    await paper.getByRole('button', { name: 'Povlačenje, prilozi, ocjena i upute' }).click();
+    const beside = page.getByRole('dialog', { name: 'Uz predaju' });
+    await expect(beside.getByRole('status').filter({ hasText: 'Tekst je zaključan.' }).getByRole('link', { name: 'Otvori potvrdu o predaji' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 
     const stored = await page.request.get(`/api/v1/student/assignments/${assignmentId}/submission`);

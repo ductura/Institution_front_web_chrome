@@ -102,10 +102,12 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
 }
 
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
-export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titlePageTemplateId }: {
+export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titlePageTemplateId, titlePage: drawsTitlePage = true }: {
   editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number; assignmentId?: string;
   /** The faculty's title-page template; null without one, undefined while the rules are read. */
   titlePageTemplateId?: string | null;
+  /** False for a text with no assignment: no faculty, kind or author is known for a title page, so the sheet keeps its own title. */
+  titlePage?: boolean;
 }) {
   const host = useContext(HostContext);
   const notice = useAssignmentNotice(assignmentId ?? "");
@@ -160,7 +162,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       else delete sheet.dataset.paged;
       sheet.dataset.pages = a4 ? "a4" : "paper";
       // The title page names the work, so the sheet does not draw its own header under it.
-      if (mode === "a4") sheet.dataset.cover = "";
+      if (mode === "a4" && drawsTitlePage) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
       const width = sheet.clientWidth;
       if (!(width > 0)) { plain(); return; }
@@ -186,7 +188,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       } else {
         for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
       }
-      if (mode === "a4") {
+      if (mode === "a4" && drawsTitlePage) {
         // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
         if (!a4) { set("--pg-font", g.font); set("--pg-fs", getComputedStyle(dom).fontSize); }
         setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
@@ -248,7 +250,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         editor.unregisterPlugin(PAGED_KEY);
       }
     };
-  }, [editor, format, mode, toc]);
+  }, [editor, format, mode, toc, drawsTitlePage]);
 
   useEffect(() => {
     const anchor = restore.current;

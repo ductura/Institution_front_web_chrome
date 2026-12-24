@@ -10,6 +10,13 @@
     font-family: var(--ff-ui);
   }
   .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
+  /* The heading's colours are the paper's, with or without pages. */
+  .paper {
+    --etch: var(--work-etch);
+    --caption: var(--work-caption);
+    --hairline: var(--work-hairline);
+    --byline: var(--work-muted);
+  }
   .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
   /* Use the same screen area before the A4 engine measures the page. Print
      and the faculty's margins inside the sheet keep their own geometry. */
@@ -18,17 +25,14 @@
     max-width: var(--work-paper-width);
     margin-inline: auto;
   }
-  .frame :global([data-work-scroll]):has(> .paper:not([data-paged])) {
+  /* Also on pages without a title page (a skica): its heading is measured by the paper, not by the window. */
+  .frame :global([data-work-scroll]):has(> .paper:not([data-paged][data-cover])) {
     container-type: inline-size;
     overscroll-behavior: contain;
     scroll-padding-block: 60px 115px;
   }
   .frame :global([data-work-scroll]) > .paper:not([data-paged]) {
     --edge: clamp(46px, 8.85cqw, 82px);
-    --etch: var(--work-etch);
-    --caption: var(--work-caption);
-    --hairline: var(--work-hairline);
-    --byline: var(--work-muted);
     --sheet: var(--work-paper);
     --ink: var(--work-ink);
     position: relative;
@@ -47,8 +51,9 @@
   .paper:not([data-cover]) .mast {
     position: relative;
     display: block;
-    padding-top: clamp(42px, 8cqw, 76px);
   }
+  /* On pages the page's own top margin stands above the heading. */
+  .paper:not([data-paged], [data-cover]) .mast { padding-top: clamp(42px, 8cqw, 76px); }
   .kind {
     position: relative;
     display: flex;
@@ -163,7 +168,7 @@
     padding: 0 42px 95px var(--edge);
     border-radius: 0;
   }
-  .paper:not([data-cover]) .mast { padding-top: 32px; }
+  .paper:not([data-paged], [data-cover]) .mast { padding-top: 32px; }
   .kind { font-size: .71rem; letter-spacing: .115em; }
   .kind::before { flex-basis: 18px; }
   .frame :global([data-work-scroll]) > .paper:not([data-cover]) :global([data-work-title]) {
@@ -192,7 +197,7 @@
 }
 
 @media screen and (max-width: 920px) and (max-height: 540px) {
-  .paper:not([data-cover]) .mast { padding-top: 25px; }
+  .paper:not([data-paged], [data-cover]) .mast { padding-top: 25px; }
 }
 
 /* The defaults follow the sample at desktop and tablet widths. A reader's

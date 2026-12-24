@@ -1,11 +1,3 @@
-/* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts card (n06 .aside > .factsCard) in the student's panel. */
-.facts { display: grid; gap: 0; min-width: 0; }
-/* PRIKAZ-RADA-GRAF: the timeline under the heading, across the sheet, apart from the text that follows. */
-.timeline { margin: 16px 0 32px; font-family: var(--ff-ui); }
-/* The sheet sets its own ink but not the app's surfaces nor the faintest ink: the strip of sessions (n06 .mini) and
-   the status line (n06 .status) would put the sheet's ink on the app's dark chrome, or the app's light faint ink on
-   the sheet. Their surfaces and faint ink are the sheet's own here. */
-.timeline, .facts { --chrome: transparent; --raised: var(--card); --hover: var(--well); --ink-3: var(--ink-2); }
-/* On the sheet the app's panel surface would sit dark on a light sheet; the timeline takes the sheet's own colours. */
-.timeline > :global(.panel) { margin: 0; padding: 0; background: none; box-shadow: none; backdrop-filter: none; border: 0; }
-.card { background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }
+/* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts (n06) in the student's window "Uz predaju", on the window's own surface. */
+.facts { min-width: 0; overflow-wrap: anywhere; --chrome: transparent; --raised: var(--card); --hover: var(--well); --ink-3: var(--ink-2); }
+.facts.facts > div, .facts.facts > div > section { padding-inline: 0; }

@@ -10,6 +10,7 @@ export const linkHr = {
   address: "Poveznica",
   placeholder: "https://",
   save: "Umetni",
+  keep: "Spremi",
   cancel: "Odustani",
   noSelection: "Najprije označite tekst koji će biti poveznica.",
   invalid: "Upiši cijelu poveznicu s https:// ili http://.",

@@ -55,6 +55,8 @@ export type EditorPanelLayoutProps = {
   status: ReactNode;
   title: string;
   /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
+  /** The title as a field on the sheet, in place of its text (a skica, which has no assignment to name it). */
+  titleField?: ReactNode;
   aboveTitle?: ReactNode;
   children: ReactNode;
   leftSections?: LeftSections;
@@ -64,7 +66,7 @@ export type EditorPanelLayoutProps = {
   rightGroups?: readonly PanelGroup[];
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, titleField, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed = RIGHT_GROUPS }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -388,7 +390,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <ContentsMenuSlot.Provider value={contentsMenu}><ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider></ContentsMenuSlot.Provider>
       <span className={shell.grow} />
       {!merged && rightToggle}
-    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} role="region" aria-label={t.toolsRegion} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
@@ -400,7 +402,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <div className={manuscript.sampleToast}>
-      <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+      <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.workspaceNotices} closeLabel={t.close} />
     </div>
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
@@ -419,7 +421,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
           stays outside the editable document and print/export, including its session-only author. */}
       {student ? <>
-        <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
+        <StudentMasthead title={title} titleField={titleField} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
           institution={faculty?.title} course={faculty?.program} editor={signedOut ? null : editor} />
         {aboveTitle}
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}

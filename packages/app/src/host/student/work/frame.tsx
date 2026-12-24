@@ -34,8 +34,9 @@ const MOMENT_PARTS = {
 export function momentHr(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
+  // A formatter with the minute alone ignores "2-digit" ("6"), so the zero is added here.
   const part = (type: keyof typeof MOMENT_PARTS) => MOMENT_PARTS[type].formatToParts(at).find((p) => p.type === type)?.value ?? "";
-  return `${part("day")}. ${part("month")}. ${part("year")}., ${part("hour")}:${part("minute")}`;
+  return `${part("day")}. ${part("month")}. ${part("year")}., ${part("hour")}:${part("minute").padStart(2, "0")}`;
 }
 
 /**

@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { PAGES, resolve } from "../../../routes";
 import {
-  MAX_HINT, MAX_SECTIONS, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, sectionsOf, withField, type Draft, type TemplateVersion,
+  MAX_HINT, MAX_SECTIONS, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, styleOf, sectionsOf, withField, type Draft, type TemplateVersion,
 } from "./model";
 
 const version: TemplateVersion = {
   version: 2, effectiveFrom: "2026-10-01T10:00:00.000Z", titlePage: ["title", "author"], citationStyle: "fpzg",
   sections: [{ title: "Uvod", hint: "Cilj i pitanje rada" }, { title: "Zaključak", hint: "" }],
 };
-const rows = (n: number): Draft => ({ titlePage: [], sections: Array.from({ length: n }, (_, i) => ({ ...emptySection(), title: `Odjeljak ${i + 1}` })) });
+const rows = (n: number): Draft => ({ titlePage: [], citationStyle: null, sections: Array.from({ length: n }, (_, i) => ({ ...emptySection(), title: `Odjeljak ${i + 1}` })) });
 
 describe("model predloška rada", () => {
   it("odbija više od 30 odjeljaka prije slanja", () => {
@@ -20,7 +20,7 @@ describe("model predloška rada", () => {
   });
   it("odbija prazan i predug naziv i predugu napomenu; prazna napomena je dopuštena", () => {
     const s = emptySection();
-    const one = (part: object) => Object.values(checkDraft({ titlePage: [], sections: [{ ...s, title: "x", ...part }] }).rows)[0];
+    const one = (part: object) => Object.values(checkDraft({ titlePage: [], citationStyle: null, sections: [{ ...s, title: "x", ...part }] }).rows)[0];
     expect(one({ title: "  " })?.title).toBe("titleRequired");
     expect(one({ title: "x".repeat(121) })?.title).toBe("titleTooLong");
     expect(one({ hint: "x".repeat(MAX_HINT + 1) })?.hint).toBe("hintTooLong");
@@ -40,6 +40,15 @@ describe("model predloška rada", () => {
     expect(changed(version, { ...d, titlePage: ["title"] })).toBe(true);
     expect(changed(version, { ...d, sections: move(d.sections, 0, 1) })).toBe(true);
     expect(changed(null, draftOf(null))).toBe(false);
+  });
+  it("promjena stila je promjena predloška; nepoznata vrijednost polja znači postavku ustanove", () => {
+    const d = draftOf(version);
+    expect(d.citationStyle).toBe("fpzg");
+    expect(changed(version, { ...d, citationStyle: "apa" })).toBe(true);
+    expect(changed({ ...version, citationStyle: null }, { ...d, citationStyle: null })).toBe(false);
+    expect(draftOf(null).citationStyle).toBeNull();
+    expect(styleOf("fusnote")).toBe("fusnote");
+    for (const bad of ["", "APA", "toString"]) expect(styleOf(bad)).toBeNull();
   });
   it("pomak izvan granica ne mijenja popis", () => {
     expect(move([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
