@@ -26,7 +26,7 @@ const nodes = [
   node("p3", [text("C"), cite("s1"), cite("nema")]),
 ];
 const sources = [
-  { id: "s1", authors: [{ family: "Izmišljeni" }], year: 2020 },
+  { id: "s1", authors: [{ family: "Uzorak" }], year: 2020 },
   { id: "s2", authors: [{ family: "Primjer" }], year: 2021 },
 ];
 const work = { nodes, sources };
@@ -67,7 +67,7 @@ describe("event facts", () => {
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
     expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”.Odlomaka kojih nema u završnoj verziji: 1.");
     expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
-    expect(facts["Navedeni izvori"]).toContain("Izmišljeni 2020");
+    expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
     act(() => host.querySelector<HTMLButtonElement>("li button")!.click());
     expect(onPick).toHaveBeenCalledWith(4);
     act(() => root.unmount());
