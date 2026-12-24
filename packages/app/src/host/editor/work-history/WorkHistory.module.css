@@ -1,6 +1,6 @@
 /* ED-OGL-6 §8: the sample's `.preview` (editor.css) for the differences the student's history shows, only
    under the editor look. VersionComparison and DiffView are shared with teacher screens and stay as they are there. */
-:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]),
+:global([data-editor-look]) .compare [role="group"] > p:not([data-diff-legend]),
 :global([data-editor-look]) .preview {
   margin-block: 12px;
   padding: 15px;
@@ -16,11 +16,16 @@
 :global([data-editor-look]) .preview > :is(h3, h4, h5) { font-weight: 700; }
 :global([data-editor-look]) .preview > :last-child { margin-bottom: 0; }
 
+/* The two marks of the legend, in the change's own colours on the window's ground. */
+:global([data-editor-look]) .compare [data-diff-legend] { margin: 12px 0; }
+:global([data-editor-look]) .compare [data-diff-legend] > span > span { padding: 2px 6px; border-radius: 5px; text-decoration: none; }
+:global([data-editor-look]) .compare [data-diff-legend] > [data-diff-kind="added"] > span,
 :global([data-editor-look]) .compare ins {
   background: #66bd844d;
   text-decoration: none;
 }
 
+:global([data-editor-look]) .compare [data-diff-legend] > [data-diff-kind="removed"] > span,
 :global([data-editor-look]) .compare del {
   background: #da806b4d;
 }
@@ -52,3 +57,8 @@
   line-height: 1.48;
   letter-spacing: normal;
 }
+
+/* The sample's `.note` in the bar: beside the two answers, above them where they fill the row. */
+.barNote { flex: 1 1 220px; margin: 0; color: var(--muted); font-size: 13.68px; line-height: 1.52; }
+@media (max-width: 760px) { .barNote { flex-basis: 100%; } }
+.barNote[role="alert"] { color: var(--exercise-danger); }

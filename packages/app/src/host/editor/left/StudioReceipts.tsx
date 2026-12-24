@@ -6,6 +6,7 @@ import { Button, formatDateTime } from "@ductura/ui";
 import { useLocalEditorIfAny, useLocalSignedOutIfAny } from "@/components/editor/LocalDocument";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 import { studioBlockLabel } from "@/client/replay-record/studio-origin";
+import { oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 import { readStudioReceipt, type Stamp, type StudioReceipt } from "./studio-receipt";
 
 const titles = { text: "Tekst", code: "Kôd", ink: "Rukopis", sketch: "Skica", image: "Slika", model: "3D model" };
@@ -38,7 +39,7 @@ function Receipt({ documentId, stamp }: { documentId: string; stamp: Stamp }) {
     }}>{result === "loading" ? "Provjeravam…" : "Provjeri zapis uvoza"}</Button>
     {result === null ? <p role="status">Za ovaj blok nije pronađen dostupan zapis s istim datumom izvoza.</p> : null}
     {result && typeof result === "object" ? <div role="status">
-      <h3>{titles[result.kind]}</h3>
+      <b>{titles[result.kind]}</b>
       <p>Uvoz u rad · {formatDateTime(result.importedAt, "hr")}</p>
       <p>Izvoz prema uređaju · {formatDateTime(stamp.exportedAt, "hr")}</p>
       <p>{result.steps === null ? "Povijest nije poslana." : "Broj zapisa u paketu · " + result.steps}</p>
@@ -57,10 +58,10 @@ export function StudioReceipts({ documentId }: { documentId: string }) {
   const stamp = stamps.find(x => x.blockId === choice) ?? stamps[0];
   if (!editor || signedOut || !stamp) return null;
   return <section aria-label="Uvozi iz Studija">
-    <h2>Iz Studija</h2>
-    <select aria-label="Blok iz Studija" value={stamp.blockId} onChange={event => setChoice(event.target.value)}>
+    <h3 className={o.group}>Iz Studija</h3>
+    <div className={o.field}><select aria-label="Blok iz Studija" value={stamp.blockId} onChange={event => setChoice(event.target.value)}>
       {stamps.map((item, i) => <option key={item.blockId} value={item.blockId}>Blok {i + 1} · {item.blockId.slice(-8)}</option>)}
-    </select>
+    </select></div>
     <Receipt key={JSON.stringify([documentId, stamp.blockId, stamp.exportedAt])} documentId={documentId} stamp={stamp} />
   </section>;
 }

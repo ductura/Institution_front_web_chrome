@@ -1,12 +1,8 @@
 export const documentHistoryMessages = {
-  title: "Povijest dokumenta",
-  // ED-PANEL-POVIJEST: the visible subhead; "Povijest dokumenta" already names the panel section around it.
   importsTitle: "Uvezene datoteke",
-  note: "Popis prikazuje uvoze u ovaj rad. Podaci o datoteci su tvrdnja iz datoteke, ne potvrđena činjenica.",
-  importedLabel: "Uvezeno",
+  note: "Podaci o datoteci su tvrdnja iz datoteke, ne potvrđena činjenica.",
   importedAt: (when: string): string => `Uvezeno ${when}`,
   claimBadge: "tvrdnja iz datoteke",
-  claimHeading: "Što datoteka tvrdi",
   sourceDocx: "Word dokument (DOCX)",
   sourcePdf: "PDF dokument",
   fileName: "Naziv datoteke",
@@ -16,8 +12,6 @@ export const documentHistoryMessages = {
   revisions: "Broj izmjena naveden u datoteci",
   claimOf: (label: string, value: string): string => `${label}: ${value} (tvrdnja iz datoteke)`,
   noClaims: "Datoteka ne navodi nikakve podatke.",
-  loading: "Učitavam povijest dokumenta…",
-  empty: "Za ovaj rad nema uvoza.",
   unavailable: "Povijest dokumenta trenutačno nije dostupna.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",

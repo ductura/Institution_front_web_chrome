@@ -7,7 +7,7 @@ import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { orderVersions, type Version } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
 
-export type HistoryRow = { readonly kind: Version["kind"]; readonly revision: number; readonly name: string; readonly day: string };
+export type HistoryRow = { readonly kind: Version["kind"]; readonly revision: number; readonly name: string; readonly day: string; readonly restoredFrom?: number };
 /** A listed version; `name` is the point's own name, which the shared model does not carry. */
 export type NamedVersion = Omit<Version, "savedMinute"> & { readonly savedMinute: string | null; readonly name?: string };
 
@@ -24,6 +24,7 @@ export function historyRows(versions: readonly NamedVersion[], more = false): re
       name: given !== undefined && given.length > 0 ? given
         : v.kind === "submission" && !more ? t.submission(submissions.indexOf(v.revision) + 1) : t.checkpoint(v.revision),
       day: v.savedMinute === null ? HIDDEN_TIME : t.day(v.savedMinute),
+      ...(v.kind === "checkpoint" && v.restoredFromRevision !== undefined ? { restoredFrom: v.restoredFromRevision } : {}),
     };
   });
 }

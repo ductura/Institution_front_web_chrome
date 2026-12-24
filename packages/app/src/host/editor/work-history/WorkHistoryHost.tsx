@@ -20,6 +20,13 @@ import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
 import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
+import { clientRestorePort } from "../../student/document-history/restore/client-port";
+import { useRestoreEditor } from "../../student/document-history/restore/restore-editor";
+import { useRestore } from "../../student/document-history/restore/use-restore";
+import { clientDocumentHistoryPort } from "../../shared/document-history/client-port";
+import DocumentHistory from "../../shared/document-history/DocumentHistory";
+import type { DocumentHistoryPort } from "../../shared/document-history/model";
+import { StudioReceipts } from "../left/StudioReceipts";
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
@@ -28,12 +35,13 @@ export type WorkHistoryHostProps = {
   readonly replayHref: string;
   readonly port?: TimeMachinePort;
   readonly client?: ComparisonApi;
+  readonly importsPort?: DocumentHistoryPort;
   /** Overrides whether "Spremi točku" is offered; by default it is, while the work in this tab is not submitted. */
   readonly canSave?: boolean;
   readonly saveCheckpoint?: WorkHistoryDialogProps["saveCheckpoint"];
 };
 
-export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
+export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, importsPort, canSave, saveCheckpoint }: WorkHistoryHostProps) {
   const [view, setView] = useState<"history" | "compare" | null>(null);
   const close = () => setView(null);
   const submitted = useLocalSubmittedIfAny();
@@ -79,13 +87,30 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
     : versionText(JSON.stringify({ doc: editor.getJSON() }))), [editor]);
   if (!known) return null;
+  const history: WorkHistoryDialogProps = {
+    open: view === "history", onClose: close, onCompare: () => setView("compare"), documentId, port: realPort, replayHref, canSave: mayPoint, readers,
+    ...(editor === null ? {} : { readCurrent }), ...(saveCheckpoint === undefined ? {} : { saveCheckpoint }),
+  };
   // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S keeps "Ručna kopija" only inside the editor's document (where the tab's unconfirmed
   // changes are known); the teacher's editor does not mount this host, as the sample's mentor makes no copy.
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
-    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
-    port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
-    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+    {/* Outside the editor's document (the teacher's page) there is no text to restore into and no import to show. */}
+    {submitted === null ? <WorkHistoryDialog {...history} /> : <OwnWorkHistory key={documentId} {...history} importsPort={importsPort} />}
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
+}
+
+/** The window over the student's own open text: restoring goes through the editor's save path, and the imports stand under the copies. */
+function OwnWorkHistory({ importsPort, ...history }: WorkHistoryDialogProps & { importsPort?: DocumentHistoryPort }) {
+  const editor = useRestoreEditor();
+  const restorePort = useMemo(() => clientRestorePort(editor), [editor]);
+  const restore = useRestore(history.documentId, restorePort);
+  const imports = useMemo(() => importsPort ?? clientDocumentHistoryPort(), [importsPort]);
+  return (
+    <WorkHistoryDialog {...history} {...(history.canSave ? { restore } : {})}>
+      <DocumentHistory workId={history.documentId} port={imports} />
+      <StudioReceipts documentId={history.documentId} />
+    </WorkHistoryDialog>
+  );
 }

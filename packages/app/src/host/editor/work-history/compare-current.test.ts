@@ -86,7 +86,7 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     expect(buttons(el)).toHaveLength(3);
     await act(async () => { buttons(el)[1]!.click(); });
     await settle();
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.compareCurrentTitle("Verzija 3"));
     const shown = el.querySelector("[data-current-comparison='3']")!;
     expect(shown.querySelector("del")?.textContent).toContain("verzije");
     expect(shown.textContent).toContain("novog");

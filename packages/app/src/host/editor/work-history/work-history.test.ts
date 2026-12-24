@@ -40,6 +40,7 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)
 const ask = async () => { await act(async () => { requestWorkHistory(); }); await settle(); };
 /** The newest copy, "Verzija 3" of the fake port. */
 const copyButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-labelledby="work-history-copies"] li button');
+const title3 = t.versionTitle("Verzija 3", t.day("2026-11-20T09:15:00.000Z"));
 const noComparison = (async () => ({ ok: true, body: { versions: [], nextBeforeRevision: null } })) as unknown as ComparisonApi;
 const version = (kind: Version["kind"], revision: number): Version => ({ kind, revision, savedMinute: "2026-11-20T09:15:00.000Z" });
 
@@ -108,7 +109,8 @@ describe("WorkHistoryHost", () => {
     await ask();
     await act(async () => { copyButton(el)!.click(); });
     await settle();
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
@@ -130,10 +132,12 @@ describe("WorkHistoryHost", () => {
     };
     await act(async () => { copyButton(el)!.click(); });
     await settle();
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.compareCurrentTitle("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.showText);
-    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.back);
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);

@@ -1,50 +1,11 @@
-// ED-17 (NF2-P15): what "Da, vrati" will change, shown in the "Vratiti ovu verziju?" step. The server
-// compares the older revision with the newest one (`work.compare.get` {from, to}); restoring goes the
-// other way, so what the comparison added is what the restore takes out, and the other way round.
-// No network call is made here; the comparison comes through the history's port.
-import type { CompareBlock, CompareRead } from "../../time-machine/model";
+// ED-17 (NF2-P15): how much a restore changes, said beside the change itself.
+import type { DiffPart } from "@ductura/ui";
 
-const FLIP = { same: "same", added: "removed", removed: "added", changed: "changed" } as const;
-
-/** The comparison read from the restore's side: added and removed swap, in blocks and in words. */
-export function restoreBlocks(blocks: readonly CompareBlock[]): readonly CompareBlock[] {
-  return blocks.map((block) => ({ op: FLIP[block.op], words: block.words.map((word) => ({ ...word, op: FLIP[word.op] })) }));
-}
-
-export type RestoreDiff = {
-  readonly added: number;
-  readonly removed: number;
-  /** The first three blocks the restore changes, for the preview. */
-  readonly first: readonly CompareBlock[];
-};
-
-/** Paragraphs added and removed by the restore; a changed block counts once on each side. */
-export function restoreDiff(blocks: readonly CompareBlock[]): RestoreDiff {
-  const turned = restoreBlocks(blocks);
-  const touched = turned.filter((block) => block.op !== "same");
-  return {
-    added: touched.filter((block) => block.op === "added" || block.op === "changed").length,
-    removed: touched.filter((block) => block.op === "removed" || block.op === "changed").length,
-    first: touched.slice(0, 3),
-  };
-}
-
-export type DiffRead =
-  | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly diff: RestoreDiff }
-  | { readonly kind: "unavailable" };
-
-/** The preview of one restore; a comparison that fails or throws is "unavailable", never a guess. */
-export async function readRestoreDiff(
-  compare: (from: number, to: number) => Promise<CompareRead>, fromRevision: number, headRevision: number,
-): Promise<DiffRead> {
-  if (fromRevision >= headRevision) return { kind: "unavailable" };
-  try {
-    const read = await compare(fromRevision, headRevision);
-    return read.kind === "ready" ? { kind: "ready", diff: restoreDiff(read.blocks) } : { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
-  }
+/** Paragraphs added and removed; one that changed counts on each side it changed, and a side with none is left out. */
+export function changedParagraphs(blocks: readonly { readonly parts: readonly DiffPart[] }[]): { readonly added?: string; readonly removed?: string } {
+  const count = (kind: DiffPart["kind"]) => blocks.filter(({ parts }) => parts.some((part) => part.kind === kind)).length;
+  const added = count("added"), removed = count("removed");
+  return { ...(added > 0 ? { added: paragraphs(added) } : {}), ...(removed > 0 ? { removed: paragraphs(removed) } : {}) };
 }
 
 /** Croatian plural of "odlomak": 1 odlomak, 2–4 odlomka, otherwise odlomaka (11–14 too). */

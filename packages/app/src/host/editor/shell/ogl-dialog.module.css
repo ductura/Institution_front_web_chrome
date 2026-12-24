@@ -44,7 +44,7 @@
   :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div {
     flex-flow: row wrap; align-items: center; gap: 6px; padding: 0 17px calc(20px + env(safe-area-inset-bottom));
   }
-  :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > * { width: auto; font-size: 13.6px; padding-inline: 11px; }
+  :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > :not(p) { width: auto; font-size: 13.6px; padding-inline: 11px; }
 }
 
 /* .primary, .soft, .quiet and .icon (editor.css) */

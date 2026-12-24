@@ -37,7 +37,7 @@
 /* Layout c: the three rows (as layout a's rows, with the same icons) and the page each opens: `.subhead` over its parts. */
 :global(:root[data-editor-look]) .row {
   position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px;
-  border: 0; border-radius: var(--radius-sm); background: transparent; box-shadow: none; text-align: start; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none; text-align: start; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
 }
 :global(:root[data-editor-look]) .row:hover { background: var(--hover); color: var(--ink); }
 :global(:root[data-editor-look]) .row > span:first-of-type { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
