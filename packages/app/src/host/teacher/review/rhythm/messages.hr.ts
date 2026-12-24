@@ -14,7 +14,7 @@ export const rhythmMessages = {
   retry: "Pokušaj ponovno",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   empty:
-    "Nema zabilježenog ritma. Ritam se ne bilježi dok je isključen, a student ga može obrisati; to je uobičajeno stanje, ne greška.",
+    "Nema zabilježenog ritma. Ritam se ne bilježi dok je isključen; to je uobičajeno stanje, ne greška.",
   caption: (shown: number, total: number) =>
     shown === total ? `Nizovi unosa (${total})` : `Nizovi unosa: prikazano ${shown} od ${total}`,
   colAt: "Zabilježeno",
