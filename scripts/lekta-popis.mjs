@@ -53,7 +53,7 @@ export function neiskoristeni(root = ROOT) {
     for (const [kljuc, cilj] of Object.entries(paket.exports ?? {})) {
       const [prije, poslije] = kljuc.split("*");
       if (poslije === undefined ? podputanja === kljuc : podputanja.startsWith(prije)) {
-        return postoji(path.posix.join(PAKET, cilj.replace("*", podputanja.slice(prije.length))));
+        return postoji(path.posix.join(PAKET, cilj.replaceAll("*", () => podputanja.slice(prije.length))));
       }
     }
   };
@@ -112,7 +112,7 @@ export function pogreske(opisi) {
 }
 
 export function prikaz({ skupine, bezOpisa }, pin) {
-  const celija = (t) => String(t).replace(/\|/g, "\\|");
+  const celija = (t) => String(t).replace(/[\\|]/g, "\\$&");
   const ime = (s) => s.moduli.map((m) => `\`${m}\``).join(", ");
   const zive = skupine.filter((s) => s.nadeni.length);
   const zaUvesti = zive
