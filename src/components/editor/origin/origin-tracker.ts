@@ -23,10 +23,10 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
-import { aiTransferOfTransaction, isDictation, isFindReplaceTransaction, isStoredLoad } from "@/editor";
+import { aiTransferOfTransaction, foreignPart, isDictation, isFindReplaceTransaction, isForeign, isStoredLoad } from "@/editor";
 import { movedTextOf } from "@/editor/moved-text";
 
-import { EarlierSheets, returnedFrom } from "./undone-text";
+import { EarlierSheets } from "./undone-text";
 
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
@@ -135,7 +135,10 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
  * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose),
  * and keys the key pace watch marked (`paced`, ED-NEMOGUC-UNOS-WEB, D-331), whose text is never typed.
  */
-export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false, paced = false): SegmentKind | null {
+export function originOfChange(group: readonly Transaction[], source: string | null, composed = false, paced = false): SegmentKind | null {
+  // Only this student's part of the group: another writer's text takes no kind, whatever was pressed here meanwhile.
+  const transactions = group.filter((tr) => !isForeign(tr));
+  if (transactions.length === 0) return null;
   if (source === "editor" && paced) return "unknown_input";
   if (source === "unattributed" || source === "keyless-input") {
     // Text the application put in on the student's click is not input without a key: a stored document (a version,
@@ -154,11 +157,14 @@ export function originOfChange(transactions: readonly Transaction[], source: str
 
 type Range = { readonly from: number; readonly to: number; readonly kind: SegmentKind };
 
+/** Text a transaction put in: where it is after the whole transaction, and which of its steps put it there. */
+type Inserted = { readonly from: number; readonly to: number; readonly step: number };
+
 /** A carry as the seed replays it: `[from, to)` after `step` mapped steps is `[at, ...)` after `after` steps. */
 type SeedCarry = { readonly step: number; readonly after: number; readonly from: number; readonly to: number; readonly at: number };
 
 /** The sheet as it was before a change: its document, its ranges and the steps of the mapping since the load. */
-type Earlier = { readonly doc: PmNode; readonly ranges: readonly Range[]; readonly step: number | null };
+type Earlier = { readonly doc: PmNode; readonly ranges: readonly Range[]; readonly others: readonly Range[]; readonly step: number | null };
 
 /** A range of a stored revision in code points, to be placed on the loaded sheet. */
 type Seed = { readonly blocks: ReadonlyMap<string, string>; readonly segments: readonly OriginSegment[] };
@@ -258,6 +264,11 @@ export function segmentsOf(doc: PmNode, ranges: readonly Range[], confirmed: Rea
   return out.slice(0, MAX_ORIGIN_SEGMENTS);
 }
 
+/** `ranges` without the text of other writers: the seed's grow over whatever is put into their text. */
+function withoutOthers(ranges: readonly Range[], others: readonly Range[]): readonly Range[] {
+  return others.reduce((left, { from, to }) => paint(left, from, to, null), ranges);
+}
+
 /** What `originIn` says of a piece of text: only typed, of another kind, or not known now. */
 export type TextOrigin = "typed" | "other" | "unknown";
 
@@ -265,6 +276,8 @@ export type TextOrigin = "typed" | "other" | "unknown";
 export type FrozenOrigins = {
   readonly doc: PmNode | null;
   readonly ranges: readonly Range[];
+  /** Text other writers put in: it never goes out as this student's, whatever the ranges around it grew to. */
+  readonly others: readonly Range[];
   /** Steps of the mapping since the load at that moment; null when the seed can no longer be placed. */
   readonly steps: number | null;
 };
@@ -272,6 +285,8 @@ export type FrozenOrigins = {
 /** The origin ranges of one open sheet. */
 export class OriginTracker {
   private ranges: Range[] = [];
+  /** Text other writers put in since the load (its `kind` says nothing). No range of `ranges` or of the seed covers it. */
+  private others: Range[] = [];
   private doc: PmNode | null = null;
   /** The document of the load (before the first change) and every step since, for placing a seed late. */
   private loaded: PmNode | null = null;
@@ -283,7 +298,7 @@ export class OriginTracker {
   /** The carries since the load, so that kinds that are only in the seed (an earlier session's) go with the text. */
   private seedCarries: SeedCarry[] = [];
   /** The last change and the ranges before it: a move the editor makes in two transactions reads them (`movedTextOf`). */
-  private last: { readonly tr: Transaction; readonly ranges: readonly Range[]; readonly step: number | null } | null = null;
+  private last: { readonly tr: Transaction; readonly ranges: readonly Range[]; readonly others: readonly Range[]; readonly step: number | null } | null = null;
 
   /** Where an undo or a redo lands: what it brings back takes the kinds it had there. */
   private readonly earlier = new EarlierSheets<Earlier>();
@@ -324,23 +339,31 @@ export class OriginTracker {
     } else if (!first.before.eq(this.doc)) {
       // A change went by without passing here: the positions no longer fit.
       this.ranges = [];
+      this.others = [];
       this.sinceLoad = null;
       this.incomplete = true;
       this.seedCarries = [];
       this.earlier.clear();
     }
-    this.earlier.leave({ doc: first.before, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null }, undoDepth, changing.some(isHistoryTransaction));
+    let left = false;
     for (const tr of changing) {
-      const inserted: { from: number; to: number }[] = [];
+      const inserted: Inserted[] = [];
       tr.mapping.maps.forEach((map, index) => {
         const rest = tr.mapping.slice(index + 1);
         map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
           if (newEnd <= newStart) return;
           const from = rest.map(newStart, 1);
           const to = rest.map(newEnd, -1);
-          if (to > from) inserted.push({ from, to });
+          if (to > from) inserted.push({ from, to, step: index });
         });
       });
+      const part = foreignPart(tr);
+      if (part !== undefined) {
+        this.byOthers(tr, part, inserted);
+        continue;
+      }
+      if (!left) this.earlier.leave({ doc: tr.before, ranges: this.ranges, others: this.others, step: this.sinceLoad?.maps.length ?? null }, undoDepth, changing.some(isHistoryTransaction));
+      left = true;
       if (isHistoryTransaction(tr)) { this.bringBack(tr, inserted); continue; }
       const byEditor = movedTextOf(tr);
       // A move in two transactions takes its text from the document of the cut, if that was the change just before.
@@ -352,12 +375,11 @@ export class OriginTracker {
       // A carry that does not fit its documents names no text: what the transaction put in is unknown_input.
       const own = moved.length < declared.length ? "unknown_input" : kind;
       // The kinds a carry takes along are read before the ranges move on.
-      const taken = moved.map((carry) => ({ carry, same: sameText(source, tr.doc, carry), pieces: piecesOf(cut?.ranges ?? this.ranges, carry) }));
-      this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };
-      this.sinceLoad?.appendMapping(tr.mapping);
-      this.ranges = mapRanges(this.ranges, tr.mapping);
+      const taken = moved.map((carry) => ({ carry, same: sameText(source, tr.doc, carry), pieces: piecesOf(cut?.ranges ?? this.ranges, carry), others: piecesOf(cut?.others ?? this.others, carry) }));
+      this.last = { tr, ranges: this.ranges, others: this.others, step: this.sinceLoad?.maps.length ?? null };
+      this.moveOn(tr, inserted);
       for (const { from, to } of inserted) this.ranges = paint(this.ranges, from, to, own);
-      for (const { carry, same, pieces } of taken) {
+      for (const { carry, same, pieces, others } of taken) {
         const end = carry.at + carry.to - carry.from;
         if (!same) {
           this.ranges = paint(this.ranges, carry.at, end, "unknown_input");
@@ -365,39 +387,69 @@ export class OriginTracker {
         }
         this.ranges = paint(this.ranges, carry.at, end, null);
         for (const piece of pieces) this.ranges = paint(this.ranges, piece.from, piece.to, piece.kind);
+        for (const piece of others) this.others = paint(this.others, piece.from, piece.to, piece.kind);
         if (step !== null && this.sinceLoad !== null) this.seedCarries.push({ step, after: this.sinceLoad.maps.length, ...carry });
       }
       const restored = restores.get(tr);
       if (restored !== undefined) this.ranges = restoredRanges(this.ranges, tr.doc, inserted, restored);
     }
+    if (!left) this.earlier.settle(undoDepth);
     this.doc = changing[changing.length - 1]!.doc;
   }
 
-  /** An undo or a redo: what it put in takes the kinds of the sheet it landed on. */
-  private bringBack(tr: Transaction, inserted: readonly { from: number; to: number }[]): void {
-    const from = this.earlier.landed();
-    const found = from === null ? [] : returnedFrom(from.doc, tr.doc, inserted);
-    this.last = { tr, ranges: this.ranges, step: this.sinceLoad?.maps.length ?? null };
+  /** The ranges follow an own change; what it put in (`inserted`) is no longer another writer's. */
+  private moveOn(tr: Transaction, inserted: readonly Inserted[]): void {
     this.sinceLoad?.appendMapping(tr.mapping);
     this.ranges = mapRanges(this.ranges, tr.mapping);
+    this.others = mapRanges(this.others, tr.mapping);
+    for (const { from, to } of inserted) this.others = paint(this.others, from, to, null);
+  }
+
+  /**
+   * Another writer's change: its text takes no kind of this student's, also in the middle of a range, and the
+   * student's own keeps its kinds. `part` are its steps; the rest take the student's unconfirmed ones back and put them
+   * on again (`receiveForeignSteps`), and there the mapping itself leads the ranges back to their text.
+   */
+  private byOthers(tr: Transaction, part: { from: number; to: number }, inserted: readonly Inserted[]): void {
+    this.earlier.changedByOthers();
+    this.moveOn(tr, inserted.filter(({ step }) => step >= part.to));
+    let fresh: Range[] = [];
+    for (const { from, to, step } of inserted) {
+      // A deletion of the student's that could not be put on again: its text is back and the kinds are not.
+      if (step < part.from) this.ranges = paint(this.ranges, from, to, "unknown_input");
+      else fresh = paint(fresh, from, to, step < part.to ? "unknown_input" : null);
+    }
+    for (const { from, to, kind } of fresh) {
+      this.ranges = paint(this.ranges, from, to, null);
+      this.others = paint(this.others, from, to, kind);
+    }
+  }
+
+  /** An undo or a redo: what it put in takes the kinds of the sheet it landed on. */
+  private bringBack(tr: Transaction, inserted: readonly Inserted[]): void {
+    const from = this.earlier.landed();
+    const found = from === null ? [] : this.earlier.find(from, tr.doc, inserted);
+    this.last = { tr, ranges: this.ranges, others: this.others, step: this.sinceLoad?.maps.length ?? null };
+    this.moveOn(tr, inserted);
     inserted.forEach((span, index) => {
       const carry = found[index] ?? null;
       this.ranges = paint(this.ranges, span.from, span.to, carry === null ? "unknown_input" : null);
       if (from === null || carry === null) return;
       for (const piece of piecesOf(from.ranges, carry)) this.ranges = paint(this.ranges, piece.from, piece.to, piece.kind);
+      for (const piece of piecesOf(from.others, carry)) this.others = paint(this.others, piece.from, piece.to, piece.kind);
       if (from.step !== null && this.sinceLoad !== null) this.seedCarries.push({ step: from.step, after: this.sinceLoad.maps.length, ...carry });
     });
   }
 
   /** The ranges now, kept as they are for a revision confirmed now. */
   freeze(): FrozenOrigins {
-    return { doc: this.doc, ranges: [...this.ranges], steps: this.sinceLoad?.maps.length ?? null };
+    return { doc: this.doc, ranges: [...this.ranges], others: [...this.others], steps: this.sinceLoad?.maps.length ?? null };
   }
 
   /** The ranges of `frozen` with the seed under them, laid over the blocks of the confirmed revision. */
   segmentsFrom(frozen: FrozenOrigins, confirmed: ReadonlyMap<string, string>): OriginSegment[] {
     if (frozen.doc === null) return [];
-    return segmentsOf(frozen.doc, this.withSeed(frozen.ranges, frozen.steps), confirmed);
+    return segmentsOf(frozen.doc, withoutOthers(this.withSeed(frozen.ranges, frozen.steps), frozen.others), confirmed);
   }
 
   /** The ranges of the last change's document, laid over the blocks of the confirmed revision. */
@@ -407,10 +459,11 @@ export class OriginTracker {
 
   /**
    * Where the text of `[from, to)` of the sheet `doc` came from, for a change whose result keeps no ranges (a table's
-   * cells): "typed" when nothing there has another kind, "unknown" while that cannot be said.
+   * cells): "typed" when nothing there has another kind or another writer, "unknown" while that cannot be said.
    */
   originIn(doc: PmNode, from: number, to: number): TextOrigin {
     if (this.doc !== null && !this.doc.eq(doc)) return "unknown";
+    if (this.others.some((range) => range.to > from && range.from < to)) return "other";
     const ranges = this.doc === null ? this.seedOn(doc) : this.withSeed(this.ranges, this.sinceLoad?.maps.length ?? null);
     const here = ranges.filter((range) => range.to > from && range.from < to);
     if (here.some((range) => range.kind !== "typed")) return "other";

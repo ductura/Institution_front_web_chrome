@@ -1,0 +1,182 @@
+// IP-3 (ductura/.github, docs/plan/reprodukcija-i-editor/ISTODOBNO-PISANJE.md): what another writer saved
+// enters the sheet by its own way. It gets no new ids here, no repair, and is never recorded as this writer's.
+// Nothing in the app uses this yet: writing together stays behind its switch until IP-19.
+import type { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { AttrStep, DocAttrStep, Step, type Mappable } from "@tiptap/pm/transform";
+import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
+
+import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
+import type { DocumentSource } from "../document/document/schema";
+import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+
+// Object identity only, as for stored documents (`isStoredLoad`): metadata could be set by any plugin or paste.
+// The value says which of the transaction's steps are the other writer's: the rest take this writer's unconfirmed
+// steps back and put them on again.
+const foreign = new WeakMap<Transaction, { from: number; to: number }>();
+const deaf = new WeakSet<Plugin>();
+const collabs = new WeakSet<Plugin>();
+
+/** True for a change that came from another writer; such a change is never this writer's own. */
+export function isForeign(tr: Transaction): boolean {
+  return foreign.has(tr);
+}
+
+/** The steps `[from, to)` of such a change that another writer made; undefined for this writer's own change. */
+export function foreignPart(tr: Transaction): { from: number; to: number } | undefined {
+  return foreign.get(tr);
+}
+
+/** The editor's own plugins repair and hold back only what is typed here. */
+function deafToForeign(plugin: Plugin): Plugin {
+  const { appendTransaction, filterTransaction } = plugin.spec;
+  if (!appendTransaction && !filterTransaction) return plugin;
+  const out = new Plugin({
+    ...plugin.spec,
+    ...(appendTransaction && {
+      appendTransaction: (trs: readonly Transaction[], old: EditorState, next: EditorState) =>
+        trs.some(isForeign) ? null : appendTransaction.call(plugin, trs, old, next),
+    }),
+    ...(filterTransaction && {
+      filterTransaction: (tr: Transaction, state: EditorState) => isForeign(tr) || filterTransaction.call(plugin, tr, state),
+    }),
+  });
+  deaf.add(out);
+  return out;
+}
+
+/** The plugins of an editor whose work several people write in; `clientId` tells this writer's steps from the others'. */
+export function simultaneousPlugins(plugins: readonly Plugin[], clientId: string): Plugin[] {
+  const own = collab({ clientID: clientId });
+  collabs.add(own);
+  return [...plugins.map(deafToForeign), own];
+}
+
+/** One written step of the format as a step of the editor on `doc` (sources and the cover are document attributes). */
+function editorStep(doc: PmNode, step: EditStepV4): Step {
+  if (step.stepType === "sourceSet") {
+    const sources = doc.attrs.sources as DocumentSource[];
+    const known = sources.some(({ id }) => id === step.source.id);
+    return new DocAttrStep("sources", known ? sources.map((s) => (s.id === step.source.id ? step.source : s)) : [...sources, step.source]);
+  }
+  if (step.stepType === "sourceRemove") return new DocAttrStep("sources", (doc.attrs.sources as DocumentSource[]).filter(({ id }) => id !== step.sourceId));
+  if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
+  const json: Record<string, unknown> = { ...step };
+  delete json.removedSha256;
+  if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);
+  return Step.fromJSON(doc.type.schema, json);
+}
+
+export type ForeignSteps = { ok: true; steps: Step[]; doc: PmNode } | { ok: false };
+
+/**
+ * Written events as steps on `doc`, the last document the server confirmed, and the document they lead to.
+ * All or nothing: one step that cannot be read or applied refuses the whole batch.
+ */
+export function readForeignSteps(doc: PmNode, version: 4 | 5, events: readonly { steps: unknown }[]): ForeignSteps {
+  const steps: Step[] = [];
+  let next = doc;
+  try {
+    for (const event of events) {
+      const parsed = parseEditSteps(academicStepFormat[version], event.steps);
+      if (!parsed.ok) return { ok: false };
+      for (const written of parsed.steps as EditStepV4[]) {
+        const step = editorStep(next, written);
+        const applied = step.apply(next).doc;
+        if (!applied) return { ok: false };
+        next = unmarkInlineAtoms(applied);
+        steps.push(step);
+      }
+    }
+  } catch {
+    // ProseMirror throws on positions outside the document and on content the schema does not know.
+    return { ok: false };
+  }
+  return { ok: true, steps, doc: next };
+}
+
+/** What `prosemirror-collab` keeps: this writer's steps the server has not confirmed. */
+type Unconfirmed = { step: Step; inverted: Step; origin: Transaction };
+
+/**
+ * The step that gave this writer's new block its id, when the other writer changed the kind of the same block.
+ * The library drops it, because a new kind replaces the block's opening; two blocks would then carry one id.
+ * Only for the block that still has the id it had before the step, and only while another block has that id too.
+ */
+function keptId({ step, inverted }: Unconfirmed, mapping: Mappable, doc: PmNode): Step | null {
+  if (!(step instanceof AttrStep) || step.attr !== "nodeId" || !(inverted instanceof AttrStep)) return null;
+  const pos = mapping.map(step.pos, 1);
+  if (doc.nodeAt(pos)?.attrs.nodeId !== inverted.value) return null;
+  let blocks = 0;
+  doc.descendants((node) => {
+    if (node.attrs.nodeId === inverted.value) blocks += 1;
+  });
+  return blocks > 1 ? new AttrStep(pos, step.attr, step.value) : null;
+}
+
+/** `receiveTransaction` of `prosemirror-collab` for steps of others only, with `keptId` where it drops a step. */
+function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Transaction {
+  const own = (plugin.getState(state) as { unconfirmed: readonly Unconfirmed[] }).unconfirmed;
+  const { tr } = state;
+  // The library marks both as internal, and uses them itself in the same way.
+  const inner = tr as unknown as { updated: number; mapping: { setMirror(n: number, m: number): void } };
+  for (const { inverted } of [...own].reverse()) tr.step(inverted);
+  for (const step of steps) tr.step(step);
+  const unconfirmed: Unconfirmed[] = [];
+  own.forEach((item, i) => {
+    const from = own.length - i;
+    const mapping = tr.mapping.slice(from);
+    const { doc } = tr;
+    const step = item.step.map(mapping) ?? keptId(item, mapping, doc);
+    if (!step || tr.maybeStep(step).failed) return;
+    inner.mapping.setMirror(from - 1, tr.steps.length - 1);
+    unconfirmed.push({ step, inverted: step.invert(doc), origin: item.origin });
+  });
+  if (state.selection instanceof TextSelection) {
+    const { anchor, head } = state.selection;
+    tr.setSelection(TextSelection.between(tr.doc.resolve(tr.mapping.map(anchor, -1)), tr.doc.resolve(tr.mapping.map(head, -1)), -1));
+    inner.updated &= ~1;
+  }
+  return tr
+    .setMeta("rebased", own.length)
+    .setMeta("addToHistory", false)
+    .setMeta(plugin, { version: getVersion(state) + steps.length, unconfirmed });
+}
+
+/**
+ * Puts steps the server confirmed from others under this writer's own unconfirmed ones.
+ * `waiting`: the sheet holds all changes back for now (an isolated edit is open); ask again later with the same steps.
+ * Only a plugin added after `simultaneousPlugins` can hold it back, and the isolated edit is the one that does. The
+ * caller keeps the queue: it asks again when the isolated edit closes, and nothing newer goes in before.
+ * `refused`: the steps do not fit the confirmed document. In both cases the sheet is as it was.
+ */
+export function receiveForeignSteps(editor: Editor, steps: readonly Step[]): "received" | "waiting" | "refused" {
+  const { state } = editor;
+  // A plugin added after `simultaneousPlugins` would answer another writer's change with one of its own.
+  const loud = state.plugins.find((plugin) => plugin.spec.appendTransaction && !deaf.has(plugin));
+  if (loud) throw new Error("A plugin that appends changes was added outside simultaneousPlugins");
+  const plugin = state.plugins.find((candidate) => collabs.has(candidate));
+  if (!plugin) throw new Error("The editor was not started with simultaneousPlugins");
+  const version = getVersion(state);
+  let tr: Transaction;
+  try {
+    tr = rebase(state, plugin, steps);
+  } catch {
+    return "refused";
+  }
+  // The caret is still this writer's: bold switched on for the next letter stays on.
+  if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
+  const unconfirmed = sendableSteps(state)?.steps.length ?? 0;
+  foreign.set(tr, { from: unconfirmed, to: unconfirmed + steps.length });
+  editor.view.dispatch(tr);
+  return getVersion(editor.state) === version + steps.length ? "received" : "waiting";
+}
+
+/** The server took this writer's first `count` unconfirmed steps; the text on the sheet does not change. */
+export function confirmOwnSteps(editor: Editor, count: number): void {
+  const own = sendableSteps(editor.state);
+  if (!own || own.steps.length < count) throw new Error("More steps confirmed than sent");
+  const steps = own.steps.slice(0, count);
+  editor.view.dispatch(receiveTransaction(editor.state, steps, steps.map(() => own.clientID)));
+}
