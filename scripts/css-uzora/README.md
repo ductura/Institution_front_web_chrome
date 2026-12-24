@@ -140,6 +140,8 @@ Obje strane uvijek otvara isti preglednik, zadano Chromium. Redom: `UZOR_PREGLED
 
 - Jednako znači: jednako u izmjerenim stanjima. Zadnji redci ispisa kažu koliko je kontrola ispitano i koje se funkcije uzora nisu izvele.
 - Od popisa s više od 8 jednakih redaka potpuno se ispituju 4, a ostali samo jednim klikom; ono što oni otvore dalje se ne istražuje. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
+- Miš iznad kontrola i elemenata s pravilom `:hover` ili `:active` ispituje se samo na dvije kombinacije, zadano 1440 tamno i 400 svijetlo. Razlika koja postoji samo na drugoj (npr. svijetla tema na 1440) prolazi neopaženo; to pišu završni redak i dokaz, a izlaz se zbog toga ne mijenja. Sve kombinacije ispituje `--temeljito`.
+- Slušači postavljeni na `document` ili `window` (miš ili klik na retku koji nije kontrola) ne ispituju se.
 - I od elemenata koje mijenja miš, a nisu kontrole: kad ih je više od 8 istog oblika i s istim pravilima, ispituju se 4, u prvom stanju u kojem se pojave i samo na širinama i temama punog istraživanja. Ispis kaže koliko ih je izostavljeno. Pritisak se kod dugih popisa kontrola ne ispituje na svakom retku.
 - Kontrola koja je ispitana dok je bila vidljiva, a u drugom stanju ostane skrivena s drugim podatkom, ne ispituje se s njim; ispis kaže koliko ih je.
 - Do stanja do kojih se dolazi samo određenim nizom radnji ili podatkom (npr. određena riječ u pretrazi) istraživanje ne dolazi. Navedi ih u `stanja`.

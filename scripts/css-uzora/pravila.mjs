@@ -26,10 +26,27 @@ export function mete(selektor, ime) {
     return dijelovi;
   };
   const poZarezu = (t) => reci(t, (x, i) => (x[i] === "," ? 1 : 0)).map((d) => d.tekst.trim()).filter(Boolean);
-  const slozeni = (t) => reci(t, (x, i) => /^\s*[>+~]\s*|^\s+/.exec(x.slice(i))?.[0].length ?? 0);
-  /** Jednostavni dijelovi jednog složenog selektora: oznaka, klase, atributi i pseudoklase s argumentima. */
-  const jednostavni = (t) => reci(t, () => 0)[0].tekst.match(/::?[\w-]+(?:\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\))?|\[(?:"[^"]*"|'[^']*'|[^\]])*\]|(?:\\.|[^:[\\])+/g) ?? [];
-  const cist = (t) => jednostavni(t).filter((d) => !d.startsWith("::") && !STANJE.test(d)).join("") || "*";
+  const slozeni = (t) => reci(t, (x, i) => { let n = i; while (/[\s>+~]/.test(x[n] ?? "")) n++; return n - i; });
+  /**
+   * Jednostavni dijelovi jednog složenog selektora: oznaka, klase, atributi i pseudoklase s argumentima. Čita se znak po
+   * znak, jer izraz s ugniježđenim zagradama i navodnicima na neispravnom selektoru može trajati eksponencijalno.
+   */
+  const jednostavni = (t) => {
+    const dijelovi = [];
+    let [pocetak, dubina, navodnik] = [0, 0, ""];
+    const zatvori = (kraj) => { if (kraj > pocetak) dijelovi.push(t.slice(pocetak, kraj)); pocetak = kraj; };
+    for (let i = 0; i < t.length; i++) {
+      const z = t[i];
+      if (z === "\\") { i++; continue; }
+      if (navodnik) { if (z === navodnik) navodnik = ""; continue; }
+      if (z === '"' || z === "'") { navodnik = z; continue; }
+      if (dubina === 0 && (z === "[" || (z === ":" && !(t[i - 1] === ":" && pocetak === i - 1)))) zatvori(i);
+      if (z === "(" || z === "[") dubina++; else if ((z === ")" || z === "]") && dubina > 0 && --dubina === 0) zatvori(i + 1);
+    }
+    zatvori(t.length);
+    return dijelovi;
+  };
+  const cist = (t) => jednostavni(t).filter((d) => !d.startsWith("::") && !(d.startsWith(":") && STANJE.test(d))).join("") || "*";
   const izlaz = [];
   for (const s of poZarezu(selektor)) {
     if (!trazeno.test(s)) continue;
@@ -40,7 +57,8 @@ export function mete(selektor, ime) {
       // Klizač je dio preglednika, a ne element na koji se može doći.
       const klizac = /::-webkit-(scrollbar|resizer)/.test(tekst);
       for (const d of klizac ? [] : dijelovi) {
-        if (!trazeno.test(d)) continue;
+        // Isti tekst u imenu klase (`.hover\\:x`) ili u vrijednosti atributa nije stanje.
+        if (!d.startsWith(":") || !trazeno.test(d)) continue;
         const [, vrsta, unutra] = /^::?([\w-]+)\(([\s\S]*)\)$/.exec(d) ?? [];
         if (vrsta === undefined) { izlaz.push(prije + ovdje); continue; }
         if (vrsta === "host") { izlaz.push(":host"); continue; }
@@ -124,7 +142,7 @@ export function dirnuti() {
   const sada = new Set();
   for (const { selektor, korijen } of u.pravila(/:focus(-visible|-within)?(?![\w-])/).nadjena) {
     // Pseudoelement nema svoj element; mjeri se uz onaj kojem pripada.
-    try { for (const e of korijen.querySelectorAll(selektor.replace(/::[\w-]+(\([^)]*\))?/g, ""))) sada.add(e); } catch { /* selektor koji ovaj preglednik ne zna ne vrijedi ni na stranici */ }
+    try { for (const e of korijen.querySelectorAll(selektor.replace(/::[\w-]+(\([^()]*\))?/g, ""))) sada.add(e); } catch { /* selektor koji ovaj preglednik ne zna ne vrijedi ni na stranici */ }
   }
   const prije = u.uFokusu ?? new Set();
   u.uFokusu = sada;

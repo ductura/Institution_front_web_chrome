@@ -63,11 +63,15 @@ export async function porijeklo(strana, otisak) {
   return `${izvor}; sha256 posluženih datoteka ${otisak}`;
 }
 
+/** Istraživanje (miš iznad kontrola i elemenata s pravilom :hover ili :active) ne prolazi sve kombinacije širine i teme. */
+const samoNekeKombinacije = (r) => r.misNa?.length > 0 && r.misNa.length < r.kombinacija;
+
 /** Završni redak: riječ „jednako” smije stajati samo kad je sve doista izmjereno. */
 export function zakljucak(r) {
   const probni = r.probnih === null ? ", provjera probnih podataka isključena" : r.probnih === undefined ? "" : `, probnih podataka na popisu: ${r.probnih}`;
   const prihvaceno = r.prihvaceno?.broj > 0 ? `, prihvaćenih razlika: ${r.prihvaceno.broj} (odstupanja: ${r.prihvaceno.popis.length})` : "";
-  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata${probni}${prihvaceno}`;
+  const mis = samoNekeKombinacije(r) ? `, miš iznad kontrola i ostalih elemenata ispitan samo na ${r.misNa.join(" i ")}` : "";
+  const mjereno = `${r.kombinacija} kombinacija, ${r.mjerenja} mjerenja, ${r.koraka} koraka, ${r.parova} parova elemenata${probni}${prihvaceno}${mis}`;
   if (r.broj > 0) return { izlaz: 1, tekst: `usporedba: ${r.broj} razlika${r.nedosegnuto.length > 0 ? `, a ${r.nedosegnuto.length} stvari nije izmjereno` : ""} (${mjereno})` };
   // Nula, null i NaN znače da mjerenja nije bilo; prazna stranica jednaka je svakoj praznoj stranici.
   const prazno = Object.entries({ kombinacija: r.kombinacija, mjerenja: r.mjerenja, koraka: r.koraka, "parova elemenata": r.parova, "ispitanih kontrola": r.pokrivenost.ispitano }).filter(([, v]) => !(v > 0)).map(([k]) => k);
@@ -105,7 +109,7 @@ export function ispis(r, { sve = false } = {}) {
     redci.push("--- dokaz ---", `naš repo: ${d.repo}`, `uzor: ${d.uzor}`, `naš zaslon: ${d.nas}`, `opis: ${d.opis}`, `preglednik: ${d.preglednik}${d.nemjereno.length > 0 ? `; u njemu nije mjereno: ${d.nemjereno.join(", ")}` : ""}`,
       `opseg: širine ${r.sirine.join(", ")}; teme ${r.teme.join(", ")}; uz smanjeno kretanje na ${r.sirine[0]}; ${r.koraka} koraka, ${p.ispitano} kontrola, ${p.stanja} stanja; korijeni ${r.korijeni.map((k) => k.join(" = ")).join(", ")}`,
       ...izuzeto,
-      `nije izmjereno: ${r.nedosegnuto.length === 0 ? "ništa od zadanog opsega" : `${r.nedosegnuto.length} stvari`}; razlika: ${r.broj}; prihvaćenih razlika: ${r.prihvaceno.broj}; izlaz: ${izlaz}; trajanje: ${d.trajanje} s`, "--- kraj dokaza ---");
+      `nije izmjereno: ${r.nedosegnuto.length === 0 ? "ništa od zadanog opsega" : `${r.nedosegnuto.length} stvari`}${samoNekeKombinacije(r) ? `; osim toga miš iznad kontrola i elemenata s pravilom :hover ili :active nije ispitan na ${r.kombinacija - r.misNa.length} od ${r.kombinacija} kombinacija (samo na ${r.misNa.join(" i ")})` : ""}; razlika: ${r.broj}; prihvaćenih razlika: ${r.prihvaceno.broj}; izlaz: ${izlaz}; trajanje: ${d.trajanje} s`, "--- kraj dokaza ---");
   }
   redci.push(tekst);
   return { izlaz, redci: redci.map(ocisti) };

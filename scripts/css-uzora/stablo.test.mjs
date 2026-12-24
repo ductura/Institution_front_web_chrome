@@ -177,6 +177,24 @@ test("the element to reach with the mouse is found in every form of a :hover rul
   assert.deepEqual(mete("button:active i", "active"), ["button"]);
 });
 
+test("a selector is split in linear time, with quotes, escapes and nested brackets kept whole", () => {
+  for (const [selektor, cilj] of [
+    [`a[data-x="a]b"]:hover`, [`a[data-x="a]b"]`]], [`a[data-x="a\\"]:hover"] b:hover`, [`a[data-x="a\\"]:hover"] b`]], [`a[x='"']:not([y=")"]):hover i`, [`a[x='"']:not([y=")"])`]],
+    [`.a:not(:is(.b:nth-child(2n + 1), :not(:is(.c, .d)))):hover`, [`.a:not(:is(.b:nth-child(2n + 1), :not(:is(.c, .d))))`]],
+  ]) assert.deepEqual(mete(selektor, "hover"), cilj, selektor);
+  const pocetak = performance.now();
+  for (const niz of [`a:hover[${'""'.repeat(20_000)}`, `a:hover[${`"'`.repeat(20_000)}`, `a:hover:not(${"()".repeat(20_000)}`, `a:hover${":x(".repeat(5000)}`, `a:hover${" ".repeat(20_000)}`, `a:hover${"\\".repeat(20_001)}`]) assert.ok(mete(niz, "hover").length > 0, niz.slice(0, 20));
+  for (const niz of [`/${"a ".repeat(20_000)}`, `/${"a/".repeat(20_000)}`, `C:\\${"a.".repeat(20_000)}`, `/a/${"b.c ".repeat(10_000)}`]) ocisti(niz);
+  assert.ok(performance.now() - pocetak < 5000, `${Math.round(performance.now() - pocetak)} ms`);
+});
+
+test("the last line says on which combinations the mouse was tried, without changing the result", () => {
+  const r = { broj: 0, nedosegnuto: [], pokrivenost: { istrazeno: true, ispitano: 1 }, kombinacija: 10, mjerenja: 1, koraka: 1, parova: 1, misNa: ["1440 dark", "400 light"] };
+  assert.equal(zakljucak(r).izlaz, 0);
+  assert.match(zakljucak(r).tekst, /miš iznad kontrola i ostalih elemenata ispitan samo na 1440 dark i 400 light/);
+  assert.doesNotMatch(zakljucak({ ...r, kombinacija: 2 }).tekst, /ispitan samo/);
+});
+
 test("the server of the original does not follow a link out of its folder", async () => {
   const mapa = mkdtempSync(join(tmpdir(), "usporedba-"));
   let p = null;

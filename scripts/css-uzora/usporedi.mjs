@@ -20,7 +20,7 @@ const POLJA = new Set(["uzor", "nas", "korijeni", "sirine", "teme", "stanja", "o
 
 const rijec = (x) => typeof x === "string" && x.trim() !== "";
 /** Hvata li selektor cijeli korijen (`*`, `body`, sam korijen ili sve u njemu); odstupanje s „*” tada bi prihvatilo sve. */
-const cijeliKorijen = (selektor, korijeni) => selektor.split(",").map((s) => s.trim().replace(/\s*[\s>]\s*\*$/, "").replace(/^(html|:root)\s*[\s>]\s*(?=body$)/, "")).some((s) => ["*", "html", ":root", "body", ...korijeni.flat()].includes(s));
+const cijeliKorijen = (selektor, korijeni) => selektor.split(",").map((s) => s.trim().replace(/\s+/g, " ").replace(/(?: ?> ?| )\*$/, "").replace(/^(html|:root)(?: ?> ?| )(?=body$)/, "")).some((s) => ["*", "html", ":root", "body", ...korijeni.flat()].includes(s));
 
 /** Skripte i popisi iz opisa smiju biti samo u repou ili uz sam opis. */
 const unutra = (putanja, mape) => mape.some((m) => { const r = relative(resolve(m), resolve(REPO, putanja)); return r !== "" && !r.startsWith("..") && !isAbsolute(r); });
@@ -194,7 +194,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     if (izvedena) z.izvedeno++; else z.neizvedene.push(funkcija);
   }
   return {
-    broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length, sirine: o.sirine, teme: o.teme,
+    broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length, misNa: puni.map(ime), sirine: o.sirine, teme: o.teme,
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
     prihvaceno: { broj: prihvaceno.broj, popis: [...iskoristeno].sort(([a], [b]) => a - b).map(([i, r]) => { const z = new Zbirka(); z.dodaj(r, ""); return { ...o.odstupanja[i], broj: z.broj }; }) },
     izuzeca: [...o.omotaci.map((x) => ["omotač", x]), ...o.preskoci.map((x) => ["preskočeno", x])].map(([sto, x]) => `${sto} ${x.selektor}: ${x.razlog}`), korijeni: o.korijeni, nazivi: o.nazivi,
