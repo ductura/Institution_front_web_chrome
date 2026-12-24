@@ -1725,10 +1725,6 @@ export const hr = {
     // says what the student can do now, as sendStopped (INVENTAR §5.1).
     evidenceConflict:
       "Rad na poslužitelju razlikuje se od teksta na ovom uređaju. Tekst ostaje na uređaju i zasad se ništa ne šalje. Izvezite tekst i javite se podršci.",
-    // 3d-2c2b, owner approved 25 Oct (#87 c.6397773534): a send refused for
-    // good. The contract's "spremljen na ovom uređaju" fails the PRODUCT §5
-    // scan, so "ovom" is dropped.
-    sendRefused: "Tekst je spremljen na uređaju, ali ga poslužitelj nije primio. Ponovno učitajte stranicu.",
     // DAN-699 (#1876): the recorder stopped, so later changes stay only on
     // the device. Export keeps them; a reload does not resume sending. It
     // names no finished save: it shows while typing too (review c.6786923958).
@@ -3170,7 +3166,7 @@ export const editorHelpHr = {
     long: ["Duge rečenice", "Više od 40 riječi."],
     colloq: ["Razgovorni izrazi", "Riječi poput jako, puno, stvarno."],
     absolute: ["Preapsolutne tvrdnje", "Riječi poput dokazuje, uvijek, svi."],
-    first: ["Prvo lice", "Upute FPZG-a traže treće lice."],
+    first: ["Prvo lice", "Provjerite traže li upute Vašeg kolegija treće lice."],
     passive: ["Pasiv u nizu", "Tri ili više rečenica zaredom u pasivu."],
     trans: ["Prijelazi", "Odlomak bez vidljive veze s prethodnim."],
     short: ["Kratke rečenice u nizu", "Dvije kratke rečenice s istim početkom."],

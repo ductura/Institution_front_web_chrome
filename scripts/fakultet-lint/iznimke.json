@@ -37,7 +37,7 @@
   },
   {
     "datoteka": "src/lib/i18n/messages.hr.ts",
-    "broj": 7,
+    "broj": 6,
     "zadatak": "FAK-10",
     "razlog": "Tekst o uporabi alata i stilu piše pravila FPZG-a svima; tekst fakulteta dolazi s poslužitelja (FAK-10-SRV)."
   },
@@ -70,12 +70,6 @@
     "broj": 1,
     "zadatak": "FAK-4",
     "razlog": "Zadani stil navođenja je FPZG; uklanja se kad stil dođe iz važećeg profila (FAK-4-SRV)."
-  },
-  {
-    "datoteka": "packages/app/src/host/editor/hints/messages.hr.ts",
-    "broj": 1,
-    "zadatak": "ED-POB-163",
-    "razlog": "Savjet o trećem licu navodi pravilo jednog fakulteta svima."
   },
   {
     "datoteka": "packages/app/src/host/editor/lekta/lekta-check.ts",
