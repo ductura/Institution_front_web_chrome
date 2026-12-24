@@ -11,7 +11,7 @@ vi.mock("@/client/api", async (original) => ({
     operation === "projection.process-summary.post" ? summaryRead(input.body?.documentId) : { ok: false, status: 404, code: "not_found" },
 }));
 
-import { SubmittedOrigin } from "./StudentFacts";
+import { SubmittedFigures } from "./WorkFigures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,7 +22,7 @@ const summary = (characters: number) => ({ ok: true, status: 200, body: {
 
 let root: Root;
 let host: HTMLDivElement;
-const show = (documentId: string) => act(async () => root.render(createElement(SubmittedOrigin, { documentId, submittedAt: "2026-12-11T13:32:00Z", replayHref: "/reprodukcija" })));
+const show = (documentId: string) => act(async () => root.render(createElement(SubmittedFigures, { documentId, submittedAt: "2026-12-11T13:32:00Z", replayHref: "/reprodukcija" })));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -36,8 +36,7 @@ describe("how the submitted work came about", () => {
     summaryRead.mockResolvedValue(summary(431));
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
-    expect(host.querySelector("section")!.getAttribute("aria-label")).toBe("Činjenice o radu");
-    expect(host.textContent).toContain("431");
+    expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
     expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija"]);
   });
 
