@@ -420,7 +420,7 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
   const table = ["table", {}, ...caption, ["tbody", {}, ...body]];
   if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
-  return ["div", {}, table, ["p", { "data-table-source": "" }, fields.source]] as unknown as DOMOutputSpec;
+  return ["div", {}, table, ["p", { "data-table-source": "" }, `Izvor: ${fields.source}`]] as unknown as DOMOutputSpec;
 }
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {

@@ -130,6 +130,31 @@ test.describe("Mobile column-width preview", () => {
   }
 });
 
+for (const width of [1440, 390]) {
+  test(`a table stands as wide as the text, its title on one line, with three lines and no vertical ones at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = await openWork(page);
+    const table = editor.locator('[data-atom="table"]').first();
+    await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
+    await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
+    const look = await table.evaluate((block) => {
+      const css = (element: Element) => getComputedStyle(element);
+      const grid = block.querySelector("table")!, caption = block.querySelector("caption")!;
+      const words = document.createRange();
+      words.selectNodeContents(caption);
+      return {
+        wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
+        titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
+        sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
+        lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
+        upright: [grid, ...block.querySelectorAll("th, td")].flatMap((cell) => [css(cell).borderLeftStyle, css(cell).borderRightStyle]).filter((style) => style !== "none"),
+        between: [...block.querySelectorAll("td")].flatMap((cell) => [css(cell).borderTopStyle, css(cell).borderBottomStyle]).filter((style) => style !== "none"),
+      };
+    });
+    expect(look).toEqual({ wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
+  });
+}
+
 test("the cell bar merges a chosen rectangle and splits it again", async ({ page }) => {
   await openWork(page);
   // The fixture table: rows 0 to 2, three columns; row 1 columns 0 and 1 are already merged, row 2 is free.

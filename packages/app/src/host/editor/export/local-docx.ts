@@ -126,6 +126,9 @@ function caption(name: string, number: number, title: string | undefined, keepNe
 }
 const sourceLine = (source: string | undefined): string => (source ? styled("Caption", run(`${t.source} ${source}`)) : "");
 
+/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
+const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
+
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
   const width = Math.floor(ctx.textWidth / columns);
@@ -141,14 +144,14 @@ function table(node: TableNode, ctx: Ctx): string {
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
-      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}`
+      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${node.header && r === 0 ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
       c += span;
     }
     return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
+  const borders = line("top") + line("bottom");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
   return `${caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, true)}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${sourceLine(node.source)}`;
 }

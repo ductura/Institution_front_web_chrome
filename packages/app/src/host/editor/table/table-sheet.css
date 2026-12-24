@@ -1,0 +1,10 @@
+/* ED-IZGLED-TABLICE: a table on the sheet looks as it does in the Word file and in print (export/local-docx.ts and
+   local-print.ts): as wide as the text, three lines (above, under the heading row, below) and no vertical ones. The
+   faculties whose rules speak of lines ask for exactly that (FFZG, FFST, KIFOS, UNIZD); no rule found asks for a grid. */
+.ProseMirror [data-atom="table"] table { inline-size: 100%; border-collapse: collapse; border-block: 1px solid currentColor; }
+.ProseMirror [data-atom="table"] :is(td, th) { padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2; }
+.ProseMirror [data-atom="table"] th { border-block-end: 1px solid currentColor; }
+.ProseMirror [data-atom="table"] :is(caption, [data-table-source]) { text-align: start; text-indent: 0; font-size: 0.8333em; line-height: 1.2; }
+.ProseMirror [data-atom="table"] caption { padding-block-end: 4pt; }
+.ProseMirror [data-atom="table"] [data-table-source] { padding-block-start: 4pt; }
+.ProseMirror [data-atom="table"] { margin-block: 8pt; }
