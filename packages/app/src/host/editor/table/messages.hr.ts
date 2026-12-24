@@ -47,7 +47,7 @@ export const tableHr = {
   rowFill: "Boja retka",
   columnFill: "Boja stupca",
   cellRefused: "Dokument ne prihvaća ovaj tekst u ćeliji. Vraćen je prijašnji tekst.",
-  keysHint: "Tipkovnica: Tab i strelice prelaze među ćelijama, Enter ide u ćeliju ispod, Shift+strelice odabiru više ćelija, a Backspace ih prazni, Ctrl+Alt+strelica dolje ili desno dodaje redak ili stupac, Ctrl+Alt+Backspace briše redak, uz Shift stupac.",
+  keysHint: "Tipkovnica: Alt+F10 vodi do alata tablice, Tab i strelice prelaze među ćelijama, Enter ide u ćeliju ispod, Shift+strelice odabiru više ćelija, a Backspace ih prazni, Ctrl+Alt+strelica dolje ili desno dodaje redak ili stupac, Ctrl+Alt+Backspace briše redak, uz Shift stupac.",
   rowAdded: (row: number) => `Dodan je redak ispod ${row}. retka.`,
   columnAdded: (column: number) => `Dodan je stupac desno od ${column}. stupca.`,
   rowDeleted: (row: number) => `Obrisan je ${row}. redak.`,

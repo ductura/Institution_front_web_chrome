@@ -18,6 +18,8 @@ describe("where the plate of an object stands", () => {
     expect(plateTop(-500, { ...table, top: -540, bottom: 200 }, 240, stage)).toBe(-40);
     expect(plateTop(800, { ...table, top: 780, bottom: 900 }, 240, stage)).toBe(860 - 240 - 6);
     expect(plateTop(0, { ...table, top: -40, bottom: 100 }, 240, stage)).toBeNull();
+    // A window lower than the plate: never over the bar above the stage.
+    expect(plateTop(300, { ...table, top: 280, bottom: 320 }, 240, { ...stage, bottom: 330 })).toBe(126);
   });
 
   it("counts the way from the object to its open plate as near, but not the text around", () => {
