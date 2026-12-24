@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { HostContext, type HostValue } from "../../../context";
-import type { MatchCall } from "../../provenance/contract";
-import type { MatchRead } from "../../provenance/match-model";
-import type { ProvenanceCall } from "../../provenance/read";
+import type { MatchCall } from "../../../shared/provenance/contract";
+import type { MatchRead } from "../../../shared/provenance/match-model";
+import type { ProvenanceCall } from "../../../shared/provenance/read";
 import type { Outcome } from "./model";
 import type { HeaderRead, ReviewReads } from "./read";
 import type { ReviewExtras } from "./extras";

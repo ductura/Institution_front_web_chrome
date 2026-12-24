@@ -8,7 +8,7 @@ import { Checkbox, Dialog, DiffView } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
-import { historyReplayLink } from "../../teacher/n09/entry";
+import { historyReplayLink } from "../../shared/replay-entry/entry";
 import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import { workHistoryHr as t } from "./messages.hr";
 import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";

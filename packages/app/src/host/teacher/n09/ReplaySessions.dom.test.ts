@@ -11,7 +11,7 @@ import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps"
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { displayMessages as dm } from "./display.messages.hr";
-import type { ReplayTarget } from "./entry";
+import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { replayStart } from "./start";
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";

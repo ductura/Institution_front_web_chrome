@@ -137,8 +137,8 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
   });
 
   it("is mounted on the teacher's process summary page", () => {
-    const pages = readFileSync(join(import.meta.dirname, "..", "work", "pages.tsx"), "utf8");
-    expect(pages).toContain('import ParagraphOrigin from "../paragraph-origin/ParagraphOrigin";');
+    const pages = readFileSync(join(import.meta.dirname, "..", "..", "teacher", "work", "pages.tsx"), "utf8");
+    expect(pages).toContain('import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";');
     expect(pages).toMatch(/after=\{<><ParagraphOrigin documentId=\{documentId\} \/>/);
   });
 });

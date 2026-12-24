@@ -7,7 +7,7 @@
 // There are no default thresholds: a kind the server does not list has none. Only the institution
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
-import { ORIGIN_KINDS, type OriginKind } from "../../teacher/provenance/origin";
+import { ORIGIN_KINDS, type OriginKind } from "../../shared/provenance/origin";
 import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 

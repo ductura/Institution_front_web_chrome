@@ -1,7 +1,7 @@
 // NF-5 PG-3, PG-5, PG-7 and PG-9 of "Pregled rada": interface text as in Ductura_nastavnik.html, screen `pregled`
 // (data-nf5="PG-3" … "PG-9"). The assistant is named only "Asistent" (Q-10). No text draws a conclusion about
 // authorship; every share carries "nije dokaz autorstva" (Ustav v1.6 C-6). The input rhythm stays out (NF5-Q4).
-import type { OriginKind } from "../../provenance/origin";
+import type { OriginKind } from "../../../shared/provenance/origin";
 
 export const pgMessages = {
   // PG-3: the three notions next to the shares.

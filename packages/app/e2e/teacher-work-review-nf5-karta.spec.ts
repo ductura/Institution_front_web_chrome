@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./fixtures/test";
 import { assignmentId, documentId, profileBody, receiptPath, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
-import { markedTextMessages as t } from "../src/host/teacher/provenance/text-messages.hr";
+import { markedTextMessages as t } from "../src/host/shared/provenance/text-messages.hr";
 
 const review = `/aplikacija/nastavnik/rad/${documentId}/pregled?kartica=podrijetlo`;
 const H1 = "00000000-0000-4000-8000-0000000000b1";

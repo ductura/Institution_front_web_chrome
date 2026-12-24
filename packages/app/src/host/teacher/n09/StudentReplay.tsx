@@ -10,7 +10,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { useReplay } from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import type { ReplayTarget } from "./entry";
+import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { ReplayLoading } from "./ReplayBeginning";
 import { N09Player } from "./ReplayPage";
 import { usePasteThreshold } from "./usePasteThreshold";
