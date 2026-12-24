@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { setTheme, WCAG_TAGS } from "./a11y/check";
 import { expect, test } from "./fixtures/test";
 import { EARLIER, id, PASSAGE, submittedPath, teacherSubmitted } from "./fixtures/teacher-submitted";
+import { teacherReturns } from "./fixtures/teacher-submitted-more";
 
 test("a teacher reads a new submitted work, notes a passage and concludes the review", async ({ page }) => {
   const errors: string[] = [];
@@ -47,13 +48,47 @@ test("a teacher reads a new submitted work, notes a passage and concludes the re
   await page.getByRole("dialog").getByRole("button", { name: "Preuzmi osvrt" }).click();
   expect((await download).suggestedFilename()).toMatch(/^Ductura_Osvrt_V\d+\.html$/);
 
-  // An earlier submission is read only when it is compared.
+  // The earlier submission is read once: for the signs beside changed paragraphs, and then for the comparison.
   await page.getByRole("dialog").getByRole("button", { name: "Gotovo" }).click();
-  expect(saved.versionsRead).toEqual([]);
   await page.locator('[data-act="view:diff"]:visible').first().click();
   await expect(work.locator("ins").first()).toBeVisible();
   expect(saved.versionsRead).toEqual([EARLIER]);
   expect(errors).toEqual([]);
+});
+
+test("a teacher who comes back sees what changed since the comments, and goes on to the next work", async ({ page }) => {
+  await teacherReturns(page);
+  await page.goto(submittedPath);
+  const work = page.getByRole("region", { name: "Predani rad", exact: true }), popup = page.locator("#popup");
+  await expect(page.locator("#return-spot").getByRole("button", { name: "Nastavi: Kako vrt traje" })).toBeVisible();
+
+  // The paragraph that differs from the first submission carries a sign that opens the difference.
+  await expect(work.locator(".fr-changed")).toHaveCount(1);
+  await work.locator(".fr-changed").click();
+  await expect(popup.locator("ins").first()).toBeVisible();
+  await popup.getByRole("button", { name: "Zatvori" }).last().click();
+
+  // K goes through the comments in the order of the text; each says whether its paragraph changed.
+  await page.keyboard.press("k");
+  await expect(work.locator(".fr-hit")).toHaveText("Zajednički vrtovi");
+  await page.keyboard.press("k");
+  await expect(work.locator(".fr-hit")).toHaveText("Vrt opstaje kada");
+  const rail = page.locator("#rail");
+  await expect(rail.getByRole("button", { name: `Promijenjeno od V${EARLIER}` })).toHaveCount(1);
+  await expect(rail.getByText(`Bez promjene od V${EARLIER}`)).toBeVisible();
+
+  // A saved comment goes into the message; Esc in the bank gives the written text back.
+  await page.locator('[data-act="review"]:visible').first().click();
+  await page.locator("#reflection").fill("Dobar rad.");
+  await popup.getByRole("button", { name: "Iz banke" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#reflection")).toHaveValue("Dobar rad.");
+  await popup.getByRole("button", { name: "Iz banke" }).click();
+  await popup.getByRole("button", { name: "Navedite izvor" }).click();
+  await expect(page.locator("#reflection")).toHaveValue("Dobar rad.\n\nNavedite izvor ove tvrdnje.");
+  await popup.getByRole("button", { name: "Pregledaj kao student" }).click();
+  await popup.getByRole("button", { name: "Zaključi pregled" }).click();
+  await expect(popup.getByRole("link", { name: "Sljedeći rad" })).toHaveAttribute("href", new RegExp(id(700)));
 });
 
 test("prints the whole work, not the window", async ({ page }) => {
