@@ -17,6 +17,7 @@ import { N09Player } from "./ReplayPage";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { closeButton, flip, openLegend, setSpeed } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
+import { enterAt } from "./enter.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -110,7 +111,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const D = "aaaaaaaa-0000-4000-8000-000000000004";
     const record = buildRecord(startNode, [{ at: "10:00", events: [
       { edit: (tr) => { tr.insert(3, recordSchema.text("š")); } },
-      { edit: (tr) => { tr.split(end + 1, 1, [{ type: recordSchema.nodes.paragraph!, attrs: { nodeId: null } }]).setNodeAttribute(end + 2, "nodeId", D); } },
+      { edit: (tr) => { enterAt(tr, end + 1, D); } },
       { edit: (tr) => { tr.addMark(1, 5, recordSchema.marks.bold!.create()); } },
     ] }]);
     const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
@@ -135,7 +136,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const D = "aaaaaaaa-0000-4000-8000-000000000004";
     const record = buildRecord(startNode, [{ at: "10:00", events: [
       { edit: (tr) => { tr.insert(1, recordSchema.text("X")); } },
-      { edit: (tr) => { tr.split(end + 1, 1, [{ type: recordSchema.nodes.paragraph!, attrs: { nodeId: null } }]).setNodeAttribute(end + 2, "nodeId", D); } },
+      { edit: (tr) => { enterAt(tr, end + 1, D); } },
       { source: "paste", edit: (tr) => { tr.insert(end + 3, recordSchema.text("novo")); } },
     ] }]);
     const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
@@ -192,7 +193,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const twoParagraphs = async () => {
       const end = 1 + startNode.firstChild!.content.size;
       const enterAndWrite = (at: number, id: string): RecordSegmentPlan["events"] => [
-        { edit: (tr) => { tr.split(at, 1, [{ type: recordSchema.nodes.paragraph!, attrs: { nodeId: null } }]).setNodeAttribute(at + 1, "nodeId", id); } },
+        { edit: (tr) => { enterAt(tr, at, id); } },
         { source: "paste", edit: (tr) => { tr.insert(at + 2, recordSchema.text("novo")); } },
       ];
       const record = buildRecord(startNode, [{ at: "10:00", events: [...enterAndWrite(end, "aaaaaaaa-0000-4000-8000-000000000004"), ...enterAndWrite(end + 6, "aaaaaaaa-0000-4000-8000-000000000005")] }]);

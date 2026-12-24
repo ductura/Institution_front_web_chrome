@@ -175,7 +175,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const [popOpen, setPopOpen] = useState(start !== null);
   // Opened straight from another page the window leads back there; opened again from this page, back to this page.
   const [entered, setEntered] = useState(start !== null);
-  const leave = exit === undefined || exit.href === undefined || entered ? exit : { label: m.backToReplay };
+  const leaveTo = exit?.href;
+  const leave = exit === undefined || leaveTo === undefined || entered ? exit : { label: m.backToReplay };
   const savedStep = useReplayPosition(positionKey, record.total, popOpen && !quick, n === player.total ? record.total : stepOf(n), positionSession);
   const saved = savedStep === null ? null : shownOf(savedStep);
   const openRef = useRef<HTMLButtonElement>(null);

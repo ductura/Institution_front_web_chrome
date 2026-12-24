@@ -6,6 +6,7 @@ import { createBrowserReplayStepsV1 } from "@/client/replay-record/replay-steps"
 import { BLOCK_D, buildRecord, jcsOf, recordSchema, startNode } from "@/client/replay-record/replay-record.fixture";
 
 import { blockStep } from "./block-step";
+import { enterAt } from "./enter.fixture";
 import { newParagraphs } from "./new-paragraph";
 import { changeTexts, groupChanges } from "./panel-model";
 import { historiesOf } from "./video";
@@ -13,7 +14,7 @@ import { historiesOf } from "./video";
 const paragraph = recordSchema.nodes.paragraph!;
 const END_OF_A = 1 + startNode.firstChild!.content.size;
 /** Enter, as the editor records it: the split, then the identifier of the new paragraph. */
-const enter = (tr: Transform, at: number) => { tr.split(at, 1, [{ type: paragraph, attrs: { nodeId: null } }]).setNodeAttribute(at + 1, "nodeId", BLOCK_D); };
+const enter = (tr: Transform, at: number) => { enterAt(tr, at, BLOCK_D); };
 
 async function read(edit: (tr: Transform) => void) {
   const record = buildRecord(startNode, [{ at: "10:00", events: [{ edit }] }]);

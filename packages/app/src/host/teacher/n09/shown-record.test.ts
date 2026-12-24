@@ -9,6 +9,7 @@ import { buildRecordV4, V4_START_JCS, v4Schema } from "@/client/replay-record/re
 import { replayBlocks } from "@/components/replay/replay-view";
 
 import { blockStep } from "./block-step";
+import { enterAt, splitWith } from "./enter.fixture";
 import { sessionSpans } from "./model";
 import { shownRecord } from "./shown-record";
 import { replayStart } from "./start";
@@ -19,7 +20,7 @@ const paragraph = recordSchema.nodes.paragraph!;
 const BLOCK_E = "aaaaaaaa-0000-4000-8000-000000000005";
 const END_OF_A = 1 + startNode.firstChild!.content.size;
 /** Enter, as the editor records it: the split, then the identifier of the new paragraph. */
-const enter = (tr: Transform, at = END_OF_A) => { tr.split(at, 1, [{ type: paragraph, attrs: { nodeId: null } }]).setNodeAttribute(at + 1, "nodeId", BLOCK_D); };
+const enter = (tr: Transform, at = END_OF_A) => { enterAt(tr, at, BLOCK_D); };
 const type = (text: string, at: number): Edit => (tr) => { tr.insert(at, recordSchema.text(text)); };
 /** The identifier of the empty paragraph after the first one is written over. */
 const renamed: Edit = (tr) => { tr.setNodeAttribute(END_OF_A + 1, "nodeId", BLOCK_E); };
@@ -147,7 +148,7 @@ function losesNothing(record: Player, sessions: readonly ReplaySession[]) {
 describe("nothing of the record is lost by showing steps together", () => {
   const E = END_OF_A;
   it("with typing, two Enters in a row, a format and a second session", async () => {
-    const twice: Edit = (tr) => { enter(tr, E + 1); tr.split(E + 3, 1, [{ type: paragraph, attrs: { nodeId: null } }]).setNodeAttribute(E + 4, "nodeId", BLOCK_E); };
+    const twice: Edit = (tr) => { enter(tr, E + 1); enterAt(tr, E + 3, BLOCK_E); };
     const record = await read([
       plan("10:00", type("X", 1), twice, type("no", E + 3)),
       plan("11:00", (tr) => { tr.addMark(1, 4, recordSchema.marks.bold!.create()); }, type("Y", 1)),
@@ -201,7 +202,7 @@ describe("what is not joined", () => {
 
   it("a paragraph that came with its text: the record counts that text with the identifier", async () => {
     const { segments, head } = await buildRecordV4([[(state) => {
-      const tr = state.tr.split(state.doc.content.size - 1, 1, [{ type: v4Schema.nodes.paragraph!, attrs: { nodeId: BLOCK_D } }]);
+      const tr = state.tr; splitWith(tr, state.doc.content.size - 1, BLOCK_D);
       return tr.insertText("Novi", tr.doc.content.size - 1);
     }]]);
     const record = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
@@ -212,7 +213,7 @@ describe("what is not joined", () => {
 
   it("a second new paragraph and a paragraph taken out", async () => {
     // Two Enters are two changes, each with its own identifier.
-    const twice: Edit = (tr) => { enter(tr); tr.split(END_OF_A + 2, 1, [{ type: paragraph, attrs: { nodeId: null } }]).setNodeAttribute(END_OF_A + 3, "nodeId", BLOCK_E); };
+    const twice: Edit = (tr) => { enter(tr); enterAt(tr, END_OF_A + 2, BLOCK_E); };
     expect(await total(twice)).toEqual([4, 2]);
     expect(await total(enter, (tr) => { tr.delete(END_OF_A + 1, END_OF_A + 3); })).toEqual([3, 2]);
   });

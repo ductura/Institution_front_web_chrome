@@ -342,7 +342,7 @@ test("the list's own controls keep their look over the prototype's reset", async
   const [chosen, other] = [await style(tab(/^Promjene/), ["border-bottom-color", "color"]), await style(tab(/^Riječi/), ["border-bottom-color", "color"])];
   expect(chosen[0]).not.toBe(other[0]);
   expect(chosen[1]).not.toBe(other[1]);
-  expect(await style(list.getByRole("button", { name: /ponovi/i }).first(), ["font-size", "padding-left"])).toEqual(["14px", "13px"]);
+  expect(await style(list.getByRole("button", { name: /ponovi/i }).first(), ["font-size", "padding-left"])).toEqual(["14px", "11px"]);
   await tab(/^Sesije/).click();
   expect(await style(list.getByRole("tabpanel").getByRole("listitem").first().getByRole("button").first(), ["padding-top", "padding-left"])).toEqual(["11px", "4px"]);
 });

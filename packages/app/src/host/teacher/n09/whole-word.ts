@@ -27,7 +27,7 @@ function inside(chars: readonly string[], i: number): boolean {
  */
 export function wordSpan(was: readonly string[], now: readonly string[], start: number, removed: number, inserted: number): { at: number; from: number; wasTo: number; nowTo: number } {
   let at = start;
-  // A repeated letter leaves the place of an addition open ("d" + "obra d" + "ruga"): the one between two words is taken.
+  // A repeated letter leaves the place of an addition free ("d" + "obra d" + "ruga"): the one between two words is taken.
   const alone = removed === 0 ? { chars: now, other: was, size: inserted } : inserted === 0 ? { chars: was, other: now, size: removed } : null;
   if (alone !== null) {
     const { chars, other, size } = alone;

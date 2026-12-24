@@ -21,6 +21,7 @@ export function TopBar({ review, work, compare = false, onCompare, note, onSearc
   exit?: Exit; closeRef: Ref<HTMLElement>; onClose: () => void;
 }) {
   const leave = <><KindIcon name="close" /><span>{exit.label}</span></>;
+  const leaveTo = exit.href;
   // One wrapper for the first row of the window: the quick review and the note stand under the bar, and neither of them
   // coming or going draws the bar anew.
   return (
@@ -52,8 +53,8 @@ export function TopBar({ review, work, compare = false, onCompare, note, onSearc
           <button type="button" className="q" aria-label={m.barLook} onClick={onLook}>
             <KindIcon name="look" /><span>{m.barLook}</span>
           </button>
-          {exit.href === undefined
-            ? <button ref={closeRef as Ref<HTMLButtonElement>} type="button" className="q zatvori" aria-label={exit.label} onClick={onClose}>{leave}</button>
+          {leaveTo === undefined
+            ?<button ref={closeRef as Ref<HTMLButtonElement>} type="button" className="q zatvori" aria-label={exit.label} onClick={onClose}>{leave}</button>
             : <a ref={closeRef as Ref<HTMLAnchorElement>} className="q zatvori" aria-label={exit.label} href={exit.href}>{leave}</a>}
         </nav>
       </header>
