@@ -44,8 +44,8 @@ button:active:not(:disabled){scale:none}
 /* On the page it is marked as every other kind of insertion, in the neutral colour of the rules. */
 ins.k-dod{background:var(--rule)}
 
-/* The way back to another page is a real link; it looks as the prototype's button. */
-.zatvori{text-align:center;text-decoration:none;text-underline-offset:auto}
+/* The way back to another page is a real link; it looks as the prototype's button, without the app's transition on links. */
+.zatvori{transition:initial;text-align:center;text-decoration:none;text-underline-offset:auto}
 
 /* A chapter's name longer than any of the prototype's (data-long): it is cut with an ellipsis before it reaches the controls. */
 @media(min-width:901px){.kon .lij:has([data-long]),.kon [data-long]{min-width:0}.kon [data-long]{max-width:230px}.kon [data-long] span{overflow:hidden;text-overflow:ellipsis}}
