@@ -426,7 +426,7 @@ export const hr = {
       items: {
         authorship: {
           q: `Tvrdi li ${APP_NAME} tko je napisao rad?`,
-          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek.`,
+          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek.`,
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
@@ -780,7 +780,7 @@ export const hr = {
       titleStart: "Otvorite rad.",
       titleEnd: "Student vidi da ste ga otvorili.",
       introStart:
-        "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu ni ne računa mjeru o studentu, a ",
+        "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu o studentu, a ",
       introBold: "student vidi tko je otvorio rad, objavljene komentare i isti sažetak procesa. Privatne bilješke nastavnika nisu dio tog prikaza.",
       tools: {
         map: { name: "Karta podrijetla", hint: "gdje je tekst ušao izvana" },
