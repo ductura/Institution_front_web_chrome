@@ -14,6 +14,7 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import { textMenuEntries } from "../toolbar/context-menu-model";
 import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
+import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
@@ -22,6 +23,13 @@ import { selectionFacts, useSelectionActions } from "./selection-actions";
 
 type Open = { readonly at: { x: number; y: number }; readonly entries: readonly MenuEntry[]; readonly tableId: string | null; readonly object: MenuObject | null };
 type Props = { editor: Editor; workId: string; version: number | undefined };
+
+/** The place of the table the menu was opened on; null when it is gone. */
+function tablePos(editor: Editor, id: string | null | undefined): number | null {
+  let found: number | null = null;
+  if (id) editor.state.doc.forEach((node, pos) => { if (node.type.name === "table" && node.attrs.nodeId === id) found = pos; });
+  return found;
+}
 
 export function TextMenu({ editor, workId, version }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -47,10 +55,12 @@ export function TextMenu({ editor, workId, version }: Props) {
       const entries: readonly MenuEntry[] | null = tableId
         ? [{ kind: "heading", label: tableHr.dialogTitle },
           { kind: "item", id: "chartBar", label: tableHr.chartBar },
-          { kind: "item", id: "chartLine", label: tableHr.chartLine }]
+          { kind: "item", id: "chartLine", label: tableHr.chartLine },
+          { kind: "item", id: "tableToText", label: convertHr.tableToText }]
         : object
         ? [{ kind: "heading", label: t.object.names[object.node.type.name] ?? t.object.other },
           ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
+          ...(object.node.type.name === "table" ? [{ kind: "item", id: "tableToText", label: convertHr.tableToText } as const] : []),
           { kind: "item", id: "removeObject", label: t.object.remove }]
         : textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
@@ -93,6 +103,9 @@ export function TextMenu({ editor, workId, version }: Props) {
       onSelect={(id) => {
         if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
+        } else if (id === "tableToText") {
+          const pos = open?.object?.pos ?? tablePos(editor, open?.tableId);
+          if (pos !== null && editor.commands.setNodeSelection(pos)) run(id);
         } else if (open?.object) {
           if (id === "openObject") opensObject(editor, open.object)?.();
           else removeObject(editor, open.object);

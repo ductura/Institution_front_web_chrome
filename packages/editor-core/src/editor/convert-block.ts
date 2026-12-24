@@ -1,0 +1,184 @@
+/**
+ * ED-POB-99 "Pretvori u": the whole blocks the selection touches become another kind of block, in one step.
+ *
+ * `planConversion` never changes anything. It says what the new form cannot carry, so the student sees it first:
+ *   - `blocked`: content of the work or the record of where text came from would be gone (a citation in a heading,
+ *     pasted text in a table, whose cells hold no marks). There is no transaction then.
+ *   - `losses`: only the look or a link to the block goes (alignment, colours, a cross-reference without its target).
+ * All text stays, in its order. A block that only changes its kind keeps its id, so comments and origin stay with it.
+ */
+import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
+import { closeHistory } from "@tiptap/pm/history";
+import { AllSelection, NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+
+import { BOX_KINDS, MAX_TABLE_CELLS, type BoxKind } from "../document/document/schema";
+import { canBeHeading } from "./citation";
+import { commentHighlightKey } from "./comment-anchor";
+import { crossReferenceTargets } from "./cross-references";
+import { validBlockAtom } from "./extensions-v4";
+import { blockAtomToAttrs } from "./interop-v4";
+
+export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
+export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin";
+export type Blocked = "nothing" | "otherBlock" | "atoms" | "pasted" | "separator" | "tableInvalid";
+export type Conversion =
+  | { readonly blocked: Blocked }
+  | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null };
+
+const TEXT_BLOCKS: readonly string[] = ["paragraph", "heading", "bulletItem", "orderedItem", "quote"];
+const REFERABLE: readonly string[] = ["heading", "box", "table"];
+/** Marks that say where text came from; they go only with the text (`createProvenanceGuard`). */
+const PROVENANCE: readonly string[] = ["paste", "imported"];
+const CELL = "|";
+
+type Span = { readonly from: number; readonly to: number; readonly blocks: readonly PmNode[] };
+
+/** The top-level blocks the selection touches. A range that ends at the very start of a block does not touch it. */
+function spanOf(state: EditorState): Span | null {
+  const { $from, $to, from, to } = state.selection;
+  if (state.selection instanceof NodeSelection && state.selection.node.isBlock && $from.depth === 0) return { from, to, blocks: [state.selection.node] };
+  // Ctrl+A selects the document itself, not a place in its first block.
+  if (state.selection instanceof AllSelection) return { from: 0, to: state.doc.content.size, blocks: state.doc.children };
+  if ($from.depth === 0) return null;
+  let last = $to.index(0);
+  if (last > $from.index(0) && $to.pos <= $to.start(1)) last -= 1;
+  const blocks: PmNode[] = [];
+  const start = $from.before(1);
+  let end = start;
+  for (let i = $from.index(0); i <= last; i += 1) { blocks.push(state.doc.child(i)); end += state.doc.child(i).nodeSize; }
+  return { from: start, to: end, blocks };
+}
+
+const some = (node: PmNode, test: (child: PmNode) => boolean): boolean => {
+  let found = false;
+  node.descendants((child) => { if (!found && test(child)) found = true; return !found; });
+  return found;
+};
+
+/** The kind all blocks of the selection already have, or null when they differ. */
+export function currentKind(state: EditorState): ConvertTarget | null {
+  const kinds = new Set((spanOf(state)?.blocks ?? []).map((node) => node.type.name === "heading" ? `heading${String(node.attrs.level)}`
+    : node.type.name === "box" ? `box:${String(node.attrs.kind)}` : node.type.name));
+  return kinds.size === 1 ? [...kinds][0] as ConvertTarget : null;
+}
+
+/** The targets this schema can hold, in the order they are offered. */
+export function convertTargets(state: EditorState): ConvertTarget[] {
+  const has = (name: string) => state.schema.nodes[name] !== undefined;
+  return [
+    "paragraph", "heading1", "heading2", "heading3",
+    ...(["bulletItem", "orderedItem", "quote", "table"] as const).filter(has),
+    ...(has("box") ? BOX_KINDS.map((kind) => `box:${kind}` as const) : []),
+  ];
+}
+
+export function planConversion(state: EditorState, target: ConvertTarget): Conversion {
+  const span = spanOf(state);
+  if (!span || currentKind(state) === target) return { blocked: "nothing" };
+  if (span.blocks.length === 1 && span.blocks[0]!.type.name === "table") {
+    return target === "paragraph" ? tableToText(state, span) : { blocked: "otherBlock" };
+  }
+  if (span.blocks.some((node) => node.type.name !== "box" && !TEXT_BLOCKS.includes(node.type.name))) return { blocked: "otherBlock" };
+  // A box holds paragraphs only: it is read through them.
+  const lines = span.blocks.flatMap((node) => (node.type.name === "box" ? node.children : [node]));
+  if (target === "table") return linesToTable(state, span, lines);
+  return linesToBlocks(state, span, lines, target);
+}
+
+/** The references of the work to a block that will no longer be a target. */
+function losesReferences(state: EditorState, span: Span, staysTarget: boolean): boolean {
+  if (staysTarget) return false;
+  const targets = new Set(crossReferenceTargets(state.doc).map(({ id }) => id as string));
+  const gone = new Set(span.blocks.filter((node) => REFERABLE.includes(node.type.name)).map((node) => node.attrs.nodeId as string).filter((id) => targets.has(id)));
+  return gone.size > 0 && some(state.doc, (node) => node.type.name === "crossReference" && gone.has(node.attrs.targetId as string));
+}
+
+function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[], target: Exclude<ConvertTarget, "table">): Conversion {
+  const { nodes } = state.schema;
+  const heading = target.startsWith("heading");
+  const box = target.startsWith("box:") ? target.slice(4) : null;
+  const type: NodeType | undefined = heading ? nodes.heading : box ? nodes.paragraph : nodes[target];
+  if (!type || (box && !nodes.box)) return { blocked: "nothing" };
+  if (heading && !lines.every(canBeHeading)) return { blocked: "atoms" };
+  const losses = new Set<Loss>();
+  const level = heading ? Number(target.slice(-1)) : null;
+  const kept = lines.map((line) => {
+    const attrs: Record<string, unknown> = { ...(level ? { level } : {}) };
+    for (const [name, value] of Object.entries(line.attrs)) {
+      if (heading && name === "level") continue;
+      if (type.spec.attrs && name in type.spec.attrs && !(name === "level" && line.type.name === "heading")) attrs[name] = value;
+      else if (value !== null && value !== 0 && line.type.name !== "heading") losses.add(name === "level" ? "level" : name === "variantGroup" ? "variant" : "align");
+    }
+    return type.create(attrs, line.content);
+  });
+  if (losesReferences(state, span, heading && span.blocks.every((node) => node.type.name === "heading"))) losses.add("references");
+
+  const tr = closeHistory(state.tr);
+  const simple = !box && span.blocks.every((node) => node.type.name !== "box");
+  if (simple) {
+    // The text is never taken out, so its origin, its comments and the caret stay where they are.
+    let pos = span.from;
+    for (const node of kept) { tr.setNodeMarkup(pos, type, node.attrs); pos += node.nodeSize; }
+    return { blocked: null, losses: [...losses], tr, tablePos: null };
+  }
+  // Out of the boxes first (from the last, so the earlier places hold), then the kinds, then the new box round all.
+  let pos = span.to;
+  for (const node of [...span.blocks].reverse()) {
+    pos -= node.nodeSize;
+    if (node.type.name !== "box") continue;
+    const range = tr.doc.resolve(pos + 2).blockRange(tr.doc.resolve(pos + node.nodeSize - 2));
+    if (!range) return { blocked: "otherBlock" };
+    tr.lift(range, 0);
+  }
+  pos = span.from;
+  for (const node of kept) { if (tr.doc.nodeAt(pos)?.type !== type || heading) tr.setNodeMarkup(pos, type, node.attrs); pos += node.nodeSize; }
+  if (box) {
+    const range = tr.doc.resolve(span.from + 1).blockRange(tr.doc.resolve(pos - 1));
+    if (!range) return { blocked: "otherBlock" };
+    tr.wrap(range, [{ type: nodes.box!, attrs: { kind: box } }]);
+  }
+  return { blocked: null, losses: [...losses], tr, tablePos: null };
+}
+
+/** Lines "a | b" become rows; a shorter line gets empty cells at its end. */
+function linesToTable(state: EditorState, span: Span, all: readonly PmNode[]): Conversion {
+  const type = state.schema.nodes.table;
+  if (!type) return { blocked: "nothing" };
+  const lines = all.filter((line) => line.content.size > 0);
+  if (lines.some((line) => some(line, (child) => !child.isText))) return { blocked: "atoms" };
+  if (lines.some((line) => some(line, (child) => child.marks.some((mark) => PROVENANCE.includes(mark.type.name))))) return { blocked: "pasted" };
+  if (!lines.some((line) => line.textContent.includes(CELL))) return { blocked: "separator" };
+  const cells = lines.map((line) => line.textContent.split(CELL).map((cell) => cell.trim()));
+  const width = Math.max(...cells.map((row) => row.length));
+  if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
+  const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
+  const valid = validBlockAtom("table", { rows, header: rows.length > 1, stripes: false, landscape: false });
+  if (!valid) return { blocked: "tableInvalid" };
+  const losses: Loss[] = [];
+  if (lines.some((line) => some(line, (child) => child.marks.length > 0))) losses.push("marks");
+  if (losesReferences(state, span, false)) losses.push("references");
+  if (commentHighlightKey.getState(state)?.find(span.from, span.to).length) losses.push("comments");
+  const tr = closeHistory(state.tr);
+  // Writing goes on after the table, so the sheet never ends with it.
+  const after = tr.doc.resolve(span.to).nodeAfter;
+  const blocks = [type.create(blockAtomToAttrs(valid)), ...(after?.isTextblock && !after.type.spec.code ? [] : [state.schema.nodes.paragraph!.create()])];
+  tr.replaceWith(span.from, span.to, blocks);
+  tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
+  return { blocked: null, losses, tr, tablePos: span.from };
+}
+
+/** Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. */
+function tableToText(state: EditorState, span: Span): Conversion {
+  const { attrs } = span.blocks[0]!;
+  const { paragraph } = state.schema.nodes;
+  const line = (text: string) => paragraph!.create(null, text === "" ? null : state.schema.text(text));
+  const texts = [attrs.title, ...(attrs.rows as string[][]).map((row) => row.join(` ${CELL} `)), attrs.source]
+    .filter((text): text is string => typeof text === "string" && text !== "");
+  const losses: Loss[] = ["tableOrigin"];
+  if (attrs.headerFill || attrs.stripes || attrs.landscape || (attrs.cellFills as unknown[] | null)?.length || (attrs.merges as unknown[] | null)?.length) losses.unshift("tableLook");
+  if (losesReferences(state, span, false)) losses.push("references");
+  const tr = closeHistory(state.tr);
+  tr.replaceWith(span.from, span.to, texts.map(line));
+  tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
+  return { blocked: null, losses, tr, tablePos: null };
+}
