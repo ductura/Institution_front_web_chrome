@@ -13,8 +13,8 @@ const REPO = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const STEM = new RegExp(["izmi", "šlj"].join(""), "i");
 const ASCII_STEM = new RegExp(["izmi", "slj"].join(""), "i");
 const EXCEPTION_SENTENCE = ["dijelom ili u potpunosti izmi", "šljeni"].join("");
-// FAK-10 (D-340): only the copy of the server catalogue and version 2 of the notice, which students have confirmed, quote it.
-const EXCEPTION_FILES = new Set(["locales/hr.ts", "src/components/student/obavijest/notice-tools.ts"]);
+// FAK-10 (D-340): only version 2 of the notice, which students have confirmed, quotes it.
+const EXCEPTION_FILES = new Set(["src/components/student/obavijest/notice-tools.ts"]);
 
 // Copies of server contract vectors and recorded golden vectors. They must stay byte-equal to the server's until
 // BEZ-IZMISLJENO-SRV lands and the generated contract is regenerated (never by hand); then this list shrinks to nothing.

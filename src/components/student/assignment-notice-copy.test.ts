@@ -212,9 +212,12 @@ describe("the text on the use of tools by template version", () => {
 
   it("template 2 is the server catalogue's text and template 3 names no faculty", () => {
     const { tools } = hr.teacher;
+    // The ten uses of paragraph 4 are no longer in the catalogue: their exact text is held by the pin above.
     const { purposes, conditions, alwaysBanned, source, heading } = noticeTools(2);
-    expect({ purposes, conditions, alwaysBanned, source, heading }).toEqual({
-      purposes: tools.purposes, conditions: Object.values(tools.conditions), alwaysBanned: Object.values(tools.alwaysBanned),
+    expect(alwaysBanned).toHaveLength(10);
+    expect(alwaysBanned).toContain("prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;");
+    expect({ purposes, conditions, source, heading }).toEqual({
+      purposes: tools.purposes, conditions: Object.values(tools.conditions),
       source: tools.source, heading: hr.student.toolsHeading,
     });
     expect(JSON.stringify(noticeTools(3))).not.toMatch(/FPZG|čl\.|članak|stavak/);
