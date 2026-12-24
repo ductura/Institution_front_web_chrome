@@ -64,8 +64,8 @@ describe("event facts", () => {
     const facts = Object.fromEntries([...host.querySelectorAll("dl > div")].map((row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]));
     expect(Object.keys(facts)).toEqual(["Što", "Kada", "Gdje", "Zašto", "Kako", "Navedeni izvori"]);
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
-    expect(facts["Kada"]).toBe("Promjena 2, sesija 1");
-    expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”Odlomaka kojih nema u završnoj verziji: 1.");
+    expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
+    expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”.Odlomaka kojih nema u završnoj verziji: 1.");
     expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
     expect(facts["Navedeni izvori"]).toContain("Izmišljeni 2020");
     act(() => host.querySelector<HTMLButtonElement>("li button")!.click());

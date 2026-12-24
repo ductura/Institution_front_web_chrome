@@ -40,7 +40,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd>{changeSourceLabel(change)}</dd></div>
+        <div><dt>{em.how}</dt><dd>{em.sentence(changeSourceLabel(change))}</dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>

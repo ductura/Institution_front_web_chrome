@@ -13,8 +13,9 @@ export const eventMessages = {
     added || removed
       ? [added && `Dodano znakova: ${added}.`, removed && `Uklonjeno znakova: ${removed}.`].filter(Boolean).join(" ")
       : "Bez promjene teksta.",
-  moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : ""),
-  place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} završne verzije` + (chapter ? `, poglavlje „${chapter}”` : ""),
+  moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : "") + ".",
+  sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
+  place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} završne verzije` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
   gone: "Odlomak nije u završnoj verziji.",
   goneMany: (n: number) => `Odlomaka kojih nema u završnoj verziji: ${n}.`,
   noPlace: "Zapis ne navodi odlomak.",

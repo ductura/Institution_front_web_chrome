@@ -15,7 +15,8 @@ for (const role of ["student", "teacher"] as const) {
     await page.keyboard.press("Enter");
     const answers = view.locator("dl > div");
     await expect(answers.locator("dt")).toHaveText(["Što", "Kada", "Gdje", "Zašto", "Kako"]);
-    await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1");
+    await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1.");
+    await expect(answers.nth(4).locator("dd")).toHaveText(/^\p{Lu}.*[^.]\.$/u);
     await expect(answers.nth(2).locator("dd")).toContainText("završne verzije");
     await expect(answers.nth(3).locator("dd")).toHaveText("Razlog nije zabilježen.");
     await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
@@ -50,6 +51,6 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   await paragraphs.nth(1).focus();
   await page.keyboard.press("Enter");
   // Each citation is two recorded steps: the source, then its mark in the text.
-  await expect(view.locator("dl > div").nth(1).locator("dd")).toHaveText("Promjena 8, sesija 3");
+  await expect(view.locator("dl > div").nth(1).locator("dd")).toHaveText("Promjena 8, sesija 3.");
   await expect(view.locator("dl > div").nth(5).locator("dd")).toContainText("Ogledić");
 });
