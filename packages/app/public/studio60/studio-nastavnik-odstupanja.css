@@ -28,3 +28,5 @@
 .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn{position:relative;min-height:43px}
 .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn::after{content:"";position:absolute;inset:-2px 0}
 }
+/* Dok zaglavlje još nije preslagano (core.js ga iscrta i odmah fokusira gumb), stari gumb „Nastavnik” mora moći primiti fokus; preslagivanje ga zatim vraća na „Više”. */
+.d30 .d-head > .d-role[data-sys=teacher]{display:inline-flex!important}

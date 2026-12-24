@@ -123,7 +123,7 @@ export function slozi() {
     "    new MutationObserver(uskladi).observe(meni, { attributes: true, attributeFilter: ['hidden'] });\n" +
     "    // Esc, X i klik na pozadinu zatvaraju prozor u istom koraku, prije nego što fokus ponovno dobije gumb „Više” (modalni prozor odbija fokus izvan sebe);\n" +
     "    // izbornik se zatvara istim klikom na gumb kao i prije, pa core.js zna njegovo stanje.\n" +
-    "    const zatvori = vrati => { if (okno.open) okno.close(); if (!meni.hidden) tipka.click(); if (vrati) tipka.focus(); else setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) (tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'))?.focus(); }); };\n" +
+    "    const zatvori = vrati => { if (okno.open) okno.close(); if (!meni.hidden) tipka.click(); const zivi = () => tipka.isConnected ? tipka : document.querySelector('[data-sys=teacher]'); if (vrati) zivi()?.focus(); setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) zivi()?.focus(); }); };\n" +
     "    okno.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zatvori(true); } });\n" +
     "    meni.querySelector('.su-vise-x').addEventListener('click', e => { e.stopPropagation(); zatvori(true); });\n" +
     "    okno.addEventListener('click', e => { if (e.target === okno) zatvori(true); });\n" +
