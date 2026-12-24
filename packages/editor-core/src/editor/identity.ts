@@ -534,6 +534,11 @@ export function nodeIdFixesOf(step: Step): readonly { pos: number; id: unknown }
   return step instanceof SetNodeIds ? step.fixes : null;
 }
 
+/** A step that sets the ids of a step of this plugin at the places another writer's change moved them to (`foreign-steps.ts`). */
+export function movedNodeIds(fixes: readonly { pos: number; id: unknown }[]): Step {
+  return new SetNodeIds(fixes);
+}
+
 /**
  * Ids that more than one block of `doc` holds, compared the way the validator
  * compares them. Only content the state was created with can hold one; it is

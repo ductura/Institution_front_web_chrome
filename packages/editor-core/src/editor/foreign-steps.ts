@@ -4,12 +4,13 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { AttrStep, DocAttrStep, Step, type Mappable } from "@tiptap/pm/transform";
+import { DocAttrStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 
 import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
 import type { DocumentSource } from "../document/document/schema";
 import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { movedNodeIds, nodeIdFixesOf } from "./identity";
 
 // Object identity only, as for stored documents (`isStoredLoad`): metadata could be set by any plugin or paste.
 // The value says which of the transaction's steps are the other writer's: the rest take this writer's unconfirmed
@@ -100,22 +101,34 @@ export function readForeignSteps(doc: PmNode, version: 4 | 5, events: readonly {
 type Unconfirmed = { step: Step; inverted: Step; origin: Transaction };
 
 /**
- * The step that gave this writer's new block its id, when the other writer changed the kind of the same block.
- * The library drops it, because a new kind replaces the block's opening; two blocks would then carry one id.
- * Only for the block that still has the id it had before the step, and only while another block has that id too.
+ * This writer's step over the others' changes. The library drops the id of a new block when another writer changed the
+ * kind of the same block, because a new kind replaces the block's opening; two blocks would then carry one id. Such an
+ * id stays, but only for the block that still has the id it had before the step, and only while that one is no block's
+ * own: none at all, or one another block has too.
  */
-function keptId({ step, inverted }: Unconfirmed, mapping: Mappable, doc: PmNode): Step | null {
-  if (!(step instanceof AttrStep) || step.attr !== "nodeId" || !(inverted instanceof AttrStep)) return null;
-  const pos = mapping.map(step.pos, 1);
-  if (doc.nodeAt(pos)?.attrs.nodeId !== inverted.value) return null;
-  let blocks = 0;
-  doc.descendants((node) => {
-    if (node.attrs.nodeId === inverted.value) blocks += 1;
+function moved({ step, inverted }: Unconfirmed, mapping: Mappable, doc: PmNode): Step | null {
+  const fixes = nodeIdFixesOf(step);
+  const before = nodeIdFixesOf(inverted);
+  if (fixes === null || before === null) return step.map(mapping);
+  const old = new Map(before.map(({ pos, id }) => [pos, id]));
+  const out = fixes.flatMap(({ pos, id }) => {
+    const place = mapping.mapResult(pos, 1);
+    return place.deletedAfter && !needsId(doc, place.pos, old.get(pos)) ? [] : [{ pos: place.pos, id }];
   });
-  return blocks > 1 ? new AttrStep(pos, step.attr, step.value) : null;
+  return out.length === 0 ? null : movedNodeIds(out);
 }
 
-/** `receiveTransaction` of `prosemirror-collab` for steps of others only, with `keptId` where it drops a step. */
+function needsId(doc: PmNode, pos: number, old: unknown): boolean {
+  const node = doc.nodeAt(pos);
+  if (!node || !("nodeId" in node.attrs) || node.attrs.nodeId !== old) return false;
+  let blocks = 0;
+  doc.descendants((other) => {
+    if (other.attrs.nodeId === old) blocks += 1;
+  });
+  return old === null || blocks > 1;
+}
+
+/** `receiveTransaction` of `prosemirror-collab` for steps of others only, with `moved` for this writer's ids. */
 function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Transaction {
   const own = (plugin.getState(state) as { unconfirmed: readonly Unconfirmed[] }).unconfirmed;
   const { tr } = state;
@@ -128,7 +141,7 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Tra
     const from = own.length - i;
     const mapping = tr.mapping.slice(from);
     const { doc } = tr;
-    const step = item.step.map(mapping) ?? keptId(item, mapping, doc);
+    const step = moved(item, mapping, doc);
     if (!step || tr.maybeStep(step).failed) return;
     inner.mapping.setMirror(from - 1, tr.steps.length - 1);
     unconfirmed.push({ step, inverted: step.invert(doc), origin: item.origin });
