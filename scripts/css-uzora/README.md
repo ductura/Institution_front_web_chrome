@@ -140,6 +140,7 @@ Obje strane uvijek otvara isti preglednik, zadano Chromium. Redom: `UZOR_PREGLED
 
 - Jednako znači: jednako u izmjerenim stanjima. Zadnji redci ispisa kažu koliko je kontrola ispitano i koje se funkcije uzora nisu izvele.
 - Od popisa s više od 8 jednakih redaka potpuno se ispituju 4, a ostali samo jednim klikom; ono što oni otvore dalje se ne istražuje. Ista kontrola (isti tekst i isto mjesto) ispituje se u prvom stanju u kojem se pojavi, a ne u svakoj kombinaciji s drugima.
+- Kontrola koja je ispitana dok je bila vidljiva, a u drugom stanju ostane skrivena s drugim podatkom, ne ispituje se s njim; ispis kaže koliko ih je.
 - Do stanja do kojih se dolazi samo određenim nizom radnji ili podatkom (npr. određena riječ u pretrazi) istraživanje ne dolazi. Navedi ih u `stanja`.
 - Vremenski tijek mjeri se nakon 0,6 s i nakon još 5 s. Zaustavni kadrovi usred animacije se ne uspoređuju, nego njezino ime, trajanje, krivulja, odgoda i kadrovi.
 - Klase, `id` i `data-*` se ne uspoređuju. Mjere se njihov izgled i ponašanje.

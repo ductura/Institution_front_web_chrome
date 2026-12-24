@@ -11,9 +11,9 @@ const UPIS = "rad";
 export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 400 };
 
 export class Pokrivenost {
-  ispitane = new Map(); kratke = new Set(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;
-  preskoci(k, razlog) { if (!this.ispitane.has(k.kljuc)) this.preskocene.set(k.kljuc, { opis: k.opis, razlog }); }
-  ispitana(k) { this.ispitane.set(k.kljuc, k.opis); this.preskocene.delete(k.kljuc); }
+  ispitane = new Map(); srodne = new Set(); kratke = new Set(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;
+  preskoci(k, razlog) { if (!this.ispitane.has(k.kljuc)) this.preskocene.set(k.kljuc, { opis: k.opis, razlog, srodna: k.srodna }); }
+  ispitana(k) { this.ispitane.set(k.kljuc, k.opis); this.srodne.add(k.srodna); this.preskocene.delete(k.kljuc); }
 }
 
 /** Jedan par stranica koji redom izvodi zadatke; pamti u kojem je stanju da ga ne otvara iznova bez potrebe. */

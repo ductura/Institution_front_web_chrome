@@ -170,7 +170,11 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   o.korijeni.forEach(([a], i) => { if (!zbroj.korijeni.has(i)) nije(`korijen „${a}” nije nađen ni u jednom stanju`, "sve"); });
   const ispitane = new Map(pokrivenosti.flatMap((p) => [...p.ispitane]));
   const preskocene = new Map(pokrivenosti.flatMap((p) => [...p.preskocene]).filter(([k]) => !ispitane.has(k)));
-  for (const { opis: k, razlog } of preskocene.values()) if (!razlog.startsWith("izuzeto")) nije(`kontrola ${k}: ${razlog}`, "istraživanje");
+  // Ista kontrola (tekst, mjesto i vrsta radnje) ispitana je dok je bila vidljiva, a skrivena je samo s drugim podatkom,
+  // npr. „Sesija 3” koja u suženom popisu vodi na drugi redni broj.
+  const srodne = new Set(pokrivenosti.flatMap((p) => [...p.srodne]));
+  const drugiPodatak = [...preskocene.values()].filter((x) => /^(nije vidljiva|iza otvorenog)/.test(x.razlog) && srodne.has(x.srodna));
+  for (const { opis: k, razlog, srodna } of preskocene.values()) if (!razlog.startsWith("izuzeto") && !drugiPodatak.some((x) => x.srodna === srodna && x.razlog === razlog)) nije(`kontrola ${k}: ${razlog}`, "istraživanje");
   // Skripte iz kojih se nije izvela nijedna imenovana funkcija nisu dio ovog zaslona.
   const skripte = new Map();
   for (const [kljuc, izvedena] of funkcije) {
@@ -183,7 +187,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
     nedosegnuto: [...nedosegnuto].map(([sto, gdje]) => `${sto} [${[...gdje].slice(0, 2).join("; ")}${gdje.size > 2 ? ` i još ${gdje.size - 2}` : ""}]`),
     probnih: o.probniPodaci === false ? null : new Set(probni).size,
-    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
+    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], drugiPodatak: drugiPodatak.map((x) => x.opis), izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
   };
 }
 

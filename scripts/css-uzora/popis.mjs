@@ -362,7 +362,7 @@ export function kontrole(preskoci) {
     const izvanProzora = Boolean(e.closest("[inert]")) || Boolean(modalni && !modalni.contains(e));
     const skupina = [oblik(e), e.getAttribute("role") ?? "", e.getAttribute("type") ?? "", oblik(e.parentElement), djelovanje.map(([k, v]) => `${k}=${k.startsWith("data-") ? v.split(/[:\d]/)[0].slice(0, 20) : ""}`).join()].join("¦");
     nadjene.push({
-      broj, kljuc: `${potpis}¦${redni}`, skupina, opis: u.opisi(e), oznaka: e.tagName.toLowerCase(), vrsta: e.getAttribute("type") ?? "", uloga: e.getAttribute("role") ?? "", slusa,
+      broj, kljuc: `${potpis}¦${redni}`, srodna: [e.tagName, cisto(e.getAttribute("aria-label") ?? e.textContent), djelovanje.map(([k]) => k).join(), e.parentElement?.id || oblik(e.parentElement)].join("¦"), skupina, opis: u.opisi(e), oznaka: e.tagName.toLowerCase(), vrsta: e.getAttribute("type") ?? "", uloga: e.getAttribute("role") ?? "", slusa,
       izuzeta: preskoci.findIndex((x) => e.closest(x)), nativna, onemogucena: e.matches(":disabled,[aria-disabled=true]"), upis: e.isContentEditable || e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && ["text", "search", "email", "url", "tel", "password", "number", ""].includes(e.getAttribute("type") ?? "")),
       hvat: /resize|grab|move/.test(c.cursor), nedostupna: izvanProzora ? "iza otvorenog prozora" : vidljiva ? "" : "nije vidljiva",
     });

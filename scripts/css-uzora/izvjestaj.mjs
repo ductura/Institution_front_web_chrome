@@ -79,6 +79,7 @@ export function ispis(r, { sve = false } = {}) {
   if (p.istrazeno) {
     redci.push(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; samo klikom ispitano ${p.samoKlik} kontrola iz dugih popisa, izuzeto ${p.izuzeto.length}`);
     if (p.nemaIh.length > 0) redci.push(`  stanja kojih na toj širini na uzoru nema: ${p.nemaIh.join(", ")}`);
+    if (p.drugiPodatak.length > 0) redci.push(`  ispitano s jednim podatkom, a s drugim ostalo skriveno: ${p.drugiPodatak.length} (${p.drugiPodatak.slice(0, sve ? undefined : 3).join(", ")}${!sve && p.drugiPodatak.length > 3 ? " …" : ""})`);
     for (const x of p.izuzeto) redci.push(`  izuzeto: ${x}`);
     const redom = p.skripte.filter((x) => x.izvedeno > 0);
     const nisu = (x) => (x.neizvedene.length === 0 ? "" : ` (nisu: ${x.neizvedene.toSorted().slice(0, sve ? undefined : 8).join(", ")}${!sve && x.neizvedene.length > 8 ? " …" : ""})`);
