@@ -94,6 +94,7 @@ test("an empty table looks like one at once: thin lines and pale places on the s
   await editor.locator("p").first().click();
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+  await expect(page.locator("[data-table-grid]")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const table = editor.locator('[data-atom="table"]').first();
@@ -293,9 +294,7 @@ test.describe("the plate acts on the table the student works in, wherever the mo
     await clickBarTool(page, "insert", /^Umetni\b/u);
     await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
     const dialog = page.getByRole("dialog", { name: "Tablica" });
-    await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-    await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nPrvi | 1901\nDrugi | 1902");
-    await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+    await dialog.locator('[data-square="3,2"]').click();
     await expect(page.locator('.ProseMirror [data-atom="table"]')).toHaveCount(2);
     await cellOf(page, 1, 0, 0).scrollIntoViewIfNeeded();
     return counts(page);
