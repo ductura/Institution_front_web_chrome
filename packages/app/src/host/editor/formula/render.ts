@@ -1,13 +1,11 @@
 /**
- * Local formula rendering for the host (KaTeX 0.16.22, same version as the old
- * package, bundled: no CDN, no network). Output is KaTeX HTML plus MathML for
+ * Local formula rendering for the host (KaTeX, bundled: no CDN, no network). Output is KaTeX HTML plus MathML for
  * screen readers. `trust` stays off, so `\href`, `\url` and `\includegraphics`
  * are refused; `throwOnError` is off for the fallback so a half-typed formula
  * shows its source instead of throwing. Inputs over the v4 schema limits are
  * refused before KaTeX sees them.
  *
- * The stylesheet and fonts come from the katex package stylesheet (relative
- * font URLs only); import it where the formula is mounted.
+ * The stylesheet and fonts come from the katex package (relative font URLs only); paint.ts loads them.
  */
 
 import katex from "katex";

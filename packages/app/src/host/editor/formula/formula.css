@@ -1,0 +1,5 @@
+/* A formula is drawn in its own place: a large negative space would otherwise carry a part of it over the text around.
+   KaTeX lays a formula out in .katex-base parts (and one .katex-tag); the margin leaves room for what rightly reaches out of them,
+   such as slanted letters, \smash and \mathllap. `clip` keeps the baseline and the width, which `hidden` would change. */
+.katex .katex-base,
+.katex .katex-tag { overflow: clip; overflow-clip-margin: 2em; }

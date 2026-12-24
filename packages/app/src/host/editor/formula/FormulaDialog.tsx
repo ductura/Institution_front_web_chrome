@@ -29,8 +29,6 @@ import { buildShape, findShapes, shapeAtCaret, shapeKeys, type FoundShape, type 
 import { HOLE, applyTemplate, countHoles, hasHoles, nextHole } from "./templates.ts";
 import { isMultiline } from "./units.ts";
 
-import "katex/dist/katex.min.css";
-
 export type FormulaDialogResult = { kind: FormulaKind; tex: string };
 
 export type FormulaDialogProps = {
