@@ -4,6 +4,7 @@ import { act, createElement as h, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { myNumbersText } from "../../student/my-numbers/messages.hr";
 import { writingPaceHr as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -39,6 +40,13 @@ describe("WritingPaceCard", () => {
     expect(host.querySelector("[data-testid=pace-due]")?.textContent).toBe("Rok: 20. 12. 2026.");
     expect(host.querySelectorAll("[data-testid=pace-history] li")).toHaveLength(2);
     expect(host.textContent).not.toMatch(/ocjen|bodov|%/i);
+  });
+  it("says who sees the figures and never claims that only the student does", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    await mount();
+    expect(host.querySelector("[data-testid=pace-readers]")?.textContent).toBe(t.readers);
+    for (const text of [t.readers, myNumbersText.lead]) { expect(text).toContain("nastavnik"); expect(text).toContain("članovi tima"); }
+    for (const texts of [t, myNumbersText]) for (const text of Object.values(texts)) if (typeof text === "string") expect(text).not.toMatch(/samo vi/i);
   });
   it("the card counts the editor's live words (same source as the footer), not the stored count", async () => {
     api.mockResolvedValue({ ok: true, status: 200, body: BODY });
