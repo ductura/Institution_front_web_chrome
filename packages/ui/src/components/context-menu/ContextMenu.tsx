@@ -14,6 +14,8 @@ export type ContextMenuProps = {
   label: string;
   /** Keep attached to a toolbar button while its enclosing popover scrolls. */
   followAnchor?: boolean;
+  /** Its own rule for where it stands, from its size and the window's (viewport pixels); by default at `anchor`. */
+  place?: (size: { width: number; height: number }, viewport: { width: number; height: number }) => Point;
   onSelect: (id: string) => void;
   onClose: () => void;
 };
@@ -39,7 +41,7 @@ function ownPx(at: Point, menu: Element): Point {
  * over the enabled items (disabled ones are shown but skipped and do nothing), Enter or Space
  * picks, Escape and Tab close it, and the focus goes back to what had it.
  */
-export function ContextMenu({ anchor, entries, label, followAnchor = false, onSelect, onClose }: ContextMenuProps) {
+export function ContextMenu({ anchor, entries, label, followAnchor = false, place, onSelect, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
   const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
@@ -49,8 +51,10 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
   // and stay put while the menu is open: re-running them would run the cleanup, which hands the focus
   // back to where it was, and on a narrow screen that focus scrolls the page and closes the menu (ED-06).
   const close = useRef(onClose);
+  const ownPlace = useRef(place);
   useLayoutEffect(() => {
     close.current = onClose;
+    ownPlace.current = place;
   });
 
   useLayoutEffect(() => {
@@ -64,7 +68,8 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       ? { anchor, rect }
       : null;
     const { width, height } = menu.getBoundingClientRect();
-    setPlaced(ownPx(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }), menu));
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    setPlaced(ownPx(ownPlace.current?.({ width, height }, viewport) ?? placeMenu(anchor, { width, height }, viewport), menu));
   }, [open, anchor, followAnchor]);
 
   useEffect(() => {

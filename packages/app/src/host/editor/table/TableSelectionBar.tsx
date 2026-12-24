@@ -3,7 +3,6 @@
 // ED-CIJELI (C-60): the table's tools, a small plate over the table (`plate/ObjectPlate.tsx`) with a row of menus
 // (`TableMenus.tsx`). It acts on the table under the mouse, or else on the one with the focus or the selection. Click a cell to choose it; several cells chosen in the grid (`table-range.ts`) take the merge, the fill
 // and the removal together. In a work that cannot hold or write the table it says why instead of vanishing.
-import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -16,18 +15,22 @@ import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { ObjectPlate } from "../plate/ObjectPlate";
 import { ColumnPreview } from "./ColumnPreview";
-import { TableMenus } from "./TableMenus";
+import { Shape, TableMenus } from "./TableMenus";
+import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
   canMergeRect, cellOfTarget, clampCell, gridTarget, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, writeTable,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
 
+type Place = { grid: Element | null; row: number; column: number };
 type Props = { editor: Editor | null; schemaVersion: number | undefined };
 
 export function TableSelectionBar({ editor, schemaVersion }: Props) {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
-  const [at, setAt] = useState<{ grid: Element | null; row: number; column: number }>({ grid: null, row: 0, column: 0 });
+  const [at, setPlace] = useState<Place>({ grid: null, row: 0, column: 0 });
+  // The same cell said again is no change: a choice under way answers every change of `at` with the cell it already has.
+  const [setAt] = useState(() => (next: Place) => setPlace((was) => (was.grid === next.grid && was.row === next.row && was.column === next.column ? was : next)));
   // The cells chosen in the grid, and the first cell of a choice begun with the button (a touch screen has no Shift).
   const [range, setRange] = useState<{ grid: Node; rect: Rect } | null>(null);
   const [pick, setPick] = useState<{ grid: Node; start: { row: number; column: number } } | null>(null);
@@ -45,13 +48,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       // A tap fires focusin and click. A choice begun with the button is never carried to another table.
       setPick(previous => previous?.grid === grid ? previous : null);
       if (!cell) return;
-      setAt({ grid, ...cell });
+      setAt({ grid, row: cell.row, column: cell.column });
       setRefused(false);
     };
     const onRange = (event: Event) => {
       const chosen = (event as CustomEvent<TableRangeDetail>).detail;
       setRange(chosen && event.target instanceof Node ? { grid: event.target, rect: chosen.rect } : null);
-      if (chosen) setAt({ grid: event.target instanceof Element ? event.target : null, ...chosen.cell });
+      if (chosen) setAt({ grid: event.target instanceof Element ? event.target : null, row: chosen.cell.row, column: chosen.cell.column });
     };
     const onCopied = (event: Event) => setAnnounce((event as CustomEvent<boolean>).detail ? t.cut : t.copied);
     const onEmptied = (event: Event) => setAnnounce(t.emptied((event as CustomEvent<number>).detail));
@@ -95,7 +98,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       dom.removeEventListener(TABLE_REFUSED_EVENT, onRefused);
       untrack();
     };
-  }, [editor]);
+  }, [editor, setAt]);
 
   // Back in the body text the bar goes away: it would lie over the sheet for a table nobody is working in.
   const inText = Boolean(editor && !editor.isDestroyed && editor.view.dom.ownerDocument.activeElement === editor.view.dom && !(editor.state.selection instanceof NodeSelection));
@@ -130,7 +133,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     grid.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)?.focus({ preventScroll: true });
   };
   const availability = tableAvailability(editor.schema, schemaVersion, editor.isEditable);
-  if (!availability.enabled) return <ObjectPlate {...plate} object={grid} onLeave={toCell}><p role="status" data-table-bar-off="">{availability.reason}</p></ObjectPlate>;
+  if (!availability.enabled) return <ObjectPlate {...plate} object={grid} onLeave={toCell}><p role="status" data-says="" data-table-bar-off="">{availability.reason}</p></ObjectPlate>;
 
   const cell = clampCell(table, own);
   const rect = chosen ?? rectOf(cell, cell);
@@ -152,22 +155,24 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setPick(null);
     if (chosen && (action === "merge" || action === "rowDelete" || action === "columnDelete")) setAt({ grid, row: rect.row, column: rect.column });
   };
-  return (
+  return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
-      {!picking && <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+      <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withRectFill(table, rect, color))}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
-        onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />}
-      {picking && <div data-table-range="">
-        <span role="status">{t.lastCell}</span>
-        <Button tone="quiet" aria-label={t.cancelRange} onClick={toggleRange}>{t.cancel}</Button>
-      </div>}
+        onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />
+      {start && <>
+        <button type="button" className={menuStyles.tool} aria-label={t.cancelRange} title={t.cancelRange} onMouseDown={(event) => event.preventDefault()} onClick={toggleRange}>
+          <Shape name="cancel" /><span>{t.cancel}</span>
+        </button>
+        {picking ? <p role="status" data-says="">{t.lastCell}</p> : <p aria-hidden="true" data-says="">{t.rangeStatus(rect.rowSpan, rect.columnSpan)}</p>}
+      </>}
       <p role="status" data-heard="" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}{chosen && ` ${t.rangeStatus(chosen.rowSpan, chosen.columnSpan)}.`}</p>
       <p data-heard="" data-table-keys="">{t.keysHint}</p>
-      {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
-      {refused && <p role="alert">{t.barRefused}</p>}
+      {refused && <p role="alert" data-says="">{t.barRefused}</p>}
     </ObjectPlate>
-  );
+    {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
+  </>;
 }

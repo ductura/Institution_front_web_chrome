@@ -22,6 +22,7 @@
 :root[data-editor-look]:not([data-theme="light"]) {
   --ground: #191a1a;
   --menu-ground: var(--ground); /* every menu and small plate over the sheet: the colour of the tools row, opaque */
+  --menu-shadow: 0 3px 12px rgb(0 0 0 / 22%);
   --chrome: #222323;
   --raised: #2c2d2c;
   --card: #292a29;
@@ -697,6 +698,7 @@
   /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
   --chrome: #faf9f6;
   --menu-ground: var(--chrome);
+  --menu-shadow: 0 3px 12px rgb(0 0 0 / 12%);
   --raised: #fffefa;
   --card: #fffefa;
   --hover: #ebe9e1;

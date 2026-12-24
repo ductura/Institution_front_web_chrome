@@ -2,7 +2,7 @@
 // ED-TRAKA-TABLICE: the commands of the table's plate as one row of menus. Every command keeps the name it has in the
 // "Uredi tablicu" dialog; one that cannot run now stays in its menu, unavailable, with the reason under it.
 import { ContextMenu, Icon, type MenuEntry, type MenuPoint } from "@ductura/ui";
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -10,6 +10,7 @@ import { requestShortcutList } from "../../../../../../src/components/editor/com
 import { tableImageMessages as names } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, coveredCells } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
+import { plateMenuPlace } from "../plate/plate-place";
 import { captionHr } from "../caption/messages.hr.ts";
 import { convertHr } from "../convert/messages.hr.ts";
 import { ToolbarMenuLayer } from "../toolbar/ToolbarBehaviour";
@@ -26,28 +27,34 @@ const SHAPES = {
   cells: <path d="M2 3h12v10H2zM8 3v10M2 8h6" />,
   look: <path d="M2 3h12v10H2zM2 6h12M4.5 4.5h7M4.5 8.5h7M4.5 10.7h4" />,
   title: <path d="M3 3h10M8 3v5M2.5 11h11M4.5 13.5h7" />,
+  cancel: <path d="M4 4l8 8M12 4l-8 8" />,
   more: <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2.4" />,
 } satisfies Record<string, ReactNode>;
-const Shape = ({ name }: { name: keyof typeof SHAPES }) => (
+export const Shape = ({ name }: { name: keyof typeof SHAPES }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
 );
 
 function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: string; icon: ReactNode; bare?: boolean; entries: MenuEntry[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
+  const tool = useRef<HTMLButtonElement>(null);
   const layer = useContext(ToolbarMenuLayer);
   const close = () => setAnchor(null);
   useEscLayer(anchor !== null, close);
   return <>
-    <button type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={bare ? label : undefined}
+    <button ref={tool} type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={label}
       // With the mouse the focus stays in the cell, and the menu gives it back there: the writer goes on typing.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        setAnchor({ x: box.left, y: box.bottom + 6 });
+        setAnchor({ x: box.left, y: box.bottom });
       }}>
       {icon}{!bare && <span>{label}</span>}{!bare && <Icon name="chevronDown" />}
     </button>
-    {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect} />, layer ?? document.body)}
+    {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect}
+      place={(size, viewport) => {
+        const own = tool.current!, plate = own.closest<HTMLElement>("[data-object-plate]") ?? own;
+        return plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport);
+      }} />, layer ?? document.body)}
   </>;
 }
 

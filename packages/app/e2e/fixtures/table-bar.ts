@@ -7,7 +7,7 @@ export const tableBar = (page: Page) => page.locator("[data-table-bar]");
 export async function barItem(page: Page, menu: string, item: string): Promise<Locator> {
   const opener = tableBar(page).getByRole("button", { name: menu, exact: true });
   await opener.click();
-  const found = page.getByRole("menu", { name: menu, exact: true }).getByRole("menuitem", { name: item, exact: true });
+  const found = page.getByRole("menu", { name: menu, exact: true }).getByRole(menu === "Boje" ? "menuitemradio" : "menuitem", { name: item, exact: true }).first();
   await expect(found).toBeVisible();
   return found;
 }

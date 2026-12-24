@@ -17,6 +17,10 @@
 .tool:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: -2px; }
 .tool > svg { flex: none; }
 .tool > span + svg { inline-size: 10px; block-size: 10px; margin-inline-start: -2px; }
+/* Upright beside the table there is room for the drawings only: the names are said and shown under the mouse. */
+:global([data-place="side"]) .tool { inline-size: 34px; justify-content: center; padding: 0; }
+:global([data-place="side"]) .tool > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+:global([data-place="side"]) .tool > span + svg { display: none; }
 /* The colour the cell has now; crossed when it has none. */
 .fill { flex: none; inline-size: 15px; block-size: 15px; box-sizing: border-box; border: 1px solid var(--ink-3); border-radius: 4px; }
 .fill[data-empty] { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--error) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
@@ -24,3 +28,5 @@
   .tool { min-inline-size: 44px; block-size: 44px; justify-content: center; padding-inline: 6px; gap: 5px; }
   .tool > span + svg { display: none; } /* room for the names; the button still says it opens a menu */
 }
+/* The narrowest phones: the names stay whole, their drawings give way. */
+@media (max-width: 350px) { .tool > svg:has(+ span) { display: none; } }
