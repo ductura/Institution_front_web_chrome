@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { aiDeclarationMessages } from "../../ai-declaration/messages.hr";
-import { matchText } from "../../provenance/match-messages.hr";
-import { provenanceText } from "../../provenance/messages.hr";
-import { originText } from "../../provenance/origin-messages.hr";
+import { matchText } from "../../../shared/provenance/match-messages.hr";
+import { provenanceText } from "../../../shared/provenance/messages.hr";
+import { originText } from "../../../shared/provenance/origin-messages.hr";
 import { eventLogMessages } from "../../review/event-log/messages.hr";
 import { teacherAiLabels } from "../ai-attachments/messages.hr";
 import { teacherWorkMessages } from "../messages.hr";
-import { forbiddenInReview, NEVER } from "./forbidden";
+import { forbiddenInReview, NEVER } from "../../../shared/work-review/forbidden";
 import { reviewMessages } from "./messages.hr";
 import { pgMessages } from "./pg-messages.hr";
 

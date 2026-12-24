@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pinReplay, replayEntry, replayLink } from "../n09/entry";
+import { pinReplay, replayEntry, replayLink } from "../../shared/replay-entry/entry";
 import { Icon } from "./StudioIcons";
 import styles from "./studio-dialog.module.css";
 

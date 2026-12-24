@@ -11,7 +11,7 @@ const rule = (css: string, selector: string) => css.slice(css.indexOf(`${selecto
 
 describe("VIZ-POLIR-3: content stays inside its panel", () => {
   it(".body in work-page.module.css is one shrinkable column", () => {
-    const css = read("../../../app/src/host/teacher/n07/work-page.module.css");
+    const css = read("../../../app/src/host/shared/work-page/work-page.module.css");
     expect(rule(css, ".body")).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
     expect(rule(css, ".body > *")).toMatch(/min-width:\s*0/);
   });

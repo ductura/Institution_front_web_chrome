@@ -12,7 +12,7 @@ import type { FrameRead } from "./read";
 const read = vi.hoisted(() => vi.fn<() => Promise<FrameRead>>());
 vi.mock("./read", () => ({ readFrame: read }));
 vi.mock("./task-context", () => ({ useTaskContext: () => null, taskHeading: () => "Rad" }));
-vi.mock("../n07/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => children }));
+vi.mock("../../shared/work-page/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => children }));
 vi.mock("../revision", () => ({
   RevisionSection: ({ children }: { children: (slots: object) => ReactNode }) => children({}),
 }));

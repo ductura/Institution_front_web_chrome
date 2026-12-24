@@ -4,12 +4,12 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { readOfParts } from "../../../student/work/origin/model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 import type { ReviewExtras } from "./extras";
 import { Composition, Given, Notes, Places } from "./PgSections";
 import type { Outcome } from "./model";
 import type { ReviewReads } from "./read";
-import { forbiddenInReview } from "./forbidden";
+import { forbiddenInReview } from "../../../shared/work-review/forbidden";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -7,7 +7,7 @@ import { workFrameMessages as t } from "../teacher/n06/messages.hr";
 import { Icon } from "../teacher/n06/StudioIcons";
 import { sessionRows, totals } from "../teacher/n06/timeline-model";
 import { duration } from "../teacher/n10/model";
-import { replayLink } from "../teacher/n09/entry";
+import { replayLink } from "../shared/replay-entry/entry";
 import { useRegion } from "../settings/region/use-region";
 import s from "./overview.module.css";
 import replay from "./replay.module.css";

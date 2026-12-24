@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@ductura/ui";
 
-import { WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
+import { WorkPanel, workPageStyles as styles } from "../work-page/WorkPage";
 
 import ReportExclusions from "../report-exclusions/ReportExclusions";
 import type { ExclusionsPort } from "../report-exclusions/port";

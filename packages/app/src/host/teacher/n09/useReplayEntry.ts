@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { commentReturn, replayEntry } from "./entry";
+import { commentReturn, replayEntry } from "../../shared/replay-entry/entry";
 import { n09Messages as m } from "./messages.hr";
 
 function subscribe(notify: () => void) {

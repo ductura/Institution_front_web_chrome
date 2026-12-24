@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_STAMP, dateOptions, formatDeadline, regionOf, type Stamp } from "../settings/region/region";
 import { entryWho } from "./comments/model";
-import { matchRows } from "./provenance/match-model";
-import { FAKE_FINDING } from "./provenance/fake-match";
+import { matchRows } from "../shared/provenance/match-model";
+import { FAKE_FINDING } from "../shared/provenance/fake-match";
 import { rowsOf as eventRows } from "./review/event-log/model";
 import { rowsOf as rhythmRows } from "./review/rhythm/model";
 import { stateOf } from "./work/review/model";
