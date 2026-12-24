@@ -117,7 +117,7 @@ Iz `package.json` datoteka u WEB repou (`packages/app`, `packages/editor-core`, 
 | @tiptap/core, @tiptap/pm, @tiptap/extension-* | 3.33.0 | MIT |
 | dexie | 4.4.7 | Apache-2.0 |
 | highlight.js | 11.11.1 | BSD-3-Clause |
-| katex | 0.16.22 (`packages/app`), katex u `src/components` | MIT |
+| katex | 0.19.1 (`packages/app`, `src/components`) | MIT (kod), OFL-1.1 (fontovi) |
 | pdfjs-dist, hunspell-asm | vidi lockfile | Apache-2.0, MIT |
 
 ### Izravne ovisnosti koje se isporučuju (SRV)
@@ -342,7 +342,7 @@ Izvor: lockfileovi iz §1; licence iz npm registra.
 | is-potential-custom-element-name | 1.0.1 | MIT |
 | jose | 6.2.18 | MIT |
 | jsdom | 26.1.0 | MIT |
-| katex | 0.16.22 | MIT |
+| katex | 0.19.1 | MIT (kod), OFL-1.1 (fontovi) |
 | keygrip | 1.1.0 | MIT |
 | koa | 3.3.0 | MIT |
 | koa-compose | 4.1.0 | MIT |

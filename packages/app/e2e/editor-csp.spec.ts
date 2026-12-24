@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import type { Locator } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { openDraft } from "./fixtures/editor-draft";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -145,4 +146,58 @@ test("a formula is laid out on the sheet and in its window without a refused sty
   await expect(page.getByRole("dialog", { name: "Formula", exact: true }).locator("math").first()).toBeVisible();
   expect(await page.evaluate(() => window.__cspViolations ?? [])).toEqual([]);
   expect(logged).toEqual([]);
+});
+
+// ED-FORMULA-OKVIR: a large negative space inside a formula would draw a part of it over the text around.
+test("a formula is drawn in its own place, and an ordinary one is drawn whole", async ({ page }) => {
+  // The editor is opened three times.
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const drawn = async (tex: string) => {
+    const sheet = await openEditor(page, tex);
+    const drawing = sheet.locator("[data-formula] .katex-html").first();
+    await drawing.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.evaluate(() => document.fonts.ready);
+    /** Where the plain `x` stands, and the room KaTeX parts may reach out into. */
+    const place = await drawing.locator(".mathnormal", { hasText: "x" }).first().evaluate((el) => {
+      const { left, top } = el.getBoundingClientRect();
+      return { left, top, room: 2 * parseFloat(getComputedStyle(el).fontSize) };
+    });
+    return { drawing, place };
+  };
+  /** The largest change of a colour (0 to 255) in the view when the drawing is changed: 0 means it could not be seen there. */
+  const seen = async (drawing: Locator, clip: { x: number; y: number; width: number; height: number }, change: (el: Element) => void) => {
+    const before = await page.screenshot({ clip, caret: "hide" });
+    await drawing.evaluate(change);
+    const after = await page.screenshot({ clip, caret: "hide" });
+    return page.evaluate(async (pictures) => {
+      const [one, two] = await Promise.all(pictures.map(async (picture) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(picture), (c) => c.charCodeAt(0))], { type: "image/png" }));
+        const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      }));
+      return one!.reduce((most, value, i) => Math.max(most, Math.abs(value - two![i]!)), 0);
+    }, [before.toString("base64"), after.toString("base64")]);
+  };
+  const hide = (el: Element) => { (el as HTMLElement).style.visibility = "hidden"; };
+
+  const up = await drawn(String.raw`x\\[-12em]ZZZ`);
+  const height = 6 * up.place.room;
+  expect.soft(await seen(up.drawing, { x: up.place.left - 100, y: up.place.top - up.place.room - height, width: 300, height }, hide), "above").toBe(0);
+  const left = await drawn(String.raw`\mathllap{ZZZ\hspace{12em}}x`);
+  const beside = { x: left.place.left - 300, y: left.place.top - 20, width: 300 - left.place.room, height: 60 };
+  expect.soft(await seen(left.drawing, beside, hide), "beside").toBe(0);
+
+  const { drawing } = await drawn(String.raw`\left(\frac{a_1}{\smash{b^{2}}}\right)+\sum_{i=1}^{n} f_i+\mathllap{xy}\sqrt{\hat{c}}\ne d`);
+  const box = (await drawing.boundingBox())!;
+  const whole = { x: box.x, y: box.y - 40, width: box.width, height: box.height + 80 };
+  const noClip = (el: Element) => { for (const part of el.querySelectorAll<HTMLElement>(".katex-base")) part.style.clipPath = "none"; };
+  const noRoom = (el: Element) => { for (const part of el.querySelectorAll<HTMLElement>(".katex-base")) part.style.clipPath = "inset(0)"; };
+  // A clip may shade the edge of a letter by a few steps; a cut letter is far more.
+  const SHADE = 8;
+  expect(await seen(drawing, whole, noClip), "without the clip").toBeLessThanOrEqual(SHADE);
+  // The comparison does see a cut and a drawing: with no room around the parts, and hidden, it differs.
+  expect(await seen(drawing, whole, noRoom), "cut").toBeGreaterThan(100);
+  expect(await seen(drawing, whole, hide), "hidden").toBeGreaterThan(100);
 });
