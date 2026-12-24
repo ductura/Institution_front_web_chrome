@@ -24,6 +24,9 @@ type ReadProps = {
   targetId: string;
   onFollow: (targetId: string, touch: boolean) => boolean | void;
   onRemove?: () => boolean;
+  /** ED-POB-96: points the reference to another place; absent, the work cannot be written. */
+  onChange?: (targetId: string) => boolean;
+  includeFirstLevelChapters?: boolean;
   onClose: () => void;
 };
 
@@ -32,17 +35,22 @@ export function CrossReferenceDialog(props: InsertProps | ReadProps) {
   return props.mode === "insert" ? <InsertReference {...props} /> : <ReadReference {...props} />;
 }
 
-function InsertReference({ document, onInsert, includeFirstLevelChapters, onClose }: InsertProps) {
-  const [error, setError] = useState(false);
+/** The places a reference can point to, by group. */
+function sectionsOf(document: ProseMirrorNode, includeFirstLevelChapters: boolean | undefined) {
   const options = crossReferenceTargets(document)
     .filter(({ inPicker, group }) => inPicker || (includeFirstLevelChapters && group === "chapters"));
-  const sections = Object.entries(t.groups).map(([group, label]) => ({
+  return Object.entries(t.groups).map(([group, label]) => ({
     label,
     items: options.filter((target) => target.group === group),
   })).filter(({ items }) => items.length > 0);
+}
+
+function InsertReference({ document, onInsert, includeFirstLevelChapters, onClose }: InsertProps) {
+  const [error, setError] = useState(false);
+  const sections = sectionsOf(document, includeFirstLevelChapters);
   return (
     <OglModal title={t.title} onClose={onClose} error={error ? t.unavailable : undefined}>
-      {options.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
+      {sections.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
       {sections.map(({ label, items }) => (
         <section aria-label={label} key={label}>
           <h3>{label}</h3>
@@ -50,24 +58,26 @@ function InsertReference({ document, onInsert, includeFirstLevelChapters, onClos
             onClick={() => { if (onInsert(target.id)) onClose(); else setError(true); }} />)}
         </section>
       ))}
-      {options.length > 0 && <OglNote>{t.hint}</OglNote>}
+      {sections.length > 0 && <OglNote>{t.hint}</OglNote>}
     </OglModal>
   );
 }
 
 function ReadReference(props: ReadProps) {
   const [error, setError] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const touched = useRef(false);
   const firstOption = useRef<HTMLButtonElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
   const anchor = useMemo(() => ({ current: props.anchor }), [props.anchor]);
   const targets = crossReferenceTargets(props.document);
   useEscLayer(true, props.onClose, { popover: true, returnTo: () => props.anchor });
 
   useEffect(() => {
     // Never put initial focus on the destructive action of a broken link.
-    const frame = requestAnimationFrame(() => { firstOption.current?.focus({ preventScroll: true }); });
+    const frame = requestAnimationFrame(() => { (firstOption.current ?? choices.current?.querySelector("button"))?.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);
-  }, [props.anchor]);
+  }, [props.anchor, choosing]);
 
   function finish(applied: boolean) {
     if (applied) props.onClose();
@@ -76,8 +86,27 @@ function ReadReference(props: ReadProps) {
 
   const target = targets.find(({ id }) => id === props.targetId);
   const remove = props.onRemove;
+  const { onChange } = props;
+  const sections = onChange ? sectionsOf(props.document, props.includeFirstLevelChapters)
+    .map((section) => ({ ...section, items: section.items.filter(({ id }) => id !== props.targetId) })).filter(({ items }) => items.length > 0) : [];
+  // A new window, so that it is placed again by its own size.
+  if (choosing && onChange) return (
+    <Popover key="choose" open label={t.change} anchor={anchor} onClose={props.onClose}>
+      <div className={styles.choose} ref={choices}>
+        {sections.map(({ label, items }) => (
+          <section aria-label={label} key={label}>
+            <h3>{label}</h3>
+            {items.map((item) => <OglEntry key={item.id} icon="Hash" title={item.label}
+              onClick={() => finish(onChange(item.id))} />)}
+          </section>
+        ))}
+      </div>
+      {error && <p className={styles.error} role="alert">{t.unavailable}</p>}
+      <div className={styles.actions}><button type="button" className={styles.lnk} onClick={() => { setError(false); setChoosing(false); }}>{t.back}</button></div>
+    </Popover>
+  );
   return (
-    <Popover open label={t.title} anchor={anchor} onClose={props.onClose}>
+    <Popover key="read" open label={t.title} anchor={anchor} onClose={props.onClose}>
       <p className={styles.name}>{t.title}</p>
       <p className={styles.text}>
         {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
@@ -90,6 +119,8 @@ function ReadReference(props: ReadProps) {
           onClick={(event) => {
             if (props.onFollow(target.id, event.detail > 0 && touched.current) === false) setError(true);
           }}>{t.follow}</button>}
+        {sections.length > 0 && <button type="button" className={styles.lnk} ref={target ? undefined : firstOption}
+          onClick={() => { setError(false); setChoosing(true); }}>{t.change}</button>}
         {remove && <button type="button" className={styles.lnk} onClick={() => finish(remove())}>{t.remove}</button>}
       </div>
     </Popover>

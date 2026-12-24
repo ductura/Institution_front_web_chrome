@@ -3,7 +3,7 @@
 // keys do nothing fails, and a new row without a probe fails too. Invented assignment, invented server.
 import { createHash } from "node:crypto";
 
-import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 
 import { SCREENS } from "./a11y/screens";
 import { expect, test, type Page } from "./fixtures/test";
@@ -487,6 +487,7 @@ for (const width of [390, 1280]) {
       await openEditor(page);
       await page.keyboard.press("Control+/");
       await expect(list(page)).toBeVisible();
+      await settle(page);
       await axe(page, test.info(), `prečaci ${width} ${theme}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBe(0);
