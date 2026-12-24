@@ -34,7 +34,7 @@ const steps: TourStep[] = [
   { section: "Drugi dio", title: "Treći korak", text: "Opis trećeg.", target: "#c" },
 ];
 
-function mount(list: readonly TourStep[] = steps) {
+function mount(list: readonly TourStep[] = steps, focusText?: () => void) {
   const page = document.createElement("div");
   page.innerHTML = '<button id="a" data-lit>A</button><button id="b" data-lit>B</button><button id="c" data-lit>C</button>';
   document.body.append(page);
@@ -43,7 +43,7 @@ function mount(list: readonly TourStep[] = steps) {
   const root = createRoot(host);
   roots.push(root);
   const closed: TourClose[] = [];
-  act(() => root.render(<SpotlightTour steps={list} onClose={(how) => closed.push(how)} />));
+  act(() => root.render(<SpotlightTour steps={list} onClose={(how) => closed.push(how)} focusText={focusText} />));
   return closed;
 }
 const card = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -116,6 +116,27 @@ describe("SpotlightTour", () => {
       key({ key: "Tab", shiftKey: true });
       expect(card().contains(document.activeElement)).toBe(true);
     }
+  });
+
+  it("hands the focus back to its opener, and to the text, but not on a phone, when it opened by itself", () => {
+    const help = document.createElement("button");
+    document.body.append(help);
+    const focusText = vi.fn();
+    mount(steps, focusText);
+    expect(focusText).not.toHaveBeenCalled();
+    act(() => roots.pop()!.unmount());
+    expect(focusText).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    mount(steps, focusText);
+    act(() => roots.pop()!.unmount());
+    vi.unstubAllGlobals();
+    expect(focusText).toHaveBeenCalledTimes(1);
+    help.focus();
+    mount(steps, focusText);
+    expect(card().contains(document.activeElement)).toBe(true);
+    act(() => roots.pop()!.unmount());
+    expect(document.activeElement).toBe(help);
+    expect(focusText).toHaveBeenCalledTimes(1);
   });
 
   it("closes at once when no part of the tour is on the page", () => {
