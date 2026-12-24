@@ -4,9 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 
-import { citeInner, linkedCiteAt, removeCitation, setCitationPage, setCitationVia } from "./cite-source";
+import { citationAtCursor, citeInner, linkedCiteAt, removeCitation, setCitationPage, setCitationSource, setCitationVia } from "./cite-source";
 import { MarkActions } from "./MarksHost";
 
 const S1 = "11111111-1111-4111-8111-111111111111";
@@ -146,5 +146,44 @@ describe("Stranica and Ukloni navod (prototype citePage, citeDel)", () => {
     expect(tr.doc.textContent).toBe("Tvrdnja  i ");
     expect(tr.doc.nodeAt(AT)?.type.name).not.toBe("citation");
     expect(removeCitation(EditorState.create({ doc }), 2)).toBeNull();
+  });
+});
+
+describe("ED-POB-96: another source for the same citation", () => {
+  const S2 = "22222222-2222-4222-8222-222222222222";
+  const two = schema.node("doc", { sources: [...sources, { ...sources[0]!, id: S2, title: "Druga ogledna knjiga" }] }, [schema.node("paragraph", null, [
+    schema.text("Tvrdnja "), schema.node("citation", { sourceId: S1, locator: "14" }), schema.text("."),
+  ])]);
+
+  it("changes the source in its place and keeps the page; a source the work does not have is refused", () => {
+    const state = EditorState.create({ doc: two });
+    const next = setCitationSource(state, AT, S2)!.doc;
+    expect(next.nodeAt(AT)?.attrs).toEqual({ sourceId: S2, locator: "14" });
+    expect(next.textContent).toBe(two.textContent);
+    expect(setCitationSource(state, AT, GONE)).toBeNull();
+    expect(setCitationSource(state, 3, S2)).toBeNull();
+  });
+
+  it("offers the sources only while the text can be written", () => {
+    const pick = linkedCiteAt(two, { pos: AT, inside: AT })!;
+    const html = (editable: boolean) => renderToStaticMarkup(createElement(MarkActions, {
+      place: pick.place, more: false, editable, onNext() {}, onRemove() {}, onLink() {}, entry: pick.entry, onShowSource() {},
+      cite: { label: pick.label, title: pick.title, page: pick.locator, others: [{ id: S2, label: "Druga ogledna knjiga" }], onSource() {} },
+    }));
+    expect(html(true)).toContain("Promijeni izvor");
+    expect(html(true)).toContain("Upisana stranica ostaje.");
+    expect(html(false)).not.toContain("Promijeni izvor");
+  });
+
+  it("knows the citation beside the cursor or selected, and no other place", () => {
+    const at = (selection: (s: EditorState) => TextSelection | NodeSelection) => {
+      const state = EditorState.create({ doc: two });
+      return citationAtCursor(state.apply(state.tr.setSelection(selection(state))));
+    };
+    expect(at((s) => TextSelection.create(s.doc, AT))).toBe(AT);
+    expect(at((s) => TextSelection.create(s.doc, AT + 1))).toBe(AT);
+    expect(at((s) => NodeSelection.create(s.doc, AT))).toBe(AT);
+    expect(at((s) => TextSelection.create(s.doc, 3))).toBeNull();
+    expect(at((s) => TextSelection.create(s.doc, 3, AT))).toBeNull();
   });
 });

@@ -134,6 +134,40 @@ describe("TextMenu", () => {
     expect(item("Grafikon iz tablice: linija")).toBeDefined();
   });
 
+  /** Puts a footnote after the first word and selects it. */
+  const withNote = async () => {
+    await mount();
+    await act(async () => {
+      const { state, view } = editor!;
+      const tr = state.tr.insert(11, state.schema.nodes.footnote!.create({ text: "Sintetična bilješka." }));
+      view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, 11)));
+    });
+  };
+
+  it("on a footnote offers what can be done with it, never the items for selected text (NAR-5)", async () => {
+    await withNote();
+    await rightClick();
+    expect([...menu()!.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent)).toEqual(["Otvori", "Ukloni"]);
+    expect(menu()!.textContent).toContain("Fusnota");
+    let opened = 0;
+    editor!.view.dom.querySelector("[data-footnote]")!.addEventListener("click", () => { opened += 1; });
+    await act(async () => { item("Otvori")!.click(); });
+    expect(opened).toBe(1);
+  });
+
+  it("the pointer on a footnote selects it; Ukloni takes only it out, and undo gives it back", async () => {
+    await withNote();
+    select(3, 3);
+    const mark = editor!.view.dom.querySelector("[data-footnote]")!;
+    await act(async () => { mark.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 30, clientY: 40 })); });
+    expect(editor!.state.selection).toBeInstanceOf(NodeSelection);
+    await act(async () => { item("Ukloni")!.click(); });
+    expect(editor!.view.dom.querySelector("[data-footnote]")).toBeNull();
+    expect(editor!.state.doc.textContent).toBe("Sintetična rečenica o vrtu.");
+    await act(async () => { editor!.commands.undo(); });
+    expect(editor!.view.dom.querySelector("[data-footnote]")).not.toBeNull();
+  });
+
   it("keeps the browser's menu on Shift and in a work that cannot be written in", async () => {
     await mount();
     expect((await rightClick({ shiftKey: true, clientX: 30, clientY: 40 })).defaultPrevented).toBe(false);

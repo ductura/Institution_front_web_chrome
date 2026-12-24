@@ -35,14 +35,6 @@
   --rp-del-ink: #ffcbc3;
 }
 
-/* "Samo tekst": the sheet alone, in one centred column of 900 px, and the page keeps a little room under it. The doubled
-   class outweighs the panel's own single-column rule. */
-:global([data-text-only="on"]) .main.main {
-  grid-template-columns: minmax(0, 900px);
-  justify-content: center;
-  padding-bottom: 18px;
-}
-
 :global([data-text-only="on"]) .aside {
   display: none;
 }
@@ -388,7 +380,6 @@
 }
 
 @media (max-width: 620px) {
-  .main.main { padding-block: 12px 4px; gap: 4px; }
   .mobileChange {
     padding: 4px 2px;
     border: 0;
@@ -399,13 +390,6 @@
 }
 
 @media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
-  .main.main {
-    grid-template-rows: minmax(0, 1fr) auto;
-    min-height: 0;
-    padding-block: 4px 0;
-    gap: 0;
-  }
-
   .mobileChange { padding: 0 2px; border: 0; background: transparent; }
   .mobileText > small { display: none; }
   .follow { bottom: 8px; }

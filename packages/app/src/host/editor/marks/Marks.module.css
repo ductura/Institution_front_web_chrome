@@ -22,6 +22,10 @@
 .pick .note { display: grid; gap: 4px; padding: 6px 9px 0; font-size: 13px; }
 .pick .note textarea, .pick .note input { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: var(--radius-card); padding: 4px 6px; }
 .pick .note p { padding: 0; margin: 0; }
+.pick .note label { display: grid; gap: 4px; }
+/* ED-POB-96: the search of another source keeps its own field look. */
+.pick .others { padding: 6px 9px 0; }
+.pick .others p { padding: 0; }
 /* ED-CIJELI (prototype sources2.js .row): the "Citirano prema" field and its button in one row. */
 .viaRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .viaRow input { flex: 1; min-width: 0; }

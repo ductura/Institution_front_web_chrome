@@ -94,6 +94,6 @@ export function studentScreenOf(work: AfterSubmission, data: ReaderData, replayH
       const said = data.comments.find((c) => c.id === task.threadId)?.anchor;
       return { id: task.id, text: task.text, anchor: said ?? (whole ? quoted(task.nodeId!, whole, 0, whole.length) : null) };
     }),
-    unread: { text: text == null, standing: work.standing === null, comments: work.unread.includes("comments"), tasks: work.unread.includes("plan") },
+    unread: { text: text == null, standing: work.standing === null, history: work.unread.includes("history"), comments: work.unread.includes("comments"), tasks: work.unread.includes("plan") },
   };
 }
