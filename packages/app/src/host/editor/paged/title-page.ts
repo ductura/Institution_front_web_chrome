@@ -9,6 +9,7 @@ import { createApi } from "../../../../../../src/client/api";
 import type { TitlePageTemplate, TitleRole } from "../export/local-lekta.mjs";
 import { facultyPlace } from "./faculty-places";
 import { pagedHr as t } from "./messages.hr";
+import { useRulesVersion } from "../rules/work-rules/rules-changed";
 
 /** The kinds of work of the server and the level under which Lekta keeps the template of each. */
 const LEVELS = {
@@ -130,6 +131,7 @@ export function facultyCoverOf(cover: Cover, page: TitlePage, course: string | u
 /** The title page of the work; null while it is read, without an assignment, and when it cannot be read. */
 export function useTitlePage(assignmentId: string | undefined, templateId: string | null | undefined): TitlePage | null {
   const [kept, setKept] = useState<{ key: string; page: TitlePage | null } | null>(null);
+  const version = useRulesVersion();
   // An undefined template means the rules are still being read: wait, so the page is laid out once.
   const key = assignmentId && templateId !== undefined ? JSON.stringify([assignmentId, templateId]) : null;
   useEffect(() => {
@@ -137,6 +139,6 @@ export function useTitlePage(assignmentId: string | undefined, templateId: strin
     let live = true;
     void readTitlePage(assignmentId, templateId ?? null).then((page) => { if (live) setKept({ key, page }); });
     return () => { live = false; };
-  }, [key, assignmentId, templateId]);
+  }, [key, assignmentId, templateId, version]);
   return kept && kept.key === key ? kept.page : null;
 }
