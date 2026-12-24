@@ -1,3 +1,5 @@
+import type { ApiResult, Input } from "@/client/api";
+
 type Version = {
   kind: "checkpoint" | "submission";
   revision: number;
@@ -12,14 +14,7 @@ type Result<T> = { ok: true; body: T } | { ok: false; status: number };
 type VersionsPage = { versions: readonly Version[]; nextBeforeRevision: number | null };
 
 /** The two createApi operations this view needs, with the shapes of the generated contract. */
-export interface ComparisonApi {
-  (id: "work.versions.get", input: {
-    params: { documentId: string }; query: undefined; body: undefined;
-  }): Promise<Result<VersionsPage>>;
-  (id: "work.compare.get", input: {
-    params: { documentId: string }; query: { from: string; to: string }; body: undefined;
-  }): Promise<Result<Comparison>>;
-}
+export type ComparisonApi = <Id extends "work.versions.get" | "work.compare.get">(id: Id, input: Input<Id>) => Promise<ApiResult<Id>>;
 
 const words = (text: string) => text.split(/\s+/).filter((word) => word !== "").length;
 /** The words added and removed, counted from the blocks the server sent. */
@@ -49,7 +44,7 @@ export async function readSubmittedVersions(
 ): Promise<Read<Version[]>> {
   try {
     signal?.throwIfAborted();
-    const page = await client("work.versions.get", { params: { documentId }, query: undefined, body: undefined });
+    const page = await client("work.versions.get", { params: { documentId }, query: {}, body: undefined });
     if (!page.ok) return failed(page.status);
     const submitted = page.body.versions.filter((version) => version.kind === "submission");
     return { kind: "ready", value: [...new Map(submitted.map((version) => [version.revision, version])).values()]

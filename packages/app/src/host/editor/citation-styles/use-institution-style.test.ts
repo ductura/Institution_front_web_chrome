@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { stubCall } from "../../shared/api-call-stub";
 import { citationStyleOf } from "./catalog";
-import { readInstitutionStyle } from "./use-institution-style";
+import { readInstitutionStyle, type StyleCall } from "./use-institution-style";
 
 const ID = "4b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d01";
-const reply = (status: number, body: unknown) => vi.fn(async () => ({ ok: status >= 200 && status < 300, status, body }));
+const reply = (status: number, body: unknown) =>
+  vi.fn(stubCall<StyleCall>(async () => (status >= 200 && status < 300 ? { ok: true, status, body } : { ok: false, status })));
 const config = (citationStyle?: unknown) => ({ enabledCheckIds: [], lektaProfileId: null, ...(citationStyle === undefined ? {} : { citationStyle }) });
 
 describe("readInstitutionStyle", () => {
@@ -41,13 +43,13 @@ describe("readInstitutionStyle", () => {
   });
 
   it("treats a thrown call, an empty answer and a non-object body as an error", async () => {
-    expect((await readInstitutionStyle(vi.fn(async () => { throw new Error("offline"); }), ID)).kind).toBe("error");
+    expect((await readInstitutionStyle(stubCall(async () => { throw new Error("offline"); }), ID)).kind).toBe("error");
     expect((await readInstitutionStyle(reply(200, undefined), ID)).kind).toBe("error");
     expect((await readInstitutionStyle(reply(200, null), ID)).kind).toBe("error");
     expect((await readInstitutionStyle(reply(200, "ieee"), ID)).kind).toBe("error");
   });
 
   it("answers 200 with 204-like ok but wrong status as an error", async () => {
-    expect((await readInstitutionStyle(vi.fn(async () => ({ ok: true, status: 204 })), ID)).kind).toBe("error");
+    expect((await readInstitutionStyle(stubCall(async () => ({ ok: true, status: 204 })), ID)).kind).toBe("error");
   });
 });

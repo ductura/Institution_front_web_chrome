@@ -2,6 +2,7 @@
 // (prototype nf2.js reqBlock). Read from student.source-proof-requests.get; the mentor's working notes
 // never reach the student. Recommended sources are read in recommended-sources.ts.
 import { createApi } from "../../../../../../src/client/api.ts";
+import type { ApiCall } from "../../shared/api-call.ts";
 
 export type ProofRequest = {
   readonly id: string;
@@ -16,10 +17,7 @@ export type RequestsRead =
   | { readonly kind: "unavailable" }
   | { readonly kind: "ready"; readonly requests: readonly ProofRequest[] };
 
-type RequestsCall = (
-  id: "student.source-proof-requests.get",
-  input: { readonly params: { readonly assignmentId: string }; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+type RequestsCall = ApiCall<"student.source-proof-requests.get">;
 
 const isRequest = (r: unknown): r is ProofRequest => {
   if (typeof r !== "object" || r === null) return false;
@@ -41,7 +39,7 @@ export async function readRequests(call: RequestsCall, assignmentId: string): Pr
   }
 }
 
-export const liveRequests = (assignmentId: string) => readRequests(createApi() as unknown as RequestsCall, assignmentId);
+export const liveRequests = (assignmentId: string) => readRequests(createApi(), assignmentId);
 
 /** "28. 11. 2026." in the student's own time zone; "" for a date the server did not send as a date. */
 export function dayOf(iso: string): string {

@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
+import type { ApiCall } from "../../shared/api-call.ts";
 
 export type InstitutionStyle =
   | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle }
@@ -21,10 +22,7 @@ export type InstitutionStyle =
 
 export type InstitutionStyleRead = { readonly kind: "loading" } | InstitutionStyle;
 
-type StyleCall = (
-  id: "student.text-check-config.get",
-  input: { readonly params: { readonly assignmentId: string }; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+export type StyleCall = ApiCall<"student.text-check-config.get">;
 
 const fallback = (): InstitutionStyle => ({ kind: "fallback", id: DEFAULT_STYLE_ID, style: citationStyleOf(DEFAULT_STYLE_ID)! });
 
@@ -45,7 +43,7 @@ export async function readInstitutionStyle(call: StyleCall, assignmentId: string
 }
 
 export const liveInstitutionStyle = (assignmentId: string) =>
-  readInstitutionStyle(createApi() as unknown as StyleCall, assignmentId);
+  readInstitutionStyle(createApi(), assignmentId);
 
 export function useInstitutionStyle(assignmentId: string): InstitutionStyleRead {
   const [state, setState] = useState<{ for: string; read: InstitutionStyle } | null>(null);

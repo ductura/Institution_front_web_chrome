@@ -1,16 +1,16 @@
 // ARH-G2: page code reaches the generated client (createApi) through its own types. A double cast over it
 // (`createApi(...) as unknown as XCall`) throws that typing away, so a new one fails here. The scan walks every
-// subfolder of src/host; tests are left out (a test stub may widen on purpose, see shared/api-call-stub.ts).
-// The same holds one step later, over a client passed in as an argument (`call as unknown as XCall`).
-// REMAINING lists the sites still to convert, grouped by why they are still there. It may only shrink: a new file,
-// a higher count or a stale entry fails, and MOST_ALLOWED keeps a new entry from being written in.
-// ARH-W1: CALL_BASELINE is the same rule outside the editor for anything named like the client, whatever the target
-// type is called. It is empty and stays empty.
+// subfolder of packages/app/src and of the shared src/; tests are left out (a test stub may widen on purpose, see
+// shared/api-call-stub.ts). The same holds one step later, over a client passed in as an argument
+// (`call as unknown as XCall`), and, since ARH-W1, over anything named like the client, whatever the target type is
+// called. ALLOWED names the only exception and its reason.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const ROOT = import.meta.dirname;
+const REPO = join(import.meta.dirname, "../../../..");
+/** The app's own code and the shared code it imports. */
+const ROOTS = [join(REPO, "packages/app/src"), join(REPO, "src")] as const;
 const CLIENT_BEFORE = /\bcreateApi\b[^;\n]*(?:\n[^;\n]*){0,2}$/;
 const CALL_AFTER = /^\s+[\w.]*Call\b/;
 
@@ -20,8 +20,8 @@ export const countCasts = (source: string): number =>
     CLIENT_BEFORE.test(source.slice(Math.max(0, index - 1000), index)) || CALL_AFTER.test(source.slice(index + cast.length))).length;
 
 // Only a name that reads as the client (call, api, client, or ending in Call, Api, Client) counts, so a cast over
-// an answer, an editor state or a DOM node is no hit.
-const CAST_OVER_CALL = /\b(?:\w*[cC]all|\w*[aA]pi|\w*[cC]lient)\s+as\s+unknown\s+as\b/g;
+// an answer, an editor state or a DOM node is no hit. `openapi` is the contract JSON, not a client.
+const CAST_OVER_CALL = /\b(?!openapi\b)(?:\w*[cC]all|\w*[aA]pi|\w*[cC]lient)\s+as\s+unknown\s+as\b/g;
 
 export const countCallCasts = (source: string): number => source.match(CAST_OVER_CALL)?.length ?? 0;
 
@@ -32,63 +32,49 @@ const sourceFiles = (dir: string): string[] =>
     return /\.tsx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name) ? [path] : [];
   });
 
-const REMAINING: readonly { readonly why: string; readonly sites: Readonly<Record<string, number>> }[] = [
+/**
+ * The only casts allowed, each with its reason. A new page never goes here: it takes its call as ApiCall
+ * (shared/api-call.ts). An entry that no longer matches the code fails too.
+ */
+const ALLOWED: readonly { readonly path: string; readonly client: number; readonly call: number; readonly why: string }[] = [
   {
-    why: "Lab-editor owns the editor pages",
-    sites: {
-      "editor/assistant-chat/declaration-attach.ts": 1,
-      "editor/bibliography/import/LiteratureIo.tsx": 1,
-      "editor/citation-styles/use-institution-style.ts": 1,
-      "editor/left/FacultyExamTerms.tsx": 1,
-      "editor/left/LeftSectionsHost.tsx": 1,
-      "editor/proof-requests/proof-requests.ts": 1,
-      "editor/proof-requests/recommended-sources.ts": 1,
-      "editor/right/MentorCompare.tsx": 1,
-      "editor/sources-mention/required-literature.ts": 1,
-      "editor/work/review/ReviewHost.tsx": 1,
-      "editor/work-history/WorkHistoryHost.tsx": 1,
-    },
-  },
-  {
-    why: "the notification bell is being changed in an open PR",
-    sites: {
-      "shell/notifications/ShellNotifications.tsx": 2,
-    },
+    path: "src/components/student/mentored-assignments.ts",
+    client: 1,
+    call: 2,
+    why: "withMentoredAssignments returns whatever client type it was given; it wraps an argument, not createApi()",
   },
 ];
-/** The sum over REMAINING. Lower it with every converted site; it never goes up. */
-const MOST_ALLOWED = 13;
-const BASELINE: Readonly<Record<string, number>> = Object.assign({}, ...REMAINING.map((group) => group.sites));
-
-const CALL_BASELINE: Readonly<Record<string, number>> = {};
+const allowed = (kind: "client" | "call"): Record<string, number> =>
+  Object.fromEntries(ALLOWED.map((site) => [site.path, site[kind]]));
 
 const sites = (count: (source: string) => number): Record<string, number> =>
   Object.fromEntries(
-    sourceFiles(ROOT)
-      .map((path) => [relative(ROOT, path).split("\\").join("/"), count(readFileSync(path, "utf8"))] as const)
+    ROOTS.flatMap((root) => sourceFiles(root))
+      .map((path) => [relative(REPO, path).split("\\").join("/"), count(readFileSync(path, "utf8"))] as const)
       .filter(([, hits]) => hits > 0),
   );
 
 describe("no double cast over createApi (ARH-G2)", () => {
   const found = sites(countCasts);
 
-  it("reads subfolders", () => {
-    expect(sourceFiles(ROOT).some((path) => relative(ROOT, path).split(/[\\/]/).length > 3)).toBe(true);
+  it("reads both roots with their subfolders, the editor and the bell included", () => {
+    const read = ROOTS.flatMap((root) => sourceFiles(root)).map((path) => relative(REPO, path).split("\\").join("/"));
+    for (const path of [
+      "packages/app/src/host/editor/work/review/ReviewHost.tsx",
+      "packages/app/src/host/shell/notifications/ShellNotifications.tsx",
+      "packages/app/src/host/institution/origin-thresholds/OriginThresholdsPage.tsx",
+      "src/client/mentorship.ts",
+      "src/components/editor/diff/comparison-read.ts",
+    ]) expect(read).toContain(path);
   });
 
-  it("finds no site beyond the baseline, and the baseline holds no stale entry", () => {
-    expect(found).toEqual(BASELINE);
+  it("finds no cast but the allowed ones, and no allowed entry is stale", () => {
+    expect(found).toEqual(allowed("client"));
   });
 
-  it("only shrinks: the sites left add up to the allowed number, each file once", () => {
-    const counts = REMAINING.flatMap((group) => Object.values(group.sites));
-    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(MOST_ALLOWED);
-    expect(counts).toHaveLength(Object.keys(BASELINE).length);
-  });
-
-  it("keeps the converted admin and threshold pages off the baseline", () => {
-    const converted = Object.keys(BASELINE).filter((path) => /^institution\/(course-openings|deletion-requests|faculty-exam-terms|faculty-settings|guide|institution-config|isvu|legal-addendum|mentor-workload|milestone-template|new-year|origin-thresholds|pending|thesis-overview|work-template)\//.test(path));
-    expect(converted).toEqual([]);
+  it("allows nothing in the app itself", () => {
+    expect(ALLOWED.filter(({ path }) => path.startsWith("packages/app/"))).toEqual([]);
+    expect(ALLOWED).toHaveLength(1);
   });
 
   it("catches the cast over a client passed in, and leaves other casts alone", () => {
@@ -105,10 +91,9 @@ describe("no double cast over createApi (ARH-G2)", () => {
   });
 });
 
-describe("no double cast over a typed call outside the editor (ARH-W1)", () => {
-  it("finds no site beyond the baseline, and the baseline holds no stale entry", () => {
-    const found = Object.entries(sites(countCallCasts)).filter(([path]) => !path.startsWith("editor/"));
-    expect(Object.fromEntries(found)).toEqual(CALL_BASELINE);
+describe("no double cast over a typed call (ARH-W1)", () => {
+  it("finds no cast but the allowed ones, and no allowed entry is stale", () => {
+    expect(sites(countCallCasts)).toEqual(allowed("call"));
   });
 
   it("catches a call, a prop and the wrapped form", () => {
@@ -120,6 +105,7 @@ describe("no double cast over a typed call outside the editor (ARH-W1)", () => {
 
   it("leaves other casts alone", () => {
     expect(countCallCasts("const read: ReadCall = call;")).toBe(0);
+    expect(countCallCasts("const contract = openapi as unknown as Contract;")).toBe(0);
     expect(countCallCasts("answer as unknown as Course")).toBe(0);
     expect(countCallCasts("editor.state as unknown as EditorState")).toBe(0);
     expect(countCallCasts("call as ReadCall")).toBe(0);
