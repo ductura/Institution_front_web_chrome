@@ -255,6 +255,45 @@ test("something that opens outside the named roots is said, and does not pass as
   assert.ok(!drugi.nedosegnuto.some((x) => x.includes("izvan korijena")) && drugi.broj > 0, drugi.redci.join("\n"));
 });
 
+test("a hover or a press that differs only on a combination that is not explored is found", async () => {
+  const uvjeti = { sirine: [1440, 400], istrazi: true };
+  const samoOndje = (css) => `@media(min-width:1000px){[data-theme=light] ${css}}`;
+  const uzor = `${samoOndje("p:hover{color:red}")} ${samoOndje("button:active{color:red}")} ${samoOndje("button:hover{opacity:.5}")}`;
+  const prema2 = (nase) => prema((t) => t.replace(uzor, nase), uvjeti, pravilo(uzor)(TABLICA));
+  const isto = await prema2(uzor);
+  assert.deepEqual([isto.redci, isto.nedosegnuto, zakljucak(isto).izlaz], [[], [], 0]);
+  assert.doesNotMatch(zakljucak(isto).tekst, /ispitan samo/);
+  for (const [css, uzorak] of [["p:hover{color:red}", /color: .*[[ ]1440 light, mišem na p „Kratko”/], ["button:active{color:red}", /color: .*[[ ]1440 light, pritisak na button#g/], ["button:hover{opacity:.5}", /opacity: .*[[ ]1440 light, (mišem|pritisak) na button#g/]]) {
+    const r = await prema2(uzor.replace(samoOndje(css), ""));
+    ima(r, uzorak);
+    assert.equal(zakljucak(r).izlaz, 1);
+  }
+});
+
+test("rows that differ in what the rule changes inside them are not sampled as equal", async () => {
+  // Samo zadnja dva retka imaju oznaku koju miš otkriva.
+  const stranica = pravilo(".z{opacity:0}tr:hover .z{opacity:1}")(TABLICA).replace(/<td>predan<\/td><\/tr>(?=<\/tbody>|<tr><td>Rad 11)/g, '<td><i class="z">nova</i></td></tr>');
+  const r = await prema(zamijeni("tr:hover .z{opacity:1}", ""), { sirine: [1050], teme: ["light"], istrazi: true }, stranica);
+  ima(r, /opacity: 1 → 0/);
+});
+
+test("a row that reacts through a listener on the document or on the frame around it is tried", async () => {
+  const uvjeti = { sirine: [1050], teme: ["light"], istrazi: true };
+  const slusa = (kod) => TABLICA.replace("</body>", `<p id="ispis"></p><script>const pokazi=(e)=>{const r=e.target.closest?.("tr");if(r)document.querySelector("#ispis").textContent=r.textContent};${kod}</script></body>`);
+  const klik = 'document.addEventListener("click",pokazi)';
+  const isto = await prema((t) => t, uvjeti, slusa(klik));
+  assert.deepEqual([isto.redci, isto.nedosegnuto], [[], []]);
+  assert.ok(isto.pokrivenost.reagiralo >= 1 && isto.pokrivenost.stanja >= 1, JSON.stringify(isto.pokrivenost));
+  for (const kod of [klik, 'window.addEventListener("click",pokazi)', 'document.onclick=pokazi', 'document.querySelector("table").addEventListener("click",pokazi)', 'document.addEventListener("mouseover",pokazi)']) {
+    const r = await prema(zamijeni("if(r)", "if(!r)"), uvjeti, slusa(kod));
+    ima(r, /ponašanje .*td.*: mijenja zaslon → ne mijenja ništa/);
+  }
+  // Kvar samo na jednom od jednakih redaka.
+  ima(await prema(zamijeni("if(r)", 'if(r&&!r.textContent.startsWith("Rad 9"))'), uvjeti, slusa(klik)), /ponašanje .*Rad 9/);
+  // Reagira samo kod nas.
+  ima(await prema(zamijeni("if(r)", "if(e.target.tagName==='H1'||r)"), uvjeti, slusa(klik).replace("r.textContent}", "(r??e.target).textContent}")), /ponašanje h1.*: ne mijenja ništa → mijenja zaslon/);
+});
+
 test("console errors, attributes and images are compared", async () => {
   const uvjeti = { sirine: [400], teme: ["light"] };
   ima(await prema(zamijeni("<script>", "<script>console.error('pukla veza');"), uvjeti), /konzola .*samo kod nas: \(nema\) → pukla veza/);

@@ -158,16 +158,19 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
   const svaStanja = new Map(pokrivenosti.flatMap((p) => p.stanja).map((s) => [JSON.stringify(s.put), s]));
   const stanja = [...new Map([...svaStanja.values()].reverse().map((s) => [JSON.stringify(s.put.map((k) => [k.radnja, k.skupina])), s])).values()].reverse();
   const nemaIh = [];
+  const misNa = puni.map(ime);
   await Promise.all(uvjeti.filter((u) => !puni.includes(u)).map((u) => mjesto(async () => {
-    if (stanja.length === 0) return;
+    if (puni.length === 0) return;
     let p = null;
     let nema = 0;
-    try { nema = await uporno(() => { p = new Pokrivenost(); return ponovi({ otvori: () => otvori(u), prijavi: prijavi(u), stanja, p }); }); } catch (e) {
+    try { nema = await uporno(() => { p = new Pokrivenost(); return ponovi({ otvori: () => otvori(u), prijavi: prijavi(u), stanja, p, granice }); }); } catch (e) {
       if (!preglednikPao(e)) throw e;
       nije("ponavljanje nađenih stanja: preglednik je dvaput pao", ime(u));
       return;
     }
     for (const x of p.nedosegnuto) nije(x, ime(u));
+    for (const x of p.prekidi) nije(`istraživanje je stalo na granici: ${x}`, ime(u));
+    misNa.push(ime(u));
     if (nema > 0) nemaIh.push(`${ime(u)} ${nema}`);
     javi(`${ime(u)}: ponovljeno ${stanja.length - nema} od ${stanja.length} stanja${nema > 0 ? `; ${nema} na ovoj širini nema` : ""}`);
   })));
@@ -194,13 +197,13 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     if (izvedena) z.izvedeno++; else z.neizvedene.push(funkcija);
   }
   return {
-    broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length, misNa: puni.map(ime), sirine: o.sirine, teme: o.teme,
+    broj: zbirka.broj, redci: zbirka.redci(), parova: zbroj.parova, mjerenja: zbroj.mjerenja, koraka: zbroj.koraka, kombinacija: uvjeti.length, misNa, sirine: o.sirine, teme: o.teme,
     neiskoristeno: o.odstupanja.filter((_, i) => !iskoristeno.has(i)),
     prihvaceno: { broj: prihvaceno.broj, popis: [...iskoristeno].sort(([a], [b]) => a - b).map(([i, r]) => { const z = new Zbirka(); z.dodaj(r, ""); return { ...o.odstupanja[i], broj: z.broj }; }) },
     izuzeca: [...o.omotaci.map((x) => ["omotač", x]), ...o.preskoci.map((x) => ["preskočeno", x])].map(([sto, x]) => `${sto} ${x.selektor}: ${x.razlog}`), korijeni: o.korijeni, nazivi: o.nazivi,
     nedosegnuto: [...nedosegnuto].map(([sto, gdje]) => `${sto} [${[...gdje].slice(0, 2).join("; ")}${gdje.size > 2 ? ` i još ${gdje.size - 2}` : ""}]`),
     probnih: o.probniPodaci === false ? null : new Set(probni).size,
-    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], prelazaka: prelasci.size, prelaziUzorkom: new Set(pokrivenosti.flatMap((p) => [...p.prelaziUzorkom]).filter((k) => !prelasci.has(k))).size, drugiPodatak: drugiPodatak.map((x) => x.opis), izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`).concat([...new Map(pokrivenosti.flatMap((p) => [...p.prelaziIzuzeti])).values()]), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
+    pokrivenost: { istrazeno: puni.length > 0, ispitano: ispitane.size, stanja: svaStanja.size, ponovljena: stanja.length, tabova: pokrivenosti.reduce((z, p) => z + p.tabova, 0), tipke: [...new Set(pokrivenosti.flatMap((p) => [...p.tipke]))], samoKlik: new Set(pokrivenosti.flatMap((p) => [...p.kratke])).size, nemaIh: [...nemaIh], pokusano: new Set(pokrivenosti.flatMap((p) => [...p.pokusane])).size, reagiralo: new Set(pokrivenosti.flatMap((p) => [...p.reagirale])).size, prelazaka: prelasci.size, prelaziUzorkom: new Set(pokrivenosti.flatMap((p) => [...p.prelaziUzorkom]).filter((k) => !prelasci.has(k))).size, drugiPodatak: drugiPodatak.map((x) => x.opis), izuzeto: [...preskocene.values()].filter((x) => x.razlog.startsWith("izuzeto")).map((x) => `${x.opis} (${x.razlog})`).concat([...new Map(pokrivenosti.flatMap((p) => [...p.prelaziIzuzeti])).values()]), skripte: [...skripte.values()].sort((a, b) => (a.skripta < b.skripta ? -1 : 1)) },
   };
 }
 

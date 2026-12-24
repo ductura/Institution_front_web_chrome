@@ -8,12 +8,39 @@ const UVIJEK = ["Escape", "Enter", "Space", "ArrowDown", "ArrowUp", "ArrowRight"
 /** Riječ koje u oglednim radovima ima, pa pretraga daje rezultate. */
 const UPIS = "rad";
 /** Od skupine jednakih redaka veće od `skupina` potpuno se ispituje `uzorak` njih, a ostali samo klikom. */
-export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 400, prelazaka: 400 };
+export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 400, prelazaka: 400, pokusaja: 300 };
+
+/** Od elemenata istog oblika na koje djeluju ista pravila obiju strana ispituje se uzorak, kao i kod dugih popisa kontrola. */
+class Uzorak {
+  #skupine = new Map(); #zauzeti = new Set();
+  constructor(granice) { this.granice = granice; }
+  /** Koje elemente iz popisa treba ispitati. `samoPitaj` ništa ne pamti. */
+  uzmi(popis, samoPitaj = false) {
+    const { granice } = this;
+    const [skupine, zauzeti] = samoPitaj ? [new Map(this.#skupine), new Set(this.#zauzeti)] : [this.#skupine, this.#zauzeti];
+    const dostupni = popis.filter((x) => !x.nedostupna && x.izuzeta < 0);
+    const velicina = new Map();
+    for (const x of dostupni) velicina.set(x.skupina, (velicina.get(x.skupina) ?? 0) + 1);
+    const ishod = { uzeti: [], izostavljeni: [], preko: [] };
+    for (const x of dostupni) {
+      if (zauzeti.has(x.kljuc)) continue;
+      const n = skupine.get(x.skupina) ?? 0;
+      if (n >= (velicina.get(x.skupina) > granice.skupina ? granice.uzorak : granice.skupina)) { ishod.izostavljeni.push(x); continue; }
+      if (zauzeti.size >= granice.prelazaka) { ishod.preko.push(x); continue; }
+      skupine.set(x.skupina, n + 1);
+      zauzeti.add(x.kljuc);
+      ishod.uzeti.push(x);
+    }
+    return ishod;
+  }
+}
 
 export class Pokrivenost {
   ispitane = new Map(); srodne = new Set(); kratke = new Set(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;
   /** Elementi koji nisu kontrole, a mijenja ih miš: ispitani, i po skupini oni koji se nisu dali ispitati. */
   prelasci = new Set(); prelaziSkupine = new Set(); prelaziManjka = new Map(); prelaziUzorkom = new Set(); prelaziIzuzeti = new Map();
+  /** Skupine elemenata na kojima je klik pokušan jer radnju sluša netko izvana, i koliko ih je reagiralo. */
+  pokusane = new Set(); reagirale = new Set();
   preskoci(k, razlog) { if (!this.ispitane.has(k.kljuc)) this.preskocene.set(k.kljuc, { opis: k.opis, razlog, srodna: k.srodna }); }
   ispitana(k) { this.ispitane.set(k.kljuc, k.opis); this.srodne.add(k.srodna); this.preskocene.delete(k.kljuc); }
 }
@@ -24,7 +51,15 @@ async function procitaj(par, p) {
   for (const x of manjka) p.nedosegnuto.add(x);
   const po = new Map(popis.map((x) => [x.broj, x]));
   const brojevi = new Set(kontrole.map((k) => k.broj));
-  return { kontrole: kontrole.map((k) => ({ ...k, pritisak: po.get(k.broj)?.active ?? false })), prelazi: popis.filter((x) => !brojevi.has(x.broj)) };
+  return {
+    pokusaji: await par.pokusaji(kontrole), kontrole: kontrole.map((k) => ({ ...k, pritisak: po.get(k.broj)?.active ?? false })), prelazi: popis.filter((x) => !brojevi.has(x.broj)),
+  };
+}
+
+/** Element po ključu: kontrola, ili element koji nije kontrola, a reagira na klik. */
+async function poKljucu(par, kljuc) {
+  const kontrole = await par.A.kontrole();
+  return (kljuc.includes("¦pokušaj¦") ? await par.pokusaji(kontrole) : kontrole).find((x) => x.kljuc === kljuc);
 }
 
 /** Jedan par stranica koji redom izvodi zadatke; pamti u kojem je stanju da ga ne otvara iznova bez potrebe. */
@@ -39,7 +74,7 @@ class Radnik {
     const par = (this.par = await this.otvori());
     await par.snimi(true);
     for (const k of stanje.put) {
-      const naUzoru = (await par.A.kontrole()).find((x) => x.kljuc === k.kljuc);
+      const naUzoru = await poKljucu(par, k.kljuc);
       const nas = naUzoru && par.par.get(naUzoru.broj);
       if (!nas) throw new Nedosegnuto(`put do stanja „${stanje.ime}”: kontrole više nema ${naUzoru ? "kod nas" : "na uzoru"}`);
       const neuspjeh = await par.korak([k.radnja, { broj: naUzoru.broj }, ...k.ulaz], [k.radnja, { broj: nas.broj }, ...k.ulaz], true);
@@ -164,6 +199,46 @@ async function prijedi(r, stanje, elementi) {
   }
 }
 
+/**
+ * Klik (i prelazak) na elemente koji nisu kontrole, jer radnju sluša `document`, `window` ili okvir oko njih. Skupina koja
+ * reagira novim stanjem ispituje se cijela, po jedan klik na svaki element, a stanje se istražuje dalje.
+ */
+async function pokusaj(r, stanje, elementi, poznato) {
+  const nova = [];
+  const { p } = r;
+  let [zaPar, popis] = [null, null];
+  const nadji = async (kljuc) => {
+    await r.vrati(stanje);
+    if (zaPar !== r.par) [zaPar, popis] = [r.par, await r.par.pokusaji(await r.par.A.kontrole())];
+    return popis.find((x) => x.kljuc === kljuc);
+  };
+  const probaj = async (kljuc) => {
+    const x = await nadji(kljuc);
+    if (!x) return null;
+    try {
+      if (x.mis) { const m = await r.izvedi("mišem", ["misTocno"], x); if (m.promjena || !x.klik) return m; }
+      return await r.izvedi("klik", ["klikTocno"], x);
+    } catch (e) {
+      // Element bez ijedne svoje točke (cijelog ga prekrivaju njegova djeca) miš ne pogađa izravno.
+      if (!nedohvatljivo(e)) throw e;
+      r.stanje = null;
+      return null;
+    }
+  };
+  for (const e of elementi) {
+    const i = await probaj(e.kljuc);
+    if (!i) continue;
+    p.pokusane.add(e.skupina);
+    if (!i.promjena || i.razisloSe || r.par.a.mjesto.startsWith("otvoreno")) continue;
+    p.reagirale.add(e.skupina);
+    if (poznato(r.par.a.ponasanje)) continue;
+    nova.push({ ime: i.gdje, put: [...stanje.put, { radnja: "klikTocno", kljuc: e.kljuc, skupina: e.skupina, ulaz: [] }], znak: r.par.a.ponasanje, ...await procitaj(r.par, p) });
+    await nadji(e.kljuc);
+    for (const x of popis.filter((y) => y.skupina === e.skupina && y.kljuc !== e.kljuc)) await probaj(x.kljuc);
+  }
+  return nova;
+}
+
 /** Radnje koje ne pripadaju jednoj kontroli: prečaci, označavanje teksta, klizanje i promjena širine. */
 async function cijeliZaslon(r, stanje, p) {
   const poslovi = [];
@@ -241,27 +316,22 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
     zauzete.add(k.kljuc);
     return n >= dopusteno(k) ? "klik" : "puno";
   };
-  const prelaziSkupine = new Map();
-  const zauzetiPrelazi = new Set();
-  /** Od elemenata istog oblika na koje djeluju ista pravila obiju strana ispituje se uzorak, kao i kod dugih popisa kontrola. */
-  const uzmiPrelaze = (prelazi, samoPitaj = false) => {
-    const dostupni = prelazi.filter((x) => !x.nedostupna && x.izuzeta < 0);
-    const velicina = new Map();
-    for (const x of dostupni) velicina.set(x.skupina, (velicina.get(x.skupina) ?? 0) + 1);
-    const uzeti = [];
-    const broj = new Map(prelaziSkupine);
-    for (const x of dostupni) {
-      if (zauzetiPrelazi.has(x.kljuc)) continue;
-      const n = broj.get(x.skupina) ?? 0;
-      if (n >= (velicina.get(x.skupina) > granice.skupina ? granice.uzorak : granice.skupina)) { if (!samoPitaj) p.prelaziUzorkom.add(x.kljuc); continue; }
-      if (zauzetiPrelazi.size + (samoPitaj ? uzeti.length : 0) >= granice.prelazaka) { if (!samoPitaj) { p.prekidi.add(`${granice.prelazaka} prelazaka mišem`); p.prelaziManjka.set(x.skupina, `${x.opis}: granica`); } continue; }
-      broj.set(x.skupina, n + 1);
-      uzeti.push(x);
-      if (!samoPitaj) { zauzetiPrelazi.add(x.kljuc); prelaziSkupine.set(x.skupina, n + 1); }
-    }
-    if (!samoPitaj) for (const x of prelazi) if (x.izuzeta >= 0) p.prelaziIzuzeti.set(x.skupina, `${x.opis} (izuzeto: ${preskoci[x.izuzeta].razlog})`); else if (x.nedostupna && !p.prelaziManjka.has(x.skupina)) p.prelaziManjka.set(x.skupina, `${x.opis}: ${x.nedostupna}`);
+  const uzorak = new Uzorak(granice);
+  const uzmiPrelaze = (prelazi) => {
+    const { uzeti, izostavljeni, preko } = uzorak.uzmi(prelazi);
+    for (const x of izostavljeni) p.prelaziUzorkom.add(x.kljuc);
+    for (const x of preko) { p.prekidi.add(`${granice.prelazaka} prelazaka mišem`); p.prelaziManjka.set(x.skupina, `${x.opis}: granica`); }
+    for (const x of prelazi) if (x.izuzeta >= 0) p.prelaziIzuzeti.set(x.skupina, `${x.opis} (izuzeto: ${preskoci[x.izuzeta].razlog})`); else if (x.nedostupna && !p.prelaziManjka.has(x.skupina)) p.prelaziManjka.set(x.skupina, `${x.opis}: ${x.nedostupna}`);
     return uzeti;
   };
+  const probane = new Set();
+  /** Od elemenata istog oblika pokušava se s jednim; reagira li, `pokusaj` ide i na ostale. */
+  const uzmiPokusaje = (popis) => popis.filter((x) => {
+    if (probane.has(x.skupina)) return false;
+    if (probane.size >= granice.pokusaja) { p.prekidi.add(`${granice.pokusaja} pokušaja klika na elemente koji nisu kontrole`); return false; }
+    probane.add(x.skupina);
+    return true;
+  });
   /** Pad jednog zadatka ne prekida ostale, ali se uvijek bilježi. */
   const odradi = async (zadaci) => {
     const red = zadaci.map((z) => ({ ...z, pokusaj: 0 }));
@@ -284,7 +354,7 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
     })));
   };
 
-  const pocetno = { ime: "", put: [], kontrole: [], prelazi: [] };
+  const pocetno = { ime: "", put: [], kontrole: [], prelazi: [], pokusaji: [] };
   const vidjena = new Set();
   let poslovi = [];
   await odradi([{ stanje: pocetno, posao: async (r) => { vidjena.add(r.par.a.ponasanje); Object.assign(pocetno, await procitaj(r.par, p)); poslovi = await cijeliZaslon(r, pocetno, p); } }]);
@@ -300,6 +370,8 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
       } });
       const prelazi = uzmiPrelaze(stanje.prelazi);
       for (let n = 0; n < prelazi.length; n += 12) zadaci.push({ stanje, posao: (r) => prijedi(r, stanje, prelazi.slice(n, n + 12)) });
+      const probe = uzmiPokusaje(stanje.pokusaji);
+      for (let n = 0; n < probe.length; n += 8) zadaci.push({ stanje, posao: async (r) => { for (const x of await pokusaj(r, stanje, probe.slice(n, n + 8), (z) => vidjena.has(z))) nova.push([i, moje.length + n, x]); } });
       // Redoslijed tipkom Tab, na početku i u svakom stanju koje donosi nove kontrole.
       if (moje.some(([, kako]) => kako === "puno")) zadaci.push({ stanje, posao: async (r) => {
         await r.dovedi(stanje);
@@ -321,44 +393,95 @@ export async function istrazi({ otvori, prijavi, p, granice, preskoci, javi, rad
       p.stanja.push({ ime: n.ime, put: n.put });
       izbroji(n.kontrole);
       const imaNovih = n.kontrole.some((k) => !k.nedostupna && k.izuzeta < 0 && !zauzete.has(k.kljuc));
-      if (!imaNovih && uzmiPrelaze(n.prelazi, true).length === 0) continue;
+      if (!imaNovih && uzorak.uzmi(n.prelazi, true).uzeti.length === 0 && !n.pokusaji.some((x) => !probane.has(x.skupina))) continue;
       if (n.put.length > granice.dubina) p.prekidi.add(`dubina ${granice.dubina}: ${n.ime}`); else razina.push(n);
     }
   }
 }
 
-/** Otkrivena stanja na ostalim širinama i u drugoj temi: isti put, jedna usporedba po stanju. */
-export async function ponovi({ otvori, prijavi, stanja, p }) {
+/**
+ * Otkrivena stanja na ostalim širinama i u drugim temama: isti put, usporedba i miš iznad svega što pravila s :hover ili
+ * :active mijenjaju u tom stanju, a na ovoj kombinaciji još nije ispitano.
+ */
+export async function ponovi({ otvori, prijavi, stanja, p, granice }) {
   let par = null;
   let gdjeSam = null;
   let nema = 0;
-  const kontrola = async (kljuc) => (await par.A.kontrole()).find((x) => x.kljuc === kljuc && !x.nedostupna);
-  try {
-    for (const s of stanja) {
+  const uzorak = new Uzorak(granice);
+  const manjka = new Map();
+  const ime = (put) => JSON.stringify(put.map((k) => k.kljuc));
+  const nadji = async (kljuc) => { const c = await poKljucu(par, kljuc); const nas = c && !c.nedostupna && par.par.get(c.broj); return nas ? [c, nas] : null; };
+  /** Otvara obje strane i ponavlja put; false kad neke kontrole na ovoj širini nema. */
+  const udji = async (put) => {
+    gdjeSam = null;
+    await par?.zatvori(); par = null; par = await otvori(); await par.snimi(true);
+    for (const k of put) { const nadjen = await nadji(k.kljuc); if (!nadjen) return false; await par.korak(...nadjen.map((x) => [k.radnja, { broj: x.broj }, ...k.ulaz]), true); await par.snimi(true); }
+    gdjeSam = ime(put);
+    return true;
+  };
+  /** Miš iznad novih elemenata u stanju u kojem je par sada; na kraju je par opet u tom stanju ili je `gdjeSam` prazan. */
+  const mis = async (put, stanje) => {
+    const popis = (await par.osjetljivi());
+    for (const x of popis.manjka) p.nedosegnuto.add(x);
+    const { uzeti, preko } = uzorak.uzmi(popis.popis);
+    if (preko.length > 0) p.prekidi.add(`${granice.prelazaka} prelazaka mišem`);
+    if (uzeti.length === 0) return;
+    const kontrole = new Set((await par.A.kontrole()).map((k) => k.broj));
+    let osnovno = [par.a.ponasanje, par.b.ponasanje];
+    let brojevi = new Map(popis.popis.map((x) => [x.kljuc, x]));
+    const izvedi = async (naziv, korak, x) => {
+      const nas = par.par.get(x.broj);
+      p.radnji++;
+      const neuspjeh = await par.korak([korak, { broj: x.broj }], [korak, { broj: nas.broj }]);
+      await prijavi(await par.usporedi({ radnja: naziv, element: x, neuspjeh }), `${stanje ? `${stanje} › ` : ""}${naziv} na ${x.opis}`, par);
+    };
+    let cisto = true;
+    for (const trazen of uzeti) {
+      if (!cisto || par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) {
+        if (!await udji(put)) throw new Nedosegnuto("miš: stanje se ne može ponoviti");
+        [osnovno, brojevi, cisto] = [[par.a.ponasanje, par.b.ponasanje], new Map((await par.osjetljivi()).popis.map((x) => [x.kljuc, x])), true];
+      }
+      const x = brojevi.get(trazen.kljuc);
+      if (!x) { manjka.set(trazen.skupina, `${trazen.opis}: nakon ponovnog otvaranja ga nema`); continue; }
       try {
+        await izvedi("mišem", "mis", x);
+        // Kontrola se pušta sa strane, da pritisak ne postane klik; klikovi su već ispitani.
+        if (x.active) { await izvedi("pritisak", "pritisak", x); await par.korak([kontrole.has(x.broj) ? "odustani" : "otpusti"]); await par.snimi(true); }
+        p.prelaziSkupine.add(x.skupina);
+      } catch (e) {
+        if (!(e instanceof Nedosegnuto)) throw e;
+        if (!(x.bezMisa && nedohvatljivo(e))) manjka.set(x.skupina, `${x.opis}: ${e.message}`);
+        cisto = false;
+      }
+    }
+    if (!cisto || par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) gdjeSam = null;
+  };
+  try {
+    for (const s of [{ put: [], ime: "" }, ...stanja]) {
+      try {
+        if (s.put.length === 0) { await udji([]); await mis([], ""); continue; }
         const roditelj = s.put.slice(0, -1);
-        const ime = JSON.stringify(roditelj.map((k) => k.kljuc));
-        if (gdjeSam !== ime) {
-          await par?.zatvori(); par = null; par = await otvori(); await par.snimi(true);
-          gdjeSam = ime;
-          let ima = true;
-          for (const k of roditelj) { const c = await kontrola(k.kljuc); const nas = c && par.par.get(c.broj); if (!nas) { ima = false; break; } await par.korak([k.radnja, { broj: c.broj }, ...k.ulaz], [k.radnja, { broj: nas.broj }, ...k.ulaz]); await par.snimi(true); }
-          if (!ima) { nema++; gdjeSam = null; continue; }
-        }
+        if (gdjeSam !== ime(roditelj) && !await udji(roditelj)) { nema++; continue; }
         const zadnji = s.put.at(-1);
-        const c = await kontrola(zadnji.kljuc);
         // Kontrola koje na ovoj širini u uzoru nema nije propust; koje nema samo kod nas već je prijavljena kao element.
-        const nas = c && par.par.get(c.broj);
-        if (!nas) { nema++; continue; }
+        const nadjen = await nadji(zadnji.kljuc);
+        if (!nadjen) { nema++; continue; }
         const osnovno = [par.a.ponasanje, par.b.ponasanje];
         p.radnji++;
-        const neuspjeh = await par.korak([zadnji.radnja, { broj: c.broj }, ...zadnji.ulaz], [zadnji.radnja, { broj: nas.broj }, ...zadnji.ulaz]);
-        await prijavi(await par.usporedi({ radnja: "klik", element: c, neuspjeh }), s.ime, par);
+        const neuspjeh = await par.korak(...nadjen.map((x) => [zadnji.radnja, { broj: x.broj }, ...zadnji.ulaz]));
+        await prijavi(await par.usporedi({ radnja: "klik", element: nadjen[0], neuspjeh }), s.ime, par);
+        if (!neuspjeh && !par.a.mjesto.startsWith("otvoreno") && par.a.mjesto === par.b.mjesto) {
+          gdjeSam = ime(s.put);
+          await mis(s.put, s.ime);
+          if (gdjeSam === null) continue;
+          gdjeSam = ime(roditelj);
+        }
         await par.korak(["tipka", "Escape"]);
         await par.snimi(true);
         if (par.a.ponasanje !== osnovno[0] || par.b.ponasanje !== osnovno[1]) gdjeSam = null;
-      } catch (e) { gdjeSam = null; if (await par?.pao(e) ?? preglednikPao(e)) throw new Error("browser has been closed"); if (!(e instanceof Nedosegnuto)) throw e; p.nedosegnuto.add(`${s.ime}: ${e.message}`); }
+      } catch (e) { gdjeSam = null; if (await par?.pao(e) ?? preglednikPao(e)) throw new Error("browser has been closed"); if (!(e instanceof Nedosegnuto)) throw e; p.nedosegnuto.add(`${s.ime || "početno"}: ${e.message}`); }
     }
   } finally { await par?.zatvori().catch(() => {}); }
+  for (const [skupina, x] of manjka) if (!p.prelaziSkupine.has(skupina)) p.nedosegnuto.add(`prelazak mišem preko ${x}`);
   return nema;
 }
