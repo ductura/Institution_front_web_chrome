@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { createApi } from "@/client/api";
-import { originReader } from "../../student/work/origin/read";
-import { readProvenance } from "../../student/submission/summary/extras";
-import { teacherCompositionReader } from "./composition-read";
-import type { OriginRead } from "./origin";
-import { markedTextReader } from "./text-read";
+import { originReader } from "../../work/origin/read";
+import { readProvenance } from "./extras";
+import { teacherCompositionReader } from "../../../shared/provenance/composition-read";
+import type { OriginRead } from "../../../shared/provenance/origin";
+import { markedTextReader } from "../../../shared/provenance/text-read";
 
 // Plan Ductus#2095, conditions 4 and 5 (D-343): where every figure about a dictated phrase comes from. A percent is
 // work.origin-composition-second.get, which counts recorded changes and no ranges; a marked range is
@@ -78,7 +78,7 @@ describe("a dictated phrase in the figures (D-343)", () => {
   });
 
   it("only the label of one input reads the record's input without a key: no screen sets it beside a typed range", () => {
-    const app = join(import.meta.dirname, "../../../../../..");
+    const app = join(import.meta.dirname, "../../../../../../..");
     const roots = ["packages/app/src/host", "packages/ui/src", "src/components/replay", "src/client"];
     const named = roots.flatMap((root) => readdirSync(join(app, root), { recursive: true, encoding: "utf8" })
       .map((file) => `${root}/${file.replaceAll("\\", "/")}`)
