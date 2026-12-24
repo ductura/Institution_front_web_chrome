@@ -40,6 +40,21 @@ describe("RubricSelfCheck", () => {
     expect(api.mock.calls[0]![0]).toBe("student.assignment-rubric.get");
   });
 
+  it("OC-36: takes a doubt as the third mark, one mark at a time, and sends it nowhere", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    await mount();
+    const doubt = button(t.markOf(t.marks.nesigurno, "Teza"));
+    await act(async () => { button(t.markOf(t.marks.radim, "Teza")).click(); });
+    await act(async () => { doubt.click(); });
+    expect(doubt.getAttribute("aria-pressed")).toBe("true");
+    expect(button(t.markOf(t.marks.radim, "Teza")).getAttribute("aria-pressed")).toBe("false");
+    expect(host.querySelector("[data-status=nesigurno]")?.textContent).toContain(t.status.nesigurno);
+    expect(JSON.parse(localStorage.getItem(`ductura.rubric-self.v1:s:${A}:3`)!)).toEqual({ Uvod: { a: "nesigurno" } });
+    expect(api).toHaveBeenCalledTimes(1);
+    await act(async () => { doubt.click(); });
+    expect(localStorage.getItem(`ductura.rubric-self.v1:s:${A}:3`)).toBeNull();
+  });
+
   it("shows another part's marks apart, and names the text before the first chapter", async () => {
     localStorage.setItem(`ductura.rubric-self.v1:s:${A}:3`, JSON.stringify({ Uvod: { a: "radim" } }));
     chapter.current = null;
