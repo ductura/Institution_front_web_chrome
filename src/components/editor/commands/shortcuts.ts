@@ -7,7 +7,8 @@ const onMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(n
 export function editorShortcut(event: KeyboardEvent, settings: ShellShortcutSettings = currentShortcutSettings()) {
   if (event.defaultPrevented || event.isComposing || event.repeat) return null;
   // ED-POB-128: back to the place before a jump. On a Mac Option+arrow moves by a word, so there it is Ctrl+- as in code editors.
-  if (settings.enabled && onMac() && event.ctrlKey && !event.metaKey && !event.altKey && event.code === "Minus") {
+  // The character is read, not the place of the key: "-" is elsewhere on a Croatian keyboard than on an American one.
+  if (settings.enabled && onMac() && event.ctrlKey && !event.metaKey && !event.altKey && (event.key === "-" || event.key === "_")) {
     return event.shiftKey ? "jumpForward" : "jumpBack";
   }
   if (event.shiftKey) return null;

@@ -89,6 +89,8 @@ export default function EditorCommands({ children, omit = NONE }: {
       if (action === "jumpBack" || action === "jumpForward") {
         if (dialog !== null || !(canGoBack(editor) || canGoForward(editor))) return;
         event.preventDefault();
+        // An open window covers the text: what is typed in it stays, and the caret does not move behind it.
+        if (target?.closest?.('[role="dialog"], dialog')) return;
         (action === "jumpBack" ? goBack : goForward)(editor);
         return;
       }

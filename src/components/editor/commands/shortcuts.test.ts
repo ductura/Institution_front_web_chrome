@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { requestShortcutList, SHORTCUT_LIST_EVENT, shortcutListGroups } from "./shortcut-definitions";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
@@ -6,6 +6,8 @@ import { editorShortcut, shortcutGroups } from "./shortcuts";
 const key = (event: Partial<KeyboardEvent>) => editorShortcut(event as KeyboardEvent);
 
 describe("editor shortcuts", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("opens the palette and the list on both platforms", () => {
     expect(key({ key: "k", ctrlKey: true })).toBe("palette");
     expect(key({ key: "K", metaKey: true })).toBe("palette");
@@ -21,6 +23,22 @@ describe("editor shortcuts", () => {
     expect(key({ key: "ArrowLeft" })).toBeNull();
     const labels = shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.label));
     expect(labels).toEqual(expect.arrayContaining(["Natrag na mjesto prije skoka", "Naprijed na mjesto skoka"]));
+  });
+
+  it("goes back and forward on a Mac with Ctrl+-, wherever the keyboard has the key (ED-POB-128)", () => {
+    vi.stubGlobal("navigator", { platform: "MacIntel" });
+    // Croatian: "-" is beside the full stop, and the place of the American "-" holds the apostrophe.
+    for (const code of ["Slash", "Minus"]) {
+      expect(key({ key: "-", code, ctrlKey: true })).toBe("jumpBack");
+      expect(key({ key: "_", code, ctrlKey: true, shiftKey: true })).toBe("jumpForward");
+      // macOS may leave out Shift from the character while Control is held.
+      expect(key({ key: "-", code, ctrlKey: true, shiftKey: true })).toBe("jumpForward");
+    }
+    expect(key({ key: "'", code: "Minus", ctrlKey: true })).toBeNull();
+    expect(key({ key: "?", code: "Minus", ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(key({ key: "-", code: "Slash", metaKey: true })).toBeNull();
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    expect(key({ key: "-", code: "Slash", ctrlKey: true })).toBeNull();
   });
 
   it("opens find and replace with Ctrl+F, also for a locked work", () => {

@@ -12,13 +12,20 @@ const WORDS = {
   image: "slik(?:a|e|i|u|om|ama)|slici|sl\\.|figures?|fig\\.",
 } as const;
 const NUMBER = "\\d+(?:\\.\\d+)*";
-/** "slika 1", "slika 1a", "tablice 1, 2 i 4", "slike 1–3"; a bare comma is not a list ("u tablici 1, 5 gradova"). */
+/** "slika 1", "slika 1a", "tablice 1, 2 i 4", "tablica 2. i 1.", "slike 1–3"; a bare comma is not a list ("u tablici 1, 5 gradova"). */
 const typed = (words: string) => new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${words})\\s*(?:broj\\s+|br\\.\\s*)?(${NUMBER})(?:\\s*[–-]\\s*(${NUMBER})|((?:,\\s*${NUMBER})*\\s+(?:i|ili|te|and)\\s+${NUMBER}))?[a-z]?(?![\\p{L}\\p{N}])`,
+  `(?<![\\p{L}\\p{N}])(?:${words})\\s*(?:broj\\s+|br\\.\\s*)?(${NUMBER})(?:\\.?\\s*[–-]\\s*(${NUMBER})|((?:\\.?,\\s*${NUMBER})*\\.?\\s+(?:i|ili|te|and)\\s+${NUMBER}))?[a-z]?(?![\\p{L}\\p{N}])`,
   "giu",
 );
-/** A caption typed by hand is not a mention of the table it names. */
-const TYPED_CAPTION = /^\s*(?:Tablica|Tabela|Table|Slika|Figure)\s*(?:broj\s*)?\d+(?:\.\d+)*\s*[.:]\s/iu;
+/** A caption typed by hand names its table: "Tablica 1: …" or "Tablica 1. Gradovi". "Tablica 1. prikazuje …" is a sentence. */
+const TYPED_CAPTION = /^\s*(?:Tablica|Tabela|Table|Slika|Figure)\s*(?:broj\s*)?\d+(?:\.\d+)*\s*(\.?:|\.)\s+/iu;
+const NEW_SENTENCE = /^\p{P}*\p{Lu}/u;
+
+/** Where the name in a typed caption ends; what follows it can still mention a table. 0 when the paragraph is no caption. */
+function typedCaptionEnd(text: string): number {
+  const [name = "", mark] = TYPED_CAPTION.exec(text) ?? [];
+  return mark && (mark.endsWith(":") || NEW_SENTENCE.test(text.slice(name.length))) ? name.length : 0;
+}
 
 function covers(match: RegExpMatchArray, wanted: string): boolean {
   const [, first = "", last, more] = match;
@@ -27,6 +34,8 @@ function covers(match: RegExpMatchArray, wanted: string): boolean {
     const n = Number(wanted);
     return last === wanted || (Number.isInteger(n) && Number(first) < n && n < Number(last));
   }
+  // "u tablici 2. I 1 grad": a capital after the full stop starts a new sentence, not a list.
+  if (more && /\.\s+\p{Lu}/u.test(more)) return false;
   const numbers: string[] = more?.match(new RegExp(NUMBER, "g")) ?? [];
   return numbers.includes(wanted);
 }
@@ -56,9 +65,10 @@ export function figureMentions(doc: PmNode, pos: number): FigureMention[] | null
     });
     // One character per position, so an index in the text is a position in the block.
     const text = block.textBetween(0, block.content.size, undefined, "\ufffc");
-    if (number && text.length === block.content.size && !TYPED_CAPTION.test(text)) {
+    if (number && text.length === block.content.size) {
+      const start = typedCaptionEnd(text);
       for (const match of text.matchAll(words)) {
-        if (covers(match, number)) found.push({ from: at + 1 + match.index, to: at + 1 + match.index + match[0].length });
+        if (match.index >= start && covers(match, number)) found.push({ from: at + 1 + match.index, to: at + 1 + match.index + match[0].length });
       }
     }
     spans.push(...found.sort((a, b) => a.from - b.from));

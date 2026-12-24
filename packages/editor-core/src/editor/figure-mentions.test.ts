@@ -39,6 +39,23 @@ it("reads every case of the word, lists and ranges, and a mention inside a footn
   expect(said("image", para("Rast.", note), image)).toHaveLength(1);
 });
 
+it("tells a sentence that starts with the name from a caption typed by hand", () => {
+  expect(said("table", para("Tablica 1. prikazuje odnos cijena."), table)).toHaveLength(1);
+  expect(said("image", para("Slika 1. prikazuje rast."), image)).toHaveLength(1);
+  for (const text of ["Tablica 1: odnos cijena", "Tablica 1. „Odnos cijena”", "Tablica 1.: Odnos cijena"]) {
+    expect(said("table", para(text), table), text).toEqual([]);
+  }
+  // Only the name is left out: the rest of a caption can mention a table.
+  expect(said("table", para("Tablica 2. Rast prema tablici 1"), table)).toHaveLength(1);
+});
+
+it("reads numbers written with a full stop in lists and ranges", () => {
+  for (const text of ["Podaci iz tablica 2. i 1. pokazuju.", "Tablice 0. – 2. pokazuju.", "Tablice 3., 2. i 1. pokazuju."]) {
+    expect(said("table", para(text), table), text).toHaveLength(1);
+  }
+  expect(said("table", para("Pad je u tablici 2. I 1 grad raste."), table)).toEqual([]);
+});
+
 it("leaves out other numbers, other kinds, headings, a typed caption and the table itself", () => {
   for (const text of ["Tablica 11 i tablica 1.2.", "Slika 1 pokazuje.", "U tablici 2, 1 grad nema podataka.", "Tablica 1. Gradovi po broju stanovnika"]) {
     expect(said("table", para(text), table), text).toEqual([]);
