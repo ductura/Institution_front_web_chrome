@@ -372,9 +372,11 @@ test("the example chooser returns to a private blind review and passes only a co
   await studio.getByRole("searchbox").press("Enter");
   const note = "Koje je obilježje zajedničko svim vrtovima?";
   await studio.locator("#as-blind-note").fill(note);
-  await studio.getByRole("button", { name: "Više", exact: true }).click();
+  const more = studio.getByRole("button", { name: "Više", exact: true });
   const example = studio.getByRole("button", { name: "Ogledni rad s obje uloge" });
   for (const escape of [true, false]) {
+    // The row sits in the Više window, which closes with the action; it is opened again on every round.
+    await more.click();
     await example.click();
     const back = page.getByRole("button", { name: "Natrag u Studio" });
     await expect(back).toBeVisible();
@@ -391,7 +393,9 @@ test("the example chooser returns to a private blind review and passes only a co
     }
     if (escape) await back.press("Escape");
     else await back.click();
-    await expect(example).toBeFocused();
+    // The window that held the row closed with the action, so focus returns to the button that opens it.
+    await expect(more).toBeFocused();
+    await expect(example).toBeHidden();
     await expect(studio.locator("#as-blind-note")).toHaveValue(note);
   }
   await studio.locator("[data-do=as-blind-draft]").click();
@@ -1164,7 +1168,8 @@ test("the teacher can read the original and reconnect only the matching local PD
   await expect(studio.locator(".d-toast")).toContainText("PDF je dostupan do ponovnog učitavanja.");
   await studio.locator("[data-sys=teacher]").click();
   await expect(studio.locator("#d-teacher")).toContainText("ponovno poveži izvornik");
-  await studio.locator("[data-sys=teacher]").click();
+  await page.keyboard.press("Escape"); // the Više window is modal: the button behind it cannot be clicked to close it
+  await expect(studio.locator("dialog.su-vise")).not.toHaveAttribute("open", "");
   await expect(sheet).toBeVisible({ timeout: 15000 });
   await studio.locator("[data-do=src-next]").click();
   await expect(sheet).toBeVisible();
@@ -1231,9 +1236,9 @@ test("the teacher menu replays the focused paragraph and returns to the unsaved 
   await expect(panel.getByRole("link", { name: "Reproduciraj odlomak" })).toHaveAttribute("href", /iz=studio&odlomak=.+/);
   await expect(panel.getByRole("link", { name: "Reproduciraj cijeli rad" })).toBeVisible();
   await panel.getByRole("button", { name: "Natrag u Studio" }).click();
-  await expect(replayParagraph).toBeFocused();
-  await replayParagraph.press("Escape");
+  // The row closed with the Više window, so focus returns to the button that opens it.
   await expect(opener).toBeFocused();
+  await expect(replayParagraph).toBeHidden();
   await expect(reminder).toHaveValue("Vrati se na drugi dio.");
 });
 
@@ -1879,7 +1884,10 @@ test("a teacher can try student slides on this submission without opening a samp
   await expect(copy.locator("#cm-copy")).toContainText(text);
   await copy.locator(".d-x").click();
   await expect(preview).toBeFocused();
-  await expect(studio.locator(".d-role")).toHaveText("Nastavnik");
+  // The role label is gone from the header; the teacher side is the one with the teacher menu and its teacher-only rows.
+  await expect(studio.locator("[data-sys=teacher]")).toHaveText("Više");
+  await expect(studio.locator("#d-teacher [data-sys=rehearse]")).toHaveCount(1);
+  await expect(studio.locator(".d-role")).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
