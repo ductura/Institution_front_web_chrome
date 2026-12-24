@@ -64,7 +64,7 @@ export function eventLogReader(current: () => boolean = () => true, options: Api
       if (record.kind === "notFound" && await recordWithheld(documentId, options)) return { kind: "withheld" };
       if (record.kind !== "ok") return { kind: "unavailable" };
       const receipt = await readReceipt(documentId, options);
-      return { kind: "ready", segments: record.record.segments, head: record.record.head, receipt };
+      return { kind: "ready", segments: record.record.segments, head: record.record.head, restores: record.record.restores, receipt };
     } catch {
       return { kind: "unavailable" };
     }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
-import { blockPieces, originsAt, originsBefore, type Origin } from "./sheet";
+import { apartPieces, blockPieces, originsAt, originsBefore, type Origin } from "./sheet";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null): ParagraphHistoryEntry =>
@@ -45,6 +45,26 @@ describe("originsAt", () => {
     expect(originsBefore(history, 2, "xy")).toBeNull();
     expect(originsAt(history, 2, "xy!")).toEqual([T, T, T]);
     expect(originsBefore(HISTORY, 3, "aXYb")).toEqual([T, P, P, T]);
+  });
+});
+
+describe("apartPieces", () => {
+  const glued = (texts: (string | null)[], edit: { start: number; removed: string; inserted: string }) => {
+    const all = blockPieces(texts, edit, null);
+    const apart = apartPieces(all);
+    return all.flatMap((pieces) => pieces ?? []).flatMap((piece) => (apart.has(piece) && piece.kind !== "caret" ? [piece.text] : []));
+  };
+
+  it("sets a word apart from the struck out one right before it, and adds no character", () => {
+    expect(glued(["Za donošenje."], { start: 3, removed: "odluke", inserted: "donošenje" })).toEqual(["donošenje"]);
+    // What is left of a cut word stands after it as plain text.
+    expect(glued(["odluka"], { start: 0, removed: "odlukama", inserted: "" })).toEqual(["odluka"]);
+  });
+
+  it("leaves a space, a comma and an element between them as they are", () => {
+    expect(glued(["jedan drugi"], { start: 5, removed: " i", inserted: "" })).toEqual([]);
+    expect(glued(["jedan, drugi"], { start: 5, removed: " put", inserted: "" })).toEqual([]);
+    expect(glued(["a", null, "b"], { start: 1, removed: "x", inserted: "" })).toEqual([]);
   });
 });
 

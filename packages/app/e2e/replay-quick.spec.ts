@@ -15,13 +15,13 @@ for (const role of ["student", "teacher"] as const) {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const player = page.locator("[data-rp-window]");
     const play = player.locator("[data-play]");
-    const close = player.getByRole("button", { name: "Zatvori", exact: true }).first();
+    const close = player.getByRole("button", { name: "Natrag na reprodukciju rada", exact: true });
     const resumeFull = player.getByRole("button", { name: "Nastavi cijeli rad", exact: true });
     const whole = async () => {
       await expect(player).toBeVisible();
       await expect(resumeFull).toBeHidden();
       await expect(player).not.toContainText("Brzi pregled");
-      await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveAttribute("max", "5");
+      await expect(player.getByLabel("Položaj u zapisu")).toHaveAttribute("max", "5");
     };
 
     for (const name of ["30 sekundi", "1 minuta", "3 minute"]) {
@@ -58,10 +58,10 @@ for (const role of ["student", "teacher"] as const) {
     await expect(player).toBeHidden();
     await press(button("3 minute"));
     await expect(resumeFull).toBeVisible();
-    await player.getByLabel("Pomak kroz cijeli rad").press("End");
+    await player.getByLabel("Položaj u zapisu").press("End");
     await expect(play).toHaveAttribute("aria-pressed", "false");
     await press(play);
-    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("1");
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("1");
     await press(resumeFull);
     await whole();
   });
@@ -72,14 +72,14 @@ test("short quick review ends on the last verified change without modifying norm
   await page.goto(path);
   const player = page.locator("[data-rp-window]");
   const play = player.locator("[data-play]");
-  const slider = player.getByLabel("Pomak kroz cijeli rad");
-  const speed = player.getByLabel("Brzina", { exact: true });
+  const slider = player.getByLabel("Položaj u zapisu");
+  const speed = player.getByRole("button", { name: /^Brzina .+ puta$/ });
   await page.getByRole("button", { name: "30 sekundi", exact: true }).click();
-  await expect(speed).toHaveValue("1");
+  await expect(speed).toHaveText("1×");
   await expect(play).toHaveAttribute("aria-pressed", "true");
   await expect(slider).toHaveValue("5", { timeout: 12000 });
   await expect(play).toHaveAttribute("aria-pressed", "false");
   await player.getByRole("button", { name: "Nastavi cijeli rad" }).click();
   await expect(slider).toHaveValue("5");
-  await expect(speed).toHaveValue("2");
+  await expect(speed).toHaveText("2×");
 });

@@ -2,7 +2,8 @@ import { editOf, nodeText } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 import { wordDiff } from "../n11/model";
 
-export type Highlight = { from: number; to: number; kind: "added" | "removed" };
+/** `change` is the number the list shows for the change behind this piece and `tone` its kind, when the record tells them. */
+export type Highlight = { from: number; to: number; kind: "added" | "removed"; change?: number; tone?: string };
 
 // Keep common prefixes and suffixes, including a partially typed word. Within a
 // rewrite, use the same bounded word alignment as the submitted-version reader.

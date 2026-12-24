@@ -5,7 +5,7 @@
   align-items: center;
   gap: 4px 18px;
   min-width: 0;
-  color: var(--rp-mid);
+  color: var(--rp-ink);
   font: 500 0.82rem/1.35 var(--rp-ui);
   font-variant-numeric: tabular-nums;
 }
@@ -17,10 +17,8 @@
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
-  color: var(--rp-ink);
   background: var(--rp-raised);
   cursor: pointer;
-  font: inherit;
   text-overflow: ellipsis;
 }
 .controls option { color: var(--rp-ink); background: var(--rp-surface); }
@@ -29,6 +27,7 @@
 .controls .check { min-height: 36px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--rp-accent); }
 .controls p { margin: 0; }
+.controls label > span, .controls p { color: var(--rp-mid); }
 @media (max-width: 730px), (max-height: 500px) {
   .controls { gap: 4px 12px; font-size: 0.75rem; }
 }

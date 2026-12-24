@@ -20,6 +20,12 @@ const studio = async (page: Page) => {
   return page.getByRole("button", { name: "Ductura, glavna navigacija" });
 };
 
+const publicName = (path: string, part: "header" | "footer") => async (page: Page) => {
+  await fakeServer(page, null);
+  await page.goto(`/aplikacija${path}`);
+  return page.locator(`${part} a:has(svg)`, { hasText: "Ductura" }).first();
+};
+
 const SCREENS: Record<string, (page: Page) => Promise<Locator>> = {
   "the editor": async (page) => {
     await openDraft(page);
@@ -39,6 +45,9 @@ const SCREENS: Record<string, (page: Page) => Promise<Locator>> = {
     await page.goto("/aplikacija/prijava");
     return page.locator("a[data-edge]", { hasText: "Ductura" }).first();
   },
+  "the sign-in footer": publicName("/prijava", "footer"),
+  "the public header": publicName("/naslovnica", "header"),
+  "the public footer": publicName("/naslovnica", "footer"),
 };
 
 /** What the reader sees of the name and its mark; a name the width hides still has its face, but no gap. */

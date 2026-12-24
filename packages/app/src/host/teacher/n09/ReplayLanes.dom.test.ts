@@ -11,7 +11,8 @@ import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps"
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { choiceOf, closeSettings, flip, openMore, openSettings, pickSpeed, switchOf } from "./settings.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -82,19 +83,18 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     vi.useFakeTimers();
     act(() => [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!.click());
     const big = host.querySelector<HTMLButtonElement>("[data-play]")!;
-    expect(host.querySelector<HTMLInputElement>("input[role=switch]")!.checked).toBe(false);
     await run();
     expect(shown(host)).toBe(m.sliderValue(3, 3));
-    act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.options}"]`)!.click());
-    const modal = host.querySelector("#rp-legend")!;
-    const pause = [...modal.querySelectorAll("label")].find(l => l.textContent === m.pauseBetweenSessions)!.querySelector("input")!;
+    const settings = openSettings(host);
+    expect(switchOf(settings, m.pauseAtMarks).checked).toBe(false);
+    act(() => choiceOf(settings, tm.mode, m.modes.steady).click());
+    // One way through the dialogs, as a reader goes: opened once more for each choice they draw the whole window again.
+    const modal = openMore(host, settings);
+    const pause = switchOf(modal, m.pauseBetweenSessions);
     expect(pause.checked).toBe(false);
     act(() => pause.click());
-    act(() => modal.querySelector("button")!.click());
-    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
-    const mode = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
-    act(() => { mode.value = "steady"; mode.dispatchEvent(new Event("change", { bubbles: true })); });
+    pickSpeed(modal, 128);
+    closeSettings(modal);
     act(() => big.click());
     await run();
     expect(shown(host)).toBe(m.sliderValue(2, 3));
@@ -107,7 +107,7 @@ describe("N09Player: a session played alone that ends on a mark", () => {
   it("stops on the paste at the session's end, and \"Nastavi\" plays on through the rest of the work", async () => {
     const host = await mount();
     await open(host);
-    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
+    flip(host, m.pauseAtMarks);
     show(host, 1);
     expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
     expect(lane(host, 2)).toBeUndefined();
@@ -119,7 +119,7 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     // The session's last change is a paste: playback stops there with the mark's card, "Nastavi" focused.
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("false");
-    expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)!.textContent).toContain(m.eventPaste);
+    expect(host.querySelector(`[aria-label="${m.panelTitle}"] section`)!.textContent).toContain(m.eventPaste);
     expect(document.activeElement?.textContent).toBe(m.eventGo);
     // One press goes on past the session's edge, to the work's last change.
     act(() => (document.activeElement as HTMLButtonElement).click());
@@ -138,7 +138,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
   it("shows the sheet as the session found it, with nothing of the paste before it marked or said as the change shown", async () => {
     const host = await mount();
     const status = () => host.querySelector("[role=status]")!;
-    const card = () => host.querySelector(`[aria-label="${m.sideLabel}"] section`);
+    const card = () => host.querySelector(`[aria-label="${m.panelTitle}"] section`);
     const marked = () => host.querySelector(`[aria-label="${m.marksLabel}"] [aria-current]`);
     // Stopped on the paste itself (change 2), the paste is the change shown: its card, its mark, its paragraph and its source.
     await open(host);
