@@ -28,6 +28,8 @@ const WAIT_MS = 250;
 /** Dearer than this, a measurement waits instead of holding up the next frame of the playback, or the next step by hand. */
 const PLAYING_MS = 8;
 const STEP_MS = 40;
+/** How long one pass over a sheet already shown may read lines; what is left is read in the next task, and the old cuts stay until then. */
+const READ_MS = 30;
 /** What the reader set for reading; each can change how the lines break on a phone. */
 const READING = ["data-reading-font", "data-reading-line-height", "data-reading-paragraph-gap", "data-reading-width", "data-reading-letter-spacing"];
 /** A position is the block's place times this, plus the character; no paragraph is that long. */
@@ -51,6 +53,20 @@ export function drawnText(dom: HTMLElement): { text: string; units: Unit[] } {
   };
   walk(dom);
   return { text, units };
+}
+
+/** What the lines of a paragraph depend on: its words and the elements around them. Not the gaps: a cut leaves the lines as they were. */
+function linesKey(dom: HTMLElement): string {
+  const parts: [string, string][] = [];
+  for (const { node } of drawnText(dom).units) {
+    let around = "";
+    for (let el = node.parentElement; el && el !== dom; el = el.parentElement) around += `${el.tagName}.${el.className} `;
+    const words = node.textContent ?? "";
+    const last = parts.at(-1);
+    if (last?.[0] === around && node instanceof Text) last[1] += words;
+    else parts.push([around, words]);
+  }
+  return JSON.stringify([dom.className, parts]);
 }
 
 /** The lines of a paragraph and the drawn character each starts at, a word never cut (the editor's `linesOf`). */
@@ -89,15 +105,24 @@ function linesOf(dom: HTMLElement, box: BlockBox, base: number): Line[] {
 
 const HEADING = /^H[1-3]$/;
 
+/** Thrown when a pass has read lines for as long as one task may take; the next one goes on from the lines already known. */
+class OutOfTime extends Error {}
+
 /** The lines of the paragraphs already measured. A step changes a paragraph or two, and reading every line of a long work holds a phone up for half a second. */
 export type KnownLines = WeakMap<HTMLElement, { drawn: string; height: number; lines: readonly Line[] }>;
 
 /** The blocks of the sheet as drawn now, for the editor's `pageBreaks`. Only a plain paragraph is cut between its lines. */
-export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement, known: KnownLines = new WeakMap()): Block[] {
+export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement, known: KnownLines = new WeakMap(), budget = Infinity): Block[] {
+  let until = Infinity;
   const linesFrom = (dom: HTMLElement, box: BlockBox, base: number): Line[] => {
-    const drawn = dom.outerHTML;
+    const drawn = linesKey(dom);
     let entry = known.get(dom);
-    if (!entry || entry.drawn !== drawn || entry.height !== box.height) known.set(dom, (entry = { drawn, height: box.height, lines: linesOf(dom, box, 0) }));
+    if (!entry || entry.drawn !== drawn || entry.height !== box.height) {
+      // From the first line read, so every pass knows at least one paragraph more.
+      if (until === Infinity) until = performance.now() + budget;
+      else if (performance.now() > until) throw new OutOfTime();
+      known.set(dom, (entry = { drawn, height: box.height, lines: linesOf(dom, box, 0) }));
+    }
     return entry.lines.map((line) => ({ ...line, pos: base + line.pos }));
   };
   return doms.map((dom, i) => {
@@ -116,7 +141,7 @@ const blocksIn = (body: HTMLElement) =>
   [...body.querySelectorAll<HTMLElement>("[data-node-id]")].filter((dom) => !dom.parentElement?.closest("[data-node-id]"));
 
 /** Sets the paper's measures on the sheet around `body` and answers where its pages end. */
-function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: KnownLines): Pages {
+function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: KnownLines, budget: number): Pages {
   const sheet = body.closest<HTMLElement>("article");
   const text = body.parentElement;
   if (!sheet || !text) return NO_PAGES;
@@ -130,7 +155,7 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: K
   if (!a4) setPhoneSides(sheet, text);
   const doms = blocksIn(body);
   const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
-  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body, known), geometry.height,
+  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body, known, budget), geometry.height,
     { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" });
   // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
   const { labels } = pageNumbers(pages, introPage, format, true, false);
@@ -175,17 +200,23 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
   run.current = () => {
     if (!body.current) return;
     const started = performance.now();
-    const next = measure(body.current, format, whole, known.current);
+    let next: Pages | undefined;
+    try {
+      next = measure(body.current, format, whole, known.current, room.current ? READ_MS : Infinity);
+    } catch (error) {
+      if (!(error instanceof OutOfTime)) throw error;
+    }
     cost.current = performance.now() - started;
     const sheet = body.current.closest("article");
     const now = `${zoom} ${sheet?.parentElement?.clientWidth}`;
     // Only when the room or the size changed: where the reader scrolled to stays.
     if (sheet && now !== room.current) centre(sheet);
     room.current = now;
-    setPages((was) => (same(was, next) ? was : next));
+    if (next) setPages((was) => (same(was, next) ? was : next));
+    else later(0);
   };
-  const later = useCallback(() => {
-    timer.current ??= setTimeout(() => { timer.current = undefined; run.current(); }, WAIT_MS);
+  const later = useCallback((ms = WAIT_MS) => {
+    timer.current ??= setTimeout(() => { timer.current = undefined; run.current(); }, ms);
   }, []);
   // The same words break elsewhere in another room, size, format or font.
   const afresh = useCallback(() => { known.current = new WeakMap(); later(); }, [later]);

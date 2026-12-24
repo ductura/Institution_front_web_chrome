@@ -17,6 +17,8 @@
   display: flex;
   flex-direction: column;
   box-shadow: none;
+  /* The band between two pages is a piece of the window's own ground. */
+  --ground: var(--rp-bg);
 }
 
 /* One long sheet, in the comparison: half a window wide, with the page's type and a narrow margin. */

@@ -102,6 +102,9 @@ describe("the blocks the pages are cut between", () => {
     expect([pass(), pass()]).toEqual([["Prvi", "Drugi"], []]);
     doms[1]!.textContent = "Drugi odlomak";
     expect([pass(), pass()]).toEqual([["Drugi odlomak"], []]);
+    // A page's end drawn into the paragraph is no change of its words.
+    doms[0]!.innerHTML = 'Pr<span class="ductura-page-gap"><b>2</b></span>vi';
+    expect(pass()).toEqual([]);
     read.mockRestore();
   });
 });

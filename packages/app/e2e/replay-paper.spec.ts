@@ -2,12 +2,20 @@
 // every width and on either theme of the sheet. Values are read from the drawn pages, so a rule changed on one side alone fails here.
 import type { Page } from "@playwright/test";
 
-import { settle } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { longWork, openInEditor } from "./fixtures/long-work";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
 
 test.setTimeout(60_000);
+
+/** The colour of the band between two pages, and of the ground the sheet lies on. */
+const bandOn = (page: Page, article: string) => page.locator(article).first().evaluate((sheet) => {
+  const colour = (el: Element) => getComputedStyle(el).backgroundColor;
+  let ground = sheet.parentElement!;
+  while (colour(ground) === "rgba(0, 0, 0, 0)" && ground.parentElement) ground = ground.parentElement;
+  return { band: colour(sheet.querySelector(".ductura-page-gap:not([data-end]) > .ductura-page-gap__g")!), ground: colour(ground) };
+});
 
 /** What a reader sees of a sheet: the paper, each block's look, and the words every page starts with. */
 async function sheetOf(page: Page, article: string, body: string) {
@@ -81,6 +89,11 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     expect(shown.pages).toEqual(editor.pages);
     expect(shown.numbers).toEqual(editor.numbers);
     expect(shown.band).toBe(editor.band);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      const { band, ground } = await bandOn(page, "[data-rp-window] article.sheet");
+      expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
+    }
   });
 }
 
