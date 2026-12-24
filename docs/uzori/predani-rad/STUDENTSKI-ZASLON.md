@@ -18,6 +18,7 @@ Aplikacija pokreće `after/student-parts.ts`: funkcije iz odjeljka „studentski
 | nema | poruka i „Pokušaj ponovno” za svaki dio koji se nije učitao | dio koji fali ne smije izgledati kao prazan |
 | nema | „Uz predaju” u izborniku i gumb na dnu „O predaji”: povlačenje, prilozi, ocjena, upute, nastanak rada | postojeće radnje predanog rada |
 | nema | „Moji radovi” u izborniku | izlaz iz predanog rada |
+| oznaka mjesta za nastavak čuva se na uređaju | na poslužitelju, isto mjesto kao „Dokle sam stao” u editoru; literatura i dodaci nemaju svoj odlomak pa se pamti zadnji iznad njih | radi na svakom računalu, a vidi je samo student |
 | „Otvori editor” samo zatvara prozor | otvara editor istog rada (`?pisanje=1`) | stvarna radnja |
 
 ## Gdje stvarni podatak ulazi u HTML
