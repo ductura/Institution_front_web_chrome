@@ -8,6 +8,7 @@ import { WorkPanel } from "../../n07/WorkPage";
 import { rhythmMessages as t } from "./messages.hr";
 import { gapsText, rowsOf, visibleRows, type RhythmRow, type RhythmState } from "./model";
 import { readRhythm, type RhythmCall } from "./read";
+import styles from "./RhythmSection.module.css";
 
 /**
  * "Ritam unosa" in "Pregled rada" (NF5-Q4-RITAM-PREGLED; NF-5 answer 4; C13, Daniel 29. 11. 2026.): the raw rhythm
@@ -16,7 +17,11 @@ import { readRhythm, type RhythmCall } from "./read";
  * marked, and the section draws no conclusion about the student. Loading, an error and "nothing recorded" are three
  * different states, never one for another.
  */
-export default function RhythmSection({ documentId, call = readRhythm }: { documentId: string; call?: RhythmCall }) {
+export default function RhythmSection({ documentId, call = readRhythm, plain = false }: {
+  documentId: string; call?: RhythmCall;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
+}) {
   const [state, setState] = useState<RhythmState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -25,7 +30,7 @@ export default function RhythmSection({ documentId, call = readRhythm }: { docum
     void call(documentId).then((read) => { if (active) setState(read); }, () => { if (active) setState({ kind: "unavailable" }); });
     return () => { active = false; };
   }, [call, documentId, attempt]);
-  return <RhythmView state={state} onRetry={() => setAttempt((n) => n + 1)} />;
+  return <RhythmView plain={plain} state={state} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
 const COLUMNS: readonly DataTableColumn<RhythmRow>[] = [
@@ -38,13 +43,12 @@ const COLUMNS: readonly DataTableColumn<RhythmRow>[] = [
   ) },
 ];
 
-export function RhythmView({ state, onRetry }: { state: RhythmState; onRetry: () => void }) {
+export function RhythmView({ state, onRetry, plain = false }: { state: RhythmState; onRetry: () => void; plain?: boolean }) {
   const region = useRegion("hr");
   const [pages, setPages] = useState(1);
   const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts, region) : []), [state, region]);
   const shown = visibleRows(rows, pages);
-  return (
-    <WorkPanel id="rhythm-h" title={t.title} level={2} busy={state.kind === "loading"}>
+  const body = (
       <div data-part="rhythm" data-state={state.kind}>
         <p className="note">{t.intro}</p>
         <p><b>{t.notProof}</b></p>
@@ -62,6 +66,8 @@ export function RhythmView({ state, onRetry }: { state: RhythmState; onRetry: ()
             {shown.length < rows.length && <Button tone="secondary" onClick={() => setPages((n) => n + 1)}>{t.more}</Button>}
           </>}
       </div>
-    </WorkPanel>
   );
+  return plain
+    ? <section aria-labelledby="rhythm-h" aria-busy={state.kind === "loading"}><h2 id="rhythm-h" className={styles.title}>{t.title}</h2>{body}</section>
+    : <WorkPanel id="rhythm-h" title={t.title} level={2} busy={state.kind === "loading"}>{body}</WorkPanel>;
 }
