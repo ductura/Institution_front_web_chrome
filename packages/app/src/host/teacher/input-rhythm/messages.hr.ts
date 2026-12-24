@@ -19,6 +19,7 @@ export const rhythmSwitchHr = {
   saving: "Spremam…",
   saved: "Spremljeno na poslužitelju.",
   notSaved: "Poslužitelj nije potvrdio promjenu. Vrijedi postavka prikazana gore.",
+  offByFaculty: "Bilježenje ritma isključio je fakultet. Kad ga ponovno uključi, vrijede Vaše postavke.",
   unavailable: "Postavka ritma trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
 } as const;

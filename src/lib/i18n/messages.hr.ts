@@ -3220,7 +3220,7 @@ export const whatIsRecordedHr = {
   teacher: { heading: "Što vidi nastavnik", text: "Stanje teksta spremljeno na poslužitelju i isti sažetak procesa koji vidite i Vi, u isto vrijeme." },
   rhythm: {
     heading: "Ritam unosa",
-    text: "Razmake između unosa, ne koje tipke. Bilježe se ako ih nastavnik nije isključio, za kolegij ili za pojedini zadatak.",
+    text: "Razmake između unosa, ne koje tipke. Bilježe se ako ih nije isključio fakultet, ni nastavnik za kolegij ili pojedini zadatak.",
     toggle: "Bilježi ritam tipkanja",
   },
   not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture." },
@@ -3255,7 +3255,7 @@ export const whatIsRecordedHr = {
 /** WEB-0910, PIL-P1-RITAM-PREKIDAC: the rhythm setting in the dialog "Što Ductura bilježi dok pišeš". */
 export const inputRhythmHr = {
   toggle: "Bilježi ritam tipkanja",
-  teacherOnly: "Ritam unosa može isključiti samo nastavnik.",
+  whoDecides: "Ritam unosa može isključiti nastavnik ili fakultet.",
   unknown: "Postavka ritma trenutačno nije dostupna.",
   signedOut: "Sesija je istekla. Prijavite se ponovno pa opet otvorite ovaj prozor.",
   on: "Bilježi ritam tipkanja: uključeno.",
@@ -3266,6 +3266,7 @@ export const inputRhythmHr = {
     default: "Zadana postavka.",
     unknown: "Postavka nastavnika.",
   },
+  offByFaculty: "Bilježenje ritma isključio je fakultet.",
   roles: { teacher: "nastavnik", mentor: "mentor" },
   setBy: "Zadnja promjena: {who}.",
   kept: "Ritam se čuva uz rad i briše zajedno s njim. Brisanje osobnih podataka možete zatražiti u referadi svog fakulteta.",
