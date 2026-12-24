@@ -1,6 +1,7 @@
-import { NOTICE_TEMPLATE_VERSION, noticeFingerprint } from "../../../src/components/student/obavijest/notice-fingerprint";
+import { NOTICE_TEMPLATE_VERSION, NOTICE_TEMPLATE_VERSIONS, noticeFingerprint } from "../../../src/components/student/obavijest/notice-fingerprint";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
+import { axe, settle } from "./a11y/check";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const PATH = `/student/zadatak/${ID}`;
@@ -105,8 +106,34 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   expect(writes).toBe(1);
 });
 
-for (const templateVersion of [1, NOTICE_TEMPLATE_VERSION + 1]) {
-  test(`template ${templateVersion} cannot display or acknowledge the template-2 notice`, async ({ page }) => {
+// RIT-1 (D-338): the server moves from template 2 to 3 on its own day; each shows its own text and is confirmed as itself.
+for (const templateVersion of NOTICE_TEMPLATE_VERSIONS) for (const width of [390, 1280]) {
+  test(`template ${templateVersion} shows its own text and is acknowledged as itself (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await studentSession(page);
+    const sent: unknown[] = [];
+    await page.route(API, (route) => route.fulfill({ json: { ...notice, templateVersion } }));
+    await page.route(`**/api/v1/institution/assignments/${ID}/acknowledgment`, (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: { acknowledgedAt: TIME } });
+    });
+    await page.goto(`/aplikacija${PATH}`);
+    const denied = page.getByText("ne računaju se brzina, ritam", { exact: false });
+    const computed = page.getByText("Vi i nastavnik vidite iste brojke.", { exact: false });
+    await expect(templateVersion === 2 ? denied : computed).toBeVisible();
+    await expect(templateVersion === 2 ? computed : denied).toHaveCount(0);
+    await expect(page.getByText("Ritam se čuva uz rad i briše zajedno s njim.", { exact: false })).toHaveCount(templateVersion === 2 ? 0 : 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await settle(page);
+    await axe(page, info, `obavijest-v${templateVersion}-${width}`);
+    await page.getByRole("checkbox", { name: /Pročitao\/la sam obavijest/ }).check();
+    await page.getByRole("button", { name: "Potvrdi i otvori editor" }).click();
+    await expect.poll(() => sent).toEqual([{ versionNo: notice.versionNo, fingerprint: await noticeFingerprint({ ...notice, templateVersion }) }]);
+  });
+}
+
+for (const templateVersion of [1, Math.max(...NOTICE_TEMPLATE_VERSIONS) + 1]) {
+  test(`template ${templateVersion}, whose text this app does not have, is neither shown nor acknowledged`, async ({ page }) => {
     await studentSession(page);
     let writes = 0;
     await page.route(API, (route) => route.fulfill({ json: { ...notice, templateVersion } }));
