@@ -5,6 +5,7 @@
 // Every read fails alone: a failed one says "unavailable" for its section and changes nothing else.
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { readTimeMachineVersions } from "../../../../../../../src/client/time-machine.ts";
+import { percentHr } from "../../../../../../../src/lib/i18n/hr";
 
 import { summaryText as t } from "./messages.hr";
 import { at } from "./panel-model";
@@ -90,7 +91,7 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
       call("work.origin-segments.get", { params, query: {}, body: undefined }),
     ]);
     if (!composition.ok || !segments.ok) return UNAVAILABLE;
-    const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: Math.round(p.percent) }));
+    const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: percentHr(p.percent, p.characters) }));
     // `unknownInput`: text entered without a key (dictation, an on-screen keyboard), named apart from a paste.
     const ranges = segments.body.segments.map((s) => (s.unknownInput === true ? "unknown_input" : s.kind));
     const marks = (Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[]).flatMap((kind) => {

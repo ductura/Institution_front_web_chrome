@@ -10,7 +10,6 @@ export const originText = {
   kindPastedKnown: "Zalijepljeno, podrijetlo poznato",
   kindPastedUnknown: "Zalijepljeno, podrijetlo nepoznato",
   kindUnknownInput: "Uneseno bez tipkanja, izvor nije opažen",
-  lessThanOne: "manje od 1 %",
   unknownShare: "nepoznato podrijetlo",
   /**
    * NF-NAS-6B: the basis of a share in the teacher's view, as the server counts it: all inputs recorded in the work,

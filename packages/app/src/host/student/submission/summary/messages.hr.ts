@@ -121,7 +121,7 @@ export const summaryText = {
     sharesTitle: "Sastav teksta",
     marksTitle: "Oznake u tekstu",
     none: "Još nema oznaka podrijetla.",
-    share: "{kind}: {percent} %",
+    share: "{kind}: {percent}",
     mark: "{kind}: {n}",
     notice: "Ovaj prikaz nije dokaz autorstva. Ne ulazi u ocjenu i ne zaustavlja predaju.",
     kinds: {

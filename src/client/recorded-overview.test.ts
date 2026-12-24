@@ -29,12 +29,13 @@ function vectorApi(route: string, name: string) {
 }
 
 describe("transfers into the work", () => {
-  it("reads the three transfer kinds from the composition and leaves the others out", async () => {
+  it("reads the transfer kinds and the text entered without typing from the composition and leaves the others out", async () => {
     const { call, fetchImpl } = vectorApi("work.origin-composition-second.get", "composed");
     const answer = await createRecordedPort(call).transfers(WORK);
     expect(answer.kind).toBe("ready");
     if (answer.kind !== "ready") return;
-    expect(answer.value.map((p) => p.kind)).toEqual(["imported_file", "pasted_known", "pasted_unknown"]);
+    expect(answer.value.map((p) => p.kind)).toEqual(["imported_file", "pasted_known", "pasted_unknown", "unknown_input"]);
+    expect(answer.value.at(-1)).toEqual({ kind: "unknown_input", percent: 10, characters: 100 });
     expect(String(fetchImpl.mock.calls[0]![0])).toContain(`/works/${WORK}/origin-composition/v2`);
     expect((fetchImpl.mock.calls[0]![1]?.method ?? "GET").toUpperCase()).toBe("GET");
   });

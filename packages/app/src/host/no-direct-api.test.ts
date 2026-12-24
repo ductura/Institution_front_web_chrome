@@ -3,7 +3,10 @@
 // subfolder of packages/app/src and of the shared src/; tests are left out (a test stub may widen on purpose, see
 // shared/api-call-stub.ts). The same holds one step later, over a client passed in as an argument
 // (`call as unknown as XCall`), and, since ARH-W1, over anything named like the client, whatever the target type is
-// called. ALLOWED names the only exception and its reason.
+// called. Every spelling of the cast counts: `as unknown as X`, `as any as X`, `as never` and `<X><unknown>`.
+// Known limits: a client held under another name (`const read = createApi(); read as unknown as XCall`) and a cast
+// over an argument of the call (`createApi()(id as never, input as never)`) are not seen.
+// ALLOWED names the only exception and its reason.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,14 +17,25 @@ const ROOTS = [join(REPO, "packages/app/src"), join(REPO, "src")] as const;
 const CLIENT_BEFORE = /\bcreateApi\b[^;\n]*(?:\n[^;\n]*){0,2}$/;
 const CALL_AFTER = /^\s+[\w.]*Call\b/;
 
+const CAST = /\bas\s+(?:(?:unknown|any)\s+as|never)\b/g;
+/** `as never` counts only right after the closed call: `createApi()(id as never)` widens an argument, not the client. */
+const CLIENT_RIGHT_BEFORE = /\bcreateApi\((?:[^()]|\([^()]*\))*\)[\s)]*$/;
+/** The same cast written in front: `<XCall><unknown>createApi()`, `<never>createApi()`. */
+const PREFIX = String.raw`(?:>\s*<(?:unknown|any)>[\s(]*|<never>\s*)`;
+const PREFIX_OVER_CLIENT = new RegExp(String.raw`${PREFIX}createApi\b`, "g");
+
 /** Double casts over createApi() (up to two lines above) or to a call type (`…Call`). */
 export const countCasts = (source: string): number =>
-  [...source.matchAll(/\bas unknown as\b/g)].filter(({ index, 0: cast }) =>
-    CLIENT_BEFORE.test(source.slice(Math.max(0, index - 1000), index)) || CALL_AFTER.test(source.slice(index + cast.length))).length;
+  (source.match(PREFIX_OVER_CLIENT)?.length ?? 0) + [...source.matchAll(CAST)].filter(({ index, 0: cast }) => {
+    const before = source.slice(Math.max(0, index - 1000), index);
+    if (cast.endsWith("never")) return CLIENT_RIGHT_BEFORE.test(before);
+    return CLIENT_BEFORE.test(before) || CALL_AFTER.test(source.slice(index + cast.length));
+  }).length;
 
 // Only a name that reads as the client (call, api, client, or ending in Call, Api, Client) counts, so a cast over
 // an answer, an editor state or a DOM node is no hit. `openapi` is the contract JSON, not a client.
-const CAST_OVER_CALL = /\b(?!openapi\b)(?:\w*[cC]all|\w*[aA]pi|\w*[cC]lient)\s+as\s+unknown\s+as\b/g;
+const CLIENT_NAME = String.raw`(?!openapi\b|createApi\b)(?:\w*[cC]all|\w*[aA]pi|\w*[cC]lient)`;
+const CAST_OVER_CALL = new RegExp(String.raw`\b${CLIENT_NAME}\s+${CAST.source}|${PREFIX}(?:\w+\.)*${CLIENT_NAME}\b`, "g");
 
 export const countCallCasts = (source: string): number => source.match(CAST_OVER_CALL)?.length ?? 0;
 
@@ -89,6 +103,18 @@ describe("no double cast over createApi (ARH-G2)", () => {
     expect(countCasts("const call = createApi({\n  baseUrl,\n}) as unknown as XCall;")).toBe(1);
     expect(countCasts("const call: XCall = createApi();")).toBe(0);
   });
+
+  it("catches every other spelling of the same cast", () => {
+    expect(countCasts("const call = createApi() as any as XCall;")).toBe(1);
+    expect(countCasts("const call: XCall = createApi() as never;")).toBe(1);
+    expect(countCasts("const call = <XCall><unknown>createApi();")).toBe(1);
+    expect(countCasts("const call = <XCall><any>(createApi());")).toBe(1);
+    expect(countCasts("const call: XCall = <never>createApi();")).toBe(1);
+    expect(countCasts("const read = useMemo<unknown>(createApi, []);")).toBe(0);
+    expect(countCasts("const call: XCall = (createApi({ fetchImpl: fake() })) as never;")).toBe(1);
+    expect(countCasts("const view = body as never;")).toBe(0);
+    expect(countCasts("await createApi()(id as never, input as never)")).toBe(0);
+  });
 });
 
 describe("no double cast over a typed call (ARH-W1)", () => {
@@ -101,6 +127,8 @@ describe("no double cast over a typed call (ARH-W1)", () => {
     expect(countCallCasts("useRead(props.call as unknown as ReadCall)")).toBe(1);
     expect(countCallCasts("(studentApi as unknown as A, httpClient as unknown as B)")).toBe(2);
     expect(countCallCasts("const read = call\n  as unknown as ReadCall;")).toBe(1);
+    expect(countCallCasts("(call as any as ReadCall, props.api as never)")).toBe(2);
+    expect(countCallCasts("(<ReadCall><unknown>call, <ReadCall><unknown>props.client)")).toBe(2);
   });
 
   it("leaves other casts alone", () => {

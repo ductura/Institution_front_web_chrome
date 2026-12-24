@@ -59,6 +59,17 @@ describe("process summary extras (F4-PRE-R04)", () => {
     expect(await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 100, changes: 10 } }) }))).toEqual({ kind: "unavailable" });
   });
 
+  it("shows a share as the teacher reads it: one decimal, and less than one instead of nothing", async () => {
+    const parts = [
+      { kind: "typed", percent: 99.6, characters: 24_900, changes: 90 }, { kind: "pasted_known", percent: 0.4, characters: 99, changes: 1 },
+      { kind: "unknown_input", percent: 0, characters: 1, changes: 1 }, { kind: "imported_file", percent: 0, characters: 0, changes: 0 },
+    ];
+    const read = await readProvenance("d1", call({ "work.origin-composition-second.get": ok({ parts, basis: { characters: 25_000, changes: 92 } }), "work.origin-segments.get": ok({ revision: 4, segments: [] }) }));
+    expect(read.kind === "ready" && read.value.shares).toEqual([
+      "Tipkano: 99,6 %", "Zalijepljeno, izvor poznat: 0,4 %", "Uneseno bez tipkanja: manje od 1 %", "Uvezeno iz datoteke: 0 %",
+    ]);
+  });
+
   it("readExtras settles each part alone", async () => {
     const parts: string[] = [];
     readExtras("a1", "d1", call({}), (p) => parts.push(...Object.keys(p)));

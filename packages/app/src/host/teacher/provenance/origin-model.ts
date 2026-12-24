@@ -1,4 +1,4 @@
-import { pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { percentHr, pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { groupHr } from "../../../../../../src/lib/i18n/length-line";
 import type { OriginBasis, OriginComposition, OriginKind, OriginSegment, OriginShare } from "./origin";
 import { ORIGIN_KINDS } from "./origin";
@@ -16,6 +16,8 @@ const LABELS: Record<OriginKind, string> = {
 
 export const kindLabel = (kind: OriginKind): string => LABELS[kind];
 
+export { percentHr };
+
 export const percentText = (share: Pick<OriginShare, "percent" | "codePoints">): string =>
   percentHr(share.percent, share.codePoints);
 
@@ -25,15 +27,6 @@ export function shareRows(c: OriginComposition): readonly { kind: OriginKind; la
     const share = c.shares.find((s) => s.kind === kind);
     return share === undefined || share.codePoints === 0 ? [] : [{ kind, label: `${kindLabel(kind)}, ${percentText(share)}`, value: percentText(share) }];
   });
-}
-
-/**
- * A percent as the server gives it, to one decimal with a decimal comma („18,4 %”), and „manje od 1 %” for a share
- * above nothing that the server rounds to 0. The student and the teacher read the same number.
- */
-export function percentHr(percent: number, characters: number): string {
-  const tenth = Math.round(percent * 10) / 10;
-  return tenth === 0 && characters > 0 ? t.lessThanOne : `${String(tenth).replace(".", ",")} %`;
 }
 
 /**

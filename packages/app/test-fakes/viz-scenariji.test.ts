@@ -44,7 +44,7 @@ describe("VIZ scenarios of the fake server", () => {
     expect(w.assignments.map((x: { workState: string }) => x.workState)).toEqual(["in_progress", "not_started", "submitted"]);
     expect(body(s.answer("student", "GET", "/api/v1/me")).displayName).toBe("Student A");
     // The student's submission and the teacher's overview answer from the contract's own vectors.
-    for (const path of [`/api/v1/student/assignments/${T1}/submission`, `/api/v1/teacher/assignments/${T1}/overview`, "/api/v1/institution/origin-thresholds"]) {
+    for (const path of [`/api/v1/student/assignments/${T1}/submission`, `/api/v1/teacher/assignments/${T1}/overview`, "/api/v1/institution/origin-thresholds-v2"]) {
       const r = s.answer("teacher", "GET", path) as Answer;
       expect(r.status).toBe(200);
     }
