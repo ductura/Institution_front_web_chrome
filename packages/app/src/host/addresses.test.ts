@@ -175,7 +175,7 @@ describe("links of the app (NAZ-ULOGE-ADRESE)", () => {
   const root = join(import.meta.dirname, "../../../..");
   const DIRS = ["packages/app/src", "packages/app/app", "packages/ui/src", "src/components", "src/lib", "src/client"];
   // problem-report.ts holds the server's unchanged list of page templates (the wire), translated from the new addresses.
-  const SKIP = /\.test\.|addresses\.ts$|\/_cekanje\/|support\/problem-report\.ts$/;
+  const SKIP = /\.test\.|addresses\.ts$|support\/problem-report\.ts$/;
   function* files(dir: string): Generator<string> {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);

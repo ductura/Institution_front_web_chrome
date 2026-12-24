@@ -1,8 +1,7 @@
 "use client";
 
 // HOST-S1 (graditelj, 21. 11. 2026.): the student's work on one assignment in
-// the host (WEB-14, WEB-23), read only through src/client, as the copied page
-// src/app/rad/[assignmentId]/page.tsx does on the server: student.assignments.get
+// the host (WEB-14, WEB-23), read only through src/client: student.assignments.get
 // and student.assignment-work.get with the session's cookie. Signed out →
 // AAI@EduHr sign-in, back here; a notice not yet acknowledged → the notice
 // first; anyone else's or an unknown assignment → not found. A work in

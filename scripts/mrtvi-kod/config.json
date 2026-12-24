@@ -46,10 +46,6 @@
       "reason": "Editor belongs to Lab-editor; findings listed in the PR (ZEL-WEB-MRTVI-KOD)."
     },
     {
-      "path": "src/components/home/Home.module.css",
-      "reason": "Read only by the parked src/_cekanje/app/page.tsx, which comes back when it reads through /api/v1."
-    },
-    {
       "path": "packages/app/src/host/student/home/TasksDesk.module.css",
       "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
     },

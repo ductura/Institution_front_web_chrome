@@ -2,15 +2,13 @@
 
 /**
  * The live text of one work as its teacher sees it (DAN-86, D-142; route
- * GET /api/live/<id>, BACKEND 4.12), and the only place that draws it. The
- * teacher's `LiveWorkView` and the student's "Kako vidi nastavnik" view on
- * /rad (#732 item 7) both render it, so the student sees the same text drawn
- * by the same code (PRODUCT §5 rule 5). The text is the last state the
+ * GET /api/live/<id>, BACKEND 4.12), and the only place that draws it, in
+ * the teacher's `LiveWorkView`. The text is the last state the
  * student published, read through one `startLiveReader`, which shows only
  * the exact document its ETag names. It is React text, read-only: nothing
  * here writes to the document (D-34). The host supplies the rich v4 renderer. The connection line speaks about this
  * page's own requests, never about the student (4.12 t. 8). Written with
- * `createElement` like `SummaryCard`, so the unit test renders it.
+ * `createElement` like `SummaryCardBody`, so the unit test renders it.
  *
  * Document v3 (INT-26): the text of a v3 work is drawn the same way; a
  * footnote reads "[fusnota: …]" in its place, as in the version history, a

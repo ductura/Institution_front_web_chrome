@@ -6,7 +6,6 @@
    "auth/sign-in-link.test.ts",
    "editor/CommentPanel.version.test.ts",
    "editor/sources.test.ts",
-   "shell/dev-indicator.test.ts",
    "shell/shell-role.test.ts",
    "student/SubmissionView.test.ts",
    "teacher/SummaryCard.test.ts",
@@ -26,7 +25,6 @@
    "shell/session-mark-coverage.test.ts",
    "shell/shell-scope-coverage.test.ts",
    "shell/text-size.test.ts",
-   "shell/theme.test.ts",
    "shell/tokens.test.ts",
    "student/submission-session-key.test.ts"
   ],
