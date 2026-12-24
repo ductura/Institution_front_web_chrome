@@ -1,5 +1,5 @@
-// ARH-S8c: one assignment whose names are not shown, as the server answers it: the first receipt and declaration
-// routes give 503, the later ones give their "withheld" form. Invented people, works and courses only.
+// ARH-S8c: one assignment whose names are not shown, as the server answers it: the first route of every
+// read gives 503, the later one its form without names and times. Invented people, works and courses only.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -19,7 +19,7 @@ const vector = (route: string, name: string) => {
   return found.response.body;
 };
 
-const COURSE = "00000000-0000-4000-8000-0000000000c1";
+export const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const declaration = vector("teacher.declaration-fourth.get", "withheld");
 /** The withheld declaration of the contract names its assignment, so the whole fixture uses that one. */
 export const ASSIGNMENT = (declaration.payload as { assignmentId: string }).assignmentId;
@@ -60,13 +60,43 @@ export async function withheldWork(page: Page, { ungraded = 0 }: { ungraded?: nu
   }] } }));
 
   const assignment = `**/api/v1/teacher/assignments/${ASSIGNMENT}`;
-  await page.route(`${assignment}/submissions`, (r) => {
+  // The five teacher reads that close while the names are not shown, each with the second route that stays open.
+  const pair = (first: string, second: string, open: () => object, later: () => object = open) => Promise.all([
+    page.route(first, (r) => {
+      if (!hidden) return r.fulfill({ json: open() });
+      seen.refused.push(first.endsWith("*") ? "submission-detail" : first.split("/").at(-1)!);
+      return r.fulfill(unavailable);
+    }),
+    page.route(second, (r) => r.fulfill({ json: later() })),
+  ]);
+  const minute = () => (hidden ? null : MINUTE);
+  const late = () => (hidden ? null : false);
+  const submitted = () => rows().map(({ studentId, documentId }) =>
+    ({ studentId, documentId, submitted: true, revision: 3, requestedMinute: minute(), afterDeadline: late() }));
+  await pair(`${assignment}/submissions`, `${assignment}/submissions-v3`, () => {
     seen.lists += 1;
-    return r.fulfill({ json: { submissions: rows().map(({ studentId, documentId }) =>
-      ({ studentId, documentId, submitted: true, revision: 3, requestedMinute: MINUTE, afterDeadline: false })) } });
+    return { submissions: submitted() };
+  }, () => {
+    seen.lists += 1;
+    // Only the later route names the submission itself.
+    return { submissions: submitted().map((work, i) => ({ ...work, submissionId: `00000000-0000-4000-8000-00000000000${i + 1}` })) };
   });
-  await page.route(`${assignment}/overview`, (r) => r.fulfill({ json: { students: rows().map(({ studentId, givenName, familyName }) =>
-    ({ studentId, givenName, familyName, groupName: null, submitted: true, requestedMinute: MINUTE, afterDeadline: false, evidenceRecord: "continuous" })) } }));
+  await pair("**/api/v1/teacher/assignment-submissions", "**/api/v1/teacher/assignment-submissions-v2",
+    () => ({ assignments: [{ assignmentId: ASSIGNMENT, submissions: submitted() }] }));
+  await pair(`${assignment}/overview`, `${assignment}/overview-v2`, () => ({ students: rows().map(({ studentId, givenName, familyName }) =>
+    ({ studentId, givenName, familyName, groupName: null, submitted: true, requestedMinute: minute(), afterDeadline: late(), evidenceRecord: hidden ? null : "continuous" })) }));
+  await pair(`${assignment}/follow-up`, `${assignment}/follow-up-v2`, () => ({ students: rows().map(({ studentId }, i) => (hidden
+    ? { studentId, withheld: true, revisionState: i ? null : "open", openRevisionCount: i ? 0 : 1 }
+    : { studentId, noticeReadAt: null, noticeAcknowledgedAt: null, noticeVersionNo: null, revisionState: null, revisionChangedAt: null, openRevisionCount: 0 })) }));
+  await pair(`${assignment}/submissions/*`, `${assignment}/submissions/*/detail-v2`,
+    () => ({ studentId: rows()[0]!.studentId, revision: 3, late: late(), document: TEXT }));
+  // What the page of the assignment and its deadline extensions ask for besides the hand-ins.
+  await page.route(`${assignment}/deadline-extensions`, (r) => r.fulfill({ json: { extensions: [] } }));
+  await page.route(`${assignment}/late-submission-exceptions`, (r) => r.fulfill({ json: { exceptions: [] } }));
+  await page.route(`${assignment}/extension-requests-v2`, (r) => r.fulfill({ json: { requests: [] } }));
+  await page.route(`**/api/v1/institution/assignments/${ASSIGNMENT}`, (r) => r.fulfill({ json: {
+    ...vector("institution.assignment.get", "current"), assignmentId: ASSIGNMENT, courseId: COURSE, title: "Lokalni mediji",
+  } }));
   await page.route(`${assignment}/submission-ids`, (r) => r.fulfill({ json: { items: rows().map(({ documentId }, i) =>
     ({ documentId, revision: 3, submissionId: `00000000-0000-4000-8000-00000000000${i + 1}` })) } }));
   await page.route(`${assignment}/grade`, (r) => r.fulfill({ json: { eligible: true } }));

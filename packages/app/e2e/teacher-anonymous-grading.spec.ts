@@ -140,3 +140,66 @@ test("the review names the deadline and says when the hand-in time is shown", as
   await expect(page.getByText(HIDDEN_TIME_NOTE).first()).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Nije dostupno");
 });
+
+// Five teacher reads close while the names are not shown. Each screen that asks one of them goes on with the
+// later route, which leaves the time out: the first route must have refused, and the screen says so in words.
+const assignmentPage = (page: string) => `/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/${page}`;
+const CODE = /^Šifra [A-Z0-9]{6}/;
+
+test("the submissions list says that the time is not shown, and a submitted version still opens", async ({ page }, info) => {
+  const seen = await withheldWork(page);
+  await page.goto(submissions);
+  await expect(page.getByText(HIDDEN_TIME)).toHaveCount(2);
+  await expect(page.getByText(LIVE)).toHaveCount(0);
+  await page.getByRole("button", { name: /Otvori verziju/ }).first().click();
+  await expect(page.getByText(LIVE).first()).toBeVisible();
+  await expect(page.getByText("Predana verzija nije pronađena.")).toHaveCount(0);
+  expect(seen.refused).toEqual(expect.arrayContaining(["submissions", "overview", "submission-detail"]));
+  await axe(page, info, "anonimno-predana-verzija");
+});
+
+test("the deadline extension tells the students apart by code and warns of a hand-in without a time", async ({ page }, info) => {
+  const seen = await withheldWork(page);
+  await page.goto(assignmentPage("produljenje"));
+  await page.getByRole("button", { name: "Novo produljenje", exact: true }).click();
+  await page.getByRole("combobox", { name: "Student", exact: true }).click();
+  const options = page.getByRole("listbox", { name: "Student", exact: true }).getByRole("option");
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toHaveText(CODE);
+  const codes = await options.allInnerTexts();
+  expect(new Set(codes).size).toBe(2);
+  await options.first().click();
+  const warning = page.getByTestId("n13-existing-submission");
+  await expect(warning).toContainText(codes[0]!);
+  await expect(warning).toContainText(HIDDEN_TIME);
+  await expect(warning).not.toContainText(/20\d\d/);
+  expect(seen.refused).toEqual(expect.arrayContaining(["assignment-submissions", "overview"]));
+  await axe(page, info, "anonimno-produljenje");
+});
+
+test("the overview of all courses counts the hand-ins and lists them by code without a time", async ({ page }, info) => {
+  const seen = await withheldWork(page);
+  await page.goto("/aplikacija/nastavnik/zbirni-pregled");
+  await expect(page.locator("body")).toContainText("Predano 2 od 2");
+  await page.getByRole("button", { name: "Proširi sve" }).click();
+  const rows = page.getByRole("row").filter({ hasText: `${HIDDEN_TIME}, verzija 3` });
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) await expect(row).toContainText(/Šifra [A-Z0-9]{6}/);
+  expect(seen.refused).toEqual(expect.arrayContaining(["overview", "submissions", "follow-up"]));
+  await axe(page, info, "anonimno-zbirni");
+});
+
+test("the start page still offers the hand-ins that wait for a review", async ({ page }) => {
+  const seen = await withheldWork(page);
+  await page.goto("/aplikacija/nastavnik");
+  await expect(page.locator("body")).toContainText(/Pregled radova\s*Lokalni mediji/);
+  expect(seen.refused).toEqual(["assignment-submissions"]);
+});
+
+test("a link to the submitted work stays in the view that needs no time", async ({ page }) => {
+  await withheldWork(page);
+  await page.goto(`${work}?prikaz=predano`);
+  await expect(page.getByText(LIVE).first()).toBeVisible();
+  await expect(page.locator("body")).toContainText(HIDDEN_TIME);
+  await expect(page.locator("body")).not.toContainText("Nije dostupno");
+});
