@@ -31,14 +31,14 @@ const initialDraft: AssignmentDraft = {
 };
 
 function ToolRestrictions({ banned }: { banned: readonly string[] }) {
+  if (banned.length === 0) return <p className={styles.hint}>{tools.ruleNotEntered}</p>;
   return (
     <>
       <p className={styles.listHead}>{tools.banned}</p>
       <ul className={styles.banned}>
-        {[...banned, ...Object.values(tools.alwaysBanned)].map((text) => <li key={text}>{text}</li>)}
+        {banned.map((text) => <li key={text}>{text}</li>)}
       </ul>
-      {Object.values(tools.conditions).map((text) => <p key={text} className={styles.hint}>{text}</p>)}
-      <p className={styles.hint}>{tools.source}</p>
+      <p className={styles.hint}>{tools.ruleNotEntered}</p>
     </>
   );
 }

@@ -17,23 +17,24 @@ beforeEach(() => { document.body.innerHTML = ""; });
 
 function render(previous: ComparedVersion, current: ComparedVersion) {
   const host = document.body.appendChild(document.createElement("div"));
-  act(() => { createRoot(host).render(createElement(NoticeChanges, { previous, current, time })); });
+  act(() => { createRoot(host).render(createElement(NoticeChanges, { previous, current, time, template: 2 })); });
   return host.querySelector("table")!;
 }
 
 describe("noticeChanges", () => {
   it("gives the deadline, the word range and the tool rule of both versions, in the prototype's order", () => {
-    const rows = noticeChanges(v1, v2, time);
+    const rows = noticeChanges(v1, v2, time, 2);
     expect(rows.map((row) => row.label)).toEqual([changesText.due, changesText.words, changesText.tools]);
     expect(rows[0]).toMatchObject({ before: "vrijeme 2099-01-08", after: "vrijeme 2099-01-15", changed: true });
     expect(rows[1]?.before).not.toBe(rows[1]?.after);
     expect(rows[2]?.before).toBe("Dopušteno: korištenje za lektoriranje i jezičnu provjeru vlastitih pisanih radova.");
     expect(rows[2]?.after).toContain("; pronalaženje znanstvene i stručne literature");
     expect(rows.every((row) => row.changed)).toBe(true);
+    expect(noticeChanges(v1, v2, time, 3)[2]?.before).toBe("Dopušteno: lektoriranje i jezična provjera vlastitih pisanih radova.");
   });
 
   it("marks a row unchanged when both versions say the same, and names no tools as not allowed", () => {
-    const rows = noticeChanges({ ...v1, aiPurposes: [] }, { ...v2, dueAt: v1.dueAt, aiPurposes: [] }, time);
+    const rows = noticeChanges({ ...v1, aiPurposes: [] }, { ...v2, dueAt: v1.dueAt, aiPurposes: [] }, time, 2);
     expect(rows[0]?.changed).toBe(false);
     expect(rows[2]).toMatchObject({ changed: false });
     expect(rows[2]?.after).toContain("nije dopuštena");
@@ -41,8 +42,8 @@ describe("noticeChanges", () => {
 
   it("adds a row for the reasons only when they changed, so a version that changed only a reason shows the change", () => {
     const same = { ...v1, versionNo: 2, aiPurposeReasons: { translation: "Prevodite sami." } };
-    expect(noticeChanges({ ...v1, aiPurposeReasons: { translation: "Prevodite sami." } }, same, time)).toHaveLength(3);
-    const rows = noticeChanges(v1, same, time);
+    expect(noticeChanges({ ...v1, aiPurposeReasons: { translation: "Prevodite sami." } }, same, time, 2)).toHaveLength(3);
+    const rows = noticeChanges(v1, same, time, 2);
     expect(rows.map((row) => row.label)).toEqual([changesText.due, changesText.words, changesText.tools, changesText.reasons]);
     expect(rows.slice(0, 3).every((row) => !row.changed)).toBe(true);
     expect(rows[3]).toMatchObject({ before: "—", changed: true });
