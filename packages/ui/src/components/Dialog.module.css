@@ -294,7 +294,7 @@
   --pk-edge: #474844;
   --pk-line: #393a38;
   --pk-icon: #c4c5c0;
-  --pk-paper: #222323;
+  --pk-paper: var(--menu-ground, #191a1a);
   --pk-field: #1f201f;
   --pk-soft: #292a29;
   --pk-note: #a9aaa5;
