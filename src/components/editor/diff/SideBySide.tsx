@@ -8,20 +8,27 @@ import { OglIcon, oglStyles } from "../ogl-dialog/parts";
 import styles from "./SubmissionComparisonDialogs.module.css";
 import type { Comparison } from "./comparison-read";
 import { comparisonHr as t } from "./messages.hr";
+import { pairedRows } from "./pair-blocks";
 
 type Block = Comparison["blocks"][number];
 /** One line of the two sheets: what stood before (left) and what stands after (right); either may be empty. */
 type Row = { before?: Block; after?: Block };
 
-/** Unchanged blocks stand on both sheets; a removed block followed by an added one share a row, so the sheets stay level. */
+/**
+ * Unchanged blocks stand on both sheets and a reworded block beside the text it became (pairedRows). The blocks only
+ * removed and only added between two such rows share rows just to fill the sheets, so that these stay level.
+ */
 export function pairRows(blocks: readonly Block[]): Row[] {
   const rows: Row[] = [];
-  for (const block of blocks) {
-    const last = rows[rows.length - 1];
-    if (block.change === "unchanged") rows.push({ before: block, after: block });
-    else if (block.change === "removed") rows.push({ before: block });
-    else if (last && last.before?.change === "removed" && !last.after) last.after = block;
-    else rows.push({ after: block });
+  // The first row after the last one with both sheets full; from there on an added block may still stand beside a removed one.
+  let open = 0;
+  for (const row of pairedRows(blocks)) {
+    if (row.before && row.after) open = rows.push({ ...row });
+    else if (row.after && open < rows.length && !rows[open]!.after) rows[open++]!.after = row.after;
+    else {
+      if (row.before && rows.at(-1)?.after) open = rows.length;
+      rows.push({ ...row });
+    }
   }
   return rows;
 }

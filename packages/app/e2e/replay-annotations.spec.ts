@@ -5,6 +5,9 @@ import { annotatedReplay, interruptedReplay, serveReplay, FIRST_PART, OWN_TEXT, 
   SESSION_TAG, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", locale: "hr-HR", timezoneId: "Europe/Zagreb" });
+/* Chromium repaints only what changed, so an antialiased rounded corner keeps traces of how the page got there
+   (load order, timing), whatever the role. Painting whole tiles makes equal pages equal, pixel for pixel. */
+test.use({ launchOptions: { args: ["--disable-partial-raster"] } });
 
 // The window has no palette of its own: it follows the app's theme, chosen in the app's own display settings.
 const themes = [

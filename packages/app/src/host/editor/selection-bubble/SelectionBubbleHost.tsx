@@ -7,6 +7,7 @@
 // Both run the actions in selection-actions.ts; the bubble itself never changes the document on its own.
 // Pressing a button keeps the selection (mousedown does not take the focus from the text).
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -17,9 +18,10 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { claimSourceHr } from "../claim-source/messages.hr";
 
 import { ConvertHost } from "../convert/ConvertHost";
+import { scrollBoxOf } from "../ogl-alati/TypewriterHost";
 import { cssZoomOf } from "@ductura/ui";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
+import { bubbleActions, bubblePlace, DELAY_MS, QUIET_SELECTION, type BubbleAction, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
 import { selectUnit, unitRange, type Unit } from "./selection-unit";
@@ -58,9 +60,19 @@ function selectionBox(editor: Editor, from: number, to: number): Box {
   }
 }
 
+/** The visible part of the text in screen px; the window when the text stands outside the sheet's own scroller. */
+function sheetBox(editor: Editor): Box {
+  const r = scrollBoxOf(editor.view.dom)?.getBoundingClientRect();
+  if (!r) return { left: 0, ["top"]: 0, width: window.innerWidth, bottom: window.innerHeight };
+  const left = Math.max(0, r.left);
+  return { left, ["top"]: Math.max(0, r.top), width: Math.min(window.innerWidth, r.right) - left, bottom: Math.min(window.innerHeight, r.bottom) };
+}
+
 export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
+  /** The selection a jump made; it stays without the bubble until the student marks something. */
+  const quiet = useRef<Editor["state"]["selection"] | null>(null);
   const run = useSelectionActions(editor, workId, version);
   // ED-CIJELI (prototype toolbar2.js showBub `menu-hl`): "Marker ▾" opens the colour grid under the bubble. The highlight mark
   // exists from document v4 on, so the button is there only when this editor's schema has it.
@@ -70,7 +82,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
   const [moreOpen, setMoreOpen] = useState(false);
 
   const update = useCallback(() => {
-    if (editor.isDestroyed) return setShown(null);
+    if (editor.isDestroyed || quiet.current?.eq(editor.state.selection)) return setShown(null);
     const inBubble = box.current !== null && box.current.contains(document.activeElement);
     const { from, to } = editor.state.selection;
     const actions = bubbleActions({ editable: editor.isEditable && (editor.view.hasFocus() || inBubble), ...selectionFacts(editor, version) });
@@ -92,13 +104,19 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     const press = (event: PointerEvent) => {
       if (event.target instanceof Node && box.current?.contains(event.target)) return;
       down = true;
+      quiet.current = null;
       hide();
+    };
+    const noteJump = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.getMeta(QUIET_SELECTION)) { quiet.current = transaction.selection; hide(); }
+      else if (!quiet.current?.eq(transaction.selection)) quiet.current = null;
     };
     const release = () => { if (!down) return; down = false; later(); };
     document.addEventListener("pointerdown", press, true);
     document.addEventListener("pointerup", release, true);
     document.addEventListener("pointercancel", release, true);
     document.addEventListener("selectionchange", later);
+    editor.on("transaction", noteJump);
     editor.on("selectionUpdate", later);
     editor.on("blur", later);
     document.addEventListener("scroll", hide, true);
@@ -110,6 +128,7 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
       document.removeEventListener("pointerup", release, true);
       document.removeEventListener("pointercancel", release, true);
       document.removeEventListener("selectionchange", later);
+      editor.off("transaction", noteJump);
       editor.off("selectionUpdate", later);
       editor.off("blur", later);
       document.removeEventListener("scroll", hide, true);
@@ -128,12 +147,13 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     if (!shown || !el) return;
     // The box and the window are in screen px; the bubble's left and top are in its own CSS px (ED-TECNA-LJESTVICA).
     const z = cssZoomOf(el);
-    const b = shown.box;
-    const at = bubblePlace({ left: b.left / z, ["top"]: b.top / z, width: b.width / z, bottom: b.bottom / z }, el.offsetWidth,
-      { width: window.innerWidth / z, height: window.innerHeight / z });
+    const css = (b: Box): Box => ({ left: b.left / z, ["top"]: b.top / z, width: b.width / z, bottom: b.bottom / z });
+    const sheet = css(sheetBox(editor));
+    el.style.setProperty("--bubble-room", `${sheet.width - 16}px`);
+    const at = bubblePlace(css(shown.box), { width: el.offsetWidth, height: el.offsetHeight }, sheet);
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
-  }, [shown]);
+  }, [editor, shown]);
 
   const mark = (value: string | null) => {
     setMarkerOpen(false);

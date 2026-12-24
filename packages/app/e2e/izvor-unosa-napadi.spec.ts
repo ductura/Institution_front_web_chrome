@@ -413,6 +413,23 @@ test.describe("in a table cell", () => {
     await expect.poll(() => seen.slice(before).map((e) => e.source), { timeout: 30_000 }).toEqual(["unattributed"]);
   });
 
+  // A clipboard that is one table goes past the text: the host makes the table block of it.
+  test("a whole table pasted alone is a paste from outside, and typing after it is typed", async ({ page }) => {
+    const { editor, seen } = await openTable(page);
+    await editor.locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" dopisano");
+    await page.evaluate(() => navigator.clipboard.writeText("Mlin\tGodina\nOgledni\t1890"));
+    await page.keyboard.press("Control+V");
+    await expect(page.locator('.ProseMirror [data-atom="table"]').filter({ hasText: "Ogledni" })).toBeVisible();
+    await page.keyboard.type("nastavak");
+    await expect.poll(() => seen.at(-1)?.json ?? "", { timeout: 30_000 }).toContain("nastavak");
+    const pasted = seen.filter((e) => e.steps.includes("Ogledni"));
+    expect(pasted.map((e) => [e.source, e.external])).toEqual([["paste", "other"]]);
+    expect(pasted[0]!.steps).not.toMatch(/dopisano|nastavak/u);
+    expect(seen.filter((e) => e !== pasted[0]).map((e) => e.source).every((source) => source === "editor")).toBe(true);
+  });
+
   test("letters copied in the table window name this work", async ({ page }) => {
     const { editor, seen } = await openTable(page);
     await editor.locator("p").first().click();
@@ -433,4 +450,46 @@ test.describe("in a table cell", () => {
     await expect.poll(() => seen.filter((e) => e.source === "paste").map((e) => [e.json, e.external, e.origin]), { timeout: 30_000 })
       .toEqual([["Ogledni mlinovi", undefined, "ductura-document"]]);
   });
+});
+
+test("a phrase dictated in Ductura is input without a key in the record and typed in the origins", async ({ page }) => {
+  // An invented microphone: three seconds of a tone, two of silence; the server's answer is invented too.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const sound = new AudioContext();
+      const tone = sound.createOscillator();
+      const gate = sound.createGain();
+      for (let i = 0; i < 20; i += 1) { gate.gain.setValueAtTime(0.4, i * 5); gate.gain.setValueAtTime(0, i * 5 + 3); }
+      const out = sound.createMediaStreamDestination();
+      tone.connect(gate).connect(out);
+      tone.start();
+      return out.stream;
+    };
+  });
+  let answers = 0;
+  await page.route("**/api/v1/works/*/dictation", (route) => {
+    const { audioBase64 } = route.request().postDataJSON() as { audioBase64: string };
+    if (Buffer.from(audioBase64, "base64").toString("latin1", 0, 4) !== "RIFF") {
+      return route.fulfill({ status: 422, json: { error: "invalid_input", code: "invalid_input", messageKey: "errors.invalidInput", status: 422, requestId: "00000000-0000-4000-8000-000000000000" } });
+    }
+    answers += 1;
+    return route.fulfill({ json: { text: answers === 1 ? "izdiktiranokapa" : "" } });
+  });
+  type Range = { blockId: string; start: number; end: number; kind: string; unknownInput?: boolean };
+  const posted: { segments: Range[] }[] = [];
+  await page.route("**/api/v1/works/*/origin-segments*", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { revision: null, segments: [], lektaEdits: [] } });
+    const body = route.request().postDataJSON() as { revision: number; segments: Range[] };
+    posted.push(body);
+    return route.fulfill({ status: 201, json: { revision: body.revision, recorded: body.segments.length } });
+  });
+  const { editor, seen } = await open(page);
+  await clickBarTool(page, "convert", /^Uredi$/u);
+  await page.getByRole("menuitem", { name: /^Diktiraj/u }).click();
+  await expect(editor).toContainText("izdiktiranokapa", { timeout: 20_000 });
+  expect(await labels(page, seen, "izdiktiranokapa")).toEqual(["keyless-input"]);
+  await expect.poll(() => posted.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const ranges = posted.at(-1)!.segments;
+  expect(ranges.map((range) => [range.kind, range.unknownInput])).toEqual([["typed", undefined]]);
+  expect(ranges[0]!.end - ranges[0]!.start).toBeGreaterThanOrEqual("izdiktiranokapa".length);
 });
