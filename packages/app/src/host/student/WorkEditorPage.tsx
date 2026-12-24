@@ -132,12 +132,12 @@ const WRITING = "pisanje";
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, slides = false): ReactNode {
   if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} slides={slides} />
       </>
     );
   }
@@ -482,7 +482,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
-            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
+            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt, kind === "slides")}
           </EditorPage>
         ),
       });

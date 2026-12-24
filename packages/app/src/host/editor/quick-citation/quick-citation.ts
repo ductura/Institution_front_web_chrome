@@ -9,7 +9,7 @@ import { readEntry, type Catalogue } from "./entry";
 import { parseReference, stylesOfProfile, type CitationInput, type CitationResult, type FacultyCitationStyle } from "./lekta-faculty-style.mjs";
 import { citationInputOf, restore } from "./to-lekta";
 
-/** The assignment's faculty as its format rules name it (`facultyRules` of student.assignment-format-rules.get). */
+/** The assignment's faculty as its format rules name it (`facultyRules` of student.assignment-format-rules-third.get). */
 export type Faculty = { readonly profileId: string; readonly citationStyle: string | null };
 
 export type StyleChoice = { readonly token: string; readonly label: string };

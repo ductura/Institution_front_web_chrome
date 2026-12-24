@@ -192,6 +192,7 @@ export const toolbarBehaviourHr = {
   tbSendTip: "Što još čeka prije slanja",
   // ED-PROTOTIP-USKLADI (5): the bar's own Navod, Komentar and Za provjeru (prototype #tools data-act cite, comment, hole) and Mirni način.
   barCite: "Navod",
+  needsAssignment: "Izvori se vode uz rad iz zadatka.",
   barCiteTip: "Navod (ili upišite @)",
   barComment: "Komentar",
   barCommentTip: "Komentar uz označeni tekst (Ctrl+Alt+M ili desni klik)",

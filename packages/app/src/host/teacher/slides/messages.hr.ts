@@ -1,6 +1,9 @@
 // WEB-V13-NASTAVNIK-PREGLED (val 13): the words of the teacher's reading of a slides work.
 // Interface text is Croatian; no word of the PRODUCT §5 vocabulary appears here (no ranking, no marks).
+import { slidesReadingText } from "../../shared/slides/messages.hr.ts";
+
 export const slidesReviewText = {
+  ...slidesReadingText,
   region: "Pregled slajdova",
   title: "Slajdovi rada",
   loading: "Učitavanje slajdova…",
@@ -19,17 +22,7 @@ export const slidesReviewText = {
   previous: "Prethodna revizija",
   next: "Sljedeća revizija",
   replayHint: "Prolaskom kroz revizije vidi se kako su slajdovi nastajali; pokazuju se samo stanja na poslužitelju.",
-  slideListLabel: "Popis slajdova",
   slideN: "Slajd {n}",
-  slideOf: "Slajd {n} od {total}",
-  selectSlide: "Prikaži slajd {n}: {title}",
-  untitled: "bez naslova",
-  layout: "Raspored",
-  notesTitle: "Bilješke govornika",
-  noNotes: "Nema bilješki.",
-  emptySlide: "Slajd je prazan.",
-  imageBlock: "Slika: {alt}",
-  noSlides: "Rad nema slajdova.",
   compareTitle: "Usporedba dviju revizija",
   compareFrom: "Starija revizija",
   compareTo: "Novija revizija",
@@ -47,23 +40,3 @@ export const slidesReviewText = {
   changedParts: "Promijenjeno: {parts}.",
   compareLoading: "Učitavanje usporedbe…",
 } as const;
-
-export const layoutNames = {
-  title: "Naslovni slajd",
-  titleContent: "Naslov i sadržaj",
-  twoColumns: "Dva stupca",
-  imageOnly: "Samo slika",
-} as const;
-
-export const slotNames = {
-  title: "Naslov",
-  subtitle: "Podnaslov",
-  body: "Sadržaj",
-  left: "Lijevi stupac",
-  right: "Desni stupac",
-  image: "Slika",
-} as const;
-
-export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
-}

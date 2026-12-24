@@ -28,7 +28,7 @@ async function openWork(page: Page, { profile, template }: { profile: string; te
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
-  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) => route.fulfill({ json: {
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) => route.fulfill({ json: {
     wordMin: null, wordMax: null, minSources: 0, requiredSections: [], citationStyle: "fpzg", font: "Times New Roman", size: 12, spacing: 1.5,
     facultyRules: { profileId: profile, packageVersion: "1.0.0", citationStyle: null, titlePageTemplateId: template, declarationId: null, rules: [] },
   } }));
