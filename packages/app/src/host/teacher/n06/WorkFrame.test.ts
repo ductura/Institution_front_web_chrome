@@ -15,6 +15,8 @@ const frame = vi.hoisted(() => ({ visibleSubmissionId: undefined as string | nul
 
 vi.mock("./read", () => ({ readFrame: async () => { frame.reads += 1; return { kind: "ready", facts: frame.facts }; } }));
 vi.mock("@/client/api", async (importOriginal) => ({ ...(await importOriginal<object>()), createApi: () => () => Promise.reject(new Error("unused")) }));
+// StudioFrame navigates to the comparison and the receipt through the router (Studio "Više" window); the test renders it without an app router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 // F4-NAS-R12: the deadline (NAS-R05) and the title come from one teacher.courses.get read (readContext).
 vi.mock("../work/review/read", () => ({ readContext: courses.read }));
 vi.mock("../revision", () => ({
