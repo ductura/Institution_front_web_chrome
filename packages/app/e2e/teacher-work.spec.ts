@@ -1451,6 +1451,8 @@ test("both sample defence tabs stay separate from the teacher's private question
   await studio.locator("[data-sys=teacher]").click();
   await expect(studio.locator("#d-teacher [data-sys=rehearse]")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(studio.locator("dialog.su-vise")).not.toHaveAttribute("open", "");
+  await expect(studio.locator("[data-sys=teacher]")).toBeFocused();
   await expect(studio.locator(".d-role")).toHaveCount(0);
   expect(seen).not.toContain("/api/v1/comments/create");
 });

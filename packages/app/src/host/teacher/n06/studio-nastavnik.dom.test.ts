@@ -289,8 +289,9 @@ it("sets the theme from the address before first paint and accepts only light or
   document.documentElement.removeAttribute("data-theme");
 });
 
-it("closes the Više window in the same step as Esc, X or the backdrop and gives focus to the Više button, never to a field the teacher is in", async () => {
-  await open({ title: "Rad", blocks });
+it("closes the Više window in the same step as Esc, X or the backdrop and gives focus to the Više button; after a row action focus stays where the action put it", async () => {
+  const { env } = await open({ title: "Rad", blocks });
+  env.D30.open(env.D30.entries[0].id); // shows the shell: jsdom cannot focus a field inside the hidden one
   const head = document.querySelector(".d30 .d-head")!;
   const dialog = head.querySelector<HTMLDialogElement>("dialog.su-vise")!;
   const menu = head.querySelector<HTMLElement>("#d-teacher")!;
@@ -312,14 +313,16 @@ it("closes the Više window in the same step as Esc, X or the backdrop and gives
     expect(menu.hasAttribute("hidden")).toBe(true);
     expect(document.activeElement).toBe(button);
   }
-  // A row action closes the window.
+  // A row action closes the window and leaves focus where the action put it: here in a field the teacher types in, never on the Više button.
   await opened();
-  (document.activeElement as HTMLElement).blur();
+  const field = document.createElement("input");
+  document.body.append(field); // the row's own action may close the shell, so the field lives outside it
   dialog.querySelector<HTMLButtonElement>("[data-sys=native]")!.click();
+  field.focus();
   await settle();
   expect(dialog.open).toBe(false);
   expect(menu.hasAttribute("hidden")).toBe(true);
-  // Where focus goes after an action is up to the action; jsdom keeps it on the hidden row, the browser specs check the real place.
-  // jsdom restores focus itself when a dialog closes, so "a field keeps focus" cannot be asserted here honestly; it is still covered by the
-  // test above ("restores focus only to a moved header button, never to a field the teacher is typing in") and by the browser specs.
+  expect(document.activeElement).not.toBe(button);
+  expect(document.activeElement).toBe(field);
+  field.remove();
 });

@@ -44,7 +44,7 @@ export function slozi() {
 
   izlaz.set("studio-nastavnik.css", s["studio-nastavnik.css"]);
   izlaz.set("znak.svg", s["znak.svg"]);
-  izlaz.set("studio-nastavnik-odstupanja.css", readFileSync(join(repo, IZVORI, "odstupanja.css")));
+  izlaz.set("studio-nastavnik-odstupanja.css", readFileSync(join(repo, IZVORI, "odstupanja.css"), "utf8").replace(/\r\n/g, "\n"));
 
   let html = tekst("studio.html");
   html = zamijeni("studio.html", html, '<link rel="stylesheet" href="./studio-nastavnik.css">',
