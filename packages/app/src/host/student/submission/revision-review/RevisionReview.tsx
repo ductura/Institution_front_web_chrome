@@ -3,6 +3,7 @@ import { createApi } from "@/client/api";
 import { listComments } from "@/client/comments";
 import { readRevisionDue } from "@/client/revision-due";
 import type { TimeMachineBlock } from "@/client/time-machine";
+import { changedRows } from "@/components/editor/diff/pair-blocks";
 import { wordDiff } from "../../../teacher/n11/model";
 import type { Plan } from "../../../shared/revision-plan/SharedPlan";
 import s from "./review.module.css";
@@ -38,20 +39,6 @@ export async function changedText({ work: { documentId, revision }, assignmentId
   });
   if (!result.ok || result.body.from !== from || result.body.to !== revision) return null;
   return { from, blocks: result.body.blocks };
-}
-
-export function changedRows(blocks: readonly TimeMachineBlock[]) {
-  const rows: { before?: string; after?: string }[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i]!;
-    if (block.change === "unchanged") continue;
-    const next = blocks[i + 1];
-    if (block.change === "removed" && next?.change === "added" && next.kind === block.kind && next.level === block.level) {
-      rows.push({ before: block.text, after: next.text });
-      i++;
-    } else rows.push(block.change === "removed" ? { before: block.text } : { after: block.text });
-  }
-  return rows;
 }
 
 function Difference({ before, after }: { before?: string; after?: string }) {
