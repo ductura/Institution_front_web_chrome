@@ -27,12 +27,15 @@ const documentOf = (revision) => JSON.stringify({ schemaVersion: 1, nodes: text.
 ]) });
 
 const KIND = { ask: "q", good: "praise" };
-const comments = text.comments.flatMap(({ id, kind, block, quote, body, task, resolved, replies }) => {
+const anchorOf = ({ block, quote }) => {
   const full = blocks.find((b) => b.id === block).versions[LAST - 1], start = full.indexOf(quote), end = start + quote.length;
-  const row = { threadId: uuid("b", id), position: 1, anchor: { nodeId: nodeOf(block), quote, prefix: full.slice(Math.max(0, start - 20), start), suffix: full.slice(end, end + 20), startHint: start, endHint: end },
-    state: resolved ? "resolved" : "open", kind: task ? "must" : KIND[kind] ?? "sugg", createdWindow: ANSWERED, deletedWindow: null };
-  return [{ ...row, commentId: uuid("c", id * 10), authorRole: "teacher", isOwn: false, body },
-    ...replies.map((r, i) => ({ ...row, commentId: uuid("c", id * 10 + i + 1), position: i + 2, authorRole: r.role, isOwn: r.role === "student", body: r.text }))];
+  return { nodeId: nodeOf(block), quote, prefix: full.slice(Math.max(0, start - 20), start), suffix: full.slice(end, end + 20), startHint: start, endHint: end };
+};
+const comments = text.comments.flatMap(({ id, kind, block, quote, body, task, resolved, replies, links = [] }) => {
+  const row = { threadId: uuid("b", id), state: resolved ? "resolved" : "open", kind: task ? "must" : KIND[kind] ?? "sugg", createdWindow: ANSWERED, deletedWindow: null };
+  return [{ ...row, commentId: uuid("c", id * 10), position: 1, anchor: anchorOf({ block, quote }), also: links.map(anchorOf), authorRole: "teacher", isOwn: false, body },
+    // Only a thread's first comment carries its place.
+    ...replies.map((r, i) => ({ ...row, commentId: uuid("c", id * 10 + i + 1), position: i + 2, anchor: null, authorRole: r.role, isOwn: r.role === "student", body: r.text }))];
 });
 const plan = { id: uuid("f", 1), revision: LAST, createdAt: ANSWERED,
   items: text.comments.filter((c) => c.task).map((c, i) => ({ id: uuid("f", 10 + i), position: i + 1, text: c.task, nodeId: nodeOf(c.block), threadId: uuid("b", c.id), steps: [] })) };

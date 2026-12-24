@@ -210,7 +210,17 @@
    "body": "Upitnik mjeri što su studenti već učinili. Uskladi istraživačko pitanje s onim što mjeriš.",
    "task": "Uskladi istraživačko pitanje s pitanjima iz ankete.",
    "resolved": false,
-   "replies": []
+   "replies": [],
+   "links": [
+    {
+     "block": "h",
+     "quote": "koje su aktivnosti poduzeli u proteklih dvanaest mjeseci"
+    },
+    {
+     "block": "n",
+     "quote": "iskustvo sudjelovanja izvan mreže"
+    }
+   ]
   },
   {
    "id": 3,

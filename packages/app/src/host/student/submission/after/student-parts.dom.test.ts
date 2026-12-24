@@ -83,6 +83,24 @@ describe("the student's submitted work", () => {
     await vi.waitFor(() => expect(body.querySelector("[data-odgovor]")).toBeNull());
   });
 
+  it("marks a comment at each of its passages and keeps the window on the one it was opened from", async () => {
+    const at = (block: string, quote: string) => ({ block, start: 0, end: quote.length, quote });
+    const work: ReaderData = {
+      ...data("Tekst"),
+      versions: [{ revision: 3, at: "2026-12-11T13:32:00Z", text: new Map([["p1", "Prvi"], ["p2", "Drugi"], ["p3", "Treći"]]) }],
+      chapters: [{ title: "1. Uvod", blocks: ["p1"] }, { title: "2. Metoda", blocks: ["p2", "p3"] }],
+      comments: [{ id: "t-1", resolved: false, body: "Uskladi", anchor: at("p1", "Prvi"), also: [at("p3", "Treći"), at("p2", "Nema toga")], replies: [] }],
+    };
+    reader = createReader(root, body, work, {}, studentParts({ screen: () => screenOf("Tekst"), ...act }));
+    expect([...body.querySelectorAll(".fr-pin")].map((x) => x.getAttribute("aria-label"))).toEqual(["Komentari, Uvod, odlomak 1", "Komentari, Metoda, odlomak 3"]);
+    press("at:p3");
+    press("odgovori:t-1");
+    type("Uskladila sam.");
+    press("salji:t-1");
+    await vi.waitFor(() => expect($("#notice").textContent).toBe("Odgovor je poslan."));
+    expect($("#popup h2").textContent).toBe("Metoda, komentari");
+  });
+
   it("says that something could not be read instead of showing none", () => {
     start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, history: false, comments: true, tasks: true } }));
     expect($(".fr-sidebody").textContent).toContain("Popis za doradu trenutačno nije moguće učitati");
