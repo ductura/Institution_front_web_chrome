@@ -136,25 +136,40 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean): Pages {
   return { cuts, end: { label: labels[pages - 1] ?? null, fill: Math.max(0, Math.round(endFill - taken)) } };
 }
 
+/** A sheet wider than its window opens with the text in view: what does not fit is the paper's margins, on both sides alike. */
+function centre(sheet: Element): void {
+  let port = sheet.parentElement;
+  while (port && !(port.scrollWidth > port.clientWidth && /auto|scroll/.test(getComputedStyle(port).overflowX))) port = port.parentElement;
+  if (!port) return;
+  const paper = sheet.getBoundingClientRect();
+  port.scrollTo({ left: port.scrollLeft + paper.left + paper.width / 2 - port.getBoundingClientRect().left - port.clientWidth / 2, behavior: "instant" });
+}
+
 const same = (a: Pages, b: Pages) => JSON.stringify([[...a.cuts], a.end]) === JSON.stringify([[...b.cuts], b.end]);
 
 /**
  * The pages of the sheet whose text stands in `body`. Measured before the browser paints, so a step never shows the old cuts; a
  * long work whose measuring would hold the playback up is measured a moment later, as the editor does while one types.
- * `drawn` is anything that changes the text on the sheet; `onPaged` hears that the cuts moved the text.
+ * `drawn` is anything that changes the text on the sheet, `zoom` the reader's text size; `onPaged` hears that the cuts moved the text.
  */
-export function usePages(body: RefObject<HTMLElement | null>, { format, whole, playing, drawn, onPaged }: {
-  format: PageFormat; whole: boolean; playing: boolean; drawn: readonly unknown[]; onPaged?: (() => void) | undefined;
+export function usePages(body: RefObject<HTMLElement | null>, { format, whole, zoom, playing, drawn, onPaged }: {
+  format: PageFormat; whole: boolean; zoom: number; playing: boolean; drawn: readonly unknown[]; onPaged?: (() => void) | undefined;
 }): Pages {
   const [pages, setPages] = useState(NO_PAGES);
   const cost = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const room = useRef("");
   const run = useRef(() => {});
   run.current = () => {
     if (!body.current) return;
     const started = performance.now();
     const next = measure(body.current, format, whole);
     cost.current = performance.now() - started;
+    const sheet = body.current.closest("article");
+    const now = `${zoom} ${sheet?.parentElement?.clientWidth}`;
+    // Only when the room or the size changed: where the reader scrolled to stays.
+    if (sheet && now !== room.current) centre(sheet);
+    room.current = now;
     setPages((was) => (same(was, next) ? was : next));
   };
   const later = useCallback(() => {
@@ -164,7 +179,7 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, p
     if (cost.current > (playing ? PLAYING_MS : STEP_MS)) later();
     else run.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` is the caller's list of what is on the sheet
-  }, [format, whole, playing, later, ...drawn]);
+  }, [format, whole, zoom, playing, later, ...drawn]);
   useEffect(() => () => { clearTimeout(timer.current); timer.current = undefined; }, []);
   // What changes the sheet without a step: the room it has, a table or an image that finished loading, the fonts, the reading settings.
   useEffect(() => {

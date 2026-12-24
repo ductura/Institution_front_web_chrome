@@ -165,7 +165,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--rp-mid);
+  color: var(--work-muted);
   font: 600 11px/24px var(--rp-ui);
   font-variant-numeric: tabular-nums;
   vertical-align: 0.32em;
@@ -173,5 +173,5 @@
 }
 
 .changeNo::after { content: attr(data-n); }
-.changeNo:hover { color: var(--rp-ink); text-decoration: underline; text-underline-offset: 2px; }
+.changeNo:hover { color: var(--work-ink); text-decoration: underline; text-underline-offset: 2px; }
 .changeNo:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }

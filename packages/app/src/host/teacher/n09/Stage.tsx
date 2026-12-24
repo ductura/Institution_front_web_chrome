@@ -54,11 +54,13 @@ export function Stage({ stageRef, folio, children, style }: {
     </div>
   );
 }
-export function Text({ caption, hidden, highlights, onChange, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, playing = false, onPaged }: {
+export function Text({ caption, hidden, highlights, onChange, nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
   /** The faculty's page rules; without them the editor's own default. */
   format?: PageFormat;
   /** One long sheet, not cut into pages (the comparison). */
   whole?: boolean;
+  /** The reader's text size (`--tz` of the stage). */
+  zoom?: number;
   playing?: boolean;
   /** The page cuts moved the text on the sheet. */
   onPaged?: () => void;
@@ -99,7 +101,7 @@ export function Text({ caption, hidden, highlights, onChange, nodes, touched, ed
   // The same numbers the editor draws before the headings (its `numberedHeadings`), from the one chapter projection.
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [nodes]);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { cuts, end } = usePages(bodyRef, { format, whole, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights], onPaged });
+  const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights], onPaged });
   let figure = 0;
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
     const figureNumber = replayRichBlock(node)?.type === "image" ? ++figure : 0;

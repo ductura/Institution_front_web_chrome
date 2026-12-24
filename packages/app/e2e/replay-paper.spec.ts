@@ -83,3 +83,35 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     expect(shown.band).toBe(editor.band);
   });
 }
+
+test("a larger text keeps whole lines in view beside the panel, and cuts a phone's sheet into pages anew", async ({ page }) => {
+  const { path } = await serveReplay(page, "student", (await longWork()).replay);
+  const replay = page.locator("[data-rp-window]");
+  const sheet = replay.getByRole("document");
+  const larger = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(path + "?promjena=37");
+    await expect(sheet).toContainText("Završni ogledni odlomak");
+    await replay.getByRole("button", { name: "Postavke", exact: true }).click();
+    await replay.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
+    await replay.getByRole("group", { name: "Veličina teksta" }).getByRole("button", { name: "130 %" }).click();
+  };
+  await larger(1024);
+  const outside = () => sheet.evaluate((el) => {
+    const stage = el.closest<HTMLElement>("[style*='--tz']")!.getBoundingClientRect();
+    const text = el.getBoundingClientRect();
+    return Math.round(Math.max(stage.left - text.left, text.right - stage.right, 0));
+  });
+  await expect.poll(outside).toBe(0);
+
+  // Each page is as high as before, so larger lines need more of them.
+  await page.evaluate(() => localStorage.clear());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path + "?promjena=37");
+  await expect(sheet).toContainText("Završni ogledni odlomak");
+  const pages = sheet.locator(".ductura-page-gap:not([data-end])");
+  await expect(pages.first()).toBeAttached();
+  const before = await pages.count();
+  await larger(390);
+  await expect.poll(() => pages.count()).toBeGreaterThan(before);
+});

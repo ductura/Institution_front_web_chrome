@@ -1136,4 +1136,4 @@
 }
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
-.pop .sheet .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--rp-line); color: var(--rp-mid); font: 500 13px var(--rp-ui); }
+.pop .sheet .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
