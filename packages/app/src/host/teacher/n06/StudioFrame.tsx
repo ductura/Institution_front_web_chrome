@@ -9,6 +9,7 @@ import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
+import { opensReader } from "../../submitted/teacher/opens";
 import TeacherSubmitted from "../../submitted/teacher/TeacherSubmitted";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
@@ -249,9 +250,9 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
-  // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz". Opened only by its address until it is approved.
-  if (confirmed && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
-    const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href) + "?prikaz=predano"; };
+  // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz".
+  if (confirmed && reviewDocument && opensReader(window.location)) {
+    const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href); };
     return <TeacherSubmitted previousHref={beside(facts.previousId)} nextHref={beside(facts.nextId)} key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
       receipt={confirmed} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
   }
@@ -296,7 +297,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           {predano && <span className={s.place}>Predani rad</span>}
         </div>
         <nav className={s.tabs} aria-label={t.linksLabel}>
-          <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />{predano ? "Cijeli rad" : "Pregled"}</button>
+          {predano ? <a href={workHref}><Icon name="file" />Cijeli rad</a>
+            : <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>}
           {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
           {predano && <a href={workHref + "/predaja"}><Icon name="check" />O predaji</a>}
           <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", replayRevision)}><Icon name="play" />{t.linkReplay}</a>
