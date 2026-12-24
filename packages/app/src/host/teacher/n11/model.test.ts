@@ -40,6 +40,16 @@ describe("N-11 model", () => {
     ]);
     expect(diffRows(FAKE_BLOCKS).map((r) => r.change)).toEqual(["unchanged", "changed", "unchanged"]);
   });
+  it("compares each of two paragraphs reworded one after the other with its own new text", () => {
+    const rows = diffRows([
+      { kind: "paragraph", change: "removed", text: "Mreža ima tri razine." }, { kind: "paragraph", change: "removed", text: "Birani su iz popisa." },
+      { kind: "paragraph", change: "added", text: "Mreža ima četiri razine." }, { kind: "paragraph", change: "added", text: "Birani su iz javnog popisa." },
+    ]);
+    expect(rows).toEqual([
+      { change: "changed", parts: [{ kind: "same", text: "Mreža ima " }, { kind: "removed", text: "tri" }, { kind: "added", text: "četiri" }, { kind: "same", text: " razine." }] },
+      { change: "changed", parts: [{ kind: "same", text: "Birani su iz " }, { kind: "added", text: "javnog " }, { kind: "same", text: "popisa." }] },
+    ]);
+  });
   it("keeps unpaired and mismatched blocks whole, and falls back above the size bound", () => {
     const removed = { kind: "paragraph", change: "removed", text: "a b" } as const;
     const addedQuote = { kind: "quote", change: "added", text: "a c" } as const;

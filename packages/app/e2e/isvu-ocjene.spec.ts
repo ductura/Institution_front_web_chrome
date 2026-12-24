@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { COURSE_ID, fakeServer } from "./a11y/fake-server";
 
 const EXPORT_ID = "5b1f2c3d-0000-4000-8000-000000000002";
@@ -76,8 +76,8 @@ test("axe finds nothing blocking in either theme, on the entry and on the previe
   await page.getByLabel("Ocjena za Babić Ivo").fill("4");
   await page.getByRole("button", { name: "Pregledaj izvoz" }).click();
   await expect(page.getByRole("button", { name: "Potvrdi i pošalji" })).toBeVisible();
-  for (const theme of ["dark", "light"]) {
-    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
     expect(await blocking(page), theme).toEqual([]);
   }
 });

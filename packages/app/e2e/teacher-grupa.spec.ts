@@ -5,7 +5,7 @@
 // The institution server is faked per test (page.route); invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -115,7 +115,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      await setTheme(page, theme);
       await expect(page.getByTestId("grupa-student")).toHaveCount(3);
       // Measure the settled theme after the staggered card entrance, including its opacity transition.
       await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));

@@ -543,7 +543,7 @@ export function LocalDocumentProvider({
     enableCoreExtensions: coreExtensionsFor(extensions),
     editable: false,
     immediatelyRender: false,
-    injectCSS: false, // app/prosemirror.css (DAN-489)
+    injectCSS: false, // the CSP refuses an injected inline style (DAN-489)
     editorProps: {
       attributes: () => ({
         role: "textbox",
