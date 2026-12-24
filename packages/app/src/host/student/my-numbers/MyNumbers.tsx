@@ -50,7 +50,7 @@ export function NumbersStrip({ n }: { n: WorkNumbers }) {
   );
 }
 
-/** A read of the figures that did not answer, said once above the cards. The promise that only the student sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
+/** A read of the figures that did not answer, said once above the cards. Who sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
 export function NumbersStatus({ read }: { read: MyNumbersRead }) {
   const { view } = read;
   return (

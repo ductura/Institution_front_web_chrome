@@ -68,7 +68,7 @@ export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | n
           </ul>
         </>
       )}
-      <p>{t.only}</p>
+      <p data-testid="pace-readers">{t.readers}</p>
     </Card>
   );
 }
