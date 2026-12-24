@@ -1,18 +1,6 @@
 [
   {
     "moduli": [
-      "src/repair/repair-outcome.ts",
-      "src/repair/repair-outcome-verified.ts",
-      "src/analysis/repair-regression.ts"
-    ],
-    "sto": "Nakon popravka kaže što je stvarno riješeno, što nije i je li se nešto pokvarilo",
-    "gdje": "stranica Popravak i popravak pri uvozu",
-    "korist": "velika",
-    "trud": "mali",
-    "zadatak": "DAN-1665"
-  },
-  {
-    "moduli": [
       "src/core/"
     ],
     "sto": "Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost",
