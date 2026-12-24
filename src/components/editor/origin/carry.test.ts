@@ -12,7 +12,7 @@ import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { duplicateBlocksInEditor, moveChapterInEditor, moveParagraphInEditor, moveSentenceInEditor, removeBlocksInEditor } from "../../../../packages/editor-core/src/outline/index";
 import { insertVariant } from "../../../../packages/app/src/host/editor/insert-blocks/insert-blocks-model";
-import { addParagraphVariant, quoteToParagraph, selectionToQuote } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { addParagraphVariant, quoteToParagraph } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { asMovedText } from "../../../../packages/editor-core/src/editor/moved-text";
 import { workPartsMessages } from "../parts/messages.hr";
 import { writeWorkParts } from "../parts/work-parts-document";
@@ -118,7 +118,7 @@ describe("ORIG-PREMJESTI-WEB: kinds go with the text the application moves", () 
     const s = mixed();
     s.select(1 + "Uvod. ".length, 1 + "Uvod. ".length + "Tuđemojetuđe".length);
     s.force("typed");
-    expect(selectionToQuote(s.e)).toBe(true);
+    expect(convertBlock(s.e as never, "quote")).toBe(true);
     expect(s.kinds()).toEqual([["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]]);
   });
 
@@ -126,7 +126,7 @@ describe("ORIG-PREMJESTI-WEB: kinds go with the text the application moves", () 
     const s = sheet({ [A]: "Uvod. " });
     s.put(s.endOf(0), "„Navod.”", "pasted_unknown");
     s.select(7, s.endOf(0));
-    expect(selectionToQuote(s.e)).toBe(true);
+    expect(convertBlock(s.e as never, "quote")).toBe(true);
     expect(s.e.state.doc.child(1).textContent).toBe("Navod.");
     expect(s.kinds()).toEqual([["Navod.", "pasted_unknown"]]);
   });
@@ -178,7 +178,7 @@ describe("ORIG-PREMJESTI-WEB: server ranges through the editor's own moves", () 
   const seedOf = (s: ReturnType<typeof sheet>) => s.tracker.seedWith(new Map(Object.entries(blocks)), [{ blockId: A, start: 6, end: 12, kind: "pasted_known" }]);
   const quoteTail = (s: ReturnType<typeof sheet>) => {
     s.select(7, s.endOf(0));
-    expect(selectionToQuote(s.e)).toBe(true);
+    expect(convertBlock(s.e as never, "quote")).toBe(true);
     expect(s.e.state.doc.child(1).type.name).toBe("quote");
   };
 
@@ -242,7 +242,7 @@ describe("ORIG-PREMJESTI-WEB: the editor's own moves, copies and rebuilds", () =
   it("a selection into a quote (student toolbar) takes its kinds into the quote", () => {
     const s = mixed();
     s.select(1 + "Uvod. ".length, 1 + "Uvod. ".length + body.length);
-    expect(selectionToQuote(s.e)).toBe(true);
+    expect(convertBlock(s.e as never, "quote")).toBe(true);
     expect(s.e.state.doc.child(1).type.name).toBe("quote");
     expect(s.kinds()).toEqual([["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]]);
   });
@@ -250,7 +250,7 @@ describe("ORIG-PREMJESTI-WEB: the editor's own moves, copies and rebuilds", () =
   it("a quote back into a paragraph keeps its kinds, and the new quotation marks keep none", () => {
     const s = mixed();
     s.select(1 + "Uvod. ".length, 1 + "Uvod. ".length + body.length);
-    expect(selectionToQuote(s.e)).toBe(true);
+    expect(convertBlock(s.e as never, "quote")).toBe(true);
     s.select(s.endOf(1) - 1);
     expect(quoteToParagraph(s.e)).toBe(true);
     expect(s.e.state.doc.child(1).textContent).toBe(`„${body}”`);
