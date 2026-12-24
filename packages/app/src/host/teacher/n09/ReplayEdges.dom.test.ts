@@ -14,8 +14,10 @@ import { buildRecord, jcsOf, recordSchema, sha, startNode, type RecordSegmentPla
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
-import { n09Messages as m } from "./messages.hr";
+import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { closeButton, flip, openLegend, setSpeed } from "./settings.fixture";
 import { panelMessages as pm } from "./panel.messages.hr";
+import { enterAt } from "./enter.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -76,7 +78,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(window.querySelector('[role=document] [data-origin="pasted"]')!.textContent).toBe("X");
     act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
     expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.beforeLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("XOdlomak A lorem.");
     expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
   });
@@ -95,13 +97,129 @@ describe("N09Player: the edges of the replay's window", () => {
     const window = win(host);
     act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.beforeLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("Drugi tekst.");
     expect(window.querySelector("[role=document]")!.textContent).not.toContain("XOdlomak A");
     expect(window.querySelector("[role=document]")!.textContent).not.toContain("YDrugi");
     expect(window.querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapResumed);
-    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.afterLabel}"]`)!.click());
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.afterLabel}"]`)!.click());
     expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
+  });
+
+  it("names a new empty paragraph in the list, on the phone's row and on the track, and marks whole words", async () => {
+    const end = 1 + startNode.firstChild!.content.size;
+    const D = "aaaaaaaa-0000-4000-8000-000000000004";
+    const record = buildRecord(startNode, [{ at: "10:00", events: [
+      { edit: (tr) => { tr.insert(3, recordSchema.text("š")); } },
+      { edit: (tr) => { enterAt(tr, end + 1, D); } },
+      { edit: (tr) => { tr.addMark(1, 5, recordSchema.marks.bold!.create()); } },
+    ] }]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const window = win(show(player, [{ ...SESSIONS[0]!, lastIndex: 0 }]));
+    const go = (label: string) => act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const named = () => [window.querySelector("li[data-kind] [aria-current=step] strong")!.textContent, window.querySelector("[data-rp-mobile-row] b")!.textContent];
+    go(m.first);
+    expect([...window.querySelectorAll("[role=document] ins")].map((el) => el.textContent)).toEqual(["Odšlomak"]);
+    expect(window.querySelector("li[data-kind=type]")!.textContent).toContain("Odšlomak");
+    go(m.stepForward);
+    expect(named()).toEqual([km.title.paragraph, km.title.paragraph]);
+    expect(window.querySelector("input[type=range]")!.getAttribute("aria-valuetext")).toContain(km.title.paragraph.toLowerCase());
+    // A kind of its own, so it is counted neither as formatting nor as typing.
+    expect(window.querySelector<HTMLElement>("li[data-kind]:has([aria-current=step])")!.dataset.kind).toBe("paragraph");
+    expect([...window.querySelectorAll(`[aria-label="${km.filterLabel}"] button`)].map((el) => el.textContent)).toEqual([km.done.type, km.done.paragraph, km.done.format].map((word) => `${word[0]!.toUpperCase()}${word.slice(1)} 1`));
+    go(m.last);
+    expect(named()).toEqual([km.title.format, km.title.format]);
+  });
+  it("shows an identifier with the change before it: one count everywhere, and a link names the record's own step", async () => {
+    const end = 1 + startNode.firstChild!.content.size;
+    const D = "aaaaaaaa-0000-4000-8000-000000000004";
+    const record = buildRecord(startNode, [{ at: "10:00", events: [
+      { edit: (tr) => { tr.insert(1, recordSchema.text("X")); } },
+      { edit: (tr) => { enterAt(tr, end + 1, D); } },
+      { source: "paste", edit: (tr) => { tr.insert(end + 3, recordSchema.text("novo")); } },
+    ] }]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.total).toBe(4);
+    const writeText = vi.fn((_: string) => Promise.resolve());
+    vi.stubGlobal("navigator", { ...window.navigator, clipboard: { writeText } });
+    const openAt = async (index: number) => {
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      act(() => root!.render(h(N09Player, { player, sessions: [{ ...SESSIONS[0]!, lastIndex: 0 }], target: { kind: "step", index } })));
+      const opened = win(host);
+      const at = opened.querySelector<HTMLInputElement>("input[type=range]")!;
+      await act(async () => { [...opened.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === tm.copyLink)!.click(); await Promise.resolve(); });
+      return { host, opened, place: [Number(at.value), Number(at.max)], link: new URL(writeText.mock.lastCall![0]).searchParams.get("promjena") };
+    };
+    // The step with the identifier opens the change it is shown with; its link and every other one keep the record's number.
+    const places = [];
+    for (const step of [1, 2, 3, 4]) { const { place, link } = await openAt(step); places.push([step, place, link]); }
+    expect(places).toEqual([[1, [1, 3], "1"], [2, [2, 3], "2"], [3, [2, 3], "2"], [4, [3, 3], "4"]]);
+
+    const { opened } = await openAt(3);
+    expect(opened.querySelector("[role=status] b")!.textContent).toBe(m.sliderValue(2, 3));
+    expect(opened.querySelector("#rp-tab-changes")!.textContent).toBe(`${pm.tabChanges}3`);
+    const filters = [...opened.querySelectorAll(`[role=group][aria-label="${km.filterLabel}"] button`)].map((b) => Number(b.textContent!.match(/\d+$/)![0]));
+    expect(filters.reduce((sum, count) => sum + count, 0)).toBe(3);
+    // The arrows go from the change before it to the one after it and never stop on the joined step.
+    const go = (label: string) => act(() => opened.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const at = () => opened.querySelector("[role=status] b")!.textContent;
+    go(m.stepForward);
+    expect(at()).toBe(m.sliderValue(3, 3));
+    go(m.stepBack);
+    expect(at()).toBe(m.sliderValue(2, 3));
+    // The paper after it has the new paragraph with its identifier.
+    expect(opened.querySelectorAll(`[role=document] [data-node-id="${D}"]`)).toHaveLength(1);
+    act(() => opened.querySelector<HTMLButtonElement>("#rp-tab-sessions")!.click());
+    expect(opened.querySelector("#rp-tabpanel li")!.textContent).toContain(km.countChanges(3));
+  });
+
+  describe("the place kept in this tab", () => {
+    const key = "ductura.replay.step.34";
+    const visit = async (kept: string | null) => {
+      if (kept === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, kept);
+      const player = await twoParagraphs();
+      vi.stubGlobal("crypto", { subtle: { digest: async () => new Uint8Array([0x34]).buffer } });
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => { root!.render(h(N09Player, { player, positionKey: "primjer", sessions: [{ ...SESSIONS[0]!, lastIndex: 0 }] })); await Promise.resolve(); });
+      return host;
+    };
+    // Six steps of the record, four changes shown: 1 and 2, 3, 4 and 5, 6.
+    const twoParagraphs = async () => {
+      const end = 1 + startNode.firstChild!.content.size;
+      const enterAndWrite = (at: number, id: string): RecordSegmentPlan["events"] => [
+        { edit: (tr) => { enterAt(tr, at, id); } },
+        { source: "paste", edit: (tr) => { tr.insert(at + 2, recordSchema.text("novo")); } },
+      ];
+      const record = buildRecord(startNode, [{ at: "10:00", events: [...enterAndWrite(end, "aaaaaaaa-0000-4000-8000-000000000004"), ...enterAndWrite(end + 6, "aaaaaaaa-0000-4000-8000-000000000005")] }]);
+      const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+      if (!player.ok) throw new Error(player.reason);
+      expect(player.total).toBe(6);
+      return player;
+    };
+    afterEach(() => sessionStorage.removeItem(key));
+
+    it.each([[2, 1], [3, 2], [5, 3]])("step %i of the record, kept before the identifiers were joined, is offered as change %i", async (step, change) => {
+      const host = await visit(String(step));
+      expect([...host.querySelectorAll("button")].map((b) => b.textContent)).toContain(m.resumePosition(change));
+    });
+
+    it("is written as the record's own step, and at the end nothing is kept, as before", async () => {
+      const host = await visit(null);
+      act(() => byText(host, m.popOpen).click());
+      act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+      act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.stepBack}"]`)!.click());
+      window.dispatchEvent(new Event("pagehide"));
+      expect(sessionStorage.getItem(key)).toBe("4");
+      act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+      window.dispatchEvent(new Event("pagehide"));
+      expect(sessionStorage.getItem(key)).toBeNull();
+    });
   });
 
   it("opens the window on a work with nothing to play, so the sheet can be read", async () => {
@@ -157,22 +275,21 @@ describe("N09Player: the edges of the replay's window", () => {
     }
   });
 
-  it("leaves the focus in the key when playback stops on a mark behind it", async () => {
+  it("stops playback when the key is opened, and leaves the focus in the key", async () => {
     const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Sintetični zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
     await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
-    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
+    flip(host, m.pauseAtMarks);
     // Playback starts again from the first change under the test's own clock, and the key is opened while it plays.
     vi.useFakeTimers();
     const region = host.querySelector("[role=group]")!;
     for (const key of ["Home", " "]) act(() => { region.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
     expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
-    act(() => byText(win(host), m.popLegend).click());
-    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
-    close.focus();
+    const close = closeButton(openLegend(win(host)));
+    const at = shown(host);
     for (let i = 0; i < 40; i++) await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-    // Playback stopped on the paste, and its card with "Nastavi" is there, behind the key.
+    // Nothing goes on behind the key: the replay stands where it was, so no card behind it can ask for the focus.
     expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-label")).toBe(m.play);
-    expect(byText(win(host), m.eventGo)).toBeDefined();
+    expect(shown(host)).toBe(at);
     expect(document.activeElement).toBe(close);
   });
 
@@ -181,8 +298,9 @@ describe("N09Player: the edges of the replay's window", () => {
     const host = show({ ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 3 }] }, SESSIONS);
     vi.useFakeTimers();
     act(() => byText(host, m.popOpen).click());
-    const speed = win(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
+    setSpeed(win(host), 128);
+    // The settings paused it on the empty sheet; from there it plays the whole work.
+    act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
     act(() => { vi.advanceTimersByTime(900); });
     expect(shown(host)).toBe(m.sliderValue(1, 4));
     act(() => { vi.advanceTimersByTime(16); });
@@ -190,6 +308,24 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
     act(() => { vi.advanceTimersByTime(16); });
     expect(shown(host)).toBe(m.sliderValue(4, 4));
+  });
+
+  it("shows a broken chain of the record as a break of the record, with the changes before it all kept", async () => {
+    const changedStart = startNode.type.create(startNode.attrs, startNode.content.replaceChild(0,
+      recordSchema.nodes.paragraph!.create({ nodeId: startNode.firstChild!.attrs.nodeId }, recordSchema.text("Drugi tekst."))));
+    const record = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("X")); } }] },
+      { at: "10:05", from: changedStart, events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("Y")); } }] },
+    ]);
+    // No document to resume from is given: the second segment does not follow the first one.
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    expect(messagesHr.replay.gapTitle).toBe("Praznina u zapisu");
+    expect(player.entries.filter((e) => e.entry === "gap")).not.toHaveLength(0);
+    expect(player.entries.filter((e) => e.entry === "change")).toHaveLength(1);
+    const host = show(player);
+    act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain("Praznina u zapisu");
   });
 
   it("starts a session that follows a gap of the record at its first change, where the gap is said", async () => {

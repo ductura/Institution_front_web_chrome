@@ -29,7 +29,7 @@
 :global(:root[data-editor-look]) .popover:not(.inline) {
   border-color: var(--raised-rule);
   border-radius: var(--radius);
-  background: var(--raised);
+  background: var(--menu-ground, var(--raised));
   box-shadow: var(--lift);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

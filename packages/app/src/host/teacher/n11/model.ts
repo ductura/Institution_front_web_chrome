@@ -1,6 +1,7 @@
 // Pure rules of N-11 "Usporedba verzija" (WEB-2160; INVENTAR-nastavnik 3.11, PARITET N-11). One select
 // "Usporedi s …": only submitted versions are offered, the newest is the current one and the default
 // is the previous one. The counts are words, described without colour or threshold. No network call here.
+import { pairedRows } from "../../../../../../src/components/editor/diff/pair-blocks.ts";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { n11Messages as text } from "./messages.hr";
@@ -93,19 +94,16 @@ export function wordDiff(before: string, after: string): readonly N11Part[] | nu
   return parts;
 }
 
-/** A removed block directly followed by an added block of the same kind and level is one edited paragraph. */
+/** A reworded paragraph (pairedRows) is one row compared word by word; over the size bound it is one removed and one added. */
 export function diffRows(blocks: readonly N11Block[]): readonly N11Row[] {
-  const rows: N11Row[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i]!;
-    const next = blocks[i + 1];
-    if (block.change === "removed" && next?.change === "added" && next.kind === block.kind && next.level === block.level) {
-      const parts = wordDiff(block.text, next.text);
-      if (parts !== null) { rows.push({ change: "changed", parts }); i++; continue; }
+  return pairedRows(blocks).flatMap(({ before, after }): readonly N11Row[] => {
+    if (before === after || before === undefined || after === undefined) {
+      const block = (before ?? after)!;
+      return [{ change: block.change, text: block.text }];
     }
-    rows.push({ change: block.change, text: block.text });
-  }
-  return rows;
+    const parts = wordDiff(before.text, after.text);
+    return parts !== null ? [{ change: "changed", parts }] : [{ change: "removed", text: before.text }, { change: "added", text: after.text }];
+  });
 }
 
 export function countWords(blocks: readonly N11Block[]): { readonly added: number; readonly removed: number } {
