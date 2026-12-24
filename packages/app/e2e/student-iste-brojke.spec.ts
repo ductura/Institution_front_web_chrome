@@ -22,14 +22,14 @@ const DETAILS = {
 };
 const BURSTS = [{ id: "00000000-0000-4000-8000-000000000b01", gapsMs: [210, 180, 340], recordedAt: "2026-10-20T18:10:00.000Z" }];
 
-async function student(page: Page, rhythmOn: boolean) {
+async function student(page: Page, rhythmOn: boolean, details: object = DETAILS) {
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path.endsWith("/process-summary")) return route.fulfill({ json: SUMMARY });
-    if (path.endsWith("/process-summary/details")) return route.fulfill({ json: DETAILS });
+    if (path.endsWith("/process-summary/details")) return route.fulfill({ json: details });
     if (path.endsWith("/input-rhythm/setting")) return route.fulfill({ json: { enabled: rhythmOn, changedBy: null, changedAt: null } });
     if (path.endsWith("/input-rhythm") && req.method() === "GET") return route.fulfill({ json: { bursts: rhythmOn ? BURSTS : [] } });
     const result = server.answer("student", req.method(), path);
@@ -93,3 +93,24 @@ test("with the rhythm switched off the student sees neither speed, pauses nor rh
   await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
 });
+
+// VR-2c (Ductus#2104): the words of a restored version were written earlier, so the session has no speed.
+for (const width of [360, 1280]) {
+  test(`a session with a restored version says so and has no speed (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await student(page, true, { ...DETAILS, sessionRestores: SUMMARY.sessions.items.map((span, i) => ({ ...span, restored: i === 1 })) });
+    const window = await openSubmitted(page);
+    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
+    await expect(figures.locator("dl > div", { hasText: "Brzina" })).toHaveText("Brzina–");
+    await expect(figures.getByText("Dodane riječi uključuju i tekst vraćenih verzija.")).toBeVisible();
+    await figures.getByRole("button", { name: "Prethodna sesija" }).press("Enter");
+    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toHaveCount(0);
+    await figures.getByRole("button", { name: "Sljedeća sesija" }).press("Enter");
+    await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
+    expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    await settle(page);
+    await axe(page, info, `iste-brojke-vracanje-${width}`);
+  });
+}
