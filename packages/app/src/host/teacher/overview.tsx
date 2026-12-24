@@ -139,9 +139,9 @@ export function AssignmentOverviewPage() {
 }
 
 /** N-13 reads the extensions, the students and the task facts of teacher.courses.get; a part that fails is "unavailable", never empty. */
-const n13Port: N13Port = {
+export const extensionsPort = (create: () => ReturnType<typeof createApi> = () => createApi()): N13Port => ({
   async read(assignmentId): Promise<N13Read> {
-    const client = createApi();
+    const client = create();
     const [list, students, submissions, courses] = await Promise.all([
       readDeadlineExtensions(client, assignmentId), readExtensionStudents(client, assignmentId),
       readExtensionSubmissions(client, assignmentId),
@@ -155,13 +155,15 @@ const n13Port: N13Port = {
       data: {
         context: { task: task?.title ?? null, course: course?.name ?? null, dueAt: task?.dueAt ?? null },
         extensions: list.kind === "ready" ? list.extensions : null,
-        students,
+        // ARH-S8c: graded anonymously, the form tells the students apart by the same code as every other list.
+        students: students === null ? null : await withWorkCodes(client, assignmentId, students),
         submissions,
       },
     };
   },
-  record: (assignmentId, draft) => recordDeadlineExtension(createApi(), assignmentId, draft),
-};
+  record: (assignmentId, draft) => recordDeadlineExtension(create(), assignmentId, draft),
+});
+const n13Port = extensionsPort();
 
 /** N-13 "Produljenje roka" for one assignment (WEB-2162), see ./n13. */
 export function DeadlineExtensionsPage({ assignmentId }: { assignmentId: string }) {
