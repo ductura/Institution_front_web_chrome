@@ -16,6 +16,7 @@ vi.mock("@/client/api", async (original) => ({
 }));
 
 import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
+import { replayEntry } from "../../../shared/replay-entry/entry";
 import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import type { AfterSubmission } from "./read";
 import StudentSubmitted from "./StudentSubmitted";
@@ -69,6 +70,7 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
@@ -78,10 +80,10 @@ async function until(done: () => boolean) {
   for (let n = 0; n < 60 && !done(); n += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 }
 const onSignedOut = vi.fn();
-async function mount(work: AfterSubmission) {
+async function mount(work: AfterSubmission, replayHref: string | null = null) {
   await act(async () => root.render(createElement(StudentSubmitted, {
     key: work.submitted.submissionId, assignmentId: "11111111-1111-4111-8111-111111111111", work, title: "Ogledni predani rad",
-    byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref: null, worksHref: "/radovi",
+    byline: { kind: "Esej", institution: "Ogledni fakultet", author: "Ana Ogledna" }, replayHref, worksHref: "/radovi",
     onSignedOut, onContinue: () => {}, more: createElement("p", { id: "uz-predaju" }, "Potvrđena uputa."),
   })));
 }
@@ -276,5 +278,53 @@ describe("the student's submitted work", () => {
     await until(() => onSignedOut.mock.calls.length > 0);
     expect(onSignedOut).toHaveBeenCalledTimes(1);
     expect(styleNotice()).toBe("");
+  });
+
+  describe("the replay of a comment's paragraph", () => {
+    const FIRST = "22222222-2222-4222-8222-222222222222", LAST = "44444444-4444-4444-8444-444444444444";
+    const thread = (id: string, nodeId: string, quote: string): AfterSubmission["threads"][number] => ({
+      id, number: 1, state: "open", revision: 7, anchor: { nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
+      comments: [{ id: "c-" + id, role: "teacher", isOwn: false, body: "Primjedba " + id, createdWindow: "2026-11-09T10:00:00.000Z", deletedWindow: null }],
+    });
+    const commented = (): AfterSubmission => ({ ...workOf(7), threads: [thread("nit-1", FIRST, "Sačuvani"), thread("nit-2", LAST, "Sačuvani"), thread("nit-3", LAST, "Sačuvani")] });
+    const popup = () => host.querySelector("dialog.fr-dialog[open]");
+    const PAGE = "/student/radni-prostor/1/reprodukcija";
+    const open = async (search: string, replayHref: string | null = PAGE + "?promjena=0&predano=7") => {
+      window.history.replaceState(null, "", "/rad" + search);
+      await mount(commented(), replayHref);
+      await until(() => text().length === 2);
+    };
+
+    it("opens the submitted version at the paragraph, and its way back opens the same comment", async () => {
+      await open("");
+      expect(popup()).toBeNull();
+      await act(async () => host.querySelector<HTMLButtonElement>(`[data-act="at:${LAST}"]`)!.click());
+      const link = popup()!.querySelector('[data-kom="nit-3"] a')!.getAttribute("href")!;
+      expect(link).toBe(`${PAGE}?odlomak=${LAST}&nit=nit-3&predano=7`);
+      const { target, backHref } = replayEntry(link.slice(link.indexOf("?")), "/rad", "student");
+      expect(target).toEqual({ kind: "paragraph", id: LAST });
+
+      act(() => root.unmount());
+      root = createRoot(host);
+      await open(backHref.slice("/rad".length));
+      expect([...popup()!.querySelectorAll("[data-kom]")].map((n) => n.getAttribute("data-kom"))).toEqual(["nit-2", "nit-3"]);
+      expect(document.activeElement).toBe(popup()!.querySelector('[data-kom="nit-3"] a'));
+      expectNoWriting();
+    });
+
+    it.each([
+      ["a comment that is not in this work", `?odlomak=${LAST}&nit=tudja`],
+      ["a comment that stands at another paragraph", `?odlomak=${FIRST}&nit=nit-3`],
+      ["a repeated name", `?odlomak=${LAST}&nit=nit-3&nit=nit-2`],
+    ])("opens nothing for %s", async (_, search) => {
+      await open(search);
+      expect(popup()).toBeNull();
+    });
+
+    it("has no link when there is no replay", async () => {
+      await open(`?odlomak=${LAST}&nit=nit-3`, null);
+      expect(popup()!.querySelector('[data-kom="nit-3"]')).not.toBeNull();
+      expect(popup()!.querySelector("[data-kom] a")).toBeNull();
+    });
   });
 });
