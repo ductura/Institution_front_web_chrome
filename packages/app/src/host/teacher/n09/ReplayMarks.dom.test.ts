@@ -85,7 +85,7 @@ describe("N09Player marks", () => {
     expect(shown(host)).toBe(m.sliderValue(n, total));
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     // The prototype's card of the mark: the facts of the paste, and "Nastavi" takes the focus to play on.
-    const card = host.querySelector(`[aria-label="${m.sideLabel}"] section`)!;
+    const card = host.querySelector(`[aria-label="${m.panelTitle}"] section`)!;
     expect(card.textContent).toContain(m.eventPaste);
     expect(card.textContent).toContain(m.eventChars(m.chars([...PASTED].length)));
     expect(document.activeElement?.textContent).toBe(m.eventGo);
@@ -97,7 +97,7 @@ describe("N09Player marks", () => {
     // The card goes once playback moves on; the focus is on the play button, so the keys keep working.
     expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-    expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)).toBeNull();
+    expect(host.querySelector(`[aria-label="${m.panelTitle}"] section`)).toBeNull();
     expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
 
     expect(flip(host, m.pauseAtMarks)).toBe(true);

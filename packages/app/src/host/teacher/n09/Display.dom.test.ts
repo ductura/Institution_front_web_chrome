@@ -38,13 +38,13 @@ const SESSIONS: ReplaySession[] = [
   { number: 2, firstIndex: 1, lastIndex: 1, startedAt: "2026-10-15T08:02:00.000Z", endedAt: "2026-10-15T08:30:00.000Z" },
 ];
 
-async function mount(): Promise<HTMLElement> {
+async function mount(work?: string): Promise<HTMLElement> {
   const r = await buildRecordV3([[append(" Prva.")], [append(" Druga.")]]);
   const built = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
   if (!built.ok) throw new Error(built.reason);
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(N09Player, { player: built, sessions: SESSIONS })));
+  act(() => root!.render(h(N09Player, { player: built, sessions: SESSIONS, ...(work === undefined ? {} : { work }) })));
   return host;
 }
 const byText = (within: ParentNode, text: string) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(text))!;
@@ -185,6 +185,20 @@ describe("N09Player: how the window is shown", () => {
     last.focus();
     expect(press(last, "Tab").defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(stops[0]);
+  });
+});
+
+describe("N09Player: the title of the work", () => {
+  it("stands whole in the settings, however long it is", async () => {
+    const work = "Utjecaj digitalnih platformi na sudjelovanje mladih u lokalnoj samoupravi: usporedna analiza gradova Zagreba, Splita, Rijeke i Osijeka u razdoblju od 2015. do 2025. godine s osvrtom na zakonodavni okvir";
+    expect(work.length).toBeGreaterThan(190);
+    const settings = openSettings(await mount(work));
+    expect(settings.textContent).toContain(tm.workTitle);
+    expect(settings.textContent).toContain(work);
+  });
+
+  it("has no row while the page has not read it", async () => {
+    expect(openSettings(await mount()).textContent).not.toContain(tm.workTitle);
   });
 });
 

@@ -101,7 +101,6 @@ export const n09Messages = {
   scopeChip: (ordinal: number | null): string => (ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`),
   /** ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype; the card of a mark and the totals, facts only. */
   position: (session: number | null, percent: number): string => (session === null ? `${percent} %` : `Sesija ${session}, ${percent} %`),
-  sideLabel: "Činjenice o radu",
   eventPaste: "Zalijepljeno",
   eventDrop: "Ispušteno",
   eventDelete: "Obrisana veća cjelina",
@@ -397,6 +396,7 @@ export const trackMessages = {
   keysList: ["razmak", "←", "→", "/", "F"],
   // What the prototype has no place for stands in a second dialog (Daniel, 22 Dec 2026).
   more: "Ostalo",
+  workTitle: "Naslov rada",
   moreNote: "Papir, sve brzine, oznake i pomoć",
   allSpeeds: "Sve brzine",
   scopeTitle: "Što se reproducira",

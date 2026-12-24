@@ -119,7 +119,7 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     // The session's last change is a paste: playback stops there with the mark's card, "Nastavi" focused.
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("false");
-    expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)!.textContent).toContain(m.eventPaste);
+    expect(host.querySelector(`[aria-label="${m.panelTitle}"] section`)!.textContent).toContain(m.eventPaste);
     expect(document.activeElement?.textContent).toBe(m.eventGo);
     // One press goes on past the session's edge, to the work's last change.
     act(() => (document.activeElement as HTMLButtonElement).click());
@@ -138,7 +138,7 @@ describe("N09Player: a later session played alone, after a session that ends on 
   it("shows the sheet as the session found it, with nothing of the paste before it marked or said as the change shown", async () => {
     const host = await mount();
     const status = () => host.querySelector("[role=status]")!;
-    const card = () => host.querySelector(`[aria-label="${m.sideLabel}"] section`);
+    const card = () => host.querySelector(`[aria-label="${m.panelTitle}"] section`);
     const marked = () => host.querySelector(`[aria-label="${m.marksLabel}"] [aria-current]`);
     // Stopped on the paste itself (change 2), the paste is the change shown: its card, its mark, its paragraph and its source.
     await open(host);

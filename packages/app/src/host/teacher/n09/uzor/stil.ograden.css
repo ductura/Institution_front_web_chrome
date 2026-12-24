@@ -229,7 +229,7 @@ body .rp-uzor:focus{outline:0}
 :root .rp-uzor, :root .rp-izvan{--ui:"Replay Instrument","Segoe UI",sans-serif;--serif:"Replay Newsreader",Georgia,serif}
 
 /* What the app's own global rules add to the same class and element names. */
-.rp-uzor h2, h2.rp-izvan, .rp-izvan h2, .rp-uzor h3, h3.rp-izvan, .rp-izvan h3, .rp-uzor .brand, .rp-izvan.brand, .rp-izvan .brand{letter-spacing:normal}
+.rp-uzor h2, h2.rp-izvan, .rp-izvan h2, .rp-uzor h3, h3.rp-izvan, .rp-izvan h3{letter-spacing:normal}
 .rp-uzor dialog .db input, dialog.rp-izvan .db input, .rp-izvan dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
 .rp-uzor dialog .post input[type=checkbox], dialog.rp-izvan .post input[type=checkbox], .rp-izvan dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .rp-uzor .staza:focus-visible, .rp-izvan.staza:focus-visible, .rp-izvan .staza:focus-visible{border-radius:0}
@@ -239,8 +239,14 @@ body .rp-uzor:focus{outline:0}
 
 /* The page behind the window has its own first heading, so the window's title is a second one. */
 .rp-uzor .naslov h2, .rp-izvan.naslov h2, .rp-izvan .naslov h2{font:inherit;font-size:15px;font-weight:600}
+/* A long title takes two lines in the bar; all of it stands in the settings, on a phone too. */
+@media(min-width:901px) and (min-height:501px){.rp-uzor .naslov p, .rp-izvan.naslov p, .rp-izvan .naslov p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}}
+.rp-uzor .nasrada, .rp-izvan.nasrada, .rp-izvan .nasrada{flex:0 1 70%;min-width:0;text-align:right;overflow-wrap:anywhere}
 
 /* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
+/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): WorkspaceTopBar.module.css, .brand and .wordmark. */
+.rp-uzor .brand, .rp-izvan.brand, .rp-izvan .brand{gap:8px;font:500 30px/1 var(--serif)}
+.rp-uzor .brand span, .rp-izvan.brand span, .rp-izvan .brand span{padding-top:4px;letter-spacing:-.048em}
 .rp-uzor .brand svg, .rp-izvan.brand svg, .rp-izvan .brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 
 /* Light theme (Daniel, 22 Dec 2026, #2914): the one main button is graphite, not gold. */

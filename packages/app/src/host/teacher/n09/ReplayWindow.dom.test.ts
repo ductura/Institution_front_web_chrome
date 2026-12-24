@@ -257,7 +257,7 @@ describe("N09Player: the replay's own window", () => {
     const notes = [...host.querySelectorAll<HTMLElement>("[role=note]")];
     expect(notes).toHaveLength(1);
     expect(notes[0]!.closest("[role=dialog]")).toBe(win(host));
-    expect(notes[0]!.closest(`aside[aria-label="${m.sideLabel}"]`)).not.toBeNull();
+    expect(notes[0]!.closest(`aside[aria-label="${m.panelTitle}"]`)).not.toBeNull();
     expect(notes[0]!.textContent).toContain(messagesHr.replay.gapTitle);
     expect(win(host).querySelector("[role=status]")!.textContent).toContain(m.sourceGap);
   });

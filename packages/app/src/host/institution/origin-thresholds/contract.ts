@@ -3,17 +3,16 @@
 //   institution.origin-thresholds-second.get                -> 200 { thresholds: [{ origin, thresholdPercent, strictness }] }
 //   institution.origin-threshold-second.put     { origin }  { thresholdPercent, strictness } -> 200 { changed }
 //   institution.origin-threshold-second.delete  { origin }  -> 204 (the kind has no threshold)
-// The second edition names a seventh kind, `unknown_input`; both editions read and write the same rows (D-298).
+// The contract still names seven kinds, but `typed` (D-345) and `unknown_input` (D-343) hold no threshold any more: a
+// server from before may list one, and it is left out here after the answer is checked, so the rest is still shown.
 // There are no default thresholds: a kind the server does not list has none. Only the institution
 // administrator may read or change them; the server answers 403 to anyone else.
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
-import { ORIGIN_KINDS, type OriginKind } from "../../shared/provenance/origin";
+import { ORIGIN_KINDS, THRESHOLD_KINDS, holdsThreshold, type OriginKind, type ThresholdKind } from "../../shared/provenance/origin";
 import { settleWrite, type AnyAnswer, type WriteOutcome } from "../../shared/actions/write-outcome";
 import type { ApiCall } from "../../shared/api-call";
 
-/** Every kind that may hold a threshold, `unknown_input` too: the student and the teacher read all of them. */
-export const THRESHOLD_KINDS = ORIGIN_KINDS;
-export type ThresholdKind = OriginKind;
+export { THRESHOLD_KINDS, type ThresholdKind };
 
 export const STRICTNESS = ["hard", "soft"] as const;
 export type Strictness = (typeof STRICTNESS)[number];
@@ -36,7 +35,8 @@ export type WriteRefusal = "signedOut" | "denied" | "invalid" | "notSent" | "unc
 export type ThresholdsRead = { readonly kind: "ready"; readonly thresholds: readonly OriginThreshold[] } | { readonly kind: ReadRefusal };
 export type ThresholdWrite = { readonly kind: "saved" } | { readonly kind: WriteRefusal };
 
-const KIND: Schema = { anyOf: THRESHOLD_KINDS.map((value): Schema => ({ const: value })) };
+// The contract's seven kinds, not the five shown: a shorter list would refuse the whole answer of an older server.
+const KIND: Schema = { anyOf: ORIGIN_KINDS.map((value): Schema => ({ const: value })) };
 const STRICT: Schema = { anyOf: STRICTNESS.map((value): Schema => ({ const: value })) };
 const READ_SCHEMA: Schema = {
   type: "object",
@@ -45,7 +45,7 @@ const READ_SCHEMA: Schema = {
   properties: {
     thresholds: {
       type: "array",
-      maxItems: THRESHOLD_KINDS.length,
+      maxItems: ORIGIN_KINDS.length,
       items: {
         type: "object",
         additionalProperties: false,
@@ -82,10 +82,10 @@ export async function readThresholds(call: ThresholdCall): Promise<ThresholdsRea
     const result = await call("institution.origin-thresholds-second.get", { params: undefined, query: {}, body: undefined });
     if (!result.ok) return { kind: readRefusal(result.status) };
     if (result.status !== 200 || !matchesSchema(READ_SCHEMA, result.body)) return { kind: "unavailable" };
-    const rows = (result.body as { thresholds: OriginThreshold[] }).thresholds;
+    const rows = (result.body as { thresholds: (Omit<OriginThreshold, "origin"> & { readonly origin: OriginKind })[] }).thresholds;
     if (new Set(rows.map((row) => row.origin)).size !== rows.length) return { kind: "unavailable" };
     const order = (row: OriginThreshold) => THRESHOLD_KINDS.indexOf(row.origin);
-    return { kind: "ready", thresholds: [...rows].sort((a, b) => order(a) - order(b)) };
+    return { kind: "ready", thresholds: rows.filter((row): row is OriginThreshold => holdsThreshold(row.origin)).sort((a, b) => order(a) - order(b)) };
   } catch {
     return { kind: "unavailable" };
   }

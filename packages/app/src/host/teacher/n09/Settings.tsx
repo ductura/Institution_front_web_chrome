@@ -11,6 +11,8 @@ import { BAR_SPEEDS, MODES, SPEEDS, parseSpeed, speedLabel, type PlaybackMode, t
 import { Check, Choice, Post, ReplayDialog } from "./ReplayDialog";
 
 export type SettingsProps = {
+  /** The whole title of the work: the bar shows two lines of it, and on a phone none. */
+  work: string | null;
   /** The same speed as the bar's; on a phone it is only here. */
   speed: Speed; onSpeed: (speed: Speed) => void;
   /** Without `onMode` (the quick review keeps its own pace) the row is left out. */
@@ -27,6 +29,7 @@ export type SettingsProps = {
 export function SettingsDialog(p: SettingsProps) {
   return (
     <ReplayDialog id="rp-settings" title={m.options} onClose={p.onClose}>
+      {p.work !== null && <Post label={tm.workTitle}><p className="nasrada">{p.work}</p></Post>}
       <Post label={m.speed}><Choice label={m.speed} value={p.speed} options={BAR_SPEEDS.map((s) => [s as Speed, speedLabel(s)] as const)} onPick={p.onSpeed} /></Post>
       {p.onMode !== null && <Post label={tm.mode}><Choice label={tm.mode} value={p.mode} options={MODES.map((v) => [v, m.modes[v]] as const)} onPick={p.onMode} /></Post>}
       <Check label={m.pauseAtMarks} checked={p.pauseAtMarks} onChange={p.onPauseAtMarks} />

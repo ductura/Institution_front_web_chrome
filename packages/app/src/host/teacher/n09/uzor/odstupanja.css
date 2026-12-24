@@ -16,7 +16,7 @@ body:focus{outline:0}
 :root{--ui:"Replay Instrument","Segoe UI",sans-serif;--serif:"Replay Newsreader",Georgia,serif}
 
 /* What the app's own global rules add to the same class and element names. */
-h2,h3,.brand{letter-spacing:normal}
+h2,h3{letter-spacing:normal}
 dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
 dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .staza:focus-visible{border-radius:0}
@@ -26,8 +26,14 @@ button:active:not(:disabled){scale:none}
 
 /* The page behind the window has its own first heading, so the window's title is a second one. */
 .naslov h2{font:inherit;font-size:15px;font-weight:600}
+/* A long title takes two lines in the bar; all of it stands in the settings, on a phone too. */
+@media(min-width:901px) and (min-height:501px){.naslov p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}}
+.nasrada{flex:0 1 70%;min-width:0;text-align:right;overflow-wrap:anywhere}
 
 /* The mark is the one mark of the app (Daniel, 24 Dec 2026), not the bird of the prototype: it is square and drawn in the page. */
+/* Its name is written as in the editor's dark theme, for every role and in both themes (Daniel, 24 Dec 2026): WorkspaceTopBar.module.css, .brand and .wordmark. */
+.brand{gap:8px;font:500 30px/1 var(--serif)}
+.brand span{padding-top:4px;letter-spacing:-.048em}
 .brand svg{flex-shrink:0;width:28px;height:28px;stroke:none}
 
 /* Light theme (Daniel, 22 Dec 2026, #2914): the one main button is graphite, not gold. */

@@ -119,7 +119,7 @@ export function Panel(p: PanelProps) {
   };
 
   return (
-    <aside className={panel.panel} aria-label={m.sideLabel}>
+    <aside className={panel.panel} aria-label={m.panelTitle}>
       <div className={panel.head}>
         <h2 className={panel.title}>{m.panelTitle}</h2>
         {p.onCopyLink && <button type="button" className={panel.icon} disabled={current === null} title={tm.copyLink} aria-label={tm.copyLink}
