@@ -120,10 +120,12 @@ test.describe("on a computer", () => {
     await line(page, "Gredica | Broj").click({ button: "right", position: { x: 30, y: 10 } });
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
+    const toTable = page.getByRole("dialog", { name: "Pretvori u tablicu" });
     const losses = page.getByRole("dialog", { name: "Prije pretvaranja" });
-    await expect(losses).toContainText("Sav tekst ostaje.");
-    await expect(losses.getByRole("listitem")).toHaveCount(2);
-    await losses.getByRole("button", { name: "Pretvori" }).click();
+    await expect(toTable.getByRole("status")).toHaveText("2 × 2");
+    await expect(toTable).toContainText("Sav tekst ostaje.");
+    await expect(toTable.getByRole("listitem")).toHaveCount(2);
+    await toTable.getByRole("button", { name: "Pretvori" }).click();
     const table = editor.locator('[data-atom="table"]');
     await expect(table.locator("th")).toHaveText(["Gredica", "Broj"]);
     await expect(table.locator("td")).toHaveText(["Sjeverna", "2"]);
@@ -171,7 +173,7 @@ test.describe("on a computer", () => {
     await line(page, "Ogledni | redak").click({ button: "right", position: { x: 20, y: 10 } });
     await page.getByRole("menuitem", { name: "Pretvori u…" }).click();
     await kinds(page).getByRole("menuitem", { name: "Tablica" }).click();
-    await expect(page.getByRole("dialog", { name: "To se ne može pretvoriti" })).toContainText("nema potvrđen izvor");
+    await expect(page.getByRole("dialog", { name: "To se ne može pretvoriti" })).toContainText("bez potvrđenog izvora");
     await page.getByRole("button", { name: "U redu" }).click();
     await expect(editor.locator('[data-atom="table"]')).toHaveCount(0);
   });

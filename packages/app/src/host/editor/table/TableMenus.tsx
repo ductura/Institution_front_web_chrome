@@ -15,7 +15,8 @@ import { captionHr } from "../caption/messages.hr.ts";
 import { convertHr } from "../convert/messages.hr.ts";
 import { ToolbarMenuLayer } from "../toolbar/ToolbarBehaviour";
 import { tableHr as t } from "./messages.hr.ts";
-import { TABLE_FILLS, type selectedTableState } from "./table-edit.ts";
+import { rectFill, wholeLine, type selectedTableState } from "./table-edit.ts";
+import { FILL_NAMES, TABLE_FILLS, recentFills } from "./table-fills.ts";
 import styles from "./TableMenus.module.css";
 
 type Table = NonNullable<ReturnType<typeof selectedTableState>>;
@@ -77,7 +78,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
   table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
-  onAction: (action: TableAction) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null) => void;
+  onAction: (action: TableAction) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
   onRange: () => void; onCaption: () => void; onConvert: () => void; onPreview: () => void;
 }) {
   const merged = (table.merges ?? []).some((m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan);
@@ -88,14 +89,17 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
   const item = (id: TableAction, label: string, enabled = true): MenuEntry => ({ kind: "item", id, label, disabled: !enabled });
   const remove = (id: TableAction, label: string, enabled: boolean): MenuEntry => ({ kind: "item", id, label, disabled: !enabled, danger: true });
   const why = (show: boolean, label: string): MenuEntry[] => (show ? [{ kind: "note", label }] : []);
+  const swatch = (prefix: string, color: string, now: string | undefined, enabled: boolean): MenuEntry => (
+    { kind: "item", id: prefix + color, label: FILL_NAMES[color] ?? t.otherFill, swatch: color, checked: now === color, disabled: !enabled });
   const colours = (prefix: string, now: string | undefined, enabled: boolean): MenuEntry[] => [
     ...(now === "mixed" ? [{ kind: "note" as const, label: `✓ ${names.fillMixed}` }] : []),
     { kind: "item", id: prefix, label: names.fillNone, swatch: null, checked: !now, disabled: !enabled },
-    ...[...TABLE_FILLS, ...(now && now !== "mixed" && !(TABLE_FILLS as readonly string[]).includes(now) ? [now] : [])].map((color): MenuEntry => (
-      { kind: "item", id: prefix + color, label: t.fillNames[color] ?? t.otherFill, swatch: color, checked: now === color, disabled: !enabled })),
+    ...[...TABLE_FILLS, ...(now && now !== "mixed" && !(TABLE_FILLS as readonly string[]).includes(now) ? [now] : [])].map((color) => swatch(prefix, color, now, enabled)),
   ];
   const run = (id: string) => {
     if (id.startsWith("fill:")) onCellFill(id.slice(5) || null);
+    else if (id.startsWith("rowFill:")) onCellFill(id.slice(8) || null, "row");
+    else if (id.startsWith("columnFill:")) onCellFill(id.slice(11) || null, "column");
     else if (id.startsWith("headerFill:")) onHeaderFill(id.slice(11) || null);
     else if (id === "caption") onCaption();
     else if (id === "range") onRange();
@@ -110,17 +114,22 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
     item("header", on(table.header, names.header)), item("stripes", on(table.stripes, names.stripes)), item("landscape", on(table.landscape, names.landscape)),
     ...((table.rows[0]?.length ?? 0) < 2 ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
   ];
+  const recent = recentFills();
+  /** The one colour of the whole row or column of the cell, or "mixed". */
+  const lineFill = (line: "row" | "column") => rectFill(table, wholeLine(table, cell, line)) ?? undefined;
   const shownFill = cellFill && cellFill !== "mixed" ? cellFill : undefined;
   return (
     <div role="toolbar" aria-label={names.tableBar}>
       <BarMenu label={t.rowMenu} icon={<Shape name="row" />} onSelect={run} entries={[
         { kind: "heading", label: t.rowAt(cell.row + 1) },
         item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, names.tooLarge),
+        { kind: "separator" }, { kind: "heading", label: t.rowFill }, ...colours("rowFill:", lineFill("row"), true),
         { kind: "separator" }, ...why(!dropRow, names.lastRow), remove("rowDelete", names.rowDelete, dropRow),
       ]} />
       <BarMenu label={t.columnMenu} icon={<Shape name="column" />} onSelect={run} entries={[
         { kind: "heading", label: t.columnAt(cell.column + 1) },
         item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
+        { kind: "separator" }, { kind: "heading", label: t.columnFill }, ...colours("columnFill:", lineFill("column"), true),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),
       ]} />
       <BarMenu label={t.cellsMenu} icon={<Shape name="cells" />} onSelect={run} entries={[
@@ -128,6 +137,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
         merged ? item("unmerge", names.unmerge) : item("merge", names.merge, canMerge), ...why(!merged, names.mergeNote),
       ]} />
       <BarMenu label={t.colourMenu} onSelect={run} icon={<i className={styles.fill} data-empty={!shownFill || undefined} style={{ background: shownFill }} />} entries={[
+        ...(recent.length ? [{ kind: "heading" as const, label: t.recentFills }, ...recent.map((color) => swatch("fill:", color, cellFill, !covered)), { kind: "separator" as const }] : []),
         { kind: "heading", label: names.cellFill }, ...colours("fill:", cellFill, !covered),
         { kind: "separator" }, { kind: "heading", label: names.headerFill }, ...colours("headerFill:", table.headerFill ?? undefined, !!table.header),
       ]} />

@@ -20,18 +20,23 @@ import { blockAtomToAttrs } from "./interop-v4";
 
 export type ConvertTarget = "paragraph" | "heading1" | "heading2" | "heading3" | "bulletItem" | "orderedItem" | "quote" | "table" | `box:${BoxKind}`;
 export type Loss = "marks" | "align" | "level" | "variant" | "references" | "comments" | "tableLook" | "tableOrigin" | "cellOrigin";
-export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "separator" | "tableInvalid";
+export type Blocked = "nothing" | "otherBlock" | "atoms" | "origin" | "originUnknown" | "tableInvalid";
 /** Where the text of a range came from, as the sheet's record says. The cells of a table keep no such record. */
 export type OriginIn = (from: number, to: number) => "typed" | "other" | "unknown";
 export type Conversion =
   | { readonly blocked: Blocked }
-  | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null };
+  | { readonly blocked: null; readonly losses: readonly Loss[]; readonly tr: Transaction; readonly tablePos: number | null; readonly split?: TableSplit };
+/** What stands between the columns: a tab, a semicolon, the sign |, or nothing (every line is one cell). */
+export const SEPARATORS = ["tab", "semicolon", "pipe", "line"] as const;
+export type Separator = (typeof SEPARATORS)[number];
+export type TableSplit = { readonly separator: Separator; readonly rows: readonly (readonly string[])[] };
 
 const TEXT_BLOCKS: readonly string[] = ["paragraph", "heading", "bulletItem", "orderedItem", "quote"];
 const REFERABLE: readonly string[] = ["heading", "box", "table"];
 /** Marks that say where text came from; they go only with the text (`createProvenanceGuard`). */
 const PROVENANCE: readonly string[] = ["paste", "imported"];
 const CELL = "|";
+const BETWEEN: Readonly<Record<Exclude<Separator, "line">, string>> = { tab: "\t", semicolon: ";", pipe: CELL };
 
 type Span = { readonly from: number; readonly to: number; readonly blocks: readonly PmNode[] };
 
@@ -74,7 +79,7 @@ export function convertTargets(state: EditorState): ConvertTarget[] {
   ];
 }
 
-export function planConversion(state: EditorState, target: ConvertTarget, origin: OriginIn): Conversion {
+export function planConversion(state: EditorState, target: ConvertTarget, origin: OriginIn, separator?: Separator): Conversion {
   const span = spanOf(state);
   if (!span || currentKind(state) === target) return { blocked: "nothing" };
   if (span.blocks.length === 1 && span.blocks[0]!.type.name === "table") {
@@ -83,7 +88,7 @@ export function planConversion(state: EditorState, target: ConvertTarget, origin
   if (span.blocks.some((node) => node.type.name !== "box" && !TEXT_BLOCKS.includes(node.type.name))) return { blocked: "otherBlock" };
   // A box holds paragraphs only: it is read through them.
   const lines = span.blocks.flatMap((node) => (node.type.name === "box" ? node.children : [node]));
-  if (target === "table") return linesToTable(state, span, lines, origin);
+  if (target === "table") return linesToTable(state, span, lines, origin, separator);
   return linesToBlocks(state, span, lines, target);
 }
 
@@ -142,17 +147,25 @@ function linesToBlocks(state: EditorState, span: Span, lines: readonly PmNode[],
   return { blocked: null, losses: [...losses], tr, tablePos: null };
 }
 
-/** Lines "a | b" become rows; a shorter line gets empty cells at its end. */
-function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn): Conversion {
+/** A semicolon is also a sign of ordinary sentences, so it counts only when every line has one. */
+function separatorOf(texts: readonly string[]): Separator {
+  if (texts.some((text) => text.includes(BETWEEN.tab))) return "tab";
+  if (texts.some((text) => text.includes(BETWEEN.pipe))) return "pipe";
+  return texts.length > 0 && texts.every((text) => text.includes(BETWEEN.semicolon)) ? "semicolon" : "line";
+}
+
+/** Each line becomes a row, cut at the separator; a shorter line gets empty cells at its end. */
+function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], origin: OriginIn, asked?: Separator): Conversion {
   const type = state.schema.nodes.table;
   if (!type) return { blocked: "nothing" };
   const lines = all.filter((line) => line.content.size > 0);
   if (lines.some((line) => some(line, (child) => !child.isText))) return { blocked: "atoms" };
   if (lines.some((line) => some(line, (child) => child.marks.some((mark) => PROVENANCE.includes(mark.type.name))))) return { blocked: "origin" };
-  if (!lines.some((line) => line.textContent.includes(CELL))) return { blocked: "separator" };
+  if (lines.length === 0) return { blocked: "nothing" };
   const from = origin(span.from, span.to);
   if (from !== "typed") return { blocked: from === "other" ? "origin" : "originUnknown" };
-  const cells = lines.map((line) => line.textContent.split(CELL).map((cell) => cell.trim()));
+  const separator = asked ?? separatorOf(lines.map((line) => line.textContent));
+  const cells = lines.map((line) => (separator === "line" ? [line.textContent] : line.textContent.split(BETWEEN[separator])).map((cell) => cell.trim()));
   const width = Math.max(...cells.map((row) => row.length));
   if (cells.length * width > MAX_TABLE_CELLS) return { blocked: "tableInvalid" };
   const rows = cells.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
@@ -168,7 +181,7 @@ function linesToTable(state: EditorState, span: Span, all: readonly PmNode[], or
   const blocks = [type.create(blockAtomToAttrs(valid)), ...(after?.isTextblock && !after.type.spec.code ? [] : [state.schema.nodes.paragraph!.create()])];
   tr.replaceWith(span.from, span.to, blocks);
   tr.setSelection(TextSelection.near(tr.doc.resolve(span.from + 1), 1));
-  return { blocked: null, losses, tr, tablePos: span.from };
+  return { blocked: null, losses, tr, tablePos: span.from, split: { separator, rows } };
 }
 
 /** Each row becomes a paragraph "a | b", the title a paragraph above and the source one below. */

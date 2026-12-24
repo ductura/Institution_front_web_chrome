@@ -6,7 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
+import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
 import { EditTableDialog } from "./EditTableDialog.tsx";
 import { clampCell, editAtCell, tableInUse, trackUsedCell, writeTable, type CellEdit } from "./table-edit.ts";
@@ -14,8 +14,9 @@ import type { TableState } from "../../../../../../src/components/editor/rich/ta
 import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
+import { askToConvert } from "../convert/ask-to-convert.ts";
 import { tableHr as t } from "./messages.hr.ts";
-import { insertPastedTable, insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
+import { insertEmptyTable, insertPastedTable, tableAvailability, tableBeforeCaret, type TableAvailability, type TableSize } from "./table-commands.ts";
 
 export type TableHostApi = {
   availability: TableAvailability;
@@ -87,14 +88,18 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return true;
   };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
-  const confirm = (input: TableInput): boolean => {
-    const applied = available.current && insertTable(editor, input);
-    if (applied) setOpened(false);
-    return applied;
+  const confirm = (size: TableSize): boolean => {
+    if (!editor || !available.current || !insertEmptyTable(editor, size)) return false;
+    setOpened(false);
+    // The writing goes on in the first cell, once the window that held the focus is gone.
+    const drawn = tableBeforeCaret(editor);
+    requestAnimationFrame(() => drawn?.querySelector<HTMLElement>("[data-row]")?.focus());
+    return true;
   };
+  const convert = () => { setOpened(false); if (editor && !editor.isDestroyed) askToConvert(editor, "table"); };
   const dialog = <>
     <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
-    {opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null}
+    {opened ? <TableDialog open onConfirm={confirm} onConvert={editor && !editor.state.selection.empty ? convert : undefined} onClose={close} /> : null}
     {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;

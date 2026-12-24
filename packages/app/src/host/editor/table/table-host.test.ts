@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// ED-84: Tablica u studentskom editoru. Samo v4 rad nudi umetanje; unos „redak po retku, stupci odvojeni znakom |”
-// postaje tablica koju prihvaća validator v4, a neispravan unos nikad ne mijenja dokument.
+// ED-84: Tablica u studentskom editoru. Samo v4 rad nudi umetanje; TABLICA-IZRADA: u rad ulazi prazna tablica odabrane
+// veličine, a naslov, izvor i tekst upisuju se na listu.
 import { Editor, type JSONContent } from "@tiptap/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,7 +11,10 @@ import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../
 import { useTableHost, type TableHostApi } from "./TableHost";
 import { tableHr } from "./messages.hr";
 import { TableDialog } from "./TableDialog";
-import { MAX_FIGURE_TEXT_CODE_POINTS, MAX_TABLE_CELLS, cellCountOf, parseCells, tableInputOf } from "./table-commands";
+import { MAX_TABLE_CELLS } from "../../../../../editor-core/src/document/document/schema";
+import { MAX_GRID_COLUMNS, MAX_GRID_ROWS, emptyTable, type TableSize } from "./table-commands";
+import { selectedTableState, writeTable } from "./table-edit";
+import { FILL_NAMES, TABLE_FILLS, recentFills, rememberFill } from "./table-fills";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame = (cb) => { cb(); return 0; };
@@ -54,96 +57,74 @@ function type(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
 }
 const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === label)!;
 
-describe("parseCells and tableInputOf", () => {
-  it("reads rows and columns, trims cells and pads short rows", () => {
-    expect(parseCells("\nGodina | Broj\n2024 | 12\n2025\n\n")).toEqual([["Godina", "Broj"], ["2024", "12"], ["2025", ""]]);
-  });
-
-  it("has no table without a single filled cell", () => {
-    expect(parseCells("")).toBeNull();
-    expect(parseCells(" | \n | ")).toBeNull();
-  });
-
-  it("leaves out an empty title and source and keeps the header choice", () => {
-    expect(tableInputOf({ cells: "a | b", header: false, title: "  ", source: "" })).toEqual({ rows: [["a", "b"]], header: false });
-    expect(tableInputOf({ cells: "a | b", header: true, title: " Prihodi ", source: "izrada autora" }))
-      .toEqual({ rows: [["a", "b"]], header: true, title: "Prihodi", source: "izrada autora" });
-  });
-
-  it("makes an empty table of the asked size and keeps asked rows that are still empty", () => {
-    const draft = { cells: "", header: true, title: "", source: "" };
-    expect(tableInputOf(draft)).toBeNull();
-    expect(tableInputOf(draft, { rows: 2, columns: 1 })).toEqual({ rows: [[""], [""]], header: true });
-    expect(tableInputOf({ ...draft, cells: "a\n\n" }, { rows: 3, columns: 1 })).toEqual({ rows: [["a"], [""], [""]], header: true });
-    expect(tableInputOf({ ...draft, cells: "a".repeat(1001) }, { rows: 2, columns: 2 })).toBeNull();
-    expect(tableInputOf(draft, { rows: MAX_TABLE_CELLS, columns: 2 })).toBeNull();
-  });
-
-  it("refuses what the v4 validator refuses", () => {
-    expect(tableInputOf({ cells: "a", header: true, title: "x".repeat(MAX_FIGURE_TEXT_CODE_POINTS + 1), source: "" })).toBeNull();
-    expect(tableInputOf({ cells: "a".repeat(1001), header: true, title: "", source: "" })).toBeNull();
-    expect(tableInputOf({ cells: Array.from({ length: 1501 }, () => "a | b").join("\n"), header: true, title: "", source: "" })).toBeNull();
-  });
-
-  it("refuses an oversized rectangle before padding it and still counts its cells", () => {
-    const wide = ["a" + " |".repeat(2999), ...Array.from({ length: 2999 }, () => "b")].join("\n");
-    expect(parseCells(wide)).toBeNull();
-    expect(cellCountOf(wide)).toBe(3000 * 3000);
-    expect(cellCountOf("a | b\nc")).toBe(4);
-    expect(cellCountOf(" | ")).toBe(0);
-  });
-
-  it("counts and refuses a paste of hundreds of thousands of rows without throwing", () => {
-    const tall = Array.from({ length: 200_000 }, () => "a").join("\n");
-    expect(() => parseCells(tall)).not.toThrow();
-    expect(parseCells(tall)).toBeNull();
-    expect(cellCountOf(tall)).toBe(200_000);
-    expect(tableInputOf({ cells: tall, header: true, title: "", source: "" })).toBeNull();
-  });
-
-  it("skips hundreds of thousands of blank edge lines in linear time", () => {
-    const blank = "\n".repeat(300_000);
-    const padded = `${blank}Godina | Broj\n2024 | 12${blank}`;
-    const started = performance.now();
-    expect(parseCells(padded)).toEqual([["Godina", "Broj"], ["2024", "12"]]);
-    expect(cellCountOf(padded)).toBe(4);
-    expect(parseCells(blank)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(2000);
+describe("the size of a new table", () => {
+  it("is an empty table with a heading row, and never one the document would refuse", () => {
+    expect(emptyTable({ rows: 2, columns: 3 })).toEqual({ rows: [["", "", ""], ["", "", ""]], header: true });
+    expect(emptyTable({ rows: MAX_GRID_ROWS, columns: MAX_GRID_COLUMNS })!.rows).toHaveLength(MAX_GRID_ROWS);
+    expect(emptyTable({ rows: MAX_TABLE_CELLS, columns: 2 })).toBeNull();
   });
 });
 
+const said = () => field("[data-table-size-said]").textContent;
+const grid = () => field<HTMLButtonElement>("[data-table-grid]");
+const square = (row: number, column: number) => field(`[data-square="${row},${column}"]`);
+const press = (key: string) => act(() => { grid().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+
 describe("TableDialog", () => {
-  it("stays open and keeps the input when the editor refuses the table", async () => {
-    let closed = false;
-    const results: unknown[] = [];
+  async function open(onConfirm: (size: TableSize) => boolean, onConvert?: () => void) {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => {
-      root!.render(createElement(TableDialog, { open: true, onConfirm: (r) => { results.push(r); return false; }, onClose: () => { closed = true; } }));
-    });
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj");
+    await act(async () => { root!.render(createElement(TableDialog, { open: true, onConfirm, onConvert, onClose: () => { throw new Error("closed"); } })); });
+  }
+
+  it("follows the mouse over the squares, and a click asks for that size", async () => {
+    const asked: TableSize[] = [];
+    await open((size) => { asked.push(size); return true; });
+    act(() => { square(4, 2).dispatchEvent(new Event("pointermove", { bubbles: true })); });
+    expect(said()).toBe("4 × 2");
+    expect(document.querySelectorAll("[data-on]")).toHaveLength(8);
+    expect(grid().getAttribute("aria-label")).toBe("Umetni tablicu 4 × 2");
+    act(() => { square(2, 5).click(); });
+    expect(asked).toEqual([{ rows: 2, columns: 5 }]);
+  });
+
+  it("takes the size from the arrows, the counters and the fields, never outside 1–50 rows and 1–10 columns", async () => {
+    const asked: TableSize[] = [];
+    await open((size) => { asked.push(size); return true; });
+    expect(document.activeElement).toBe(grid());
+    press("ArrowDown"); press("ArrowRight"); press("ArrowRight"); press("ArrowUp"); press("ArrowUp");
+    expect(said()).toBe("2 × 5");
+    act(() => { grid().click(); });
+    const rows = field<HTMLInputElement>('[data-table-size="rows"]'), columns = field<HTMLInputElement>('[data-table-size="columns"]');
+    type(rows, "400"); type(columns, "0");
+    expect(said()).toBe("50 × 1");
+    const named = (label: string) => field<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    expect([named("Redak više").disabled, named("Stupac manje").disabled]).toEqual([true, true]);
+    act(() => { named("Redak manje").click(); });
+    act(() => { named("Stupac više").click(); });
+    type(rows, "");
+    expect(said()).toBe("49 × 2");
+    act(() => { button(tableHr.confirm).click(); });
+    expect(asked).toEqual([{ rows: 2, columns: 5 }, { rows: 49, columns: 2 }]);
+  });
+
+  it("stays open and says so when the editor refuses the table", async () => {
+    await open(() => false);
     await act(async () => { button(tableHr.confirm).click(); });
-    expect(results).toEqual([{ rows: [["Godina", "Broj"]], header: true }]);
-    expect(closed).toBe(false);
-    expect(field<HTMLTextAreaElement>("[data-table-cells]").value).toBe("Godina | Broj");
     expect(document.body.textContent).toContain(tableHr.refused);
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj | Udio");
+    press("ArrowDown");
     expect(document.body.textContent).not.toContain(tableHr.refused);
   });
 
-  it("names the limit that a long title or too many cells break", async () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    await act(async () => { root!.render(createElement(TableDialog, { open: true, onConfirm: () => true, onClose: () => {} })); });
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), "a");
-    type(document.querySelectorAll<HTMLInputElement>("input[type=text], input:not([type])")[0]!, "x".repeat(MAX_FIGURE_TEXT_CODE_POINTS + 1));
-    expect(document.body.textContent).toContain(tableHr.tooLong(MAX_FIGURE_TEXT_CODE_POINTS + 1, MAX_FIGURE_TEXT_CODE_POINTS));
-    type(document.querySelectorAll<HTMLInputElement>("input[type=text], input:not([type])")[0]!, "");
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), Array.from({ length: MAX_TABLE_CELLS / 2 + 1 }, () => "a | b").join("\n"));
-    expect(document.body.textContent).toContain(tableHr.tooMany(MAX_TABLE_CELLS));
-    expect(button(tableHr.confirm).disabled).toBe(true);
+  it("offers the selected text only when there is one", async () => {
+    await open(() => true);
+    expect(button(tableHr.fromText)).toBeUndefined();
+    cleanup();
+    let converted = 0;
+    await open(() => true, () => { converted += 1; });
+    act(() => { button(tableHr.fromText).click(); });
+    expect(converted).toBe(1);
   });
 });
 
@@ -170,49 +151,89 @@ describe("useTableHost", () => {
     expect(locked().open()).toBe(false);
   });
 
-  it("inserts the table from the dialog", async () => {
+  it("puts an empty table in at one click, with the cursor in its first cell", async () => {
     const api = await render(4);
     await act(async () => { api().open(); });
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), "Godina | Broj\n2024 | 12");
-    type(field<HTMLInputElement>(`input[placeholder="${tableHr.sourcePlaceholder}"]`), "izrada autora");
-    expect(button(tableHr.confirm).disabled).toBe(false);
-    await act(async () => { button(tableHr.confirm).click(); });
+    await act(async () => { square(2, 3).click(); });
+    expect(document.querySelector("[data-table-grid]")).toBeNull();
     expect(tables()).toHaveLength(1);
-    expect(tables()[0]!.attrs).toMatchObject({ rows: [["Godina", "Broj"], ["2024", "12"]], header: true, source: "izrada autora" });
-    expect(document.querySelector("[data-table-cells]")).toBeNull();
+    expect(tables()[0]!.attrs).toMatchObject({ rows: [["", "", ""], ["", "", ""]], header: true, title: null, source: null });
+    expect(document.activeElement).toBe(field('[data-atom="table"] [data-row="0"][data-col="0"]'));
   });
 
-  it("inserts an empty 3 x 3 table at once and follows the row and column fields", async () => {
+  it("turns the selected text into the table through the one conversion", async () => {
     const api = await render(4);
+    editor!.commands.insertContent("Grad; Broj");
+    editor!.commands.selectAll();
+    const targets: unknown[] = [];
+    editor!.view.dom.addEventListener("ductura-convert", (event) => targets.push((event as CustomEvent).detail));
     await act(async () => { api().open(); });
-    expect(field<HTMLInputElement>("[data-table-rows]").value).toBe("3");
-    expect(field<HTMLInputElement>("[data-table-columns]").value).toBe("3");
-    expect(button(tableHr.confirm).disabled).toBe(false);
-    type(field<HTMLInputElement>("[data-table-rows]"), "2");
-    type(field<HTMLInputElement>("[data-table-columns]"), "1");
-    expect(field<HTMLInputElement>("[data-table-rows]").value).toBe("2");
-    await act(async () => { button(tableHr.confirm).click(); });
-    expect(tables()).toHaveLength(1);
-    expect(tables()[0]!.attrs).toMatchObject({ rows: [[""], [""]], header: true });
-  });
-
-  it("changes nothing when the dialog is cancelled", async () => {
-    const api = await render(4);
-    await act(async () => { api().open(); });
-    type(field<HTMLTextAreaElement>("[data-table-cells]"), "a | b");
-    await act(async () => { button(tableHr.cancel).click(); });
+    await act(async () => { button(tableHr.fromText).click(); });
+    expect(targets).toEqual(["table"]);
     expect(tables()).toHaveLength(0);
-    expect(document.querySelector("[data-table-cells]")).toBeNull();
+  });
+
+  it("changes nothing when the dialog is closed", async () => {
+    const api = await render(4);
+    await act(async () => { api().open(); });
+    press("ArrowDown");
+    await act(async () => { field<HTMLButtonElement>('dialog button[aria-label="Zatvori"]').click(); });
+    expect(tables()).toHaveLength(0);
+    expect(document.querySelector("[data-table-grid]")).toBeNull();
   });
 });
 
-import { gridSizeOf, resizeGrid } from "./table-commands";
-describe("grid size (ED-OGL-4)", () => {
-  it("reads and resizes the grid keeping cells", () => {
-    expect(gridSizeOf("a | b\n c | d | e")).toEqual({ rows: 2, columns: 3 });
-    expect(resizeGrid("a | b\nc | d", 3, 1)).toBe("a\nc\n");
+describe("a table without a title and a source", () => {
+  const places = () => [...document.querySelectorAll('[data-atom="table"] [data-empty-caption]')].map((place) => [place.tagName, place.getAttribute("data-empty-caption"), place.textContent]);
+
+  it("shows their pale places on the sheet only, and none once they are written or the work is closed", async () => {
+    await render(4);
+    editor!.commands.insertTable({ rows: [["a"]] });
+    expect(places()).toEqual([["CAPTION", "Naslov tablice", ""], ["P", "Izvor", ""]]);
+    expect(editor!.getHTML()).not.toContain("empty-caption");
+    act(() => { editor!.setEditable(false); });
+    expect(places()).toEqual([]);
+    act(() => { editor!.setEditable(true); });
+    expect(places()).toHaveLength(2);
+    let pos = -1;
+    editor!.state.doc.descendants((node, at) => { if (node.type.name === "table") pos = at; });
+    editor!.commands.updateBlockAtomAt(pos, { title: "Mlinovi" });
+    expect(places()).toEqual([["P", "Izvor", ""]]);
+  });
+});
+
+describe("writing a table back", () => {
+  it("drops merges, cell fills and the header fill that are gone", async () => {
+    await render(4);
+    editor!.commands.insertTable({ rows: [["a", "b"], ["c", ""]], headerFill: "#fff3a3", cellFills: [{ row: 1, column: 0, color: "#d9f2d0" }],
+      merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }] } as never);
+    let pos = -1;
+    editor!.state.doc.descendants((node, at) => { if (node.type.name === "table") pos = at; });
+    editor!.commands.setNodeSelection(pos);
+    const stored = () => tables()[0]!.attrs!;
+    expect(stored()).toMatchObject({ headerFill: "#fff3a3", cellFills: [{ row: 1, column: 0, color: "#d9f2d0" }], merges: [{ row: 1 }] });
+    const { merges: _m, cellFills: _c, headerFill: _h, ...kept } = selectedTableState(editor)!;
+    expect(writeTable(editor, kept)).toBe(true);
+    expect([stored().merges ?? null, stored().cellFills ?? null, stored().headerFill ?? null]).toEqual([null, null, null]);
+  });
+});
+
+describe("the colours", () => {
+  it("are twelve, the first six as before, each named and readable under the dark text of the sheet", () => {
+    expect(TABLE_FILLS.slice(0, 6)).toEqual(["#fff3a3", "#ffe9a8", "#d9f2d0", "#d6e8fb", "#f6d9e6", "#e6e6e6"]);
+    expect(new Set(TABLE_FILLS.map((color) => FILL_NAMES[color])).size).toBe(12);
+    const light = (color: string) => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    for (const color of TABLE_FILLS) expect((light(color) + 0.05) / (light("#191917") + 0.05)).toBeGreaterThan(4.5);
   });
 
+  it("used last come first, once each and six at most", () => {
+    for (const color of [...TABLE_FILLS.slice(0, 7), TABLE_FILLS[3], null]) rememberFill(color);
+    expect(recentFills()).toEqual([3, 6, 5, 4, 2, 1].map((index) => TABLE_FILLS[index]));
+  });
+});
+
+describe("a pasted table", () => {
   it("puts a pasted table in as one paste of the editor", async () => {
     await render(4);
     const events: unknown[] = [];

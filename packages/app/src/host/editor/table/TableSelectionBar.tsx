@@ -19,9 +19,10 @@ import { Shape, TableMenus } from "./TableMenus";
 import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  canMergeRect, cellOfTarget, clampCell, gridTarget, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, writeTable,
+  canMergeRect, cellOfTarget, clampCell, gridTarget, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, writeTable,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
+import { rememberFill } from "./table-fills.ts";
 
 type Place = { grid: Element | null; row: number; column: number };
 type Props = { editor: Editor | null; schemaVersion: number | undefined };
@@ -159,7 +160,8 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
       <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
-        onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withRectFill(table, rect, color))}
+        onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
+        onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
         onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />
       {start && <>

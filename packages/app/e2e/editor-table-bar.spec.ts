@@ -65,12 +65,15 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov tablice").fill("Sintetična tablica mlinova");
-  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nSintetični mlin | 1901");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.locator('[data-square="2,2"]').hover();
+  await expect(dialog.getByRole("status")).toHaveText("2 × 2");
+  await dialog.locator('[data-square="2,2"]').click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
+  for (const [n, text] of ["Mlin", "Godina", "Sintetični mlin", "1901"].entries()) {
+    if (n) await page.keyboard.press("Tab");
+    await page.keyboard.type(text);
+  }
 
   // The new table is the first one in the text (inserted at the caret in the first paragraph) or the last: find it by its words.
   const index = (await tables.nth(0).textContent())?.includes("Sintetični mlin") ? 0 : 1;
@@ -84,6 +87,35 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Odabrana ćelija: 2. redak, 1. stupac.");
   await pressBarItem(page, "Redak", "Dodaj redak");
   await expect(rowsOf(page, index)).toHaveCount(before + 1);
+});
+
+test("an empty table looks like one at once: thin lines and pale places on the screen, none of them in print", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("p").first().click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const table = editor.locator('[data-atom="table"]').first();
+  await expect(table.locator("tr")).toHaveCount(4);
+  await expect(table.locator("th").first()).toBeFocused();
+  const cell = table.locator("td").first();
+  const widths = await table.locator("th").evaluateAll((all) => all.map((x) => Math.round(x.getBoundingClientRect().width)));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  expect((await cell.boundingBox())!.height).toBeGreaterThan(15);
+  await expect(cell).toHaveCSS("background-image", /gradient/u);
+  const source = table.locator("[data-table-source]");
+  await expect(source).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(cell).toHaveCSS("background-image", "none");
+  await expect(source).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await source.click();
+  const window = page.getByRole("dialog", { name: "Natpis tablice" });
+  await expect(window.getByLabel("Izvor")).toBeFocused();
+  await page.keyboard.type("izrada autora");
+  await page.keyboard.press("Enter");
+  await expect(source).toHaveText("Izvor: izrada autora");
 });
 
 test.describe("Mobile column-width preview", () => {
