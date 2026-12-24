@@ -130,6 +130,28 @@ test.describe("Mobile column-width preview", () => {
   }
 });
 
+test("the cell bar stays low, keeps every label on one line and draws no waiting mark", async ({ page }) => {
+  await openWork(page);
+  await cellOf(page, 0, 2, 0).click();
+  await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Odabrana ćelija");
+  const merge = bar(page).getByRole("button", { name: "Spoji ćelije" });
+  await expect(merge).toHaveAttribute("aria-disabled", "true");
+  await expect(merge).not.toHaveAttribute("aria-busy", "true");
+  // Refused, yet reachable with the keyboard, and pressing it changes nothing.
+  await merge.focus();
+  await expect(merge).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cellOf(page, 0, 2, 0)).not.toHaveAttribute("colspan", "2");
+  // Before the change the bar took 218, 263 and 278 px of the sheet at these widths.
+  for (const [width, most] of [[1440, 180], [1250, 215], [1050, 240]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await bar(page).boundingBox())!.height, { message: `bar at ${width} px` }).toBeLessThanOrEqual(most);
+    for (const label of await bar(page).locator("label:has(select)").all()) {
+      expect((await label.boundingBox())!.height, `colour label at ${width} px`).toBeLessThanOrEqual(38);
+    }
+  }
+});
+
 test("the cell bar merges a chosen rectangle and splits it again", async ({ page }) => {
   await openWork(page);
   // The fixture table: rows 0 to 2, three columns; row 1 columns 0 and 1 are already merged, row 2 is free.
