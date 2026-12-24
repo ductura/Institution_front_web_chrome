@@ -187,8 +187,9 @@ test("comparison names a reversed order and returns to the place it was opened f
   const { path } = await serveReplay(page, "teacher", await chapterReplay());
   await page.goto(path + "?promjena=15");
   const pop = page.locator("[data-rp-window]");
-  const place = pop.getByLabel("Pomak kroz cijeli rad");
-  await expect(place).toHaveValue("15");
+  // The link names the record's own step; three of its fifteen only give a paragraph its identifier and are shown with the change before.
+  const place = pop.getByRole("slider", { name: "Položaj u zapisu" });
+  await expect(place).toHaveAttribute("aria-valuetext", /^Promjena 12 od 12,/);
   await pop.getByRole("button", { name: "Usporedi verzije" }).click();
   const controls = pop.getByRole("group", { name: "Izbor usporedbe" });
   await controls.getByLabel("Prva verzija").selectOption("2");
@@ -196,10 +197,10 @@ test("comparison names a reversed order and returns to the place it was opened f
   await controls.getByLabel("Druga verzija").selectOption("1");
   await expect(controls.getByRole("status")).toContainText("Prva je verzija kasnija od druge.");
   await expect(controls.getByRole("status")).toContainText("Dodano znakova: 0. Uklonjeno: 8.");
-  await expect(place).not.toHaveValue("15");
+  await expect(place).not.toHaveAttribute("aria-valuetext", /^Promjena 12 od 12,/);
   await pop.getByRole("button", { name: "Usporedi verzije" }).click();
   await expect(controls).toHaveCount(0);
-  await expect(place).toHaveValue("15");
+  await expect(place).toHaveAttribute("aria-valuetext", /^Promjena 12 od 12,/);
 });
 
 test("comparison says when the record has a gap between the two versions", async ({ page }) => {
