@@ -115,6 +115,35 @@ describe("LM-E1-WEB local .docx", () => {
     expect(out.notes).toEqual(["formula-as-tex"]);
   });
 
+  // The same rule as in the exports of the server (DAN-1678).
+  describe("the title of the list of sources", () => {
+    const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });
+    const note = { type: "footnote", text: "Ogledna bilješka" };
+    const cited = { type: "paragraph", id: id(50), children: [text("Tvrdnja "), { type: "citation", sourceId: SOURCE.id }, note] };
+    const titlesOf = async (nodes: unknown[]) => {
+      const out = await exportLocalPrint(await requestOf(nodes));
+      if (!out.ok) throw new Error(out.reason);
+      const { body } = await docxOf(nodes);
+      return [body, out.html].map((file) => file.replace(/<title>.*?<\/title>/s, "").match(/literatura|popis\s+literature|bibliografija/giu)?.length ?? 0);
+    };
+
+    it("is the student's own when the work ends with that chapter", async () => {
+      for (const own of ["Literatura", " LITERATURA ", "Popis  literature", "Bibliografija"])
+        expect(await titlesOf([cited, heading(51, own)]), own).toEqual([1, 1]);
+    });
+
+    it("is added when the work has none, or has another chapter after it", async () => {
+      expect(await titlesOf([cited])).toEqual([1, 1]);
+      expect(await titlesOf([cited, heading(51, "Literatura"), heading(52, "Prilozi")])).toEqual([2, 2]);
+    });
+
+    it("keeps the list right under the student's title on the print page", async () => {
+      const out = await exportLocalPrint(await requestOf([cited, heading(51, "Literatura")]));
+      if (!out.ok) throw new Error(out.reason);
+      expect(out.html.indexOf('class="literature"')).toBeLessThan(out.html.indexOf('class="footnotes"'));
+    });
+  });
+
   it("gives the same bytes for the same work", async () => {
     const once = (await docxOf(await work())).out.blob;
     const twice = (await docxOf(await work())).out.blob;
