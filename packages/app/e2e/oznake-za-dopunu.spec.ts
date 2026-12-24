@@ -38,6 +38,12 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
     expect((await line.boundingBox())!.y).toBe(before!.y);
     await expect(page.locator("article.sheet").getByText("s oznakom")).toHaveCount(0);
 
+    // The marks go off the screen, so a jump has to bring them back.
+    for (let i = 0; i < 40; i++) await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Kraj oglednog rada.");
+    await sheet.getByText("Kraj oglednog rada.").scrollIntoViewIfNeeded();
+    await expect(sheet.getByText("Ogledna rečenica")).not.toBeInViewport();
+
     const openProvjera = async () => {
       const tab = page.getByRole("tab", { name: /Pregled/ });
       if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
@@ -54,6 +60,11 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
       await row.click();
       await expect(sheet).toBeFocused();
       expect(await page.evaluate(() => getSelection()!.toString())).toBe(mark);
+      // Seen by the student: the middle of the selected mark is on the screen and nothing covers it.
+      await expect.poll(() => page.evaluate(() => {
+        const { left, top, width, height } = getSelection()!.getRangeAt(0).getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".ProseMirror") != null;
+      }), mark).toBe(true);
     }
   });
 }
