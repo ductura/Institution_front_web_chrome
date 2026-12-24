@@ -125,18 +125,24 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
   return out;
 }
 
+/** How the read of the submission's style ended; "failed" is also a style this app does not know, shown in the default one. */
+export type StyleOutcome = "ready" | "failed" | "signedOut";
+
 /** D-332: the style the work was submitted in, or undefined when the caller does not name the submission. */
-function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined): EffectiveStyle | undefined {
+function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined, onStyle: ((outcome: StyleOutcome) => void) | undefined): EffectiveStyle | undefined {
   const named = assignmentId !== undefined && submissionId !== undefined;
   const [state, setState] = useState<{ readonly of: string; readonly read: InstitutionStyleRead } | null>(null);
   useEffect(() => {
     if (assignmentId === undefined || submissionId === undefined) return;
     let live = true;
     void readStudentSubmissionStyle(createApi(), assignmentId, submissionId).then((style) => {
-      if (live) setState({ of: submissionId, read: style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" } });
+      if (!live) return;
+      const read: InstitutionStyleRead = style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" };
+      setState({ of: submissionId, read });
+      onStyle?.(style.kind === "signedOut" ? "signedOut" : read.kind === "error" || read.kind === "fallback" ? "failed" : "ready");
     });
     return () => { live = false; };
-  }, [assignmentId, submissionId]);
+  }, [assignmentId, submissionId, onStyle]);
   // One object per read: the labels are drawn again whenever the style they get changes.
   const read = state !== null && state.of === submissionId ? state.read : null;
   return useMemo(() => (named ? effectiveStyle(read ?? { kind: "loading" }) : undefined), [named, read]);
@@ -184,7 +190,7 @@ function ReadOnlyEditor({ source, assignmentId, style, onEditor }: { source: Sub
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId, submissionId, slides = false, showToolbar = true, onEditor, onWordCount, onBlocks }: {
+export function SubmittedWork({ documentId, revision, assignmentId, submissionId, slides = false, showToolbar = true, onEditor, onWordCount, onBlocks, onStyle }: {
   documentId: string | undefined;
   revision: number | undefined;
   assignmentId?: string;
@@ -199,6 +205,8 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
   onWordCount?: (words: number | null) => void;
   /** The blocks of the text shown, or null when it could not be read. */
   onBlocks?: (blocks: readonly SubmittedBlock[] | null) => void;
+  /** Keep it stable; it is told once for every submission read. */
+  onStyle?: (outcome: StyleOutcome) => void;
 }) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
@@ -210,7 +218,7 @@ export function SubmittedWork({ documentId, revision, assignmentId, submissionId
     return () => { live = false; };
   }, [documentId, revision, assignmentId, slides]);
 
-  const style = useSubmissionStyle(assignmentId, submissionId);
+  const style = useSubmissionStyle(assignmentId, submissionId, onStyle);
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   const read = shown.kind === "text" ? shown.blocks : null;

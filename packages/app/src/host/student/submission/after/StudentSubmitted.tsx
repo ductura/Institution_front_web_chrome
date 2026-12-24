@@ -16,11 +16,12 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "../../../editor/ogl-alati/plain-text";
 import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
-import type { Ports } from "../../../submitted/reader";
+import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
+import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
-import { readSubmittedBlocks, SubmittedWork } from "../SubmittedWork";
+import { readSubmittedBlocks, SubmittedWork, type StyleOutcome } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
 import styles from "./beside.module.css";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
@@ -83,6 +84,23 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   const screen = useMemo(() => studentScreenOf(work, data, replayHref), [work, data, replayHref]);
   const now = useRef({ props, work, screen, sheet, texts });
   now.current = { props, work, screen, sheet, texts };
+
+  // D-332: without the style of this submission the citations stand in the default one, and the screen says so.
+  const frame = useRef<ReaderKit | null>(null);
+  const styleFailed = useRef(false);
+  const onStyle = useCallback((outcome: StyleOutcome) => {
+    if (outcome === "signedOut") return now.current.props.onSignedOut();
+    if (outcome === "failed") frame.current?.message(submissionStyleHr.failed, true);
+    else if (styleFailed.current) frame.current?.message("");
+    styleFailed.current = outcome === "failed";
+  }, []);
+  // The style can be answered before the text, when there is no screen yet to say it on.
+  const viewKey = texts.has(submitted.revision) ? `${submitted.submissionId} ${work.standing}` : null;
+  useEffect(() => {
+    if (viewKey === null) return;
+    if (styleFailed.current) frame.current?.message(submissionStyleHr.failed, true);
+    return () => { frame.current = null; };
+  }, [viewKey]);
 
   const [attempt, setAttempt] = useState(0);
   const refresh = async () => {
@@ -153,10 +171,10 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   return (
     <>
       <div ref={source} hidden>
-        <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId}
-          showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} />
+        <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId} submissionId={submitted.submissionId}
+          showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} onStyle={onStyle} />
       </div>
-      {texts.has(submitted.revision) ? <SubmittedView key={`${submitted.submissionId} ${work.standing}`} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
+      {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={(kit) => { frame.current = kit; return parts(kit); }} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>

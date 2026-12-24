@@ -1,9 +1,10 @@
 // D-332: a submitted work keeps the citation style of the moment it was submitted. The student's institution
-// changed its setting to IEEE afterwards; every submission is still shown in its own style, matched by submissionId and never
+// changed its setting afterwards; every submission is still shown in its own style, matched by submissionId and never
 // by its place in the list. Every person, text and identifier is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { PREDANI_RAD } from "../test-fakes/viz-nastavnik";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
+import { submissionsMessages } from "../src/host/teacher/submissions/messages.hr";
 import { generatedServer } from "./viz/server";
 
 const AT = "2026-11-04T09:00:00.000Z";
@@ -42,32 +43,43 @@ async function serve(page: Page, role: "student" | "teacher", answer: (path: str
   return reads;
 }
 
-test("the student's work returned for revision keeps the style it was submitted in", async ({ page }) => {
+/** The student's work returned for revision; the institution cites in APA today. `styles` gets the submission's own id. */
+async function openStudent(page: Page, styles: (submissionId: string) => unknown) {
   let submissionId = "";
   const reads = await serve(page, "student", (path, scenario) => {
     if (path === "/api/v1/notifications/returned-for-revision") return { notifications: [{
       id: id(9), targetId: T3, documentId: "izmisljeni-rad-0003", comment: "Ogledni komentar: doradite uvod.",
       revisionDueAt: "2026-12-15T12:00:00.000Z", createdAt: AT, readAt: null }], nextBefore: null };
-    if (path.endsWith("/text-check-config")) return { ...scenario(), citationStyle: "ieee" };
+    if (path.endsWith("/text-check-config")) return { ...scenario(), citationStyle: "apa" };
     if (path === `/api/v1/student/assignments/${T3}/submission`) {
       const state = scenario() as { receipt: { payload: { submissionId: string } } };
       submissionId = state.receipt.payload.submissionId;
       return state;
     }
-    if (path.endsWith("/submissions/citation-styles")) return { submissions: [
-      { submissionId: id(8), citationStyle: "vancouver" }, { submissionId, citationStyle: "apa" }] };
+    if (path.endsWith("/submissions/citation-styles")) return styles(submissionId);
     const version = /^\/api\/v1\/works\/[^/]+\/versions\/(\d+)$/.exec(path);
     return version ? { ...scenario(), revision: Number(version[1]), document: CITED } : null;
   });
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
-  const sheet = page.locator("[data-submitted-editor]");
-  await expect(sheet.getByText(TEXT.trim())).toBeVisible();
-  // The label is generated content over an empty span, so it is read as a screen reader gets it.
-  await expect(sheet).toMatchAriaSnapshot(`
-    - textbox "Tekst predanog rada":
-      - paragraph: Kompost nastaje razgradnjom biljnih ostataka (Oglednić, 2019)
-  `);
+  return { reads, screen: page.locator("[data-predani-rad]") };
+}
+
+test("the student's work returned for revision keeps the style it was submitted in", async ({ page }) => {
+  const { reads, screen } = await openStudent(page, (submissionId) => ({ submissions: [
+    { submissionId: id(8), citationStyle: "apa" }, { submissionId, citationStyle: "ieee" }] }));
+  await expect(screen.getByText(TEXT.trim())).toBeVisible();
+  // IEEE is neither the institution's present style nor the default one, so an ignored answer cannot pass.
+  await expect(screen).toContainText(`${TEXT}[1]`);
+  await expect(screen).not.toContainText("(Oglednić, 2019)");
+  await expect(screen).not.toContainText(submissionsMessages.styleFailed);
   expect(new Set(reads)).toEqual(new Set([`/api/v1/student/assignments/${T3}/submissions/citation-styles`]));
+});
+
+test("the student is told when the style of the submitted work cannot be read", async ({ page }) => {
+  // The server answers, but does not name this submission.
+  const { screen } = await openStudent(page, () => ({ submissions: [{ submissionId: id(8), citationStyle: "ieee" }] }));
+  await expect(screen).toContainText(`${TEXT}(Oglednić, 2019)`);
+  await expect(screen.getByText(submissionsMessages.styleFailed)).toBeVisible();
 });
 
 test("the teacher opens an earlier round in the style of that round", async ({ page }) => {

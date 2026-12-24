@@ -4,20 +4,10 @@ import { useEffect, useRef } from "react";
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import type { EffectiveStyle } from "../editor/bibliography/student/styled-entries";
 import { ReadOnlySheetText } from "../editor/readonly/ReadOnlySheetText";
+import { writeLabel } from "./cite-label";
 import type { BlockLook } from "./work-text";
 
 type EngineFill = (holder: HTMLElement, id: string) => void;
-
-/** The engine draws a citation's text by CSS, in the editor only. In the copy it is real text, so the reader, the print and the file all have it. */
-function writeLabel(part: HTMLElement) {
-  const label = part.dataset.citeLabel;
-  if (label === undefined) return;
-  const text = document.createElement(part.classList.contains("cite-fn") ? "sup" : "span");
-  text.textContent = label;
-  part.replaceChildren(text);
-  part.dataset.atom = "";
-  delete part.dataset.citeLabel;
-}
 
 /** Copies one block of our engine's drawing into the reader; what is not the author's text (a citation, a footnote mark) is `data-atom`. */
 export function fillFrom(engine: HTMLElement | null, holder: HTMLElement, id: string, look: BlockLook | undefined, text: string) {
