@@ -5,6 +5,9 @@
 // source), a note to a source (saved over the existing per-source notes route and taken out of the
 // work), something to set aside (the left panel's stash on this device) or text that stays. The offer
 // lapses as soon as the text changes again, so no action lands on another place.
+// ED-STUD-LIJEPLJENJE-PORUKA: every paste says that the record keeps it as a paste and that the teacher sees the same,
+// under the offer or, where there is nothing to ask (a word or two, several paragraphs, a table), on its own. Nothing
+// here writes to the record; the line only says what the record already does.
 import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
@@ -16,15 +19,18 @@ import { createSourceNote } from "@/client/source-notebook";
 
 import { announceDeviceChange } from "../left/use-left";
 import { storageKey } from "../left/left-model";
+import { afterPaste } from "../paste-offers/after-paste";
 import { pasteWhatHr as t } from "./messages.hr";
 import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, stashText, wordCount, type PastedRange } from "./paste-what";
 import styles from "./PasteWhat.module.css";
 
 type Offer = { readonly range: PastedRange; readonly text: string; readonly doc: unknown };
-type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "noSources" | "failed" | "stashFailed" | "stale">;
+type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "noSources" | "failed" | "stashFailed" | "stale" | "recorded">;
 type Create = typeof createSourceNote;
 
-const OK: ReadonlySet<Note> = new Set(["quoted", "stashed", "noted", "notedKept"]);
+/** The line about the record goes away by itself: it has nothing to press and lies over the foot of the sheet. */
+export const RECORDED_MS = 8000;
+const OK: ReadonlySet<Note> = new Set(["quoted", "stashed", "noted", "notedKept", "recorded"]);
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
@@ -45,21 +51,32 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   // Esc leaves the text as pasted; from the list of sources it goes one step back first.
   useEscLayer(offer !== null, () => setOffer(null), { background: true });
   useEscLayer(offer !== null && sources !== null, () => setSources(null), { background: true });
+  useEscLayer(offer === null && note === "recorded", () => setNote(null), { background: true });
+  useEffect(() => {
+    if (note !== "recorded") return undefined;
+    const timer = setTimeout(() => setNote(null), RECORDED_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   useEffect(() => {
     let live = true;
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
       const pasted = event.clipboardData?.getData("text/plain") ?? "";
-      if (!editor.isEditable || wordCount(pasted) < MIN_PASTE_WORDS) return;
+      if (!editor.isEditable || pasted.trim() === "") return;
+      const { doc } = editor.state;
       const before = editor.state.selection.from;
-      // The editor applies the paste in this same event; its result is read after it.
-      void Promise.resolve().then(() => {
+      afterPaste(() => {
         if (!live || editor.isDestroyed) return;
-        const range = pastedRange(editor.state, before);
-        if (range === null) return;
-        setNote(null);
+        // A paste the editor refused changed nothing, so there is nothing to say.
+        if (editor.state.doc === doc) return;
+        const range = wordCount(pasted) < MIN_PASTE_WORDS ? null : pastedRange(editor.state, before);
         setSources(null);
+        if (range === null) {
+          setOffer(null);
+          return setNote("recorded");
+        }
+        setNote(null);
         setOffer({ range, text: pastedText(editor.state, range), doc: editor.state.doc });
       });
     };
@@ -147,6 +164,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   return (
     <div className={styles.menu} role="group" aria-label={t.title} data-paste-what="">
       <b>{t.title}</b>
+      <p className={styles.note}>{t.record}</p>
       {item(t.quote, t.quoteHint, quote)}
       {item(t.note, t.noteHint, askSource)}
       {item(t.stash, t.stashHint, stash)}

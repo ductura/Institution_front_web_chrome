@@ -10,7 +10,7 @@ import type { createSourceNote } from "@/client/source-notebook";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { parseStash, storageKey } from "../left/left-model";
 import { pasteWhatHr as t } from "./messages.hr";
-import { PasteWhat } from "./PasteWhatHost";
+import { PasteWhat, RECORDED_MS } from "./PasteWhatHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom measures nothing; ProseMirror asks text ranges where they stand when the editor scrolls to the
@@ -64,7 +64,41 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     expect(document.querySelector("[data-paste-what]")).toBeNull();
     await paste(PASTE);
     expect(document.body.textContent).toContain(t.title);
+    expect(document.body.textContent).toContain(t.record);
     for (const label of [t.quote, t.note, t.stash, t.keep]) expect(button(label)).toBeDefined();
+  });
+
+  it("says what the record keeps when there is nothing to ask, until the text changes", async () => {
+    await mount();
+    const said = () => document.querySelector('[role="status"]')?.textContent;
+    await paste("dvije riječi");
+    expect(said()).toBe(t.recorded);
+    act(() => { editor!.commands.insertContent("x"); });
+    expect(said()).toBeUndefined();
+    await paste("Prvi zalijepljeni odlomak.\n\nDrugi zalijepljeni odlomak.");
+    expect(document.querySelector("[data-paste-what]")).toBeNull();
+    expect(said()).toBe(t.recorded);
+  });
+
+  it("takes the line about the record away by itself", async () => {
+    await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pasted = paste("dvije riječi");
+      await vi.advanceTimersByTimeAsync(1);
+      await pasted;
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(t.recorded);
+      await act(async () => { await vi.advanceTimersByTimeAsync(RECORDED_MS); });
+      expect(document.querySelector('[role="status"]')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("says nothing when the work cannot be written in", async () => {
+    await mount();
+    act(() => editor!.setEditable(false));
+    await paste(PASTE);
+    expect(text()).toBe("Uvod. ");
+    expect(document.querySelector('[role="status"], [data-paste-what]')).toBeNull();
   });
 
   it("puts a literal quote in Croatian quotes with the cursor after it", async () => {
