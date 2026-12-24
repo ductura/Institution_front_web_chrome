@@ -1,6 +1,7 @@
 // ARH-D2: /ustanova/zahtjevi-za-brisanje over a fake institution server (page.route). The waiting requests, a decision
 // after a confirmation, and what the administrator sees when the server refuses. Made-up example data only.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { me } from "./fixtures/me";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -131,10 +132,10 @@ test("a teacher does not reach the page", async ({ page }) => {
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`is accessible and fits a phone, ${colorScheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width: 400, height: 860 });
     await open(page, fresh());
     await expect(rows(page)).toHaveCount(2);
+    await setTheme(page, colorScheme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // The box comes as 32-bit floats (43.99997 for a height of 44), so the noise below a hundredth of a pixel is rounded off.
     for (const button of await rows(page).getByRole("button").all()) expect(Number((await button.boundingBox())!.height.toFixed(2))).toBeGreaterThanOrEqual(44);

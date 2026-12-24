@@ -20,8 +20,6 @@
     "test:mentor": "playwright test --config src/components/editor/mentor/messages/browser/playwright.config.test.cjs",
     "test:origin": "playwright test --config src/components/editor/origin/browser/playwright.config.test.cjs",
     "test:direct-edit": "playwright test --config packages/app/src/host/teacher/direct-edit/browser/playwright.config.test.cjs",
-    "next:dev": "next dev -p 3000",
-    "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "typecheck:brzo": "pnpm -r run typecheck --incremental --tsBuildInfoFile .tsbuildinfo && tsc --noEmit -p tsconfig.json --incremental --tsBuildInfoFile .tsbuildinfo",
     "ci:local": "node scripts/ci-local.mjs",

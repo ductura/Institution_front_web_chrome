@@ -4,6 +4,7 @@ import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import type { SessionSpan } from "./model";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, insertedUpTo, lastChars, pinKindOf, wordHere, wordsOf, withBookmark, withoutBookmark } from "./panel-model";
+import { groupTitle } from "./PanelChanges";
 import type { Histories, SessionPiece } from "./video";
 
 type C = Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">;
@@ -49,6 +50,11 @@ describe("groupChanges", () => {
     expect(groups[1]!.annotation).toContain("Prihvaćen prijedlog nastavnika");
     expect(groups[0]!.annotation).toBeUndefined();
     expect(groups[2]!.annotation).toBeUndefined();
+  });
+
+  it.each(["unattributed", "keyless-input", "composition", "system-replacement"] as const)("does not call %s typing, nor merge it with typing", (source) => {
+    const groups = groupChanges([change(1), change(2, source), change(3, source)], texts, []);
+    expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Utipkavanje"], [2, 3, "Dodavanje teksta"]]);
   });
 
   it("merges neighbouring typing and deletions but keeps pastes alone", () => {

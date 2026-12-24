@@ -7,7 +7,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../..");
-const SKIP = new Set(["node_modules", ".git", "dist", "e2e", ".next", "test-results", "playwright-report", "_cekanje"]);
+const SKIP = new Set(["node_modules", ".git", "dist", "e2e", ".next", "test-results", "playwright-report"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_SCANNED = /\.(?:test|spec)\.[cm]?[jt]sx?$|\.generated\.[cm]?[jt]s$/;
 /**

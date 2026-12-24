@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
+import { canGoBack, canGoForward, goBack, goForward } from "../crossref/jump-trail";
 import { FocusModeState, toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -82,6 +83,15 @@ export default function EditorCommands({ children, omit = NONE }: {
         event.preventDefault();
         if (action === "focus") toggleFocusMode();
         else { requestPanel("comments"); askComment(""); }
+        return;
+      }
+      // Only once there has been a jump; then always, so that one press too many does not leave the page (the browser's own Alt+arrow).
+      if (action === "jumpBack" || action === "jumpForward") {
+        if (dialog !== null || !(canGoBack(editor) || canGoForward(editor))) return;
+        event.preventDefault();
+        // An open window covers the text: what is typed in it stays, and the caret does not move behind it.
+        if (target?.closest?.('[role="dialog"], dialog')) return;
+        (action === "jumpBack" ? goBack : goForward)(editor);
         return;
       }
       if (action === "find") {

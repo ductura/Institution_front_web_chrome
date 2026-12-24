@@ -268,7 +268,7 @@ describe("forwardToServer with the client address", () => {
 });
 
 // Codex on WEB#1334: the deployed host (packages/app, basePath /aplikacija) proxies the root /api/v1/* through its own
-// route (vercel.json rewrites it to /aplikacija/api/v1/*); that route must sign as forwardRequest does.
+// route (vercel.json rewrites it to /aplikacija/api/v1/*); that route must sign the client address.
 describe("hostForwarder (the deployed host's API route) with the client address", () => {
   const HOST_ENV = { ...ON_VERCEL, INSTITUTION_SERVER_URL: "http://srv.test/" };
 
@@ -401,7 +401,7 @@ describe("edge-ip stays out of the browser bundle", () => {
   const ROOT = resolve(import.meta.dirname, "../..");
   const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs)$/;
   const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-  const SKIP = new Set(["node_modules", ".git", ".next", "dist", "e2e", "test-results", "playwright-report", "_cekanje"]);
+  const SKIP = new Set(["node_modules", ".git", ".next", "dist", "e2e", "test-results", "playwright-report"]);
 
   function walk(dir: string, out: string[] = []): string[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

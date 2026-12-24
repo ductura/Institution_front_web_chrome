@@ -31,8 +31,6 @@ const SKIP_TOP = new Set(["e2e", "dist", "test-results", "playwright-report"]);
  * Like e2e, nothing shipped may import it ("test file import", the bare "../tests" included).
  */
 const LEKTA_TESTS = /(?:^|\/)packages\/lekta$/;
-/** Skipped directly under src/: pages parked until their own PR moves them back (WEB-01), not built, not shipped. */
-const SKIP_SRC = new Set(["_cekanje"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|html?|xhtml|svg|css|svelte|vue)$/;
 const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 /** A stylesheet: "global alias" reads `top;` in `vertical-align: top;` as the window alias, so it is not checked there. */
@@ -54,8 +52,7 @@ export const EXCEPTIONS: Readonly<Record<string, { readonly fetchCalls: number }
 
 /**
  * Known findings of the pages copied from the database front and not yet moved
- * onto src/client (the "_cekanje" pages are skipped, these are the rest), by
- * file. It only shrinks: a file may break no rule outside its entry, a file
+ * onto src/client, by file. It only shrinks: a file may break no rule outside its entry, a file
  * that no longer breaks any rule must leave the list, and a new file has no
  * entry. Each page PR (WEB-xx) deletes its files' entries.
  */
@@ -546,7 +543,6 @@ function sources(dir: string, top: boolean, walk: Walk): string[] {
     if (walk.isDirectory(path)) {
       if (SKIP_ANYWHERE.has(name) || (top && SKIP_TOP.has(name))) return [];
       if (top && name === "tests" && LEKTA_TESTS.test(toPosix(dir, walk.sep))) return [];
-      if (SKIP_SRC.has(name) && /\/src$/.test(toPosix(dir, walk.sep))) return [];
       return sources(path, isPackagesDir(dir, walk.sep), walk);
     }
     return SOURCE.test(name) && !TEST.test(name) ? [path] : [];

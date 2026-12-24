@@ -8,8 +8,7 @@ import { wordsHr } from "@/lib/i18n/hr";
 import { countTextWords, groupHr, wordRangeHr, type WordRange } from "@/lib/i18n/length-line";
 
 import { sectionKey } from "../../../../packages/app/src/host/editor/format-check/format-check";
-import { aliasesOf } from "../../../../packages/app/src/host/editor/lekta-core/sections";
-import { matchesAlias } from "../../../../packages/app/src/host/editor/lekta-core/text";
+import { aliasesOf, matchesAlias } from "../../../../packages/lekta/ductura/jezgra.mjs";
 import { rehearsalMessagesHr as t } from "./messages.hr";
 
 /** "1 499 riječi": a count with the noun that agrees with it. */

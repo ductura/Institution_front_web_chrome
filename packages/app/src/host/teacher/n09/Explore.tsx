@@ -7,6 +7,8 @@ import { MomentContext } from "./MomentContext";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
+import type { FinishedWork } from "./event-facts";
+import { EventFacts } from "./EventFacts";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
@@ -17,6 +19,7 @@ type Props = {
   bookmarks: Bookmarks;
   initial: number;
   searchIndex: SearchIndex;
+  work: FinishedWork;
   cursor: { index: number } | null;
   onSelection: (step: number) => void;
   onClose: () => void;
@@ -25,7 +28,6 @@ type Props = {
 
 const kinds: PinKind[] = ["type", "delete", "replace", "paste", "studio", "format"];
 const batch = 30;
-const title = (g: ChangeGroup) => g.annotation ?? groupTitle(g.kind);
 function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {
   const before = edit.before ?? "", next = edit.after ?? "";
   const text = after ? next : before;
@@ -41,7 +43,7 @@ function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, afte
   return <>{text.slice(0, start)}{after ? <ins>{delta}</ins> : <del>{delta}</del>}{text.slice(start + delta.length)}</>;
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const [query, setQuery] = useState("");
@@ -75,7 +77,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     const source = marked ? bookmarks.items.flatMap(exact)
       : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
     return source.filter(g => (!session || String(g.session) === session) && (!kind || g.kind === kind)
-      && (!needle || (matches.size ? matches.has(g.first) : normalizeQuery(title(g)).includes(needle))));
+      && (!needle || (matches.size ? matches.has(g.first) : normalizeQuery(groupTitle(g)).includes(needle))));
   }, [groups, session, kind, needle, marked, bookmarks.items, texts, matches]);
   const [external, setExternal] = useState<number | null>(null);
   const seen = useRef(cursor);
@@ -130,7 +132,8 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
       </select>
       <select aria-label="Vrsta promjene" value={kind} onChange={e => setKind(e.target.value)}>
         <option value="">Sve promjene</option>
-        {kinds.map(k => <option value={k} key={k}>{groupTitle(k)}</option>)}
+        {/* The filter holds typed and other added text together, so its name claims neither. */}
+        {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
       </select>
     </div>
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
@@ -144,7 +147,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
           {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}
             aria-current={g === current ? "true" : undefined} onClick={() => pick(g.last)}>
             <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
-            <strong>{title(g)}</strong>
+            <strong>{groupTitle(g)}</strong>
             <span>{preview(g)}</span>
           </button>)}
         </div>
@@ -161,7 +164,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             {bookmarks.has(step) ? pm.removeBookmark : pm.addBookmark}
           </button>
         </div>
-        <h3>{title(current)}</h3>
+        <h3>{groupTitle(current)}</h3>
         <div ref={diff} className={css.diff} tabIndex={0} role="region" aria-label="Usporedba teksta">
           {edits.some(e => e.before !== e.after) ? <>
             <b>{pm.before}</b>
@@ -179,7 +182,9 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
           }} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={title} onPick={go} />
+        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
+        {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
+          session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}

@@ -1,0 +1,4 @@
+/* A long formula is cut at the end of its row. */
+.drawing { display: inline-block; max-width: 100%; margin-left: 6px; overflow: hidden; vertical-align: middle; font-weight: 400; }
+/* Roots and brackets grow only in a font with a MATH table, as in FormulaDialog.module.css. */
+.drawing math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; }

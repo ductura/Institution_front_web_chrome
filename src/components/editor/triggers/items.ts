@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
 
 import { canBeHeading } from "../../../../packages/editor-core/src/editor/citation";
+import { crossReferenceTargets, type CrossReferenceGroup } from "../../../../packages/editor-core/src/editor/cross-references";
 import { appChange } from "../origin/origin-tracker";
 import { editorTriggersHr as t } from "./messages.hr";
 
@@ -18,6 +19,8 @@ type BuiltIn = "provjera" | "izvor" | "naslov" | "poglavlje" | "potpoglavlje" | 
 export type Actions = {
   cite?: (sourceId: string, page: string) => void;
   addSource?: (author: string) => void;
+  /** ED-POB-126: writes a cross-reference to the chosen place. */
+  refer?: (targetId: string) => void;
   commands?: Partial<Record<Exclude<Command, BuiltIn | "navod">, () => void>>;
 };
 type BuiltInChain = ReturnType<Editor["chain"]>;
@@ -50,9 +53,14 @@ export function blockedHere(id: Command, at: ResolvedPos): string | null {
 }
 
 export type Trigger = { mode: "at" | "slash" | "cite"; query: string; from: number; to: number };
-export type Item = { id: string; label: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
+export type Item = { id: string; label: string; tex?: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
+
+/** ED-POB-126: only a kind of place may be followed by more words, "@slika kompost" or "@poglavlje 1.2". */
+const PLACE_QUERY = /(?:^|[\s(\uFFFC])@((?:slika|tablica|formula|jednadžba|ispis|poglavlje|naslov|definicija|teorem|lema|korolar|primjer|napomena)(?: [\p{L}\d.]{0,14}){1,3})$/iu;
 
 export function triggerAt(before: string, to: number): Trigger | null {
+  const place = before.match(PLACE_QUERY)?.[1];
+  if (place !== undefined) return { mode: "at", query: place, from: to - place.length - 1, to };
   const match = before.match(/(?:^|[\s(\uFFFC])([@/])([\p{L}\d]{0,14})$/u);
   if (!match || match[2] === undefined) return null;
   return { mode: match[1] === "@" ? "at" : "slash", query: match[2], from: to - match[2].length - 1, to };
@@ -67,6 +75,27 @@ function commandRank(id: Command, query: string): 0 | 1 | null {
   if (folded(id).startsWith(query) || label.startsWith(query)) return 0;
   const aliases: readonly string[] = id in t.aliases ? t.aliases[id as keyof typeof t.aliases] : [];
   return [...label.split(" "), ...aliases.map(folded)].some((word) => word.startsWith(query)) ? 1 : null;
+}
+
+const PLACE_WORDS: Partial<Record<CrossReferenceGroup, string>> = { chapters: "poglavlje naslov", equations: "formula jednadžba", listings: "ispis kod" };
+
+/** ED-POB-126: the places "@slika kompost" finds by kind, number and caption; `byKind` when the query names the whole kind. */
+function placeItems(query: string, refer: Actions["refer"], at: ResolvedPos | undefined): { places: Item[]; byKind: boolean } {
+  const type = at?.doc.type.schema.nodes.crossReference;
+  const words = folded(query).split(" ").map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
+  const kind = words[0] ?? "";
+  // Shorter queries are the start of an author's name.
+  if (!refer || !at || !type || kind.length < 3 || at.parent.type.name === "heading"
+    || !at.parent.canReplaceWith(at.index(), at.index(), type)) return { places: [], byKind: false };
+  let byKind = false;
+  const places = crossReferenceTargets(at.doc).flatMap(({ id, group, label, tex }): Item[] => {
+    const caption = folded(`${label} ${tex ?? ""}`).split(/[\s,()]+/u).map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
+    const kinds = PLACE_WORDS[group] ? folded(PLACE_WORDS[group]).split(" ") : caption.slice(0, 1);
+    if (!words.every((word) => [...kinds, ...caption].some((name) => name.startsWith(word)))) return [];
+    byKind ||= kinds.includes(kind);
+    return [{ id: `target:${id}`, label, tex, hint: t.placeGroups[group], run: () => refer(id) }];
+  });
+  return { places, byKind };
 }
 
 export function triggerItems(trigger: Trigger, sources: readonly Source[], actions: Actions, openCite: () => void, at?: ResolvedPos): Item[] {
@@ -97,7 +126,11 @@ export function triggerItems(trigger: Trigger, sources: readonly Source[], actio
       row(`note:${s.id}:${note.id}`, `${s.label}, ${t.page.replace("{page}", note.page)}`, `${note.text.slice(0, 26)}…`, note.page))];
   });
   if (trigger.mode === "cite") return items;
-  return [...items.slice(0, 9), { id: "add", label: t.addSource, hint: trigger.query ? t.author.replace("{query}", trigger.query) : t.sourceHint,
+  const { places, byKind } = placeItems(trigger.query, actions.refer, at);
+  if (query.includes(" ")) return places.slice(0, 9);
+  const rows = byKind ? [...places.slice(0, Math.max(5, 9 - items.length)), ...items]
+    : [...items.slice(0, 9 - Math.min(4, places.length)), ...places];
+  return [...rows.slice(0, 9), { id: "add", label: t.addSource, hint: trigger.query ? t.author.replace("{query}", trigger.query) : t.sourceHint,
     disabled: !actions.addSource, run: () => actions.addSource?.(trigger.query.charAt(0).toLocaleUpperCase("hr") + trigger.query.slice(1)) }];
 }
 

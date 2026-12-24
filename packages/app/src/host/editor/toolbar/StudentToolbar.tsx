@@ -638,7 +638,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-46 (P2-18): "/fusnota" and "/ref" open the same dialogs as Umetni, and only when Umetni would.
   // ED-94: "/fraza" opens Fraze, as Umetni › Fraza does.
   useOfferSlashCommands(editor, {
-    ...(writeOk && v3.openInsert ? { fusnota: () => v3.openInsert?.("footnote"), ref: () => v3.openInsert?.("crossReference") } : {}),
+    ...(writeOk && v3.openInsert ? { fusnota: () => v3.openInsert?.("footnote"), ref: () => v3.openInsert?.("crossReference"),
+      refer: (id: string) => { v3.insertReference?.(id); } } : {}),
     ...(writeOk ? { fraza: () => setDialog("phrases") } : {}),
     ...(writeOk && table.availability.enabled ? { tablica: () => table.open() } : {}),
     ...(writeOk && image.availability.enabled ? { slika: () => image.open() } : {}),

@@ -66,8 +66,3 @@ export function useProcessSummary(documentId: string, current: () => boolean, ac
   // An answer that lands between that render and the effect is never shown.
   return { outcome: active ? outcome : null, load };
 }
-
-export default function SummaryCard({ documentId, current }: { documentId: string; current: () => boolean }) {
-  const { outcome, load } = useProcessSummary(documentId, current, true);
-  return h(SummaryCardBody, { outcome, onReload: () => void load() });
-}

@@ -20,7 +20,8 @@ export const writingPaceHr = {
   history: "Zadnjih dana",
   historyRow: (day: string, count: number, change: number) =>
     `${day}: ${thousands(count)} ${words(count)} (${change > 0 ? "+" : change < 0 ? "−" : ""}${thousands(change)})`,
-  only: "Vidite samo Vi.",
+  // Who sees the figures (D-334, D-342): one sentence that holds for an own and for a shared work.
+  readers: "Računa se iz verzija spremljenih na poslužitelju. Vide ih i nastavnik, a kod zajedničkog rada i članovi tima.",
 } as const;
 
 function words(n: number): string {

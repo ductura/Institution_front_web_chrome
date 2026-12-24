@@ -169,6 +169,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
   const chapters = useMemo(() => chaptersOf(finalNodes), [finalNodes]);
+  const work = useMemo(() => ({ nodes: finalNodes, sources: replaySources(finalDocument) }), [finalNodes, finalDocument]);
   const scopeOptions = useMemo(() => (
     <>
       <option value="">{m.scopeChipWhole}</option>
@@ -1225,7 +1226,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           else { setScoped(null); setOnly(null); seek(change); }
         }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} onSelection={followSelection}
+      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={work} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
