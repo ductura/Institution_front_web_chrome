@@ -92,7 +92,7 @@ export async function readProvenance(documentId: string, call: Call): Promise<Re
     ]);
     if (!composition.ok || !segments.ok) return UNAVAILABLE;
     const shares = composition.body.parts.map((p) => fill(t.provenance.share, { kind: t.provenance.kinds[p.kind], percent: percentHr(p.percent, p.characters) }));
-    // `unknownInput`: text entered without a key (dictation, an on-screen keyboard), named apart from a paste.
+    // `unknownInput`: text entered without a key (the device's dictation, an on-screen keyboard), named apart from a paste.
     const ranges = segments.body.segments.map((s) => (s.unknownInput === true ? "unknown_input" : s.kind));
     const marks = (Object.keys(t.provenance.kinds) as (keyof typeof t.provenance.kinds)[]).flatMap((kind) => {
       const n = ranges.filter((range) => range === kind).length;
