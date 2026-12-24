@@ -1,11 +1,15 @@
 "use client";
 
 import { DucturaMark } from "@ductura/ui";
+import { appHref } from "@/components/shell/nav";
+import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
+import { useHost } from "../../context";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
+import TeacherSubmitted from "../../submitted/teacher/TeacherSubmitted";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
 import { useReviewTypography } from "./ReviewTypography";
@@ -61,6 +65,7 @@ const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" }
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
 export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
   aside, below, status, timeline, children, reviewDocument, comments, changes, connection, readable, emptyDraft, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
+  const { base } = useHost();
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
@@ -194,6 +199,15 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     reveal("comments", hit.thread.number);
   });
 
+  // The "Predani rad" reader sends here for what it does not have: a conversation by its number, or the tools of the review.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current || !submitted || !readable) return;
+    const params = new URLSearchParams(window.location.search), number = Number(params.get("komentar"));
+    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("tools"); }
+    else if (placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
+  });
+
   const focusComment = useRef(false);
   useEffect(() => {
     if (!focusComment.current || dialog !== null || !selection) return;
@@ -235,6 +249,12 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
+  // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz". Opened only by its address until it is approved.
+  if (confirmed && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
+    const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href) + "?prikaz=predano"; };
+    return <TeacherSubmitted previousHref={beside(facts.previousId)} nextHref={beside(facts.nextId)} key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
+      receipt={confirmed} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
+  }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
     <summary>

@@ -12,11 +12,27 @@ export type SearchHit = { draft: SourceDraft; doi?: string };
 /** The client call of the free-text search (`sources.search.post`); it rejects with the errors below. */
 export type SourceSearch = (query: string) => Promise<SearchHit[]>;
 
+/** An entry read on the device, without a request: a whole reference, or only the address of a page. */
+export type LocalRead = { kind: "reference" | "page"; draft: SourceDraft };
+export type ReadLocally = (input: string) => Promise<LocalRead | null>;
+
 export type LookupOutcome =
   | { state: "found"; draft: SourceDraft }
   /** Several results of a title search: the student picks one (prototype sources2.js `s2Hits`). */
   | { state: "results"; hits: SearchHit[] }
   | { state: "invalid" | "not_found" | "unavailable" | "offline" | "failed" | "limited" };
+
+/** How long the student must stop typing before the entry is looked up without the button. */
+export const AUTO_PAUSE_MS = 700;
+
+/**
+ * Whether an entry is looked up by itself: a whole DOI or ISBN, a page's address, or a title of two words or more
+ * (one word is still being typed, and it would find anything).
+ */
+export function readyByItself(input: string): boolean {
+  const text = input.trim();
+  return parseIdentifier(text) !== null || /^https?:\/\/\S+\.\S+$/iu.test(text) || (text.length >= 8 && /\p{L}\s+[\p{L}\p{N}]{2,}/u.test(text));
+}
 
 export const SEARCH_MIN = 3;
 export const SEARCH_MAX = 300;

@@ -5,6 +5,8 @@ export type ReaderComment = {
   readonly id: string; readonly resolved: boolean; readonly body: string; readonly anchor: Anchor | null;
   readonly replies: readonly { readonly who: string; readonly text: string }[];
 };
+/** A passage a role marks in the text; `key` is what its click carries. */
+export type ReaderMark = { readonly anchor: Anchor; readonly key: string; readonly className: string };
 export type ReaderVersion = {
   readonly revision: number; readonly at: string;
   /** Plain text by paragraph id, in reading order; null until it is read. */
@@ -17,7 +19,7 @@ export type ReaderData = {
   /** Submitted versions, oldest first. */
   readonly versions: readonly ReaderVersion[];
   /** The chapters of the submitted version; an empty title is the text before the first heading. */
-  readonly chapters: readonly { readonly title: string; readonly blocks: readonly string[] }[];
+  readonly chapters: readonly { /** Its heading; none for the text before the first one. */ readonly id?: string; readonly title: string; readonly blocks: readonly string[] }[];
   /** Only the comments of this version that the reader may see. */
   readonly comments: readonly ReaderComment[];
   readonly railLabel: string; readonly railTitle: string;
