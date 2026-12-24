@@ -116,11 +116,6 @@
     },
     {
       "selektor": ".fr-pin",
-      "svojstvo": "aria-label",
-      "razlog": "prototip broji i odlomak kojeg u predanoj verziji više nema; mi brojimo samo postojeće"
-    },
-    {
-      "selektor": ".fr-pin",
       "svojstvo": "title",
       "razlog": "prototip broji i odlomak kojeg u predanoj verziji više nema; mi brojimo samo postojeće"
     },
