@@ -121,7 +121,7 @@
   },
   {
     "datoteka": "packages/app/src/host/setting-names/profiles.hr.ts",
-    "broj": 248,
+    "broj": 249,
     "zadatak": "trajno",
     "razlog": "Nazivi svih fakulteta i studija za ispis; to je popis, a ne pravilo."
   },
