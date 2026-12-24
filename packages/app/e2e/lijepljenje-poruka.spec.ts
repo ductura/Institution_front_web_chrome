@@ -1,5 +1,5 @@
 // ED-STUD-LIJEPLJENJE-PORUKA: after a real Ctrl+V the student reads that the record keeps it as a paste and that the
-// teacher sees the same, also when there is nothing to ask about. Real keys on purpose: the offers once read the text
+// teacher sees the same: with every offer, and at the first paste into the work also when there is nothing to ask about. Real keys on purpose: the offers once read the text
 // before the editor had applied the paste, which a dispatched paste event does not show. Invented texts and the shared invented server.
 import { axe, setTheme, settle } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
@@ -15,6 +15,9 @@ const PDF = [
   "Drugi odlomak govori o održavanju, koje je potrebno dvaput na go-",
   "dinu, u proljeće i u jesen.",
 ].join("\r\n");
+// The shared server names the work with an id that is no UUID, which a copy never writes into the clipboard.
+const FAKE_ID = "dokument-izmisljeni-zv-1";
+const WORK_ID = "00000000-0000-4000-8000-0000000000a1";
 const RECORD = "Zapis rada ovo bilježi kao lijepljenje. Isto vidi i nastavnik.";
 
 for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] as const) {
@@ -26,8 +29,8 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (path === "/api/v1/evidence/commit") return;
-      const response = fake.answer("student", request.method(), path, request.postData());
-      if (response !== "hang") return route.fulfill(response);
+      const response = fake.answer("student", request.method(), path.replaceAll(WORK_ID, FAKE_ID), request.postData()?.replaceAll(WORK_ID, FAKE_ID) ?? null);
+      if (response !== "hang") return route.fulfill({ ...response, body: response.body?.replaceAll(FAKE_ID, WORK_ID) });
     });
     await page.goto(`/aplikacija${work.path}`);
     const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -50,7 +53,19 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
     await axe(page, info, `lijepljenje-poruka-${width}`);
     await page.keyboard.press("Escape");
     await expect(offers.getByRole("status")).toHaveCount(0);
+    await pasteText(" još riječ");
+    await expect(sheet).toContainText("o mlinu. još riječ");
+    await expect(offers).toBeHidden();
 
+    // The student's own sentence, cut and pasted in the same work with real keys.
+    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press("Control+X");
+    await expect(sheet).not.toContainText("još riječ");
+    await page.keyboard.press("Control+V");
+    await expect(sheet).toContainText("još riječ");
+    await expect(offers).toBeHidden();
+
+    await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await pasteText("Kišni vrt zadržava vodu s krova.");
     await expect(offers.getByRole("group", { name: "Zalijepljeno. Što je ovo?" })).toContainText(RECORD);
@@ -64,5 +79,15 @@ for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] 
     await expect(offers.getByRole("button", { name: "Spoji retke" })).toBeVisible();
     await offers.getByRole("button", { name: "Spoji retke" }).click();
     await expect(offers.getByRole("status")).toContainText("Retci su spojeni.");
+
+    // Opened again on this device, the work does not say it a second time.
+    await page.reload();
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await sheet.click();
+    await page.keyboard.press("Control+End");
+    await pasteText(" kraj");
+    await expect(sheet).toContainText("kraj");
+    await expect(offers).toBeHidden();
   });
 }

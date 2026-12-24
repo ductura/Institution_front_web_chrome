@@ -5,12 +5,14 @@
 // source), a note to a source (saved over the existing per-source notes route and taken out of the
 // work), something to set aside (the left panel's stash on this device) or text that stays. The offer
 // lapses as soon as the text changes again, so no action lands on another place.
-// ED-STUD-LIJEPLJENJE-PORUKA: every paste says that the record keeps it as a paste and that the teacher sees the same,
-// under the offer or, where there is nothing to ask (a word or two, several paragraphs, a table), on its own. Nothing
-// here writes to the record; the line only says what the record already does.
+// ED-STUD-LIJEPLJENJE-PORUKA: the offer says each time that the record keeps this as a paste and that the teacher sees
+// the same. Where there is nothing to ask (a word or two, several paragraphs, a table) the line stands on its own, only
+// at the first paste into the work on this device; an offer counts as the first, as the student has read the line there.
+// Text copied or cut from this same work is neither asked about nor counted. Nothing here writes to the record, which
+// keeps every one of these pastes as before.
 import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
@@ -18,7 +20,8 @@ import { documentSources, type ProofSource } from "@/components/editor/sources/p
 import { createSourceNote } from "@/client/source-notebook";
 
 import { announceDeviceChange } from "../left/use-left";
-import { storageKey } from "../left/left-model";
+import { pasteClaimOf } from "../../../../../editor-core/src/editor/paste-claim.ts";
+import { readJson, storageKey, writeJson } from "../left/left-model";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteWhatHr as t } from "./messages.hr";
 import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, stashText, wordCount, type PastedRange } from "./paste-what";
@@ -36,6 +39,9 @@ function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 
+/** Whether a paste into this work has already said what the record keeps, on this device (forgotten with the panel's other keys at sign-out). */
+const toldKey = (workId: string) => storageKey("paste-told", workId);
+
 export function PasteWhatHost({ documentId, workId }: { documentId: string; workId: string }) {
   const editor = useLocalEditor();
   return editor ? <PasteWhat editor={editor} documentId={documentId} workId={workId} /> : null;
@@ -48,6 +54,8 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const [sources, setSources] = useState<readonly ProofSource[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
+  // The work told about in this visit, for a browser that keeps nothing.
+  const told = useRef<string | null>(null);
   // Esc leaves the text as pasted; from the list of sources it goes one step back first.
   useEscLayer(offer !== null, () => setOffer(null), { background: true });
   useEscLayer(offer !== null && sources !== null, () => setSources(null), { background: true });
@@ -64,6 +72,9 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     const onPaste = (event: ClipboardEvent) => {
       const pasted = event.clipboardData?.getData("text/plain") ?? "";
       if (!editor.isEditable || pasted.trim() === "") return;
+      const claim = pasteClaimOf(event.clipboardData);
+      // The student's own text moved within this work.
+      if (claim?.kind === "ductura-document" && claim.refId === documentId) return;
       const { doc } = editor.state;
       const before = editor.state.selection.from;
       afterPaste(() => {
@@ -72,9 +83,12 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
         if (editor.state.doc === doc) return;
         const range = wordCount(pasted) < MIN_PASTE_WORDS ? null : pastedRange(editor.state, before);
         setSources(null);
+        const first = told.current !== workId && !readJson(storage(), toldKey(workId), (raw) => raw === true, false);
+        told.current = workId;
+        if (first) writeJson(storage(), toldKey(workId), true);
         if (range === null) {
           setOffer(null);
-          return setNote("recorded");
+          return setNote(first ? "recorded" : null);
         }
         setNote(null);
         setOffer({ range, text: pastedText(editor.state, range), doc: editor.state.doc });
@@ -94,7 +108,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       dom.removeEventListener("paste", onPaste, true);
       editor.off("update", onUpdate);
     };
-  }, [editor]);
+  }, [editor, documentId, workId]);
 
   /** The offer while the text is as it was after the paste, or null with the reason shown. */
   const current = (): Offer | null => {
