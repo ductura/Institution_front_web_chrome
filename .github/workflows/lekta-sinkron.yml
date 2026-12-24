@@ -1,14 +1,19 @@
 # LEKTA-D1-SINKRON-PIN (DAN-1626): keeps packages/lekta on Lekta's newest release.
 #
-# Lekta (danielrisavi77-create/Lekta) is public and tags each release vX.Y.Z from its package.json
-# (Lekta L4, DAN-1627). A tag in another repository cannot start this workflow without a token
-# there, so the workflow looks for a new tag itself: every day, and by hand with a tag of choice.
-# A new tag is applied with scripts/lekta-sinkron.mjs, the package's own guards run on the result
-# (pin.test.ts, uvozi.test.ts, jednakost.test.ts and src/client's no-direct-api), and only a green
-# result is kept, as the artifact lekta-sinkron-<tag> (lekta.patch and the commit it applies to).
-# Like every workflow here it only reads (src/client/registry-config.test.ts) and holds no token:
-# the orchestrator applies the patch on lekta/sinkron-<tag> and opens the pull request, whose
-# pull_request event runs ci.yml and ci-ok. Lekta is only read; no secret is used.
+# Lekta (danielrisavi77-create/Lekta) is public and tags each release vX.Y.Z (Lekta L4, DAN-1627). The
+# version in its package.json is the floor of the tag, not the last tag (Lekta docs/STANJE.md): a release
+# raises the tag's patch and leaves package.json alone, so only a tag below that version is refused.
+# A tag in another repository cannot start this workflow without a token there, so the workflow looks for
+# a new tag itself: every day, and by hand with a tag of choice.
+# A new tag is applied with scripts/lekta-sinkron.mjs and the package's own guards run on the result
+# (jednakost.test.ts, pin.test.ts, uvozi.test.ts and src/client's no-direct-api). jednakost.test.ts first
+# compares the package with Lekta's own code of that tag, live, and records Lekta's output only when the
+# two are equal. The change is kept as the artifact lekta-sinkron-<tag>: lekta.patch, meta.txt (the commits
+# it belongs to) and cuvari.txt (what the guards said). A guard that fails keeps the run red: usually a
+# waiver of no-direct-api whose file changed, which a reviewer confirms in the pull request.
+# Like every workflow here it only reads (src/client/registry-config.test.ts) and holds no token: the
+# daily task applies the patch on claude/lekta-sinkron-<tag> and opens the pull request, whose
+# pull_request event runs ci.yml and ci-ok, the same guards included. Lekta is only read; no secret is used.
 name: lekta-sinkron
 
 on:
@@ -47,10 +52,12 @@ jobs:
           if [ -z "$tag" ]; then echo "Lekta has no release tag yet; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$tag is not vX.Y.Z"; exit 1; }
           version="$(git -C "$L" show "$tag:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
-          [ "v$version" = "$tag" ] || { echo "::error::$tag does not match Lekta's package.json ($version)"; exit 1; }
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Lekta's package.json version ($version) is not X.Y.Z"; exit 1; }
+          lowest="$(printf '%s\n' "$version" "${tag#v}" | sort -V | sed -n 1p)"
+          [ "$lowest" = "$version" ] || { echo "::error::$tag is below Lekta's package.json ($version)"; exit 1; }
           sha="$(git -C "$L" rev-parse --verify "$tag^{commit}")"
           pinned="$(node -p 'require("./packages/lekta/LEKTA-PIN.json").sha')"
-          branch="lekta/sinkron-$tag"
+          branch="claude/lekta-sinkron-$tag"
           if [ "$sha" = "$pinned" ]; then echo "The pin is already $tag ($sha)."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then echo "$branch exists; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           { echo "go=true"; echo "tag=$tag"; echo "sha=$sha"; echo "branch=$branch"; } >> "$GITHUB_OUTPUT"
@@ -73,26 +80,35 @@ jobs:
         run: node scripts/lekta-sinkron.mjs --lekta "$RUNNER_TEMP/lekta" --sha "$SHA" --primijeni
       - if: steps.tag.outputs.go == 'true'
         name: The package's guards
+        id: guards
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
         run: |
-          set -euo pipefail
-          (cd packages/lekta && pnpm exec vitest run ductura/pin.test.ts ductura/uvozi.test.ts ductura/jednakost.test.ts)
-          (cd src/client && pnpm exec vitest run no-direct-api.test.ts)
+          set -uo pipefail
+          out="$RUNNER_TEMP/lekta-sinkron"
+          mkdir -p "$out"
+          node scripts/lekta-sinkron.mjs --lekta "$RUNNER_TEMP/lekta" --sha "$SHA" --pristine packages/lekta/node_modules/.lekta-izvor || exit 1
+          result=pass
+          (cd packages/lekta && LEKTA_IZVOR=node_modules/.lekta-izvor LEKTA_JEDNAKOST_SNIMI=1 pnpm exec vitest run ductura/jednakost.test.ts) 2>&1 | tee "$out/cuvari.txt" || result=fail
+          (cd packages/lekta && pnpm exec vitest run ductura/pin.test.ts ductura/uvozi.test.ts ductura/jednakost.test.ts) 2>&1 | tee -a "$out/cuvari.txt" || result=fail
+          (cd src/client && pnpm exec vitest run no-direct-api.test.ts) 2>&1 | tee -a "$out/cuvari.txt" || result=fail
+          echo "result=$result" >> "$GITHUB_OUTPUT"
       - if: steps.tag.outputs.go == 'true'
         name: Keep the change as a patch
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           SHA: ${{ steps.tag.outputs.sha }}
           BRANCH: ${{ steps.tag.outputs.branch }}
+          GUARDS: ${{ steps.guards.outputs.result }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/lekta-sinkron"
-          mkdir -p "$out"
           git add --intent-to-add packages/lekta
           git diff --binary -- packages/lekta > "$out/lekta.patch"
           [ -s "$out/lekta.patch" ] || { echo "::error::$TAG changed nothing in packages/lekta"; exit 1; }
-          { echo "tag=$TAG"; echo "lekta=$SHA"; echo "base=$(git rev-parse HEAD)"; echo "branch=$BRANCH"; } > "$out/meta.txt"
+          { echo "tag=$TAG"; echo "lekta=$SHA"; echo "base=$(git rev-parse HEAD)"; echo "branch=$BRANCH"; echo "guards=$GUARDS"; } > "$out/meta.txt"
           {
-            echo "Lekta $TAG ($SHA) applied on $(git rev-parse HEAD); the guards passed."
+            echo "Lekta $TAG ($SHA) applied on $(git rev-parse HEAD); the guards: $GUARDS (cuvari.txt)."
             echo "Artifact lekta-sinkron-$TAG: apply lekta.patch on $BRANCH from that commit and open the pull request."
           } >> "$GITHUB_STEP_SUMMARY"
       - if: steps.tag.outputs.go == 'true'
@@ -102,3 +118,9 @@ jobs:
           path: ${{ runner.temp }}/lekta-sinkron
           retention-days: 14
           if-no-files-found: error
+      - if: steps.tag.outputs.go == 'true'
+        name: The guards decide the run
+        env:
+          GUARDS: ${{ steps.guards.outputs.result }}
+        run: |
+          [ "$GUARDS" = "pass" ] || { echo "::error::A guard failed; cuvari.txt in the artifact says what to review."; exit 1; }
