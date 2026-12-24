@@ -2,13 +2,12 @@
 
 Lekta `489b01ae93df`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
-## Za uvesti (16)
+## Za uvesti (15)
 
 Redom po koristi za studenta, zatim po trudu.
 
 | Što radi | Gdje bi bilo u Ducturi | Korist | Trud | Zadatak | Moduli |
 | --- | --- | --- | --- | --- | --- |
-| Nakon popravka kaže što je stvarno riješeno, što nije i je li se nešto pokvarilo | stranica Popravak i popravak pri uvozu | velika | mali | DAN-1665 | `src/repair/repair-outcome.ts`, `src/repair/repair-outcome-verified.ts`, `src/analysis/repair-regression.ts` |
 | Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost | editor, kartica Provjere, umjesto kopije u `lekta-core` | velika | srednji | DAN-1633 | `src/core/` |
 | Provjerava postoji li navedeni izvor i nadopunjuje zapis iz Crossrefa | Literatura; danas pita Ducturin poslužitelj, usporediti pravila podudaranja | velika | srednji | DAN-1641 | `src/citations/verify-existence.ts`, `src/citations/crossref-text.ts`, `src/citations/bibliography-enrichment.ts` |
 | Provjerava domaće izvore u Hrčku i Dabru | Literatura; čeka rutu na poslužitelju | velika | velik | DAN-1641 | `src/citations/corpus-verify.ts`, `src/report/source-check-client.ts`, `src/report/source-check-parse.ts` |

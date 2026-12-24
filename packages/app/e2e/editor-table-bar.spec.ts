@@ -187,3 +187,152 @@ test.describe("Touch table selection", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });
 });
+
+test.describe("Several cells (ED-POB-85)", () => {
+  const chosen = (page: Page) => page.locator("[data-range-cell]");
+  const drag = async (page: Page, from: [number, number], to: [number, number]) => {
+    const a = (await cellOf(page, 0, ...from).boundingBox())!, b = (await cellOf(page, 0, ...to).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+  };
+
+  test("a drag chooses cells, Delete empties them and one undo brings the text back", async ({ page }) => {
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), last = cellOf(page, 0, 2, 2);
+    await first.scrollIntoViewIfNeeded();
+    const before = [await first.textContent(), await last.textContent()];
+    expect(before.join("")).not.toBe("");
+    // The first press in the table: the bar opens only after the release, so the sheet stays under the mouse.
+    await drag(page, [2, 0], [2, 2]);
+    await expect(chosen(page)).toHaveCount(3);
+    await expect(first).toBeFocused();
+    await expect(last).not.toHaveCSS("box-shadow", "none");
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+    await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Raspon 1 × 3.");
+    await page.keyboard.press("Delete");
+    await expect(first).toHaveText("");
+    await expect(last).toHaveText("");
+    await page.keyboard.press("Control+z");
+    await expect(first).toHaveText(before[0]!);
+    await expect(last).toHaveText(before[1]!);
+    // Writing in a cell goes back the same way, and the caret stays in the cell.
+    await page.keyboard.press("Escape");
+    await page.keyboard.type(" novo");
+    await expect(first).toHaveText(`${before[0]} novo`);
+    await page.keyboard.press("Control+z");
+    await expect(first).toHaveText(before[0]!);
+    await page.keyboard.type("!");
+    await expect(first).toHaveText(`${before[0]}!`);
+  });
+
+  test("Shift and the arrows choose cells; what is typed next goes only into the first", async ({ page }) => {
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
+    await first.click();
+    const kept = await next.textContent();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(chosen(page)).toHaveCount(2);
+    await page.keyboard.type(" i okolica");
+    await expect(chosen(page)).toHaveCount(0);
+    await expect(first).toHaveText("Drugi Grad i okolica");
+    await expect(next).toHaveText(kept!);
+  });
+
+  test("Ctrl+C takes the chosen cells to the clipboard and leaves the table as it is", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openWork(page);
+    const line = [0, 1, 2].map((column) => cellOf(page, 0, 2, column));
+    await line[0]!.click();
+    await line[2]!.click({ modifiers: ["Shift"] });
+    await expect(chosen(page)).toHaveCount(3);
+    const texts = await Promise.all(line.map((cell) => cell.textContent()));
+    await page.keyboard.press("Control+c");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(texts.join("\t"));
+    await expect(chosen(page)).toHaveCount(3);
+    expect(await Promise.all(line.map((cell) => cell.textContent()))).toEqual(texts);
+  });
+
+  test("a paste into a cell is its own undo step, and a sentence written before it stays", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const editor = await openWork(page);
+    const paragraph = editor.locator("p").first(), cell = cellOf(page, 0, 2, 0);
+    await paragraph.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("Ogledna");
+    await expect(paragraph).toContainText("Ogledna");
+    const kept = await cell.textContent();
+    await page.evaluate(() => navigator.clipboard.writeText("umetnuto"));
+    await cell.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Control+v");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await page.keyboard.type("!");
+    await page.keyboard.press("Control+z");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await page.keyboard.press("Control+z");
+    await expect(cell).toHaveText(kept!);
+    await expect(paragraph).toContainText("Ogledna");
+    await page.keyboard.press("Control+y");
+    await expect(cell).toHaveText(`${kept}umetnuto`);
+    await expect(paragraph).toContainText("Ogledna");
+  });
+
+  test("Ctrl+X takes the chosen cells out, and a click on the caption drops a choice", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
+    const texts = [await first.textContent(), await next.textContent()];
+    await first.click();
+    await next.click({ modifiers: ["Shift"] });
+    await page.keyboard.press("Control+x");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(texts.join("\t"));
+    await expect(first).toHaveText("");
+    await expect(next).toHaveText("");
+    await page.keyboard.press("Control+z");
+    await expect(first).toHaveText(texts[0]!);
+    await expect(next).toHaveText(texts[1]!);
+    await expect(chosen(page)).toHaveCount(2);
+    await page.locator('[data-atom="table"] caption').first().click();
+    await expect(chosen(page)).toHaveCount(0);
+  });
+
+  test("coloured cells merge into one that keeps the first colour, and undo goes back step by step", async ({ page }) => {
+    await openWork(page);
+    const first = cellOf(page, 0, 2, 0), next = cellOf(page, 0, 2, 1);
+    await first.click();
+    await next.click({ modifiers: ["Shift"] });
+    await expect(first).toBeFocused();
+    await expect(chosen(page)).toHaveCount(2);
+    const colour = bar(page).getByLabel("Boja ćelije");
+    await colour.selectOption("#d9f2d0");
+    await expect(first).toHaveCSS("background-color", "rgb(217, 242, 208)");
+    await expect(next).toHaveCSS("background-color", "rgb(217, 242, 208)");
+    await bar(page).getByRole("button", { name: "Spoji ćelije" }).click();
+    await expect(first).toHaveAttribute("colspan", "2");
+    await expect(first).toHaveCSS("background-color", "rgb(217, 242, 208)");
+    await expect(chosen(page)).toHaveCount(0);
+    await first.click();
+    await page.keyboard.press("Control+z");
+    await expect(next).toHaveCSS("background-color", "rgb(217, 242, 208)");
+    await expect(first).toHaveText("Drugi Grad");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(next).not.toHaveCSS("background-color", "rgb(217, 242, 208)");
+  });
+
+  test("a drag inside one cell still chooses its letters", async ({ page }) => {
+    await openWork(page);
+    await cellOf(page, 0, 2, 0).click();
+    await expect(bar(page)).toBeVisible();
+    const box = (await cellOf(page, 0, 2, 0).boundingBox())!;
+    await page.mouse.move(box.x + 8, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(chosen(page)).toHaveCount(0);
+    expect(await page.evaluate(() => String(getSelection()))).not.toBe("");
+  });
+});

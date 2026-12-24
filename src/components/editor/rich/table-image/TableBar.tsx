@@ -19,6 +19,8 @@ type Props = {
   cell: Cell;
   /** Selected rectangle, when more than one cell is selected (enables "Spoji"). */
   canMerge?: boolean;
+  /** The colour the chosen cells share, "mixed" when they differ; without it the colour of `cell` is shown. */
+  chosenFill?: string | null;
   /** The fill colours the sheet offers, as #rrggbb. */
   fills: readonly string[];
   onAction: (action: TableAction) => void;
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** The bar beside a table (E§3.6 rich). Edits are the caller's; this only reports them. */
-export function TableBar({ table, cell, canMerge = false, fills, onAction, onHeaderFill, onCellFill }: Props) {
+export function TableBar({ table, cell, canMerge = false, chosenFill, fills, onAction, onHeaderFill, onCellFill }: Props) {
   const merged = (table.merges ?? []).some(
     (m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan,
   );
@@ -40,6 +42,7 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
       <span>{shown}</span>
       <select aria-label={label} title={label} disabled={disabled} value={value ?? ""} onChange={(e) => set(e.target.value || null)}>
         <option value="">{t.fillNone}</option>
+        {value === "mixed" && <option value="mixed" disabled>{t.fillMixed}</option>}
         {fills.map((color) => <option key={color} value={color}>{color}</option>)}
       </select>
     </label>
@@ -59,7 +62,8 @@ export function TableBar({ table, cell, canMerge = false, fills, onAction, onHea
         ? <Button tone="quiet" onClick={() => onAction("unmerge")}>{t.unmerge}</Button>
         : <Button data-merge-cells="" tone="quiet" busy={!canMerge} title={t.mergeNote} onClick={() => onAction("merge")}>{t.merge}</Button>}
       {colour(t.headerFill, table.headerFill, !table.header, onHeaderFill, t.headerFillShort)}
-      {colour(t.cellFill, (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color, covered, onCellFill)}
+      {colour(t.cellFill, chosenFill === undefined ? (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color : chosenFill ?? undefined,
+        covered && chosenFill === undefined, onCellFill)}
     </div>
   );
 }

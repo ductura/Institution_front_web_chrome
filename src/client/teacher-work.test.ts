@@ -155,4 +155,53 @@ describe("teacher work receipt", () => {
       expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl })).toEqual({ kind });
     },
   );
+
+  it("keeps a missing name null, never an invented one", async () => {
+    const requestedAt = "2026-11-20T12:00:00.000000Z";
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(200, { ...work, studentName: null }))
+      .mockResolvedValueOnce(reply(200, { state: "ceka", revision: 1, requestedAt }));
+    expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl })).toMatchObject({ kind: "ready", studentName: null });
+  });
+
+  it("refuses a signed receipt that belongs to another work", async () => {
+    const { receipt } = vectors.find((v) => v.route === "submission.submit.post" && v.name === "submitted")!
+      .response.body as unknown as { receipt: { payload: { assignmentId: string; documentId: string } } };
+    const signedFor = { ...work, assignmentId: receipt.payload.assignmentId };
+    const read = (documentId: string) => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(200, { ...signedFor, documentId }))
+        .mockResolvedValueOnce(reply(200, { state: "potvrdeno", receipt }));
+      return readTeacherWorkReceipt(documentId, () => true, { baseUrl, fetchImpl });
+    };
+    expect(receipt.payload.documentId).not.toBe(doc);
+    expect(await read(receipt.payload.documentId)).toMatchObject({ kind: "ready", submission: { receipt } });
+    expect(await read(doc)).toEqual({ kind: "unavailable" });
+  });
+
+  it.each([[401, "signedOut"], [404, "notFound"], [503, "unavailable"]])(
+    "preserves the work read's %i and asks for no receipt", async (status, kind) => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(status, {}));
+      expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl })).toEqual({ kind });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["an extra personal field", { ...work, email: "izmisljeno@example.invalid" }],
+    ["an unknown state", { ...work, state: "spremljeno" }],
+    ["an empty name", { ...work, studentName: "" }],
+    ["a student id of another shape", { ...work, studentId: "demo-student-3" }],
+    ["a missing neighbour", Object.fromEntries(Object.entries(work).filter(([key]) => key !== "nextDocumentId"))],
+  ])("refuses a work answer with %s and asks for no receipt", async (_name, body) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(200, body));
+    expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls a broken connection unavailable on either read, never a missing submission", async () => {
+    const down = new TypeError("Failed to fetch");
+    const first = vi.fn<typeof fetch>().mockRejectedValue(down);
+    expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl: first })).toEqual({ kind: "unavailable" });
+    const second = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(200, work)).mockRejectedValue(down);
+    expect(await readTeacherWorkReceipt(doc, () => true, { baseUrl, fetchImpl: second })).toEqual({ kind: "unavailable" });
+  });
 });

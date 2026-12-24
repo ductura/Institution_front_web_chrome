@@ -1,17 +1,8 @@
 {
- "src/app/kako-radi/page.tsx": [
-  "API URL"
- ],
  "src/app/layout.tsx": [
   "test file import"
  ],
- "src/app/rad/[assignmentId]/dnevnik-pristupa/page.tsx": [
-  "API URL"
- ],
  "src/app/rad/[assignmentId]/page.tsx": [
-  "API URL"
- ],
- "src/app/upis/page.tsx": [
   "API URL"
  ],
  "src/components/auth/sign-in-link.ts": [
@@ -58,9 +49,6 @@
   "fetch"
  ],
  "src/components/student/access-log-read.ts": [
-  "API URL"
- ],
- "src/components/student/upis/course-read.ts": [
   "API URL"
  ],
  "src/components/teacher/assignment-create.ts": [

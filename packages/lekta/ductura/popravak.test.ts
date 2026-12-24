@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRepair, FORM_FIXERS, planFromReport, planRepair } from './popravak.mjs';
+import { applyRepair, FORM_FIXERS, planFromReport, planRepair, repairOutcome } from './popravak.mjs';
 import { analyzeReport } from './izvjestaj.mjs';
 import { readZip, writeZip } from '../src/repair/zip-codec.ts';
 
@@ -68,6 +68,22 @@ describe('popravak', () => {
     expect(textsOf(after)).toEqual(textsOf(before));
     expect(after).not.toContain('w:top="1000"');
     expect((after.match(/<w:p[ />]/g) ?? []).length).toBeLessThan((before.match(/<w:p[ />]/g) ?? []).length);
+  });
+
+  it('says what the second analysis found solved; a table of contents Word will refresh is not broken', async () => {
+    const file = await work();
+    const { report, items } = await planRepair(file, PROFILE);
+    const result = await applyRepair(file, items);
+    const after = await analyzeReport(new File([result.docxBytes], 'rad.docx'), PROFILE);
+    const out = repairOutcome(report, after, items, result.skipped);
+    expect(out.resolved).toContain('Margine dokumenta');
+    expect(out.broken).toEqual([]);
+    // The same report on both sides solves nothing.
+    expect(repairOutcome(report, report, items, []).resolved).toEqual([]);
+    const toc = (status: string) => ({ id: 'toc.coverage', title: 'Sadržaj', status, earned: status === 'pass' ? 1 : 0, max: 1, category: '', detail: '' });
+    const withToc = (status: string, dirty: boolean) => ({ ...after, checks: [toc(status)], details: { fieldIntegrity: { fields: [{ kind: 'toc', dirty }] } } });
+    expect(repairOutcome(withToc('pass', false), withToc('fail', true), [], []).broken).toEqual([]);
+    expect(repairOutcome(withToc('pass', false), withToc('fail', false), [], []).broken).toEqual(['Sadržaj']);
   });
 
   it('measures better when the repaired file is analysed again, and is idempotent', async () => {

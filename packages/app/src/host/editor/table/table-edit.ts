@@ -2,12 +2,13 @@
 // atom block, so a "cell" is the one clicked in its drawn table; every edit goes through the shared table-ops and is
 // written back with `updateBlockAtom`, which the document validator judges (a refused edit changes nothing).
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
-  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
+  addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, coveredCells, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
   setLandscape, setStripes, unmergeCell, type Cell, type Rect, type TableState,
 } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 
@@ -153,7 +154,15 @@ export function rectOf(anchor: Cell, cell: Cell): Rect {
 }
 
 export function canMergeRect(table: TableState, rect: Rect): boolean {
-  return rect.rowSpan * rect.columnSpan >= 2 && canMergeText(table, rect);
+  return rect.rowSpan * rect.columnSpan >= 2 && canMergeText(table, rect) && mergeCells(table, rect) !== table;
+}
+
+/** Every row or column of the rectangle, or none: a table keeps at least one. */
+function deleteLines(table: TableState, first: number, count: number, total: number, remove: (t: TableState, at: number) => TableState): TableState {
+  if (count >= total) return table;
+  let next = table;
+  for (let n = 0; n < count; n += 1) next = remove(next, first);
+  return next;
 }
 
 /** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
@@ -161,10 +170,10 @@ export function tableAfter(table: TableState, action: TableAction, cell: Cell, r
   switch (action) {
     case "rowBefore": return addRowBefore(table, cell.row);
     case "rowAdd": return addRowAfter(table, cell.row);
-    case "rowDelete": return deleteRow(table, cell.row);
+    case "rowDelete": return rect.rowSpan < 2 ? deleteRow(table, cell.row) : deleteLines(table, rect.row, rect.rowSpan, table.rows.length, deleteRow);
     case "columnBefore": return addColumnBefore(table, cell.column);
     case "columnAdd": return addColumnAfter(table, cell.column);
-    case "columnDelete": return deleteColumn(table, cell.column);
+    case "columnDelete": return rect.columnSpan < 2 ? deleteColumn(table, cell.column) : deleteLines(table, rect.column, rect.columnSpan, table.rows[0]!.length, deleteColumn);
     case "header": return setHeader(table, !table.header);
     case "stripes": return setStripes(table, !table.stripes);
     case "landscape": return setLandscape(table, !table.landscape);
@@ -174,16 +183,31 @@ export function tableAfter(table: TableState, action: TableAction, cell: Cell, r
 }
 
 export const withHeaderFill = setHeaderFill;
-export const withCellFill = setCellFill;
+
+const cellsOf = (rect: Rect): Cell[] => Array.from({ length: rect.rowSpan * rect.columnSpan }, (_, n) =>
+  ({ row: rect.row + Math.floor(n / rect.columnSpan), column: rect.column + n % rect.columnSpan }));
+
+/** The colour of every cell of the rectangle (covered cells take none). */
+export const withRectFill = (table: TableState, rect: Rect, color: string | null): TableState =>
+  cellsOf(rect).reduce((next, cell) => setCellFill(next, cell, color), table);
+
+/** The colour the cells of the rectangle share, null for none, "mixed" when they differ. */
+export function rectFill(table: TableState, rect: Rect): string | null {
+  const hidden = coveredCells(table);
+  const colours = new Set(cellsOf(rect).filter((c) => !hidden.has(`${c.row},${c.column}`))
+    .map((c) => table.cellFills?.find((f) => f.row === c.row && f.column === c.column)?.color ?? null));
+  return colours.size > 1 ? "mixed" : [...colours][0] ?? null;
+}
 
 /** Writes the edited table into the table block in use; false when the document refuses it (nothing changes). */
 export function writeTable(editor: Editor | null, table: TableState, target: TableTarget | null = tableTarget(editor)): boolean {
   if (!editor || !target) return false;
   // `null` clears an optional field: the command drops empty values before the validator sees them.
-  return editor.commands.updateBlockAtomAt(target.pos, {
+  // Each action is its own step back, however fast one follows the other.
+  return editor.chain().command(({ tr }) => { closeHistory(tr); return true; }).updateBlockAtomAt(target.pos, {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
-  });
+  }).run();
 }
 
 /** The four entries of "Uredi tablicu". */

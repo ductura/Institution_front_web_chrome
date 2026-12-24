@@ -8,7 +8,7 @@ import { downloadBlob } from "../../../../../../src/components/editor/EarlierDra
 import { popravakMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, repairedName, runPlan, runRepair, unitsOf,
-  type Door, type Plan, type PlanOutcome, type Problem, type RepairOutcome,
+  type Door, type Plan, type PlanOutcome, type Problem, type RepairedView, type RepairOutcome,
 } from "./model";
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
@@ -36,6 +36,21 @@ function failedText(outcome: Extract<State, { phase: "failed" }>["outcome"]): st
     case "nothing": return t.result.nothing;
     case "integrity": return fill(t.outcome.integrity, { problem: outcome.problem });
   }
+}
+
+/** What Lekta's second check says of the repaired copy: solved, not solved, and anything the repair broke. */
+function Checked({ checked }: { checked: RepairedView["checked"] }) {
+  if (checked === null) return <p>{t.result.notChecked}</p>;
+  const { resolved, unresolved, broken } = checked;
+  const count = resolved.length + unresolved.length;
+  const list = (titles: readonly string[]) => <ul>{titles.map((title) => <li key={title}>{title}</li>)}</ul>;
+  return (
+    <>
+      {broken.length > 0 ? <Notice tone="warn"><p>{t.result.broken}</p>{list(broken)}</Notice> : null}
+      {count > 0 ? <p>{fill(t.result.solved, { solved: resolved.length, count })}</p> : null}
+      {unresolved.length > 0 ? <><p>{t.result.unresolved}</p>{list(unresolved)}</> : null}
+    </>
+  );
 }
 
 /**
@@ -146,10 +161,11 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
           <ul>{state.outcome.view.changed.map((name) => <li key={name}>{name}</li>)}</ul>
           <p>{state.outcome.view.before !== null && state.outcome.view.after !== null
             ? fill(t.result.scoreLine, { before: state.outcome.view.before, after: state.outcome.view.after }) : t.result.scoreUnknown}</p>
+          <Checked checked={state.outcome.view.checked} />
           {state.outcome.view.skipped > 0 ? <p>{fill(t.result.skipped, { count: state.outcome.view.skipped })}</p> : null}
           <p>{t.result.fields}</p>
           <ActionRow>
-            <Button tone="primary" onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</Button>
+            <Button tone={state.outcome.view.checked?.broken.length ? "secondary" : "primary"} onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</Button>
           </ActionRow>
           <Notice>{t.note}</Notice>
         </Card>
