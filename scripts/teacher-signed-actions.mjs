@@ -85,7 +85,7 @@ async function mountTeacher(page, model) {
     ["/profile/interface-locale",{locale:null}],["/comments/list",{comments:[]}],["/revision-requests/list",{requests:[]}],
     ["/evidence/replay",{replayFormat:"ductus-evidence-replay-v1",segmentCount:0,head:null,from:0,next:null,startDocument:null,segments:[],resumeDocuments:{}}],
     ["/teacher/works/"+documentId,work],["/teacher/assignments/"+assignmentId+"/students/"+studentId+"/submission",signed],
-    ["/works/"+documentId+"/consultation-records",{records:[]}],["/works/"+documentId+"/origin-composition",fixture("work.origin-composition.get","nothing-recorded")],
+    ["/works/"+documentId+"/consultation-records",{records:[]}],["/works/"+documentId+"/origin-composition/v2",fixture("work.origin-composition-second.get","nothing-recorded")],
     ["/works/"+documentId+"/milestones",{milestones:[]}],["/works/"+documentId+"/versions",{versions,nextBeforeRevision:null}],
     ["/notifications",{notifications:[]}],
     ["/works/"+documentId+"/studio-exchange/portfolio",{items:[],candidates:[]}],

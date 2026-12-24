@@ -13,7 +13,7 @@ async function openThresholds(page: Page) {
   await page.route(/origin-thresholds-v2/, (route) =>
     route.fulfill({ json: { thresholds: [{ origin: "pasted_unknown", thresholdPercent: 15, strictness: "soft" }] } }));
   await page.goto("/aplikacija/ustanova/pragovi-podrijetla");
-  await expect(page.locator("[data-origin]")).toHaveCount(6);
+  await expect(page.locator("[data-origin]")).toHaveCount(7);
 }
 
 async function openTasks(page: Page) {

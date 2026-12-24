@@ -48,16 +48,17 @@ async function fakeServer(page: Page) {
         : route.fulfill({ json: { summary: SUMMARY, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
       case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Ogledno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Ogledni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
-      case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review" }] } });
+      case `/api/v1/works/${documentId}/origin-thresholds/v2`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review", measuredPercent: 10, thresholdPercent: 5 }] } });
       case `/api/v1/works/${documentId}/assistant-match`: return route.fulfill({ json: { findings: [FINDING] } });
       case "/api/v1/comments/list": return route.fulfill({ json: { comments: [{
         threadId: "00000000-0000-4000-8000-0000000000a7", commentId: "00000000-0000-4000-8000-0000000000a6", position: 1, authorRole: "teacher", isOwn: true,
         body: "Ogledni komentar.", anchor: null, state: "open", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null, revision: 1 }] } });
       case `/api/v1/works/${documentId}/seen-by-student`: return route.fulfill({ json: { items: seenItems } });
-      case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
-        { kind: "typed", percent: 86 }, { kind: "assistant_inserted", percent: 0 }, { kind: "assistant_match", percent: 4 },
-        { kind: "imported_file", percent: 0 }, { kind: "pasted_known", percent: 0 }, { kind: "pasted_unknown", percent: 10 },
-      ] } });
+      case `/api/v1/works/${documentId}/origin-composition/v2`: return route.fulfill({ json: { parts: [
+        { kind: "typed", percent: 86, characters: 860, changes: 86 }, { kind: "assistant_inserted", percent: 0, characters: 0, changes: 0 }, { kind: "assistant_match", percent: 4, characters: 40, changes: 4 },
+        { kind: "imported_file", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 10, characters: 100, changes: 10 },
+        { kind: "unknown_input", percent: 0, characters: 0, changes: 0 },
+      ], basis: { characters: 1000, changes: 100 } } });
       case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v3`:
         return route.fulfill({ json: { state: "none", payload: null, declarationSha256: null } });
       default: return route.fallback();

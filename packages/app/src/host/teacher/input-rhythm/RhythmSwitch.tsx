@@ -55,6 +55,12 @@ export function RhythmSwitch({ level, port, name, refresh = 0, fold = false, onS
     sends.current += 1;
     if (!live.current) return;
     setBusy(false);
+    // The faculty switched it off meanwhile: the switch gives way to that, whatever was asked.
+    if (answer.kind === "offByFaculty") {
+      setRead(answer);
+      onChanged?.();
+      return;
+    }
     const next = changeNote(answer);
     if (next === null) return onSignedOut();
     setNote(next);
@@ -67,7 +73,8 @@ export function RhythmSwitch({ level, port, name, refresh = 0, fold = false, onS
   // A folded task switch adds nothing to the page until it has something to say: the course's own switch
   // already shows the loading and the failure once.
   if (read === null || read.kind === "signedOut") return folded ? null : <p className="meta" role="status">{text.loading}</p>;
-  if (read.kind === "unavailable" && folded) return null;
+  if (read.kind !== "ready" && folded) return null;
+  if (read.kind === "offByFaculty") return <p className="meta" role="status">{text.offByFaculty}</p>;
   if (read.kind === "unavailable") {
     return (
       <div>

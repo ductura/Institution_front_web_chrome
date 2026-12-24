@@ -22,7 +22,6 @@ export function stoppedReportBody(note: string, pathname: string, userAgent: str
 
 /** The transport: the generated client, so every network call goes through src/client. */
 export const stoppedReportCall: ProblemReportCall = async (id, input) => {
-  const api = createApi() as unknown as (id: string, input: unknown) => Promise<{ ok: boolean; status: number; body?: unknown }>;
-  const answer = await api(id, input);
-  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status, body: answer.body };
+  const answer = await createApi()(id, { params: undefined, query: undefined, body: input.body });
+  return answer.ok ? { ok: true, status: answer.status, body: answer.body } : { ok: false, status: answer.status };
 };

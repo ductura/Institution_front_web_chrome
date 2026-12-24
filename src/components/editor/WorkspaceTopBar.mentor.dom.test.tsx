@@ -3,7 +3,6 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { mentorView, setMentorView, useSubmittedMentorPreview } from "./experience/mentor-view";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./layout-prefs/open-panel";
 import { ContentsMenuSlot } from "./layout-prefs/contents-menu";
 import { TopBarCenterSlot, WorkspaceRoleButton, WorkspaceTopBarView } from "./WorkspaceTopBar";
@@ -21,19 +20,13 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  setMentorView(false);
 });
 
 const bar = (props: Record<string, unknown> = {}) => h(TopBarCenterSlot.Provider, { value: h("div", null, "alati") },
   h(WorkspaceTopBarView, { assignmentId: "00000000-0000-4000-8000-000000000031", title: "Ogledni rad", online: true, theme: "light", onTheme: () => {}, ...props } as Parameters<typeof WorkspaceTopBarView>[0]));
 const toggle = () => host.querySelector<HTMLButtonElement>("button[data-mentor-switch]")!;
 
-function Submitted({ revision }: { revision: number | undefined }) {
-  useSubmittedMentorPreview("00000000-0000-4000-8000-000000000033", revision);
-  return bar({ readOnly: true });
-}
-
-it("keeps the same role button and icon but gives only a preview a pressed state", () => {
+it("keeps the same role button and icon but gives only the teacher's student preview a pressed state", () => {
   act(() => root.render(bar()));
   const mentor = toggle();
   expect(mentor.title).toBe("Komentari mentora");
@@ -51,7 +44,7 @@ it("keeps the same role button and icon but gives only a preview a pressed state
   expect(clicked).toBe(true);
 });
 
-it("opens draft comments without switching role, including when a stale preview command fires", () => {
+it("opens draft comments without switching role", () => {
   act(() => root.render(bar()));
   expect(toggle().hasAttribute("aria-pressed")).toBe(false);
   expect(toggle().disabled).toBe(false);
@@ -59,32 +52,21 @@ it("opens draft comments without switching role, including when a stale preview 
   document.addEventListener(OPEN_PANEL_EVENT, event => groups.push(requestedPanel(event)), { once: true });
   act(() => toggle().click());
   expect(groups).toEqual(["comments"]);
-  expect(mentorView()).toBe(false);
-  act(() => setMentorView(true));
-  expect(mentorView()).toBe(false);
+  expect(toggle().hasAttribute("aria-pressed")).toBe(false);
   expect(host.querySelector("a[href*='kako-vidi-nastavnik']")).toBeNull();
 });
 
-it("limits the preview to the submitted revision and clears it when the revision changes", () => {
-  act(() => root.render(h(Submitted, { revision: undefined })));
-  act(() => setMentorView(true));
-  expect(mentorView()).toBe(false);
-  act(() => root.render(h(Submitted, { revision: 1 })));
-  expect(toggle().getAttribute("aria-pressed")).toBe("false");
-  act(() => toggle().click());
-  expect(toggle().getAttribute("aria-pressed")).toBe("true");
-  expect(mentorView()).toBe(true);
-  act(() => toggle().click());
-  expect(mentorView()).toBe(false);
-  act(() => toggle().click());
-  expect(mentorView()).toBe(true);
-  act(() => root.render(h(Submitted, { revision: 2 })));
-  expect(mentorView()).toBe(false);
-  act(() => toggle().click());
-  expect(mentorView()).toBe(true);
-  act(() => root.render(bar()));
-  expect(mentorView()).toBe(false);
+it("is off on a submitted work: it offers no preview and asks for no panel", () => {
+  act(() => root.render(bar({ readOnly: true })));
+  expect(toggle().disabled).toBe(true);
+  expect(toggle().title).toBe("Prikaz mentora");
   expect(toggle().hasAttribute("aria-pressed")).toBe(false);
+  let asked = 0;
+  const count = () => { asked += 1; };
+  document.addEventListener(OPEN_PANEL_EVENT, count);
+  act(() => toggle().click());
+  document.removeEventListener(OPEN_PANEL_EVENT, count);
+  expect(asked).toBe(0);
 });
 
 it("names the eye as the sample does while its word stays Mentor", () => {

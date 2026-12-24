@@ -19,6 +19,7 @@ export const tableImageMessages = {
   headerFillShort: "Boja ▾",
   cellFill: "Boja ćelije",
   fillNone: "bez boje",
+  fillMixed: "različite",
   merge: "Spoji ćelije",
   unmerge: "Razdvoji ćelije",
   mergeNote: "Tekst spojenih ćelija ide u prvu ćeliju.",
@@ -62,4 +63,5 @@ export const tableImageMessages = {
   cropCancel: "Odustani",
   cropDone: "Slika je izrezana. Ctrl+Z vraća cijelu.",
   cropAlt: "Pregled slike za izrezivanje",
+  cropNoPicture: "Slika se trenutačno ne može prikazati, pa se ne može ni izrezati.",
 } as const;

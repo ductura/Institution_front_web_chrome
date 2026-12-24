@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { stubCall } from "../../shared/api-call-stub";
 import { FacultyExamTermsView } from "./FacultyExamTerms";
 import type { ExamTerm, ExamTerms } from "./faculty-exam-terms";
 import { dayText, rangeText, readExamTerms, termLine, type ExamTermsCall } from "./faculty-exam-terms";
@@ -12,7 +13,7 @@ const term = (over: Record<string, unknown> = {}): ExamTerm => ({
   name: "Zimski ispitni predrok", startsOn: "2027-01-18", endsOn: "2027-01-22", kind: "preterm", state: "current",
   sourceUrl: SOURCE, scopeNote: "Vrijedi za zimski semestar.", writtenWindows: [], ...over,
 } as ExamTerm);
-const answering = (status: number, body: unknown): ExamTermsCall => async () => ({ ok: true, status, body });
+const answering = (status: number, body: unknown): ExamTermsCall => stubCall(async () => ({ ok: true, status, body }));
 
 describe("WEB-ROK-V2: ranges are written from the calendar day, in both languages", () => {
   it.each([

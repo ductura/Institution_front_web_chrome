@@ -49,7 +49,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
-import { mentorViewHr } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { mentorActionHr } from "../../../../../../src/components/editor/experience/work-experience.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -797,7 +797,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
-    { id: "viewMentor", label: mentorViewHr.comments },
+    { id: "viewMentor", label: mentorActionHr.comments },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },

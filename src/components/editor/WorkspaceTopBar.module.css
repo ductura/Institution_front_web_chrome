@@ -281,7 +281,7 @@
   .one .rule { display: none; }
 }
 
-/* Draft comments are in the phone dock. Both roles must be able to leave preview after rotation. */
+/* Draft comments are in the phone dock; the teacher must be able to leave the student preview after rotation. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
   /* Sample mobile.css 23: the eye "Prikaz mentora" stands between the cloud and "Predaj rad", 36 px wide. The 44 px touch
@@ -296,7 +296,6 @@
 }
 @media (max-width: 430px) {
   .one:has([data-student-replay="work"]) .brand .wordmark { font-size: 1.32rem; }
-  .one:has([data-mentor-switch][aria-pressed]) .brand .wordmark { display: none; }
 }
 @media (max-width: 389px) {
   .one:has([data-student-replay="work"]) .brand .wordmark { display: none; }

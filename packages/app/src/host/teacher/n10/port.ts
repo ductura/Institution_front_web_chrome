@@ -2,7 +2,7 @@
 //   projection.process-summary.post          the summary (the same bytes the student gets)
 //   projection.process-summary-details.post  active editing minutes and key events (AI transfers, imports)
 //   work.versions.get                         saved versions; only submissions are shown
-//   work.origin-thresholds.get                faculty rules: one of three labels per origin kind (P-1 rule 12); X and Y are checked, not shown
+//   work.origin-thresholds-second.get         faculty rules: one of three labels per origin kind (P-1 rule 12); X and Y are checked, not shown
 // `current()` is asked before each request: once the session has ended nothing is sent (F-093).
 import { createApi, type ApiOptions } from "../../../../../../src/client/api";
 import { fetchProcessSummary, summaryAgrees } from "../../../../../../src/client/process-summary";
@@ -26,7 +26,7 @@ export async function readSummaryDetails(documentId: string, current: () => bool
 export async function readOriginThresholds(documentId: string, current: () => boolean, options: ApiOptions = {}): Promise<ThresholdsOutcome> {
   if (!current()) return { kind: "signedOut" };
   try {
-    const result = await createApi(options)("work.origin-thresholds.get", { params: { documentId }, query: undefined, body: undefined });
+    const result = await createApi(options)("work.origin-thresholds-second.get", { params: { documentId }, query: undefined, body: undefined });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     const rows = result.status === 200 ? thresholdRows(result.body.comparison) : null;
     return rows === null ? { kind: "unavailable" } : { kind: "ok", rows };

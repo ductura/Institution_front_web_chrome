@@ -57,6 +57,42 @@ describe('element-caption-fixer', () => {
   });
 });
 
+describe('element-caption-fixer: postojeci izvor', () => {
+  const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const tbl = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Podatak</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+  const run = async (body: string, index: number, position: 'above' | 'below', source = 'DZS, 2024.') => {
+    const enc = new TextEncoder();
+    const bytes = await writeZip([
+      { name: 'word/document.xml', data: enc.encode(`<w:document><w:body>${body}<w:sectPr/></w:body></w:document>`) },
+      { name: 'word/styles.xml', data: enc.encode('<w:styles><w:style w:styleId="Normal"/></w:styles>') },
+    ]);
+    const requests = [{ fixerId: 'element-caption-fixer' as const, ruleId: 'caption', params: { version: 1, elements: [{ ...target(), anchor: { bodyChildIndex: index, tableIndex: 0 }, position, source }] } }];
+    const first = await applyFixers(bytes, requests);
+    const xml = new TextDecoder().decode((await readZip(first.docxBytes)).find((entry) => entry.name === 'word/document.xml')!.data);
+    return { first, xml, second: await applyFixers(first.docxBytes, requests), izvora: xml.split('Izvor:').length - 1 };
+  };
+
+  it.each([
+    ['natpis iznad', p('Tablica 1. Rezultati ankete') + tbl + p('Izvor: DZS, 2024.'), 1, 'above' as const],
+    ['natpis ispod', tbl + p('Tablica 1. Rezultati ankete') + p('Izvor: DZS, 2024.'), 0, 'below' as const],
+  ])('%s: isti izvor ostaje jedan i drugi prolaz ne mijenja nista', async (_ime, body, index, position) => {
+    const { first, second, izvora } = await run(body, index, position);
+    expect(first.changelog).toHaveLength(1);
+    expect(izvora).toBe(1);
+    expect(second.changelog).toEqual([]);
+  });
+
+  it('izmijenjen izvor zamjenjuje stari, ne dodaje se uz njega', async () => {
+    const { xml, izvora } = await run(p('Tablica 1. Rezultati ankete') + tbl + p('Izvor: staro.'), 1, 'above');
+    expect(izvora).toBe(1);
+    expect(xml).toContain('Izvor: DZS, 2024.');
+  });
+
+  it('NEGATIVNA KONTROLA: bez postojeceg izvora upisuje se jedan', async () => {
+    expect((await run(p('Tablica 1. Rezultati ankete') + tbl + p('Tekst.'), 1, 'above')).izvora).toBe(1);
+  });
+});
+
 describe('element-caption-fixer: vidljivi tekst natpisa', () => {
   /**
    * RE-57. Oznaka i broj bili su odvojeni razmakom u `<w:t>` BEZ xml:space="preserve", pa ga XML
@@ -135,5 +171,30 @@ describe('element-caption-fixer: unakrsna uputa u recenici', () => {
     expect(sentence).toContain('REF LektaCaption_element_table_test');
     // Unutar polja je samo broj.
     expect(sentence).toMatch(/fldCharType="separate"\/><\/w:r><w:r><w:t>1<\/w:t>/);
+  });
+});
+
+describe('element-caption-fixer: stil natpisa iz hrvatskog Worda', () => {
+  const natpis = (rPr = '') => `<w:p><w:r>${rPr}<w:t>Tablica 1. Rezultati ankete</w:t></w:r></w:p>`;
+  const stil = '<w:style w:type="paragraph" w:styleId="Opisslike"><w:name w:val="caption"/><w:rPr><w:color w:val="4F81BD"/></w:rPr></w:style>';
+  const popravi = async (rPr?: string) => {
+    const enc = new TextEncoder();
+    const xml = documentXml.replace('<w:tbl>', `${natpis(rPr)}<w:tbl>`);
+    const bytes = await writeZip([{ name: 'word/document.xml', data: enc.encode(xml) }, { name: 'word/styles.xml', data: enc.encode(`<w:styles>${stil}</w:styles>`) }]);
+    const el = { ...target(), anchor: { bodyChildIndex: 2, tableIndex: 0 } };
+    const out = await readZip((await applyFixers(bytes, [{ fixerId: 'element-caption-fixer', ruleId: 'caption', params: { version: 1, elements: [el], labels: { table: 'Tablica' } } }])).docxBytes);
+    const dio = (ime: string) => new TextDecoder().decode(out.find((e) => e.name === ime)!.data);
+    return { xml: dio('word/document.xml'), styles: dio('word/styles.xml') };
+  };
+
+  it('koristi postojeci stil (Opisslike), ne dodaje drugi, a crni natpis ostaje crn', async () => {
+    const { xml, styles } = await popravi();
+    expect(xml).toContain('<w:pStyle w:val="Opisslike"/>');
+    expect(xml).toContain('<w:b/><w:color w:val="auto"/>');
+    expect(styles).not.toContain('w:styleId="Caption"');
+  });
+
+  it('natpis koji je vec imao boju ne dobiva automatsku', async () => {
+    expect((await popravi('<w:rPr><w:color w:val="4F81BD"/></w:rPr>')).xml).not.toContain('w:val="auto"');
   });
 });

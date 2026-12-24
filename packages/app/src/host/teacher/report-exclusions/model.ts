@@ -86,8 +86,7 @@ export function exclusionRows(exclusions: readonly Exclusion[], labels: Readonly
  * named apart, as in the marked text (`markKindOf`), never as a paste.
  */
 const markLabel = ({ kind, unknownInput }: RangeIn): string =>
-  kind === "unknown_input" || (kind === "pasted_unknown" && unknownInput === true) ? originText.kindUnknownInput
-    : kind === "pasted_unknown" ? originText.kindPastedUnknown : kindLabel(kind as OriginKind);
+  kindLabel(kind === "pasted_unknown" && unknownInput === true ? "unknown_input" : (kind as OriginKind));
 
 function fallbackLabel(target: ExclusionTarget): string {
   return target.kind === "origin_segment" ? t.targetRangeEarlier(target.start + 1, target.end) : t.targetMatchGone;

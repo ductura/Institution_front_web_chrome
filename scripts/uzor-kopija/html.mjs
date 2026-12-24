@@ -10,12 +10,13 @@ const procitaj = (html) => cvorovi(parse(html, { sourceCodeLocationInfo: true })
 
 const JS = /^(?:|module|(?:text|application)\/(?:x-)?(?:java|ecma)script)$/;
 const PODACI = /^(?:application\/(?:[\w.-]+\+)?json|importmap|speculationrules|text\/(?:template|html|plain|x-[\w.-]+))$/;
+const SVG = "http://www.w3.org/2000/svg";
 /**
- * Što je <script> po pročitanim atributima: "vanjska" (src), "kod", "podaci", ili "nepoznato" kad vrsta nije na popisu.
+ * Što je <script> po pročitanim atributima: "vanjska" (src u HTML-u, href u SVG-u; obrnuto nema učinka), "kod", "podaci", ili "nepoznato" kad vrsta nije na popisu.
  * Nepoznato se analizira kao kod, a ne preskače.
  */
-function vrstaSkripte(atributi) {
-  if (atributi.some((a) => a.name === "src" || (a.name === "href" && a.prefix !== undefined))) return "vanjska";
+function vrstaSkripte(atributi, prostor) {
+  if (atributi.some((a) => a.name === (prostor === SVG ? "href" : "src"))) return "vanjska";
   const tip = (atributi.find((a) => a.name === "type")?.value ?? "").trim().toLowerCase();
   return JS.test(tip) ? "kod" : PODACI.test(tip) ? "podaci" : "nepoznato";
 }
@@ -34,7 +35,7 @@ export function blokovi(html) {
     if (vrsta === "komentar") { nadjeni.push({ vrsta, od, kraj, sve, glava: "", atributi: "", tijelo: c.data, imena: [] }); continue; }
     if (!m.endTag && !html.slice(od, m.startTag?.endOffset ?? kraj).endsWith("/>")) throw new Error(`<${vrsta}> nije zatvoren (znak ${od}); preglednik ostatak stranice čita kao njegov tekst`);
     const glava = html.slice(od, m.startTag?.endOffset ?? kraj);
-    nadjeni.push({ vrsta, od, kraj, sve, glava, atributi: glava.slice(1 + vrsta.length, glava.endsWith(">") ? -1 : undefined), tijelo: html.slice(od + glava.length, m.endTag?.startOffset ?? kraj), imena: c.attrs.map((a) => a.name), ...(vrsta === "script" ? { skripta: vrstaSkripte(c.attrs) } : {}) });
+    nadjeni.push({ vrsta, od, kraj, sve, glava, atributi: glava.slice(1 + vrsta.length, glava.endsWith(">") ? -1 : undefined), tijelo: html.slice(od + glava.length, m.endTag?.startOffset ?? kraj), imena: c.attrs.map((a) => a.name), ...(vrsta === "script" ? { skripta: vrstaSkripte(c.attrs, c.namespaceURI) } : {}) });
   }
   nadjeni.sort((a, b) => a.od - b.od);
   const vanjski = [];
@@ -46,9 +47,9 @@ export function blokovi(html) {
   return vanjski;
 }
 
-/** Svi elementi s atributima, i oni u <template>. */
+/** Svi elementi s atributima, i oni u <template>; `mjesta` je početak svakog atributa u tekstu, istim redom. */
 export function elementi(html) {
-  return [...procitaj(html)].filter((c) => c.attrs && c.sourceCodeLocation).map((c) => ({ ime: c.tagName, atributi: c.attrs.map((a) => [a.name, a.value]) }));
+  return [...procitaj(html)].filter((c) => c.attrs && c.sourceCodeLocation).map((c) => ({ ime: c.tagName, atributi: c.attrs.map((a) => [a.name, a.value]), mjesta: c.attrs.map((a) => c.sourceCodeLocation.attrs?.[a.prefix ? `${a.prefix}:${a.name}` : a.name]?.startOffset ?? c.sourceCodeLocation.startOffset) }));
 }
 
 /** Granice sadržaja <body>; null kad ga stranica ne piše sama. */

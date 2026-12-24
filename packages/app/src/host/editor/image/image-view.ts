@@ -9,6 +9,7 @@ import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
+import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { cssZoomOf } from "@ductura/ui";
 
 export type ImageAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -79,7 +80,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     if (at === undefined || view.state.doc.nodeAt(at) !== node) return;
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
   });
-  box.append(picture);
+  // The window a crop looks through; the canvas under it always holds the whole picture.
+  const frame = document.createElement("div");
+  frame.append(picture);
+  box.append(frame);
   const handle = document.createElement("span");
   handle.setAttribute("data-image-resize", "");
   handle.title = t.resizeHandle;
@@ -111,6 +115,21 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     box.style.width = `${width}%`;
     handle.setAttribute("aria-valuenow", String(width));
     handle.setAttribute("aria-valuetext", `${width} %`);
+  };
+  const cut = () => {
+    const crop = picture.hidden ? null : (node.attrs.crop as ImageCrop | null | undefined) ?? null;
+    if (crop === null) {
+      Object.assign(frame.style, { position: "", overflow: "", aspectRatio: "" });
+      Object.assign(picture.style, { position: "", width: "100%", height: "", inset: "" });
+      return;
+    }
+    const across = 100 - crop.left - crop.right;
+    const down = 100 - crop.top - crop.bottom;
+    Object.assign(frame.style, { position: "relative", overflow: "hidden", aspectRatio: `${picture.width * across} / ${picture.height * down}` });
+    Object.assign(picture.style, {
+      position: "absolute", width: `${10_000 / across}%`, height: `${10_000 / down}%`,
+      inset: `${(-100 * crop.top) / down}% auto auto ${(-100 * crop.left) / across}%`,
+    });
   };
   const save = (width: number) => {
     const at = getPos();
@@ -179,7 +198,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
 
   let shown: string | null = null;
   let run = 0;
-  const release = () => { picture.hidden = true; picture.width = 0; picture.height = 0; };
+  const release = () => { picture.hidden = true; picture.width = 0; picture.height = 0; cut(); };
   const say = (message: string, alert: boolean) => {
     release();
     status.textContent = message;
@@ -197,6 +216,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       if (!fitsToDraw(read.bytes)) { say(headerSize(read.bytes) ? t.tooLarge : t.unavailable, true); return; }
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));
       if (mine !== run) return;
+      cut();
       if (drawn) { status.textContent = ""; status.hidden = true; status.removeAttribute("role"); } else say(t.unavailable, true);
     } else if (read.kind === "ready") say(t.unavailable, true);
     else say(t[read.kind], true);
@@ -216,6 +236,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const width = Number(node.attrs.widthPercent);
     display(clampWidth(width));
     place();
+    cut();
     const key = id === "" ? "" : `${id}:${sha}`;
     if (key === shown) return;
     shown = key;

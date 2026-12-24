@@ -1,4 +1,4 @@
-// NF-NAS-6B: the teacher's read of work.origin-composition.get keeps the counts and the basis of API 1.252.0
+// NF-NAS-6B: the teacher's read of work.origin-composition-second.get keeps the counts and the basis of API 1.252.0
 // (NF-NAS-6-SRV) and refuses numbers that contradict each other. Invented work and figures only.
 import { describe, expect, it, vi } from "vitest";
 
@@ -34,7 +34,7 @@ describe("NF-NAS-6B composition with counts", () => {
     expect(read.composition.totalCodePoints).toBe(6900);
     expect(read.composition.shares.map((s) => [s.kind, s.codePoints, s.percent])).toEqual([
       ["typed", 5660, 82], ["assistant_inserted", 0, 0], ["assistant_match", 0, 0],
-      ["imported_file", 0, 0], ["pasted_known", 0, 0], ["pasted_unknown", 1240, 18],
+      ["imported_file", 0, 0], ["pasted_known", 0, 0], ["pasted_unknown", 1240, 18], ["unknown_input", 0, 0],
     ]);
   });
 
@@ -74,12 +74,12 @@ describe("NF-NAS-6B composition with counts", () => {
 });
 
 describe("NF-NAS-6B composition: read", () => {
-  it("asks work.origin-composition.get for the work and keeps the basis", async () => {
+  it("asks work.origin-composition-second.get for the work and keeps the basis", async () => {
     const { transport, read } = reader(Response.json({ parts: counted(), basis: BASIS }));
     const answer = await read();
     expect(answer.kind === "ready" ? answer.composition.basis : null).toEqual(BASIS);
     const [url, init] = transport.mock.calls[0] ?? [];
-    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition`);
+    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition/v2`);
     expect(init?.method).toBe("GET");
   });
 

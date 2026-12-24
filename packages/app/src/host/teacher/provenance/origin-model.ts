@@ -1,4 +1,4 @@
-import { pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { percentHr, pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { groupHr } from "../../../../../../src/lib/i18n/length-line";
 import type { OriginBasis, OriginComposition, OriginKind, OriginSegment, OriginShare } from "./origin";
 import { ORIGIN_KINDS } from "./origin";
@@ -11,12 +11,15 @@ const LABELS: Record<OriginKind, string> = {
   imported_file: t.kindImportedFile,
   pasted_known: t.kindPastedKnown,
   pasted_unknown: t.kindPastedUnknown,
+  unknown_input: t.kindUnknownInput,
 };
 
 export const kindLabel = (kind: OriginKind): string => LABELS[kind];
 
+export { percentHr };
+
 export const percentText = (share: Pick<OriginShare, "percent" | "codePoints">): string =>
-  share.percent === 0 && share.codePoints > 0 ? t.lessThanOne : `${share.percent} %`;
+  percentHr(share.percent, share.codePoints);
 
 /** "Tipkano u Ducturi, 62 %"; fixed order of the closed list, never sorted by size, no colour per level. */
 export function shareRows(c: OriginComposition): readonly { kind: OriginKind; label: string; value: string }[] {
@@ -24,15 +27,6 @@ export function shareRows(c: OriginComposition): readonly { kind: OriginKind; la
     const share = c.shares.find((s) => s.kind === kind);
     return share === undefined || share.codePoints === 0 ? [] : [{ kind, label: `${kindLabel(kind)}, ${percentText(share)}`, value: percentText(share) }];
   });
-}
-
-/**
- * NF-NAS-6B (teacher only): a percent as the server gives it, to one decimal with a decimal comma („18,4 %”), and
- * „manje od 1 %” for a share above nothing that the server rounds to 0. The student's `percentText` is unchanged.
- */
-export function percentHr(percent: number, characters: number): string {
-  const tenth = Math.round(percent * 10) / 10;
-  return tenth === 0 && characters > 0 ? t.lessThanOne : `${String(tenth).replace(".", ",")} %`;
 }
 
 /**
@@ -53,10 +47,18 @@ export function teacherShareRows(c: OriginComposition): readonly { kind: OriginK
   });
 }
 
+/** The kinds whose source Ductura did not see: a paste from elsewhere and text entered without typing. */
+const UNKNOWN_KINDS: readonly OriginKind[] = ["pasted_unknown", "unknown_input"];
+
+export const unknownShares = (c: OriginComposition): readonly OriginShare[] =>
+  c.shares.filter((s) => UNKNOWN_KINDS.includes(s.kind) && s.codePoints > 0);
+
 /** The line „N % nepoznato podrijetlo”, only when there is such text. */
 export function unknownLine(c: OriginComposition): string | null {
-  const share = c.shares.find((s) => s.kind === "pasted_unknown");
-  return share === undefined || share.codePoints === 0 ? null : `${percentText(share)} ${t.unknownShare}`;
+  const shares = unknownShares(c);
+  if (shares.length === 0) return null;
+  const sum = (of: (s: OriginShare) => number) => shares.reduce((n, s) => n + of(s), 0);
+  return `${percentText({ percent: sum((s) => s.percent), codePoints: sum((s) => s.codePoints) })} ${t.unknownShare}`;
 }
 
 /** The rhythm cell of a segment: the gaps as the server gave them, nothing derived. Null when the rhythm is off. */

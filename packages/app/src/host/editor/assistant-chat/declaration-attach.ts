@@ -3,7 +3,8 @@
 // declaration-v2 and keep every other part of the draft as the server holds it. Nothing is kept in
 // this browser; the attached set is always the server's.
 import { createApi } from "../../../../../../src/client/api.ts";
-import { readSecond, type SecondCall, type SecondRead } from "../../../../../../src/client/declaration-attachments.ts";
+import { readSecond, type SecondRead } from "../../../../../../src/client/declaration-attachments.ts";
+import { secondCall } from "../../student/submission/declaration/second-call";
 import { createStepPorts, type AttachOutcome, type StepPorts } from "../../student/submission/declaration/step-ports";
 
 export type { AttachOutcome };
@@ -25,7 +26,7 @@ type ConfirmedBody = {
 
 export function createAttachPort(
   ports: Pick<StepPorts, "read" | "attach"> = createStepPorts(),
-  readBody: (assignmentId: string) => Promise<SecondRead> = (id) => readSecond(createApi() as unknown as SecondCall, id),
+  readBody: (assignmentId: string) => Promise<SecondRead> = (id) => readSecond(secondCall(createApi()), id),
 ): AttachPort {
   return {
     async attached(assignmentId) {

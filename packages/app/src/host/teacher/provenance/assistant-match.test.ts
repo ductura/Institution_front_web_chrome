@@ -6,7 +6,7 @@ import { forbiddenInReview } from "../work/review/forbidden";
 import { AssistantMatchView } from "./AssistantMatchSection";
 import { ProvenanceMapView } from "./ProvenanceMap";
 import { assistantMatchReader } from "./contract";
-import { DOCUMENT, FAKE_FINDING, fakeParts } from "./fake-match";
+import { DOCUMENT, FAKE_BASIS, FAKE_FINDING, fakeParts } from "./fake-match";
 import { matchText } from "./match-messages.hr";
 import { explainedCount, matchOf, matchRows, shareLabel, type MatchRead } from "./match-model";
 import { DEFAULT_SWITCHES } from "./model";
@@ -28,20 +28,17 @@ function reader(answers: { match?: Response | Error; parts?: Response | Error })
 const view = (read: MatchRead | null) => renderToStaticMarkup(createElement(AssistantMatchView, { read, onRetry: () => {} }));
 
 describe("PIL-P1-PODUDARANJE-KARTA: read", () => {
-  it("reads work.assistant-match.get and the share of work.origin-composition.get for the same work", async () => {
-    const { transport, read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts: fakeParts(4) }) });
-    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING] });
+  it("reads work.assistant-match.get and the share of work.origin-composition-second.get for the same work", async () => {
+    const { transport, read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts: fakeParts(4), basis: FAKE_BASIS }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis: FAKE_BASIS } });
     const urls = transport.mock.calls.map(([url]) => String(url)).sort();
-    expect(urls).toEqual([`${ORIGIN}/api/v1/works/${DOCUMENT}/assistant-match`, `${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition`]);
+    expect(urls).toEqual([`${ORIGIN}/api/v1/works/${DOCUMENT}/assistant-match`, `${ORIGIN}/api/v1/works/${DOCUMENT}/origin-composition/v2`]);
     for (const [, init] of transport.mock.calls) expect(init?.method).toBe("GET");
   });
 
   it("NF-NAS-6B: carries the matched characters and the basis of API 1.252.0 from the composition answer", async () => {
-    const parts = fakeParts(4).map((p) => ({ ...p, characters: p.kind === "assistant_match" ? 120 : 0, changes: p.kind === "assistant_match" ? 4 : 0 }))
-      .map((p) => (p.kind === "typed" ? { ...p, percent: 96, characters: 2880, changes: 26 } : p));
-    const basis = { characters: 3000, changes: 30 };
-    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts, basis }) });
-    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis } });
+    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts: fakeParts(4), basis: FAKE_BASIS }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis: FAKE_BASIS } });
   });
 
   it("NF-NAS-6B: refuses match counts that do not give the percent, as PG-3 does", async () => {
@@ -52,12 +49,12 @@ describe("PIL-P1-PODUDARANJE-KARTA: read", () => {
   });
 
   it("flag off: no finding and no share read as none", async () => {
-    const { read } = reader({ match: Response.json({ findings: [] }), parts: Response.json({ parts: fakeParts(0) }) });
+    const { read } = reader({ match: Response.json({ findings: [] }), parts: Response.json({ parts: fakeParts(0), basis: FAKE_BASIS }) });
     expect(await read(DOCUMENT)).toEqual({ kind: "none" });
   });
 
   it("maps 401, 404, 503, an answer outside the contract and a network failure", async () => {
-    const parts = () => Response.json({ parts: fakeParts(4) });
+    const parts = () => Response.json({ parts: fakeParts(4), basis: FAKE_BASIS });
     const json = (status: number, code: string) => Response.json({ code }, { status });
     expect(await reader({ match: json(401, "unauthorized"), parts: parts() }).read(DOCUMENT)).toEqual({ kind: "signedOut" });
     expect(await reader({ match: json(404, "not_found"), parts: parts() }).read(DOCUMENT)).toEqual({ kind: "notFound" });
@@ -100,10 +97,10 @@ describe("F4-NAS-R06: the student's explanation of each finding", () => {
   const NOT_EXPLAINED = { ...FAKE_FINDING, explanation: null };
 
   it("reads `explanation` of work.assistant-match.get through the contract", async () => {
-    const { read } = reader({ match: Response.json({ findings: [EXPLAINED, NOT_EXPLAINED] }), parts: Response.json({ parts: fakeParts(4) }) });
-    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [EXPLAINED, NOT_EXPLAINED] });
+    const { read } = reader({ match: Response.json({ findings: [EXPLAINED, NOT_EXPLAINED] }), parts: Response.json({ parts: fakeParts(4), basis: FAKE_BASIS }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [EXPLAINED, NOT_EXPLAINED], counts: { characters: 120, basis: FAKE_BASIS } });
     // An explanation outside the schema (empty text) is not shown: the section reads as unavailable.
-    const bad = reader({ match: Response.json({ findings: [{ ...FAKE_FINDING, explanation: { text: "", writtenAt: "2026-11-19T10:00:00.000Z" } }] }), parts: Response.json({ parts: fakeParts(4) }) });
+    const bad = reader({ match: Response.json({ findings: [{ ...FAKE_FINDING, explanation: { text: "", writtenAt: "2026-11-19T10:00:00.000Z" } }] }), parts: Response.json({ parts: fakeParts(4), basis: FAKE_BASIS }) });
     expect(await bad.read(DOCUMENT)).toEqual({ kind: "unavailable" });
   });
 

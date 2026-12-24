@@ -1,21 +1,22 @@
 // "Podrijetlo teksta" (WEB-0911; P-1; N-10): the closed list of origin kinds and the composition one screen
 // renders. Moved here from the unmounted teacher/origin-map (PIL-P1-PODUDARANJE-KARTA); the student's page and
-// N-10 read it from here. The server answer (work.origin-composition.get) is turned into it by the reader of
+// N-10 read it from here. The server answer (work.origin-composition-second.get) is turned into it by the reader of
 // each screen; nothing in this file calls the server.
 
-/** The closed list of origin kinds (P-1 rule 1 and 8), in the order the screen shows them. */
+/**
+ * The closed list of origin kinds (P-1 rule 1 and 8), in the order the screen shows them. `unknown_input` is text
+ * the editor took in without a source it could confirm; the second edition of the composition and of the thresholds
+ * counts it apart from pasted text. On a marked range the wire still says `pasted_unknown` with `unknownInput: true`
+ * (origin-segments-v1).
+ */
 export const ORIGIN_KINDS = [
-  "typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown",
+  "typed", "assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown", "unknown_input",
 ] as const;
 export type OriginKind = (typeof ORIGIN_KINDS)[number];
 
-/**
- * The kinds a marked range may have in the text: the origins and `unknown_input`, text the editor took in without
- * a source it could confirm. On the wire it is `pasted_unknown` with `unknownInput: true` (origin-segments-v1), so the
- * composition and thresholds count it as pasted, source unknown; only the marked text names it apart.
- */
-export const MARK_KINDS = [...ORIGIN_KINDS, "unknown_input"] as const;
-export type MarkKind = (typeof MARK_KINDS)[number];
+/** The kinds a marked range may have in the text: the same closed list. */
+export const MARK_KINDS = ORIGIN_KINDS;
+export type MarkKind = OriginKind;
 
 export type OriginShare = { readonly kind: OriginKind; readonly codePoints: number; readonly percent: number };
 export type OriginSegment = {

@@ -165,6 +165,8 @@ export type RhythmSettingState = {
   readonly level: RhythmLevel | null;
   readonly changedBy: { readonly role: "teacher" | "mentor"; readonly name: string | null } | null;
   readonly changedAt: string | null;
+  /** The faculty has the recording switched off, above the course and the assignment (D-338); then `level` is null. */
+  readonly offByFaculty?: true;
 };
 export type RhythmSettingAnswer =
   | { readonly kind: "ready"; readonly state: RhythmSettingState }
@@ -194,11 +196,13 @@ function refused(result: { readonly status: number }): { readonly kind: "signedO
 /**
  * The setting from an answer of work.input-rhythm-setting.get (createApi has checked it against the
  * contract). The level is the server's `source` (SRV #652); an answer without one is the default
- * when undated, and a dated one has no level the screen could claim.
+ * when undated, and a dated one has no level the screen could claim. Switched off by the faculty it
+ * has none either, and says so in `offByFaculty`.
  */
 export function settingOf(result: SettingResult): RhythmSettingAnswer {
   if (!result.ok) return refused(result);
-  const { enabled, source, changedBy, changedAt } = result.body;
+  const { enabled, source, offByFaculty, changedBy, changedAt } = result.body;
+  if (offByFaculty) return { kind: "ready", state: { enabled, level: null, changedBy, changedAt, offByFaculty } };
   return { kind: "ready", state: { enabled, level: source ?? (changedAt === null ? "default" : null), changedBy, changedAt } };
 }
 

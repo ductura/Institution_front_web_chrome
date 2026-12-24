@@ -28,7 +28,7 @@ function steps(door: Partial<model.Door> = {}, over: Partial<Steps> = {}) {
 const docx = (name = "rad.docx") => new File(["x"], name);
 const work = { assignmentId: "a1" };
 const signal = () => new AbortController().signal;
-const plan = { profileId: "p1", plan: { score: 60, items: [item] } };
+const plan = { profileId: "p1", plan: { score: 60, items: [item], report: { score: 60 } as never } };
 
 describe("planImportRepair", () => {
   it("plans with the assignment's profile", async () => {
