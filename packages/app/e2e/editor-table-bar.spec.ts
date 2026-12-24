@@ -661,3 +661,50 @@ test.describe("Rows and columns on the table itself (ED-POB-87)", () => {
     });
   });
 });
+
+test("a line is added between two others, dragged and chosen on the table's own edges (ED-POB-87)", async ({ page }) => {
+  const editor = await openWork(page);
+  const table = editor.locator('[data-atom="table"]').first();
+  const texts = () => table.locator("tr").evaluateAll((rows) => rows.map((row) => row.textContent));
+  const first = cellOf(page, 0, 1, 0);
+  await first.scrollIntoViewIfNeeded();
+  const before = await texts();
+  const last = before.length - 1;
+  await first.hover();
+
+  // The lower edge of the first body row, by its left end.
+  const box = (await first.boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + box.height - 2);
+  const plus = table.locator('[data-table-insert="row"]');
+  await expect(plus).toBeVisible();
+  // The way from the border to the "+" keeps it.
+  const at = (await plus.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 6 });
+  await expect(table.locator('[data-table-drop="row"]')).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(texts).toEqual([...before.slice(0, 2), "", ...before.slice(2)]);
+  await expect(cellOf(page, 0, 2, 0)).toBeFocused();
+
+  // The new row goes to the end by its handle.
+  await page.keyboard.type("Novi");
+  const handle = (await table.locator('[data-table-move="row"]').boundingBox())!;
+  const grid = (await table.locator("tbody").boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, grid.y + grid.height, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(texts).toEqual([...before, "Novi"]);
+
+  // A click on the handle of a column chooses all of it.
+  await cellOf(page, 0, last, 2).hover();
+  await table.locator('[data-table-move="column"]').click();
+  await expect(table.locator("[data-range-cell]")).toHaveCount(before.length + 1);
+
+  // The bars along the lower and the right edge add a last line.
+  await table.locator('[data-table-add="row"]').click();
+  await expect(rowsOf(page, 0)).toHaveCount(before.length + 2);
+  const columns = await rowsOf(page, 0).last().locator("td, th").count();
+  await table.locator('[data-table-add="column"]').click();
+  await expect(rowsOf(page, 0).last().locator("td, th")).toHaveCount(columns + 1);
+});

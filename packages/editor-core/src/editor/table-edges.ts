@@ -26,7 +26,7 @@ export type TableEdgesDeps = {
 };
 
 /** How far from the grid the edges stand, so that they cover neither its words nor each other. The tools of the table stand 22 px away (ObjectPlate). */
-const ASIDE = 11, ABOVE = 5, BAR = 7;
+const ASIDE = 11, ABOVE = 2, BAR = 7;
 /** The "+" between lines comes when the mouse is this near to a border, along the left edge (rows) or the first row (columns). */
 const NEAR = 7, ALONG = 40;
 /** How far a press may slip and still be a click. */
@@ -100,7 +100,7 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     if (gap) {
       const spot = inside(new DOMRect(gap.at, gap.at, 0, 0));
       if (gap.axis === "row") put(between.row, grid.left - ASIDE, spot.top);
-      else put(between.column, spot.left, grid.top - ABOVE);
+      else put(between.column, spot.left, grid.top);
     }
   }
 
