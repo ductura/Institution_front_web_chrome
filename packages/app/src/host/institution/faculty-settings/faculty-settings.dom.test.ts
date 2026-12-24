@@ -77,6 +77,8 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/faculty-exam-terms-v2": () => Response.json({ terms: [] }),
       // NF-A-PRIJEDLOZI-ROKOVA-WEB: the proposals card reads its list (GET) too.
       "/institution/faculty-exam-term-proposals": () => Response.json({ proposals: [] }),
+      // D-338: the rhythm switch per faculty reads its rows (GET) too.
+      "/institution/admin/input-rhythm": () => Response.json({ units: [] }),
     });
     await mount("/ustanova/postavke-fakulteta", "settings");
     expect(host!.querySelector("h1")?.textContent).toBe(t.title);
@@ -89,7 +91,7 @@ describe("Postavke fakulteta (OA-2)", () => {
     expect(text()).toContain(t.thesisSettings.consentOn);
     const links = [...host!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(links).toEqual(expect.arrayContaining(["/aplikacija/ustanova/pravila-fakulteta", "/aplikacija/ustanova/pragovi-podrijetla", "/aplikacija/ustanova/cuvanje-podataka"]));
-    expect(urls.length).toBe(7);
+    expect(urls.length).toBe(8);
     expect(text()).toContain("Prijedlozi ispitnih rokova");
   });
   it("U-04: kartica „Čuvanje podataka” ne ponavlja naslov ispod sebe", async () => {

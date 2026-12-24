@@ -14,6 +14,20 @@ async function fake(page: Page, role: string, writes: string[], puts: string[] =
   await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [{ key: "sessions", label: "retention.sessions", retentionDays: null, mode: "dry-run", candidates: null, lastRunAt: null }] } }));
   await page.route("**/api/v1/institution/assistant-setting", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { assistant: false, transcription: false, tools: false, settingVersion: 1, changeable: false } }); });
   await page.route("**/api/v1/institution/thesis-forms", (route) => { if (route.request().method() !== "GET") writes.push(route.request().method()); return route.fulfill({ json: { forms: [{ code: "izjava-mentora", version: 2, title: "Izjava mentora", workTypes: ["bachelor_thesis", "master_thesis"], active: true, publishedAt: "2026-10-02T10:00:00.000Z" }] } }); });
+  let rhythmOff = false;
+  await page.route("**/api/v1/institution/admin/input-rhythm", (route) => {
+    if (route.request().method() === "PUT") {
+      puts.push(route.request().postData() ?? "");
+      rhythmOff = true;
+      return route.fulfill({ json: { unitId: "alfa-test", enabled: false } });
+    }
+    const never = { changedByName: null, changedAt: null };
+    return route.fulfill({ json: { units: [
+      { unitId: "alfa-test", name: "Fakultet Alfa (test)", enabled: !rhythmOff, ...(rhythmOff ? { changedByName: "Ana Ogledna", changedAt: "2026-12-24T10:00:00.000Z" } : never) },
+      { unitId: "beta-test", name: "Fakultet Beta (test)", enabled: true, ...never },
+      { unitId: null, name: null, enabled: true, ...never },
+    ] } });
+  });
   let consent = true;
   await page.route("**/api/v1/institution/thesis-settings", async (route) => {
     if (route.request().method() === "PUT") {
@@ -75,6 +89,28 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await expect(page.getByText("Suglasnost mentora nije uvjet za predaju rada.")).toBeVisible();
     expect(puts.map((b) => JSON.parse(b))).toEqual([{ mentorConsentRequired: false }]);
     expect(writes).toEqual([]);
+    await axe(page);
+  });
+}
+
+for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
+  test(`administrator: ritam tipkanja isključuje se za jedan fakultet, uz potvrdu, ${width} px, ${colorScheme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    const puts: string[] = [];
+    await fake(page, "institution_admin", [], puts);
+    await page.goto("/aplikacija/ustanova/postavke-fakulteta");
+    const alfa = page.getByRole("region", { name: "Fakultet Alfa (test)" });
+    await alfa.getByRole("button", { name: "Isključi bilježenje ritma: Fakultet Alfa (test)" }).click();
+    await expect(page.getByRole("dialog", { name: "Ritam tipkanja: Fakultet Alfa (test)" })).toBeVisible();
+    await axe(page);
+    expect(puts).toEqual([]);
+    await page.getByRole("button", { name: "Isključi bilježenje", exact: true }).click();
+    await expect(page.getByText(/Fakultet Alfa \(test\): ritam tipkanja više se ne bilježi/)).toBeVisible();
+    await expect(alfa).toContainText("Ne bilježi se.");
+    await expect(page.getByRole("region", { name: "Fakultet Beta (test)" })).toContainText("Bilježi se, osim ako ga nastavnik isključi.");
+    expect(puts.map((b) => JSON.parse(b))).toEqual([{ unitId: "alfa-test", enabled: false }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await axe(page);
   });
 }
