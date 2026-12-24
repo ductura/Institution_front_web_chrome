@@ -177,3 +177,25 @@ test.describe("the screen's sides", () => {
     });
   }
 });
+
+test.describe("leaving a tool", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("Esc from the search, the shortcuts and the text's menu puts the focus back in the text", async ({ page }) => {
+    await openDraft(page);
+    const editor = sheet(page).locator('.ProseMirror[contenteditable="true"]');
+    const tools = [
+      ["Control+f", page.getByRole("search", { name: "Traži" })],
+      ["Control+/", page.getByRole("dialog")],
+      ["Shift+F10", page.getByRole("menu")],
+    ] as const;
+    for (const [keys, tool] of tools) {
+      await editor.click();
+      await page.keyboard.press(keys);
+      await expect(tool, keys).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tool, keys).toBeHidden();
+      await expect(editor, `focus after ${keys}`).toBeFocused();
+    }
+  });
+});
