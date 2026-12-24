@@ -16,7 +16,7 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "../../../editor/ogl-alati/plain-text";
 import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
-import type { Ports } from "../../../submitted/reader";
+import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
 import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
@@ -65,7 +65,13 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   const keep = useCallback((revision: number, blocks: readonly SubmittedBlock[] | null) => {
     if (alive.current) setTexts((old) => new Map(old).set(revision, blocks));
   }, []);
-  const onBlocks = useCallback((blocks: readonly SubmittedBlock[] | null) => keep(submitted.revision, blocks), [keep, submitted.revision]);
+  /** Told once the text that is being read again has come, or has failed again. */
+  const textRead = useRef<((read: boolean) => void) | null>(null);
+  const onBlocks = useCallback((blocks: readonly SubmittedBlock[] | null) => {
+    keep(submitted.revision, blocks);
+    textRead.current?.(blocks !== null);
+    textRead.current = null;
+  }, [keep, submitted.revision]);
   const onEditor = useCallback((next: Editor | null) => { editor.current = next; }, []);
 
   // The engine adds the citations and the literature after the text, so the paper is taken again once it settles.
@@ -85,12 +91,32 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   now.current = { props, work, screen, sheet, texts };
 
   const [attempt, setAttempt] = useState(0);
-  const refresh = async () => {
-    if (now.current.screen.unread.text) setAttempt((n) => n + 1);
+  /** True when nothing is missing any more. */
+  const reload = async (): Promise<boolean> => {
     const read = await readAfterSubmission(assignmentId, {}, now.current.work.submitted).catch(() => null);
-    if (!alive.current) return;
-    if (read?.kind === "ready") setWork(read.work);
-    else if (read?.kind === "signedOut") now.current.props.onSignedOut();
+    if (!alive.current) return true;
+    if (read?.kind === "ready") { setWork(read.work); return read.work.unread.length === 0; }
+    if (read?.kind !== "signedOut") return false;
+    now.current.props.onSignedOut();
+    return true;
+  };
+  /** The notice line of the frame on screen; another state of the work starts a new frame. */
+  const say = useRef<ReaderKit["message"] | null>(null);
+  const [failures, setFailures] = useState(0);
+  useEffect(() => { if (failures > 0) say.current?.("Ni ovaj put nije sve učitano. Pokušaj ponovno malo kasnije.", true); }, [failures]);
+  const retrying = useRef(false);
+  const refresh = async () => {
+    if (retrying.current) return;
+    retrying.current = true;
+    say.current?.("");
+    let text: Promise<boolean> | true = true;
+    if (now.current.screen.unread.text) {
+      text = new Promise<boolean>((resolve) => { textRead.current = resolve; });
+      setAttempt((n) => n + 1);
+    }
+    const read = await Promise.all([reload(), text]);
+    retrying.current = false;
+    if (alive.current && !read.every(Boolean)) setFailures((n) => n + 1);
   };
   const loading = useRef(new Set<number>());
   const [place, setPlace] = useState<HTMLElement | null>(null);
@@ -132,13 +158,13 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   };
   const [notice, setNotice] = useState("");
   const [more, setMore] = useState(false);
-  const parts = studentParts({
+  const own = studentParts({
     screen: () => now.current.screen,
     refresh: () => void refresh(),
     reply: async (thread, text) => {
       const outcome = await replyComment(thread, text, () => alive.current).catch(() => "unavailable" as const);
       if (outcome !== "ok") return REFUSED[outcome];
-      await refresh();
+      await reload();
       return null;
     },
     saveConclusion: () => {
@@ -149,6 +175,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
     openMore: () => setMore(true),
     worksHref: props.worksHref,
   });
+  const parts = (kit: ReaderKit) => { say.current = kit.message; return own(kit); };
 
   return (
     <>

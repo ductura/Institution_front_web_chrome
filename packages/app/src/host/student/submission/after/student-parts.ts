@@ -14,12 +14,13 @@ export type StudentScreen = {
   readonly tasks: readonly { readonly id: string; readonly text: string; readonly anchor: Anchor | null }[];
   readonly replayHref: string | null;
   /** What could not be read, so the screen says so instead of showing nothing. */
-  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly comments: boolean; readonly tasks: boolean };
+  readonly unread: { readonly text: boolean; readonly standing: boolean; readonly history: boolean; readonly comments: boolean; readonly tasks: boolean };
 };
 export type StudentActions = {
   readonly screen: () => StudentScreen;
   /** Null when the reply was sent, otherwise why not. */
   readonly reply: (thread: string, text: string) => Promise<string | null>;
+  /** Reads again what could not be read, and says so when something is still missing. */
   readonly refresh: () => void;
   readonly saveConclusion: () => void;
   readonly openEditor: () => void;
@@ -54,7 +55,7 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
     const { state, about, submittedAt, unread } = s();
     return `<section class="fr-proof"><div class="fr-between"><h2>${NASLOV[state]}</h2><span class="fr-status">${I("LockKeyhole", 15)} Zaključano</span></div>
  <div class="fr-dateline">${I("CalendarDays", 16)} ${h(submittedAt)}</div>
- <p class="st-opis">${h(about)}</p>${unread.standing ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
+ <p class="st-opis">${h(about)}</p>${unread.standing || unread.history ? B("osvjezi", "Pokušaj ponovno", "", "quiet") : ""}
  ${kit.timeline()}
  <div class="fr-row st-potvrda">${B("proof", "Preuzmi potvrdu", "FileDown", "secondary")}${B("view:receipt", "Podaci o predaji", "", "quiet")}</div></section>`;
   }
