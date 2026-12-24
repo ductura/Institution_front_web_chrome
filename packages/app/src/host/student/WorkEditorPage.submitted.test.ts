@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const ID = "11111111-1111-4111-8111-111111111111";
-const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1" } } } };
+const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1", submissionId: "submission-1" } } } };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
 vi.mock("../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
@@ -25,6 +25,8 @@ vi.mock("../../../../../src/components/editor/mentor/work-state/submitted-work-r
 vi.mock("../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx", () => ({ ReadOnlyMentor: () => null }));
 vi.mock("./direct-edit-setting/DirectEditSetting", () => ({ DirectEditSettingHost: () => null }));
 vi.mock("../editor/comments/CommentsHost", () => ({ CommentsHost: () => null }));
+const submissionStyle = vi.hoisted(() => vi.fn(async () => ({ kind: "failed" })));
+vi.mock("../shared/submission-styles", () => ({ readStudentSubmissionStyle: submissionStyle }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +55,11 @@ describe("WorkEditorPage, a submitted work", { timeout: 120000 }, () => {
     expect(el.querySelector("footer")?.textContent).toContain("Predano 8. 11. 2026., 22:30");
     expect(el.querySelector("footer")?.textContent).toContain("Rad je predan, tekst je zaključan");
     expect(el.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]').length).toBe(0);
+  });
+  it("asks for the style of the submission on the receipt (D-332)", async () => {
+    submissionStyle.mockClear();
+    await open();
+    expect(submissionStyle).toHaveBeenCalledWith(expect.anything(), ID, "submission-1");
   });
   it("without a readable receipt the footer keeps the plain read-only chip", async () => {
     answer.receipt = { kind: "nepoznato" };

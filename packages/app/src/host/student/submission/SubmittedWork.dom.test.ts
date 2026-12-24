@@ -20,8 +20,12 @@ vi.mock("../../../../../../src/client/api.ts", async (importOriginal) => ({
   },
 }));
 
+const submissionStyle = vi.hoisted(() => vi.fn());
+vi.mock("../../shared/submission-styles", () => ({ readStudentSubmissionStyle: submissionStyle }));
+
 import { slidesRevisionZeroDocument, slidesSnapshotText, type SlidesDocument } from "../../../../../editor-core/src/slides/index";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { citationStyleText } from "../../editor/citation-styles/messages.hr";
 import { SubmittedWork } from "./SubmittedWork";
 import { submittedBlocksOf } from "./submitted-text";
 
@@ -57,11 +61,11 @@ describe("submittedBlocksOf", () => {
 describe("SubmittedWork", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
-  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string, slides?: boolean) => {
+  const mount = async (documentId: string | undefined, revision: number | undefined, assignmentId?: string, slides?: boolean, submissionId?: string) => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId, slides })); });
+    await act(async () => { root?.render(h(SubmittedWork, { documentId, revision, assignmentId, slides, submissionId })); });
     return host;
   };
 
@@ -139,6 +143,31 @@ describe("SubmittedWork", () => {
     const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001");
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     expect(host.querySelector("[data-sheet-footnotes]")?.textContent).toContain("Ogledna bilješka koja se mora moći pročitati");
+    answer.style = { ok: false, status: 503 };
+  });
+  it("keeps the style of the submission, not the institution's present one (D-332)", async () => {
+    const drawn = async (style: unknown) => {
+      answer.value = { ok: true, status: 200, body: { revision: 2, document: noted() } };
+      answer.style = { ok: true, status: 200, body: { citationStyle: "fusnote" } };
+      submissionStyle.mockResolvedValue(style);
+      calls.length = 0;
+      const host = await mount("izmisljeni-rad-0004", 2, "izmisljeni-zadatak-0001", undefined, "izmisljena-predaja-0001");
+      await act(async () => { await new Promise((done) => setTimeout(done, 100)); });
+      const label = host.querySelector("[data-cite-label]")?.getAttribute("data-cite-label");
+      const text = host.textContent ?? "";
+      act(() => root?.unmount()); root = undefined;
+      return { label, text };
+    };
+    const apa = await drawn({ kind: "ready", citationStyle: "apa" });
+    expect(submissionStyle.mock.calls[0]!.slice(1)).toEqual(["izmisljeni-zadatak-0001", "izmisljena-predaja-0001"]);
+    expect(calls).not.toContain("student.text-check-config.get");
+    expect(apa.label).toBe("(Alfa, 2020, str. 3)");
+    expect(apa.text).not.toContain(citationStyleText.readFailed);
+    for (const kind of ["failed", "signedOut"]) {
+      const shown = await drawn({ kind });
+      expect(shown.label).toBe("(Alfa, 2020: 3)");
+      expect(shown.text).toContain(citationStyleText.readFailed);
+    }
     answer.style = { ok: false, status: 503 };
   });
   it("shows the literature list under the locked text without an assignment", async () => {

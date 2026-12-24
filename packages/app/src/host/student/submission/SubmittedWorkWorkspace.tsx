@@ -21,16 +21,18 @@ type SubmittedProps = Omit<ComponentProps<typeof StudentWorkFrame>, "children" |
   assignmentId: string;
   documentId: string | undefined;
   revision: number | undefined;
+  /** The submission shown; its text keeps the citation style it was submitted in. */
+  submissionId: string | undefined;
   banner: ReactNode;
   status: ReactNode | ((words: number | null) => ReactNode);
 };
 
 export function SubmittedWorkWorkspace(props: SubmittedProps) {
   // A new receipt must not inherit the previous text, word count or preview while it loads.
-  return <ReceiptWorkspace key={JSON.stringify([props.assignmentId, props.documentId, props.revision])} {...props} />;
+  return <ReceiptWorkspace key={JSON.stringify([props.assignmentId, props.documentId, props.revision, props.submissionId])} {...props} />;
 }
 
-function ReceiptWorkspace({ assignmentId, documentId, revision, banner, status, ...frame }: SubmittedProps) {
+function ReceiptWorkspace({ assignmentId, documentId, revision, submissionId, banner, status, ...frame }: SubmittedProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [words, setWords] = useState<number | null>(null);
   useSubmittedMentorPreview(words === null ? undefined : documentId, revision);
@@ -55,7 +57,7 @@ function ReceiptWorkspace({ assignmentId, documentId, revision, banner, status, 
         <StudentFacts assignmentId={assignmentId} documentId={documentId} summary={summary} replayHref={replayLink(replayHref, "submitted")} />
       </>}
       <SheetNote>{messagesHr.editor.submittedReadOnly}</SheetNote>
-      <SubmittedWork assignmentId={assignmentId} documentId={documentId} revision={revision} showToolbar={false} onEditor={setEditor} onWordCount={setWords} />
+      <SubmittedWork assignmentId={assignmentId} documentId={documentId} revision={revision} submissionId={submissionId} showToolbar={false} onEditor={setEditor} onWordCount={setWords} />
     </StudentWorkFrame>
   </WorkspaceDocument.Provider>;
 }

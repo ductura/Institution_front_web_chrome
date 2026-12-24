@@ -9,16 +9,20 @@
 // 503 for them today, so on a slides assignment they are then read as the sheet summary reads a submitted sheet
 // (evidence.open.post). A text work never takes that way.
 import { Editor } from "@tiptap/core";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "@/client/api";
 
 import { coreExtensionsFor } from "../../../../../editor-core/src/editor/schema";
+import { effectiveStyle, type EffectiveStyle } from "../../editor/bibliography/student/styled-entries";
 import { SheetLiterature, type LiteratureEditor } from "../../editor/bibliography/student/SheetLiterature";
+import { institutionStyleOf, type InstitutionStyleRead } from "../../editor/citation-styles/use-institution-style";
 import { CitationLabels } from "../../editor/sources-mention/CitationLabels";
 
 import type { SlidesDocument } from "../../../../../editor-core/src/slides/index.ts";
 import { parseRevisionDocument } from "../../shared/slides/document.ts";
+import { readStudentSubmissionStyle } from "../../shared/submission-styles";
+import { submissionStylesCall } from "../../shared/submission-styles-transport";
 import { readTeam } from "../work-team/read";
 
 import { SubmittedSlides } from "./SubmittedSlides";
@@ -116,8 +120,25 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
   return out;
 }
 
+/** D-332: the style the work was submitted in, or undefined when the caller does not name the submission. */
+function useSubmissionStyle(assignmentId: string | undefined, submissionId: string | undefined): EffectiveStyle | undefined {
+  const named = assignmentId !== undefined && submissionId !== undefined;
+  const [state, setState] = useState<{ readonly of: string; readonly read: InstitutionStyleRead } | null>(null);
+  useEffect(() => {
+    if (assignmentId === undefined || submissionId === undefined) return;
+    let live = true;
+    void readStudentSubmissionStyle(submissionStylesCall, assignmentId, submissionId).then((style) => {
+      if (live) setState({ of: submissionId, read: style.kind === "ready" ? institutionStyleOf(style.citationStyle) : { kind: "error" } });
+    });
+    return () => { live = false; };
+  }, [assignmentId, submissionId]);
+  // One object per read: the labels are drawn again whenever the style they get changes.
+  const read = state !== null && state.of === submissionId ? state.read : null;
+  return useMemo(() => (named ? effectiveStyle(read ?? { kind: "loading" }) : undefined), [named, read]);
+}
+
 /** The real editor with editable false; the same `manuscript` class and ProseMirror styles as the student sheet. */
-function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedEditorContent; assignmentId?: string; onEditor?: (editor: Editor | null) => void }) {
+function ReadOnlyEditor({ source, assignmentId, style, onEditor }: { source: SubmittedEditorContent; assignmentId?: string; style?: EffectiveStyle; onEditor?: (editor: Editor | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   useEffect(() => {
@@ -152,16 +173,18 @@ function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedE
   return (
     <>
       <div ref={host} data-submitted-text="" data-submitted-editor="" />
-      {editor && <CitationLabels editor={editor} assignmentId={assignmentId} />}
-      {editor && <SheetLiterature editor={editor as unknown as LiteratureEditor} assignmentId={assignmentId} readOnly />}
+      {editor && <CitationLabels editor={editor} assignmentId={assignmentId} shown={style} />}
+      {editor && <SheetLiterature editor={editor as unknown as LiteratureEditor} assignmentId={assignmentId} shown={style} readOnly />}
     </>
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId, slides = false, showToolbar = true, onEditor, onWordCount }: {
+export function SubmittedWork({ documentId, revision, assignmentId, submissionId, slides = false, showToolbar = true, onEditor, onWordCount }: {
   documentId: string | undefined;
   revision: number | undefined;
   assignmentId?: string;
+  /** The submission shown; its citations and literature keep the style of the moment it was submitted. */
+  submissionId?: string;
   /** The assignment asks for slides. */
   slides?: boolean;
   /** The shared workspace already supplies the locked toolbar. */
@@ -180,6 +203,7 @@ export function SubmittedWork({ documentId, revision, assignmentId, slides = fal
     return () => { live = false; };
   }, [documentId, revision, assignmentId, slides]);
 
+  const style = useSubmissionStyle(assignmentId, submissionId);
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
   useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   return (
@@ -193,7 +217,7 @@ export function SubmittedWork({ documentId, revision, assignmentId, slides = fal
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "slides" && <SubmittedSlides document={shown.document} />}
       {shown.kind === "text" && (shown.editor
-        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} onEditor={onEditor} />
+        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} style={style} onEditor={onEditor} />
         : (
           <article aria-label={t.text} data-submitted-text="" tabIndex={0}>
             <Blocks blocks={shown.blocks} />

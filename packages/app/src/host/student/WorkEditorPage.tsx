@@ -128,12 +128,12 @@ const openStyleDialog = () => { requestSampleA("style"); };
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }, slides = false): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { submissionId?: string; documentId?: string; revision?: number }, slides = false): ReactNode {
   if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} slides={slides} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} submissionId={submitted?.submissionId} slides={slides} />
       </>
     );
   }
@@ -419,7 +419,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
       if (frame.view === "submission" && kind === "text" && !spreadsheet) {
         return setShown({ kind: "page", node: <SubmittedWorkWorkspace assignmentId={assignmentId}
-          documentId={receipt?.documentId} revision={receipt?.revision} base={base} title={title ?? t.workspace.title}
+          documentId={receipt?.documentId} revision={receipt?.revision} submissionId={receipt?.submissionId} base={base} title={title ?? t.workspace.title}
           byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution,
             course: read.kind === "ready" ? read.course : null, author: kept === null ? displayName : null }}
           header={topBar} headerNote={practiceNote}
