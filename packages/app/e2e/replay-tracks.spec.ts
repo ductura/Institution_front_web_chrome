@@ -21,9 +21,12 @@ for (const role of ["student", "teacher"] as const) {
     await jump.tap();
     const player = page.locator("[data-rp-window]");
     await expect(player).toBeVisible();
-    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("2");
-    await player.getByLabel("Prijeđi na sesiju").selectOption("3");
-    await player.getByRole("button", {name:"Zatvori", exact:true}).first().tap();
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("2");
+    // The rows of the sessions: from the settings on a phone, from the bar's own button on a desktop.
+    if (role === "student") await player.getByRole("button", {name:"Postavke", exact:true}).tap();
+    await player.getByRole("button", {name:role === "student" ? "Prikaži trake sesija" : "Sesije", exact:true}).tap();
+    await player.locator("#rp-lanes button").nth(2).tap();
+    await player.getByRole("button", {name:"Natrag na reprodukciju rada", exact:true}).tap();
     await expect(player).toBeHidden();
     await expect(tracks.locator("button[aria-current=step]")).toHaveCount(1);
     await expect(rows.last().locator("button[aria-current=step]")).toHaveCount(1);

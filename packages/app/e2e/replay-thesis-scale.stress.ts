@@ -47,9 +47,14 @@ for (const count of [100, 300]) {
       const before = await heapMiB();
       await page.getByRole("button", { name: "Reproduciraj cijeli rad", exact: true }).click();
       const modal = page.locator("[data-rp-window]");
-      await modal.getByLabel("Brzina", { exact: true }).selectOption("16");
+      await modal.getByRole("button", { name: "Postavke", exact: true }).click();
+      await modal.getByRole("button", { name: "Ostalo, Otvori", exact: true }).click();
+      await modal.getByLabel("Sve brzine", { exact: true }).selectOption("16");
+      await modal.getByRole("button", { name: "Zatvori prozor", exact: true }).click();
+      // The settings paused the replay.
+      await modal.getByRole("button", { name: "Pokreni", exact: true }).first().click();
       const timing = await modal.evaluate(async (el, end) => {
-        const slider = el.querySelector<HTMLInputElement>('input[aria-label="Pomak kroz cijeli rad"]')!;
+        const slider = el.querySelector<HTMLInputElement>('input[aria-label="Položaj u zapisu"]')!;
         const start = performance.now(), intervals: number[] = [];
         let last = start;
         while (Number(slider.value) < end && last - start < 120000) {
@@ -96,7 +101,7 @@ for (const count of [100, 300]) {
     const found = Date.now();
     await view.getByRole("button", { name: "Otvori u reprodukciji" }).click();
     const player = page.locator("[data-rp-window]");
-    const slider = player.getByLabel("Pomak kroz cijeli rad");
+    const slider = player.getByLabel("Položaj u zapisu");
     await expect(slider).toHaveValue(String(total));
     const sheet = player.getByRole("document");
     await expect(sheet).toContainText(query);

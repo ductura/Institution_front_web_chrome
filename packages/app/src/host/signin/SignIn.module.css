@@ -52,8 +52,7 @@
   min-height: 44px;
   text-decoration: none;
   color: var(--ink);
-  font: 600 23px/1 var(--ff-ui);
-  letter-spacing: -0.03em;
+  font: 500 24px / 1 var(--ff-brand);
 }
 
 .brand svg {
@@ -464,13 +463,11 @@
 
 .footBrand .brand {
   gap: 10px;
-  font-size: 18px;
 }
 
 .footBrand small {
   margin-left: 6px;
   font: 400 14px / 1 var(--ff-ui);
-  letter-spacing: 0;
   color: var(--ink-3);
 }
 
