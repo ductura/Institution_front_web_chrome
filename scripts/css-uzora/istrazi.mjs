@@ -8,7 +8,7 @@ const UVIJEK = ["Escape", "Enter", "Space", "ArrowDown", "ArrowUp", "ArrowRight"
 /** Riječ koje u oglednim radovima ima, pa pretraga daje rezultate. */
 const UPIS = "rad";
 /** Od skupine jednakih redaka veće od `skupina` potpuno se ispituje `uzorak` njih, a ostali samo klikom. */
-export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 80 };
+export const GRANICE = { kontrola: 500, dubina: 4, skupina: 8, uzorak: 4, tab: 400 };
 
 export class Pokrivenost {
   ispitane = new Map(); kratke = new Set(); preskocene = new Map(); radnji = 0; tipke = new Set(); prekidi = new Set(); nedosegnuto = new Set(); stanja = []; tabova = 0;

@@ -93,7 +93,7 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | `stanja` | Vlastiti niz koraka uz istraživanje: `{ "ime": "...", "koraci": [["klik", "#a"], ["tipka", "Escape"]] }`. `koraciNas` kad su selektori kod nas drukčiji. Uspoređuje se nakon svakog koraka. |
 | `probniPodaci` | Ogledna imena, naslovi i datumi iz uzora kojih kod nas ne smije biti: tekst, `{ "selektor" }` na uzoru ili `{ "datoteka" }` (JSON popis). Vrijednost koja se kod nas vidi u bilo kojem stanju je razlika vrste `probni`. Bez polja usporedba nije potpuna. `false` isključuje provjeru (uzor prema samom sebi, ili podaci namjerno isti kao u uzoru), i to piše u završnom retku. |
 | `preskoci` | Kontrole koje se ne ispituju: `selektor` i `razlog`. |
-| `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 80 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
+| `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 400 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
 
 Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
 

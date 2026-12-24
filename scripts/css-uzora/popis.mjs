@@ -351,13 +351,14 @@ export function kontrole(preskoci) {
     if (!nativna && !e.matches(ULOGE) && slusa.length === 0 && !ruka && e.tagName !== "LABEL") return;
     if (e.tagName === "LABEL" && !e.control) return;
     const djelovanje = [...e.attributes].filter((a) => /^(data-|aria-controls|href|name|value)/.test(a.name)).map((a) => [a.name, a.value]);
-    // Element s id-om isti je i kad mu se tekst ili stanje promijeni.
-    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [oblik(e), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), oblik(e.parentElement)].join("¦");
+    // Element s id-om isti je i kad mu se tekst ili stanje promijeni. Vlastite klase nose stanje („tu”, „is-on”), pa ne ulaze.
+    const potpis = e.id ? `${e.tagName.toLowerCase()}#${e.id}` : [e.tagName.toLowerCase(), cisto(e.getAttribute("aria-label") ?? e.textContent).slice(0, 60), JSON.stringify(djelovanje), oblik(e.parentElement)].join("¦");
     const redni = brojac.get(potpis) ?? 0;
     brojac.set(potpis, redni + 1);
     const r = e.getBoundingClientRect();
     const c = getComputedStyle(e);
-    const vidljiva = r.width > 0 && r.height > 0 && c.visibility === "visible" && c.pointerEvents !== "none" && Number(c.opacity) > 0;
+    // Proziran klizač ili kvačica preko crteža prava je kontrola: ne vidi se, ali prima miš i tipkovnicu.
+    const vidljiva = r.width > 0 && r.height > 0 && c.visibility === "visible" && c.pointerEvents !== "none" && (Number(c.opacity) > 0 || e.tagName === "INPUT");
     const izvanProzora = Boolean(e.closest("[inert]")) || Boolean(modalni && !modalni.contains(e));
     const skupina = [oblik(e), e.getAttribute("role") ?? "", e.getAttribute("type") ?? "", oblik(e.parentElement), djelovanje.map(([k, v]) => `${k}=${k.startsWith("data-") ? v.split(/[:\d]/)[0].slice(0, 20) : ""}`).join()].join("¦");
     nadjene.push({
