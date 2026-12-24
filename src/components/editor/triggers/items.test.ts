@@ -159,10 +159,24 @@ describe("ED-POB-126: a place in the work after @", () => {
     expect(labels("tablica 7")).toEqual([]);
   });
 
-  it("keeps the sources beside the places, the named kind first", () => {
-    expect(labels("tabl")).toEqual(["Tablica 1. Kućno kompostiranje po gradovima", "Tablić (2026)", editorTriggersHr.addSource]);
+  it("keeps the sources beside the places, a fully named kind first", () => {
+    expect(labels("tablica")).toEqual(["Tablica 1. Kućno kompostiranje po gradovima", editorTriggersHr.addSource]);
+    // The start of a word may be an author's name: Enter then cites the source, as before.
+    expect(labels("tabl")).toEqual(["Tablić (2026)", "Tablica 1. Kućno kompostiranje po gradovima", editorTriggersHr.addSource]);
     // A word of the caption finds every place that carries it, in the order of the work.
     expect(labels("kućno")).toEqual(["1. Kućno kompostiranje", "Tablica 1. Kućno kompostiranje po gradovima", editorTriggersHr.addSource]);
+  });
+
+  it("cites the author whose name begins as a kind of place", () => {
+    const author: Source = { id: "sliskovic", label: "Slišković (2026)", title: "Ogledni izvor", search: "Iva Slišković" };
+    const found = triggerItems({ mode: "at", query: "sli", from: 0, to: 4 }, [author], { refer: vi.fn() }, vi.fn(), paragraph);
+    expect(found.map(({ label }) => label).slice(0, 2)).toEqual(["Slišković (2026)", "Slika 1. Kompostište u dvorištu"]);
+  });
+
+  it("names a formula by its number, not by its source", () => {
+    const [formula] = ask("formula 1");
+    expect(formula?.label).toBe("Formula (1)");
+    expect(formula?.tex).toBeTruthy();
   });
 
   it("stays a source list for a short query, in a heading and where references are not written", () => {

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@ductura/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
-import { crossReferenceTargets } from "@/editor/cross-references";
+import { crossReferenceTargets, type CrossReferenceTarget } from "@/editor/cross-references";
 import { useEscLayer } from "../esc-layers";
 import { OglEmpty, OglEntry, OglModal, OglNote } from "../ogl-modal/OglModal";
+import { FormulaDrawing } from "./FormulaDrawing";
 import { crossReferenceMessages as t } from "./messages.hr";
 import styles from "./CrossReferenceDialog.module.css";
 
@@ -47,17 +48,21 @@ function sectionsOf(document: ProseMirrorNode, includeFirstLevelChapters: boolea
   })).filter(({ items }) => items.length > 0);
 }
 
+function TargetName({ target: { label, tex } }: { target: CrossReferenceTarget }) {
+  return <>{label}{tex && <> <FormulaDrawing tex={tex} /></>}</>;
+}
+
 function InsertReference({ document, onInsert, onPick, includeFirstLevelChapters, onClose }: InsertProps) {
   const [error, setError] = useState(false);
   const sections = sectionsOf(document, includeFirstLevelChapters);
   return (
-    <OglModal title={t.title} onClose={onClose} error={error ? t.unavailable : undefined}>
+    <OglModal title={t.title} onClose={onClose} error={error ? t.insertUnavailable : undefined}>
       {sections.length === 0 && <OglEmpty>{t.empty}</OglEmpty>}
       {onPick && sections.length > 0 && <OglEntry icon="Search" title={t.pick} small={t.pickHint} onClick={onPick} />}
       {sections.map(({ label, items }) => (
         <section aria-label={label} key={label}>
           <h3>{label}</h3>
-          {items.map((target) => <OglEntry key={target.id} icon="Hash" title={target.label}
+          {items.map((target) => <OglEntry key={target.id} icon="Hash" title={<TargetName target={target} />}
             onClick={() => { if (onInsert(target.id)) onClose(); else setError(true); }} />)}
         </section>
       ))}
@@ -99,7 +104,7 @@ function ReadReference(props: ReadProps) {
         {sections.map(({ label, items }) => (
           <section aria-label={label} key={label}>
             <h3>{label}</h3>
-            {items.map((item) => <OglEntry key={item.id} icon="Hash" title={item.label}
+            {items.map((item) => <OglEntry key={item.id} icon="Hash" title={<TargetName target={item} />}
               onClick={() => finish(onChange(item.id))} />)}
           </section>
         ))}
@@ -112,7 +117,7 @@ function ReadReference(props: ReadProps) {
     <Popover key="read" open label={t.title} anchor={anchor} onClose={props.onClose}>
       <p className={styles.name}>{t.title}</p>
       <p className={styles.text}>
-        {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : target.label) : t.missing}
+        {target ? (target.group === "chapters" ? `${t.heading} ${target.label}` : <TargetName target={target} />) : t.missing}
       </p>
       {target && <p className={styles.hint}>{t.hint}</p>}
       {error && <p className={styles.error} role="alert">{t.unavailable}</p>}

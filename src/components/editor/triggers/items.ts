@@ -53,7 +53,7 @@ export function blockedHere(id: Command, at: ResolvedPos): string | null {
 }
 
 export type Trigger = { mode: "at" | "slash" | "cite"; query: string; from: number; to: number };
-export type Item = { id: string; label: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
+export type Item = { id: string; label: string; tex?: string; hint: string; disabled?: boolean; run?: () => void; transform?: (chain: BuiltInChain) => BuiltInChain };
 
 /** ED-POB-126: only a kind of place may be followed by more words, "@slika kompost" or "@poglavlje 1.2". */
 const PLACE_QUERY = /(?:^|[\s(\uFFFC])@((?:slika|tablica|formula|jednadžba|ispis|poglavlje|naslov|definicija|teorem|lema|korolar|primjer|napomena)(?: [\p{L}\d.]{0,14}){1,3})$/iu;
@@ -79,7 +79,7 @@ function commandRank(id: Command, query: string): 0 | 1 | null {
 
 const PLACE_WORDS: Partial<Record<CrossReferenceGroup, string>> = { chapters: "poglavlje naslov", equations: "formula jednadžba", listings: "ispis kod" };
 
-/** ED-POB-126: the places "@slika kompost" finds by kind, number and caption; `byKind` when the query names the kind. */
+/** ED-POB-126: the places "@slika kompost" finds by kind, number and caption; `byKind` when the query names the whole kind. */
 function placeItems(query: string, refer: Actions["refer"], at: ResolvedPos | undefined): { places: Item[]; byKind: boolean } {
   const type = at?.doc.type.schema.nodes.crossReference;
   const words = folded(query).split(" ").map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
@@ -88,12 +88,12 @@ function placeItems(query: string, refer: Actions["refer"], at: ResolvedPos | un
   if (!refer || !at || !type || kind.length < 3 || at.parent.type.name === "heading"
     || !at.parent.canReplaceWith(at.index(), at.index(), type)) return { places: [], byKind: false };
   let byKind = false;
-  const places = crossReferenceTargets(at.doc).flatMap(({ id, group, label }): Item[] => {
-    const caption = folded(label).split(/[\s,()]+/u).map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
+  const places = crossReferenceTargets(at.doc).flatMap(({ id, group, label, tex }): Item[] => {
+    const caption = folded(`${label} ${tex ?? ""}`).split(/[\s,()]+/u).map((word) => word.replace(/\.+$/u, "")).filter(Boolean);
     const kinds = PLACE_WORDS[group] ? folded(PLACE_WORDS[group]).split(" ") : caption.slice(0, 1);
     if (!words.every((word) => [...kinds, ...caption].some((name) => name.startsWith(word)))) return [];
-    byKind ||= kinds.some((name) => name.startsWith(kind));
-    return [{ id: `target:${id}`, label, hint: t.placeGroups[group], run: () => refer(id) }];
+    byKind ||= kinds.includes(kind);
+    return [{ id: `target:${id}`, label, tex, hint: t.placeGroups[group], run: () => refer(id) }];
   });
   return { places, byKind };
 }

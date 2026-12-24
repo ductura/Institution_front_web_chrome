@@ -59,6 +59,18 @@ it("says so when the click hits no target, and goes on waiting", () => {
   press(editor.view.dom.querySelector("p")!);
   expect(calls.onPick).not.toHaveBeenCalled();
   expect(status()).toContain(t.pickMiss);
+  // The second miss is a new message, so a screen reader says it again; the way out keeps the focus.
+  const said = document.querySelector('[role="status"] p');
+  press(editor.view.dom.querySelector("p")!);
+  expect(status()).toContain(t.pickMiss);
+  expect(document.querySelector('[role="status"] p')).not.toBe(said);
+  expect(document.activeElement?.textContent).toBe(t.pickCancel);
+});
+
+it("says that the reference could not be inserted", () => {
+  calls.onPick.mockReturnValueOnce(false);
+  press(editor.view.dom.querySelector("td, th")!);
+  expect(status()).toContain(t.insertUnavailable);
 });
 
 it("gives up when the student uses another control or the work changes", () => {
@@ -66,8 +78,11 @@ it("gives up when the student uses another control or the work changes", () => {
   document.body.append(other);
   press(other, "pointerdown");
   expect(calls.onAbandon).toHaveBeenCalledOnce();
-  act(() => { editor.commands.insertContentAt(1, "a"); });
+  // Enter or Space on a control sends a click with no pointer before it.
+  press(other);
   expect(calls.onAbandon).toHaveBeenCalledTimes(2);
+  act(() => { editor.commands.insertContentAt(1, "a"); });
+  expect(calls.onAbandon).toHaveBeenCalledTimes(3);
 });
 
 it("gives the sheet back when it ends", () => {

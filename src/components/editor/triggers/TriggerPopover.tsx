@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { FormulaDrawing } from "../crossref/FormulaDrawing";
 import { useEscLayer } from "../esc-layers";
 import { moveItem, triggerAt, triggerItems, type Actions, type Item, type Source, type Trigger } from "./items";
 import { editorTriggersHr as t } from "./messages.hr";
@@ -178,7 +179,7 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
           aria-selected={item === active} aria-disabled={item.disabled || undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => pick(item)}>
-          <span>{item.label}</span><small>{item.hint}</small>
+          <span>{item.label}{item.tex && <FormulaDrawing tex={item.tex} />}</span><small>{item.hint}</small>
         </div>)}
       </div> : <p className={styles.empty} role="status">{menu?.trigger.mode === "slash" ? t.empty : t.noSources}</p>}
     </Popover>

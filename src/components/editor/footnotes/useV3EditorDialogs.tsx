@@ -113,6 +113,8 @@ export function useV3EditorDialogs(
   const writable = () => !active.isDestroyed && active.isEditable && active.state.doc === request.document;
   const insert = (attrs: Attrs) => {
     if (request.mode !== "insert" || !writable()) return false;
+    // While the target is picked on the sheet, the caret may have moved; the work has not (writable), so it goes back.
+    if (request.picking) active.commands.setTextSelection({ from: request.from, to: request.to });
     const { selection } = active.state;
     if (selection.from !== request.from || selection.to !== request.to) return false;
     const tr = insertAcademicAtom(active.state, confirmedWorkSchemaVersion, request.kind, attrs);

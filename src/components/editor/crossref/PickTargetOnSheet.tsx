@@ -1,12 +1,13 @@
 "use client";
 
 import type { Editor } from "@tiptap/core";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ToastRegion } from "@ductura/ui";
 
 import { crossReferenceTargets } from "../../../../packages/editor-core/src/editor/cross-references";
 import { useEscLayer } from "../esc-layers";
 import { crossReferenceMessages as t } from "./messages.hr";
+import styles from "./PickTargetOnSheet.module.css";
 
 type Props = {
   editor: Editor;
@@ -18,8 +19,8 @@ type Props = {
   onAbandon: () => void;
 };
 
-/** The one button is pressed by touch as well, on any width. */
-const TOUCH = { "--target-dense": "44px" } as CSSProperties;
+/** A phone has no Esc key, and its student taps. */
+const touch = () => window.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches ?? false;
 const CONTROL = "button, a, input, select, textarea, [role=\"button\"]";
 
 /** The innermost place a reference can point to under the pointer. */
@@ -34,11 +35,12 @@ function targetUnder(editor: Editor, node: Node): string | null {
 export function PickTargetOnSheet({ editor, onPick, onClose, onAbandon }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   // The live region is on the page before its text, so a screen reader announces it.
-  const [text, setText] = useState("");
-  const shown = text !== "";
+  // Every message is a new toast, so that a second miss is announced as well.
+  const [message, setMessage] = useState({ id: 0, text: "" });
+  const say = useCallback((text: string) => setMessage(({ id }) => ({ id: id + 1, text })), []);
   useEscLayer(true, onClose);
-  useEffect(() => { setText(t.pickStatus); }, []);
-  useEffect(() => { if (shown) bar.current?.querySelector("button")?.focus(); }, [shown]);
+  useEffect(() => { say(touch() ? t.pickStatusTouch : t.pickStatus); }, [say]);
+  useEffect(() => { if (message.id > 0) bar.current?.querySelector("button")?.focus(); }, [message.id]);
 
   useEffect(() => {
     const sheet = editor.view.dom;
@@ -49,7 +51,8 @@ export function PickTargetOnSheet({ editor, onPick, onClose, onAbandon }: Props)
     const pointer = (event: Event) => {
       if (!(event.target instanceof Node)) return;
       if (!sheet.contains(event.target)) {
-        if (event.type === "pointerdown" && event.target instanceof Element && event.target.closest(CONTROL)
+        // A control pressed from the keyboard sends only a click, with no count.
+        if ((event.type === "pointerdown" || (event.type === "click" && (event as MouseEvent).detail === 0)) && event.target instanceof Element && event.target.closest(CONTROL)
           && !bar.current?.contains(event.target)) onAbandon();
         return;
       }
@@ -57,8 +60,8 @@ export function PickTargetOnSheet({ editor, onPick, onClose, onAbandon }: Props)
       event.stopImmediatePropagation();
       if (event.type !== "click") return;
       const id = targetUnder(editor, event.target);
-      if (id === null) setText(t.pickMiss);
-      else if (!onPick(id)) setText(t.unavailable);
+      if (id === null) say(touch() ? t.pickMissTouch : t.pickMiss);
+      else if (!onPick(id)) say(t.insertUnavailable);
     };
     const events = ["pointerdown", "mousedown", "click"] as const;
     for (const name of events) page.addEventListener(name, pointer, true);
@@ -68,11 +71,11 @@ export function PickTargetOnSheet({ editor, onPick, onClose, onAbandon }: Props)
       editor.off("update", onAbandon);
       sheet.style.cursor = cursor;
     };
-  }, [editor, onPick, onAbandon]);
+  }, [editor, onPick, onAbandon, say]);
 
   return (
-    <div ref={bar} style={TOUCH}>
-      <ToastRegion toasts={shown ? [{ id: 1, text, tone: "neutral" }] : []} onDismiss={onClose}
+    <div ref={bar} className={styles.bar}>
+      <ToastRegion toasts={message.id > 0 ? [{ ...message, tone: "neutral" }] : []} onDismiss={onClose}
         label={t.pickLabel} closeLabel={t.pickCancel} />
     </div>
   );

@@ -6,6 +6,8 @@ export const crossReferenceMessages = {
   pick: "Odaberi na listu",
   pickHint: "kliknite tablicu, sliku, formulu ili naslov",
   pickStatus: "Kliknite tablicu, sliku, formulu ili naslov na listu. Esc odustaje.",
+  pickStatusTouch: "Dodirnite tablicu, sliku, formulu ili naslov na listu.",
+  pickMissTouch: "Ovdje nema ničega na što se može uputiti. Dodirnite tablicu, sliku, formulu ili naslov.",
   pickMiss: "Ovdje nema ničega na što se može uputiti. Kliknite tablicu, sliku, formulu ili naslov.",
   pickLabel: "Odabir cilja uputnice",
   pickCancel: "Odustani",
@@ -21,5 +23,6 @@ export const crossReferenceMessages = {
   change: "Promijeni cilj",
   back: "Natrag",
   remove: "Ukloni",
+  insertUnavailable: "Referencu sada nije moguće umetnuti.",
   unavailable: "Referencu sada nije moguće promijeniti.",
 } as const;
