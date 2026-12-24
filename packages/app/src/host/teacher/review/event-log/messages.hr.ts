@@ -54,6 +54,7 @@ export const eventLogMessages = {
     "ai-transfer": "umetnuto iz Asistenta",
     other: "vrsta koju ovaj pregled ne poznaje",
   },
+  restored: (revision: number) => `vraćena verzija ${revision}`,
   pasteOrigin: {
     "ai-response": "zalijepljeno, navedeno podrijetlo: odgovor Asistenta",
     "source-notebook": "zalijepljeno, navedeno podrijetlo: bilježnica izvora",
