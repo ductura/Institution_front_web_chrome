@@ -2,6 +2,7 @@
 // extensions, the students and (when it can) the task name, course and current deadline through a port in
 // src/client; a part the read does not give is left out or said as unavailable, never guessed. No network call here.
 import { dayHr, momentHr as formatDateTimeHr } from "../n12/model";
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { zagrebInstant, zagrebLocalMinute, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import { EXTENSION_REASONS, type DeadlineExtension, type ExtensionDraft, type ExtensionStudent, type RecordOutcome } from "../../../../../../src/client/deadline-extensions";
 import { n13Messages as text } from "./messages.hr";
@@ -9,7 +10,8 @@ import { n13Messages as text } from "./messages.hr";
 export type N13Context = { readonly task: string | null; readonly course: string | null; readonly dueAt: string | null };
 
 /** One student's recorded submission of the assignment (teacher.assignment-submissions.post); only those with `submitted`. */
-export type ExtensionSubmission = { readonly studentId: string; readonly requestedMinute: string };
+/** `requestedMinute` is null while the names of the assignment are hidden (ARH-S8c). */
+export type ExtensionSubmission = { readonly studentId: string; readonly requestedMinute: string | null };
 
 export type N13Data = {
   readonly context: N13Context;
@@ -142,12 +144,13 @@ export function submissionWarning(
   if (scope === "one" && studentId === "") return null;
   if (submissions === null) return { tone: "status", bold: text.submissionsUnknown, rest: null };
   const nameOf = (id: string) => (students ?? []).find((s) => s.studentId === id)?.name ?? text.unnamed;
+  const timeOf = (s: ExtensionSubmission) => (s.requestedMinute === null ? null : formatDateTimeHr(s.requestedMinute));
   if (scope === "one") {
     const found = submissions.find((s) => s.studentId === studentId);
-    return found === undefined ? null : { tone: "status", bold: text.existingOne(nameOf(studentId), formatDateTimeHr(found.requestedMinute)), rest: text.existingRest };
+    return found === undefined ? null : { tone: "status", bold: text.existingOne(nameOf(studentId), timeOf(found)), rest: text.existingRest };
   }
   if (submissions.length === 0) return null;
-  const lines = submissions.map((s) => `${nameOf(s.studentId)} (${formatDateTimeHr(s.requestedMinute)})`).join(", ");
+  const lines = submissions.map((s) => `${nameOf(s.studentId)} (${timeOf(s) ?? HIDDEN_TIME})`).join(", ");
   return { tone: "status", bold: text.existingAll(submissions.length), rest: `${lines}. ${text.existingRest}` };
 }
 

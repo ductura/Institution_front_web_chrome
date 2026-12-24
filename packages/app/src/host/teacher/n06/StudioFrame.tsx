@@ -1,11 +1,16 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { DucturaMark } from "@ductura/ui";
+import { appHref } from "@/components/shell/nav";
+import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
+import { useHost } from "../../context";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
+import TeacherSubmitted from "../../submitted/teacher/TeacherSubmitted";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
 import { useReviewTypography } from "./ReviewTypography";
@@ -19,7 +24,7 @@ import type { TextAnchor } from "@/domain/collaboration";
 import { useNarrow } from "../work/review/CardTable";
 import type { Context } from "../work/review/model";
 import type { OutlineEntry } from "./outline-model";
-import { isSubmitted, type Facts } from "./model";
+import { handInOf, isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
 import { Icon } from "./StudioIcons";
 import { TeacherReadAloud } from "./TeacherReadAloud";
@@ -61,6 +66,7 @@ const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" }
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
 export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
   aside, below, status, timeline, children, reviewDocument, comments, changes, connection, readable, emptyDraft, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
+  const { base } = useHost();
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
@@ -79,7 +85,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const paper = useSheetTheme();
   const typography = useReviewTypography();
   const submitted = isSubmitted(facts);
-  const receipt = submitted ? facts.receipt : null;
+  const receipt = submitted ? handInOf(facts) : null;
   const studioAvailable = studioEdition !== null && (readable ||
     (emptyDraft && studioEdition === "live" && facts.state === "nije_predano" && !facts.receipt));
   // The reader can open a live draft while a receipt for an earlier submission still exists.
@@ -194,6 +200,15 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     reveal("comments", hit.thread.number);
   });
 
+  // The "Predani rad" reader sends here for what it does not have: a conversation by its number, or the tools of the review.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current || !submitted || !readable) return;
+    const params = new URLSearchParams(window.location.search), number = Number(params.get("komentar"));
+    if (params.get("alat") === "kriteriji") { sent.current = true; reveal("tools"); }
+    else if (placed.some(({ thread }) => thread.number === number)) { sent.current = true; reveal("comments", number); }
+  });
+
   const focusComment = useRef(false);
   useEffect(() => {
     if (!focusComment.current || dialog !== null || !selection) return;
@@ -235,6 +250,13 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   // ED-PREDANO-BEZ-KARTICA: a confirmed submission reads as the approved "Predani rad" screen.
   const predano = !!confirmed;
+  // It states when the work was handed in, so while the server holds the receipt back (hidden names) the work stays in this frame.
+  // The "Predani rad" reader after the prototype; this frame is its "Mentorski prikaz". Opened only by its address until it is approved.
+  if (confirmed && facts.receipt && reviewDocument && new URLSearchParams(window.location.search).get("prikaz") === "predano") {
+    const beside = (id: string | null) => { const href = liveWorkHref(id); return href === null ? null : appHref(base, href) + "?prikaz=predano"; };
+    return <TeacherSubmitted previousHref={beside(facts.previousId)} nextHref={beside(facts.nextId)} key={documentId + ":" + confirmed.version} documentId={documentId} assignmentId={facts.assignmentId} document={reviewDocument}
+      receipt={facts.receipt} studentName={facts.studentName} context={context} placed={placed} workHref={workHref} backHref={backHref} />;
+  }
   const togglePreview = () => { setFocus(false); setPreview(!preview); hide(); };
   const overview = confirmed && <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
     <summary>
@@ -304,7 +326,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
               <i />{receipt ? "Verzija " + (separate ? studioEdition : receipt.version) : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
               {receipt && <small>{separate ? "Potvrda V" + receipt.version : studioEdition === "live" && readable
-                ? "Otvoren nacrt" : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
+                ? "Otvoren nacrt" : receipt.submittedAt === null ? HIDDEN_TIME : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
             </button>
             <div className={s.spacer} />
             {submitted && <a className={s.prior} aria-label="Usporedi s ranijom verzijom" href={workHref + "/usporedba"}>

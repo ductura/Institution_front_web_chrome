@@ -17,6 +17,7 @@ export const consultationMessages = {
   versionNumber: "Verzija {revision}",
   savedVersion: "{version}, zabilježena {date}",
   submittedVersion: "{version}, predana {date}",
+  untimedVersion: "{version}, predana, {date}",
   pickVersion: "Odaberite verziju rada",
   emptyVersions: "Rad još nema dostupnih verzija.",
   loadingVersions: "Učitavam verzije rada…",

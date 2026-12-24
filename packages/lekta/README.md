@@ -81,6 +81,9 @@ node scripts/lekta-sinkron.mjs --lekta <putanja> --pristine packages/lekta/node_
 cd packages/lekta && LEKTA_IZVOR=node_modules/.lekta-izvor LEKTA_JEDNAKOST_SNIMI=1 npx vitest run ductura/jednakost.test.ts
 ```
 
+Snimke koje Lektini testovi čitaju (`toMatchFileSnapshot`, samo `tests/fixtures/*-golden.txt|json`) skripta donosi s pina.
+Vitest bi ih inače lokalno sam zapisao iz paketa, a u CI-ju pao.
+
 `ductura/pin.test.ts` drži svaku datoteku uz SHA-256 s pina, a `ductura/uvozi.test.ts` učitava svaki modul.
 `ductura/adapteri.test.ts` dokazuje isti ishod provjere postojanja i obogaćivanja kroz Ductura API kao Lekta
 s izravnim Crossrefom (svi verdikti, povučeni radovi, greške, prekid).

@@ -94,6 +94,7 @@ export function timelineEvents(
     events.push({ key: `slot:${slot.id}`, at: slot.startsAt, kind: slot.state });
   }
   for (const version of versions) {
+    if (version.savedMinute === null) continue;
     events.push({
       key: `${version.kind}:${version.revision}`, at: version.savedMinute, kind: version.kind, revision: version.revision,
     });

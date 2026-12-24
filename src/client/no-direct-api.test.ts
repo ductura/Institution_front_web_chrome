@@ -104,12 +104,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/analysis/analyze-docx.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "bb64c85be8c98fd57f63a2c51a53c8a508a50002c85fa1da0a471b3caebbff19",
+      sha256: "6085aea920da70e92b818b293e79dae2c07d8a9ad37b4a9d59847ec55ec5942f",
     },
     // Daniel 11. 12., PR #1941: test file import: test files named in comments.
     "packages/lekta/src/analysis/check-fixer-map.ts": {
       rules: Object.freeze(["test file import"]),
-      sha256: "7af402534a05d2e66b1b49e0e2baf82a22314ec1e5b793a460bc263fa5077199",
+      sha256: "0ffc384307e7eb895f29134a66f8cc01d965e4a6e9bcd9651e71b35e9754377f",
     },
     // Daniel 11. 12., PR #1941: global alias: a local variable named top; API URL: the word 'api' in a keyword list.
     "packages/lekta/src/analysis/domains.ts": {
@@ -139,7 +139,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: eval: the word eval-om in a comment.
     "packages/lekta/src/citations/citation-web.ts": {
       rules: Object.freeze(["eval"]),
-      sha256: "e640ca82903e2b6138c6eed0e5e9a4a4a11f944b94e109d51da081e62a06eeaa",
+      sha256: "800acb0bf8c06048632da4af1daae9fdfc269f8296511eaaa6e864e8d81b78c4",
     },
     // Daniel 11. 12., PR #1941: global alias: an option field named top.
     "packages/lekta/src/citations/corpus-verify.ts": {
@@ -149,12 +149,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: the word self-DoS in a comment.
     "packages/lekta/src/citations/parse-reference.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "aa33a0e4855ad2db174f4b691d06332aa4a67dc6e58220e8909d2a9e0796695a",
+      sha256: "d69f704628b68d64b9f3c68b05246580866b61c5ef432d4e11c5c66174c96cb0",
     },
     // Daniel 11. 12., PR #1941: fetch: the word fetch in comments; requests go only through the transport of config/network.ts (Ductura zamjena since DAN-1657: closed unless ductura/adapteri.ts sets one).
     "packages/lekta/src/citations/verify-existence.ts": {
       rules: Object.freeze(["fetch"]),
-      sha256: "0a91f8afcb6310627411ec4f9bd113443096a5f420f5f0c0d3372217f280f94e",
+      sha256: "19c35ad343493f618a8e245586d68ea6a787185ec9ce6ffa2826b413cb0d72c1",
     },
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/mentor/comment-tasks.ts": {
@@ -219,12 +219,12 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: a tree node field and local variable named parent/top.
     "packages/lekta/src/repair/fixed-box-guard.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "ef3b0fed77076c2bf50db93ed914a1d538feb01f7e5d918129883fbe6ce2e98b",
+      sha256: "998ffcb38bf213a9ae86d09d1af65a2787ec731b793cec17635e873b1f006ff8",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; global alias: the margin key 'w:top'.
     "packages/lekta/src/repair/fixers.ts": {
       rules: Object.freeze(["test file import", "global alias"]),
-      sha256: "784d8991f0e4510dfb35c2484722ee66412cee1cab496b97b29af94d1f992230",
+      sha256: "dff79718a0808446ff7eba0f3d805e19523a799bb96bdd59adcb38ccd34c2860",
     },
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/link-doi-fixer.ts": {
@@ -240,6 +240,11 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     "packages/lekta/src/repair/ooxml-child-order.ts": {
       rules: Object.freeze(["global alias"]),
       sha256: "e7042b8013d9c161b5ab8f691257761cd6b7ac69edb5e28845ff4d02b1a2afba",
+    },
+    // DAN-1626 (Lekta v2.2.26), the class approved in PR #1941: test file import: a test file named in a comment.
+    "packages/lekta/src/repair/page-tail.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "004648821991dd93e557cf8e5fb9e1131d2b351a0070e106996b0fc9a757a39e",
     },
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/param-authority.ts": {
@@ -259,7 +264,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: global alias: the word self-closing in a comment and the margin key top.
     "packages/lekta/src/repair/xml-patch.ts": {
       rules: Object.freeze(["global alias"]),
-      sha256: "507970999af8402c44860c30b0586f9bea0cf227015de5ea5499e57f4c650895",
+      sha256: "c0b7caa51fae14334123ee2521065e23bf9b3b5a90c078f512fae4d6e994716d",
     },
     // Daniel 11. 12., PR #1941: image or src: compares entry.data === (identity of a zip entry).
     "packages/lekta/src/repair/zip-codec.ts": {
@@ -279,7 +284,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // DAN-1657 (Lekta v2.2.18): test file import: a test file named in a comment.
     "packages/lekta/src/shared/cover-section.ts": {
       rules: Object.freeze(["test file import"]),
-      sha256: "d62782a9e5e18c9a46dd36a5e5e9e39985129dab3f0fae3b6473d6d3de051acc",
+      sha256: "bc47265e72cef07e387acb0704d2919652e478848f4c2cb977937bb4dcd0c4a2",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; code from URL: URL.createObjectURL of the tool's own generated file for download; image or src: a.href set to that object URL for download.
     "packages/lekta/src/tools/tool-ui.ts": {
@@ -294,7 +299,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: form submit: compares a repair field .action; navigation: compares a finding field .location.
     "packages/lekta/src/ui/repair-items.ts": {
       rules: Object.freeze(["form submit", "navigation"]),
-      sha256: "4355ba4fdcc9b45e2f16e40743896fd4ccdf629a12e20914637437d8c9f7ba5b",
+      sha256: "c24240601c691a04337effcbcc52304e1c90005a3c7f3fe45e4af060fc276023",
     },
     // Daniel 11. 12., PR #1941: code from URL: the word javascript: in a comment about rejecting it.
     "packages/lekta/src/utils/helpers.ts": {
@@ -334,6 +339,7 @@ const LEKTA_WAIVED = [
   "packages/lekta/src/repair/link-doi-fixer.ts",
   "packages/lekta/src/repair/local-runner/feature-flag.ts",
   "packages/lekta/src/repair/ooxml-child-order.ts",
+  "packages/lekta/src/repair/page-tail.ts",
   "packages/lekta/src/repair/param-authority.ts",
   "packages/lekta/src/repair/recipe.ts",
   "packages/lekta/src/repair/section-surgery-fixer.ts",

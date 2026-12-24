@@ -54,6 +54,7 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
+import { CaptionHost } from "../caption/CaptionHost";
 import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
@@ -100,7 +101,7 @@ import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestSubmitDialog } from "../../../../../../src/components/editor/commands/submit-dialog-event";
 import { goToStudentPage } from "../../../../../../src/components/editor/commands/palette-sample-a";
-import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
+import { selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
 import { insertPhrase } from "../phrases/phrases";
 import { PhrasesDialog } from "../phrases/PhrasesDialog";
@@ -122,8 +123,10 @@ import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
 import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
+import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
+import { citationAtCursor, removeCitation } from "../marks/cite-source";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
@@ -158,7 +161,7 @@ import { statusHostHr } from "../status/messages.hr";
 import { countTextWords } from "@/lib/i18n/length-line";
 import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
-import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
+import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
 import { SubmittedChangesDialog } from "./SubmittedChangesDialog";
 
@@ -380,6 +383,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
+    citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
@@ -408,7 +412,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
 }
 
 /** Menu entries that need an assignment's work: its mentor, its history, its submission or the help about them. */
-const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
+const ASSIGNMENT_ONLY: ReadonlySet<string> = new Set(["viewMentor", "viewPrint", "viewHistory", "viewDiff", "recorded-help", "writing-help", "first-sentence-help",
   "history", "self-note", "next-change", "prev-change", "ask-variant"]);
 
 /** The student's toolbar, bound to the local document. */
@@ -521,6 +525,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   };
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
+  const look = useCarryLook(editor, writeOk, toast);
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
   // ED-CIJELI: Tablica, Prijelom stranice, Inačica odlomka and Marker (v4 works; grey with the reason elsewhere).
   const blocks = useInsertBlocks(editor, confirmedWorkSchemaVersion, toast);
@@ -880,13 +885,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "next-change") stepChange(1);
         else if (id === "prev-change") stepChange(-1);
         else if (id === "keep-variant" || id === "ask-variant") editVariant(id === "keep-variant");
-        else if (id === "toQuote" && live(editor) && !selectionToQuote(editor)) toast("Označite citat unutar jednog odlomka.");
         else if (id === "fromQuote" && live(editor) && !quoteToParagraph(editor)) toast("Postavite kursor u blok-citat.");
-        // ED-95: after the menu has given the focus back, as the prototype's toFn.
-        else if (id === "toFootnote" && writeOk) setTimeout(() => {
-          const done = selectionToFootnote(editor, confirmedWorkSchemaVersion);
-          if (done !== "done") toast(selectionToFootnoteHr[done], "error");
-        }, 0);
+        // ED-POB-76: the same action as the right click and the palette, once the menu has given the focus back.
+        else if ((id === "toQuote" || id === "toFootnote") && writeOk) setTimeout(() => runSelectionAction(id), 0);
         else if (isBlockAction(id) && writeOk) setTimeout(() => { requestSelectionAction(id); }, 0);
         // ED-129: after the menu has given the focus back, so the caret is the one in the text.
         else if ((id === "sentenceUp" || id === "sentenceDown") && writeOk) setTimeout(() => {
@@ -966,8 +967,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   return (
     <>
       <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline,
-        strike: state.strike, sub: state.sub, sup: state.sup, formatOff: state.formatOff }}
-        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands,
+        strike: state.strike, sub: state.sub, sup: state.sup, look: look.active, formatOff: state.formatOff }}
+        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands, carryLook: look.press,
           ...(openStyle ? { openStyle } : {}) }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={readingMode?.active ? [...omittedTools(editor), ...READING_OMIT] : omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
@@ -975,10 +976,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
+            else if (id === "citation.open") requestDialog("cite");
+            else if (id === "citation.remove") {
+              const at = live(editor) ? citationAtCursor(editor.state) : null;
+              const tr = at === null ? null : removeCitation(editor!.state, at);
+              if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
+            }
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
@@ -1055,7 +1062,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         {editor && <SectionPreview key={workPartsKey} editor={editor} />}
       </PageFormatDialog>}
       <ExportTocDialog editor={editor as unknown as TocEditor | null} />
-      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId}
+      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} titlePage={!personal}
         titlePageTemplateId={formatRules === null ? undefined : formatRules.kind === "ready" ? formatRules.faculty?.titlePageTemplateId ?? null : null} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
@@ -1078,6 +1085,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {richBlocks.dialog}
       {table.dialog}
       {image.ui}
+      <CaptionHost editor={editor} />
       {blocks.dialog}
     </>
   );

@@ -1,0 +1,146 @@
+// ED-POB-94: the caption and the source of a table, a picture and a listing change in a small window beside their place;
+// on a phone the fields open as a sheet. Every value is invented.
+import { createHash } from "node:crypto";
+import type { Locator } from "@playwright/test";
+import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
+import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const id = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, "0")}`;
+const plain = (text: string) => ({ type: "text", text, marks: [] as object[] });
+const document = {
+  ...FIXTURE_V4,
+  sources: [],
+  nodes: [
+    { type: "heading", id: id(10), level: 1, children: [plain("Ogledni rad")] },
+    { type: "heading", id: id(11), level: 2, children: [plain("Prvi vrt")] },
+    { type: "paragraph", id: id(12), children: [plain("Vrt raste polako.")] },
+    { type: "table", id: id(13), rows: [["Gredica", "Broj"], ["Sjeverna", "2"]], header: true, stripes: false, landscape: false, title: "Stare gredice", source: "izrada autora" },
+    { type: "paragraph", id: id(14), children: [plain("Između tablice i slike.")] },
+    { type: "image", id: id(15), widthPercent: 60, align: "center", landscape: false },
+    { type: "codeBlock", id: id(16), language: "python", caption: "Zbroj", children: [plain("a = 1")] },
+    { type: "paragraph", id: id(17), children: [plain("Kraj rada.")] },
+  ],
+};
+
+async function openWork(page: Page) {
+  const jcs = canonicalizeJcs(document);
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+const popover = (page: Page, name: string) => page.locator(`div[role="dialog"][aria-label="${name}"]`);
+
+/** The window stands at its place: inside the viewport and right above or below the mark. */
+async function expectBeside(window: Locator, mark: Locator) {
+  await expect.poll(async () => {
+    const [w, m] = [await window.boundingBox(), await mark.boundingBox()];
+    const size = window.page().viewportSize()!;
+    if (!w || !m || w.x < 0 || w.y < 0 || w.x + w.width > size.width || w.y + w.height > size.height) return "outside";
+    return Math.min(Math.abs(w.y - (m.y + m.height)), Math.abs(m.y - (w.y + w.height))) < 30 ? "beside" : "far";
+  }).toBe("beside");
+}
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the table's title changes above the table, its source below it, and undo takes one step back", async ({ page }) => {
+    const editor = await openWork(page);
+    const caption = editor.locator('[data-atom="table"] caption');
+    await expect(caption).toHaveText("Tablica 1. Stare gredice");
+    await caption.click();
+    const window = popover(page, "Natpis tablice");
+    await expect(window.getByLabel("Naslov tablice")).toBeFocused();
+    await expectBeside(window, caption);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" i nove");
+    await page.keyboard.press("Enter");
+    await expect(window).toHaveCount(0);
+    await expect(caption).toHaveText("Tablica 1. Stare gredice i nove");
+    await page.keyboard.press("Control+z");
+    await expect(caption).toHaveText("Tablica 1. Stare gredice");
+
+    const source = editor.locator("[data-table-source]");
+    await source.click();
+    await expect(window.getByLabel("Izvor")).toBeFocused();
+    await expectBeside(window, source);
+    await window.getByLabel("Izvor").fill("vlastito brojanje");
+    await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
+    await expect(window).toHaveCount(0);
+    await expect(source).toHaveText("vlastito brojanje");
+    // The caret is where the click put it, so writing goes on there.
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Dopuna.");
+    await expect(editor.locator("p").filter({ hasText: "Kraj rada. Dopuna." })).toHaveCount(1);
+  });
+
+  test("a picture without a title gets its title and source under it; Esc changes nothing", async ({ page }) => {
+    const editor = await openWork(page);
+    const figure = editor.locator("figure[data-image]");
+    const caption = figure.locator("figcaption");
+    await caption.click();
+    const window = popover(page, "Natpis slike");
+    await window.getByLabel("Naslov slike").fill("Tlocrt vrta");
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(caption).not.toContainText("Tlocrt vrta");
+    await caption.click();
+    await window.getByLabel("Naslov slike").fill("Tlocrt vrta");
+    await window.getByLabel("Izvor").fill("gradski arhiv");
+    await window.getByRole("button", { name: "Spremi" }).click();
+    await expect(caption).toHaveText("Slika 1. Tlocrt vrta");
+    await expect(figure.locator("small")).toHaveText("Izvor: gradski arhiv");
+  });
+
+  test("a listing's title changes in its header, and the table's bar opens the caption too", async ({ page }) => {
+    const editor = await openWork(page);
+    const title = editor.locator("[data-code-title]");
+    await title.click();
+    const window = popover(page, "Naslov ispisa");
+    await window.getByLabel("Naslov ispisa").fill("Zbroj gredica");
+    await page.keyboard.press("Enter");
+    await expect(title).toHaveText("Ispis 1. Zbroj gredica");
+    await editor.locator('[data-row="1"][data-col="1"]').click();
+    await expect(popover(page, "Natpis tablice")).toHaveCount(0);
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
+    await expect(popover(page, "Natpis tablice").getByLabel("Naslov tablice")).toBeFocused();
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the caption changes in a sheet, above the keyboard", async ({ page }) => {
+    const editor = await openWork(page);
+    const caption = editor.locator('[data-atom="table"] caption');
+    await caption.tap();
+    const sheet = page.locator("dialog[open]");
+    await sheet.getByLabel("Naslov tablice").fill("Gredice u svibnju");
+    await sheet.getByRole("button", { name: "Spremi" }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(caption).toHaveText("Tablica 1. Gredice u svibnju");
+  });
+});

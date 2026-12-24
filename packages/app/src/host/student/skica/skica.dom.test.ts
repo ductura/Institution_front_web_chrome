@@ -60,11 +60,11 @@ const button = (name: string) => [...document.querySelectorAll("button")].find((
 const press = (name: string) => act(async () => { button(name).click(); });
 const noFetch = () => { const spy = vi.fn(); vi.stubGlobal("fetch", spy); return spy; };
 
-const titleOf = (host: HTMLElement) => host.querySelector<HTMLInputElement>("[data-skica-editor] input")!;
+const titleOf = (host: HTMLElement) => host.querySelector<HTMLTextAreaElement>("[data-work-title] textarea")!;
 async function retitle(host: HTMLElement, value: string) {
   const input = titleOf(host);
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { window.dispatchEvent(new Event("pagehide")); });

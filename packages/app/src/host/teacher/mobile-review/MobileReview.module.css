@@ -30,7 +30,7 @@
   /* Stand-alone links: at least 24 by 24 px (WCAG 2.5.8). Buttons and fields take their height from their own
      component only: a floor here won over the 44 and 48 px of the docks whenever the stylesheets loaded in another order. */
   .review ul a,
-  .review nav a,
+  .review nav a:where(:not(:global(.btn))),
   .review aside a,
   .review p > a:only-child {
     display: inline-block;
@@ -42,8 +42,8 @@
 /* NF-5 PG-12: below the prototype's 760 px break a dialog takes the whole screen, and in the review
    (data-touch="large") every control is a 44 px target (--target). Nothing here applies from 760 px up. */
 @media (max-width: 759px) {
-  /* Editor drawers reserve space for their own navigation and header. */
-  .review dialog[open]:where(:not([data-drawer-side])) {
+  /* Editor drawers reserve space for their own navigation and header; the reader of a submitted work has its own sheets. */
+  .review dialog[open]:where(:not([data-drawer-side], [data-predani-rad] *)) {
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;

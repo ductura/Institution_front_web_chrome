@@ -19,9 +19,12 @@ export type SessionRow = {
   readonly minutes: number;
   /** Minutes since the end of the previous session; null for the first. */
   readonly pauseBefore: number | null;
-  /** Words written in the session; null while the server does not give them. */
+  /** Words added in the session, inserted ones included; null while the server does not give them. */
   readonly words: number | null;
+  /** Null without the words, and in a session with an insertion: inserted words are not typed ones. */
   readonly perMinute: number | null;
+  /** The session holds a listed paste, an import or a transfer from the assistant. */
+  readonly inserted: boolean;
   /** Listed pastes whose minute falls inside the session. */
   readonly pastes: Listed;
 };
@@ -31,6 +34,7 @@ export type Totals = {
   readonly days: number;
   readonly minutes: number;
   readonly words: number | null;
+  /** Over the sessions that have a speed. */
   readonly perMinute: number | null;
 };
 
@@ -39,8 +43,8 @@ const clock = (ms: number) => { const w = zagrebWall(ms); return `${two(w.hour)}
 const dayKey = (ms: number) => { const w = zagrebWall(ms); return Date.UTC(w.year, w.month - 1, w.day); };
 const rate = (words: number | null, minutes: number) => (words === null || minutes <= 0 ? null : Math.round(words / minutes));
 
-/** The sessions oldest first; `words[i]` belongs to `items[i]` when given. Spans that cannot be read are left out. */
-export function sessionRows(items: Items, listed: Listed, words: readonly (number | null)[] | null = null): readonly SessionRow[] {
+/** The sessions oldest first; `words[i]` belongs to `items[i]` when given, `insertedAt` are the minutes of imports and transfers. Spans that cannot be read are left out. */
+export function sessionRows(items: Items, listed: Listed, words: readonly (number | null)[] | null = null, insertedAt: readonly string[] = []): readonly SessionRow[] {
   const read = items.flatMap((s, i) => {
     const from = zagrebEpochMs(s.from), to = zagrebEpochMs(s.to);
     return from === null || to === null || to < from ? [] : [{ s, from, to, words: words?.[i] ?? null }];
@@ -55,9 +59,10 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
       const at = zagrebEpochMs(p.at.from);
       return at !== null && at >= r.from && at <= r.to;
     });
+    const inserted = pastes.length > 0 || insertedAt.some((iso) => { const at = zagrebEpochMs(iso); return at !== null && at >= r.from && at <= r.to; });
     return {
       index, from: r.s.from, to: r.s.to, day: `${w.day}. ${w.month}.`, time: `${clock(r.from)} – ${clock(r.to)}`,
-      minutes, pauseBefore, words: r.words, perMinute: rate(r.words, minutes), pastes,
+      minutes, pauseBefore, words: r.words, perMinute: inserted ? null : rate(r.words, minutes), inserted, pastes,
     };
   });
 }
@@ -85,7 +90,9 @@ export function totals(rows: readonly SessionRow[]): Totals | null {
   const first = zagrebEpochMs(rows[0]!.from)!, last = zagrebEpochMs(rows[rows.length - 1]!.to)!;
   const minutes = rows.reduce((n, r) => n + r.minutes, 0);
   const words = rows.every((r) => r.words !== null) ? rows.reduce((n, r) => n + r.words!, 0) : null;
-  return { days: Math.round((dayKey(last) - dayKey(first)) / 86_400_000) + 1, minutes, words, perMinute: rate(words, minutes) };
+  const timed = rows.filter((r) => r.perMinute !== null);
+  const typed = timed.reduce((n, r) => n + r.words!, 0), typedMinutes = timed.reduce((n, r) => n + r.minutes, 0);
+  return { days: Math.round((dayKey(last) - dayKey(first)) / 86_400_000) + 1, minutes, words, perMinute: timed.length === 0 ? null : rate(typed, typedMinutes) };
 }
 
 /** A session's part of the whole work in whole percent: of the words when every session has them, else of the minutes. */

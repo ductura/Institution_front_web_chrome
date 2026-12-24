@@ -122,7 +122,7 @@
 .compact .note { margin-top: 10px; }
 
 /* By the panel's own width: the teacher's column and the student's sheet are not as wide as the window. */
-.timeline { container-type: inline-size; }
+.timeline, .plain { container-type: inline-size; }
 @container (max-width: 700px) {
   .pair { grid-template-columns: minmax(0, 1fr); }
   .detail + .share { border-left: 0; border-top: 1px solid var(--rule); }

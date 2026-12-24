@@ -2,7 +2,7 @@
 // (work.versions.get, work.version.get, work.compare.get) shaped for this module. It only reads; no
 // version is restored or written. The fake port stays for the tests.
 import {
-  readTimeMachineComparison, readTimeMachineVersion, readTimeMachineVersions, type TimeMachineBlock,
+  readTimeMachineComparison, readTimeMachineVersion, readOwnVersions, type TimeMachineBlock,
 } from "../../../../../../src/client/time-machine.ts";
 import { createApi } from "../../../../../../src/client/api.ts";
 import type { CompareBlock, TimeMachinePort } from "./model";
@@ -19,7 +19,7 @@ export function compareBlock(block: TimeMachineBlock): CompareBlock {
 
 export function clientTimeMachinePort(call: Call = createApi()): TimeMachinePort {
   return {
-    versions: (documentId) => readTimeMachineVersions(documentId, call),
+    versions: (documentId) => readOwnVersions(documentId, call),
     version: (documentId, revision) => readTimeMachineVersion(documentId, revision, call),
     async compare(documentId, from, to) {
       const read = await readTimeMachineComparison(documentId, from, to, call);

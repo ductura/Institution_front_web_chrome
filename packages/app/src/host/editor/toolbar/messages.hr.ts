@@ -10,6 +10,10 @@ export const toolbarBehaviourHr = {
   sub: "Indeks",
   sup: "Eksponent",
   clean: "Ukloni oblikovanje",
+  look: "Prenesi oblikovanje",
+  lookOnce: "Kliknite riječ ili označite tekst koji treba izgledati ovako. Još jedan klik na alat zadržava ga za više mjesta, a Esc prekida.",
+  lookKept: "Oblikovanje se prenosi na svako mjesto koje kliknete ili označite. Završite tipkom Esc.",
+  lookNone: "Stavite pokazivač u tekst čije oblikovanje želite prenijeti.",
   copyDone: "Tekst je stavljen u međuspremnik.",
   copyFailed: "Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.",
   moreDescription: "Alati koji nisu na traci i prilagodba trake",
@@ -166,7 +170,7 @@ export const toolbarBehaviourHr = {
   // Honest reasons, never faked data: the host has no sentence-length bars and no change list yet.
   editBarsUnavailable: "još nije dostupno",
   editNextChangeUnavailable: "dostupno uz pregled mentora",
-  cleanOn: "Savjeti se sada ne prikazuju. Obvezno i komentari mentora ostaju. Ctrl+Alt+H ih vraća.",
+  cleanOn: "Savjeti se sada ne prikazuju. Mjesta za provjeru i komentari mentora ostaju. Ctrl+Alt+H ih vraća.",
   cleanOff: "Savjeti su opet vidljivi.",
   // ED-102 (prototype toolbar2.js menu-marks): a paragraph marked to come back to.
   marks: "Oznake",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { FAKE_BLOCKS, FAKE_VERSIONS, fakeN11Port } from "./fake-port";
 import { countWords, currentLine, defaultFrom, diffRows, hasChanges, hasSubmission, loadComparison, loadVersions, olderChoices, optionLabel, submittedVersions, wordDiff } from "./model";
 
@@ -48,4 +49,10 @@ describe("N-11 model", () => {
     expect(wordDiff(long, long + "x")).toBeNull();
     expect(countWords([{ ...removed, text: long }, { ...addedQuote, kind: "paragraph", text: "x" }])).toEqual({ added: 1, removed: 2100 });
   });
+});
+
+it("says in words that a submission time is hidden", () => {
+  const hidden = { kind: "submission", revision: 2, savedMinute: null } as const;
+  expect(currentLine(hidden)).toBe(`Predana verzija, ${HIDDEN_TIME}, verzija 2`);
+  expect(optionLabel(hidden)).toBe(`Poslano na pregled, ${HIDDEN_TIME}, verzija 2`);
 });

@@ -1,5 +1,6 @@
 // N-06 "Rad" (WEB-2150, PARITET N-06 br. 10): interface text exactly as in the prototype
 // (Ductura_nastavnik.html, screen "rad") and INVENTAR-nastavnik. Dorada (dd-h) is another task.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { groupHr } from "../../../../../../src/lib/i18n/length-line";
 
@@ -32,11 +33,14 @@ export const workFrameMessages = {
   seqLabel: "Slijed rada",
   seqEmpty: "Još ništa nije poslano na pregled ni predano.",
   seqSubmitted: (when: string, version: number): string => `Predano ${when}, verzija ${version}`,
+  seqWithheld: (version: number): string => `Predano, ${HIDDEN_TIME}, verzija ${version}`,
   seqRevision: (due: string): string => `Zatražena dorada, rok ${due}`,
   seqRevisionNoDue: "Zatražena dorada, bez roka",
   submitted: (when: string, due: string, late: boolean, version: number, gaps: boolean): string =>
     `Predano ${when}${late ? `, nakon roka (rok ${due})` : `, rok ${due}`}, verzija ${version}, ${gaps ? "zapis ima praznine" : "zapis je cjelovit"}`,
   submittedBare: (late: boolean): string => `Predano${late ? ", nakon roka" : ""}, vrijeme, rok i verzija nisu dostupni`,
+  submittedWithheld: (late: boolean, version: number, record: "continuous" | "with_gaps" | null): string =>
+    `Predano${late ? ", nakon roka" : ""}, ${HIDDEN_TIME}, verzija ${version}${record === null ? "" : record === "with_gaps" ? ", zapis ima praznine" : ", zapis je cjelovit"}`,
   live: "U pisanju, prikaz se osvježava dok student piše",
   lastChange: (when: string): string => `, zadnja promjena ${when}`,
   dueLine: (due: string): string => `, rok ${due}`,
@@ -82,7 +86,7 @@ export const workFrameMessages = {
   curveTotal: "ukupno",
   curveMinutes: (d: string): string => `${d} pisanja`,
   curveLabel: (n: number): string => `Krivulja rada kroz ${n} ${n % 10 === 1 && n % 100 !== 11 ? "sesiju" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"}. Strelicama birate sesiju, Enter otvara pojedinosti.`,
-  curveHint: "Krivulja pokazuje ukupan broj riječi do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
+  curveHint: "Krivulja pokazuje ukupan broj dodanih riječi do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
   curveHintMinutes: "Krivulja pokazuje ukupno vrijeme pisanja do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
   curveMonths: ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"],
   pinFirst: "prva sesija",
@@ -91,7 +95,7 @@ export const workFrameMessages = {
   pinLast: "zadnja sesija",
   // The figures above the curve: the number big, the word beneath it.
   statWriting: "pisanja",
-  statWords: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"),
+  statWords: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dodana riječ" : "dodanih riječi"),
   statSessions: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "sesija" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"),
   statDays: (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"),
   statSpeed: "riječi/min",
@@ -101,7 +105,7 @@ export const workFrameMessages = {
   sessionOf: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   prevSession: "Prethodna sesija",
   nextSession: "Sljedeća sesija",
-  sShareWords: "svih riječi rada",
+  sShareWords: "svih dodanih riječi",
   sShareMinutes: "ukupnog vremena pisanja",
   /** NF-NAS-6B: the basis of the share is all inputs recorded in the work (Ductus#2064 c.7501596642), not one version. */
   typedIn: "svih zabilježenih unosa u radu natipkano u Ducturi",
@@ -119,8 +123,9 @@ export const workFrameMessages = {
   sFirst: "prva sesija",
   sRhythm: "Ritam tipkanja",
   rhythmLine: (bursts: string, median: number | null): string => (median === null ? bursts : `${bursts}, srednji razmak među tipkama ${median} ms`),
-  sWords: "Napisano riječi",
+  sWords: "Dodano riječi",
   sSpeed: "Brzina",
+  speedInserted: "ne računa se zbog umetka",
   sPastes: "Umetci u sesiji",
   sReplay: "Otvori reprodukciju",
   shareTitle: "Udio rada",

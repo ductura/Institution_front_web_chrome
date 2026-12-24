@@ -425,10 +425,11 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       {hostSections?.sheetBottom?.(ctx)}
       {!submitted && !signedOut && !locked && <SheetChapterAction />}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
-      <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
-        fresh={phase === "ready" && editor?.isEmpty}
-        notice={{ course, title, length: length?.range ?? undefined, instructions: hostSections?.instructions?.(ctx) ?? null }} />
     </EditorPanelLayout>
+    {/* Outside the sheet: a window on the app's surface must not take the paper's ink. */}
+    <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
+      fresh={phase === "ready" && editor?.isEmpty}
+      notice={{ course, title, length: length?.range ?? undefined, instructions: hostSections?.instructions?.(ctx) ?? null }} />
     </ReadingSlot.Provider>
   );
 }

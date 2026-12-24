@@ -3,6 +3,7 @@
 import { EntryList } from "@ductura/ui";
 
 import type { TeacherDeclarationRead } from "../../../../../../src/client/declaration.ts";
+import styles from "./declaration.module.css";
 import { aiDeclarationMessages as text } from "./messages.hr";
 
 /** The question and the answer of a read, matched by question; null when no question was asked. */
@@ -27,7 +28,7 @@ export default function QuestionAnswer({ read }: { read: TeacherDeclarationRead 
   const qa = questionOf(read);
   if (qa === null) return null;
   return (
-    <div data-nf5="PG-6">
+    <div className={styles.question} data-nf5="PG-6">
       <h3 className="sb-sub">{text.questionHeading}</h3>
       <p className="note">{qa.question}</p>
       {qa.answer === null

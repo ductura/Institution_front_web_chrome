@@ -9,6 +9,7 @@ import {
 
 import { useLocale } from "../../../i18n";
 import { AppearanceButton, ProfileAppearance } from "./Appearance";
+import { useLockedTheme } from "./theme-lock";
 import styles from "./display-settings.module.css";
 
 /**
@@ -18,6 +19,7 @@ import styles from "./display-settings.module.css";
  */
 export function DisplaySettings() {
   const d = useLocale().app.profile.display;
+  const themeLocked = useLockedTheme() !== null;
   // Read after mount: the server renders the defaults, the browser then shows what it keeps.
   const [prefs, setPrefs] = useState<DisplayPrefs>(DEFAULT_DISPLAY);
   useEffect(() => {
@@ -56,7 +58,7 @@ export function DisplaySettings() {
       <div className={styles.rows}>
         {row("textSize", d.textSize.label, pick("seg", d.textSize.label, TEXT_SIZES, d.textSize.options, prefs.textSize, (v) => change("textSize", v)))}
         {/* TEMA-1: the same "Okvir" switch as the shell and the public pages, so both follow one another. */}
-        {row("theme", d.theme.label, <ThemeSwitch className={styles.seg}
+        {row("theme", d.theme.label, themeLocked ? <p className={styles.hint}>{d.theme.locked}</p> : <ThemeSwitch className={styles.seg}
           text={{ theme: d.theme.label, themeDark: d.theme.options.dark, themeLight: d.theme.options.light }} />)}
         {row("motion", d.motion.label, pick("seg", d.motion.label, MOTIONS, d.motion.options, prefs.motion, (v) => change("motion", v)), d.motion.hint)}
         {row("contrast", d.contrast.label, pick("seg", d.contrast.label, CONTRASTS, d.contrast.options, prefs.contrast, (v) => change("contrast", v)), d.contrast.hint)}

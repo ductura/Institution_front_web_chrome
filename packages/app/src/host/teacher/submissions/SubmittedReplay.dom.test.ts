@@ -6,8 +6,10 @@ import type { ReplayOutcome } from "@/client/replay";
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
 import SubmittedReplay from "./SubmittedReplay";
+import { submissionsMessages as text } from "./messages.hr";
 
-const reads = vi.hoisted(() => ({ access: vi.fn(), replay: vi.fn(), summary: vi.fn(), watch: vi.fn(), player: vi.fn() }));
+const reads = vi.hoisted(() => ({ access: vi.fn(), replay: vi.fn(), summary: vi.fn(), watch: vi.fn(), player: vi.fn(), withheld: vi.fn() }));
+vi.mock("../review/event-log/read", () => ({ recordWithheld: reads.withheld }));
 vi.mock("@/client/teacher-work", () => ({ readTeacherWorkAccess: reads.access }));
 vi.mock("@/client/replay-record/submitted-replay", () => ({ loadSubmittedReplay: reads.replay }));
 vi.mock("@/client/process-summary", () => ({ fetchProcessSummary: reads.summary }));
@@ -39,6 +41,7 @@ beforeEach(() => {
   reads.access.mockResolvedValue({ kind: "ready", value: { tag: "invented-session", at: 1 } });
   reads.replay.mockResolvedValue(ready);
   reads.summary.mockResolvedValue(summary(200));
+  reads.withheld.mockResolvedValue(false);
   reads.watch.mockImplementation((_mark, ended: () => void) => {
     let dead = false;
     const watch = { end: () => { dead = true; ended(); }, close: vi.fn(() => { dead = true; }), ended: () => dead };
@@ -82,6 +85,26 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     mount(); await open();
     expect(reads.summary).not.toHaveBeenCalled();
     expect(reads.player).not.toHaveBeenCalled();
+  });
+
+  it("a record held back with the names says when it opens, without an error or another try", async () => {
+    const asked = deferred<boolean>();
+    reads.replay.mockResolvedValue({ kind: "notFound" });
+    reads.withheld.mockReturnValue(asked.promise);
+    mount(); await open();
+    expect(reads.withheld).toHaveBeenCalledWith(target.documentId);
+    expect(host.textContent).not.toContain(text.replayUnavailable);
+    await act(async () => { asked.resolve(true); });
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(text.replayWithheld);
+    expect(host.textContent).not.toContain(text.replayUnavailable);
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("a record that is not there for another reason still says so", async () => {
+    reads.replay.mockResolvedValue({ kind: "notFound" });
+    mount(); await open();
+    expect(host.textContent).toContain(text.replayUnavailable);
+    expect(host.textContent).not.toContain(text.replayWithheld);
   });
 
   it("does not start a summary read when the session ends during replay verification", async () => {

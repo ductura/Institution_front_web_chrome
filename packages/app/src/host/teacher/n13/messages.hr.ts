@@ -1,4 +1,6 @@
 // N-13 "Produljenje roka" (WEB-2162, PARITET N-13): interface text as in the prototype and INVENTAR-nastavnik 3.13.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
+
 export const n13Messages = {
   title: "Produljenje roka",
   /** "Seminarski rad „X”, Kolegij A, rok 8. 11. 2026. u 23:59. Produljenje pokrećete samo Vi; …" Parts the read does not give are left out. */
@@ -78,7 +80,7 @@ export const n13Messages = {
   conflict: (who: string | null): string => `${who ?? "Student"} je predaju zatražio prije ovog produljenja.`,
   conflictRest: "Produljenje ne mijenja tu predaju; bilježi se kao dopuna uz nju.",
   // NAS-R14 (NAS-26): the warning before saving, from the submissions the server already holds.
-  existingOne: (who: string, minute: string): string => `Predaja studenta ${who} već postoji (zatraženo ${minute}).`,
+  existingOne: (who: string, minute: string | null): string => `Predaja studenta ${who} već postoji (${minute === null ? HIDDEN_TIME : `zatraženo ${minute}`}).`,
   existingAll: (count: number): string => `Predaja već postoji kod ${count} ${count % 10 === 1 && count % 100 !== 11 ? "studenta" : "studenata"}:`,
   existingRest: "Produljenje ne mijenja te predaje; bilježi se kao dopuna uz njih.",
   submissionsUnknown: "Predaje studenata trenutačno nije moguće provjeriti; ako je netko već predao, produljenje ne mijenja tu predaju.",

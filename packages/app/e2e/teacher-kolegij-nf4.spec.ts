@@ -234,7 +234,8 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
 test("the roster says that revisions were not read instead of \"Dorada (0)\", and reads them again", async ({ page }) => {
   await teacher(page);
   let down = true;
-  await page.route(`**/api/v1/teacher/assignments/${A2}/follow-up`, (route) => down ? route.fulfill(json({ code: "unavailable" }, 503)) : route.fallback());
+  // An outage closes both versions of the route: a 503 of the first one alone means withheld names (ARH-S8c).
+  await page.route(new RegExp(`/api/v1/teacher/assignments/${A2}/follow-up(-v2)?$`), (route) => down ? route.fulfill(json({ code: "unavailable" }, 503)) : route.fallback());
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   const state = page.getByLabel("Stanje");
   await expect(state.locator("option").last()).toHaveText("Dorada: nedostupno");

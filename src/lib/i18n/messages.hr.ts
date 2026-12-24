@@ -123,7 +123,8 @@ export const editorPanelLayoutsHr = {
   focus: "Način fokusa",
   exitFocus: "Izađi iz načina fokusa",
   focusNotice: "Način fokusa. Esc ili Ctrl+. za izlaz.",
-  notices: "Obavijesti",
+  toolsRegion: "Alati za pisanje",
+  workspaceNotices: "Obavijesti uređivača",
   close: "Zatvori",
 } as const;
 
@@ -425,7 +426,7 @@ export const hr = {
       items: {
         authorship: {
           q: `Tvrdi li ${APP_NAME} tko je napisao rad?`,
-          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek.`,
+          a: `Ne. ${APP_NAME} prikazuje što je opaženo u uređivaču. Brojke o nastanku rada samo opisuju kako je rad nastajao. Zaključak donosi čovjek.`,
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
@@ -779,7 +780,7 @@ export const hr = {
       titleStart: "Otvorite rad.",
       titleEnd: "Student vidi da ste ga otvorili.",
       introStart:
-        "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu ni ne računa mjeru o studentu, a ",
+        "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu o studentu, a ",
       introBold: "student vidi tko je otvorio rad, objavljene komentare i isti sažetak procesa. Privatne bilješke nastavnika nisu dio tog prikaza.",
       tools: {
         map: { name: "Karta podrijetla", hint: "gdje je tekst ušao izvana" },
@@ -2856,13 +2857,13 @@ export const hr = {
       changes: "Promjene teksta u dokumentu, da se vidi kako je rad nastajao.",
       sources: "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",
+      rhythm: "Ritam pisanja: razmaci između unosa, bez podatka o tome koja je tipka pritisnuta. Iz vremena se računaju sesije, pauze i brzina, a student i nastavnik vide iste brojke.",
       access: "Tko je otvorio Vaš rad i kada.",
     },
     notRecorded: {
       heading: "Što se ne bilježi",
       keys: "Tipke. Bilježe se promjene teksta, ne pritisci tipki.",
       outside: "Ništa izvan editora: zaslon, kamera i druge kartice preglednika nisu dio rada.",
-      rhythm: "Mjere iz vremena pisanja: iz vremena promjena ne računaju se brzina, stanke ni bilo kakva druga mjera.",
       authorship: `Ocjena o tome tko je napisao tekst. ${APP_NAME} je ne izvodi ni ljudski ni strojno.`,
     },
     seen: {
@@ -3219,10 +3220,10 @@ export const whatIsRecordedHr = {
   teacher: { heading: "Što vidi nastavnik", text: "Stanje teksta spremljeno na poslužitelju i isti sažetak procesa koji vidite i Vi, u isto vrijeme." },
   rhythm: {
     heading: "Ritam unosa",
-    text: "Razmake između unosa, ne koje tipke. Uključuje ga i isključuje nastavnik, za predmet ili za pojedini zadatak.",
+    text: "Razmake između unosa, ne koje tipke. Bilježe se ako ih nastavnik nije isključio, za kolegij ili za pojedini zadatak.",
     toggle: "Bilježi ritam tipkanja",
   },
-  not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture. Razmaci između unosa bilježe se samo kad nastavnik to uključi, u retku Ritam unosa." },
+  not: { heading: "Što se ne bilježi", text: "Koje tipke pritišćete i ništa izvan Ducture." },
   note: "Ništa od ovoga nije ocjena ni tvrdnja o autorstvu.",
   /** F4-EDI-R06: read-only overview of what the work holds besides the text. */
   recorded: {
@@ -3267,16 +3268,7 @@ export const inputRhythmHr = {
   },
   roles: { teacher: "nastavnik", mentor: "mentor" },
   setBy: "Zadnja promjena: {who}.",
-  erase: {
-    button: "Obriši zabilježeni ritam",
-    question: "Obrisati sav zabilježeni ritam ovog rada? To se ne može vratiti. Tekst rada ostaje kakav jest.",
-    confirm: "Obriši",
-    cancel: "Odustani",
-    done: "Zabilježeni ritam je obrisan ({count}).",
-    none: "Nije bilo zabilježenog ritma za brisanje.",
-    failed: "Poslužitelj nije potvrdio brisanje. Pokušaj ponovno.",
-    signedOut: "Sesija je istekla. Prijavi se ponovno pa pokušaj opet.",
-  },
+  kept: "Ritam se čuva uz rad i briše zajedno s njim. Brisanje osobnih podataka možete zatražiti u referadi svog fakulteta.",
 } as const;
 
 /** The new-assignment wizard in the Croatian teacher shell (design alignment 27. 11. 2026.). */

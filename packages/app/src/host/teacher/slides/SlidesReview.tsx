@@ -5,6 +5,7 @@
 // two revisions. `SlidesOrWork` is the one branch the teacher's work page makes by kind: a slides work opens
 // here, any other work keeps the existing page (`fallback`). Every state is the server's answer: loading and error
 // are never shown as "no slides". Somebody else's work is 404 on the server and "not available" here.
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { renderBelow, type BelowReader } from "../work/below-reader.ts";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRevisionPlayback } from "../../shared/revision-playback/useRevisionPlayback";
@@ -20,8 +21,9 @@ import { humanTime } from "../../slides/human-time.ts";
 import { LoadAlert, NotFoundState } from "../../states/States";
 import SlidesExport from "../../slides/export/SlidesExport.tsx";
 import { SlideDiff } from "./SlideDiff.tsx";
-import { fill, layoutNames, slidesReviewText as t, slotNames } from "./messages.hr.ts";
-import { slideTitle } from "./model.ts";
+import { slideTitle } from "../../shared/slides/document.ts";
+import { fill, layoutNames, slotNames } from "../../shared/slides/messages.hr.ts";
+import { slidesReviewText as t } from "./messages.hr.ts";
 import { readSlidesRevision, readSlidesRevisions, type Revision, type RevisionRead, type SlidesRevisions } from "./read.ts";
 
 function Block({ block }: { block: SlideBlock }) {
@@ -50,7 +52,7 @@ function SlideView({ slide, index, total }: { slide: Slide; index: number; total
 
 /** A4: "Revizija 7 (predano, 8. prosinca 2026. u 21:14)", no ISO minute. */
 const revisionLabel = (r: Revision) => {
-  const time = humanTime(r.savedMinute);
+  const time = r.savedMinute === null ? HIDDEN_TIME : humanTime(r.savedMinute);
   return fill(time === "" ? t.revisionOptionNoTime : t.revisionOption, {
     n: r.revision, kind: r.kind === "submission" ? t.kindSubmission : t.kindCheckpoint, time,
   });

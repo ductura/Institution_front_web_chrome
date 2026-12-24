@@ -4,7 +4,7 @@
 // (student.declaration-third.get) and the provenance map (work.origin-composition.get, work.origin-segments.get).
 // Every read fails alone: a failed one says "unavailable" for its section and changes nothing else.
 import { createApi } from "../../../../../../../src/client/api.ts";
-import { readTimeMachineVersions } from "../../../../../../../src/client/time-machine.ts";
+import { readOwnVersions } from "../../../../../../../src/client/time-machine.ts";
 
 import { summaryText as t } from "./messages.hr";
 import { at } from "./panel-model";
@@ -38,7 +38,7 @@ const fill = (template: string, values: Record<string, string | number>) =>
 const UNAVAILABLE = { kind: "unavailable" } as const;
 
 export async function readVersions(documentId: string, call: Call): Promise<Read<VersionsInfo>> {
-  const read = await readTimeMachineVersions(documentId, call);
+  const read = await readOwnVersions(documentId, call);
   if (read.kind !== "ready") return UNAVAILABLE;
   const lines = read.versions.map((v) => fill(t.versions.item, { n: v.revision, kind: t.versions.kinds[v.kind], at: at(v.savedMinute) }));
   return { kind: "ready", value: { lines, more: read.more === true } };

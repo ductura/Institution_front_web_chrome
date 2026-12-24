@@ -18,7 +18,6 @@
 .row button:not(dialog *, [role="dialog"] *, [role="toolbar"] *, [role="menu"] *, [role="menuitem"], [data-guide] *) {
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
   font-size: 13px;

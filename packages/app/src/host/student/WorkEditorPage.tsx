@@ -21,6 +21,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import { StudentReplayHref, studentReplayHrefOf } from "../editor/replay-target";
+import { useWorkFigures } from "../editor/work-figures";
 import WorkspaceTopBar from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
@@ -115,7 +116,8 @@ import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
-import { SubmittedWorkWorkspace } from "./submission/SubmittedWorkWorkspace";
+import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
+import StudentSubmitted from "./submission/after/StudentSubmitted";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
@@ -125,15 +127,17 @@ import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, mo
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
 const openStyleDialog = () => { requestSampleA("style"); };
+/** The student has seen what a returned work asks for and went on to write. */
+const WRITING = "pisanje";
 const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
-function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
+function sheetBody(variant: StudentView, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { submissionId?: string; documentId?: string; revision?: number }, slides = false): ReactNode {
   if (variant === "submission") {
     return (
       <>
         <SheetNote>{t.editor.submittedReadOnly}</SheetNote>
-        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} />
+        <SubmittedWork documentId={submitted?.documentId} revision={submitted?.revision} assignmentId={assignmentId} submissionId={submitted?.submissionId} slides={slides} />
       </>
     );
   }
@@ -189,6 +193,11 @@ const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({
 
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
+/** RIT-1: what the teacher sees about how the submitted work came about; its place reads it, the page only names the work. */
+function SubmittedOrigin(work: { documentId: string; submittedAt: string; replayHref: string }) {
+  return useWorkFigures()?.submitted(work) ?? null;
+}
+
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   const { base, institution, institutionSlug, displayName } = useHost();
   const router = useRouter();
@@ -204,11 +213,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     const here = appHref(base, `/student/radni-prostor/${assignmentId}`);
     void (async () => {
       const client = createApi();
-      const [courses, mentored, workAnswer, wordRange] = await Promise.all([
+      const writing = new URLSearchParams(window.location.search).has(WRITING);
+      const [courses, mentored, workAnswer, wordRange, afterReturn] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
         readWordRange(assignmentId),
+        writing ? null : readAfterSubmission(assignmentId).catch(() => null),
       ]);
       if (!live) return;
       // ED-OFFLINE-OTVORI: no network at all, so a work this person already opened here mounts from its kept frame.
@@ -264,6 +275,28 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
+      // ED-PREDANO-STUDENT: a returned work opens with what the teacher asked for; "Otvori editor" leads on to writing.
+      const returned = afterReturn?.kind === "ready" && afterReturn.work.standing === "rework" ? afterReturn.work : null;
+      const showSubmitted = (after: AfterSubmission) => {
+        const { documentId } = after.submitted;
+        const replayPage = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/reprodukcija`);
+        setShown({ kind: "page", node: <StudentSubmitted key={after.submitted.submissionId} assignmentId={assignmentId} work={after} title={title ?? t.workspace.title}
+          byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution, author: kept === null ? displayName : null }}
+          replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
+          worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
+          onContinue={() => { window.history.replaceState(null, "", `?${WRITING}=1`); setAttempt((n) => n + 1); }}
+          more={<>{practiceNote}
+            <SubmittedBanner assignmentId={assignmentId} base={base} lead={workText.submittedLead.replace("{at}", momentHr(after.submitted.at) ?? "")} />
+            <NoticeInstructions assignmentId={assignmentId} />
+            {exerciseFeedback(documentId)}
+            <PublishedAssessment documentId={documentId} here={here} />
+            <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
+            <SharedPlan documentId={documentId} role="student" readOnly />
+            <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
+            <SubmittedOrigin documentId={documentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
+            <DirectEditSettingHost documentId={documentId} here={here} submitted /></>} /> });
+      };
+      if (frame.view === "draft" && kind === "text" && !spreadsheet && returned !== null) return showSubmitted(returned);
       if (read.kind === "ready" && frame.view === "draft" && spreadsheet) {
         return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
@@ -418,27 +451,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const receipt = submission?.kind === "potvrdeno" ? submission.receipt.payload : undefined;
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
       if (frame.view === "submission" && kind === "text" && !spreadsheet) {
-        return setShown({ kind: "page", node: <SubmittedWorkWorkspace assignmentId={assignmentId}
-          documentId={receipt?.documentId} revision={receipt?.revision} base={base} title={title ?? t.workspace.title}
-          byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution,
-            course: read.kind === "ready" ? read.course : null, author: kept === null ? displayName : null }}
-          header={topBar} headerNote={practiceNote}
-          banner={<SubmittedBanner assignmentId={assignmentId} base={base}
-            lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />}
-          status={(words) => submittedAt !== null
-            ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={{ ...length, words }} />
-            : <StatusBar save={null} readOnly length={{ ...length, words }} />}
-          leftSections={{ requirements: <NoticeInstructions assignmentId={assignmentId} /> }}
-          rightSections={{
-            commentsAvailable: false,
-            comments: <><ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
-              {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}</>,
-            review: <>{receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
-              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}</>,
-            work: <>{receipt?.documentId && <SharedPlan key={receipt.documentId} documentId={receipt.documentId} role="student" readOnly />}
-              {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
-              <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} /></>,
-          }} /> });
+        const signed = receipt === undefined ? undefined
+          : { submissionId: receipt.submissionId, documentId: receipt.documentId, revision: receipt.revision, at: receipt.requestedAt };
+        const after = await readAfterSubmission(assignmentId, {}, signed);
+        if (!live) return;
+        if (after.kind === "signedOut") return goToSignIn(here);
+        if (after.kind === "ready") return showSubmitted(after.work);
       }
       setShown({
         kind: "page",
@@ -469,7 +487,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
-            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
+            {sheetBody(frame.view, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt, kind === "slides")}
           </EditorPage>
         ),
       });

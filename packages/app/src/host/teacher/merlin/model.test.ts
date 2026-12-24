@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  canDownload, hasSubmitted, merlinHref, reasonLines, rowCells, statusLines, type MerlinRow,
+  canDownload, hasSubmitted, merlinHref, reasonLines, rowCells, rowMeta, statusLines, withoutNames, type MerlinRow,
 } from "./model";
 
 const SENT: MerlinRow = {
@@ -19,6 +19,16 @@ describe("N-18 rows", () => {
   });
   it("says „nema” for a student without a submission", () => {
     expect(rowCells(NONE)).toEqual(["Ime nije dostupno", "nema", "ne", "nema", "nema", "nema", "nema", "nema"]);
+  });
+  it("a submitted work without a minute says only that it was submitted (ARH-S8c)", () => {
+    const hidden: MerlinRow = { ...SENT, familyName: null, givenName: null, submittedMinute: null, afterDeadline: null };
+    expect(rowMeta(hidden)).toBe("Predano");
+    expect(rowMeta(NONE)).toBe("Nije predano");
+    expect(rowMeta(SENT)).toMatch(/^Predano .*2026/);
+    expect(withoutNames([hidden, NONE])).toBe(true);
+    expect(withoutNames([hidden, SENT])).toBe(false);
+    expect(withoutNames([{ ...hidden, submittedMinute: SENT.submittedMinute }])).toBe(false);
+    expect(withoutNames([])).toBe(false);
   });
   it("finds whether a package has anything to carry", () => {
     expect(hasSubmitted([NONE])).toBe(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { HIDDEN_TIME } from "@/client/hidden-time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pinReplay } from "../n09/entry";
 import { ComparisonReader } from "../n11/ComparisonReader";
@@ -10,7 +11,7 @@ import { diffRows, loadComparison, submittedVersions, type N11Compare, type N11V
 import { n11Port } from "../n11/port";
 import { n11Messages as t } from "../n11/messages.hr";
 import { nextCountPair, versionCounts } from "./version-counts";
-import type { Facts } from "./model";
+import type { HandIn } from "./model";
 import { Icon } from "./StudioIcons";
 import { SubmissionRounds } from "./SubmissionRounds";
 import { ReviewDialog } from "./ReviewDialogs";
@@ -18,11 +19,13 @@ import s from "./review-dialogs.module.css";
 
 type Pair = { from: number; to: number; compare: boolean };
 
-function SubmissionDate({ at, words }: { at: string; words?: number | null }) {
+function SubmissionDate({ at, words }: { at: string | null; words?: number | null }) {
   const region = useRegion("hr");
+  const counted = words == null ? null : countHr(words, "riječ", "riječi", "riječi") + " u odlomcima";
+  if (at === null) return <span>{HIDDEN_TIME}{counted && <small>{counted}</small>}</span>;
   const date = region.date(at);
   const full = region.dateTime(at);
-  const summary = words == null ? full.slice(date.length).trim() : countHr(words, "riječ", "riječi", "riječi") + " u odlomcima";
+  const summary = counted ?? full.slice(date.length).trim();
   return <time dateTime={at} title={full}>{date}{summary && <small>{summary}</small>}</time>;
 }
 
@@ -136,7 +139,7 @@ function EarlierText({ readPair, pair }: { readPair: ReadPair; pair: Pair }) {
 
 export default function VersionsDialog({ receipt, documentId, assignmentId, replayHref, versions, edition, currentWords, close, facts }: {
   assignmentId: string; replayHref: string; currentWords?: number; edition?: number | "live" | null;
-  receipt: NonNullable<Facts["receipt"]>; documentId: string; versions: readonly N11Version[];
+  receipt: HandIn; documentId: string; versions: readonly N11Version[];
   close: () => void; facts: () => void;
 }) {
   const list = submittedVersions([...versions.filter(v => v.revision < receipt.version),
@@ -154,7 +157,7 @@ export default function VersionsDialog({ receipt, documentId, assignmentId, repl
   const title = pair ? (pair.compare ? "V" + pair.from + " i V" + pair.to : "Verzija " + pair.from)
     : choose ? "Usporedi predane verzije" : "Predane verzije";
   const options = (rows: readonly N11Version[]) => rows.map(v =>
-    <option key={v.revision} value={v.revision}>Verzija {v.revision}, {region.dateTime(v.savedMinute)}</option>);
+    <option key={v.revision} value={v.revision}>Verzija {v.revision}, {v.savedMinute === null ? HIDDEN_TIME : region.dateTime(v.savedMinute)}</option>);
   return <ReviewDialog key={title} title={title} wide={!!pair} close={close}>
     {pair ? <>
       <button className={s.jump} onClick={() => setPair(null)}>‹ {pair.compare ? "Odaberi verzije" : "Predane verzije"}</button>

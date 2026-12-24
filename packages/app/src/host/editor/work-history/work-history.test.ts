@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { requestWorkCompare, requestWorkHistory, WORK_HISTORY_EVENT, workHistoryOffered } from "../../../../../../src/components/editor/commands/work-history-event.ts";
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { TimeMachinePort, Version } from "../../student/time-machine/model";
@@ -45,6 +46,10 @@ describe("historyRows", () => {
     const rows = historyRows([version("submission", 2), version("checkpoint", 5), version("submission", 7), version("checkpoint", 1)]);
     expect(rows.map((r) => r.name)).toEqual(["Predaja 2", "Verzija 5", "Predaja 1", "Verzija 1"]);
     expect(rows[0]!.day).toBe(t.day("2026-11-20T09:15:00.000Z"));
+  });
+
+  it("says in words that the time of a submission is hidden", () => {
+    expect(historyRows([{ ...version("submission", 2), savedMinute: null }])[0]!.day).toBe(HIDDEN_TIME);
   });
 
   it("shows the name of a saved point instead of its revision", () => {

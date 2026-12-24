@@ -3,11 +3,11 @@
 // `documentKind`). Nothing is written. A work that somebody else owns is 404 on the server and "notFound" here.
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readLatestKind, type LatestKind } from "../work/latest-kind";
-import { parseRevisionDocument, type ReadRevision } from "./model.ts";
+import { parseRevisionDocument, type ReadRevision } from "../../shared/slides/document.ts";
 
 type Call = ReturnType<typeof createApi>;
 
-export type Revision = { readonly revision: number; readonly kind: "checkpoint" | "submission"; readonly savedMinute: string };
+export type Revision = { readonly revision: number; readonly kind: "checkpoint" | "submission"; readonly savedMinute: string | null };
 
 export type SlidesRevisions =
   | { readonly kind: "slides"; readonly revisions: readonly Revision[]; readonly more: boolean }

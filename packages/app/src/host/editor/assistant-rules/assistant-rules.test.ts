@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
-import type { NoticeView } from "../../../../../../src/components/student/assignment-notice-read.ts";
 import { AssistantRulesView } from "./AssistantRules";
 import { declarationPath, forgetNotices, instructionsOf, noticeOnce, noticePath, rulesViewOf, workPath } from "./assistant-rules";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
+type NoticeView = Extract<StudentNoticeRead, { kind: "available" }>["view"];
 const view = (over: Partial<NoticeView> = {}): NoticeView => ({
-  assignmentId: ID, versionNo: 1, title: "Esej o oglednom gradu", instructions: "Napišite esej.\nNavedite izvore.",
+  assignmentId: ID, versionNo: 1, templateVersion: 2, title: "Esej o oglednom gradu", instructions: "Napišite esej.\nNavedite izvore.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2026-11-01T08:00:00.000Z", dueAt: "2026-12-01T22:00:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["formatting", "proofreading", "literature_search", "translation"],
   wordMin: 1500, wordMax: 2000, acknowledgedAt: null, ...over,

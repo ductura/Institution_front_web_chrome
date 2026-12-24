@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { Fragment, type Node } from "@tiptap/pm/model";
+import { Fragment } from "@tiptap/pm/model";
 
 import { asCarry } from "@/components/editor/origin/origin-tracker";
 
@@ -35,37 +35,6 @@ export function keepParagraphVariant(editor: Editor) {
   const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, variantGroup: null });
   for (const { from, to } of others.reverse()) tr.delete(from, to);
   editor.view.dispatch(tr);
-  return true;
-}
-
-export function selectionToQuote(editor: Editor) {
-  const current = currentParagraph(editor);
-  const quote = editor.schema.nodes.quote;
-  const { from, to, empty } = editor.state.selection;
-  if (!current || !quote || empty) return false;
-  const nodes: Node[] = [];
-  current.node.content.cut(from - current.from, to - current.from).forEach((node) => nodes.push(node));
-  /** Drops the quotation mark at one end; how many characters went. */
-  const removeQuote = (index: number, pattern: RegExp): number => {
-    const node = nodes[index];
-    if (!node?.isText || !node.text) return 0;
-    const text = node.text.replace(pattern, "");
-    if (text) nodes[index] = editor.schema.text(text, node.marks);
-    else nodes.splice(index, 1);
-    return node.text.length - text.length;
-  };
-  const lead = removeQuote(0, /^\s*[„"“]/u);
-  removeQuote(nodes.length - 1, /[”"](\s*)$/u);
-  const content = Fragment.from(nodes);
-  if (!content.size || !quote.validContent(content)) return false;
-
-  const tr = editor.state.tr.delete(from, to);
-  const after = tr.mapping.map(current.pos + current.node.nodeSize);
-  const selected = quote.create({ nodeId: crypto.randomUUID() }, content);
-  // The quoted text moves into the quote with the kinds it had (ORIG-PREMJESTI-WEB).
-  const moved = [{ from: from + lead, to: from + lead + content.size, at: after + 1 }];
-  editor.view.dispatch(asCarry(tr.insert(after, selected), moved).scrollIntoView());
-  editor.commands.focus();
   return true;
 }
 

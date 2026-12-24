@@ -2,20 +2,21 @@
 // plan M7.2). The "after the deadline" tag is the server's `late` flag as it is: nothing here
 // compares a time with a deadline. This module makes no network call; the page that mounts the
 // screen passes the port (src/client/teacher-submissions.ts).
+import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time.ts";
 import type { SubmissionsRead, SubmittedRow, VersionRead } from "../../../../../../src/client/teacher-submissions.ts";
-import { deriveBibliography, formatCitation } from "../../../../../editor-core/src/document/citation/index.ts";
+import { deriveBibliography, deriveFootnoteNotes, formatCitation } from "../../../../../editor-core/src/document/citation/index.ts";
 import { validateVersionedDocument } from "../../../../../editor-core/src/document/document/validate.ts";
-import { citationStyleOf, DEFAULT_STYLE_ID } from "../../editor/citation-styles/catalog";
 import {
   isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type InlineNode,
 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { validateDocumentV4, validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { submissionsMessages as text } from "./messages.hr";
+import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "./work-style";
 import { v4ViewMessages } from "./v4-view/messages.hr";
 
 export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletItem" | "quote"; readonly text: string; readonly runs?: readonly InlineNode[] };
 export type DocumentView =
-  | { readonly kind: "ready"; readonly blocks: readonly DocumentBlock[]; readonly literature?: readonly string[] }
+  | { readonly kind: "ready"; readonly blocks: readonly DocumentBlock[]; readonly literature?: readonly string[]; readonly notes?: readonly string[] }
   | { readonly kind: "v3"; readonly document: CanonicalDocumentV3 }
   // A v5 document (ED-OGL-POPISI) is read by the same rich view, which shows its list levels.
   | { readonly kind: "v4"; readonly document: CanonicalDocumentV4 | CanonicalDocumentV5 }
@@ -30,8 +31,11 @@ function legacyBlock(kind: DocumentBlock["kind"], runs: InlineNode[]): DocumentB
   return runs.some((run) => run.marks.length > 0) ? { kind, text, runs } : { kind, text };
 }
 
-/** A read-only view. Validate v3 and v4 in their own formats and never rewrite the submitted bytes. */
-export function documentBlocks(document: string): DocumentView {
+/**
+ * A read-only view. Validate v3 and v4 in their own formats and never rewrite the submitted bytes. `style` forms the
+ * citations of a v2 document here; a v3 or later one is formed where it is drawn.
+ */
+export function documentBlocks(document: string, style: ReferenceStyle = DEFAULT_REFERENCE_STYLE): DocumentView {
   let parsed: unknown;
   try {
     parsed = JSON.parse(document);
@@ -53,7 +57,7 @@ export function documentBlocks(document: string): DocumentView {
   if (!isObject(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2) || !Array.isArray(parsed.nodes)) {
     return { kind: "unreadable" };
   }
-  if (parsed.schemaVersion === 2 && JSON.stringify(parsed.nodes).includes('"citation"')) return citedBlocks(parsed);
+  if (parsed.schemaVersion === 2 && JSON.stringify(parsed.nodes).includes('"citation"')) return citedBlocks(parsed, style);
   const blocks: DocumentBlock[] = [];
   for (const node of parsed.nodes as unknown[]) {
     if (!isObject(node) || typeof node.type !== "string" || !KINDS.has(node.type) || !Array.isArray(node.children)) return { kind: "unreadable" };
@@ -71,26 +75,31 @@ export function documentBlocks(document: string): DocumentView {
 }
 
 /** A v2 document with citations: validated as a whole, the citations as their in-text form, the literature listed. */
-function citedBlocks(parsed: Record<string, unknown>): DocumentView {
+function citedBlocks(parsed: Record<string, unknown>, { style, footnotes }: ReferenceStyle): DocumentView {
   const outcome = validateVersionedDocument(parsed);
-  const style = citationStyleOf(DEFAULT_STYLE_ID);
-  if (!outcome.ok || outcome.doc.schemaVersion !== 2 || style === null) return { kind: "unreadable" };
+  if (!outcome.ok || outcome.doc.schemaVersion !== 2) return { kind: "unreadable" };
   const doc: CanonicalDocumentV2 = outcome.doc;
   const bibliography = deriveBibliography(doc, style);
+  let note = 0;
   const blocks = doc.nodes.map((node) => legacyBlock(node.type, node.children.map((child): InlineNode =>
     child.type === "citation"
-      ? { type: "text", text: formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan, marks: [] }
+      ? footnotes
+        ? { type: "text", text: ` [${++note}]`, marks: [] }
+        : { type: "text", text: formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan, marks: [] }
       : child)));
-  return { kind: "ready", blocks, literature: bibliography.entries.map((entry) => entry.text) };
+  const literature = bibliography.entries.map((entry) => entry.text);
+  if (!footnotes) return { kind: "ready", blocks, literature };
+  const notes = deriveFootnoteNotes(doc as unknown as CanonicalDocumentV3, style).map((entry) => entry.text);
+  return { kind: "ready", blocks, literature, notes };
 }
 
 const MINUTE_FORMAT = new Intl.DateTimeFormat("hr-HR", {
   timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
 
-/** The submission time in Zagreb time, or a dash when the server names none. */
+/** The submission time in Zagreb time, or the words that stand for it while names are hidden (ARH-S8c). */
 export function submittedAt(row: SubmittedRow): string {
-  return row.requestedMinute === null ? text.noTime : MINUTE_FORMAT.format(new Date(row.requestedMinute));
+  return row.requestedMinute === null ? HIDDEN_TIME : MINUTE_FORMAT.format(new Date(row.requestedMinute));
 }
 
 /** The tag of a row: only the recorded `late` flag decides it. */

@@ -12,11 +12,12 @@
  *   (`work.origin-segments.get`), so a reload does not lose the earlier marks.
  */
 
+import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 
 import type { OriginRecordAnswer, OriginSegmentsPort } from "@/client/origin-segments";
 
-import { canonicalTextBlocks, OriginTracker, originOfChange, type FrozenOrigins } from "./origin-tracker";
+import { canonicalTextBlocks, OriginTracker, originOfChange, type FrozenOrigins, type TextOrigin } from "./origin-tracker";
 
 export class OriginReporter {
   private readonly tracker = new OriginTracker();
@@ -50,6 +51,11 @@ export class OriginReporter {
     this.tracker.apply(transactions, originOfChange(transactions, source, composed, paced), undoDepth);
   }
 
+  /** Where the text of `[from, to)` of the sheet came from (`OriginTracker.originIn`). */
+  originIn(doc: PmNode, from: number, to: number): TextOrigin {
+    return this.tracker.originIn(doc, from, to);
+  }
+
   /**
    * The server confirmed `revision`, whose document is `document`. The ranges
    * are taken now, so what is typed while an earlier send is on its way never
@@ -72,7 +78,8 @@ export class OriginReporter {
   private async readSeed(revision: number | null, document: unknown): Promise<void> {
     if (revision === null) { this.tracker.dropSeed(); return; }
     const stored = await this.port.stored(this.documentId);
-    if (stored.kind !== "ready" || stored.revision !== revision || stored.segments.length === 0) { this.tracker.dropSeed(); return; }
+    if (stored.kind === "ready" && stored.segments.length === 0) { this.tracker.dropSeed(true); return; }
+    if (stored.kind !== "ready" || stored.revision !== revision) { this.tracker.dropSeed(); return; }
     this.lastSent = Math.max(this.lastSent, revision);
     this.tracker.seedWith(canonicalTextBlocks(document), stored.segments);
   }

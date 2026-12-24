@@ -6,6 +6,8 @@
  * exactly where an undo or a redo that ends at that number lands, so at most one sheet per event is kept, never one
  * per key. The number is only a pointer: every span is compared with the sheet it points at, and a span that is not
  * there is not taken. Two equal sheets of different origin (a phrase pasted, removed, then typed) stay apart.
+ * One case cannot be told apart: a change outside the history between a cut and its undo, right beside the same text
+ * standing twice in a row. The two spans read the same, so the kinds of one may go to the other.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 

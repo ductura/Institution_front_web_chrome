@@ -176,7 +176,7 @@ export const checksText = {
   placesLoading: "Učitavam tekst rada s poslužitelja.",
   pastedLoading: "Učitavam sažetak procesa.",
   placeholdersNone: "Nema otvorenih mjesta za izvor.",
-  placeholdersUnknown: "Popis mjesta trenutačno nije moguće učitati. Mjesta za izvor ne zaustavlja predaju.",
+  placeholdersUnknown: "Popis mjesta trenutačno nije moguće učitati. Mjesta za izvor ne zaustavljaju predaju.",
   placeIn: "{heading}, odlomak {n}",
   placeAlone: "Odlomak {n}",
   // WEB-PREDAJA-SAZETO: the folded line's state when the list has items.
@@ -185,7 +185,7 @@ export const checksText = {
   placeMeta: "Poveznica otvara radni prostor; mjesto potražite po oznaci u zagradi.",
   pasted: "Zalijepljeno (izvor nije opažen)",
   pastedNone: "Nema lijepljenja iznad praga.",
-  pastedUnknown: "Popis lijepljenja trenutačno nije moguće učitati. Lijepljenja ne zaustavlja predaju.",
+  pastedUnknown: "Popis lijepljenja trenutačno nije moguće učitati. Lijepljenja ne zaustavljaju predaju.",
   pastedMeta: "Možete dodati oznaku podrijetla. Nije obavezno. Manja lijepljenja (do {n} znakova): {smaller}.",
   form: "Pravila oblika",
   formNotRun: "Provjera oblika nije dostupna u pilotu.",

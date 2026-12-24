@@ -42,6 +42,7 @@ import { replayStart } from "./start";
 import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
+import { useRecordWithheld } from "./useRecordWithheld";
 import { comparePages, comparisonBeat } from "./comparison";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
@@ -1460,6 +1461,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
     ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
+  const withheld = useRecordWithheld(documentId, outcome.kind === "notFound");
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const { readCrumb, readHistory } = useWorkReading();
   const crumb = useTaskCrumb(documentId, readCrumb);
@@ -1479,6 +1481,8 @@ export default function ReplayPage({ documentId, session, workHref }: { document
         </>
       );
   } else if (outcome.kind === "unavailable") body = <PageState kind="error" text={m.error} retryLabel={m.retry} onRetry={retry} />;
-  else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
+  else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
+  else if (withheld === null) body = <ReplayLoading label={m.loading} />;
+  else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
   return <PageFrame title={m.title} lede={crumb} back={{ href: entry.backHref, label: entry.label ?? m.backToWork }}>{body}</PageFrame>;
 }

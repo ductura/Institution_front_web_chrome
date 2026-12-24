@@ -254,3 +254,98 @@ test("ED-POB-102: a letter on a selected picture goes under it, not into the tit
   expect(JSON.stringify(events()[0]?.steps)).toContain('"I');
   expect([...new Set(events().map((event) => event.source))]).toEqual(["editor"]);
 });
+
+test("ED-POB-100: Prenesi oblikovanje gives the look to one word, or to more until Esc", async ({ page }) => {
+  await newLine(page);
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type("Uzorak");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type(" jedan dva tri");
+  const line = page.locator(".ProseMirror p", { hasText: /^Uzorak jedan dva tri$/u });
+  const bold = line.locator("strong");
+  const sheet = page.locator(".ProseMirror").first();
+  const click = async (word: string, count = 1) => {
+    const box = await line.evaluate((p, w) => {
+      const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = n.textContent!.indexOf(w);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(n, at); range.setEnd(n, at + w.length);
+        const r = range.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }
+      return null;
+    }, word);
+    await page.mouse.click(box!.x, box!.y, { clickCount: count });
+  };
+  const tool = page.locator('[data-toolbar-action="look"], [data-editor-chrome] button[aria-label="Prenesi oblikovanje"]').first();
+
+  // One place: the word that is clicked, and the tool lets go by itself.
+  await click("Uzorak", 2);
+  await clickBarTool(page, "look", /^Prenesi oblikovanje$/u);
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet).toBeFocused();
+  await click("dva");
+  await expect(bold).toHaveText(["Uzorak", "dva"]);
+  await expect(tool).toBeHidden();
+  await click("tri");
+  await expect(bold).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(bold).toHaveText(["Uzorak"]);
+
+  // A second press keeps it for more places; Esc ends it. The keyboard gives it with Enter, and no line is broken.
+  await click("Uzorak", 2);
+  await clickBarTool(page, "look", /^Prenesi oblikovanje$/u);
+  await tool.click();
+  await expect(page.getByText("Završite tipkom Esc.")).toBeVisible();
+  await expect(sheet).toBeFocused();
+  await click("jedan");
+  await expect(bold).toHaveText(["Uzorak", "jedan"]);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(bold).toHaveText(["Uzorak", "jedan", "tri"]);
+  await page.keyboard.press("Escape");
+  await expect(tool).toBeHidden();
+  await click("dva");
+  await expect(bold).toHaveCount(3);
+  await expect(line).toHaveCount(1);
+});
+
+// The quoted sentence is selected with its marks; the three ways must give the same sheet.
+for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
+  test(`ED-POB-76: U blok-citat leaves the quote in its place without its marks (${way})`, async ({ page }) => {
+    await newLine(page);
+    const after = " To je polazište.";
+    const quoted = "„Vrt je mali svijet.”";
+    await page.keyboard.type(`Autor piše: ${quoted}${after}`);
+    const line = page.locator(".ProseMirror p", { hasText: `Autor piše: ${quoted}${after}` });
+    await line.evaluate(async (p, text) => {
+      const node = p.firstChild!;
+      const at = node.textContent!.indexOf(text);
+      getSelection()!.setBaseAndExtent(node, at, node, at + text.length);
+      // The editor reads the browser's selection a moment later.
+      await new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done); }); });
+    }, quoted);
+    await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(quoted);
+    if (way === "Uredi") {
+      await clickBarTool(page, "convert", /^Uredi$/u);
+      await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
+    } else if (way === "desni klik") {
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "U blok-citat" }).click();
+    } else {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox").last().fill("U blok-citat");
+      await page.getByRole("option", { name: /^U blok-citat/u }).click();
+    }
+    const quote = page.locator('.ProseMirror [data-block="quote"]').filter({ hasText: /^Vrt je mali svijet\.$/u });
+    await expect(quote).toHaveCount(1);
+    await expect.poll(() => quote.evaluate((el) => [el.previousElementSibling?.textContent, el.nextElementSibling?.textContent])).toEqual(["Autor piše: ", "To je polazište."]);
+    // The caret stays with the quote, and one Ctrl+Z takes back only the quote, not what was typed before it.
+    await expect.poll(() => quote.evaluate((el) => el.contains(getSelection()!.anchorNode))).toBe(true);
+    await page.keyboard.press("Control+z");
+    await expect(line).toHaveCount(1);
+    await expect(quote).toHaveCount(0);
+  });
+}

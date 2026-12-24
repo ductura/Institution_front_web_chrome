@@ -1,0 +1,5 @@
+/* PRIKAZ-RADA-WEB-STUDENT: the teacher's facts (n06) in the student's window "Uz predaju", on the window's own surface. */
+.facts { min-width: 0; overflow-wrap: anywhere; --chrome: transparent; --raised: var(--card); --hover: var(--well); --ink-3: var(--ink-2); }
+/* RIT-1: the same figures the teacher sees. */
+.figures { min-width: 0; overflow-wrap: anywhere; }
+.facts.facts > div, .facts.facts > div > section { padding-inline: 0; }

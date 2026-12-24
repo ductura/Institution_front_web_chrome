@@ -21,6 +21,9 @@ export const editorCommandsHr = {
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",
   stash: "Odloži",
   toFootnote: "U fusnotu",
+  convert: "Pretvori u…",
+  toTable: "Pretvori retke u tablicu",
+  toTableHint: "stupci odvojeni znakom |",
   // ED-OGL-3 (prototype tools.js moveUp, moveDown, transform): labels as in the sample.
   moveParagraphUp: "Pomakni odlomak gore",
   moveParagraphDown: "Pomakni odlomak dolje",

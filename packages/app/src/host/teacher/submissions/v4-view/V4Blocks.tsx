@@ -12,6 +12,7 @@ import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numb
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
+import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
 import V4Image from "./V4Image";
 
@@ -26,9 +27,11 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 /** The citations and footnotes of the document being shown (ED-PREDAJE-PRIKAZ): the atoms read their text from here. */
 const ReferencesContext = createContext<References>(NO_REFERENCES);
 
-export default function V4Blocks({ document, marks = [] }: {
+export default function V4Blocks({ document, marks = [], style }: {
   document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
   marks?: readonly TextRange[];
+  /** The citation style of the work; without it the default. */
+  style?: ReferenceStyle;
 }) {
   const byBlock = new Map<string, TextRange[]>();
   for (const mark of marks) {
@@ -39,7 +42,7 @@ export default function V4Blocks({ document, marks = [] }: {
   // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
   const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
   let figureNumber = 0;
-  const references = referencesOf(document);
+  const references = referencesOf(document, style);
   return (
     <ReferencesContext.Provider value={references}>
       <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
@@ -47,7 +50,7 @@ export default function V4Blocks({ document, marks = [] }: {
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} marks={byBlock} />)}
         <FootnoteList notes={references.footnotes} />
-        <LiteratureList entries={references.literature} />
+        <LiteratureList entries={references.literature} style={style} />
       </article>
     </ReferencesContext.Provider>
   );
@@ -115,9 +118,12 @@ function Inline({ node }: { node: InlineNodeV4 }) {
   switch (node.type) {
     case "text": return <Run node={node} />;
     case "inlineFormula": return <span data-atom={node.type}><Formula tex={node.tex} display={false} /></span>;
-    case "citation": return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+    case "citation":
     case "footnote": {
       const number = references.footnoteNumbers.get(node);
+      if (node.type === "citation" && number === undefined) {
+        return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+      }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }
     case "crossReference": {

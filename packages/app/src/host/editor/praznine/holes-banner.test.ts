@@ -44,7 +44,7 @@ async function render(text: string, editable = true) {
 describe("HolesBanner", () => {
   it("counts holes, jumps to the first one and updates after an edit", async () => {
     await render("Uvod [?] i drugo [izvor] te [ostalo].");
-    expect(mount!.textContent).toContain("2 mjesta s oznakom [?] ili [izvor]. Blokira predaju.");
+    expect(mount!.textContent).toContain("2 mjesta s oznakom [?] ili [izvor]. Ne zaustavljaju predaju.");
     const button = mount!.querySelector("button")!;
     await act(async () => { button.click(); });
     expect(current!.state.selection.from).toBe(holePositions(current!.state.doc)[0]);
@@ -57,7 +57,7 @@ describe("HolesBanner", () => {
     await render("Samo [?] ovdje.");
     // Deterministic guard: tiptap's own deferred "create" has already run, so no real timer is left to fire later.
     expect(current!.isInitialized).toBe(true);
-    expect(mount!.textContent).toContain("1 mjesto");
+    expect(mount!.textContent).toContain("1 mjesto s oznakom [?] ili [izvor]. Ne zaustavlja predaju.");
     vi.useFakeTimers();
     try {
       // A lone edit is counted after the frame that draws it, not inside the edit.

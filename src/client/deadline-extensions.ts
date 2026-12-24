@@ -13,6 +13,7 @@
 
 import type { createApi } from "./api";
 import type { Read } from "./submission";
+import { askWithheld } from "./withheld-reads";
 
 type Api = ReturnType<typeof createApi>;
 
@@ -89,7 +90,7 @@ export async function readDeadlineExtensions(
 /** The students the form offers, from teacher.assignment-overview.get; null when they cannot be read. */
 export async function readExtensionStudents(client: Api, assignmentId: string): Promise<readonly ExtensionStudent[] | null> {
   try {
-    const result = await client("teacher.assignment-overview.get", { params: { assignmentId }, query: undefined, body: undefined });
+    const { result } = await askWithheld("teacher.assignment-overview.get", { params: { assignmentId }, query: undefined, body: undefined }, client);
     if (!result.ok) return null;
     return result.body.students.map((s) => ({
       studentId: s.studentId,

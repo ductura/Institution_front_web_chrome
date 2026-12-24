@@ -236,3 +236,38 @@ export function styledLiterature(doc: Json | null | undefined, style: CitationSt
   });
   return { entries, citations, unformatted, orphanCitations };
 }
+
+/** A line of the list on the sheet; `uncited` when the source is in the work but no citation points at it yet. */
+export type SheetEntry = StyledEntry & { uncited?: true };
+
+/**
+ * ED-POB-106: the list of `styledLiterature` with the sources not cited yet in the places they will take, for the sheet
+ * only: every export keeps reading `entries`. They have no number and no year letter, and never change those of the
+ * cited ones; a numeric style has no place for them before the first citation, so they follow the numbered list.
+ */
+export function sheetEntries(doc: Json | null | undefined, style: CitationStyle, { entries, unformatted }: StyledLiterature): SheetEntry[] {
+  const raws = Array.isArray(doc?.attrs?.sources) ? (doc.attrs.sources as unknown[]) : [];
+  const cited = new Set([...entries.map((entry) => entry.sourceId), ...unformatted]);
+  const all = new Map<string, Source>();
+  for (const raw of raws) {
+    const id = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).id : null;
+    const source = typeof id === "string" && !all.has(id) ? toSource(raw as Record<string, unknown>) : null;
+    if (source) all.set(id as string, source);
+  }
+  const waiting = new Map<string, SheetEntry>();
+  for (const [sourceId, source] of all) {
+    const line = cited.has(sourceId) ? null : safely(() => formatBibliographyEntry(source, style));
+    if (line !== null) waiting.set(sourceId, { sourceId, text: line, uncited: true });
+  }
+  if (waiting.size === 0) return entries;
+  if (style.style === "numeric") return [...entries, ...waiting.values()];
+  const listed = entries[Symbol.iterator]();
+  const known = new Set(entries.map((entry) => entry.sourceId));
+  // The cited lines keep the order the list gives them; a source not cited yet goes between them by the same order.
+  return sortBibliography([...all].map(([sourceId, source]) => ({ ...source, sourceId }))).flatMap(({ sourceId }): SheetEntry[] => {
+    const own = waiting.get(sourceId);
+    if (own) return [own];
+    const next = known.has(sourceId) ? listed.next() : null;
+    return next && !next.done ? [next.value] : [];
+  });
+}

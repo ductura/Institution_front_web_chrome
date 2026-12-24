@@ -3,7 +3,7 @@
 // state for the rehearsal, the top bar and step 3. The server is the VIZ "puno" scenario over the
 // contract's vectors, with the declaration, the withdrawal and the mentor's proof requests answered
 // per test. Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
@@ -78,6 +78,8 @@ async function openWorkTab(page: Page, width: number) {
   await page.getByRole("tab", { name: /^Rad/ }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
   await submitLink(page).scrollIntoViewIfNeeded();
+  // The tab's entries fade in; axe must not measure their contrast half way.
+  await settle(page);
 }
 
 for (const width of [390, 1280]) {
@@ -121,6 +123,8 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { withdrawable: true });
     await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
+    await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
+    await page.getByRole("button", { name: /^Uz predaju/ }).click();
     const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
     await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
     const withdraw = banner.getByRole("link", { name: "Povuci predaju" });
@@ -136,6 +140,8 @@ for (const width of [390, 1280]) {
 test("PR-1 (E-7a): no withdrawal from the banner when the server says it is closed", async ({ page }) => {
   await student(page, { withdrawable: false });
   await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
+  await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
+  await page.getByRole("button", { name: /^Uz predaju/ }).click();
   const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
   await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toBeVisible();
   await expect(banner.getByRole("link", { name: "Povuci predaju" })).toHaveCount(0);

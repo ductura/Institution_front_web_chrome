@@ -24,7 +24,7 @@ import { requestWritingSession } from "../../../../packages/app/src/host/editor/
 import { requestImportText } from "../../../../packages/app/src/host/editor/import-text/import-text-request";
 import { requestRevisionAction } from "../review/revision-action";
 import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
-import { convertBlock, copyText, insertHole } from "../toolbar-menu";
+import { copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
@@ -115,11 +115,14 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
       editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run();
     }), displayKeys(numbered))] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
-    action("toQuote", text.toQuote, edit(() => convertBlock(editor, "quote")), text.selectedText,
+    action("toQuote", text.toQuote, later(edit(() => { requestSelectionAction("toQuote"); })), text.selectedText,
       !state.editable || editor.state.selection.empty),
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    // ED-POB-99: the whole paragraph or paragraphs as a heading, a list, a quote, a box or a table.
+    action("convert", text.convert, later(edit(() => { requestSelectionAction("convert"); })), text.blockHint, !state.editable),
+    action("toTable", text.toTable, later(edit(() => { requestSelectionAction("toTable"); })), text.toTableHint, !state.editable),
     ...BLOCK_ACTIONS.map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.blockHint, !state.editable)),
     ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),

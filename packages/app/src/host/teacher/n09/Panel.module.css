@@ -29,10 +29,20 @@
   margin: 0 auto;
 }
 
-/* "Samo tekst": the side panel gives way and the sheet takes the width. */
-:global([data-text-only="on"]) .main { grid-template-columns: minmax(0, 1fr); }
+/* "Samo tekst": the side panel gives way and the sheet alone stands in one centred column of 860 px. */
+:global([data-text-only="on"]) .main {
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
+}
 :global([data-text-only="on"]) .panel { display: none; }
 .main > :first-child { min-height: 0; }
+
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+  .main {
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+}
 
 .head {
   display: flex;
