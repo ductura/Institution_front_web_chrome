@@ -7,7 +7,7 @@
  * editor transaction (see `fixes.ts`); nothing is sent from here.
  */
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Button } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
@@ -16,6 +16,7 @@ import { useChecks } from "../review/use-checks";
 import { ignore, readIgnored, splitIgnored, writeIgnored } from "../review/ignored";
 import { applyAllFixes, applyFix, scanFixes, type ApplyOutcome, type ChangePart } from "./fixes";
 import { textFixesMessagesHr as t } from "./messages.hr";
+import { notePosition, scanNotes } from "./notes";
 import { fixFor, stepAfter } from "./steps";
 
 export type TextFixesPanelProps = {
@@ -24,14 +25,19 @@ export type TextFixesPanelProps = {
   documentId: string;
   /** Check ids the institution enabled; null when none were read. */
   enabledCheckIds: readonly string[] | null;
+  /** Leads to the block at a position of the document; the host closes the window the panel is in first. */
+  onJump: (pos: number) => void;
 };
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
 const fill = (text: string, n: number, total?: number) => text.replace("{n}", String(n)).replace("{total}", String(total ?? ""));
 
-export function TextFixesPanel({ editor, documentId, enabledCheckIds }: TextFixesPanelProps) {
+export function TextFixesPanel({ editor, documentId, enabledCheckIds, onJump }: TextFixesPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const scan = useMemo(() => (doc ? scanFixes(doc) : null), [doc]);
+  // It reads the whole text again, so typing goes first.
+  const settled = useDeferredValue(doc);
+  const notes = useMemo(() => (settled ? scanNotes(settled) : []), [settled]);
   // PERF-12B: made in the checks worker; "Riješi redom" walks the findings of its last answer.
   const findings = useChecks(doc, enabledCheckIds, undefined, "sitnice") ?? [];
   const [walking, setWalking] = useState(false);
@@ -86,6 +92,17 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds }: TextFixe
       )}
       {scan.fixes.length > 1 && <Button onClick={() => run(applyAllFixes(editor.state, scan), t.fixedAll)}>{fill(t.fixAll, scan.fixes.length)}</Button>}
       {scan.skippedProvenance > 0 && <p role="status">{fill(t.skipped, scan.skippedProvenance)}</p>}
+      {notes.length > 0 && <>
+        <h3>{t.notes.title}</h3>
+        <ul aria-label={t.notes.title}>
+          {notes.map((n) => (
+            <li key={n.id}>
+              <strong>{t.notes.kind[n.kind]}</strong> {n.excerpt}{" "}
+              <Button tone="quiet" onClick={() => { const pos = notePosition(editor.state.doc, n); if (pos === null) setNote(t.stale); else onJump(pos); }}>{t.notes.show}</Button>
+            </li>
+          ))}
+        </ul>
+      </>}
 
       <h3>{t.step.title}</h3>
       {!step && <Button tone="quiet" disabled={open.length === 0} onClick={() => { setWalking(true); go(null); }}>{open.length === 0 ? t.step.none : t.step.start}</Button>}
@@ -106,10 +123,11 @@ export function TextFixesPanel({ editor, documentId, enabledCheckIds }: TextFixe
   );
 }
 
-/** A space the slip is about, shown as ␣ and read as "razmak". */
+/** A space the slip is about, shown as ␣ and read as "razmak"; a no-break one is ⍽ and "čvrsti razmak". */
 function Shown({ text }: { text: string }) {
   if (text === "") return null;
   if (text.trim() !== "") return <>{text}</>;
+  if (text === "\u00a0") return <><span aria-hidden="true">⍽</span><span className="visually-hidden">{t.fixedSpace}</span></>;
   return <><span aria-hidden="true">{"␣".repeat(text.length)}</span><span className="visually-hidden">{text.length > 1 ? `${text.length} ${t.space}` : t.space}</span></>;
 }
 

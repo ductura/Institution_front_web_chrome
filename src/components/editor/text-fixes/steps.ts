@@ -23,8 +23,11 @@ export function stepAfter(findings: readonly Finding[], afterId: string | null, 
   return next ? { finding: next, index: at + 1, total: findings.length } : null;
 }
 
+/** Slips only Sitnice finds; no finding of Pregled is about them. */
+const ONLY_SITNICE = new Set<TextFix["kind"]>(["sentence", "percent"]);
+
 /** The fix that belongs to a finding of kind "fix": the first one in its block. */
 export function fixFor(finding: Finding, fixes: readonly TextFix[]): TextFix | null {
   if (finding.kind !== "fix" || finding.blockId === null) return null;
-  return fixes.find((fix) => fix.blockId === finding.blockId) ?? null;
+  return fixes.find((fix) => fix.blockId === finding.blockId && !ONLY_SITNICE.has(fix.kind)) ?? null;
 }
