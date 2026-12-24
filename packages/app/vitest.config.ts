@@ -27,6 +27,7 @@ const forksOnly = [
   "src/host/editor/evidence-protocol.test.ts",
   // The Studio reader uses WebCrypto and the document projection checks realm-local plain objects.
   "src/host/editor/import/StudioImport.dom.test.ts",
+  "src/host/editor/import/import-evidence.test.ts",
   "src/host/editor/import/studio-flow.test.ts",
   "src/host/editor/import/studio-insert.test.ts",
   "src/host/editor/import/studio-package.test.ts",
