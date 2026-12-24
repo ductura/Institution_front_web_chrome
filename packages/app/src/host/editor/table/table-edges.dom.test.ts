@@ -7,11 +7,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { tableHr } from "./messages.hr";
 import { barItem, press } from "./table-bar.test-support";
-import { moveAtCell, moveLines, selectedTableState } from "./table-edit";
+import { moveAtCell, moveLines, selectedTableState, tableAfter } from "./table-edit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const rects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
@@ -25,15 +25,15 @@ let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; document.body.innerHTML = ""; });
 
-async function render(attrs: Record<string, unknown> = {}, editable = true) {
+async function render(attrs: Record<string, unknown> = {}, editable = true, version = 4) {
   const element = document.createElement("div");
   document.body.append(element);
-  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), editable,
+  editor = new Editor({ element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), editable,
     content: { type: "doc", content: [{ type: "table", attrs: { rows: ROWS, header: true, stripes: false, landscape: false, ...attrs } }, { type: "paragraph" }] } });
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
-  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: 4 })); });
+  await act(async () => { root!.render(createElement(TableSelectionBar, { editor, schemaVersion: version })); });
 }
 const cellAt = (row: number, column: number) => editor!.view.dom.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${column}"]`)!;
 const chosen = () => [...editor!.view.dom.querySelectorAll<HTMLElement>("[data-range-cell]")].map((c) => `${c.dataset.row},${c.dataset.col}`);
@@ -175,6 +175,84 @@ describe("the edges of a table (ED-POB-87)", () => {
     expect(rowsNow().map((row) => row[0])).toEqual(["Prije", "9", "12"]);
     expect((await barItem(tableHr.moveColumnLeft))?.getAttribute("aria-disabled")).toBe("true");
     expect((await barItem(tableHr.moveColumnRight))?.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  const widthsNow = () => (editor!.getJSON().content![0]!.attrs as { columnWidths?: number[] | null }).columnWidths;
+  const point = async (type: string, target: Element, clientX: number, extra: MouseEventInit = {}) => { await act(async () => {
+    target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX, clientY: 95, ...extra }), { pointerType: "mouse", pointerId: 1 }));
+  }); };
+
+  it("the border between two columns is dragged; one undo takes it back", async () => {
+    await render({}, true, 5);
+    measured();
+    const table = editor!.view.dom.querySelector('[data-atom="table"]')!;
+    await point("pointermove", cellAt(1, 0), 148);
+    expect(table.hasAttribute("data-table-grip")).toBe(true);
+    await point("pointerdown", cellAt(1, 0), 148);
+    await point("pointermove", cellAt(1, 1), 198, { buttons: 1 });
+    expect(widthsNow()).toBeNull();
+    await point("pointerup", cellAt(1, 1), 198);
+    expect(widthsNow()).toEqual([150, 50, 100]);
+    expect(rowsNow()).toEqual(ROWS);
+    expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual(["50%", "16.667%", "33.333%"]);
+    expect(said()).toBe(tableHr.widthsChanged);
+    // What is typed afterwards keeps the widths.
+    await focus(1, 1);
+    await act(async () => { cellAt(1, 1).textContent = "13"; cellAt(1, 1).dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(rowsNow()[1]![1]).toBe("13");
+    expect(widthsNow()).toEqual([150, 50, 100]);
+    await key("z", { ctrlKey: true });
+    await key("z", { ctrlKey: true });
+    expect(widthsNow()).toBeNull();
+    expect(table.querySelector("col")).toBeNull();
+  });
+
+  it("Escape gives up, and a press away from a border or in a v4 table changes no width", async () => {
+    await render({}, true, 5);
+    measured();
+    await point("pointerdown", cellAt(1, 0), 148);
+    await point("pointermove", cellAt(1, 1), 198, { buttons: 1 });
+    await key("Escape");
+    await point("pointerup", cellAt(1, 1), 198);
+    expect(widthsNow()).toBeNull();
+    await point("pointerdown", cellAt(1, 1), 200);
+    await point("pointermove", cellAt(1, 2), 280, { buttons: 1 });
+    await point("pointerup", cellAt(1, 2), 280);
+    expect(widthsNow()).toBeNull();
+  });
+
+  it("a v4 table offers no widths", async () => {
+    await render();
+    measured();
+    await focus(1, 1);
+    await point("pointermove", cellAt(1, 0), 148);
+    expect(document.querySelector("[data-table-grip]")).toBeNull();
+    expect(await barItem(tableHr.widen)).toBeFalsy();
+  });
+
+  it("the menu widens, narrows and evens the columns", async () => {
+    await render({ columnWidths: [100, 100, 100] }, true, 5);
+    await focus(1, 1);
+    await press(tableHr.widen);
+    expect(widthsNow()).toEqual([100, 110, 90]);
+    await focus(1, 2);
+    await press(tableHr.widen);
+    expect(widthsNow()).toEqual([100, 100, 100]);
+    await press(tableHr.narrow);
+    expect(widthsNow()).toEqual([100, 110, 90]);
+    await press(tableHr.evenWidths);
+    expect(widthsNow()).toEqual([100, 100, 100]);
+  });
+
+  it("the widths follow their columns", () => {
+    const table = { rows: ROWS, header: true, stripes: false, landscape: false, columnWidths: [150, 50, 100] };
+    const one = (column: number) => ({ row: 0, column, rowSpan: 1, columnSpan: 1 });
+    expect(moveLines(table, { axis: "column", at: 0, border: 3 })!.columnWidths).toEqual([50, 100, 150]);
+    expect(moveLines(table, { axis: "row", at: 1, border: 3 })!.columnWidths).toEqual([150, 50, 100]);
+    expect(tableAfter(table, "columnAdd", { row: 0, column: 1 }, one(1)).columnWidths).toEqual([150, 50, 100, 100]);
+    expect(tableAfter(table, "columnBefore", { row: 0, column: 0 }, one(0)).columnWidths).toEqual([100, 150, 50, 100]);
+    expect(tableAfter(table, "columnDelete", { row: 0, column: 2 }, one(2)).columnWidths).toEqual([150, 50]);
+    expect(tableAfter(table, "rowDelete", { row: 1, column: 0 }, one(0)).columnWidths).toEqual([150, 50, 100]);
   });
 
   it("stands outside the document and outside the grid's one tab stop, and only while the work can be changed", async () => {

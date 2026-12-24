@@ -23,7 +23,7 @@ import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import { asRangeEmptied, registerTable } from "./cell-source";
-import { TABLE_MOVE_EVENT, createTableEdges, type TableMoveDetail } from "./table-edges";
+import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, createTableEdges, type TableMoveDetail, type TableWidthsDetail } from "./table-edges";
 import { linesTogether, openBorders, type LineAxis } from "./table-lines";
 import { boxOf, createTableRange, type TableRect } from "./table-range";
 
@@ -108,6 +108,8 @@ export function createTableView(deps: TableViewDeps) {
     const size = () => ({ row: rows().length, column: rows()[0]?.length ?? 0 });
     const edges = createTableEdges(dom, {
       editable, cellFrom, boxes, size, header: () => fields().header === true, move: moveLines, add: addLine, choose: chooseLines,
+      widths: () => ("columnWidths" in node.attrs ? (node.attrs.columnWidths as number[] | null) : false),
+      resize: (shares) => dom.dispatchEvent(new CustomEvent<TableWidthsDetail>(TABLE_WIDTHS_EVENT, { bubbles: true, detail: { shares } })),
     });
     // The work can become read-only (or editable) while the table stays: the cells follow.
     let wasEditable = editable();

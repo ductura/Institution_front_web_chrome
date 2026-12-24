@@ -28,6 +28,7 @@
 [data-table-edges] [data-table-move="column"]::before { inline-size: 24px; block-size: 6px; }
 @media (pointer: coarse) { [data-table-edges] button::after { inset: -8px -4px; } }
 [data-atom="table"][data-table-moving], [data-atom="table"][data-table-moving] button { cursor: grabbing; }
+[data-atom="table"][data-table-grip], [data-atom="table"][data-table-grip] :is(td, th) { cursor: col-resize; }
 [data-table-drop] { position: absolute; z-index: 1; background: #9a7530; pointer-events: none; }
 [data-table-drop="row"] { block-size: 3px; translate: 0 -50%; }
 [data-table-drop="column"] { inline-size: 3px; translate: -50% 0; }

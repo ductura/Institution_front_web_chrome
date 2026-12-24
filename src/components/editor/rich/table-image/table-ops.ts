@@ -18,6 +18,8 @@ export type TableState = {
   headerFill?: string;
   cellFills?: TableCellFill[];
   merges?: TableMerge[];
+  /** v5: one share per column; the caller keeps them in step with the columns (host/editor/table/table-edit.ts). */
+  columnWidths?: number[];
 };
 
 export type Cell = { row: number; column: number };

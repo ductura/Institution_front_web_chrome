@@ -5,9 +5,11 @@ import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
+import { COLUMN_WIDTH_UNIT } from "../../../../../editor-core/src/document/document/schema.ts";
+import { areColumnWidths } from "../../../../../editor-core/src/document/document/validate-table-v4.ts";
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
 import type { TableMoveDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
-import { linesTogether, movedOrder, openBorders } from "../../../../../editor-core/src/editor/table-lines.ts";
+import { columnShares, linesTogether, moveColumnBorder, movedOrder, openBorders } from "../../../../../editor-core/src/editor/table-lines.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
   addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, coveredCells, deleteColumn, deleteRow, mergeCells, reorderLines, setCellFill, setHeader, setHeaderFill,
@@ -126,6 +128,7 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(typeof fields.headerFill === "string" ? { headerFill: fields.headerFill } : {}),
     ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
+    ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
   };
 }
 
@@ -167,8 +170,26 @@ function deleteLines(table: TableState, first: number, count: number, total: num
   return next;
 }
 
+/** The widths of the columns once `order` stands (null: a new column, as wide as the average); a table without its own widths gets none. */
+function widthsIn(table: TableState, order: readonly (number | null)[]): Pick<TableState, "columnWidths"> {
+  const old = table.columnWidths;
+  if (!old) return {};
+  const widths = order.map((n) => (n === null ? COLUMN_WIDTH_UNIT : old[n]!));
+  return { columnWidths: columnShares(widths) };
+}
+
 /** The table after a bar action; the caret cell and the selected rectangle are the caller's. */
 export function tableAfter(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
+  const next = changedBy(table, action, cell, rect);
+  const lines: (number | null)[] = Array.from({ length: table.rows[0]!.length }, (_, n) => n);
+  const more = next.rows[0]!.length - lines.length;
+  if (more === 0) return next;
+  if (more > 0) lines.splice(action === "columnBefore" ? cell.column : cell.column + 1, 0, null);
+  else lines.splice(rect.columnSpan < 2 ? cell.column : rect.column, -more);
+  return { ...next, ...widthsIn(table, lines) };
+}
+
+function changedBy(table: TableState, action: TableAction, cell: Cell, rect: Rect): TableState {
   switch (action) {
     case "rowBefore": return addRowBefore(table, cell.row);
     case "rowAdd": return addRowAfter(table, cell.row);
@@ -209,6 +230,13 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
   return editor.chain().command(({ tr }) => { closeHistory(tr); return true; }).updateBlockAtomAt(target.pos, {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
+  }).command(({ tr }) => {
+    // Widths are the v5 table's own: the shared command knows the v4 fields only.
+    const node = tr.doc.nodeAt(target.pos), widths = table.columnWidths ?? null;
+    if (!node || !("columnWidths" in node.attrs) || JSON.stringify(node.attrs.columnWidths) === JSON.stringify(widths)) return true;
+    if (widths && !areColumnWidths(widths, table.rows[0]!.length)) return false;
+    tr.setNodeMarkup(target.pos, undefined, { ...node.attrs, columnWidths: widths });
+    return true;
   }).run();
 }
 
@@ -217,8 +245,16 @@ const countOf = (table: TableState, axis: "row" | "column") => axis === "row" ? 
 /** ED-POB-87: the table with a row or column in another place; null when it may not go there. */
 export function moveLines(table: TableState, { axis, at, border }: TableMoveDetail): TableState | null {
   const order = movedOrder(table.merges ?? [], axis, countOf(table, axis), table.header, at, border);
-  return order && reorderLines(table, axis, order);
+  return order && { ...reorderLines(table, axis, order), ...(axis === "column" ? widthsIn(table, order) : {}) };
 }
+
+/** ED-POB-87: a wider or narrower column, for the menus; its neighbour gives or takes. The same table at the limit. */
+export function widenColumn(table: TableState, shares: number[], column: number, by: number): TableState {
+  const last = column === shares.length - 1;
+  const next = moveColumnBorder(shares, last ? column : column + 1, last ? -by : by);
+  return next.every((one, n) => one === shares[n]) ? table : { ...table, columnWidths: next };
+}
+export const evenColumns = (table: TableState): TableState => ({ ...table, columnWidths: table.rows[0]!.map(() => COLUMN_WIDTH_UNIT) });
 
 const MOVES = { rowUp: ["row", false], rowDown: ["row", true], columnLeft: ["column", false], columnRight: ["column", true] } as const;
 export type CellMove = keyof typeof MOVES;

@@ -1,17 +1,40 @@
 /**
  * ED-POB-87: what stands on the edges of an editable table: a handle over the column and beside the row in use, which
  * drags the line to another place (a click chooses the whole line); a "+" along the lower and right edge for a new last
- * row and column; and a "+" at the border nearest to the mouse, which puts a line between two others. None of it is part
+ * row and column; and a "+" at the border nearest to the mouse, which puts a line between two others. In a v5 table the
+ * border between two columns is dragged to change their widths. None of it is part
  * of the document. The view only announces the change; the host makes it, as with the other table actions.
  *
  * The keyboard and a single tap have their own way: Alt+Shift+arrow in the cell, and the entries of "Uredi tablicu".
  */
-import { linesTogether, movedOrder, openBorders, type LineAxis } from "./table-lines";
+import { columnShares, linesTogether, moveColumnBorder, movedOrder, openBorders, type LineAxis } from "./table-lines";
 import type { TableRect } from "./table-range";
 
 export const TABLE_MOVE_EVENT = "ductura-table-move";
 /** The lines tied to `at` go to `border` (0 is before the first line). */
 export type TableMoveDetail = { axis: LineAxis; at: number; border: number };
+
+export const TABLE_WIDTHS_EVENT = "ductura-table-widths";
+/** The shares of all columns after a border was dragged. */
+export type TableWidthsDetail = { shares: number[] };
+
+/** The shares of the columns of a drawn grid: the kept ones, or as wide as they stand now. */
+export function sharesOf(grid: HTMLElement, count: number, kept: unknown): number[] {
+  if (Array.isArray(kept) && kept.length === count) return kept as number[];
+  const at: (number | undefined)[] = Array.from({ length: count + 1 });
+  for (const cell of grid.querySelectorAll<HTMLTableCellElement>("td[data-row], th[data-row]")) {
+    const rect = cell.getBoundingClientRect(), column = Number(cell.getAttribute("data-col"));
+    at[column] = rect.left;
+    at[column + cell.colSpan] = rect.right;
+  }
+  // A border every row merges over stands nowhere: its columns share the room evenly.
+  for (let n = 1; n < count; n += 1) {
+    if (at[n] !== undefined) continue;
+    const next = at.findIndex((one, m) => m > n && one !== undefined), before = at[n - 1] ?? 0;
+    at[n] = before + ((at[next] ?? before) - before) / (next - n + 1);
+  }
+  return columnShares(at.slice(1).map((one, n) => Math.max(0, (one ?? 0) - (at[n] ?? 0))));
+}
 
 export type TableEdgesDeps = {
   editable: () => boolean;
@@ -23,12 +46,17 @@ export type TableEdgesDeps = {
   /** A new line at a border: 0 is before the first line, the count is after the last. */
   add: (axis: LineAxis, border: number) => void;
   choose: (axis: LineAxis, at: number) => void;
+  /** The widths kept in the document (null: none yet), or false where the document has no place for them (v4). */
+  widths: () => number[] | null | false;
+  resize: (shares: number[]) => void;
 };
 
 /** How far from the grid the edges stand, so that they cover neither its words nor each other. The tools of the table stand 22 px away (ObjectPlate). */
 const ASIDE = 11, ABOVE = 2, BAR = 7;
 /** The "+" between lines comes when the mouse is this near to a border, along the left edge (rows) or the first row (columns). */
 const NEAR = 7, ALONG = 40;
+/** The border between two columns is caught this near to it. */
+const GRIP = 4;
 /** How far a press may slip and still be a click. */
 const SLIP = 4;
 const LABELS = { row: { move: "Pomakni redak", add: "Dodaj redak na kraj", insert: "Dodaj redak ovdje" }, column: { move: "Pomakni stupac", add: "Dodaj stupac na kraj", insert: "Dodaj stupac ovdje" } } as const;
@@ -62,6 +90,9 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
   /** The border under the "+" between lines. */
   let gap: { axis: LineAxis; border: number; at: number } | null = null;
   let drag: { axis: LineAxis; at: number; id: number; start: number; moved: boolean; border: number | null; places: [number, number][] } | null = null;
+
+  /** A border between columns being dragged: the shares and the width of the grid when it began. */
+  let stretch: { id: number; border: number; start: number; shares: number[]; now: number[] } | null = null;
 
   /** The sheet can be drawn smaller or larger; places inside it are in its own units. */
   function frame() {
@@ -105,7 +136,7 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
   }
 
   function show(cell: HTMLElement | null): void {
-    if (!cell || drag) return;
+    if (!cell || drag || stretch) return;
     const { row, column } = cellIn(cell);
     if (current?.row === row && current.column === column) return;
     current = { row, column };
@@ -153,7 +184,33 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     gap = next;
     place();
   }
+  /** The border between two columns under the mouse; a merged cell has only its outer ones. */
+  function gripAt(event: MouseEvent): number | null {
+    const cell = deps.editable() && deps.widths() !== false ? deps.cellFrom(event.target) : null;
+    if (!cell) return null;
+    const rect = cell.getBoundingClientRect(), { column } = cellIn(cell);
+    const border = event.clientX >= rect.right - GRIP ? column + (cell as HTMLTableCellElement).colSpan : event.clientX <= rect.left + GRIP ? column : 0;
+    return border > 0 && border < deps.size().column ? border : null;
+  }
+  function onGrip(event: PointerEvent): void {
+    const border = event.button === 0 && event.pointerType !== "touch" && !drag && !stretch ? gripAt(event) : null;
+    if (border === null) return;
+    // The press is the border's: no caret, no choice of cells.
+    event.stopPropagation();
+    const shares = sharesOf(dom, deps.size().column, deps.widths());
+    stretch = { id: event.pointerId, border, start: event.clientX, shares, now: shares };
+    dom.setPointerCapture?.(event.pointerId);
+  }
+  function onStretch(event: PointerEvent): void {
+    const all = body();
+    if (!stretch || !all || event.pointerId !== stretch.id) return;
+    const { border, shares, start } = stretch, total = shares.reduce((sum, one) => sum + one, 0);
+    stretch.now = Math.abs(event.clientX - start) < SLIP ? shares : moveColumnBorder(shares, border, ((event.clientX - start) / all.width) * total);
+    drawLine("column", all.left + (stretch.now.slice(0, border).reduce((sum, one) => sum + one, 0) / total) * all.width);
+  }
   function finish(): void {
+    stretch = null;
+    dom.removeAttribute("data-table-grip");
     drag = null;
     line.hidden = true;
     dom.removeAttribute("data-table-moving");
@@ -166,8 +223,9 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     el.setPointerCapture?.(event.pointerId);
   }
   function onMove(event: PointerEvent): void {
+    if (stretch) { onStretch(event); return; }
     if (!drag || event.pointerId !== drag.id) {
-      if (event.pointerType === "mouse" && !(event.buttons & 1)) { show(deps.cellFrom(event.target)); lookForGap(event); }
+      if (event.pointerType === "mouse" && !(event.buttons & 1)) { show(deps.cellFrom(event.target)); lookForGap(event); dom.toggleAttribute("data-table-grip", gripAt(event) !== null); }
       return;
     }
     const at = drag.axis === "row" ? event.clientY : event.clientX;
@@ -182,6 +240,12 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     else line.hidden = true;
   }
   function onUp(event: PointerEvent): void {
+    if (stretch && event.pointerId === stretch.id) {
+      const { now, shares } = stretch;
+      finish();
+      if (now.some((one, n) => one !== shares[n])) deps.resize(now);
+      return;
+    }
     if (!drag || event.pointerId !== drag.id) return;
     const { axis, at, border, moved } = drag;
     finish();
@@ -194,12 +258,14 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     if (last) deps.add(last, deps.size()[last]);
     else if (gap && el?.closest("[data-table-insert]")) deps.add(gap.axis, gap.border);
   }
-  const onKey = (event: KeyboardEvent) => { if (drag && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(); } };
+  const onKey = (event: KeyboardEvent) => { if ((drag || stretch) && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(); } };
   // The cell keeps the focus and the caret while its edges are used.
   const onMouseDown = (event: MouseEvent) => { if (event.target instanceof Element && layer.contains(event.target)) event.preventDefault(); };
+  const onGripMouse = (event: MouseEvent) => { if (stretch) { event.preventDefault(); event.stopPropagation(); } };
   const onFocus = (event: FocusEvent) => show(deps.cellFrom(event.target));
   function onLeave(): void {
-    if (drag) return;
+    if (drag || stretch) return;
+    dom.removeAttribute("data-table-grip");
     const active = deps.cellFrom(page.activeElement);
     current = null;
     gap = null;
@@ -208,6 +274,8 @@ export function createTableEdges(dom: HTMLElement, deps: TableEdgesDeps) {
     else place();
   }
 
+  dom.addEventListener("pointerdown", onGrip, true);
+  dom.addEventListener("mousedown", onGripMouse, true);
   dom.addEventListener("pointerdown", onDown);
   dom.addEventListener("pointermove", onMove);
   dom.addEventListener("pointerup", onUp);

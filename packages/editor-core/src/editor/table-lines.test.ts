@@ -2,7 +2,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { linesTogether, movedOrder, openBorders } from "./table-lines";
+import { areColumnWidths } from "../document/document/validate-table-v4";
+import { columnShares, linesTogether, moveColumnBorder, movedOrder, openBorders } from "./table-lines";
 
 const box = (row: number, column: number, rowSpan: number, columnSpan: number) => ({ row, column, rowSpan, columnSpan });
 
@@ -41,5 +42,26 @@ describe("lines of a table that change place", () => {
       }
       if (header) expect(order[0]).toBe(0);
     }));
+  });
+});
+
+describe("the widths of the columns", () => {
+  const widths = fc.array(fc.double({ min: 0, max: 5000, noNaN: true }), { minLength: 1, maxLength: 40 });
+  it("any widths become shares the document takes", () => {
+    fc.assert(fc.property(widths, (all) => areColumnWidths(columnShares(all), all.length)));
+    expect(columnShares([200, 100, 100])).toEqual([150, 75, 75]);
+    expect(columnShares([0, 0])).toEqual([100, 100]);
+    expect(columnShares([1000, 1])).toEqual([190, 10]);
+  });
+  it("a border takes from one side what the other gets, and stops at the narrowest column", () => {
+    fc.assert(fc.property(widths, fc.nat(), fc.integer({ min: -9000, max: 9000 }), (all, at, by) => {
+      const shares = columnShares(all);
+      const next = moveColumnBorder(shares, at % (all.length + 1), by);
+      return areColumnWidths(next, all.length) && next.every((one, n) => one === shares[n] || n === (at % (all.length + 1)) - 1 || n === at % (all.length + 1));
+    }));
+    expect(moveColumnBorder([100, 100, 100], 1, 30)).toEqual([130, 70, 100]);
+    expect(moveColumnBorder([100, 100, 100], 1, 500)).toEqual([190, 10, 100]);
+    expect(moveColumnBorder([100, 100], 0, 30)).toEqual([100, 100]);
+    expect(moveColumnBorder([100, 100], 2, 30)).toEqual([100, 100]);
   });
 });

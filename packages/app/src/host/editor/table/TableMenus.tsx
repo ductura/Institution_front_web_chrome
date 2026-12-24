@@ -73,11 +73,15 @@ function useNarrow(): boolean {
 
 const on = (active: boolean | undefined, label: string) => (active ? `✓ ${label}` : label);
 
-export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
+export type WidthChange = "wider" | "narrower" | "even";
+
+export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove, onWidth, onAction, onMove, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
   table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
   canMove: (way: CellMove) => boolean;
+  /** Undefined where the document keeps no widths (v4). */
+  onWidth: ((way: WidthChange) => void) | undefined;
   onAction: (action: TableAction) => void; onMove: (way: CellMove) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null) => void;
   onRange: () => void; onCaption: () => void; onConvert: () => void; onPreview: () => void;
 }) {
@@ -87,6 +91,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove
     ? (table.cellFills ?? []).find((f) => f.row === cell.row && f.column === cell.column)?.color
     : chosenFill ?? undefined;
   const item = (id: TableAction, label: string, enabled = true): MenuEntry => ({ kind: "item", id, label, disabled: !enabled });
+  const width = (way: WidthChange, label: string): MenuEntry => ({ kind: "item", id: `width:${way}`, label });
   const move = (way: CellMove, label: string): MenuEntry => ({ kind: "item", id: `move:${way}`, label, disabled: !canMove(way) });
   const remove = (id: TableAction, label: string, enabled: boolean): MenuEntry => ({ kind: "item", id, label, disabled: !enabled, danger: true });
   const why = (show: boolean, label: string): MenuEntry[] => (show ? [{ kind: "note", label }] : []);
@@ -100,6 +105,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove
     if (id.startsWith("fill:")) onCellFill(id.slice(5) || null);
     else if (id.startsWith("headerFill:")) onHeaderFill(id.slice(11) || null);
     else if (id === "caption") onCaption();
+    else if (id.startsWith("width:")) onWidth?.(id.slice(6) as WidthChange);
     else if (id.startsWith("move:")) onMove(id.slice(5) as CellMove);
     else if (id === "range") onRange();
     else if (id === "preview") onPreview();
@@ -126,6 +132,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, canMove
         { kind: "heading", label: t.columnAt(cell.column + 1) },
         item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
         { kind: "separator" }, move("columnLeft", t.moveColumnLeft), move("columnRight", t.moveColumnRight),
+        ...(onWidth && (table.rows[0]?.length ?? 0) > 1 ? [{ kind: "separator" as const }, width("wider", t.widen), width("narrower", t.narrow), width("even", t.evenWidths)] : []),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),
       ]} />
       <BarMenu label={t.cellsMenu} icon={<Shape name="cells" />} onSelect={run} entries={[

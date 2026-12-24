@@ -10,22 +10,24 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_CHOOSE_EVENT, TABLE_COPIED_EVENT, TABLE_RANGE_EVENT, type TableChooseDetail, type TableRangeDetail } from "../../../../../editor-core/src/editor/table-range.ts";
-import { TABLE_MOVE_EVENT, type TableMoveDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
+import { TABLE_MOVE_EVENT, TABLE_WIDTHS_EVENT, sharesOf, type TableMoveDetail, type TableWidthsDetail } from "../../../../../editor-core/src/editor/table-edges.ts";
 import { linesTogether } from "../../../../../editor-core/src/editor/table-lines.ts";
 import { TABLE_ACTION_EVENT, TABLE_EMPTIED_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
 import { askForCaption } from "../caption/caption-edit.ts";
 import { askToConvert } from "../convert/ask-to-convert.ts";
 import { ObjectPlate } from "../plate/ObjectPlate";
 import { ColumnPreview } from "./ColumnPreview";
-import { Shape, TableMenus } from "./TableMenus";
+import { Shape, TableMenus, type WidthChange } from "./TableMenus";
 import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  canMergeRect, cellOfTarget, clampCell, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, writeTable, type CellMove,
+  canMergeRect, cellOfTarget, clampCell, evenColumns, gridTarget, moveAtCell, moveLines, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, withHeaderFill, withRectFill, widenColumn, writeTable, type CellMove,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
 import "./table-edges.css";
 
+/** One step of the menus, in shares: a tenth of an average column. */
+const WIDER = 10;
 type Place = { grid: Element | null; row: number; column: number };
 type Props = { editor: Editor | null; schemaVersion: number | undefined };
 
@@ -94,6 +96,13 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       const place = (detail.border > from ? detail.border - (to - from) : detail.border) + 1;
       setAnnounce(detail.axis === "row" ? t.rowMoved(place) : t.columnMoved(place));
     };
+    // The table under the mouse, which need not be the one with the cursor.
+    const onWidths = (event: Event) => {
+      const at = gridTarget(editor, event.target instanceof HTMLElement ? event.target : null);
+      const current = at && selectedTableState(editor, at);
+      const done = !!current && writeTable(editor, { ...current, columnWidths: (event as CustomEvent<TableWidthsDetail>).detail.shares }, at);
+      setAnnounce(done ? t.widthsChanged : t.actionRefused);
+    };
     const onRefused = () => setAnnounce(t.cellRefused);
     editor.on("transaction", refresh);
     dom.addEventListener("click", choose);
@@ -104,6 +113,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     dom.addEventListener(TABLE_ACTION_EVENT, onAction);
     dom.addEventListener(TABLE_MOVE_EVENT, onMove);
     dom.addEventListener(TABLE_REFUSED_EVENT, onRefused);
+    dom.addEventListener(TABLE_WIDTHS_EVENT, onWidths);
     return () => {
       if (!editor.isDestroyed) editor.off("transaction", refresh);
       dom.removeEventListener("click", choose);
@@ -114,6 +124,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       dom.removeEventListener(TABLE_ACTION_EVENT, onAction);
       dom.removeEventListener(TABLE_MOVE_EVENT, onMove);
       dom.removeEventListener(TABLE_REFUSED_EVENT, onRefused);
+      dom.removeEventListener(TABLE_WIDTHS_EVENT, onWidths);
       untrack();
     };
   }, [editor, setAt]);
@@ -186,10 +197,17 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     setAt({ grid, ...done.cell });
     setAnnounce(way === "rowUp" || way === "rowDown" ? t.rowMoved(done.cell.row + 1) : t.columnMoved(done.cell.column + 1));
   };
+  const changeWidth = (way: WidthChange) => {
+    const shares = sharesOf(grid, table.rows[0]!.length, table.columnWidths);
+    const next = way === "even" ? evenColumns(table) : widenColumn(table, shares, cell.column, way === "wider" ? WIDER : -WIDER);
+    if (next === table) { setAnnounce(t.widthsKept); return; }
+    apply(next);
+    setAnnounce(t.widthsChanged);
+  };
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
       <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
-        picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move} onRange={toggleRange} onPreview={() => setPreview(table)}
+        picking={!!start} onAction={act} canMove={(way) => moveAtCell(table, way, cell) !== null} onMove={move} onWidth={"columnWidths" in target.attrs ? changeWidth : undefined} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withRectFill(table, rect, color))}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
         onConvert={() => { if (editor.commands.setNodeSelection(target.pos)) askToConvert(editor, "paragraph"); }} />

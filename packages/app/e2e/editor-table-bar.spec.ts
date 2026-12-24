@@ -4,7 +4,7 @@
 // the shared v4 fixture as in editor-cross-reference.spec.ts.
 import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
-import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
@@ -23,9 +23,9 @@ for (const node of manuscript.nodes) {
     delete node.crop;
   }
 }
-const jcs = canonicalizeJcs(manuscript);
 
-async function openWork(page: Page, formatRules?: object) {
+async function openWork(page: Page, formatRules?: object, version: 4 | 5 = 4) {
+  const jcs = canonicalizeJcs({ ...manuscript, schemaVersion: version });
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -38,7 +38,7 @@ async function openWork(page: Page, formatRules?: object) {
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     return route.fulfill({ json: {
-      ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+      ...result, workKind: "text", workSchemaVersion: version, revisionZeroHash: version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"),
       document: Buffer.from(jcs).toString("base64"),
     } });
@@ -707,4 +707,29 @@ test("a line is added between two others, dragged and chosen on the table's own 
   const columns = await rowsOf(page, 0).last().locator("td, th").count();
   await table.locator('[data-table-add="column"]').click();
   await expect(rowsOf(page, 0).last().locator("td, th")).toHaveCount(columns + 1);
+});
+
+test("the border between two columns is dragged to change their widths, in a v5 work only (ED-POB-87)", async ({ page }) => {
+  const editor = await openWork(page, undefined, 5);
+  const table = editor.locator('[data-atom="table"]').first();
+  const cell = cellOf(page, 0, 0, 2);
+  await cell.scrollIntoViewIfNeeded();
+  const before = (await cell.boundingBox())!;
+  await page.mouse.move(before.x + 1, before.y + before.height - 5);
+  await expect(cell).toHaveCSS("cursor", "col-resize");
+  await page.mouse.down();
+  await page.mouse.move(before.x - 80, before.y + before.height - 5, { steps: 6 });
+  await expect(table.locator('[data-table-drop="column"]')).toBeVisible();
+  await page.mouse.up();
+  const width = async () => Math.round((await cell.boundingBox())!.width - before.width);
+  await expect.poll(width).toBeGreaterThan(74);
+  expect(await width()).toBeLessThan(86);
+  // The same without a drag, and back.
+  await cell.click();
+  await pressBarItem(page, "Stupac", "Suzi stupac");
+  await expect.poll(width).toBeLessThan(74);
+  await cell.click();
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await expect(table.locator("col")).toHaveCount(0);
 });
