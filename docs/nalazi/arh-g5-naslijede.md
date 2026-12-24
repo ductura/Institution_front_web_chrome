@@ -216,7 +216,7 @@ Rute u drugom stupcu su pod `/aplikacija`, a njihove stranice u `packages/app/ap
 
 Svih 28 starih API rukovatelja ima rutu iste putanje i metode pod `/api/v1` na Institution_serveru. Ne vraćaju se.
 
-**Nedostaje** (kod nije zadržan, zadnji commit je gore):
+**Nedostaje, svjesno izostavljeno na ovoj grani** (kod nije zadržan, zadnji commit je gore). Hoće li se koje od ova tri mjesta graditi u novoj aplikaciji, odlučuje korisnik:
 
 | Što je stara stranica imala | Gdje je bilo | Danas |
 | --- | --- | --- |
