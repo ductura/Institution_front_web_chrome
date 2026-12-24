@@ -3,6 +3,7 @@
 # Lekta (danielrisavi77-create/Lekta) is public and tags each release vX.Y.Z (Lekta L4, DAN-1627). The
 # version in its package.json is the floor of the tag, not the last tag (Lekta docs/STANJE.md): a release
 # raises the tag's patch and leaves package.json alone, so only a tag below that version is refused.
+# Only a tag whose commit is on Lekta's master counts: another branch holds code Lekta has not reviewed.
 # A tag in another repository cannot start this workflow without a token there, so the workflow looks for
 # a new tag itself: every day, and by hand with a tag of choice.
 # A new tag is applied with scripts/lekta-sinkron.mjs and the package's own guards run on the result
@@ -48,14 +49,19 @@ jobs:
         run: |
           set -euo pipefail
           L="$RUNNER_TEMP/lekta"
-          tag="${WANTED:-$(git -C "$L" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)}"
-          if [ -z "$tag" ]; then echo "Lekta has no release tag yet; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git -C "$L" rev-parse --verify --quiet "refs/remotes/origin/master^{commit}" > /dev/null || { echo "::error::Lekta's master cannot be read"; exit 1; }
+          newest="$(git -C "$L" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | sed -n 1p)"
+          released="$(git -C "$L" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname --merged refs/remotes/origin/master | sed -n 1p)"
+          if [ -z "$WANTED" ] && [ "$newest" != "$released" ]; then echo "::warning::$newest is not on Lekta's master; it is left out."; fi
+          tag="${WANTED:-$released}"
+          if [ -z "$tag" ]; then echo "Lekta has no release tag on master; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$tag is not vX.Y.Z"; exit 1; }
-          version="$(git -C "$L" show "$tag:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+          sha="$(git -C "$L" rev-parse --verify "refs/tags/$tag^{commit}")"
+          git -C "$L" merge-base --is-ancestor "$sha" refs/remotes/origin/master || { echo "::error::$tag is not on Lekta's master"; exit 1; }
+          version="$(git -C "$L" show "$sha:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Lekta's package.json version ($version) is not X.Y.Z"; exit 1; }
           lowest="$(printf '%s\n' "$version" "${tag#v}" | sort -V | sed -n 1p)"
           [ "$lowest" = "$version" ] || { echo "::error::$tag is below Lekta's package.json ($version)"; exit 1; }
-          sha="$(git -C "$L" rev-parse --verify "$tag^{commit}")"
           pinned="$(node -p 'require("./packages/lekta/LEKTA-PIN.json").sha')"
           branch="claude/lekta-sinkron-$tag"
           if [ "$sha" = "$pinned" ]; then echo "The pin is already $tag ($sha)."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
