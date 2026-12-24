@@ -47,7 +47,7 @@ const ME = { ...vector("profile.me.get", "student"), displayName: text.student, 
 const CONCLUSION = "Rad je jasno postavljen i lijepo vodi od pitanja do zaključka. Najviše cijenim to što si povezanost odvojila od uzroka.\n\nZa obranu pripremi kratko objašnjenje uzorka i razloga zbog kojih zaključci vrijede samo za ispitane studente.";
 
 /** @param {"ceka" | "osvrt" | "dorada"} state  the prototype's `?stanje=` */
-export async function prepare(page, { tema }, state) {
+export async function prepare(page, state) {
   const id = assignmentId, returned = state === "dorada";
   const answers = [
     [/\/student\/assignments\/[^/]+\/submission\/history/, () => HISTORY],
@@ -80,9 +80,9 @@ export async function prepare(page, { tema }, state) {
     const body = found[1](route.request());
     return Array.isArray(body) ? route.fulfill({ status: body[0], json: body[1] }) : route.fulfill({ json: body });
   });
-  await page.addInitScript((t) => {
-    localStorage.setItem("ductura.theme", t);
+  // The page's theme is set by the comparison itself, after the page has opened.
+  await page.addInitScript(() => {
     localStorage.setItem("ductus.sheetTheme", "light");
     localStorage.setItem("ductura.home.v1", JSON.stringify({ intro: "done", "intro-teacher": "done", "intro-admin": "done" }));
-  }, tema);
+  });
 }

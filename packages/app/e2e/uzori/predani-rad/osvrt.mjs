@@ -1,3 +1,3 @@
 import { prepare } from "./podaci.mjs";
 
-export default (page, conditions) => prepare(page, conditions, "osvrt");
+export default (page) => prepare(page, "osvrt");

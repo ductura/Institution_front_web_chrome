@@ -1,3 +1,3 @@
 import { prepare } from "./podaci.mjs";
 
-export default (page, conditions) => prepare(page, conditions, "dorada");
+export default (page) => prepare(page, "dorada");
