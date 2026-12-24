@@ -38,6 +38,8 @@ async function mount(node: ReactNode) {
 }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const ask = async () => { await act(async () => { requestWorkHistory(); }); await settle(); };
+/** The newest copy, "Verzija 3" of the fake port. */
+const copyButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-labelledby="work-history-copies"] li button');
 const noComparison = (async () => ({ ok: true, body: { versions: [], nextBeforeRevision: null } })) as unknown as ComparisonApi;
 const version = (kind: Version["kind"], revision: number): Version => ({ kind, revision, savedMinute: "2026-11-20T09:15:00.000Z" });
 
@@ -82,7 +84,10 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
     expect(el.textContent).toContain(t.listTitle);
     expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent))
-      .toEqual([`Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
+      .toEqual([`Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
+    // Each list stands under its own title: a copy was never sent.
+    expect([...el.querySelectorAll("[data-work-history] section")].map((s) => [s.querySelector("h3")?.textContent, s.querySelectorAll("li").length]))
+      .toEqual([[t.listTitle, 1], [t.copiesTitle, 2]]);
     expect(el.querySelector("[data-work-history] select")).toBeNull();
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
     await settle();
@@ -101,7 +106,7 @@ describe("WorkHistoryHost", () => {
   it("shows one version only for reading and goes back to the list", async () => {
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
     await ask();
-    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await act(async () => { copyButton(el)!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
@@ -123,7 +128,7 @@ describe("WorkHistoryHost", () => {
       await act(async () => { button.click(); });
       await settle();
     };
-    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await act(async () => { copyButton(el)!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
@@ -143,7 +148,7 @@ describe("WorkHistoryHost", () => {
     }));
     await settle();
     expect(read).not.toHaveBeenCalled();
-    await act(async () => { el.querySelectorAll<HTMLButtonElement>("[data-work-history] li button")[1]!.click(); });
+    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
     await settle();
     expect(read).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledWith("dok-1", 17);
@@ -161,7 +166,7 @@ describe("WorkHistoryHost", () => {
       ...(mode === "comparison" ? { readCurrent: () => ({ kind: "ready" as const, blocks: [] }) } : {}),
     }));
     await settle();
-    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await act(async () => { copyButton(el)!.click(); });
     await settle();
     expect(el.querySelector("[role=alert]")?.textContent).toBe(mode === "comparison" ? t.compareCurrentFailed : t.textFailed);
     expect(el.querySelector("[data-work-history] a")).toBeNull();
@@ -177,7 +182,7 @@ describe("WorkHistoryHost", () => {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
     }));
     await settle();
-    const first = () => el.querySelector<HTMLButtonElement>("[data-work-history] li button")!;
+    const first = () => copyButton(el)!;
     await act(async () => { first().click(); });
     expect(el.querySelector("[data-work-history] a")).toBeNull();
     await act(async () => { [...el.querySelectorAll("button")].find(b => b.textContent === t.back)!.click(); });
@@ -261,6 +266,26 @@ describe("WorkHistoryHost", () => {
       expect(save).toHaveBeenCalledWith("dok-1", "Moja točka");
       expect(el.querySelector("[data-save-point] p")?.textContent).toBe(t.saved("Moja točka"));
       expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent?.startsWith("Moja točka"))).toEqual([true, false]);
+    });
+
+    it("stands as in the sample: name, save, the list of copies, then one note that says who else sees them", async () => {
+      const el = await mount(createElement(WorkHistoryDialog, { open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), onCompare: () => {}, canSave: true, readers: "own" }));
+      await settle();
+      const copies = el.querySelector("[data-save-point]")!;
+      expect([...copies.children].map((c) => c.tagName)).toEqual(["H3", "FORM", "UL", "P"]);
+      expect(copies.lastElementChild!.textContent).toBe("Vidi ih i nastavnik. Oporavak vraća samo tekst.");
+      expect(el.querySelectorAll("[data-work-history] p")).toHaveLength(1);
+    });
+
+    it.each([
+      ["a team's shared work", { state: "none", formation: "student_choice", openTeams: [], documentMode: "shared_document" }, t.copyInfo.team],
+      ["a work without a team", { state: "disabled" }, t.copyInfo.own],
+      ["a read that failed", null, t.copyInfo.unknown],
+    ])("says who sees the copies of %s", async (_, body, said) => {
+      vi.stubGlobal("fetch", async () => (body === null ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json(body)));
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", assignmentId: "11111111-1111-4111-8111-111111111111", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison, canSave: true }));
+      await ask();
+      await vi.waitFor(() => expect(el.querySelector("[data-save-point]")!.lastElementChild!.textContent).toBe(said));
     });
 
     it("does not claim a point that the list does not show (made after the submission)", async () => {

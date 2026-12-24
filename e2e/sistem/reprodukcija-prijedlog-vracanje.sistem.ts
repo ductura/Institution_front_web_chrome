@@ -113,7 +113,7 @@ function readReplay(page: Page, documentId: string) {
 
 async function inspectReplay(page: Page, role: 'student' | 'teacher', path: string, before: string, replacement: string, later: string, restoreLabel: string) {
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija Vašeg rada' : replayText.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija rada' : replayText.title, exact: true })).toBeVisible();
   const open = page.getByRole('button', { name: replayText.popOpen, exact: true });
   await expect(open).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);

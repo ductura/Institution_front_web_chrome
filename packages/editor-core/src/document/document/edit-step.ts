@@ -111,8 +111,8 @@ export const EDIT_STEP_FORMAT_V4 = "ductus-edit-steps-v4" as const;
  * Steps on a document of schema version 5 (ED-OGL-POPISI): the v4 steps,
  * where a list item also writes its `level` (0, 1 or 2), a paragraph its
  * `align` (null, "center", "right" or "justify") and `indent` (0 to 4), an
- * image may hold `alt`, and the `strike` mark exists. A level, alignment or
- * indent changes by the markup form of `replaceAround`, as a heading level.
+ * image may hold `alt`, `wrap` and `chartSource`, a table `columnWidths`, and
+ * the `strike` mark exists. A level, alignment or indent changes by the markup form of `replaceAround`, as a heading level.
  */
 export const EDIT_STEP_FORMAT_V5 = "ductus-edit-steps-v5" as const;
 
@@ -743,10 +743,11 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
   bulletItem: ["level", "nodeId"],
   orderedItem: ["level", "nodeId"],
 };
-/** v5: the image may hold its alternative text. */
+/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7). */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt"] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, "columnWidths"] },
+  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource"] },
 };
 /** The editor's defaults are written too: level 0, alignment null. */
 const PM_LIST_LEVELS: readonly unknown[] = [0, ...LIST_LEVELS];

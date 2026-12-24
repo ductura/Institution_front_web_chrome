@@ -15,8 +15,9 @@ import type { ComparisonApi } from "../../../../../../src/components/editor/diff
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { readTeam } from "../../student/work-team/read";
 import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
-import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
+import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
 
@@ -63,6 +64,16 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
       document.removeEventListener(WORK_COMPARE_EVENT, asked);
     };
   }, [known]);
+  const [readers, setReaders] = useState<CopyReaders>("unknown");
+  const reading = view === "history";
+  useEffect(() => {
+    if (!reading || assignmentId === undefined) return undefined;
+    let live = true;
+    void readTeam(createApi(), assignmentId).then((team) => {
+      if (live) setReaders(team.kind !== "ok" ? "unknown" : team.view.state !== "disabled" && team.view.documentMode === "shared_document" ? "team" : "own");
+    });
+    return () => { live = false; };
+  }, [reading, assignmentId]);
   const editor = useLocalEditorIfAny();
   // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.
   const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
@@ -73,7 +84,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
     <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
-    port={realPort} replayHref={replayHref} canSave={mayPoint}
+    port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
     {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;

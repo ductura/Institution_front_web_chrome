@@ -1,7 +1,7 @@
 // WEB-2128: roles of chapters, the recommendation by role and the observations
-// "Za pogledati, iz Vašeg teksta" (INVENTAR-editor §2.4 advice.js). Heuristics
+// "Za pogledati, iz teksta rada" (INVENTAR-editor §2.4 advice.js). Heuristics
 // over the student's own text; no model, no AI. Every observation is a hint
-// with the source "Ductura, iz Vašeg teksta" and is never a faculty rule.
+// with the source "Ductura, iz teksta rada" and is never a faculty rule.
 import { assistHr as t, type RoleKey } from "./messages.hr";
 import { norm, ownAndSub, type AssistChapter } from "./blocks";
 

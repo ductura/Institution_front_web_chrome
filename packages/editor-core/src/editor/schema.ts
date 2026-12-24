@@ -56,7 +56,7 @@ import {
   Table,
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
-import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike } from "./extensions-v5";
+import { BulletItemV5, ImageV5, OrderedItemV5, ParagraphV5, SchemaV5Marker, Strike, TableV5 } from "./extensions-v5";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
 import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdMinter } from "./identity";
@@ -438,6 +438,7 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
     [BulletItem, [BulletItemV5]],
     [OrderedItem, [OrderedItemV5]],
     [Underline, [Underline, Strike]],
+    [Table, [TableV5]],
     [Image, [ImageV5]],
   ]);
   return [...createEditorExtensionsV4(placeholder).flatMap((extension) => swap.get(extension) ?? [extension]), SchemaV5Marker];
