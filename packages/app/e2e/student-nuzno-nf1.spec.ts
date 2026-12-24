@@ -3,6 +3,7 @@
 // the text for too many enrolment attempts and the refused sign-in. Every person,
 // course and identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -65,11 +66,11 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`P-3: a passed deadline and a running extension are told apart on the home page (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       await student(page);
       await page.goto("/aplikacija/student/moji-zadaci");
       const late = page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
       await expect(late.getByText("Rok je prošao 10. siječnja 2026.")).toBeVisible();
+      await setTheme(page, colorScheme);
       const extended = page.getByRole("listitem").filter({ hasText: "Esej o oglednom gradu" });
       await expect(extended.getByText("Produljeni rok: 31. prosinca 2099. u 23:59")).toBeVisible();
       await expect(extended.getByText("Izvorni rok je prošao 12. siječnja 2026.")).toBeVisible();

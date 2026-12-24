@@ -5,6 +5,7 @@
 // error and "no authority" are all shown. OA-6: the export requests show
 // their state in words, and a second request for the same student is refused (on the page and on 409).
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 import { me } from "./fixtures/me";
 import { expectSpacedPager, measuredGap } from "./fixtures/pager";
@@ -97,7 +98,6 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`OA-3, OA-7: the administrator reads both pages from its own navigation (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       await fakeServer(page, ["institution_admin"]);
       await serveLog(page, ACTIONS);
       await answer(page, REPORTS, 200, { truncated: false, reports: [report(1, { category: "account", routedTo: "institution_admin" }), report(2, { status: "resolved" })] });
@@ -106,6 +106,7 @@ for (const width of [390, 1280]) {
       const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
       await expect(log.getByRole("listitem")).toHaveCount(2);
       await expect(log.getByRole("listitem").first()).toContainText("Uloga potvrđena");
+      await setTheme(page, colorScheme);
       expect(await serious(page)).toEqual([]);
 
       // The three pages sit in the rail's "Ostalo", which is open on one of them; none leads to its old /operater address.
@@ -169,10 +170,10 @@ for (const width of [390, 1280]) {
     ]) {
       test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.emulateMedia({ colorScheme });
         const seen = await fakeServer(page, [account]);
         await page.goto(`/aplikacija${path}`);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+        await setTheme(page, colorScheme);
         if (account === "operator") {
           const more = page.getByRole("navigation", { name: "Druge stranice operatera" });
           await expect(more.getByRole("link", { name: "Stanje sustava" })).toBeVisible();
@@ -282,7 +283,6 @@ test("ARH-S9d: 60 actions are paged across the 50-entry server pages, and a filt
 for (const width of [400, 1440]) {
   test(`ARH-S9d: new kinds of action are named and can be filtered, an unknown one is described in words (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme: "dark" });
     await fakeServer(page, ["institution_admin"]);
     const kinds = ["course_setting_changed", "institution_setting_changed", "mentor_substitution_ended", "course_group_teacher_assigned", "thesis_stage_changed", "brand_new_kind", "rule_published"];
     await serveLog(page, kinds.map((action, n) => ({
@@ -291,6 +291,7 @@ for (const width of [400, 1440]) {
     await page.goto("/aplikacija/ustanova/dnevnik-radnji");
     const log = page.getByRole("group", { name: "Radnje administratora, referade i operatera" });
     await expect(log).toContainText("Postavka kolegija promijenjena");
+    await setTheme(page, "dark");
     await expect(log).toContainText("Druga zabilježena radnja");
     await expect(page.locator("main")).not.toContainText("brand_new_kind");
     await page.getByLabel("Radnja", { exact: true }).selectOption("mentor_substitution_ended");
@@ -305,6 +306,7 @@ for (const width of [400, 1440]) {
     await page.goto("/aplikacija/ustanova/radnje-operatera");
     const actions = page.getByRole("table", { name: "Radnje operatera na ustanovi" });
     await expect(actions).toContainText("Promjena stanja aplikacije");
+    await setTheme(page, "dark");
     await page.getByLabel("Radnja", { exact: true }).selectOption("institution_branding");
     await expect(actions).toContainText("Promjena izgleda ustanove");
     await expect(actions).not.toContainText("Promjena stanja aplikacije");
@@ -428,10 +430,10 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`OA-6: the administrator sees the states in words and records nothing (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       const seen = await fakeExports(page, ["institution_admin"], [201]);
       await page.goto("/aplikacija/ustanova/izvoz-podataka");
       await page.getByRole("button", { name: "Proširi sve", exact: true }).click();
+      await setTheme(page, colorScheme);
       for (const state of ["Čeka odobrenje", "Odobren", "Preuzet", "Istekao"]) await expect(page.getByRole("listitem").getByText(state, { exact: true })).toBeVisible();
       await expect(page.getByText("Preuzet ili istekao: zahtjev je zatvoren", { exact: false })).toBeVisible();
       // One person records a request (the registry office), another approves it (the administrator).
@@ -442,10 +444,10 @@ for (const width of [390, 1280]) {
 
     test(`OA-6: the registry office records a request, and a second one for the same student is refused unsent (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       const seen = await fakeExports(page, ["teacher"], [201]);
       await page.goto("/aplikacija/ustanova/izvoz-podataka");
       await expect(page.getByRole("region", { name: REQUEST_FORM })).toBeVisible();
+      await setTheme(page, colorScheme);
       expect(await serious(page)).toEqual([]);
 
       await requestFor(page, STUDENT);
@@ -463,9 +465,10 @@ for (const width of [390, 1280]) {
 }
 
 test("OA-6: the server's 409 is the same warning, and the student is then refused on the page", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" });
   const seen = await fakeExports(page, ["teacher"], [409]);
   await page.goto("/aplikacija/ustanova/izvoz-podataka");
+  await expect(page.getByRole("region", { name: REQUEST_FORM })).toBeVisible();
+  await setTheme(page, "dark");
   await requestFor(page, STUDENT);
   await expect(page.locator("main").getByRole("alert")).toHaveText(WARNING);
   await requestFor(page, STUDENT);

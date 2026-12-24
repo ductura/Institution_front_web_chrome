@@ -58,6 +58,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
   { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
+  // ED-POB-128: after a jump from a reference or from the list of mentions (crossref/jump-trail.ts).
+  { id: "jumpBack", group: "moving", label: "Natrag na mjesto prije skoka", keys: "Alt+←", macKeys: "Ctrl+-", app: true },
+  { id: "jumpForward", group: "moving", label: "Naprijed na mjesto skoka", keys: "Alt+→", macKeys: "Ctrl+Shift+-", app: true },
   { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
   { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+. ili Alt+F", macKeys: "Cmd+.", app: true },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
