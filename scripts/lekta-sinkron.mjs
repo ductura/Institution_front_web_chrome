@@ -17,6 +17,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { zapisi, zapisiIzvan } from "./lekta-popis.mjs";
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PKG = path.join(ROOT, "packages", "lekta");
 const PIN = path.join(PKG, "LEKTA-PIN.json");
@@ -285,6 +287,9 @@ if (process.argv.includes("--primijeni")) {
     .map(([p, buf]) => [p, crypto.createHash("sha256").update(buf).digest("hex")]));
   fs.writeFileSync(PIN, JSON.stringify({ repo: "Lekta", sha, files: wanted.size, prilagodbe: prilagodbeDatoteke, izvor }, null, 2) + "\n");
   console.log("Primijenjeno; pin zapisan u packages/lekta/LEKTA-PIN.json");
+  // Popis "Lekta ima, Ductura ne koristi" prati izdanje; novi modul bez opisa ruši test/unit/lekta-popis.test.js.
+  zapisiIzvan(lekta);
+  for (const m of zapisi().bezOpisa) console.log(`Novi modul bez opisa (ductura/popis/opisi.json): ${m}`);
 } else {
   console.log("Samo ispis razlika (dodaj --primijeni za prepisivanje).");
 }
