@@ -204,10 +204,8 @@
 }
 .tip {
   position: fixed; z-index: 65; max-width: 240px; padding: 8px 10px; font-size: 13px; line-height: 1.35;
-  color: var(--ink); background: var(--glass-fill), var(--glass-raised); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
+  color: var(--ink); background: var(--menu-ground); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
   box-shadow: var(--glass-sheen), 0 4px 14px rgb(0 0 0 / 18%); pointer-events: none;
-  /* Glass (25 Nov 2026, @ductura/ui prototype.css): it floats over the sheet on the raised base's 88 %. */
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .tipName { font-weight: 600; }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): the tool's group, a small line above its name. */

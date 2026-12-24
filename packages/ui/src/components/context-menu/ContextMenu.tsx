@@ -115,7 +115,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
   const visible = placed !== null;
   useEffect(() => {
     if (!visible) return;
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[data-entry]') ?? []);
     // A native overflow popover can scroll when focus enters a fixed submenu.
     // Its scroll would dismiss the submenu before the first action could be used.
     items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus({ preventScroll: true });
@@ -129,7 +129,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       onClose();
       return;
     }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-entry]'));
     const target = menuFocusTarget(entries, Number(document.activeElement?.getAttribute("data-entry") ?? -1), event.key);
     if (target === null) return;
     event.preventDefault();
@@ -166,9 +166,13 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
           <button
             key={entry.id}
             type="button"
-            role="menuitem"
+            role={entry.swatch === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={entry.swatch === undefined ? undefined : entry.checked === true}
             data-entry={index}
-            className={styles.item}
+            className={entry.swatch === undefined ? styles.item : styles.swatch}
+            data-empty={entry.swatch === null || undefined}
+            title={entry.swatch === undefined ? undefined : entry.label}
+            style={entry.swatch ? ({ "--swatch": entry.swatch } as CSSProperties) : undefined}
             aria-disabled={entry.disabled || undefined}
             data-danger={entry.danger || undefined}
             tabIndex={-1}

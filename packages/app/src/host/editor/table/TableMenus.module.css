@@ -1,21 +1,26 @@
-/* The buttons of the table bar look like the flat tools of the main bar above them. */
+/* The buttons of the table's plate look like the flat tools of the main bar. */
 .tool {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   block-size: 32px;
-  padding-inline: 10px;
+  padding-inline: 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-2);
-  font: 550 0.87rem var(--ff-ui);
+  font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
 .tool:is(:hover, [aria-expanded="true"]) { background: var(--hover); color: var(--ink); }
 .tool:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: -2px; }
-.tool > svg { inline-size: 11px; block-size: 11px; }
+.tool > svg { flex: none; }
+.tool > span + svg { inline-size: 10px; block-size: 10px; margin-inline-start: -2px; }
+/* The colour the cell has now; crossed when it has none. */
+.fill { flex: none; inline-size: 15px; block-size: 15px; box-sizing: border-box; border: 1px solid var(--ink-3); border-radius: 4px; }
+.fill[data-empty] { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--error) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
 @media (any-pointer: coarse) and (max-width: 920px) {
-  .tool { min-inline-size: 44px; block-size: 44px; justify-content: center; }
+  .tool { min-inline-size: 44px; block-size: 44px; justify-content: center; padding-inline: 6px; gap: 5px; }
+  .tool > span + svg { display: none; } /* room for the names; the button still says it opens a menu */
 }

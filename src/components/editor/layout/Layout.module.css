@@ -34,7 +34,7 @@
 /* The row under the merged bar (below-bar.tsx): no height or glass of its own; what opens there (the find row, the
    table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
 .tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
-.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+.tools > [data-below-bar] > [data-find-replace] { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
 /* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
    above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
    bar down to the bottom. Every editor with a tools row (Daniel 13. 12.: "na sve"); the DOM and the tab order stay
@@ -297,38 +297,4 @@
 /* High contrast drops shadows: there the chosen cells are lined, the focused one too. */
 @media (forced-colors: active) {
   .app [data-atom="table"] [data-range-cell] { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
-}
-
-/* The table bar: one row as high as the main bar, over the top of the stage, so the sheet stays where it is. */
-.tools [data-table-bar] {
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  block-size: 45px; /* 44 px for the finger and the line under them */
-  padding-inline: 10px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-  background: var(--chrome);
-  border-bottom: 1px solid var(--rule-2);
-}
-.tools [data-table-bar] > * { flex: none; }
-.tools [data-table-bar] > [role="toolbar"] { display: flex; align-items: center; gap: 2px; }
-/* A choice under way stays at the end of the row, over the menus that scroll under it on a phone. */
-.tools [data-table-range] { position: sticky; inset-inline-end: 0; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; background: var(--chrome); font-size: 0.875rem; }
-/* Said by a screen reader, not shown. */
-.tools [data-table-bar] > :is([data-table-keys], [data-table-bar-cell], [data-table-announce]) {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.app:has([data-table-bar]) .stage { scroll-padding-top: 56px; }
-@media (any-pointer: coarse) and (max-width: 920px) {
-  .tools [data-table-range] button { min-block-size: 44px; }
 }

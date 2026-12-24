@@ -1,8 +1,8 @@
 "use client";
-// ED-TRAKA-TABLICE: the commands of the table bar as one row of menus. Every command keeps the name it has in the
+// ED-TRAKA-TABLICE: the commands of the table's plate as one row of menus. Every command keeps the name it has in the
 // "Uredi tablicu" dialog; one that cannot run now stays in its menu, unavailable, with the reason under it.
 import { ContextMenu, Icon, type MenuEntry, type MenuPoint } from "@ductura/ui";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -19,24 +19,49 @@ import styles from "./TableMenus.module.css";
 
 type Table = NonNullable<ReturnType<typeof selectedTableState>>;
 
-function BarMenu({ label, text = label, entries, onSelect }: { label: string; text?: string; entries: MenuEntry[]; onSelect: (id: string) => void }) {
+/** Small drawings of the tools, on the 16 px grid of the main bar's icons. */
+const SHAPES = {
+  row: <path d="M2 3h12v10H2zM2 6.5h12M2 9.5h12" />,
+  column: <path d="M2 3h12v10H2zM6 3v10M10 3v10" />,
+  cells: <path d="M2 3h12v10H2zM8 3v10M2 8h6" />,
+  look: <path d="M2 3h12v10H2zM2 6h12M4.5 4.5h7M4.5 8.5h7M4.5 10.7h4" />,
+  title: <path d="M3 3h10M8 3v5M2.5 11h11M4.5 13.5h7" />,
+  more: <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2.4" />,
+} satisfies Record<string, ReactNode>;
+const Shape = ({ name }: { name: keyof typeof SHAPES }) => (
+  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
+);
+
+function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: string; icon: ReactNode; bare?: boolean; entries: MenuEntry[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const layer = useContext(ToolbarMenuLayer);
   const close = () => setAnchor(null);
   useEscLayer(anchor !== null, close);
   return <>
-    <button type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={label}
+    <button type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={bare ? label : undefined}
       // With the mouse the focus stays in the cell, and the menu gives it back there: the writer goes on typing.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        setAnchor({ x: box.left, y: box.bottom });
+        setAnchor({ x: box.left, y: box.bottom + 6 });
       }}>
-      {text}{text === label && <Icon name="chevronDown" />}
+      {icon}{!bare && <span>{label}</span>}{!bare && <Icon name="chevronDown" />}
     </button>
-    {/* The row scrolls sideways on a phone and would cut the menu off. */}
     {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect} />, layer ?? document.body)}
   </>;
+}
+
+/** On a phone the rarer tools go under the last button, so that no name is cut. */
+const NARROW = "(max-width: 560px)";
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof matchMedia === "function" && matchMedia(NARROW).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return undefined;
+    const query = matchMedia(NARROW), read = () => setNarrow(query.matches);
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return narrow;
 }
 
 const on = (active: boolean | undefined, label: string) => (active ? `✓ ${label}` : label);
@@ -58,12 +83,14 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
   const why = (show: boolean, label: string): MenuEntry[] => (show ? [{ kind: "note", label }] : []);
   const colours = (prefix: string, now: string | undefined, enabled: boolean): MenuEntry[] => [
     ...(now === "mixed" ? [{ kind: "note" as const, label: `✓ ${names.fillMixed}` }] : []),
-    { kind: "item", id: prefix, label: on(!now, names.fillNone), disabled: !enabled },
-    ...TABLE_FILLS.map((color): MenuEntry => ({ kind: "item", id: prefix + color, label: on(now === color, t.fillNames[color] ?? color), disabled: !enabled })),
+    { kind: "item", id: prefix, label: names.fillNone, swatch: null, checked: !now, disabled: !enabled },
+    ...[...TABLE_FILLS, ...(now && now !== "mixed" && !(TABLE_FILLS as readonly string[]).includes(now) ? [now] : [])].map((color): MenuEntry => (
+      { kind: "item", id: prefix + color, label: t.fillNames[color] ?? t.otherFill, swatch: color, checked: now === color, disabled: !enabled })),
   ];
   const run = (id: string) => {
     if (id.startsWith("fill:")) onCellFill(id.slice(5) || null);
     else if (id.startsWith("headerFill:")) onHeaderFill(id.slice(11) || null);
+    else if (id === "caption") onCaption();
     else if (id === "range") onRange();
     else if (id === "preview") onPreview();
     else if (id === "convert") onConvert();
@@ -71,28 +98,38 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
     else onAction(id as TableAction);
   };
   const addRow = canAddRow(table), addColumn = canAddColumn(table), dropRow = canDeleteRow(table), dropColumn = canDeleteColumn(table);
+  const narrow = useNarrow();
+  const look: MenuEntry[] = [
+    item("header", on(table.header, names.header)), item("stripes", on(table.stripes, names.stripes)), item("landscape", on(table.landscape, names.landscape)),
+    ...((table.rows[0]?.length ?? 0) < 2 ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
+  ];
+  const shownFill = cellFill && cellFill !== "mixed" ? cellFill : undefined;
   return (
     <div role="toolbar" aria-label={names.tableBar}>
-      <BarMenu label={t.rowMenu} onSelect={run} entries={[
+      <BarMenu label={t.rowMenu} icon={<Shape name="row" />} onSelect={run} entries={[
+        { kind: "heading", label: t.rowAt(cell.row + 1) },
         item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, names.tooLarge),
         { kind: "separator" }, ...why(!dropRow, names.lastRow), remove("rowDelete", names.rowDelete, dropRow),
       ]} />
-      <BarMenu label={t.columnMenu} onSelect={run} entries={[
+      <BarMenu label={t.columnMenu} icon={<Shape name="column" />} onSelect={run} entries={[
+        { kind: "heading", label: t.columnAt(cell.column + 1) },
         item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),
       ]} />
-      <BarMenu label={t.cellsMenu} onSelect={run} entries={[
+      <BarMenu label={t.cellsMenu} icon={<Shape name="cells" />} onSelect={run} entries={[
         { kind: "item", id: "range", label: picking ? t.cancelRange : t.chooseRange },
         merged ? item("unmerge", names.unmerge) : item("merge", names.merge, canMerge), ...why(!merged, names.mergeNote),
-        { kind: "separator" }, { kind: "heading", label: names.cellFill }, ...colours("fill:", cellFill, !covered),
       ]} />
-      <BarMenu label={t.lookMenu} onSelect={run} entries={[
-        item("header", on(table.header, names.header)), item("stripes", on(table.stripes, names.stripes)), item("landscape", on(table.landscape, names.landscape)),
-        ...((table.rows[0]?.length ?? 0) < 2 ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
+      <BarMenu label={t.colourMenu} onSelect={run} icon={<i className={styles.fill} data-empty={!shownFill || undefined} style={{ background: shownFill }} />} entries={[
+        { kind: "heading", label: names.cellFill }, ...colours("fill:", cellFill, !covered),
         { kind: "separator" }, { kind: "heading", label: names.headerFill }, ...colours("headerFill:", table.headerFill ?? undefined, !!table.header),
       ]} />
-      <button type="button" className={styles.tool} aria-haspopup="dialog" onClick={onCaption}>{captionHr.open}</button>
-      <BarMenu label={t.moreMenu} text="⋯" onSelect={run} entries={[
+      {!narrow && <BarMenu label={t.lookMenu} icon={<Shape name="look" />} onSelect={run} entries={look} />}
+      {!narrow && <button type="button" className={styles.tool} aria-haspopup="dialog" aria-label={captionHr.open} title={captionHr.open} onClick={onCaption}>
+        <Shape name="title" /><span>{t.titleTool}</span>
+      </button>}
+      <BarMenu label={t.moreMenu} bare icon={<Shape name="more" />} onSelect={run} entries={[
+        ...(narrow ? [{ kind: "item" as const, id: "caption", label: captionHr.open }, ...look, { kind: "separator" as const }] : []),
         { kind: "item", id: "convert", label: convertHr.tableToText }, { kind: "item", id: "keys", label: t.keysMenu },
       ]} />
     </div>

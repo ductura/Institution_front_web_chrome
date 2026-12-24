@@ -52,11 +52,11 @@ describe("TableSelectionBar (C-60)", () => {
     expect(document.querySelector("[data-table-bar]")).not.toBeNull();
   });
 
-  it("is one row: five named tools, and the hints are for a screen reader", async () => {
+  it("is one row: seven named tools, and the hints are for a screen reader", async () => {
     await render(4);
     await select();
     const tools = [...document.querySelectorAll<HTMLElement>('[data-table-bar] [role="toolbar"] button')];
-    expect(tools.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Redak", "Stupac", "Ćelije", "Izgled", "Naslov i izvor", "Više za tablicu"]);
+    expect(tools.map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Redak", "Stupac", "Ćelije", "Boje", "Izgled", "Naslov i izvor", "Više za tablicu"]);
     expect(document.querySelector("[data-table-keys]")!.textContent).toBe(tableHr.keysHint);
     expect(await barItem("Tipkovni prečaci")).toBeDefined();
   });
