@@ -6,6 +6,8 @@ import { Button, Dialog, FileInput } from "@ductura/ui";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { studioAi } from "./studio-ai";
 import { readStudioFile, type StudioBlock } from "./studio-package";
+import { useImportPoint } from "./import-point";
+import { importPointHr } from "./import-point.messages.hr";
 import { confirmStudioImport, type StudioTransfer } from "./studio-client";
 import { captureStudioTarget, insertStudio, preflightStudio } from "./studio-insert";
 import { acceptedSelection, previewText, selectedBlocks } from "./studio-selection";
@@ -101,6 +103,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
   const [summary, setSummary] = useState("");
   const [received, setReceived] = useState<Received | null>(null);
   const transfer = useRef<StudioTransfer>({});
+  const point = useImportPoint(documentId, client);
   const [resume, setResume] = useState<StudioBlock[] | null>(null);
   const [resumeKey, setResumeKey] = useState<string | null>(null);
   const [restored, setRestored] = useState<StudioResume | null>(null);
@@ -195,6 +198,9 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
         const requested = resume ?? (restored ? selected : selectedBlocks(selected, new Set(plan.accepted)));
         if (requested.some(block => plan.skipped.includes(block.id))) return setError(t.partial);
         const includeHistory = history && requested.some(block => block.history?.length);
+        const stopped = await point();
+        if (task !== transfer.current) return;
+        if (stopped) return setError(stopped);
         outgoing = requested;
         if (studentId) {
           const selection = { selectedIds: requested.map(block => block.id), includeHistory };
@@ -309,6 +315,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
               {(history || restored?.includeHistory) && <small>{t.privacy}</small>}
             </> : <small>{t.without}</small>}
           </>}
+          {!received && <small>{importPointHr.note}</small>}
           <label htmlFor="studio-target">{t.target}</label>
           <select id="studio-target" value={option} disabled={sending} onChange={(e) => { setOption(e.target.value); setError(""); }}>
             {destination.options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}

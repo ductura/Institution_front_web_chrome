@@ -10,7 +10,7 @@ import { generatedServer } from "./viz/server";
 const IMPORT = "44444444-4444-4444-8444-444444444444";
 const NODE = "55555555-5555-4555-8555-555555555555";
 type Reply = { status: number; json: unknown };
-type Answers = { preview: Reply; confirm: Reply };
+type Answers = { preview: Reply; confirm: Reply; point?: Reply };
 
 const PREVIEW: Reply = { status: 201, json: {
   importId: IMPORT, manifestSha256: "b".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
@@ -28,6 +28,10 @@ async function openEditor(page: Page, answers: Answers) {
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
+    if (req.method() === "POST" && path.endsWith("/checkpoints")) {
+      asked.push(`point ${(req.postDataJSON() as { name: string }).name}`);
+      return route.fulfill(answers.point ?? { status: 200, json: { outcome: "saved", revision: 1 } });
+    }
     if (req.method() === "POST" && path.endsWith("/imports")) { asked.push("preview"); return route.fulfill({ status: answers.preview.status, json: answers.preview.json }); }
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
     const result = generated.answer("student", req.method(), path);
@@ -84,7 +88,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog).toHaveCount(0);
       await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
       await expect(page.getByText("Uvezeno 6 riječi, označeno kao uvezeno.")).toBeAttached();
-      expect(asked).toEqual(["preview", "confirm"]);
+      // R-139: the state of the work before the import is named first.
+      expect(asked).toEqual(["preview", "point Prije uvoza", "confirm"]);
     });
 
     test("a wrong format and a file over 2 MB are refused before any request", async ({ page }, info) => {
@@ -113,6 +118,24 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-sken.pdf"));
     await press(page, "Pregledaj uvoz");
     await expect(dialog.getByRole("alert")).toHaveText("PDF nema sloj teksta, na primjer kad je skeniran. Odaberite DOCX ili PDF s tekstom.");
+  });
+
+  test("nothing is imported when the earlier state cannot be kept, and a second try goes through (R-139)", async ({ page }) => {
+    const answers: Answers = { preview: PREVIEW, confirm: CONFIRMED, point: { status: 503, json: { error: "unavailable" } } };
+    const { dialog, asked } = await openEditor(page, answers);
+    await fromMenu(page, "Uvezi Word ili tekst");
+    await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+    await press(page, "Pregledaj uvoz");
+    await expect(dialog.getByText("Prije uvoza rad se sprema pod imenom „Prije uvoza”. To stanje ostaje u povijesti rada.")).toBeVisible();
+    await press(page, "Potvrdi uvoz");
+    await expect(dialog.getByRole("alert")).toHaveText("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
+    if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/r139.png` });
+    await expect(page.locator(".ProseMirror").first()).not.toContainText("Ogledni uvezeni odlomak");
+    expect(asked).not.toContain("confirm");
+    delete answers.point;
+    await press(page, "Potvrdi uvoz");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
   });
 
   test("when the work changed since the preview nothing is added and the student starts over", async ({ page }) => {
