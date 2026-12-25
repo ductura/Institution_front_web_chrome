@@ -28,7 +28,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "sample:chem": "chemical formula",
   "sample:code": "programski kod, code block",
   specialChar: "simbol, umetni simbol, poseban znak, posebni znakovi, insert symbol, special character",
-  "sample:pageBreak": "umetni prijelom stranice, ručni prijelom, prijelom odjeljka, prijelom sekcije, nova stranica, insert page break, section break, manual break",
+  "sample:pageBreak": "umetni prijelom stranice, ručni prijelom, nova stranica, insert page break, manual break",
   "sample:cover": "naslovna stranica, umetni naslovnicu, insert cover page, title page",
   "sample:bookmark": "knjižna oznaka, zabilješka, insert bookmark",
   importFile: "tekst iz datoteke, import, text from file",

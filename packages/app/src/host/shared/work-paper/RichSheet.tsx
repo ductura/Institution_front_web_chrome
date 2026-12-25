@@ -37,7 +37,7 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
       for (let c = cell.column; c < cell.column + cell.columnSpan; c++) spans.set(key(r,c), null);
     spans.set(key(cell.row, cell.column), {rowSpan:cell.rowSpan, colSpan:cell.columnSpan});
   }
-  return <><table data-stripes={node.stripes}>
+  return <><div className={styles.table}><table data-stripes={node.stripes}>
     <caption>{captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
     <tbody>{node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
@@ -47,7 +47,7 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
       const fill = fills.get(key(r,c)) ?? (header ? node.headerFill : undefined);
       return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
     })}</tr>)}</tbody>
-  </table>
+  </table></div>
   {node.source && <p data-table-source="">{node.source}</p>}</>;
 }
 
@@ -70,4 +70,4 @@ export function richContent(node: DocumentNodeV4, figure: number, children: Reac
   }
 }
 
-export const richClass = (node: DocumentNodeV4) => (node.type === "table" ? styles.table : styles.block);
+export const richClass = (node: DocumentNodeV4) => (node.type === "table" ? undefined : styles.block);

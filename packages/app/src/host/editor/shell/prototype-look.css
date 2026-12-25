@@ -401,12 +401,13 @@
 /* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { --list-base: 1.3em; margin-block: 0 0.2em; }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not([data-level]) { margin-inline-start: 1.3em; }
-[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
+/* A page gap drawn between two items does not end the list: it would add space there, and every new measure would cut the pages elsewhere. */
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
 /* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
   margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
 }
-[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
 /* Paragraphs are justified and hyphenated on a wide sheet (`#ed p`); the phone block below and the reading preferences override. */
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: justify; hyphens: auto; }
 /* The empty sheet's invitation is the prototype's `p.ghost`: italic, quiet, never justified (`#ed p.ghost::before`). */

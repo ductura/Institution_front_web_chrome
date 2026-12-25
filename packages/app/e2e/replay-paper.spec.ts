@@ -65,9 +65,9 @@ async function sheetOf(page: Page, article: string, body: string) {
   }, [article, body] as const);
 }
 
-for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1024, 1440]) {
+for (const paper of ["light", "dark"] as const) for (const width of [360, 370, 375, 390, 412, 430, 700, 768, 1024, 1440]) {
   test(`the same work has the same pages in the editor and in the replay, ${paper} sheet, ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
     await page.addInitScript((sheet) => localStorage.setItem("ductus.sheetTheme", sheet), paper);
     const work = await longWork({ tables: true });
 
@@ -136,6 +136,63 @@ test("a version opened in Povijest rada has the editor's paper, type and pages, 
     const { band, ground } = await bandOn(page, "[data-version-text] article.sheet");
     expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
   }
+});
+
+// A gap drawn for the old width stands in the middle of a line of the new one; measured with it, the pages were cut there.
+for (const side of ["editor", "replay"] as const) {
+  test(`a turned phone comes back to the same pages, ${side}`, async ({ page }) => {
+    const turn = async (width: number, height: number) => {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      await page.waitForTimeout(800);
+    };
+    await page.setViewportSize({ width: 390, height: 700 });
+    const work = await longWork({ tables: true });
+    const pages = async () => (await (side === "editor" ? sheetOf(page, "main > .sheet", ".ProseMirror")
+      : sheetOf(page, "[data-rp-window] article.sheet", '[class*="writing"]'))).pages;
+    if (side === "editor") await openInEditor(page, work.document);
+    else {
+      const { path } = await serveReplay(page, "student", work.replay);
+      await page.goto(path + "?promjena=1");
+      await page.locator("[data-rp-window]").getByLabel("Položaj u zapisu").press("End");
+    }
+    await turn(390, 700);
+    const before = await pages();
+    expect(before.length).toBeGreaterThan(3);
+    await turn(700, 390);
+    expect(await pages()).not.toEqual(before);
+    await turn(390, 700);
+    expect(await pages()).toEqual(before);
+  });
+}
+
+// The first measure can come before the letters with a caron: the pages follow the font, and what one reads stays in view.
+test("a font that arrives late cuts the pages as if it were there from the start, and keeps the reader's place", async ({ page }) => {
+  const work = await longWork({ tables: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openInEditor(page, work.document);
+  await settle(page);
+  await page.waitForTimeout(800);
+  const { pages } = await sheetOf(page, "main > .sheet", ".ProseMirror");
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  // The fonts the page itself waits for come at once; the ones the text asks for afterwards are late.
+  let loaded = false;
+  page.once("load", () => { loaded = true; });
+  await page.route("**/*.woff2", async (route) => { if (loaded) await held; await route.fallback(); });
+  await openInEditor(page, work.document);
+  await expect(page.locator(".ProseMirror .ductura-page-gap").nth(5)).toBeAttached();
+  await page.waitForTimeout(800);
+  expect((await sheetOf(page, "main > .sheet", ".ProseMirror")).pages).not.toEqual(pages);
+  const paragraph = page.locator(".ProseMirror p", { hasText: "Odlomak 14" });
+  await paragraph.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(300);
+  const before = (await paragraph.boundingBox())!.y;
+  release();
+  await expect.poll(async () => (await sheetOf(page, "main > .sheet", ".ProseMirror")).pages, { timeout: 10_000 }).toEqual(pages);
+  // Its own lines may wrap anew; the pages above it must not push it.
+  expect(Math.abs((await paragraph.boundingBox())!.y - before)).toBeLessThan(60);
 });
 
 // The comparison above skips the last block of a page, and where a page ends depends on the machine's fonts.
