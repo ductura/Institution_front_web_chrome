@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // NAR-1: a command the student is offered works, or is not offered: underline, the keys beside the lists and the quote, "/".
 import { Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2, createEditorExtensionsV4 } from "@/editor";
 import { listenUnderlineKey } from "../../../../packages/app/src/host/editor/toolbar/underline-tool";
+import { setActiveSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
+import type { SpellingController } from "../spelling";
+import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorTriggersHr } from "../triggers/messages.hr";
 import { paletteActions } from "./palette";
 
@@ -45,6 +48,24 @@ describe("NAR-1: every offered command works", () => {
     const editor = open();
     expect(find(editor, "bulletItem")?.hint).toBe("Ctrl+Shift+8");
     expect(find(editor, "quote")?.hint).toBe("Ctrl+Shift+9");
+    editor.destroy();
+  });
+
+  it("says what the spelling check found, also when that is nothing or it is off", async () => {
+    const editor = open();
+    const checker = { status: "off", isOn: false, toggle() { this.isOn = true; this.status = "on"; }, subscribe: () => () => {} };
+    setActiveSpelling(checker as unknown as SpellingController);
+    const said: string[] = [];
+    const run = async (id: string) => {
+      const before = said.length;
+      paletteActions(editor, () => {}, undefined, false, (text) => said.push(text)).find((action) => action.id === id)!.run!();
+      await vi.waitFor(() => expect(said).toHaveLength(before + 1));
+    };
+    await run("spellingNext");
+    await run("spellingToggle");
+    await run("spellingNext");
+    expect(said).toEqual([editorSpellingHr.toastNotOn, editorSpellingHr.toastOn, editorSpellingHr.toastNone]);
+    setActiveSpelling(null);
     editor.destroy();
   });
 

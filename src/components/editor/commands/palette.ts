@@ -74,7 +74,7 @@ function openToolbarMenu(tool: string): void {
 const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "jumpBack", "jumpForward", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 /** `focusOn`: focus mode is on, so the focus entry offers the way out (ED-OGL-15, as the tool row's button). */
-export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false): Action[] {
+export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false, say: (text: string) => void = () => {}): Action[] {
   const state = stateOf(editor);
   // A switched-off shortcut is not promised beside its command.
   const shortcuts = currentShortcutSettings();
@@ -138,11 +138,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
     action("spellingToggle", text.spellingToggle, later(() => {
       const checker = activeSpelling();
-      if (checker) toggleSpelling(checker);
+      if (checker) say(toggleSpelling(checker));
     }), undefined, !activeSpelling()),
-    action("spellingNext",editorSpellingHr.next, later(() => {
+    action("spellingNext", editorSpellingHr.next, later(() => {
       const checker = activeSpelling();
-      if (checker && !editor.isDestroyed) goToNext(editor, checker);
+      if (checker && !editor.isDestroyed) say(goToNext(editor, checker));
     }), undefined, !activeSpelling()),
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
