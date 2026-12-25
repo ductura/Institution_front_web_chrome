@@ -65,6 +65,12 @@ describe("NAR-1: every offered command works", () => {
     await run("spellingToggle");
     await run("spellingNext");
     expect(said).toEqual([editorSpellingHr.toastNotOn, editorSpellingHr.toastOn, editorSpellingHr.toastNone]);
+    // On by default, but its dictionary is still loading or did not come: neither is "off".
+    for (const [status, text] of [["loading", editorSpellingHr.toastLoading], ["fail", editorSpellingHr.toastFailed]] as const) {
+      Object.assign(checker, { status, isOn: false });
+      await run("spellingNext");
+      expect(said.at(-1)).toBe(text);
+    }
     setActiveSpelling(null);
     editor.destroy();
   });

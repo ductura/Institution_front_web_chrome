@@ -41,7 +41,7 @@ describe("other programs' names", () => {
     ["Umetni fusnotu", "footnote"], ["insert footnote", "footnote"],
     ["Unakrsna referenca", "xref"], ["cross-reference", "xref"],
     ["Caption", "table"], ["opis slike", "image"], ["opis", "table"],
-    ["Prijelom odjeljka", "sample:pageBreak"], ["section break", "sample:pageBreak"],
+    ["ručni prijelom", "sample:pageBreak"], ["insert page break", "sample:pageBreak"],
     ["tablica sadrzaja", "sheetToc"], ["Table of Contents", "sheetToc"],
     ["hiperveza", "sample:link"], ["jednadzba", "sample:math"], ["simbol", "specialChar"],
     ["Očisti oblikovanje", "sample:clean"], ["change case", "sample:transform"],
