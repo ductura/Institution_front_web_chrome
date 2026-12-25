@@ -16,7 +16,6 @@ import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { workBlocks } from "../../shared/work-paper/saved-work";
-import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { readTeam } from "../../student/work-team/read";
 import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
@@ -89,7 +88,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   // The text now in the editor, as the blocks of its sheet, read when a comparison is asked for.
   const readCurrent = useCallback(() => (editor === null || editor.isDestroyed ? null : workBlocks(editor.getJSON())), [editor]);
   // The same page rules as the editor's sheet, read only once the history is open.
-  const { format } = useWorkPageFormat(reading ? assignmentId : undefined, useActiveProfile());
+  const { format } = useWorkPageFormat(reading ? assignmentId : undefined, null);
   if (!known) return null;
   const history: WorkHistoryDialogProps = {
     open: view === "history", onClose: close, onCompare: () => setView("compare"), documentId, port: realPort, replayHref, canSave: mayPoint, readers, format,
