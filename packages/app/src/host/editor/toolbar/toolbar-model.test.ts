@@ -17,6 +17,11 @@ describe("toolbarGroups", () => {
     expect(groups.map((g) => g.id)).toEqual(["history", "block", "text", "blocks"]);
     expect(groups.find((g) => g.id === "block")!.actions).toEqual([]);
   });
+  it("names the keys of both lists and the quote", () => {
+    const actions = toolbarGroups(state, run(), false).flatMap((group) => group.actions);
+    const keys = (id: string) => actions.find((action) => action.id === id)!.shortcut;
+    expect([keys("bulletList"), keys("numberedList"), keys("quote")]).toEqual(["Control+Shift+8", "Control+Shift+7", "Control+Shift+9"]);
+  });
   it.each([[false, "Control+B"], [true, "Meta+B"]] as const)("uses the shared platform in toolbar hints", (mac, shortcut) => {
     const commands = run();
     const bold = toolbarGroups(state, commands, mac).flatMap((group) => group.actions).find((action) => action.id === "bold")!;

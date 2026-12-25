@@ -85,6 +85,7 @@ export const bellLabels: NotificationBellLabels = {
   hideRest: "Sakrij",
   dueIn: (days) => (days === 0 ? "Rok je danas" : days === 1 ? "Još 1 dan" : `Još ${days} dana`),
   toastClose: "Zatvori",
+  toastMany: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} nova obavijest` : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} nove obavijesti` : `${n} novih obavijesti`),
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,

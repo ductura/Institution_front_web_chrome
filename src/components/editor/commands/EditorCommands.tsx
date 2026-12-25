@@ -21,6 +21,7 @@ import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
+import { useStudentToast } from "../../../../packages/app/src/host/student/toast/StudentToasts";
 import { ariaKeyshortcuts, shellShortcutKeys } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
 import { useShortcutSettings } from "../../../../packages/app/src/host/shell/shortcuts/use-shortcut-settings";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
@@ -41,6 +42,7 @@ export default function EditorCommands({ children, omit = NONE }: {
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
   const focusOn = useContext(FocusModeState);
+  const toast = useStudentToast();
   const toolbar = useRef<HTMLDivElement>(null);
   // Loads the person's shortcut settings and draws again when they change; the key listener reads them on each press.
   const { settings } = useShortcutSettings();
@@ -123,7 +125,7 @@ export default function EditorCommands({ children, omit = NONE }: {
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn, toast), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
