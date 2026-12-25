@@ -23,7 +23,7 @@ export type DialogProps = {
   modal?: boolean;
   /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
   wide?: boolean;
-  /** As wide as a page of figures (1120px) where there is room; the editor look only, with `sheet`. */
+  /** As wide as a page of figures (1120px) where there is room, with `sheet`. */
   page?: boolean;
   /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
   sheet?: boolean;

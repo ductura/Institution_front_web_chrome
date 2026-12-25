@@ -32,5 +32,6 @@ export const originMessages = {
     gap: "Praznina u zapisu",
   },
   note: "Napomena studenta",
-  more: (n: number): string => `Još ${n}`,
+  all: (n: number): string => `Prikaži svih ${n}`,
+  count: (n: number): string => countHr(n, "stavka", "stavke", "stavki"),
 } as const;

@@ -1,24 +1,57 @@
 // A record of eleven sessions over a month: typing, changes, pastes, an import, a transfer from the assistant, an accepted
 // suggestion and a restored version. Every word is invented filler; nothing of a real work or person.
+import { createHash } from "node:crypto";
 import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit, type V4RecordedEdit } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import type { Page } from "@playwright/test";
 import type { ReplayFixture } from "./replay-annotations";
 
 /** Day, start, minutes, words: typed, put in otherwise (and how), written over, taken out. */
-type Plan = { at: string; minutes: number; type: number; put?: ["paste" | "unattributed", number]; over?: number; out?: number };
+type Plan = { at: string; minutes: number; type: number; put?: ["paste" | "unattributed", number]; over?: number; out?: number;
+  /** What the summary says of it besides; with its own paragraph in a long work. */
+  event?: "import" | "ai-transfer" | "restore"; paragraph?: true };
 const PLANS: readonly Plan[] = [
   { at: "2026-10-19T10:00", minutes: 65, type: 260 },
   { at: "2026-10-21T17:00", minutes: 85, type: 290, over: 20, out: 9 },
-  { at: "2026-10-24T09:00", minutes: 40, type: 15, put: ["unattributed", 110], out: 4 },
+  { at: "2026-10-24T09:00", minutes: 40, type: 15, put: ["unattributed", 110], out: 4, event: "import" },
   { at: "2026-11-02T18:00", minutes: 105, type: 260, put: ["paste", 90], over: 30, out: 22 },
   { at: "2026-11-03T18:00", minutes: 60, type: 145, over: 25, out: 12 },
-  { at: "2026-11-09T16:00", minutes: 95, type: 220, put: ["unattributed", 90], over: 30, out: 24 },
+  { at: "2026-11-09T16:00", minutes: 95, type: 220, put: ["unattributed", 90], over: 30, out: 24, event: "ai-transfer" },
   { at: "2026-11-15T12:00", minutes: 50, type: 40, over: 20, out: 18 },
   { at: "2026-11-16T10:00", minutes: 80, type: 170, over: 80, out: 50 },
   { at: "2026-11-22T19:00", minutes: 75, type: 90, put: ["paste", 100], over: 15, out: 15 },
-  { at: "2026-11-24T20:00", minutes: 70, type: 60, put: ["unattributed", 30], over: 40, out: 28 },
+  { at: "2026-11-24T20:00", minutes: 70, type: 60, put: ["unattributed", 30], over: 40, out: 28, event: "restore" },
   { at: "2026-11-26T09:00", minutes: 40, type: 30, over: 12, out: 7 },
 ];
+
+/**
+ * A long invented work: `count` sessions over `days`, with weeks without any, one session of ten hours and one huge paste, and
+ * always the same ones. Two in ten hold a paste, an import or a transfer.
+ */
+export function manyPlans(count: number, days: number): readonly Plan[] {
+  let seed = 7;
+  const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+  const from = Date.parse("2026-10-05T07:00:00.000Z"), day = 86_400_000;
+  // Two weeks in the middle stay without work.
+  const idle = (d: number) => d >= Math.floor(days * 0.55 / 7) * 7 && d < Math.floor(days * 0.55 / 7) * 7 + 14;
+  const free = Array.from({ length: days }, (_, d) => d).filter((d) => !idle(d));
+  const perDay = Math.ceil(count / free.length);
+  return Array.from({ length: count }, (_, i): Plan => {
+    const slot = (i * free.length) / count, d = free[Math.floor(slot)]!;
+    const nth = perDay === 1 ? 0 : i - Math.ceil((Math.floor(slot) * count) / free.length);
+    const at = new Date(from + d * day + nth * 150 * 60_000 + Math.floor(random() * 20) * 60_000).toISOString().slice(0, 16);
+    const type = 20 + Math.floor(random() * 70), kind = random();
+    const base = { at, minutes: 15 + Math.floor(random() * 75), type, paragraph: true, over: Math.floor(random() * 9), out: Math.floor(random() * 6) } as const;
+    if (i === Math.floor(count * 0.3)) return { ...base, minutes: 600 };
+    if (i === Math.floor(count * 0.7)) return { ...base, put: ["paste", 1800] };
+    if (i === count - 3) return { ...base, put: ["unattributed", 30], event: "restore" };
+    return kind < 0.12 ? { ...base, put: ["paste", 20 + Math.floor(random() * 60)] } : kind < 0.16 ? { ...base, put: ["unattributed", 60], event: "import" }
+      : kind < 0.2 ? { ...base, put: ["unattributed", 40], event: "ai-transfer" } : base;
+  }).map((p, i, all) => {
+    // The ten hours end before the next session begins.
+    const after = all[i + 1];
+    return after === undefined ? p : { ...p, minutes: Math.min(p.minutes, Math.max(5, (Date.parse(`${after.at}:00.000Z`) - Date.parse(`${p.at}:00.000Z`)) / 60_000 - 45)) };
+  });
+}
 
 let next = 0;
 const filler = (n: number) => Array.from({ length: n }, () => `izmisljena${(next += 1).toString(36)}`).join(" ");
@@ -31,54 +64,69 @@ const tail = (n: number, words: number): V4RecordedEdit => (state) => {
   return words === 0 ? state.tr.delete(from, end) : state.tr.insertText(` ${filler(words)}`, from, end);
 };
 
-export async function overviewReplay(workId = V4_DOCUMENT_ID) {
+const paragraph = (i: number): V4Edit => (state) => state.tr.split(state.doc.content.size - 1, 1, [{ type: state.schema.nodes.paragraph!, attrs: { nodeId: `66666666-6666-4666-8666-${String(i).padStart(12, "0")}` } }]);
+
+const made = new Map<readonly Plan[], Map<string, ReturnType<typeof makeReplay>>>();
+/** Made once for each work: a long record takes a while. */
+export function overviewReplay(workId = V4_DOCUMENT_ID, plans = PLANS) {
+  const works = made.get(plans) ?? new Map<string, ReturnType<typeof makeReplay>>();
+  made.set(plans, works);
+  const replay = works.get(workId) ?? makeReplay(workId, plans);
+  works.set(workId, replay);
+  return replay;
+}
+async function makeReplay(workId: string, plans: readonly Plan[]) {
   next = 0;
-  const built = await buildRecordV4(PLANS.flatMap((p, i): V4RecordedEdit[][] => {
+  const built = await buildRecordV4(plans.flatMap((p, i): V4RecordedEdit[][] => {
     // The words taken out are of the session before, so they count as gone and not as never written.
-    const first: V4RecordedEdit[] = [...(i > 0 && p.out ? [tail(p.out, 0)] : []), ...(p.over && i > 0 ? [tail(p.over, p.over)] : []), typed(p.type)];
+    const first: V4RecordedEdit[] = [...(i > 0 && p.out ? [tail(p.out, 0)] : []), ...(p.over && i > 0 ? [tail(p.over, p.over)] : []), ...(p.paragraph && i > 0 ? [paragraph(i)] : []), typed(p.type)];
     return [first, [typed(1), ...(p.put ? [{ source: p.put[0], edit: typed(p.put[1]) }] : [])]];
-  }), { startsAt: PLANS.flatMap((p) => { const from = Date.parse(`${p.at}:00.000Z`); return [from, from + p.minutes * 60_000].map((t) => new Date(t).toISOString()); }), documentId: workId });
-  const suggested = built.hashes[15]!, restored = built.hashes[19]!;
+  }), { startsAt: plans.flatMap((p) => { const from = Date.parse(`${p.at}:00.000Z`); return [from, from + p.minutes * 60_000].map((t) => new Date(t).toISOString()); }), documentId: workId });
+  const suggested = built.hashes[15]!;
   const fixture: ReplayFixture = { workId, total: 0,
     // One opening of the work over the whole month: the columns go by the sessions of the summary, not by the replay's.
-    sessions: [PLANS.length * 2], record: {
+    sessions: [plans.length * 2], record: {
     startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
     suggestions: { [suggested]: { kind: "accepted_suggestion", suggestionId: "11111111-2222-4333-8444-555555555555", authorRole: "teacher", beforeRevision: 5,
       anchor: { nodeId: "22222222-2222-4222-8222-222222222222", quote: "izmisljena1", prefix: "", suffix: "", startHint: 0, endHint: 11 } } },
-    restores: { [restored]: { kind: "restore", revision: 20, restoredFromRevision: 2 } },
+    restores: Object.fromEntries(plans.flatMap((p, i) => (p.event === "restore" ? [[built.hashes[2 * i + 1]!, { kind: "restore" as const, revision: 2 * i + 2, restoredFromRevision: 2 }]] : []))),
   } };
-  return { fixture, plans: PLANS };
+  return { fixture, plans };
 }
 
 /** The summary and its details as the server makes them from that record: two segments a session, the sessions from their minutes. */
-export async function overviewSummary() {
-  const { fixture, plans } = await overviewReplay();
+export async function overviewSummary(of = PLANS) {
+  const { fixture, plans } = await overviewReplay(V4_DOCUMENT_ID, of);
   const minutes = fixture.record.segments.map((text) => JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string });
   const spans = plans.map((_, i) => ({ from: minutes[2 * i]!.observedStartedAt, to: minutes[2 * i + 1]!.observedEndedAt }));
   const put = (i: number) => ({ from: spans[i]!.to, to: spans[i]!.to });
   const summary = {
     summaryFormat: "ductus-process-summary-v1",
     sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: spans.length, items: spans },
-    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [3, 8].map((i) => ({ at: put(i), characters: 900, origin: "not_observed" })) },
+    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: plans.flatMap((p, i) => (p.put?.[0] === "paste" ? [{ at: put(i), characters: p.put[1] < 1000 ? 900 : 24_000, origin: "not_observed" }] : [])) },
     gaps: { evidenceKind: "observed", items: [] }, recordState: "complete",
   };
   return { summary, details: {
     summary, activeEditingMinutes: plans.reduce((n, p) => n + p.minutes, 0),
-    keyEvents: [{ kind: "import", at: put(2) }, { kind: "ai-transfer", at: put(5) }],
+    keyEvents: plans.flatMap((p, i) => (p.event === undefined || p.event === "restore" ? [] : [{ kind: p.event, at: put(i) }])),
     sessionWords: spans.map((s, i) => ({ ...s, wordsAdded: plans[i]!.type + 1 + (plans[i]!.put?.[1] ?? 0) + (i > 0 ? plans[i]!.over ?? 0 : 0), wordsDeleted: i > 0 ? (plans[i]!.over ?? 0) + (plans[i]!.out ?? 0) : 0 })),
-    sessionRestores: spans.map((s, i) => ({ ...s, restored: i === 9 })),
+    sessionRestores: spans.map((s, i) => ({ ...s, restored: plans[i]!.event === "restore" })),
   } };
 }
 
-/** The whole record on one page of the replay, for the work that asks. */
-export async function serveOverviewReplay(page: Page) {
+/** The record as the replay reads it, for the work that asks. */
+export async function serveOverviewReplay(page: Page, plans = PLANS) {
   await page.route("**/api/v1/evidence/replay", async (r) => {
-    const { documentId } = r.request().postDataJSON() as { documentId: string };
-    const { record } = (await overviewReplay(documentId)).fixture;
-    const last = record.segments.length - 1;
-    return r.fulfill({ json: { replayFormat: "ductus-evidence-replay-v1", segmentCount: record.segments.length, head: record.head, from: 0, next: null, startDocument: record.startDocument,
-      segments: record.segments, resumeDocuments: {}, restores: record.restores, resolutions: {}, suggestions: record.suggestions,
-      sessions: [{ number: 1, firstIndex: 0, lastIndex: last, startedAt: "2026-10-19T10:00:00.000Z", endedAt: "2026-11-26T09:40:00.000Z" }] } });
+    const { documentId, from } = r.request().postDataJSON() as { documentId: string; from: number };
+    const { record } = (await overviewReplay(documentId, plans)).fixture;
+    // As much as one page of the server may hold; a mark comes with the page that holds its segment.
+    const end = Math.min(from + 256, record.segments.length), segments = record.segments.slice(from, end);
+    const here = new Set(segments.map((text) => createHash("sha256").update(text).digest("hex")));
+    const own = <T,>(marks: Record<string, T> = {}) => Object.fromEntries(Object.entries(marks).filter(([hash]) => here.has(hash)));
+    const at = (i: number) => JSON.parse(record.segments.at(i)!) as { observedStartedAt: string; observedEndedAt: string };
+    return r.fulfill({ json: { replayFormat: "ductus-evidence-replay-v1", segmentCount: record.segments.length, head: record.head, from, next: end < record.segments.length ? end : null,
+      startDocument: from === 0 ? record.startDocument : null, segments, resumeDocuments: {}, restores: own(record.restores), resolutions: {}, suggestions: own(record.suggestions),
+      ...(from === 0 ? { sessions: [{ number: 1, firstIndex: 0, lastIndex: record.segments.length - 1, startedAt: at(0).observedStartedAt, endedAt: at(-1).observedEndedAt }] } : {}) } });
   });
 }
 

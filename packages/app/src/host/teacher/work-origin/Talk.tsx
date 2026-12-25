@@ -1,5 +1,8 @@
 // "Za razgovor" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its session in the replay, and
-// the student's own notes. The first few are shown and the rest stand behind one line; nothing is ranked.
+// the student's own notes. The first few are shown and all of them open in a window; nothing is ranked.
+import { useState } from "react";
+import { Dialog } from "@ductura/ui";
+
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import { KindIcon } from "../n09/KindIcon";
 import { EventIcon } from "../work-overview/EventIcon";
@@ -29,7 +32,8 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
   /** Inside a window: no card of its own. */
   plain?: boolean;
 }) {
-  // One more than the first few is shown at once instead of behind "Još 1".
+  const [all, setAll] = useState(false);
+  // One more than the first few is shown at once instead of behind a window.
   const cut = moments.length > FIRST + 1 ? FIRST : moments.length;
   const list = (items: readonly Moment[]) => <ul className={styles.moments}>{items.map((x, i) => <Item key={`${x.kind}:${x.at}:${i}`} moment={x} replayHref={replayHref} from={replayOrigin} />)}</ul>;
   const whole = !unlisted.details && !unlisted.notes && unlisted.smaller === null;
@@ -37,7 +41,8 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
     <section className={`${plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor">
       <h2 id="za-razgovor">{m.talk}</h2>
       {moments.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p> : list(moments.slice(0, cut))}
-      {cut < moments.length && <details className={styles.rest}><summary>{m.more(moments.length - cut)}</summary>{list(moments.slice(cut))}</details>}
+      {cut < moments.length && <button type="button" className={styles.rest} aria-haspopup="dialog" onClick={() => setAll(true)}>{m.all(moments.length)}</button>}
+      <Dialog open={all} page sheet title={`${m.talk}, ${m.count(moments.length)}`} onClose={() => setAll(false)}><div className={`${styles.columns} ${kinds.kinds}`}>{list(moments)}</div></Dialog>
       {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
       {unlisted.details && <p className={styles.quiet}>{m.detailsUnread}</p>}
       {unlisted.notes && <p className={styles.quiet}>{m.notesUnread}</p>}

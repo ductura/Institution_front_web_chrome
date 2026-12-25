@@ -6,17 +6,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
-import { pauseText, rhythmOf, sessionShare, totals } from "../n06/timeline-model";
+import { totals } from "../n06/timeline-model";
 import { useTimeline } from "../n06/useTimeline";
 import WorkShare from "../n06/WorkShare";
 import { KindIcon } from "../n09/KindIcon";
-import { at, characters, duration, sessionsCount } from "../n10/model";
-import { replayLink, sessionLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
-import { columnsOf } from "./columns";
+import { duration, sessionsCount } from "../n10/model";
+import { groupOf, groupSessions } from "../../shared/session-groups/groups";
+import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
+import { columnsOf, periodColumns } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
+import PeriodWindow from "./PeriodWindow";
+import SessionFigures from "./SessionFigures";
 import SessionColumns from "./SessionColumns";
+import { useMostColumns } from "./useMostColumns";
 import { useSent } from "./useSent";
 import { useSessionMixes } from "./useSessionMixes";
 import styles from "./overview.module.css";
@@ -34,6 +37,10 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   const mixes = useSessionMixes(documentId, rows);
   const sent = useSent(documentId, rows.length > 0);
   const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  const most = useMostColumns();
+  const { unit, groups } = useMemo(() => groupSessions(rows.map((r) => r.from), most.sessions, most.periods), [rows, most]);
+  const periods = useMemo(() => (unit === "session" ? columns : periodColumns(columns, by, groups)), [unit, groups, columns, by]);
+  const [period, setPeriod] = useState<number | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   // A return from replay reselects the same session even if newer sessions have arrived.
   const restored = useRef<string | null>(null);
@@ -49,13 +56,13 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
     setBack(true);
   }, [documentId, rows]);
   useEffect(() => { if (back) line.current?.focus(); }, [back]);
+  // The window of a period follows the session a return named.
+  const shown = period ?? (back && unit !== "session" && chosen !== null ? groupOf(groups, chosen) : null);
+  const close = () => { setPeriod(null); setChosen(null); setBack(false); };
 
   const sum = totals(rows);
   const open = chosen === null ? null : rows[chosen] ?? null;
   const first = open === null ? null : columns[open.index]?.first ?? null;
-  const part = open === null ? null : sessionShare(rows, open.index);
-  const rhythm = open === null || bursts === null ? null : rhythmOf(rows, bursts)[open.index] ?? null;
-  const speed = open === null || bursts === null ? null : open.inserted ? text.speedInserted : open.restored ? null : open.perMinute === null ? null : text.perMinute(open.perMinute);
   return (
     <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
@@ -70,32 +77,16 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
         {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
       {sum === null ? <p className={styles.quiet}>{text.timelineEmpty}</p> : <>
-        <SessionColumns columns={columns} by={by} chosen={chosen} onChoose={setChosen} length={duration}>
-          {open !== null && (
-            <div className={styles.session}>
-              <div className={styles.sessionLine}>
-                <h3 id="odabrana-sesija" ref={line} tabIndex={-1}>{text.sessionOf(open.index + 1, rows.length)}</h3>
-                <span>{open.day}, {open.time}</span>
-                <span>{duration(open.minutes)}</span>
-                {open.words !== null && <span>{m.words(open.words)}</span>}
-              </div>
-              {/* Offered only when the record says where the session is, so it never opens another one. */}
-              {replayHref !== null && first !== null && <a className="btn secondary" href={sessionLink(replayHref, replayOrigin, open.from, first)}><KindIcon name="play" size={14} />{m.replayOne}</a>}
-              {/* Its own element for each session, so another session starts closed. */}
-              <details key={open.index} className={styles.more}>
-                <summary>{m.more}</summary>
-                <ul className={styles.sessionLine}>
-                  {part !== null && <li>{part.percent} % {part.unit === "words" ? text.sShareWords : text.sShareMinutes}</li>}
-                  {bursts !== null && <li>{text.sSpeed}: {speed ?? text.speedNone}</li>}
-                  {bursts !== null && <li>{text.sPause}: {open.pauseBefore === null ? text.sFirst : pauseText(open.pauseBefore)}</li>}
-                  {rhythm !== null && rhythm.bursts > 0 && <li>{text.sRhythm}: {text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</li>}
-                  {open.pastes.map((p, i) => <li key={i}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</li>)}
-                  {open.restored && <li>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</li>}
-                </ul>
-              </details>
-            </div>
+        <SessionColumns columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
+          {unit === "session" && open !== null && (
+            <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />
           )}
         </SessionColumns>
+        {unit !== "session" && shown !== null && (
+          <PeriodWindow groups={groups} columns={columns} by={by} period={shown} onPeriod={setPeriod} chosen={chosen} onChoose={setChosen} onClose={close}>
+            {open !== null && <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />}
+          </PeriodWindow>
+        )}
         {!brief && <WorkShare documentId={documentId} folded />}
         <p className={styles.quiet}>{text.timelineNote}</p>
       </>}

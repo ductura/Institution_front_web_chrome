@@ -31,9 +31,12 @@ a.row:hover .name { color: var(--ink); text-decoration: underline; text-underlin
 .icon { display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 1px solid var(--k, var(--k-other)); border-radius: 50%; color: var(--k, var(--ink-3)); }
 .note { padding: 6px 0; font-family: var(--ff-display); font-style: italic; font-size: 15px; overflow-wrap: anywhere; }
 .day { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rest > summary { width: fit-content; min-height: 44px; padding: 11px 0; font-size: 14px; line-height: 22px; color: var(--ink-2); cursor: pointer; }
+.rest { width: fit-content; min-height: 44px; padding: 11px 0; border: 0; background: none; font: 400 14px/22px var(--ff-ui); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.columns > ul { columns: 2; column-gap: 40px; }
+.columns li { break-inside: avoid; }
 @media (max-width: 640px) {
   .card { padding: 16px; }
+  .columns > ul { columns: 1; }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 8px; }
   .bar { grid-column: 1 / -1; grid-row: 2; }
 }

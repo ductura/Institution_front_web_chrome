@@ -59,13 +59,18 @@ it("links a moment to its place in the replay; a note leads nowhere", async () =
   expect(host.textContent).toContain("Napomena studenta: „Bilješke.”");
 });
 
-it("keeps the rest of a long list behind one line and never hides a single one", async () => {
+it("opens the whole of a long list in a window and never hides a single one", async () => {
   const show = (n: number) => act(async () => { root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", moments: Array.from({ length: n }, (_, i) => paste(i)) })); });
   await show(9);
-  expect(host.querySelector("summary")!.textContent).toBe("Još 3");
-  expect(host.querySelectorAll("li")).toHaveLength(9);
+  expect(host.querySelectorAll("li")).toHaveLength(6);
+  const all = [...host.querySelectorAll("button")].find((x) => x.textContent === "Prikaži svih 9")!;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  await act(async () => all.click());
+  expect(document.querySelector("dialog")!.querySelectorAll("li")).toHaveLength(9);
   await show(7);
-  expect(host.querySelector("details")).toBeNull();
+  expect(host.querySelectorAll("section > ul > li")).toHaveLength(7);
+  expect(host.textContent).not.toContain("Prikaži");
   await show(0);
   expect(host.textContent).toContain(m.talkEmpty);
 });
