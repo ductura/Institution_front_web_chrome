@@ -73,7 +73,6 @@ import { PagedSheet } from "../paged/PagedSheet";
 import { useLastEdit } from "../writing-view/last-edit";
 import { useWritingView } from "../writing-view/use-writing-view";
 import { pagedHr } from "../paged/messages.hr";
-import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availability";
 import { skeletonMessages } from "../areas/skeleton/messages.hr";
 import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
@@ -438,9 +437,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const theme = useSheetTheme();
   // The host title is separate from the manuscript; its outline includes first-level chapters.
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog, true);
-  // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
-  const chosenProfile = useActiveProfile();
-  const workProfile = skeletonProfile ?? chosenProfile;
+  // The general academic work until the caller names a profile; the student's choice of rules is the server's (FAK-3).
+  const workProfile = skeletonProfile ?? profileById(DEFAULT_PROFILE_ID);
   const assignmentTools = useAssignmentTools(assignmentId);
   const workTools = formulaToolsOf(workProfile, assignmentTools);
   // "Dodaci editora": the student's own switches, under the assignment's ceiling; they only gate the Umetni items.
@@ -451,7 +449,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const table = useTableHost(editor, confirmedWorkSchemaVersion);
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
   const image = useImageHost(editor, confirmedWorkSchemaVersion, typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
+  const skeletonState = useSkeletonAvailability(editor, workProfile);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);

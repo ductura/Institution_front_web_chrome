@@ -5,6 +5,7 @@
 // shows the whole minutes its segment carries, as the student's device wrote them. Nothing here sums, rates or
 // compares events, and nothing is said about the student.
 import type { RestoreMark } from "../../../../../../../src/client/replay-marks";
+import { isBlankLine } from "../../../../../../../src/client/replay-record/blank-line";
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { sha256WebCrypto } from "../../../../../../editor-core/src/document/forensics/crypto";
 import { verifyEvidenceChainV2, type EvidenceChainHeadV2, type EvidenceChainVerificationV2 } from "../../../../../../editor-core/src/document/forensics/evidence-chain-v2";
@@ -95,7 +96,7 @@ export function rowsOf(segments: readonly (Segment | null)[], stamp: Stamp = DEF
       // PASTE-IZVOR: a `ductura-document` claim has no label, so it reads as unobserved until the server can confirm it.
       const origin = event.source === "paste"
         ? label(event.pasteOrigin?.kind, t.pasteOrigin) ?? label(event.pasteExternal, t.pasteExternal)
-        : null;
+        : event.source === "unattributed" && isBlankLine(event.steps) ? t.blankLine : null;
       return {
         id: `${index}-${at}`, sequence: num(event.sequence) ?? 0, time: t.range(from, to),
         kind: version !== null ? t.restored(version) : origin ?? label(event.source, t.sources) ?? t.sources.other, steps: Array.isArray(event.steps) ? event.steps.length : 0,

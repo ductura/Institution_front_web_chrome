@@ -34,7 +34,7 @@
 /* The row under the merged bar (below-bar.tsx): no height or glass of its own; what opens there (the find row, the
    table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
 .tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
-.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+.tools > [data-below-bar] > [data-find-replace] { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
 /* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
    above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
    bar down to the bottom. Every editor with a tools row (Daniel 13. 12.: "na sve"); the DOM and the tab order stay
@@ -292,25 +292,9 @@
   .app.framed[data-writing-viewport="short"] > .status { display: none; }
 }
 
-.app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 2px #9a7530; }
-
-/* Keep the manuscript reachable while a touch user picks both ends of a range. */
-.tools [data-table-range] { display: none; }
-@media (any-pointer: coarse) and (max-width: 920px) {
-  .tools [data-table-bar] > [role="toolbar"] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-block: 2px;
-  }
-  .tools [data-table-bar] > [role="toolbar"] > * { flex: none; white-space: nowrap; }
-  .tools [data-table-bar] button { min-height: 44px; }
-  .tools [data-table-range] {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.875rem;
-  }
-  .tools [data-table-range] button { flex: none; }
-  .tools [data-table-bar] :is([data-table-keys], [data-table-bar-cell]) { display: none; }
-  .tools [data-table-announce]:empty { margin: 0; }
+/* Several cells are shaded like selected text; the shade lies over a cell's own colour. */
+.app [data-atom="table"] [data-range-cell] { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 30%, transparent); }
+/* High contrast drops shadows: there the chosen cells are lined, the focused one too. */
+@media (forced-colors: active) {
+  .app [data-atom="table"] [data-range-cell] { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
 }

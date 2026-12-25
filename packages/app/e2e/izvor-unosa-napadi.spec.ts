@@ -143,7 +143,9 @@ async function open(page: Page, opened: unknown = openedWithRunKey()) {
   await expect(editor).toBeVisible({ timeout: 20_000 });
   // The "Vodič" tour opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
   await skipGuide(page);
-  await editor.click();
+  // In the last line, where Control+End goes too: the middle of the sheet can be a gap between two blocks, where a
+  // click opens a new line.
+  await editor.locator(":scope > p").last().click();
   await page.keyboard.press("Control+End");
   return { editor, seen };
 }
@@ -428,6 +430,24 @@ test.describe("in a table cell", () => {
     expect(pasted.map((e) => [e.source, e.external])).toEqual([["paste", "other"]]);
     expect(pasted[0]!.steps).not.toMatch(/dopisano|nastavak/u);
     expect(seen.filter((e) => e !== pasted[0]).map((e) => e.source).every((source) => source === "editor")).toBe(true);
+  });
+
+  // ED-POB-102: the line is the application's answer to a click. Nobody pasted it, and it holds no letters.
+  test("a click between a table and a picture is no paste and adds no letters, and typing there is typed", async ({ page }) => {
+    const { editor, seen } = await openTable(page);
+    const table = editor.locator('[data-atom="table"]').first();
+    const figure = editor.locator("figure[data-image]").first();
+    await figure.scrollIntoViewIfNeeded();
+    const above = (await table.boundingBox())!, below = (await figure.boundingBox())!;
+    await page.mouse.click(below.x + 80, (above.y + above.height + below.y) / 2);
+    const line = editor.locator('[data-atom="table"] + p');
+    await expect(line).toHaveText("");
+    await expect.poll(() => seen.length, { timeout: 30_000 }).toBe(1);
+    expect(seen.map((e) => [e.source, e.external ?? null, e.json])).toEqual([["unattributed", null, ""]]);
+    await page.keyboard.type("nastavak");
+    await expect(line).toHaveText("nastavak");
+    await expect.poll(() => seen.slice(1).map((e) => e.json).join(""), { timeout: 30_000 }).toBe("nastavak");
+    expect(kinds(seen.slice(1).map((e) => e.source))).toEqual(["editor"]);
   });
 
   test("letters copied in the table window name this work", async ({ page }) => {

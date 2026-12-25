@@ -20,6 +20,7 @@ import {
 } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 import "./caption.css";
+import "../table/table-sheet.css";
 
 type Open = { readonly pos: number; readonly node: PmNode; readonly field: CaptionField; readonly left: number | null };
 

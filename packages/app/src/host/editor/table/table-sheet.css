@@ -1,0 +1,26 @@
+/* ED-IZGLED-TABLICE: how a table looks on every sheet: the student's own ([data-atom]), and wherever a work is shown on
+   paper ([data-rich]). As wide as the text, with the three strong lines of the Word file and of print (above, under the
+   heading row, below; export/local-docx.ts and local-print.ts), which FFZG, FFST, KIFOS and UNIZD ask for. */
+:is(.ProseMirror [data-atom="table"], [data-rich="table"]) {
+  margin-block: 8pt;
+  & table { inline-size: 100%; border-collapse: collapse; border-block: 1px solid currentColor; background: var(--grid) 100% 0 / 1px 100% no-repeat; }
+  & :is(td, th) { padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2; }
+  & th { border-block-end: 1px solid currentColor; }
+  & :is(caption, [data-table-source]) { margin: 0; text-align: start; text-indent: 0; font-size: 0.8333em; line-height: 1.2; }
+  & caption { padding-block-end: 4pt; }
+  & [data-table-source] { padding-block-start: 4pt; }
+  /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
+  & :is(td, th)[style*="background-color"] { color: #191917; }
+  /* Faint lines around every cell, as "View gridlines" in Word: only on the screen, never in a file or in print. They are
+     drawn in the background, so they take no room and move no page break. Each cell draws the line before and above it. */
+  --grid: linear-gradient(color-mix(in srgb, currentColor 38%, transparent) 0 0);
+  & :is(td, th) { background: var(--grid) 0 0 / 1px 100% no-repeat, var(--grid) 0 0 / 100% 1px no-repeat; }
+  /* The last line of a row is the table's; the cells repeat it over their colours, unless a cell merged downwards ends the rows below it. */
+  & table:not(:has([rowspan]:not([rowspan="1"]):last-child)) :is(td, th):last-child {
+    background: var(--grid) 0 0 / 1px 100% no-repeat, var(--grid) 0 0 / 100% 1px no-repeat, var(--grid) 100% 0 / 1px 100% no-repeat;
+  }
+}
+/* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
+[data-table-title="below"] .ProseMirror [data-atom="table"] caption { caption-side: bottom; padding-block: 4pt 0; }
+[data-figure-title="above"] .ProseMirror figure[data-image] { display: flex; flex-direction: column; }
+[data-figure-title="above"] .ProseMirror figure[data-image] > figcaption { order: -1; }
