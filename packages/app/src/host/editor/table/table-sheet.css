@@ -20,7 +20,7 @@
   /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
   & :is(td, th)[style*="background-color"] { color: #191917; }
 }
-/* Where a faculty's confirmed rule asks for three lines only (caption-places.ts): above, under the heading row and below.
+/* Where the faculty asks for three lines only (caption-places.ts): above, under the heading row and below.
    The others stay faint, as "View gridlines" in Word, and never reach a file or print. */
 [data-table-lines="three"] .ProseMirror [data-atom="table"] {
   --line: color-mix(in srgb, currentColor 38%, transparent);

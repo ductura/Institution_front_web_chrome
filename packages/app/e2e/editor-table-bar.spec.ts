@@ -141,7 +141,9 @@ for (const width of [1440, 390]) {
   for (const three of [false, true]) {
     test(`a table stands as wide as the text, its title on one line, ${three ? "with the three lines its faculty asks for" : "with a line around every cell"} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      const editor = await openWork(page, three ? facultyRule("element-table-lines", { tableLines: "three" }) : undefined);
+      const editor = await openWork(page);
+      // The mark the sheet gets from the faculty's rules (PagedSheet, caption-places.ts).
+      if (three) await editor.evaluate((sheet) => { sheet.closest("main, body")!.setAttribute("data-table-lines", "three"); });
       const table = editor.locator('[data-atom="table"]').first();
       await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
       await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");

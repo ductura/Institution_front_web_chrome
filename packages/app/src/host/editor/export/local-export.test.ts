@@ -152,6 +152,7 @@ describe("LM-E1-WEB local .docx", () => {
       expect(out.html.includes("th,td{border:1px solid #000}")).toBe(tableLines === "grid");
     });
 
+  // The same rule as in the exports of the server (DAN-1678).
   describe("the title of the list of sources", () => {
     const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });
     const note = { type: "footnote", text: "Ogledna bilješka" };
