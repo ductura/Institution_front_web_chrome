@@ -18,13 +18,15 @@ const ICON: Record<MixKind, KindIconName> = { type: "type", replace: "replace", 
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function SessionColumns({ columns, by, chosen, onChoose, length, unit = "session", total = columns.length, children }: {
+export default function SessionColumns({ columns, by, chosen, onChoose, length, unit = "session", total = columns.length, under, children }: {
   columns: readonly Column[]; by: "words" | "minutes"; chosen: number | null; onChoose: (index: number | null) => void;
   length: (minutes: number) => string;
   /** What one column is; a period opens its sessions instead of being chosen. */
   unit?: GroupUnit;
   /** The sessions of the whole work, when only some of them are drawn. */
   total?: number;
+  /** Rows under the columns, on the same places (the chapters of the replay); they share the chart's scroll. */
+  under?: ReactNode;
   /** The figures of the chosen session. */
   children?: ReactNode;
 }) {
@@ -57,7 +59,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
     if (box && column && (column.offsetLeft < box.scrollLeft || column.offsetLeft + column.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = column.offsetLeft - box.clientWidth / 2;
   }, [place]);
   return (
-    <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined}>
+    <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined} data-under={under === undefined ? undefined : ""}>
       <div ref={strip} className={styles.scroll} role="group" aria-label={unit === "session" ? m.chart : m.chartGroup[unit]} tabIndex={n > 40 ? 0 : undefined}>
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined} data-unit={unit}>
           {columns.map((c, i) => (
@@ -85,6 +87,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
             </button>
           ))}
         </div>
+        {under}
       </div>
       <div className={styles.foot}>
         <div aria-live="polite">{open === null ? <p className={styles.hint}>{by === "minutes" ? `${m.heightMinutes} ` : ""}{unit === "session" ? m.choose : m.chooseGroup[unit]}</p> : children}</div>

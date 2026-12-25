@@ -9,7 +9,6 @@ import styles from "./Tracks.module.css";
 
 type Props = {
   /** The switch to the chapters, where the work has them. */
-  tabs?: ReactNode;
   spans: readonly SessionSpan[];
   histories: Histories;
   current: number;
@@ -22,7 +21,7 @@ type Props = {
   onOpen: (from: HTMLElement, number: number, change?: number) => void;
 };
 
-export function Tracks({ tabs, spans, histories, current, session, blocked, expanded, onPick, onExpand, onLocalPlay, onOpen }: Props) {
+export function Tracks({ spans, histories, current, session, blocked, expanded, onPick, onExpand, onLocalPlay, onOpen }: Props) {
   const rows = useMemo(() => spans.map(span => {
     const words = trackWords(histories, span.first, span.last);
     return { ...span, words, start: words.findIndex(w => !w.gap), count: words.filter(w => !w.gap).length };
@@ -145,7 +144,6 @@ export function Tracks({ tabs, spans, histories, current, session, blocked, expa
       }}>
         {expanded ? "Sakrij promjene" : "Istraži promjene"}
       </button>
-      {tabs}
     </div>
     <div className={styles.tracks}>
       {rows.map((r, order) => r.start < 0

@@ -1,0 +1,43 @@
+/* "Kako je rad nastao" on the page of the replay. The columns and the colours of the kinds are the overview's (work-overview). */
+.card { display: grid; gap: 14px; min-width: 0; margin-bottom: 24px; padding: 20px 24px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.top h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.top ul { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* The columns of the chart above, with a table of real lines under them. */
+/* The foot of the chart draws the last line, so the table has none of its own. */
+.grid { display: grid; min-width: 0; margin-bottom: -12px; }
+.row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--rule-2); }
+.head { min-width: 0; display: flex; align-items: center; }
+.head button { width: 100%; min-height: 36px; padding: 6px 12px 6px 0; border: 0; background: none; color: var(--ink-2); font: 400 14px/1.35 var(--ff-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.head button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.row[data-open] .head button { color: var(--ink); font-weight: 600; }
+.cell { min-width: 0; min-height: 36px; border-left: 1px solid var(--rule-2); }
+.cell[data-chosen] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cell button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0 8%; border: 0; background: none; cursor: pointer; }
+.cell span { display: flex; gap: 1px; width: max(10px, var(--w)); height: 18px; border-radius: 3px; overflow: hidden; }
+.cell span[data-none] { width: 6px; height: 6px; border-radius: 50%; }
+.cell i { flex: 1 1 0; min-width: 2px; background: var(--k); }
+.cell button:hover span { outline: 1px solid var(--ink); outline-offset: 1px; }
+.grid[data-one] .row:not([data-open]) .cell span { opacity: 0.3; }
+.grid button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+.facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 12px 0 14px; border-top: 1px solid var(--rule-2); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.facts p { flex: 1 1 320px; margin: 0; }
+.facts div { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.session { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.session h3 { margin: 0; font: 600 15px/1.5 var(--ff-ui); color: var(--ink); }
+.session div { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; }
+
+@media (max-width: 720px) {
+  .card { padding: 16px; }
+  /* The name of a chapter stands over its cells, so the columns keep the whole width. */
+  .row { grid-template-columns: repeat(var(--n), minmax(24px, 1fr)); }
+  .head { grid-column: 1 / -1; }
+  .head button { min-height: 32px; padding: 4px 0; font-size: 13.5px; }
+  .cell { min-height: 30px; }
+  .cell:nth-child(2) { border-left: 0; }
+  .session div { flex: 1 1 100%; margin: 0; }
+}
+@media (forced-colors: active) { .cell i { forced-color-adjust: none; } }

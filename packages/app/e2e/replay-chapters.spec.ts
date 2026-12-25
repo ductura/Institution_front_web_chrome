@@ -1,5 +1,5 @@
-// "Poglavlja" beside "Sesije" under the paper (R-7, R-44, R-116): the order in which the chapters were made, their changes and
-// sessions, how much of the text stands, and the replay of one chapter. The record and every text in it are invented.
+// "Kako je rad nastao" on the page of the replay (R-7, R-44, R-116): the sessions, the chapters each worked on, what is known about
+// a chapter and its replay. The record and every text in it are invented.
 import type { Page } from "@playwright/test";
 
 import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Schema } from "../../../src/client/replay-record/replay-record-v4.fixture";
@@ -49,44 +49,61 @@ async function open(page: Page, role: ReplayRole, width = 1440) {
   await page.goto(path);
   const close = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" }).getByRole("button", { name: /^(Natrag|Zatvori)/ }).first();
   if (await close.isVisible().catch(() => false)) await close.click();
-  await page.getByRole("tab", { name: "Poglavlja" }).click();
-  return page.locator("[data-chapter-tracks]");
+  return page.locator("[data-made]");
 }
 
 for (const role of ["student", "teacher"] as const) {
-  test(`${role}: the chapters stand in the order of the work with the order they were made in`, async ({ page }) => {
-    const view = await open(page, role);
-    await expect(view.getByRole("listitem")).toHaveCount(5);
-    await expect(view.getByRole("listitem").locator("b")).toHaveText(["Uvod", "Teorijski okvir", "Metoda", "Rezultati", "Zaključak"]);
+  test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
+    const made = await open(page, role);
+    await expect(made.getByRole("rowheader")).toHaveText(["Uvod", "Teorijski okvir", "Metoda", "Rezultati", "Zaključak"]);
+    await expect(made.locator("header li")).toContainText(["1 dan", "8 sesija", "60 promjena"]);
     // The words are the same for both roles.
-    await expect(view.getByRole("listitem").nth(0)).toContainText("3 sesije, 10 promjena");
-    await expect(view.getByRole("listitem").nth(4)).toContainText("2 sesije, 6 promjena");
-    await view.getByRole("button", { name: /^Zaključak/ }).click();
-    await expect(view).toContainText("Započeto prije dijela „Rezultati”, koji u radu stoji ispred njega. Nastajalo u sesijama 3 i 8.");
+    await made.getByRole("button", { name: "Uvod", exact: true }).click();
+    await expect(made).toContainText("3 sesije, 10 promjena, ostalo");
+    await made.getByRole("button", { name: "Zaključak", exact: true }).click();
+    await expect(made).toContainText("2 sesije, 6 promjena, ostalo");
+    await expect(made).toContainText("Započeto prije dijela „Rezultati”, koji u radu stoji ispred njega. Nastajalo u sesijama 3 i 8.");
+    await expect(made.getByRole("gridcell", { name: /^Uvod, Sesija 3: 6 promjena, Upisano \d+/ })).toHaveCount(1);
   });
 }
 
-test("a chapter is replayed alone, and its text is opened at the heading", async ({ page }) => {
-  const view = await open(page, "teacher");
+test("a chapter is replayed alone, its text is opened at the heading, and a cell opens its first change", async ({ page }) => {
+  const made = await open(page, "teacher");
   const replay = page.locator("[data-rp-window]");
-  await view.getByRole("button", { name: "Reproduciraj: Metoda" }).click();
+  const back = () => replay.getByRole("button", { name: /^(Natrag|Zatvori)/ }).first().click();
+  await made.getByRole("button", { name: "Metoda", exact: true }).click();
+  await made.getByRole("button", { name: "Reproduciraj poglavlje" }).click();
   await expect(replay).toBeVisible();
   await expect(replay.getByRole("button", { name: /Metoda/ }).first()).toBeVisible();
-  await replay.getByRole("button", { name: /^(Natrag|Zatvori)/ }).first().click();
+  await back();
 
-  await view.getByRole("button", { name: /^Rezultati/ }).click();
-  await view.getByRole("button", { name: "Otvori u tekstu" }).click();
+  await made.getByRole("button", { name: "Rezultati", exact: true }).click();
+  await made.getByRole("button", { name: "Otvori u tekstu" }).click();
   await expect(replay.locator("article").getByText("Rezultati", { exact: true })).toBeInViewport();
+  await back();
+
+  const cell = made.getByRole("button", { name: /^Zaključak, Sesija 3:/ });
+  await cell.click();
+  await expect(replay.getByRole("status").first()).toContainText("Promjena 28 od 60, izvor ove promjene: upisano Promjena 28: umetnuto 9 znakova");
+  await back();
+  await expect(cell).toBeFocused();
 });
 
-test("the arrows move between the two views, and both are free of accessibility faults on a phone in both themes", async ({ page }, info) => {
-  const view = await open(page, "student", 360);
-  await page.getByRole("tab", { name: "Poglavlja" }).press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Sesije" })).toBeFocused();
-  await expect(view).toHaveCount(0);
+test("the keyboard walks from cell to cell and through the sessions, on a phone without a fault in both themes", async ({ page }, info) => {
+  const made = await open(page, "student", 360);
+  const first = made.getByRole("button", { name: /^Uvod, Sesija 3:/ });
+  await made.getByRole("button", { name: "Uvod", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Poglavlja" })).toHaveAttribute("aria-selected", "true");
-  await view.getByRole("button", { name: /^Zaključak/ }).click();
+  await expect(made.getByRole("button", { name: /^Uvod, Sesija 7:/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(made.getByRole("button", { name: /^Rezultati, Sesija 7:/ })).toBeFocused();
+  await made.locator("button[aria-pressed]").nth(3).click();
+  await expect(made.getByRole("heading", { name: /^Sesija 4,/ })).toBeVisible();
+  await made.getByRole("button", { name: "Sljedeća sesija" }).click();
+  await expect(made.getByRole("heading", { name: /^Sesija 5,/ })).toBeVisible();
+  await made.getByRole("button", { name: "Zaključak", exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   for (const theme of ["dark", "light"] as const) {
     await setTheme(page, theme);

@@ -53,8 +53,7 @@ import { useQuickClock } from "./quick-clock";
 import { readingBeat, schedule } from "./quick-timing";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
-import { ChapterTracks, ViewTabs, type View } from "./ChapterTracks";
-import { chapterRows } from "./chapter-tracks";
+import { Made } from "./made/Made";
 import { fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
 import { WithoutChoice, WithoutDialog } from "./WithoutInsert";
@@ -76,7 +75,6 @@ import { originsAt, originsBefore } from "./sheet";
 import { ReplayLoading } from "./ReplayBeginning";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
-import { V5Timeline } from "./V5Timeline";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
 import { TopBar, type Exit } from "./TopBar";
@@ -266,12 +264,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
-  // Read only for the view that shows them: they follow the text of the whole record.
-  const [view, setView] = useState<View>("sessions");
-  const chapterTracks = useMemo(() => (view === "sessions" ? [] : chapterRows({
-    nodes: finalNodes, changes: allChanges, kinds, spans, histories, lineage: lineageOf(histories, player.total),
-    blocksBefore: (index) => replayBlocks(player.documentBefore(index)), blocksAt: (index) => replayBlocks(player.documentAt(index)),
-  })), [view, finalNodes, allChanges, kinds, spans, histories, player]);
+  const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
+  const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
     // The chapters come in the order of the document, so the last one that holds a paragraph is the nearest heading above it.
@@ -890,7 +884,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     setOnly(number);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest("[data-tracks], [data-chapter-tracks]")) return;
+    if ((e.target as Element).closest("[data-tracks], [data-made] [role=grid]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
@@ -1095,11 +1089,6 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     seek(null);
     choose(value === "" ? null : value.slice(2));
   };
-  const viewTabs = chapters.length === 0 || spans.length === 0 ? null : <ViewTabs view={view} onView={(next) => {
-    setPlaying(false);
-    setExpanded(false);
-    setView(next);
-  }} />;
   const currentGroup = held || n < 1 ? undefined : groups[groupIndexAt(groups, n)];
   const hereGroup = currentGroup === undefined ? null : { from: currentGroup.first, to: currentGroup.last };
   const sheetStyle = { "--tz": zoom } as CSSProperties;
@@ -1266,6 +1255,45 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       )}
     </>
   );
+  // ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below.
+  const opening = (
+    <section className={spans.length === 0 ? styles.popCard : styles.popIn} aria-label={m.popTitle}>
+      <div>
+        {spans.length === 0 && <><h2 className={styles.sideTitle}>{m.popTitle}</h2><p className={styles.lanesNote}>{m.popNote}</p></>}
+        {saved !== null && <button type="button" className={styles.resumePosition} onClick={(event) => {
+          showPop(event.currentTarget);
+          setScoped(null);
+          setOnly(null);
+          seek(saved);
+        }}>{m.resumePosition(saved)}</button>}
+      </div>
+      {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
+      <button ref={openRef} type="button" className="btn"
+        onClick={() => {
+          setPopOpen(true);
+          // Resume has its own action. Full playback always starts before the first change.
+          setScoped(null);
+          setOnly(null);
+          setPeekAt(null);
+          setStoppedAt(null);
+          setRepeatEnd(null);
+          setN(0);
+          setPlaying(wholeSteps.length > 0);
+        }}>
+        {m.popOpen}
+      </button>
+      {player.total > 0 && <QuickReview compact={spans.length > 0} start={(seconds, from) => {
+        showPop(from);
+        setScoped(null);
+        setOnly(null);
+        seek(null);
+        setQuickSpeed(1);
+        setQuick(seconds);
+        setN(1);
+        setPlaying(true);
+      }} />}
+    </section>
+  );
   return (
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
@@ -1274,44 +1302,15 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
         {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
       </div>
-      {/* ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below. */}
-      <section className={styles.popCard} aria-labelledby="rp-pop-open">
-        <div>
-          <h2 id="rp-pop-open" className={styles.sideTitle}>{m.popTitle}</h2>
-          <p className={styles.lanesNote}>{m.popNote}</p>
-          {saved !== null && <button type="button" className={styles.resumePosition} onClick={(event) => {
-            showPop(event.currentTarget);
-            setScoped(null);
-            setOnly(null);
-            seek(saved);
-          }}>{m.resumePosition(saved)}</button>}
-        </div>
-        {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
-        <button ref={openRef} type="button" className="btn"
-          onClick={() => {
-            setPopOpen(true);
-            // Resume has its own action. Full playback always starts before the first change.
-            setScoped(null);
-            setOnly(null);
-            setPeekAt(null);
-            setStoppedAt(null);
-            setRepeatEnd(null);
-            setN(0);
-            setPlaying(wholeSteps.length > 0);
-          }}>
-          {m.popOpen}
-        </button>
-        {player.total > 0 && <QuickReview start={(seconds, from) => {
-          showPop(from);
-          setScoped(null);
-          setOnly(null);
-          seek(null);
-          setQuickSpeed(1);
-          setQuick(seconds);
-          setN(1);
-          setPlaying(true);
-        }} />}
-      </section>
+      {spans.length === 0 ? opening : (
+        <Made changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
+          chosen={positioned && hereSession !== null ? spans.indexOf(hereSession) : null} onChoose={(place) => { setPlaying(false); if (place === null) setPositioned(false); else seekOnPage(spans[place]!.first); }}
+          onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
+          onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
+          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+          onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }}
+          actions={opening} />
+      )}
       {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
       <div tabIndex={-1} className={`rp-uzor ${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal={appearance ? undefined : "true"} aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-look={held ? undefined : kinds.get(n)}
@@ -1425,12 +1424,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
-      <div {...(viewTabs !== null && { id: "rp-view", role: "tabpanel", "aria-labelledby": `rp-view-${view}` })}>
-      {view === "chapters" && <ChapterTracks tabs={viewTabs} rows={chapterTracks} spans={spans} total={player.total}
-        onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
-        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
-        onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }} />}
-      {view === "sessions" && spans.length > 0 && <Tracks tabs={viewTabs} spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
+      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
         onPick={revealStep} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         expanded={expanded} onExpand={() => {
           const first = spans[0]?.first ?? 0;
@@ -1453,7 +1447,6 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           if (change === undefined) playSession(number);
           else { setScoped(null); setOnly(null); seek(change); }
         }} />}
-      </div>
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
@@ -1560,21 +1553,11 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </div>
       </details>
       </div>
-      {/* The timeline and the totals, out of the window since the prototype has no place for them: always within reach under it. */}
+      {/* The line of all changes, out of the window since the prototype has no place for them: always within reach under it. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
         <Fold id="rp-timeline" title={tm.timeline}>
-          {/* No count of characters by origin (D-127, Rječnik): only the count of sessions and of changes. The spaces are in the
-              text, so a screen reader reads words and not "2sesije". */}
-          {spans.length > 0 && (
-            <p className={styles.barTotals}>
-              <span className="visually-hidden">{m.totalsTitle}: </span>
-              <span><b>{spans.length}</b> {m.totalsSessions(spans.length)}</span>{" "}
-              <span><b>{player.total}</b> {m.totalsChanges(player.total)}</span>
-            </p>
-          )}
-          {spans.length > 0 ? <V5Timeline pause={() => setPlaying(false)} spans={spans} pieces={laneWords} large={bigPaste} n={n}
-            total={player.total} session={hereSession?.number ?? null} seek={seekOnPage}>{rail}</V5Timeline> : rail}
+          {rail}
           {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
         </Fold>
       </div>

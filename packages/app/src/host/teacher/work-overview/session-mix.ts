@@ -68,7 +68,7 @@ export function segmentWords(paragraphs: Iterable<Paragraph>): Tally {
 }
 
 /** The words of every segment that holds a change, by the segment's place in the record. */
-function wordsBySegment(histories: Histories, segmentOf: ReadonlyMap<number, number>, kinds: ReadonlyMap<number, LookKind>): Map<number, Tally> {
+export function wordsBySegment(histories: Histories, segmentOf: ReadonlyMap<number, number>, kinds: ReadonlyMap<number, LookKind>): Map<number, Tally> {
   const segments = new Map<number, Map<string, Paragraph>>();
   for (const [id, history] of histories) {
     for (const e of history) {

@@ -49,7 +49,8 @@ export function mainChapters(all: readonly Chapter[]): readonly Chapter[] {
   return main;
 }
 
-const BEFORE = "b:", GONE = "g:";
+const BEFORE = "b:";
+export const GONE = "g:";
 
 /**
  * The paragraphs a change is about. A new or deleted paragraph is recorded together with its neighbour, or after a step that puts
@@ -82,17 +83,17 @@ export type ChapterInput = {
   readonly kinds: ReadonlyMap<number, LookKind>;
   readonly spans: readonly SessionSpan[];
   readonly histories: Histories;
-  readonly lineage: TextLineage;
+  /** Left out while no one asks how much of the text stands: it follows the text of the whole record. */
+  readonly lineage?: TextLineage;
   /** The blocks of the work as it stood before a change; read only where the histories do not say enough. */
   readonly blocksBefore: (index: number) => readonly DocumentNodeV3[] | null;
   /** The same after the change. */
   readonly blocksAt: (index: number) => readonly DocumentNodeV3[] | null;
 };
 
-export function chapterRows(input: ChapterInput): readonly ChapterRow[] {
-  const { nodes, changes, kinds, spans, lineage, blocksBefore } = input;
+/** The row every paragraph of the record belongs to, by the paragraph's id; one that is not in the map belongs to `GONE`. */
+export function chapterHomes({ nodes, changes, blocksBefore }: Pick<ChapterInput, "nodes" | "changes" | "blocksBefore">): { readonly chapters: readonly Chapter[]; readonly rowOf: ReadonlyMap<string, string> } {
   const chapters = mainChapters(chaptersOf(nodes));
-  if (chapters.length === 0) return [];
   const rowOf = new Map<string, string>(nodes.map((node) => [node.id, BEFORE]));
   for (const chapter of chapters) for (const id of chapter.ids) rowOf.set(id, chapter.value);
 
@@ -113,6 +114,12 @@ export function chapterRows(input: ChapterInput): readonly ChapterRow[] {
     }
   }
 
+  return { chapters, rowOf };
+}
+
+export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): readonly ChapterRow[] {
+  const { changes, kinds, spans, lineage } = input, { chapters, rowOf } = homes;
+  if (chapters.length === 0) return [];
   const about = aboutOf(input);
   const steps = new Map<string, number[]>();
   for (const change of changes) for (const row of new Set(about.get(change.index)!.map((id) => rowOf.get(id) ?? GONE))) {
@@ -123,13 +130,13 @@ export function chapterRows(input: ChapterInput): readonly ChapterRow[] {
   // Text is counted where it stands now, so moving it to another chapter loses none; what is gone is counted where it was written.
   const standing = new Map<string, number>(), written = new Map<number, number>();
   const add = <K,>(map: Map<K, number>, key: K, n: number) => map.set(key, (map.get(key) ?? 0) + n);
-  for (const [id, writers] of lineage.writers) for (const writer of writers) {
+  for (const [id, writers] of lineage?.writers ?? []) for (const writer of writers) {
     if (writer === 0) continue;
     add(standing, rowOf.get(id) ?? GONE, 1);
     add(written, writer, 1);
   }
   const gone = new Map<string, number>();
-  for (const [index, perBlock] of lineage.brought) {
+  for (const [index, perBlock] of lineage?.brought ?? []) {
     const all = [...perBlock.values()].reduce((sum, n) => sum + n, 0);
     const missing = Math.max(0, all - (written.get(index) ?? 0));
     if (missing > 0) for (const [id, n] of perBlock) add(gone, rowOf.get(id) ?? GONE, (missing * n) / all);
