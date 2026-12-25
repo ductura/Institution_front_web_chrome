@@ -151,7 +151,7 @@ export function SheetBlock({ highlights, atoms, change, onChange, node, figure =
   });
   const props = { "data-node-id": node.id, className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
     "data-focus": focus === "off" ? undefined : focus,
-    ...(change === undefined ? {} : { "data-diff-block": change, "data-diff-label": m.blockChange[change] }),
+    ...(change === undefined ? {} : { "data-diff-block": change, "data-diff-label": m.blockChange[change], "aria-description": m.blockChange[change] }),
     ...(onOpen === undefined ? {} : {
       tabIndex: 0, title: openHint, "data-open-paragraph": "",
       onClick: () => {
@@ -163,7 +163,7 @@ export function SheetBlock({ highlights, atoms, change, onChange, node, figure =
       },
     }) };
   const content = rich && richContent(rich, figure, children);
-  if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change] })} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
+  if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
   if (numberLabel) return <p {...props} {...listLevelOf(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
   if (node.type === "bulletItem") return <li {...props} {...listLevelOf(node)}>{children}</li>;

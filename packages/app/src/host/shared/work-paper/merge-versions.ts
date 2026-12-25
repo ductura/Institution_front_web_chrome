@@ -216,8 +216,9 @@ function marksOf(removed: readonly Removed[], added: readonly Highlight[]): High
 
 /** What changed between two versions, on one sheet. A table, a formula or an image that changed is shown as the later version has it. */
 export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly DocumentNodeV3[]): MergedVersions {
-  const { left, right } = comparePages(before, after);
-  const { blocks, lost, fresh: freshAtoms } = blockChanges(before, after);
+  const words = comparePages(before, after);
+  const { left, right } = words;
+  const { blocks, lost, fresh: freshAtoms } = blockChanges(before, after, words);
   const earlier = new Map(before.map((node) => [node.id, node]));
   const stands = new Set<string>(after.map((node) => node.id));
   const marks = new Map<string, Highlight[]>();
@@ -252,9 +253,9 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     const fresh = right.get(node.id) ?? [];
     const missing = was === undefined ? [] : lost.get(node.id) ?? [];
     const places = ranges.length + missing.length > 0 ? placesIn(old, ranges, text, fresh) : [];
-    const words = wholeWords(ranges.map(({ from, to }) => ({ at: places[from]!, from, text: old.slice(from, to) })), fresh, text);
-    const removed = withAtoms(words.removed, missing, places);
-    const found = marksOf(removed, words.added);
+    const whole = wholeWords(ranges.map(({ from, to }) => ({ at: places[from]!, from, text: old.slice(from, to) })), fresh, text);
+    const removed = withAtoms(whole.removed, missing, places);
+    const found = marksOf(removed, whole.added);
     if (found.length > 0) marks.set(node.id, found);
     const added = new Set((freshAtoms.get(node.id) ?? []).map(({ index }) => index));
     let shown = node;
