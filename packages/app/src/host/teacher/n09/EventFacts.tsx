@@ -2,7 +2,9 @@ import { useMemo } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./event-facts";
+import { openFactsOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import { eventMessages as em } from "./event.messages.hr";
+import { recordGaps } from "./moment-window";
 import type { Histories } from "./video";
 import css from "./EventFacts.module.css";
 
@@ -27,6 +29,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
   const kept = ids.flatMap((id) => places.get(id) ?? []).sort((a, b) => a.ordinal - b.ordinal);
   const gone = ids.length - kept.length;
   const cited = uses.filter((use) => use.paragraphs.some((p) => ids.includes(p.id)));
+  const facts = useMemo(() => openFactsOf(change, recordGaps(histories).includes(change.index - 1)), [change, histories]);
   return <>
     <details className={css.facts}>
       <summary>{em.title}</summary>
@@ -47,6 +50,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
         </dd></div>}
       </dl>
     </details>
+    <OpenReading facts={facts} className={css.facts} />
     <details className={css.facts}>
       <summary>{em.sourcesTitle}</summary>
       <p>{uses.length ? em.sourcesLead : em.sourcesNone} {em.sourcesLimit}</p>

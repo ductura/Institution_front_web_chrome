@@ -27,6 +27,28 @@ for (const role of ["student", "teacher"] as const) {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
+
+  // R-119: beside a paste stand several ordinary explanations and the questions for a talk; beside typing there is nothing to explain.
+  test(role + " reads what a paste leaves open", async ({ page }, info) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize(role === "student" ? { width: 360, height: 800 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    await page.locator('[data-tracks] [aria-controls="rp-details"]').click();
+    const view = page.locator("[data-explore]");
+    const open = view.locator("details[data-open-reading]");
+    await expect(open).toHaveCount(0);
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
+    await view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button").first().press("Enter");
+    await open.locator("summary").press("Enter");
+    await expect(open).toContainText("Ne pokazuje odakle je ni tko ga je napisao.");
+    await expect(open.getByRole("list")).toHaveCount(2);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `open-reading-${role}-${theme}`);
+      if (process.env.OPEN_SHOTS) { await open.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.OPEN_SHOTS}/r119-${role}-${theme}.png` }); }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
 }
 
 test("a source lists the paragraphs that cite it and opens their last change", async ({ page }, info) => {
