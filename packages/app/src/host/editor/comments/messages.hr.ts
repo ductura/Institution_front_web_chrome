@@ -26,6 +26,16 @@ export const commentsHr = {
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
   show: "Pokaži u tekstu",
   rework: "Doradi",
+  /** The rest of the open comments, under the one shown whole. */
+  waiting: "Čeka Vas još",
+  nextWaiting: "Dalje",
+  /** After an accepted suggestion, when the replaced expression stands elsewhere too. */
+  same: {
+    found: (text: string, n: number) => `„${text}” stoji još na ${n} ${n % 10 === 1 && n % 100 !== 11 ? "mjestu" : "mjesta"} u radu.`,
+    show: "Pokaži",
+    close: "Zatvori",
+  },
+  openCard: (text: string) => `Otvori komentar: ${text}`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",

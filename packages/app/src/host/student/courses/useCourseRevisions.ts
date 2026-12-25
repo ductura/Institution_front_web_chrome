@@ -9,7 +9,7 @@ type Returns = ReadonlyMap<string, ReturnedWork>;
 const none: Returns = new Map();
 
 // One optional read per list, never a request per task. Never reuse a previous visit's data.
-function usePendingReturns(owner: object | null): Returns | null {
+export function usePendingReturns(owner: object | null): Returns | null {
   const [snapshot, setSnapshot] = useState<{ owner: object; returns: Returns } | null>(null);
   useEffect(() => {
     if (!owner) return;
@@ -21,10 +21,6 @@ function usePendingReturns(owner: object | null): Returns | null {
   }, [owner]);
   if (!owner) return none;
   return snapshot?.owner === owner ? snapshot.returns : null;
-}
-
-export function useReturnsFor(owner: object | null): Returns {
-  return usePendingReturns(owner) ?? none;
 }
 
 export function courseRevisions(read: CoursesRead | null, returns: Returns): Returns {

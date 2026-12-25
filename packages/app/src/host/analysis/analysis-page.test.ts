@@ -11,6 +11,7 @@ import { findForbiddenTerms } from "../../../../../scripts/forbidden-terms/terms
 import { PAGES, resolve } from "../../routes";
 import type { AnalysisCatalogue } from "./api/read";
 import type { AnalysisRun } from "./api/run";
+import { HostContext, type HostValue } from "../context";
 import { AnalysisPage, canEnter, type AnalysisPageProps } from "./AnalysisPage";
 import { analysisPageMessages } from "./messages.hr";
 
@@ -177,6 +178,49 @@ describe("stranica", () => {
     const sample = [...out.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.startsWith("Učitaj primjer:"))!;
     await act(async () => sample.click());
     expect(out.textContent).not.toContain("xx");
+  });
+
+  it("student: isti koraci, skup stoji na papiru, a označeni stupci su istaknuti", async () => {
+    el = document.createElement("div");
+    document.body.append(el);
+    root = createRoot(el);
+    const run = vi.fn<NonNullable<AnalysisPageProps["run"]>>(async () => ({
+      kind: "ready",
+      data: {
+        analysisId: "frequencies", analysisVersion: "1.0.0", datasetSha256: "a".repeat(64), resultSha256: "b".repeat(64), rowCount: 3,
+        result: { kind: "frequencies", columns: [{ name: "Grad", n: 3, missing: 0, values: [{ value: "Ogled", count: 3, share: 1 }], otherCount: 0 }] },
+      },
+    }));
+    const props: AnalysisPageProps = { read: async () => ({ kind: "ready", data: CATALOGUE }), run };
+    const page = createElement(AnalysisPage, props);
+    await act(async () => root!.render(createElement(HostContext.Provider, { value: { base: "", role: "student", page: { path: "/student/statisticka-analiza" } } as unknown as HostValue }, page)));
+    await flush();
+    const out = el;
+    expect(out.textContent).toContain(analysisPageMessages.notSaved);
+    expect(out.textContent).toContain(analysisPageMessages.needDataset);
+    expect(button(out, "Dalje")!.disabled).toBe(true);
+    const area = out.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Grad;Broj\nOgled;1,5\nOgled;\nOgled;3\n");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button(out, "Učitaj skup")!.click());
+    expect([...out.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Grad (kategorija)", "Broj (broj)"]);
+    expect([...out.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual([["Ogled", "1,5"], ["Ogled", ""], ["Ogled", "3"]]);
+    await act(async () => button(out, "Dalje")!.click());
+    const select = out.querySelector("select")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "frequencies");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => (out.querySelector("input[type=checkbox]") as HTMLInputElement).click());
+    expect([...out.querySelectorAll("thead th[data-picked]")].map((th) => th.textContent)).toEqual(["Grad (kategorija)"]);
+    await act(async () => button(out, "Izračunaj")!.click());
+    await flush();
+    expect(run.mock.calls[0]![0].variables).toEqual(["Grad"]);
+    expect(out.querySelector("[aria-current=step]")?.textContent).toBe("Rezultat");
+    expect(out.querySelector("table caption")?.textContent).toBe("Učestalost vrijednosti za stupac Grad");
+    expect(out.querySelector("tbody tr")?.textContent).toContain("Ogled3");
   });
 
   it("tekstovi stranice ne sadrže zabranjene izraze", () => {

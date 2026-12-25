@@ -25,7 +25,7 @@ test("Moji radovi lists the work, linked under the same base", async ({ page }) 
   await page.goto("/aplikacija/student/moji-radovi");
   await expect(page.getByRole("heading", { name: "Moji radovi" })).toBeVisible();
   await expect(page.getByText(TITLE).first()).toBeVisible();
-  await expect(page.locator(`a[href="/aplikacija/student/radni-prostor/${ID}"]`)).toBeVisible();
+  await expect(page.getByRole("link", { name: `Nastavi pisati: ${TITLE}` })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${ID}`);
 });
 
 test("the access log of a work in progress reads as unavailable, never an empty log", async ({ page }) => {

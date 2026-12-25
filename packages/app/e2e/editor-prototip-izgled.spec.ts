@@ -217,7 +217,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
             await expect(allTools(page).search).toBeVisible();
             continue;
           }
-          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name;
+          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name === "Traži" ? "Pronađi" : name === "Izvezi" ? "Izvoz rada" : name === "Posebni znak" ? "Znakovi" : name;
           expect(items.some((item) => item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
         }
         await page.keyboard.press("Escape");
@@ -225,10 +225,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     });
   }
 
-  test("1440: Umetni and Navod retain icons and names, Komentar stays in Više", async ({ page }) => {
+  test("1440: Umetni keeps its word and Navod its icon and name, Komentar stays in Više", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    for (const [tool, name] of [["insert", /^Umetni/], ["cite", /^Navod/]] as const) {
+    // The fuller bar (footnote, table, special characters, alignment) leaves the word to Umetni only; a tool's name stays for readers and as its tip.
+    for (const [tool, name, size] of [["insert", /^Umetni/, "13.92px"], ["cite", /^Navod/, "0px"]] as const) {
       const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);
@@ -237,7 +238,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(await button.evaluate((b) => {
         const icon = getComputedStyle(b, "::before");
         return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
-      })).toEqual({ text: "13.92px", icon: true });
+      })).toEqual({ text: size, icon: true });
     }
     await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Svi alati i naredbe", exact: true }).click();
     await expect(allTools(page).list.getByRole("option", { name: /^Komentiraj/ }).first()).toBeVisible();
@@ -739,6 +740,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(customise).toHaveCSS("text-decoration-line", "none");
     await expect(customise).toHaveCSS("font-weight", "460");
     await expect(customise).toHaveCSS("min-height", "42px");
+    await view.click();
+    await expect(menu).toBeHidden();
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");

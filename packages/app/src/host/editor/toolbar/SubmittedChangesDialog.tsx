@@ -6,16 +6,16 @@ import { useState } from "react";
 
 import { OglButton, OglEmpty, OglEntry, OglIconButton, OglInfoBox, OglModal, OglNote, OglTitleRow, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { useSheetTheme } from "@/components/shell/useSheetTheme";
-import { wordDiff, type N11Part } from "../../teacher/n11/model";
+import { wordDiff, type WordPart } from "../../shared/text-diff/word-diff";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import type { SubmittedChange, SubmittedChanges } from "./next-submitted-change";
 
 /** `change` is the number of the change, the same one in both versions; undefined for text that stayed. */
 type Piece = { text: string; change?: number };
-type NumberedPart = N11Part & { change?: number };
+type NumberedPart = WordPart & { change?: number };
 
 /** Removed and added words with nothing but space between them are one change. */
-function numbered(parts: readonly N11Part[]): NumberedPart[] {
+function numbered(parts: readonly WordPart[]): NumberedPart[] {
   let change = 0;
   let open = false;
   return parts.map((part) => {
@@ -30,7 +30,7 @@ function numbered(parts: readonly N11Part[]): NumberedPart[] {
 }
 
 /** Word by word; a paragraph over the bound of `wordDiff` is marked whole. */
-function partsOf({ before, after }: SubmittedChange): readonly N11Part[] {
+function partsOf({ before, after }: SubmittedChange): readonly WordPart[] {
   return wordDiff(before, after) ?? [{ kind: "removed", text: before }, { kind: "added", text: after }];
 }
 

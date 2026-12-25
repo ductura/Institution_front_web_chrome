@@ -35,9 +35,9 @@ describe("MentorTab", () => {
   });
 
   // Daniel 18. 12.: the "⋯" is at the end of the heading and asks the Comments card for its window, instead of unfolding parts in the panel.
-  it("puts the \"⋯\" at the end of the heading, where it asks for the card's window", () => {
+  it("puts the \"⋯\" at the end of the mentor's row, where it asks for the card's window", () => {
     render();
-    const dots = q(".mentor-tab__head").lastElementChild as HTMLButtonElement;
+    const dots = q(".mentor-tab__person").lastElementChild as HTMLButtonElement;
     expect(dots.classList.contains("mentor-tab__dots")).toBe(true);
     expect(dots.getAttribute("aria-haspopup")).toBe("dialog");
     expect(q(".mentor-tab__filters").querySelector(".mentor-tab__dots")).toBeNull();
@@ -51,19 +51,19 @@ describe("MentorTab", () => {
     expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(false);
   });
 
-  // Sample: the heading icon is "Konzultacije" and the person row's icon "Zapisnici konzultacija". Both switch to the Work tab
+  // Uredjivac-paneli: "Konzultacije" and "Zapisnici konzultacija" are rows under "Uz mentora". Both switch to the Work tab
   // (onOpenPlan) and ask for the window there (consult-request.ts); the pen that wrote a comment is the foot's "Pitaj mentora".
-  it("asks for Konzultacije from the heading icon and for Zapisnici konzultacija from the person row", () => {
+  it("asks for Konzultacije and for Zapisnici konzultacija from the rows under Uz mentora", () => {
     let switched = 0;
     root = createRoot(host);
     act(() => root!.render(h(MentorTab, { onOpenPlan: () => { switched += 1; }, children: h("ul") })));
-    const heading = q(".mentor-tab__head .mentor-tab__consult");
-    expect(heading.getAttribute("aria-label")).toBe("Konzultacije");
+    const heading = q(".mentor-tab__group .mentor-tab__consult");
+    expect(heading.textContent).toBe("Konzultacije");
     act(() => { heading.click(); });
     expect(switched).toBe(1);
     expect(takeConsult()).toBe("slots");
-    const minutes = q(".mentor-tab__person .mentor-tab__minutes");
-    expect(minutes.getAttribute("aria-label")).toBe("Zapisnici konzultacija");
+    const minutes = q(".mentor-tab__group .mentor-tab__minutes");
+    expect(minutes.textContent).toBe("Zapisnici konzultacija");
     act(() => { minutes.click(); });
     expect(switched).toBe(2);
     expect(takeConsult()).toBe("records");
@@ -91,7 +91,17 @@ describe("MentorTab", () => {
     expect(host.querySelector("[role=status]")).toBeNull();
     // Every card solved: the open filter is empty while the cards exist.
     await act(async () => { host.querySelectorAll("[data-cid]").forEach((el) => el.setAttribute("data-resolved", "")); });
+    expect(q("[role=status]").textContent).toContain("Sve je riješeno");
+    await act(async () => { host.querySelectorAll("[data-cid]").forEach((el) => el.removeAttribute("data-resolved")); });
+    act(() => { (host.querySelectorAll(".mentor-tab__filter")[1] as HTMLElement).click(); });
     expect(q("[role=status]").textContent).toBe("Nema komentara u ovom prikazu.");
+  });
+
+  it("names the chapter of the open comment beside the mentor", async () => {
+    render();
+    expect(q(".mentor-tab__person").textContent).toContain("Mentor rada");
+    await act(async () => { q("[data-cid=a]").innerHTML = "<small data-card-chapter>Uvod</small>"; q("[data-cid=a]").setAttribute("data-view", "current"); });
+    expect(q(".mentor-tab__person").textContent).toContain("Komentar uz „Uvod”");
   });
 
   it("gives the foot's ask button a leading plus icon", () => {

@@ -112,13 +112,15 @@ describe("changes since the last review (WEB-1704)", () => {
     const table = { kind: "table", change: "added", header: true, stripes: false, landscape: false, rows: [["Pojam", "Opis"], ["A", "Prvi"]] };
     const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
     const seen: string[] = [];
-    for (const block of [table, { ...table, columnWidths: [120, 340] }, { ...table, widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] }]) {
+    for (const block of [table, { ...table, columnWidths: [120, 340] }, { ...table, widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] },
+      { ...table, verticalAlign: "center", cellAligns: [{ row: 0, column: 1, horizontal: "center" }, { row: 1, column: 0, vertical: "top" }] }]) {
       expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
       expect(seen.splice(0)).toEqual([structuredPath]);
     }
     for (const bad of [
       ...[[], [9, 340], [120.5, 340], ["120", 340], null].map((columnWidths) => ({ columnWidths })),
       { widthPercent: 100 }, { widthPercent: 19 }, { align: "left" }, { rowHeights: [401] }, { rowHeights: [] }, { columnAligns: ["justify"] }, { rowHeight: 24 },
+      { verticalAlign: "top" }, { cellAligns: [] }, { cellAligns: [{ row: 0, column: 0, horizontal: "justify" }] }, { cellAligns: [{ row: 0, column: 0, color: "red" }] }, { cellAligns: [{ column: 0, vertical: "center" }] },
     ]) {
       expect(await detailPort(seen, () => Response.json(answer({ ...table, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
       expect(seen.splice(0)).toEqual([structuredPath]);

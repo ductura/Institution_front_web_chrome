@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { editOf } from "@/components/replay/replay-view";
 
-import { blockPieces } from "./sheet";
+import { blockPieces } from "../../shared/work-paper/pieces";
 import { changedParagraphs, groupWords, lastWords, wholeWords } from "./whole-word";
 import type { Histories } from "./video";
 

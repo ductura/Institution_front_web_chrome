@@ -33,8 +33,8 @@ const schema = new Schema({
   nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
 });
 /** An editor holding one invented paragraph with the anchored passage. */
-const fakeEditor = () => {
-  let state = EditorState.create({ doc: schema.nodes.doc!.create(null, schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text("Tema je kućno kompostiranje u gradu"))) });
+const fakeEditor = (after = "") => {
+  let state = EditorState.create({ doc: schema.nodes.doc!.create(null, schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text(`Tema je kućno kompostiranje u gradu${after}`))) });
   const editor = { get state() { return state; }, isDestroyed: false, view: { dispatch: (tr: never) => { state = state.apply(tr); } } };
   return { editor, text: () => state.doc.textContent };
 };
@@ -66,7 +66,7 @@ describe("a suggestion on a comment in the student's card", () => {
   it("is shown on its comment and not repeated among the proposals; another proposal still is", async () => {
     const { editor } = fakeEditor();
     const alone = await mount(() => json(204), editor);
-    expect(alone.host.querySelector("[data-suggestion] ins")?.textContent).toBe(PROPOSED);
+    expect(alone.host.querySelector("[data-card-quote] ins")?.textContent).toBe(PROPOSED);
     expect(proposalsSection(alone.host)).toBeNull();
     act(() => root?.unmount());
     const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji ogledni prijedlog")]);
@@ -93,13 +93,32 @@ describe("a suggestion on a comment in the student's card", () => {
     expect(second.host.textContent).toContain(s.toast.accepted);
   });
 
+  it("after an acceptance says where the replaced expression still stands, and nothing after a refusal or when it is gone", async () => {
+    const said = (host: HTMLElement) => host.querySelector("[data-same-elsewhere]")?.textContent ?? null;
+    const more = ". Kućno kompostiranje traje.";
+    const run = async (after: string, answer: () => Response, done: string) => {
+      const view = fakeEditor(after);
+      const { host } = await mount(answer, view.editor);
+      await act(async () => { button(host, t.suggestion.accept)!.click(); });
+      await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(done); });
+      const text = said(host);
+      act(() => root?.unmount());
+      return text;
+    };
+    expect(await run(more, () => json(200, acceptedSuggestion(`Tema je kućno kompostiranje u gradu${more}`)), s.toast.accepted)).toContain(t.same.found("kućno kompostiranje", 1));
+    expect(await run("", accepted, s.toast.accepted)).toBeNull();
+    expect(await run(more, () => json(409), s.errors.conflict)).toBeNull();
+  });
+
   it("says when accepted text is still waiting for its save confirmation", async () => {
-    const view = fakeEditor();
-    const { host } = await mount(() => accepted(), view.editor, [proposal(SID, PROPOSED)], { pending: true });
+    const more = ". Kućno kompostiranje traje.";
+    const view = fakeEditor(more);
+    const { host } = await mount(() => json(200, acceptedSuggestion(`Tema je kućno kompostiranje u gradu${more}`)), view.editor, [proposal(SID, PROPOSED)], { pending: true });
     await act(async () => { button(host, t.suggestion.accept)!.click(); });
     await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.toast.pending); });
-    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu`);
+    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu${more}`);
     expect(host.textContent).not.toContain(s.toast.accepted);
+    expect(host.querySelector("[data-same-elsewhere]")?.textContent).toContain(t.same.found("kućno kompostiranje", 1));
   });
 
   it("a lost sign-in ends the card: no thread stays on screen", async () => {
