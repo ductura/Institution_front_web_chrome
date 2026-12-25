@@ -145,8 +145,8 @@ describe("pasting from Word", () => {
 
   it.each([
     ["0.25in", 1], ["18pt", 1], ["0.635cm", 1], ["24px", 1],
-    ["1.27cm", 2], ["2.54cm", 4], ["72pt", 4], ["90pt", 0], ["9pt", 0],
-  ] as const)("maps Word margin %s to %i quarter-inch steps", (margin, level) => {
+    ["1.27cm", 2], ["2.54cm", 4], ["72pt", 4], ["90pt", 5], ["108pt", null], ["9pt", null],
+  ] as const)("maps Word margin %s to %s quarter-inch steps", (margin, level) => {
     open(5);
     editor.view.pasteHTML(`<p class="MsoNormal" style="margin-left:${margin}">Tekst</p>`, new Event("paste") as ClipboardEvent);
     expect(editor.getJSON().content![0]!.attrs!.indent).toBe(level);
@@ -156,7 +156,7 @@ describe("pasting from Word", () => {
     open(5);
     editor.view.pasteHTML('<p class="MsoListParagraph" style="mso-list:l0 level1 lfo1;margin-left:36pt;text-indent:-18pt"><span style="mso-list:Ignore">članak </span>12</p>', new Event("paste") as ClipboardEvent);
     expect(editor.getText()).toBe("članak 12");
-    expect(editor.getJSON().content![0]!.attrs!.indent).toBe(0);
+    expect(editor.getJSON().content![0]!.attrs!.indent).toBeNull();
   });
 
   it("preserves superscript, strike and supported links without copying handlers", () => {
