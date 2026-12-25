@@ -1,0 +1,38 @@
+/* "Odakle je tekst" and "Za razgovor": two cards side by side, one under the other when there is no room. */
+.pair { display: grid; gap: 20px; align-items: stretch; min-width: 0; }
+@media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
+.card { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 20px 24px; }
+.card h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.legend svg { flex: none; color: var(--k); }
+.legend b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+
+.chapters, .moments { display: grid; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 48px; align-items: center; gap: 4px 14px; min-height: 35px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink-2); font-size: 14px; line-height: 1.4; text-decoration: none; }
+:is(a.row, a.moment):hover { background: var(--hover); }
+:is(a.row, a.moment):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.row:hover .name { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.words { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.bar { display: block; min-width: 0; }
+.bar > span { display: flex; gap: 2px; min-width: 4px; }
+.paragraph { display: flex; flex: 1 1 0; min-width: 2px; height: 22px; overflow: hidden; border-radius: 3px; }
+.paragraph i { container-type: inline-size; display: grid; place-items: center; flex: 1 1 0; min-width: 0; background: var(--k); }
+.paragraph svg { display: none; color: var(--card); }
+@container (min-width: 20px) { .paragraph svg { display: block; } }
+:is(.paragraph, .legend) i[data-kind="none"], .legend [data-kind="none"] i { background: repeating-linear-gradient(135deg, var(--rule) 0 2px, transparent 2px 6px); }
+.legend i { width: 18px; height: 14px; border: 1px solid var(--rule); border-radius: 3px; }
+
+.moment { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); font-size: 14.5px; line-height: 1.4; text-decoration: none; }
+.icon { display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 1px solid var(--k, var(--k-other)); border-radius: 50%; color: var(--k, var(--ink-3)); }
+.note { padding: 6px 0; font-family: var(--ff-display); font-style: italic; font-size: 15px; overflow-wrap: anywhere; }
+.day { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rest > summary { width: fit-content; min-height: 44px; padding: 11px 0; font-size: 14px; line-height: 22px; color: var(--ink-2); cursor: pointer; }
+@media (max-width: 640px) {
+  .card { padding: 16px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 8px; }
+  .bar { grid-column: 1 / -1; grid-row: 2; }
+}

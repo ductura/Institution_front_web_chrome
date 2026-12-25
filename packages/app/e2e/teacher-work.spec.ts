@@ -2155,7 +2155,10 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await page.route(`**/api/v1/institution/assignments/${workBody.assignmentId}`, (route) => route.fulfill({ json: assignment }));
   await page.goto(`${work}/sazetak`);
   await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
-  const rows = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  const figures = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  await expect(figures).toHaveText([/^5riječi, traži se 2 do 10$/, /^1 h 15 minpisanja, /, /^0 od /, /oblik rada, Lekta$/, /^Cjelovit/]);
+  await page.getByText(digest.meaning, { exact: true }).press("Enter");
+  const rows = page.getByRole("list", { name: digest.meaning }).getByRole("listitem");
   await expect(rows).toHaveCount(5);
   await expect(rows.nth(0)).toContainText("5 riječi");
   await expect(rows.nth(0)).toContainText("Zadatak traži 2 do 10 riječi.");
@@ -2166,5 +2169,7 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await expect(rows.nth(4)).toContainText(digest.record.complete);
   await expect(rows.nth(4)).toContainText(digest.record.explain);
   expect(seen).toContain(`/api/v1/live/${documentId}`);
+  await page.getByText("Svi podaci", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Karta podrijetla" })).toBeVisible();
   await axe(page, info, "nte-rs-1-sazetak-rada");
 });

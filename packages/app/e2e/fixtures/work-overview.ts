@@ -6,17 +6,17 @@ import type { ReplayFixture } from "./replay-annotations";
 /** Day, start, minutes, words: typed, put in otherwise (and how), written over, taken out. */
 type Plan = { at: string; minutes: number; type: number; put?: ["paste" | "unattributed", number]; over?: number; out?: number };
 const PLANS: readonly Plan[] = [
-  { at: "2026-11-02T10:00", minutes: 80, type: 210, over: 10, out: 14 },
-  { at: "2026-11-04T17:00", minutes: 110, type: 250, over: 20, out: 9 },
-  { at: "2026-11-07T09:00", minutes: 25, type: 20, put: ["unattributed", 110], out: 4 },
-  { at: "2026-11-11T18:00", minutes: 105, type: 220, put: ["paste", 90], over: 30, out: 22 },
-  { at: "2026-11-12T18:00", minutes: 60, type: 120, over: 25, out: 12 },
-  { at: "2026-11-17T16:00", minutes: 95, type: 180, put: ["unattributed", 80], over: 30, out: 24 },
-  { at: "2026-11-20T12:00", minutes: 30, type: 25, over: 20, out: 18 },
-  { at: "2026-11-23T10:00", minutes: 85, type: 80, over: 60, out: 50 },
-  { at: "2026-11-27T19:00", minutes: 70, type: 60, put: ["paste", 85], over: 15, out: 15 },
-  { at: "2026-12-01T20:00", minutes: 75, type: 40, put: ["unattributed", 30], over: 40, out: 28 },
-  { at: "2026-12-04T09:00", minutes: 25, type: 15, over: 12, out: 7 },
+  { at: "2026-10-19T10:00", minutes: 65, type: 260 },
+  { at: "2026-10-21T17:00", minutes: 85, type: 290, over: 20, out: 9 },
+  { at: "2026-10-24T09:00", minutes: 40, type: 15, put: ["unattributed", 110], out: 4 },
+  { at: "2026-11-02T18:00", minutes: 105, type: 260, put: ["paste", 90], over: 30, out: 22 },
+  { at: "2026-11-03T18:00", minutes: 60, type: 145, over: 25, out: 12 },
+  { at: "2026-11-09T16:00", minutes: 95, type: 220, put: ["unattributed", 90], over: 30, out: 24 },
+  { at: "2026-11-15T12:00", minutes: 50, type: 40, over: 20, out: 18 },
+  { at: "2026-11-16T10:00", minutes: 80, type: 170, over: 80, out: 50 },
+  { at: "2026-11-22T19:00", minutes: 75, type: 90, put: ["paste", 100], over: 15, out: 15 },
+  { at: "2026-11-24T20:00", minutes: 70, type: 60, put: ["unattributed", 30], over: 40, out: 28 },
+  { at: "2026-11-26T09:00", minutes: 40, type: 30, over: 12, out: 7 },
 ];
 
 let next = 0;
@@ -45,4 +45,33 @@ export async function overviewReplay() {
     restores: { [restored]: { kind: "restore", revision: 20, restoredFromRevision: 2 } },
   } };
   return { fixture, plans: PLANS };
+}
+
+type Way = "typed" | "pasted_unknown" | "imported_file" | "assistant_inserted";
+/** The chapters of the invented work: the words of each paragraph and, when it was not typed, how it came in. */
+const CHAPTERS: readonly (readonly [string, readonly (number | readonly [number, Way])[]])[] = [
+  ["1. Uvod", [70, 95, 60]], ["2. Teorijski okvir", [110, 95, [90, "pasted_unknown"], 105, 85]],
+  ["3. Metodologija", [[60, "imported_file"], [50, "imported_file"], 120, 55]],
+  ["4. Rezultati", [140, 115, 130, [90, "assistant_inserted"], 85]], ["5. Rasprava", [120, [100, "pasted_unknown"], 95]], ["6. Zaključak", [90, 70]],
+];
+
+/** The text of the work and the ranges of its record; the list has 14 sources and 12 of them are cited. */
+export function overviewText() {
+  let n = 0;
+  const id = () => `44444444-4444-4444-8444-${String((n += 1)).padStart(12, "0")}`;
+  const text = (value: string) => ({ type: "text", text: value, marks: [] });
+  const sources = Array.from({ length: 14 }, (_, i) => ({ id: `55555555-5555-4555-8555-${String(i + 1).padStart(12, "0")}`, type: "book",
+    authors: [{ kind: "person", family: `Izmišljeni ${String.fromCharCode(65 + i)}`, given: "Ana" }], year: 2010 + i, title: `Ogledna knjiga ${i + 1}`, place: "Grad", publisher: "Nakladnik" }));
+  let cited = 0;
+  const segments: { blockId: string; start: number; end: number; kind: Way; segmentRef: null }[] = [];
+  const nodes = CHAPTERS.flatMap(([title, paragraphs]) => [
+    { type: "heading", id: id(), level: 1, children: [text(title)] },
+    ...paragraphs.map((entry) => {
+      const [words, kind] = typeof entry === "number" ? [entry, "typed" as const] : entry;
+      const value = `${filler(words)}.`, blockId = id();
+      segments.push({ blockId, start: 0, end: value.length, kind, segmentRef: null });
+      return { type: "paragraph", id: blockId, children: [text(value), ...(cited < 12 ? [{ type: "citation", sourceId: sources[cited++]!.id }] : [])] };
+    }),
+  ]);
+  return { document: { schemaVersion: 3, nodes, sources }, segments };
 }

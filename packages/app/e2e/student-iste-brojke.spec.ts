@@ -53,11 +53,12 @@ async function openSubmitted(page: Page) {
   return page.getByRole("dialog", { name: "Uz predaju" });
 }
 
-/** The figures of the n-th session, opened by its column with the keyboard. */
+/** The figures of the n-th session, opened by its column with the keyboard, with the ones behind "Više o sesiji". */
 async function choose(window: Locator, n: number) {
   const figures = window.getByRole("region", { name: "Kako je rad nastao" });
   await figures.getByRole("button", { name: new RegExp(`^Sesija ${n} od 2,`) }).press("Enter");
   await expect(figures.getByRole("heading", { name: `Sesija ${n} od 2` })).toBeVisible();
+  await figures.getByText("Više o sesiji", { exact: true }).press("Enter");
   return figures;
 }
 
@@ -113,7 +114,7 @@ for (const width of [360, 1280]) {
     const figures = await choose(window, 2);
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
     await expect(figures.getByText("Brzina: –", { exact: true })).toBeVisible();
-    await expect(figures.getByText("Dodane riječi uključuju i tekst vraćenih verzija.")).toBeVisible();
+    await expect(figures.getByRole("listitem").filter({ hasText: "Vraćena verzija, ulazi u dodane riječi" })).toBeVisible();
     await choose(window, 1);
     await expect(figures.getByText("Brzina: 10 riječi/min")).toBeVisible();
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toHaveCount(0);

@@ -15,9 +15,11 @@
 }
 .page > * { min-width: 0; }
 .two, .wide { max-width: 1160px; }
+/* The page fills its frame (N-10). */
+/* The headings of such a page keep the approved serif in both themes. */
+.full { max-width: none; --ff-display: var(--font-display-plain), Georgia, serif; --fw-heading: 500; }
 @media (min-width: 1051px) {
   .two { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: start; }
-  .two > .stick { position: sticky; top: 72px; }
 }
 .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--rule-2); }
 .top h1, .top h2 { margin: 0; font-size: 19px; min-width: 0; }

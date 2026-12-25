@@ -1,0 +1,31 @@
+import { countHr } from "../../../../../../src/lib/i18n/hr";
+import { overviewMessages } from "../work-overview/messages.hr";
+import type { Way } from "./chapters";
+
+const { kind, events } = overviewMessages;
+
+/** The kinds carry the words of "Kako je rad nastao", so a colour and a word mean one thing on the whole page. */
+export const originMessages = {
+  title: "Odakle je tekst",
+  way: { type: kind.type, paste: kind.paste, import: events.import, assistant: events.assistant, other: kind.other, none: "Bez zapisa" } satisfies Record<Way, string>,
+  start: "Prije prvog naslova",
+  whole: "Tekst rada",
+  words: (n: number): string => countHr(n, "riječ", "riječi", "riječi").replace(/^\d+/, ""),
+  in: (way: string, n: number): string => `${way} u ${countHr(n, "odlomku", "odlomka", "odlomaka")}`,
+  hint: "Dio trake je jedan odlomak. Zapis pokazuje kako je tekst ušao u rad, a ne tko ga je smislio.",
+  loading: "Učitavam tekst rada…",
+  noRanges: "Za ovaj rad još nema zapisa po odlomcima.",
+  notSubmitted: "Odlomci se vide kad student preda rad. Do tada je ovdje samo tijek pisanja.",
+  unavailable: "Tekst rada trenutačno nije dostupan.",
+  retry: "Pokušaj ponovno",
+  talk: "Za razgovor",
+  talkEmpty: "Nema zabilježenih umetaka, uvoza, praznina ni napomena.",
+  moment: {
+    paste: (n: number): string => `Zalijepljeno ${countHr(n, "znak", "znaka", "znakova")}`,
+    import: "Uvezena datoteka",
+    assistant: "Tekst iz AI pomoćnika",
+    gap: "Praznina u zapisu",
+  },
+  note: "Napomena studenta",
+  more: (n: number): string => `Još ${n}`,
+} as const;

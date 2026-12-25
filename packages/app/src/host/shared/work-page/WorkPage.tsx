@@ -10,8 +10,8 @@ export { styles as workPageStyles };
  * The frame of the prototype's work pages (`.sb-wrap`, `.sb-bar`, `.sb-page`): a sticky bar with the way back and
  * the page below it. N-07, N-09, N-10 and N-11 share it; the markup follows Ductura_nastavnik.html `page()`.
  */
-export function WorkPage({ back, backLabel, crumb, two = false, wide = false, children }: {
-  back: string; backLabel: string; crumb?: ReactNode; two?: boolean; wide?: boolean; children: ReactNode;
+export function WorkPage({ back, backLabel, crumb, two = false, wide = false, full = false, children }: {
+  back: string; backLabel: string; crumb?: ReactNode; two?: boolean; wide?: boolean; full?: boolean; children: ReactNode;
 }) {
   return (
     <div className={styles.wrap}>
@@ -19,18 +19,18 @@ export function WorkPage({ back, backLabel, crumb, two = false, wide = false, ch
         <a className="btn ghost" href={back}>{backLabel}</a>
         {crumb !== undefined && <p className={styles.crumb}>{crumb}</p>}
       </header>
-      <div className={`${styles.page}${two ? ` ${styles.two}` : ""}${wide ? ` ${styles.wide}` : ""}`}>{children}</div>
+      <div className={`${styles.page}${two ? ` ${styles.two}` : ""}${wide ? ` ${styles.wide}` : ""}${full ? ` ${styles.full}` : ""}`}>{children}</div>
     </div>
   );
 }
 
 /** The prototype's `panel()`: a `.panel.sb-panel` with the `.sb-top` heading row (title and optional tag) and `.sb-body`. */
-export function WorkPanel({ id, title, tag, level = 1, busy = false, stick = false, children }: {
-  id: string; title: ReactNode; tag?: ReactNode; level?: 1 | 2; busy?: boolean; stick?: boolean; children: ReactNode;
+export function WorkPanel({ id, title, tag, level = 1, busy = false, children }: {
+  id: string; title: ReactNode; tag?: ReactNode; level?: 1 | 2; busy?: boolean; children: ReactNode;
 }) {
   const Heading = level === 1 ? "h1" : "h2";
   return (
-    <section className={`panel ${styles.panel}${stick ? ` ${styles.stick}` : ""}`} aria-labelledby={id} aria-busy={busy || undefined}>
+    <section className={`panel ${styles.panel}`} aria-labelledby={id} aria-busy={busy || undefined}>
       <div className={styles.top}>
         <Heading id={id}>{title}</Heading>
         {tag !== undefined && tag !== null && <span className="tag">{tag}</span>}
