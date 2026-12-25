@@ -17,6 +17,8 @@ const forksOnly = [
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
   "src/host/editor/bibliography/student/footnote-list.test.ts",
   "src/host/editor/code-block/code-commands.test.ts",
+  // The projection back from the sheet checks realm-local plain objects.
+  "src/host/editor/citation-styles/shared-examples.test.ts",
   "src/host/editor/comments/CommentsHost.dom.test.ts",
   "src/host/editor/comments/alongside.dom.test.ts",
   "src/host/editor/comments/ed42.dom.test.ts",
@@ -27,6 +29,7 @@ const forksOnly = [
   "src/host/editor/evidence-protocol.test.ts",
   // The Studio reader uses WebCrypto and the document projection checks realm-local plain objects.
   "src/host/editor/import/StudioImport.dom.test.ts",
+  "src/host/editor/import/import-evidence.test.ts",
   "src/host/editor/import/studio-flow.test.ts",
   "src/host/editor/import/studio-insert.test.ts",
   "src/host/editor/import/studio-package.test.ts",
@@ -63,6 +66,9 @@ const forksOnly = [
   "src/host/teacher/n09/ReplaySearch.dom.test.ts",
   "src/host/teacher/n09/ReplayPage.v4.dom.test.ts",
   "src/host/teacher/n09/ReplayPage.review.dom.test.ts",
+  // Tables, footnotes and formulas go through the same plain-object document check.
+  "src/host/teacher/n09/chapter-differences.test.ts",
+  "src/host/teacher/n09/CompareControls.test.ts",
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",

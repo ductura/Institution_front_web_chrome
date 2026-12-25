@@ -12,6 +12,7 @@ import { ExamTermProposals } from "../faculty-exam-terms/ExamTermProposals";
 import { FacultyExamTermForm } from "../faculty-exam-terms/FacultyExamTermForm";
 import { proposalMessages } from "../faculty-exam-terms/messages.hr";
 import { MESSAGES_HR as examTerms } from "../faculty-exam-terms/model";
+import { RhythmUnits } from "../rhythm-units/RhythmUnits";
 import { defaultsMessages } from "../institution-config/messages.defaults.hr";
 import { facultySettingsMessages as t } from "./messages.hr";
 import { readThesisFormsPart, readThesisSettingsPart, summariseThesisForms, type ThesisSettings } from "./thesis-read";
@@ -122,7 +123,7 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
   );
 }
 
-/** NF-7 OA-2: the administrator's one place for the faculty's settings; four cards read, only the thesis switch is saved. */
+/** NF-7 OA-2: the administrator's one place for the faculty's settings; four cards read, the thesis switch and the rhythm switch per faculty are saved. */
 export default function FacultySettingsPage() {
   const { date } = useRegion("hr");
   const { base } = useHost();
@@ -183,6 +184,7 @@ export default function FacultySettingsPage() {
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
+      <RhythmUnits />
       <p><a href={appHref(base, "/ustanova/postavke-fakulteta/zadane-vrijednosti")}>{defaultsMessages.title}<LinkArrow /></a></p>
       <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}<LinkArrow /></a></p>
     </>

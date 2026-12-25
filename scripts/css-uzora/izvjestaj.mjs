@@ -91,7 +91,7 @@ export function ispis(r, { sve = false } = {}) {
   dodaj(r.nedosegnuto, 25, "nije izmjereno: ");
   const p = r.pokrivenost;
   if (p.istrazeno) {
-    redci.push(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; samo klikom ispitano ${p.samoKlik} kontrola iz dugih popisa, izuzeto ${p.izuzeto.length}; miš iznad ${p.prelazaka} elemenata koji nisu kontrole${p.prelaziUzorkom > 0 ? ` (još ${p.prelaziUzorkom} istog oblika i s istim pravilima nije zasebno)` : ""}`);
+    redci.push(`pokrivenost: ${p.ispitano} kontrola, ${p.stanja} stanja (${p.ponovljena} i na ostalim širinama i temama), tipka Tab ${p.tabova} puta, ostale tipke: ${p.tipke.join(" ")}; samo klikom ispitano ${p.samoKlik} kontrola iz dugih popisa, izuzeto ${p.izuzeto.length}; miš iznad ${p.prelazaka} elemenata koji nisu kontrole${p.prelaziUzorkom > 0 ? ` (još ${p.prelaziUzorkom} istog oblika i s istim pravilima nije zasebno)` : ""}${p.pokusano > 0 ? `; klik pokušan na ${p.pokusano} oblika elemenata koji nisu kontrole, reagira ${p.reagiralo}` : ""}`);
     if (p.nemaIh.length > 0) redci.push(`  stanja kojih na toj širini na uzoru nema: ${p.nemaIh.join(", ")}`);
     if (p.drugiPodatak.length > 0) redci.push(`  ispitano s jednim podatkom, a s drugim ostalo skriveno: ${p.drugiPodatak.length} (${p.drugiPodatak.slice(0, sve ? undefined : 3).join(", ")}${!sve && p.drugiPodatak.length > 3 ? " …" : ""})`);
     for (const x of p.izuzeto) redci.push(`  izuzeto: ${x}`);

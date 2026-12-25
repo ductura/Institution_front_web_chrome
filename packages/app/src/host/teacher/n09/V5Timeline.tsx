@@ -1,7 +1,7 @@
 "use client";
 
 import { sessionColors } from "../session-colors";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { n09Messages as m } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 import { clipBars, sessionRow, trackWindow, type Row } from "./session-track";
@@ -82,12 +82,10 @@ export function V5Timeline({ spans, pieces, large, n, total, session, pause, see
         <button type="button" aria-label="Povećaj prikaz sesije" disabled={level >= 3} onClick={() => zoom(level + 1)}>+</button>
       </div>
       {!classic && <>
-        <input type="range" min={1} max={total} value={Math.max(n, 1)} aria-label="Pomak kroz cijeli rad"
-          aria-valuetext={m.sliderValue(n, total)} onChange={e => seek(Number(e.target.value))} />
         <div ref={grid} className={css.grid}>
           <div className={css.names}>
             {rows.map(({ span: s }) => <button key={s.number} type="button" aria-current={span === s ? "step" : undefined}
-              onClick={() => { seek(s.first); zoom(1); }} style={{ "--tint": sessionColors[(s.number - 1) % 4] } as CSSProperties}>
+              onClick={() => { seek(s.first); zoom(1); }}>
               {m.markerLabel(s.number)}<small>{sessionDate(s.startedAt)}</small>
             </button>)}
           </div>

@@ -8,15 +8,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
-import { commentReturn } from "../../teacher/n09/entry";
+import { commentReturn } from "../../shared/replay-entry/entry";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { readTeam } from "../../student/work-team/read";
 import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
-import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
+import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
 
@@ -38,7 +39,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
   const realPort = useMemo(() => port ?? clientTimeMachinePort(), [port]);
-  const realClient = useMemo(() => client ?? (createApi() as unknown as ComparisonApi), [client]);
+  const realClient = useMemo(() => client ?? createApi(), [client]);
   // Only once the document is known: before that a request is not taken, so it is not kept for later.
   const known = documentId !== "";
   useEffect(() => {
@@ -63,6 +64,16 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
       document.removeEventListener(WORK_COMPARE_EVENT, asked);
     };
   }, [known]);
+  const [readers, setReaders] = useState<CopyReaders>("unknown");
+  const reading = view === "history";
+  useEffect(() => {
+    if (!reading || assignmentId === undefined) return undefined;
+    let live = true;
+    void readTeam(createApi(), assignmentId).then((team) => {
+      if (live) setReaders(team.kind !== "ok" ? "unknown" : team.view.state !== "disabled" && team.view.documentMode === "shared_document" ? "team" : "own");
+    });
+    return () => { live = false; };
+  }, [reading, assignmentId]);
   const editor = useLocalEditorIfAny();
   // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.
   const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
@@ -73,7 +84,7 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
     <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
-    port={realPort} replayHref={replayHref} canSave={mayPoint}
+    port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
     {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;

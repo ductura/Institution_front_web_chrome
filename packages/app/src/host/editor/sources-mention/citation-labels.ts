@@ -11,10 +11,9 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature } from "../bibliography/student/styled-entries";
+import { joinedCitations } from "./citation-text";
 
 export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
-
-const MISSING = "(izvor nije u popisu)";
 
 /** Labels of every citation of `doc`, in text order. A source the style cannot format is shown as missing, never invented. */
 export function citationLabels(doc: PmNode, style: CitationStyle, footnote = false): CitationLabel[] {
@@ -34,24 +33,12 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
   if (footnote) return places.map((p) => ({ pos: p.pos, size: p.size, text: String(p.number), missing: false }));
   const { citations } = styledLiterature(doc.toJSON(), style);
   const byIndex = new Map(citations.map((c) => [c.index, c.text]));
-  const labels = places.map((place, index) => {
-    const text = byIndex.get(index);
-    return { pos: place.pos, size: place.size, text: text ?? MISSING, missing: text === undefined };
-  });
-  // ED-CIJELI (B39, prototype app.js jn/jp, editor.css .cite.jn/.jp): two citations that touch read as one bracket,
-  // "(Alfa, 2020; Beta, 1973)": the first loses its closing bracket, the second its opening one and gets "; ".
-  // A run of three or more reads as one bracket too, so the joins are found on the unchanged labels first.
-  const bracketed = (l: CitationLabel) => !l.missing && l.text.startsWith("(") && l.text.endsWith(")");
-  const joinsNext = labels.map((a, i) => {
-    const b = labels[i + 1];
-    return b !== undefined && a.pos + a.size === b.pos && bracketed(a) && bracketed(b);
-  });
-  return labels.map((l, i) => {
-    let text = l.text;
-    if (joinsNext[i]) text = text.slice(0, -1);
-    if (i > 0 && joinsNext[i - 1]) text = `; ${text.slice(1)}`;
-    return text === l.text ? l : { ...l, text };
-  });
+  const lines = places.map((_, index) => byIndex.get(index) ?? null);
+  const texts = joinedCitations(lines, places.map((place, i) => {
+    const before = places[i - 1];
+    return before !== undefined && before.pos + before.size === place.pos;
+  }));
+  return places.map(({ pos, size }, i) => ({ pos, size, text: texts[i]!, missing: lines[i] === null }));
 }
 
 export const citationLabelKey = new PluginKey("citationLabels");

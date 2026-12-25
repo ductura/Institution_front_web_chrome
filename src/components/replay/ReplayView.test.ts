@@ -80,7 +80,7 @@ describe("ReplayPlayerView (DAN-537)", () => {
     expect(shown).toContain("Povijest odlomka 2");
     expect(shown).toContain("Sadašnja (promjena 3)");
     // The source of the shown change, and a native slider over every position.
-    expect(shown).toContain("utipkano");
+    expect(shown).toContain("upisano");
     expect(markup).toMatch(/<input[^>]*type="range"[^>]*min="0"[^>]*max="3"/);
     expect(markup).toContain('aria-valuetext="Korak 3 od 3"');
     // The next change does not exist yet; the previous one does.

@@ -106,6 +106,7 @@ export function osjetljivi({ dodatni, preskoci }) {
   const u = window.__uzor;
   const { nadjena, necitljivi } = u.pravila(/:(hover|active)(?![\w-])/);
   const neispitivo = new Set();
+  const oblik = (e) => (e ? `${e.tagName.toLowerCase()}.${[...e.classList].sort().join(".")}` : "");
   const po = new Map(dodatni.map((b) => [b, { hover: false, active: false, znak: [] }]));
   for (const { selektor, korijen } of nadjena) {
     if (/::(slotted|part)\(|:scope(?![\w-])/.test(selektor)) { neispitivo.add(selektor); continue; }
@@ -120,20 +121,59 @@ export function osjetljivi({ dodatni, preskoci }) {
         z[ime] = true;
         z.znak.push(`${ime} ${selektor}`);
       }
+      // Dva retka istog oblika nisu isti ako im pravilo pogađa različit sadržaj (npr. prazna oznaka vidljiva samo uz miš).
+      const pogodeni = new Set([...popis].filter((e) => po.has(u.brojevi.get(e))));
+      let djeca = [];
+      try { djeca = korijen.querySelectorAll(selektor.replace(/:(hover|active)(?![\w-])/g, "").replace(/::[\w-]+(\([^()]*\))?/g, "")); } catch { /* npr. :not(:hover) bez stanja nije selektor */ }
+      for (const d of djeca) for (let e = d.parentElement; e; e = e.parentElement) if (pogodeni.has(e)) po.get(u.brojevi.get(e)).znak.push(`${ime} na ${oblik(d)}`);
     }
   }
-  const oblik = (e) => (e ? `${e.tagName.toLowerCase()}.${[...e.classList].sort().join(".")}` : "");
   const modalni = [...document.querySelectorAll("dialog:modal")].at(-1);
   const popis = [...po].sort(([a], [b]) => a - b).map(([broj, z]) => {
     const e = u.elementi[broj];
     const r = e.getBoundingClientRect();
     const vidljiv = r.width > 0 && r.height > 0 && getComputedStyle(e).visibility === "visible";
     return {
-      broj, hover: z.hover, active: z.active, znak: [...new Set(z.znak)].join("|"), oblik: `${oblik(e)}¦${oblik(e.parentElement)}`, opis: u.opisi(e), bezMisa: getComputedStyle(e).pointerEvents === "none",
+      broj, hover: z.hover, active: z.active, znak: [...new Set(z.znak)].sort().join("|"), oblik: `${oblik(e)}¦${oblik(e.parentElement)}`, opis: u.opisi(e), bezMisa: getComputedStyle(e).pointerEvents === "none",
       izuzeta: preskoci.findIndex((x) => e.closest(x)), nedostupna: e.closest("[inert]") || (modalni && !modalni.contains(e)) ? "iza otvorenog prozora" : vidljiv ? "" : "nije vidljiv",
     };
   });
   return { popis, necitljivi, neispitivo: [...neispitivo] };
+}
+
+/**
+ * Elementi koji nisu kontrole, a mogli bi reagirati jer radnju sluša njihov predak, `document` ili `window`. Izvana se ne
+ * vidi na što takav slušač reagira, pa se pokušava. Vraća samo one koje miš pogađa izravno; dublji od njih i sami su ovdje.
+ */
+export function pokusaji({ kontrole, preskoci, vrste }) {
+  const u = window.__uzor;
+  const zauzeti = new Set(kontrole.map((b) => u.elementi[b]));
+  const veliki = new Set(kontrole.filter((b) => u.elementi[b].textContent.length > 60 && !u.elementi[b].matches("a,button,label,summary,[role]")).map((b) => u.elementi[b]));
+  const oblik = (e) => (e ? `${e.tagName.toLowerCase()}.${[...e.classList].sort().join(".")}` : "");
+  const redni = new Map();
+  const nadjeni = [];
+  u.elementi.forEach((e, broj) => {
+    if (zauzeti.has(e) || e === document.body || e === document.documentElement || e instanceof SVGElement || e.tagName === "IFRAME" || preskoci.some((x) => e.closest(x)) || !e.checkVisibility({ visibilityProperty: true })) return;
+    // Unutar gumba ili retka koji i sam sluša radnja je već ispitana, a veliki okvir sluša upravo svoju djecu.
+    let predak = null;
+    for (let p = e.parentElement; p; p = p.parentElement) if (zauzeti.has(p)) { predak = p; break; }
+    if (predak && !veliki.has(predak)) return;
+    const skupina = `pokušaj¦${oblik(e)}¦${oblik(e.parentElement)}¦${[...e.attributes].map((a) => a.name).filter((n) => /^(data-|role|title)/.test(n)).sort().join()}`;
+    const n = redni.get(skupina) ?? 0;
+    redni.set(skupina, n + 1);
+    nadjeni.push({ broj, opis: u.opisi(e), skupina, kljuc: `${skupina}¦${n}`, klik: vrste.includes("click"), mis: vrste.includes("mis") });
+  });
+  return nadjeni;
+}
+
+/** Radnje mišem koje sluša netko izvan same kontrole: `window`, `document` ili veliki okvir. */
+export function slusaciIzvana() {
+  const u = window.__uzor;
+  const vrste = new Set();
+  const uzmi = (cilj, popis) => { for (const v of ["click", "pointerdown", "mousedown", "pointerup", "mouseup", "mouseover", "mousemove", "pointerover", "pointermove"]) if (popis?.has(v) || typeof cilj[`on${v}`] === "function") vrste.add(/over|move/.test(v) ? "mis" : "click"); };
+  for (const c of [window, document, document.documentElement, document.body]) uzmi(c, u.slusaVani.get(c) ?? u.slusa.get(c));
+  for (const e of u.elementi) if (e.children.length > 0 && e.textContent.length > 60 && !e.matches("a,button,label,summary,[role]")) uzmi(e, u.slusa.get(e));
+  return [...vrste];
 }
 
 /** Elementi, osim onoga u fokusu, kojima je pravilo s :focus… počelo ili prestalo vrijediti od zadnjeg poziva. */

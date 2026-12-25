@@ -40,7 +40,7 @@ const workBody = {
 };
 const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
 const profileBody = { ...profile, roles: ["teacher"] };
-const originNothingRecorded = vectors.find((v) => v.route === "work.origin-composition.get" && v.name === "nothing-recorded")!.response.body;
+const originNothingRecorded = vectors.find((v) => v.route === "work.origin-composition-second.get" && v.name === "nothing-recorded")!.response.body;
 const path = `/nastavnik/rad/${encodeURIComponent(documentId)}`;
 const work = `/aplikacija${path}`;
 const receiptPath = `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/submission`;
@@ -91,8 +91,8 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
       case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: draft ? { ...workBody, state: "nije_predano" } : workBody });
       case receiptPath: return route.fulfill({ json: signed });
       case consultationPath: return route.fulfill({ json: { records: [] } });
-      // WEB-2158 (#407): Karta podrijetla reads work.origin-composition.get ("nothing-recorded" vector).
-      case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: originNothingRecorded });
+      // WEB-2158 (#407): Karta podrijetla reads work.origin-composition-second.get ("nothing-recorded" vector).
+      case `/api/v1/works/${documentId}/origin-composition/v2`: return route.fulfill({ json: originNothingRecorded });
       case `/api/v1/works/${documentId}/milestones`: return route.fulfill({ json: { milestones: [] } });
       case `/api/v1/works/${documentId}/versions`: return route.fulfill({ json: {
         versions: [{ kind: "submission", revision: 1, savedMinute: "2026-11-20T12:00:00.000Z", afterDeadline: false }],

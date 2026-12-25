@@ -13,7 +13,7 @@ import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import TeacherSubmitted from "../../submitted/teacher/TeacherSubmitted";
-import { commentReturn, pinReplay } from "../n09/entry";
+import { commentReturn, pinReplay } from "../../shared/replay-entry/entry";
 import VersionsDialog from "./VersionsDialog";
 import { useReviewTypography } from "./ReviewTypography";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";

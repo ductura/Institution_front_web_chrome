@@ -5,6 +5,7 @@ import type { Locator } from "@playwright/test";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -127,6 +128,52 @@ test.describe("on a computer", () => {
     await expect(popover(page, "Natpis tablice")).toHaveCount(0);
     await page.getByRole("button", { name: "Naslov i izvor" }).click();
     await expect(popover(page, "Natpis tablice").getByLabel("Naslov tablice")).toBeFocused();
+  });
+
+  test("the buttons in a listing's header are large enough to click when the sheet is scaled down", async ({ page }, info) => {
+    const editor = await openWork(page);
+    const buttons = editor.locator("[data-code-block] > :first-child button");
+    for (const width of [1440, 1250, 1050]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(buttons).toHaveCount(3);
+      for (const button of await buttons.all()) {
+        await expect.poll(async () => (await button.boundingBox())!.height, { message: `${width} px` }).toBeGreaterThanOrEqual(24);
+      }
+    }
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `listing-${theme}`);
+    }
+  });
+
+  test("the places that mention a table are large enough to click, and Alt+Left in the open window leaves the caret and the field alone", async ({ page }, info) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const editor = await openWork(page);
+    await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Broj daje tablica 1. Vrt opisuje i tablica 1.");
+    const caption = editor.locator('[data-atom="table"] caption');
+    await caption.click();
+    const window = popover(page, "Natpis tablice");
+    const places = window.locator("[data-caption-mentions] button");
+    await expect(places).toHaveCount(2);
+    for (const place of await places.all()) expect((await place.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `mentions-${theme}`);
+    }
+    // One jump, so that there is a place to go back to.
+    await places.first().click();
+    await expect(window).toHaveCount(0);
+    await caption.click();
+    const title = window.getByLabel("Naslov tablice");
+    await title.fill("Nove gredice");
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("Nove gredice");
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(caption).toHaveText("Tablica 1. Stare gredice");
   });
 });
 

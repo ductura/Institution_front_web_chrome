@@ -26,7 +26,7 @@ vi.mock("../revision", () => ({
     return children({ action: null, banner: null, dialog: null });
   },
 }));
-vi.mock("../n07/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => h("div", null, children) }));
+vi.mock("../../shared/work-page/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNode }) => h("div", null, children) }));
 
 import WorkFrame from "./WorkFrame";
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_FILE_MB, problemOf, repairedName, runPlan, runRepair, type Door, type Plan } from "./model";
 
 const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
+const FONT = "Dominantni font";
 const item = { ruleId: "r1", fixerId: "margins-fixer", label: "Margine", params: {} };
 const plan: Plan = { score: 60, items: [item] };
 const report = (score: number | null) => ({ score }) as never;
@@ -28,7 +29,7 @@ describe("popravak model", () => {
     expect(repairedName(".docx", "-popravljeno")).toBe("rad-popravljeno.docx");
   });
   it("plans through Lekta, and says too long or failed, and drops a stopped run", async () => {
-    expect(await runPlan(file("r.docx"), "p", door())).toEqual({ status: "planned", plan });
+    expect(await runPlan(file("r.docx"), "p", door())).toEqual({ status: "planned", plan: { ...plan, report: report(60) } });
     expect(await runPlan(file("r.docx"), "p", door({ plan: async () => { throw new Error("istek"); } }))).toEqual({ status: "tooLong" });
     expect(await runPlan(file("r.docx"), "p", door({ plan: async () => { throw new Error("kvar"); } }))).toEqual({ status: "failed" });
     expect(await runPlan(file("r.docx"), "p", door(), () => {}, () => false)).toBeNull();
@@ -40,6 +41,15 @@ describe("popravak model", () => {
     expect(calls).toEqual(["again"]);
     const noScore = await runRepair(file("r.docx"), "p", plan, door({ plan: async () => { throw new Error("kvar"); } }));
     expect(noScore).toMatchObject({ status: "repaired", view: { after: null } });
+  });
+  it("says what the second check found solved, unsolved and broken; no second check, no claim", async () => {
+    const check = (id: string, title: string, pass: boolean) => ({ id, title, status: pass ? "pass" : "fail", earned: pass ? 2 : 0, max: 2, category: "Oblik", detail: "" });
+    const state = (margins: boolean, font: boolean, spacing: boolean) => ({ score: 50, checks: [check("page.margins", "Margine dokumenta", margins), check("format.font.dominant", FONT, font), check("format.spacing.body", "Prored osnovnog teksta", spacing)] }) as never;
+    const items = [{ ...item, matchKeys: ["Margine dokumenta"] }, { ruleId: "r2", fixerId: "font-fixer", label: "Font", params: {}, matchKeys: [FONT] }];
+    const run = (after: Partial<Door>) => runRepair(file("r.docx"), "p", { score: 50, items, report: state(false, false, true) }, door(after));
+    expect(await run({ plan: async () => ({ report: state(true, false, false), items: [] }) }))
+      .toMatchObject({ view: { checked: { resolved: ["Margine dokumenta"], unresolved: [FONT], broken: ["Prored osnovnog teksta"] } } });
+    expect(await run({ plan: async () => { throw new Error("kvar"); } })).toMatchObject({ view: { checked: null } });
   });
   it("offers nothing when nothing changed, when the package would not be sound or when the repair broke", async () => {
     expect(await runRepair(file("r.docx"), "p", plan, door({ apply: async () => ({ docxBytes: new Uint8Array(), changelog: [], skipped: ["r1"], skippedReasons: {} }) }))).toEqual({ status: "nothing" });

@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./fixtures/test";
 import { assignmentId, documentId, profileBody, receiptPath, signed, studentId } from "./fixtures/confirmed-review";
 
 import { axe, setTheme } from "./a11y/check";
-import { markedTextMessages as t } from "../src/host/teacher/provenance/text-messages.hr";
+import { markedTextMessages as t } from "../src/host/shared/provenance/text-messages.hr";
 
 const review = `/aplikacija/nastavnik/rad/${documentId}/pregled?kartica=podrijetlo`;
 const H1 = "00000000-0000-4000-8000-0000000000b1";
@@ -40,10 +40,11 @@ async function fakeServer(page: Page, segmentsFail = false) {
         documentId, studentId, studentName: "Student A", assignmentId, state: "predano", prevDocumentId: null, nextDocumentId: null,
       } });
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return route.fulfill({ json: { eligible: true } });
-      case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
-        { kind: "typed", percent: 70 }, { kind: "assistant_inserted", percent: 15 }, { kind: "assistant_match", percent: 0 },
-        { kind: "imported_file", percent: 0 }, { kind: "pasted_known", percent: 0 }, { kind: "pasted_unknown", percent: 15 },
-      ] } });
+      case `/api/v1/works/${documentId}/origin-composition/v2`: return route.fulfill({ json: { parts: [
+        { kind: "typed", percent: 70, characters: 700, changes: 70 }, { kind: "assistant_inserted", percent: 15, characters: 150, changes: 15 }, { kind: "assistant_match", percent: 0, characters: 0, changes: 0 },
+        { kind: "imported_file", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 15, characters: 150, changes: 15 },
+        { kind: "unknown_input", percent: 0, characters: 0, changes: 0 },
+      ], basis: { characters: 1000, changes: 100 } } });
       case `/api/v1/works/${documentId}/assistant-match`: return route.fulfill({ json: { findings: [] } });
       case `/api/v1/works/${documentId}/origin-segments`: return fail
         ? route.fulfill({ status: 503, json: { code: "unavailable" } }) : route.fulfill({ json: SEGMENTS });
@@ -97,7 +98,7 @@ test("PG-2: with „Podrijetlo teksta” off the words and lines go, the step is
   await expect(page.getByRole("table", { name: t.tableCaption }).getByRole("row")).toHaveCount(3);
 });
 
-test("PG-2: „Napisano u Ducturi” names only the typed range of a paragraph that also holds a paste", async ({ page }) => {
+test("PG-2: „Upisano u Ducturi” names only the typed range of a paragraph that also holds a paste", async ({ page }) => {
   await fakeServer(page);
   await page.goto(review);
   await expect(sheet(page).locator("[data-typed-label]")).toHaveCount(0);

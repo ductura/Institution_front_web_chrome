@@ -57,6 +57,7 @@ import {
   BLOCK_ATOM_FIELDS,
   blockAtomFromAttrs,
   blockAtomToAttrs,
+  fittingAttrs,
   isBlockAtomType,
   type BlockAtomNode,
   type BlockAtomType,
@@ -173,10 +174,12 @@ function flatListTab(editor: Editor): boolean {
 /**
  * Tab before the first letter of a block, as one indents a paragraph, moved the focus to the next button on the sheet,
  * and what was typed next was lost. It is taken only while the author writes (manuscript-entry.ts): who came to the
- * sheet by Tab goes on by Tab, and Shift-Tab always leaves it.
+ * sheet by Tab goes on by Tab, and Shift-Tab always leaves it. An item with a level (v5) keeps its own Tab there too:
+ * a new, still empty item is where it is pressed most.
  */
 function blockStartTab(editor: Editor): boolean {
   const { $from, empty } = editor.state.selection;
+  if ("level" in $from.parent.attrs && $from.parent.type.name !== "heading") return false;
   return editor.isEditable && empty && $from.depth === 1 && $from.parentOffset === 0
     && editor.view.dom.dataset.manuscriptEntry === "writing";
 }
@@ -464,7 +467,7 @@ export const Table = blockAtom("table").extend({
       fieldsOf: (attrs) => blockAtomFromAttrs("table", attrs),
       withRows: (attrs, rows) => {
         const node = validBlockAtom("table", tidyFields({ ...blockAtomFromAttrs("table", attrs), rows }));
-        return node ? { ...attrs, ...blockAtomToAttrs(node) } : null;
+        return node ? fittingAttrs({ ...attrs, ...blockAtomToAttrs(node) }) : null;
       },
       tidy: tidyText,
     });
@@ -534,7 +537,7 @@ export const BlockAtomCommands = Extension.create({
           const merged = { ...blockAtomFromAttrs(type, selection.node.attrs), ...fields };
           const node = validBlockAtom(type, tidyFields(merged));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...blockAtomToAttrs(node) });
+          if (dispatch) tr.setNodeMarkup(selection.from, undefined, fittingAttrs({ ...selection.node.attrs, ...blockAtomToAttrs(node) }));
           return true;
         },
       updateBlockAtomAt:
@@ -545,7 +548,7 @@ export const BlockAtomCommands = Extension.create({
           const type = target.type.name as BlockAtomType;
           const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(pos, undefined, { ...target.attrs, ...blockAtomToAttrs(node) });
+          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node) }));
           return true;
         },
     };

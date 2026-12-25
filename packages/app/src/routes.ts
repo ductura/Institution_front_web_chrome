@@ -37,7 +37,7 @@ import { questionnaireExportText } from "./host/teacher/questionnaire-export/mes
 import { merlinMessages } from "./host/teacher/merlin/messages.hr";
 import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
-import { originText } from "./host/teacher/provenance/origin-messages.hr";
+import { originText } from "./host/shared/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
 import { feedbackHistoryText } from "./host/student/feedback-history/messages.hr";
 import { announcementMessages } from "./host/institution/announcements/messages.hr";

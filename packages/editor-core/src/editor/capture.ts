@@ -48,6 +48,7 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 import { blockSteps } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import { storableText } from "./storable-text";
 import type { PasteClaim } from "./paste-claim";
 import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
 import { browserIdle, IDLE_TIMEOUT_MS, noPause, type IdleDeadlineLike, type IdleScheduler, type MainThreadPause } from "./main-thread-pause";
@@ -256,11 +257,21 @@ function bringsBlocks(step: JcsJsonValue): boolean {
   return content !== undefined && content.some((item) => item.type !== "text");
 }
 
+/** Text the format refuses in a written step: a zero character or half of a pair (storable-text.ts). */
+function hasUnstorableText(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasUnstorableText);
+  if (typeof value !== "object" || value === null) return false;
+  const { text, content } = value as { text?: unknown; content?: unknown };
+  return (typeof text === "string" && storableText(text) !== text) || hasUnstorableText(content);
+}
+
 /** The steps of `changeSteps` in one form: the change's own steps rewritten, or `byBlocks` in their place. */
 async function checkedSteps(change: CapturedChange, version: CaptureVersion, byBlocks?: Record<string, unknown>[]): Promise<JcsJsonValue[]> {
   const steps: JcsJsonValue[] = [];
   let doc = change.docs[0]!;
   const apply = (json: Record<string, unknown>) => {
+    // The format takes no such text, though the editor repairs it in its next step: the blocks are written as they became.
+    if (hasUnstorableText(json.slice)) throw new CaptureError("unsupported_step");
     let next: PmNode | null;
     try {
       next = Step.fromJSON(doc.type.schema, json).apply(doc).doc;
@@ -293,7 +304,13 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
   const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null);
   for (let index = 0; index < own.length; index++) {
     const step = own[index]!;
-    const json = step.toJSON() as Record<string, unknown>;
+    let json: Record<string, unknown>;
+    try {
+      json = step.toJSON() as Record<string, unknown>;
+    } catch {
+      // A step of the editor's own without a written form (`RepairRuns`).
+      throw new CaptureError("unsupported_step");
+    }
     if (version >= 4 && json.stepType === "docAttr" && json.attr === "cover") {
       const written = await coverStep(doc.attrs.cover, json.value);
       if (written !== null) steps.push(written);
@@ -399,7 +416,7 @@ export class EvidenceRecorder {
   /** A boundary belongs to its event, so consuming or discarding a prefix never moves it onto another edit. */
   private readonly segmentEnds = new WeakSet<RawEvent>();
   private open: RawEvent | null = null;
-  private last: CapturedChange | null = null;
+  private last: Pick<CapturedChange, "at" | "after"> | null = null;
   private failure: CaptureFailure | null = null;
   private readonly madeSteps = new WeakMap<CapturedChange, Promise<JcsJsonValue[]>>();
   private readonly madeDigests = new WeakMap<PmNode, Promise<DocumentDigest>>();
@@ -529,6 +546,22 @@ export class EvidenceRecorder {
     this.close();
     const last = this.closed.at(-1);
     if (last) this.segmentEnds.add(last);
+  }
+
+  /**
+   * Another writer's change (simultaneous writing): nothing of it is recorded, and what this writer does next starts
+   * from its document. Typing before and after it is never one event or segment.
+   */
+  continueAfter(before: PmNode, after: PmNode): void {
+    if (this.failure !== null) throw new CaptureError(this.failure);
+    // Nothing recorded yet: the first change may start on any document.
+    if (this.last === null) return;
+    if (before !== this.last.after) {
+      this.stop("gap", this.closed.length);
+      throw new CaptureError("gap");
+    }
+    this.sealSegment();
+    this.last = { at: this.last.at, after };
   }
 
   /** Closed events not yet in a segment. */

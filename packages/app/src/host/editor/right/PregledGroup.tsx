@@ -14,7 +14,7 @@ import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
-import { jumpToBlock as jumpInEditor } from "./jump";
+import { jumpToBlock as jumpInEditor, jumpToNextHole } from "./jump";
 import { ReviewPanel } from "../../../../../../src/components/editor/review/ReviewPanel";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { TextFixesPanel } from "../../../../../../src/components/editor/text-fixes/TextFixesPanel";
@@ -136,7 +136,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
     <section aria-label={t.title} data-pregled="">
       {/* The sample's "Provjera" pane (faculties.js checkPane); everything else is in the window below. */}
       <div data-ogl="">
-        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} personal={personal} />
+        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} onNextHole={() => { jumpToNextHole(editor); }} personal={personal} />
         <Row icon="ListChecks" title={t.allTools} onClick={() => setView("pocetak")} />
       </div>
       {uputeHolder}
@@ -166,7 +166,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
-        <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
+        <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} onJump={(pos) => { jumpToBlock(editor, pos); }} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
         {/* It reads the Word file of a saved work, which a text on this device does not have. */}
         {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}

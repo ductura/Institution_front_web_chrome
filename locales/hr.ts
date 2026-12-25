@@ -624,26 +624,6 @@ export const hr = {
       conditions: {
         own: "2) U svim navedenim slučajevima, konačni sadržaj mora proizaći iz individualnog promišljanja i rada studenta.",
       },
-      alwaysBannedHead: "4) Neprimjerenom uporabom GenUI-ja smatra se:",
-      alwaysBanned: {
-        texts:
-          "generiranje dijelova ili cijelih usmenih izlaganja, podnesaka, eseja, seminarskih, završnih ili diplomskih radova;",
-        media:
-          "generiranje dijelova ili cijelih medijskih sadržaja, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        data: "generiranje i kodiranje kvalitativnih i kvantitativnih podataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        graded:
-          "korištenje GenUI-ja za savladavanje i rješavanje ocjenskih problemskih i analitičkih zadataka, osim ako to nastavnik nije izričito zadao kao dio studentskog zadatka i samo u onom obliku u kojemu je to eksplicitno zadao;",
-        arguments: "preuzimanje argumenata, interpretacija ili zaključaka;",
-        asOwn:
-          "prikazivanje sadržaja generiranog GenUI-jem u pisanim radovima, usmenim izlaganjima i drugim oblicima radova i njihovo iznošenje kao svojih radova;",
-        unverified:
-          "korištenje neprovjerenih izvora, citata ili empirijskih podataka koji su nastali GenUI-jem te su dijelom ili u potpunosti izmišljeni;",
-        exams:
-          "korištenje GenUI-ja tijekom ispita ili provjera znanja ako to nije izrijekom dopušteno i samo u onom obliku u kojemu je to eksplicitno dopušteno;",
-        notes: "izrada sažetaka i vlastitih bilješki bez čitanja radova iz kojih se bilješke rade;",
-        ideas:
-          "generiranje ideja za studentske radove bez aktivnog sudjelovanja studenta u razvoju argumentacije.",
-      },
     },
     preview: {
       heading: "Kako vidi student: obavijest prije prve rečenice",
@@ -1277,7 +1257,7 @@ export const hr = {
   // the limits of the record, with the two invented histories of the demo.
   recordLimits: {
     title: "Što zapis ne može pokazati",
-    lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: utipkan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
+    lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: upisan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
     exampleTitle: "Dvije ogledne povijesti",
     exampleA:
       "Student A napisao je svoj tekst izvan Ducture i uvezao ga odjednom. Zapis pokazuje jedan uvoz.",
@@ -1812,7 +1792,7 @@ export const hr = {
     },
   },
   replay: {
-    titleStudent: "Reprodukcija Vašeg rada",
+    titleStudent: "Reprodukcija rada",
     titleTeacher: "Reprodukcija rada",
     context: "Reprodukcija",
     backToWork: "Natrag na rad",
@@ -1900,7 +1880,7 @@ export const hr = {
     note: "Ritam pisanja ne govori ništa o autorstvu ni o trudu.",
     foot: "Reprodukcija prikazuje redoslijed promjena. Ne ocjenjuje rad ni osobu.",
     sources: {
-      editor: "utipkano",
+      editor: "upisano",
       paste: "zalijepljeno (izvor nije opažen)",
       cut: "izrezano",
       drop: "povučeno i ispušteno (izvor nije opažen)",

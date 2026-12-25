@@ -3,7 +3,8 @@
  * writing the Pregled card names as "Sitnica u pisanju", found here as exact
  * edits: double spaces, a space before punctuation, a missing space after a
  * comma, a colon or a semicolon, straight quotation marks and doubled
- * punctuation.
+ * punctuation. NOVO-1 adds Lekta's typography: a missing space after a
+ * sentence and a no-break space before %, both only before the reference list.
  *
  * - Each fix is a range of one text block and the text that replaces it.
  *   Nothing here sends or stores anything.
@@ -21,8 +22,10 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { asFindReplace } from "@/editor";
+import { referencesHeading } from "../../../../packages/app/src/host/editor/lekta-core/references-heading";
+import { blockEdits } from "../../../../packages/app/src/host/editor/typography-live/typography";
 
-export const FIX_KINDS = ["spaces", "before", "after", "double", "quotes"] as const;
+export const FIX_KINDS = ["spaces", "before", "after", "double", "quotes", "sentence", "percent"] as const;
 export type FixKind = (typeof FIX_KINDS)[number];
 
 /** Most edits one batch makes; like "replace all", it keeps one evidence event well under the segment limit. */
@@ -120,7 +123,7 @@ function flatten(block: PmNode): { text: string; flags: boolean[] } {
 
 type Raw = { kind: FixKind; edits: FixEdit[] };
 
-function rawFixes(text: string): Raw[] {
+function rawFixes(text: string, body: boolean): Raw[] {
   const out: Raw[] = [];
   for (const { kind, pattern } of PATTERNS) {
     for (const m of text.matchAll(pattern)) {
@@ -140,6 +143,11 @@ function rawFixes(text: string): Raw[] {
       ] });
     }
   }
+  if (body) {
+    for (const { kind, from, to, replacement } of blockEdits(text)) {
+      out.push({ kind: kind === "percent-space" ? "percent" : "sentence", edits: [{ from, to, replacement }] });
+    }
+  }
   return out.sort((a, b) => a.edits[0]!.from - b.edits[0]!.from);
 }
 
@@ -147,13 +155,14 @@ function rawFixes(text: string): Raw[] {
 export function scanFixes(doc: PmNode): FixScan {
   const fixes: TextFix[] = [];
   let skippedProvenance = 0;
-  doc.forEach((block, blockPos) => {
+  const references = referencesHeading(doc.children.map((b) => ({ kind: b.type.name, text: b.type.name === "heading" ? b.textContent : "" })));
+  doc.forEach((block, blockPos, index) => {
     if (!FIXABLE_BLOCKS.has(block.type.name) || !block.isTextblock) return;
     const { text, flags } = flatten(block);
     const nodeId = block.attrs["nodeId"];
     const blockId = typeof nodeId === "string" && nodeId !== "" ? nodeId : null;
     let lastTo = -1;
-    for (const raw of rawFixes(text)) {
+    for (const raw of rawFixes(text, references < 0 || index < references)) {
       // A fix reaching into pasted or imported text, or an atom, is not ours to make. An insertion looks at both neighbours.
       const spans = raw.edits.map((e) => (e.from === e.to ? [Math.max(0, e.from - 1), Math.min(flags.length, e.to + 1)] : [e.from, e.to]) as [number, number]);
       if (spans.some(([lo, hi]) => text.slice(lo, hi).includes(LEAF))) continue;

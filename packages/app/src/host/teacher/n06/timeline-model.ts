@@ -3,7 +3,8 @@
 // Daniel's request; D-317 allows them as a fact, not a verdict. No network call here.
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
-import { ORIGIN_KINDS, type OriginComposition, type OriginKind } from "../provenance/origin";
+import type { SessionRestores } from "./timeline-read";
+import { ORIGIN_KINDS, type OriginComposition, type OriginKind } from "../../shared/provenance/origin";
 
 type Items = ProcessSummaryV1["sessions"]["items"];
 type Listed = ProcessSummaryV1["pastes"]["listed"];
@@ -21,10 +22,12 @@ export type SessionRow = {
   readonly pauseBefore: number | null;
   /** Words added in the session, inserted ones included; null while the server does not give them. */
   readonly words: number | null;
-  /** Null without the words, and in a session with an insertion: inserted words are not typed ones. */
+  /** Null without the words, and in a session with an insertion or a restored version, or when a restore cannot be ruled out: those words are not typed ones. */
   readonly perMinute: number | null;
   /** The session holds a listed paste, an import or a transfer from the assistant. */
   readonly inserted: boolean;
+  /** VR-2c: an earlier version was restored in the session; its words count among the added ones. */
+  readonly restored: boolean;
   /** Listed pastes whose minute falls inside the session. */
   readonly pastes: Listed;
 };
@@ -43,11 +46,11 @@ const clock = (ms: number) => { const w = zagrebWall(ms); return `${two(w.hour)}
 const dayKey = (ms: number) => { const w = zagrebWall(ms); return Date.UTC(w.year, w.month - 1, w.day); };
 const rate = (words: number | null, minutes: number) => (words === null || minutes <= 0 ? null : Math.round(words / minutes));
 
-/** The sessions oldest first; `words[i]` belongs to `items[i]` when given, `insertedAt` are the minutes of imports and transfers. Spans that cannot be read are left out. */
-export function sessionRows(items: Items, listed: Listed, words: readonly (number | null)[] | null = null, insertedAt: readonly string[] = []): readonly SessionRow[] {
+/** The sessions oldest first; `words[i]` belongs to `items[i]` when given, `insertedAt` are the minutes of imports and transfers, `restores[i]` is whether a version was restored in `items[i]`. Spans that cannot be read are left out. */
+export function sessionRows(items: Items, listed: Listed, words: readonly (number | null)[] | null = null, insertedAt: readonly string[] = [], restores: SessionRestores = undefined): readonly SessionRow[] {
   const read = items.flatMap((s, i) => {
     const from = zagrebEpochMs(s.from), to = zagrebEpochMs(s.to);
-    return from === null || to === null || to < from ? [] : [{ s, from, to, words: words?.[i] ?? null }];
+    return from === null || to === null || to < from ? [] : [{ s, from, to, words: words?.[i] ?? null, restored: restores?.[i] ?? false }];
   }).sort((a, b) => a.from - b.from);
   const mins = (r: (typeof read)[number]) => Math.max(1, Math.round((r.to - r.from) / 60_000));
   return read.map((r, index, all) => {
@@ -62,7 +65,7 @@ export function sessionRows(items: Items, listed: Listed, words: readonly (numbe
     const inserted = pastes.length > 0 || insertedAt.some((iso) => { const at = zagrebEpochMs(iso); return at !== null && at >= r.from && at <= r.to; });
     return {
       index, from: r.s.from, to: r.s.to, day: `${w.day}. ${w.month}.`, time: `${clock(r.from)} – ${clock(r.to)}`,
-      minutes, pauseBefore, words: r.words, perMinute: inserted ? null : rate(r.words, minutes), inserted, pastes,
+      minutes, pauseBefore, words: r.words, perMinute: inserted || r.restored || restores === null ? null : rate(r.words, minutes), inserted, restored: r.restored, pastes,
     };
   });
 }

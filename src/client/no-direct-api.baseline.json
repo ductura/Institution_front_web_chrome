@@ -1,19 +1,4 @@
 {
- "src/app/kako-radi/page.tsx": [
-  "API URL"
- ],
- "src/app/layout.tsx": [
-  "test file import"
- ],
- "src/app/rad/[assignmentId]/dnevnik-pristupa/page.tsx": [
-  "API URL"
- ],
- "src/app/rad/[assignmentId]/page.tsx": [
-  "API URL"
- ],
- "src/app/upis/page.tsx": [
-  "API URL"
- ],
  "src/components/auth/sign-in-link.ts": [
   "API URL"
  ],
@@ -46,9 +31,6 @@
  "src/components/fonts/woff2-codepoints.ts": [
   "import node:zlib"
  ],
- "src/components/how-it-works/access.ts": [
-  "API URL"
- ],
  "src/components/status/StatusBoard.tsx": [
   "API URL",
   "global alias"
@@ -58,9 +40,6 @@
   "fetch"
  ],
  "src/components/student/access-log-read.ts": [
-  "API URL"
- ],
- "src/components/student/upis/course-read.ts": [
   "API URL"
  ],
  "src/components/teacher/assignment-create.ts": [

@@ -4,7 +4,7 @@
 // in two steps, quick replies, one comment on several places, a new comment on selected text and
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
-import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
+import { Button, Dialog, PillTag } from "@ductura/ui";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
@@ -12,7 +12,7 @@ import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
-import { commentReturn } from "../../teacher/n09/entry";
+import { commentReturn } from "../../shared/replay-entry/entry";
 import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
@@ -534,14 +534,14 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
               menu={replyFor === c.id && can.reply ? null : (
                 <>
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
+                    <Button key={q} tone="ghost" size="dense" data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Button>
                   ))}
                   {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
                   {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
                   {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
-                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
+                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} inMenu />}
                   {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
                 </>
               )}>

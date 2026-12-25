@@ -6,6 +6,7 @@
 // period without an end says so ("završetak nije evidentiran"); no end is made up. A failed read is "unavailable".
 import migrationContracts from "../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../src/client/schema-check";
+import type { ApiCall } from "../../shared/api-call.ts";
 
 export type Lang = "hr" | "en";
 export type TermKind = "regular" | "preterm" | "extraordinary" | null;
@@ -23,13 +24,11 @@ export type ExamTerms =
   | { readonly kind: "signedOut" }
   | { readonly kind: "unavailable" };
 
-type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
-type None = { readonly params: undefined; readonly query: undefined; readonly body: undefined };
 /** The read, as createApi() gives it; tests pass a fake. */
-export type ExamTermsCall = (id: "institution.faculty-exam-terms.second.student.get", input: None) => Promise<Answer>;
+export type ExamTermsCall = ApiCall<"institution.faculty-exam-terms.second.student.get">;
 
 const SCHEMA = migrationContracts["institution.faculty-exam-terms.second.student.get"].responses["200"].content["application/json"].schema as Schema;
-const NONE: None = { params: undefined, query: undefined, body: undefined };
+const NONE = { params: undefined, query: {}, body: undefined };
 
 /** The student's exam periods; an answer outside the contract is "unavailable", never an empty list. */
 export async function readExamTerms(call: ExamTermsCall): Promise<ExamTerms> {

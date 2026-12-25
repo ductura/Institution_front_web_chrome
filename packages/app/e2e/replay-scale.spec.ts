@@ -46,11 +46,11 @@ test("24,000 words, 42 sessions and a rewritten chapter", async ({ page }) => {
   await expect(view.getByText("Sesija 42, promjena 245")).toBeVisible();
   await view.getByRole("button",{name:"Otvori u reprodukciji"}).click();
   const player = page.locator("[data-rp-window]");
-  await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("245");
+  await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("245");
   await expect(player.getByRole("document")).toContainText("Dovršeno");
   await expect(player.getByRole("document")).not.toContainText("Naslov40");
   await page.setViewportSize({width:390,height:844});
-  await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("245");
+  await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("245");
   await page.keyboard.press("Escape");
   await expect(view.getByRole("searchbox")).toHaveValue("dovrseno");
   // Rotating closes the side rail with a 220 ms translation of the page.

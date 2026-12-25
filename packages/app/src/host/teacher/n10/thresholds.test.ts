@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
 import { loadSummary, measuredLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
+import { ORIGIN_KINDS } from "../../shared/provenance/origin";
 import { readOriginThresholds } from "./port";
 import SummaryPage from "./SummaryPage";
 
@@ -49,14 +50,14 @@ describe("faculty rules: model", () => {
   it("orders the kinds by the closed list, never by state", () => {
     const rows = thresholdRows([
       { origin: "pasted_unknown", state: "exceeded" },
-      { origin: "typed", state: "in_line" },
+      { origin: "assistant_match", state: "in_line" },
       { origin: "assistant_inserted", state: "for_review" },
     ]);
-    expect(rows?.map((r) => r.origin)).toEqual(["typed", "assistant_inserted", "pasted_unknown"]);
+    expect(rows?.map((r) => r.origin)).toEqual(["assistant_inserted", "assistant_match", "pasted_unknown"]);
   });
 
   it("refuses an answer that names a kind twice", () => {
-    expect(thresholdRows([{ origin: "typed", state: "in_line" }, { origin: "typed", state: "exceeded" }])).toBeNull();
+    expect(thresholdRows([{ origin: "assistant_match", state: "in_line" }, { origin: "assistant_match", state: "exceeded" }])).toBeNull();
   });
 
   it("adds the rules to the summary only when the faculty has thresholds", async () => {
@@ -73,30 +74,47 @@ describe("faculty rules: model", () => {
 });
 
 describe("faculty rules: read", () => {
-  it("asks work.origin-thresholds.get for the work", async () => {
-    const { transport, read } = reader(Response.json({ comparison: [{ origin: "pasted_unknown", state: "exceeded" }] }));
-    expect(await read()).toEqual({ kind: "ok", rows: [{ origin: "pasted_unknown", state: "exceeded" }] });
+  it("asks work.origin-thresholds-second.get for the work", async () => {
+    const { transport, read } = reader(Response.json({ comparison: [{ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 }] }));
+    expect(await read()).toEqual({ kind: "ok", rows: [{ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 }] });
     const [url, init] = transport.mock.calls[0] ?? [];
-    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-thresholds`);
+    expect(String(url)).toBe(`${ORIGIN}/api/v1/works/${DOCUMENT}/origin-thresholds/v2`);
     expect(init?.method).toBe("GET");
+  });
+
+  it.each([["D-345", "typed"], ["D-343", "unknown_input"]])("%s: a comparison an older server still sends for %s is left out, the rest is shown", async (_decision, origin) => {
+    const old = { origin, state: "exceeded", measuredPercent: 9, thresholdPercent: 5 };
+    const pasted = { origin: "pasted_unknown", state: "in_line", measuredPercent: 3, thresholdPercent: 5 };
+    expect(await reader(Response.json({ comparison: [old, pasted] })).read()).toEqual({ kind: "ok", rows: [pasted] });
+    expect(await reader(Response.json({ comparison: [old] })).read()).toEqual({ kind: "ok", rows: [] });
+    // Left out only once the whole answer is checked.
+    for (const comparison of [[old, old], [{ ...old, state: "in_line" }]])
+      expect(await reader(Response.json({ comparison })).read()).toEqual({ kind: "unavailable" });
+  });
+
+  it("shows the five kinds of an older server that compares all seven", async () => {
+    const row = (origin: string) => ({ origin, state: "exceeded", measuredPercent: 9, thresholdPercent: 5 });
+    const read = await reader(Response.json({ comparison: ORIGIN_KINDS.map(row) })).read();
+    expect(read).toEqual({ kind: "ok", rows: ["assistant_inserted", "assistant_match", "imported_file", "pasted_known", "pasted_unknown"].map(row) });
+    expect(await reader(Response.json({ comparison: ["typed", "unknown_input"].map(row) })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
   it("gives no rows when the faculty has no thresholds", async () => {
     expect(await reader(Response.json({ comparison: [] })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
-  it("keeps X and Y beside the label when the answer carries both (API 1.252.0, NF-NAS-6B)", async () => {
+  it("keeps X and Y beside every label (NF-NAS-6B)", async () => {
     const comparison = [
       { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
-      { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
       { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
-      { origin: "imported_file", state: "for_review", measuredPercent: 3 },
+      { origin: "imported_file", state: "for_review", measuredPercent: 3, thresholdPercent: 2 },
     ];
     expect(await reader(Response.json({ comparison })).read()).toEqual({
       kind: "ok",
       rows: [
-        { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
-        { origin: "imported_file", state: "for_review" },
+        { origin: "assistant_match", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
+        { origin: "imported_file", state: "for_review", measuredPercent: 3, thresholdPercent: 2 },
         { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
         { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
       ],
@@ -106,20 +124,27 @@ describe("faculty rules: read", () => {
   it("says „izmjereno X % prema pravilu Y %” only for a row with both numbers", () => {
     expect(measuredLine({ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 }))
       .toBe("izmjereno 12,5 % prema pravilu 10 %, nije dokaz autorstva");
-    expect(measuredLine({ origin: "typed", state: "in_line", measuredPercent: 0, thresholdPercent: 0 })).toBe("izmjereno 0 % prema pravilu 0 %, nije dokaz autorstva");
-    expect(measuredLine({ origin: "typed", state: "in_line" })).toBeNull();
+    expect(measuredLine({ origin: "assistant_match", state: "in_line", measuredPercent: 0, thresholdPercent: 0 })).toBe("izmjereno 0 % prema pravilu 0 %, nije dokaz autorstva");
+    expect(measuredLine({ origin: "assistant_match", state: "in_line" })).toBeNull();
   });
 
   it("refuses an answer with a share outside the contract, a label X and Y contradict, or an unknown state", async () => {
     for (const extra of [
-      { origin: "typed", state: "in_line", thresholdPercent: 120 },
-      { origin: "typed", state: "in_line", measuredPercent: -1 },
-      { origin: "typed", state: "in_line", measuredPercent: "12" },
-      { origin: "typed", state: "in_line", percent: 12 },
-      { origin: "typed", state: "in_line", measuredPercent: 12, thresholdPercent: 10 },
-      { origin: "typed", state: "exceeded", measuredPercent: 10, thresholdPercent: 10 },
-      { origin: "typed", state: "for_review", measuredPercent: 3, thresholdPercent: 10 },
-      { origin: "typed", state: "suspicious" },
+      { origin: "assistant_match", state: "in_line", measuredPercent: 1, thresholdPercent: 120 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: -1, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: "12", thresholdPercent: 20 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: 1, thresholdPercent: 10, percent: 12 },
+      { origin: "assistant_match", state: "suspicious", measuredPercent: 12, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "in_line" },
+      { origin: "assistant_match", state: "for_review", measuredPercent: 3 },
+      { origin: "assistant_match", state: "in_line", thresholdPercent: 120 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: -1 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: "12" },
+      { origin: "assistant_match", state: "in_line", percent: 12 },
+      { origin: "assistant_match", state: "in_line", measuredPercent: 12, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "exceeded", measuredPercent: 10, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "for_review", measuredPercent: 3, thresholdPercent: 10 },
+      { origin: "assistant_match", state: "suspicious" },
     ]) expect(await reader(Response.json({ comparison: [extra] })).read()).toEqual({ kind: "unavailable" });
     expect(await reader(Response.json({ comparison: [], rank: 1 })).read()).toEqual({ kind: "unavailable" });
   });
@@ -160,6 +185,14 @@ describe("faculty rules: view", () => {
     expect(items[0]).toContain("izmjereno 2 % prema pravilu 5 %, nije dokaz autorstva");
     expect(items[0]).toContain("u skladu");
     expect(items[1]).not.toMatch(/\d|%/);
+  });
+
+  it.each([["D-345", "typed"], ["D-343", "unknown_input"]])("%s: shows no faculty rules when the only one is an old rule for %s", async (_decision, origin) => {
+    const old = { origin, state: "for_review", measuredPercent: 9, thresholdPercent: 5 };
+    const rules = await reader(Response.json({ comparison: [old] })).read();
+    const host = await show(withRules(rules));
+    expect(host.textContent).toContain(text.stateTitle);
+    expect(rulesSection(host)).toBeNull();
   });
 
   it("shows nothing about faculty rules without thresholds or when they cannot be read", async () => {

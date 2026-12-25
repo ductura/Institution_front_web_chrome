@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Transform } from "@tiptap/pm/transform";
 
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
-import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
 import { expect, type Page } from "./test";
 
@@ -51,6 +51,24 @@ export async function annotatedReplay(): Promise<ReplayFixture> {
   } };
 }
 
+/** An invented source and the record of a work that cites it in both paragraphs, then types after the second citation. */
+export const CITED_SOURCE = {
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Ogledni izvor", year: 2021,
+  authors: [{ kind: "person", family: "Ogledić", given: "Ana" }], place: "Zagreb", publisher: "Ogledni nakladnik",
+} as const;
+const cite = (locator: string): V4Edit => state => state.tr.setDocAttribute("sources", [CITED_SOURCE])
+  .insert(state.doc.content.size - 1, state.schema.nodes.citation!.create({ sourceId: CITED_SOURCE.id, locator }));
+export async function citedReplay(): Promise<ReplayFixture> {
+  const built = await buildRecordV4([
+    [append(OWN_TEXT), cite("7")],
+    [state => splitAtV4(state.doc.content.size - 1)(state), append("Drugi ogledni odlomak."), cite("12")],
+    [append(" Završni vlastiti unos.")],
+  ]);
+  return { workId: V4_DOCUMENT_ID, total: 8, record: {
+    startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
+  } };
+}
+
 /** An actual initial gap and resume checkpoint, each sharing a position with a real paste. */
 export function interruptedReplay(): ReplayFixture {
   const resumed = new Transform(startNode).insert(1, startNode.type.schema.text("OBNOVLJENO ")).doc;
@@ -63,7 +81,7 @@ export function interruptedReplay(): ReplayFixture {
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
-export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid") {
+export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = []) {
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
@@ -95,6 +113,13 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     const segment = JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string };
     return { number: i + 1, firstIndex: i, lastIndex: i, startedAt: segment.observedStartedAt, endedAt: segment.observedEndedAt };
   });
+  // The history of submissions, by the ids and the times of this record.
+  const events = submitted.map((revision, i) => {
+    const id = `00000000-0000-4000-8000-0000000000b${i + 1}`;
+    return { kind: "submission", id, attempt: i + 1, submissionId: id, revision, at: sessions[revision - 1]!.endedAt, afterDeadline: false, receipt: null };
+  });
+  await page.route("**/api/v1/student/assignments/" + ASSIGNMENT_ID + "/submission/history", r => r.fulfill({ json: { withdrawalAllowed: true, dueAt: DUE, events } }));
+  await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT_ID + "/students/*/submission-history", r => r.fulfill({ json: { events } }));
   await page.route("**/api/v1/process-summary", r => {
     seen.summaries++;
     expect(r.request().postDataJSON()).toEqual({ documentId: workId });

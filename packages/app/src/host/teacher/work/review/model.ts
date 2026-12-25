@@ -1,14 +1,14 @@
 // Pure rules of "Pregled rada" (WEB-NUZ-PG; NF-5 PG-1, PG-4, PG-10). No network call here.
 // A fact the server does not give is left out or said as unavailable, never invented (B-6).
 import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
-import { kindLabel } from "../../provenance/origin-model";
-import type { MatchCounts, MatchRead } from "../../provenance/match-model";
-import { shareOfBasis } from "../../provenance/origin-model";
+import { kindLabel } from "../../../shared/provenance/origin-model";
+import type { MatchCounts, MatchRead } from "../../../shared/provenance/match-model";
+import { shareOfBasis } from "../../../shared/provenance/origin-model";
 import { isSubmitted, stateLine, type Facts } from "../../n06/model";
 import { measuredLine, type ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
 
-export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "./tabs";
+export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "../../../shared/work-review/tabs";
 
 export const WORK_TYPES = {
   short_paper: "Kratki rad",

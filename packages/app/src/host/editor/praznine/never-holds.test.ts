@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 import { citationMessagesHr } from "../../../../../../src/components/editor/citations/messages.hr";
 import { assistHr } from "../assist/messages.hr";
 import { marksHr } from "../marks/messages.hr";
+import { provjeraHr } from "../right/messages.hr";
 import { uputeHr } from "../right/upute-model";
-import { holesHr } from "./messages.hr";
 
 const said = (value: unknown): string => JSON.stringify(value, (_, v) => (typeof v === "function" ? String(v) : v));
 
 describe("the marks left for later", () => {
-  it.each([["banner", holesHr], ["marks", marksHr], ["assist", assistHr], ["upute", uputeHr], ["citations", citationMessagesHr]])(
+  it.each([["provjera", provjeraHr], ["marks", marksHr], ["assist", assistHr], ["upute", uputeHr], ["citations", citationMessagesHr]])(
     "never stop the submission in %s", (_, texts) => {
       expect(said(texts)).not.toMatch(/ne može predati|Blokira predaju|Obvezno prije predaje|stavk\w+ blokira/);
     });

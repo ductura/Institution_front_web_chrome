@@ -1,0 +1,79 @@
+"use client";
+
+// The dialog of the replay, copied from the approved prototype (`dialog`, `.dh`, `.db`, `.post`, `.izb`): the browser's own modal
+// dialog, so what is behind it cannot be reached. Focus goes to `initialFocus`, else to the close button as in the prototype,
+// Escape and a click beside it close it, and the focus goes back to what opened it. Its keys never reach the replay behind it.
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+
+import { KindIcon } from "./KindIcon";
+import { trackMessages as tm } from "./messages.hr";
+
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
+
+export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
+  id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;
+}) {
+  const name = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+  const stops = () => [...(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) => el.tabIndex >= 0 && el.closest("[hidden]") === null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (dialog === null) return;
+    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // A browser with no modal dialogs still shows it; Tab and Escape are kept below in either case.
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    (initialFocus?.current ?? stops()[0])?.focus();
+    return () => {
+      if (typeof dialog.close === "function" && dialog.open) dialog.close();
+      if (from?.isConnected) from.focus();
+    };
+  }, [initialFocus]);
+  const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key !== "Tab") return;
+    const all = stops();
+    const first = all[0];
+    const last = all[all.length - 1];
+    if (first === undefined || last === undefined) { e.preventDefault(); return; }
+    const at = document.activeElement as HTMLElement | null;
+    if (e.shiftKey ? at === first || !all.includes(at!) : at === last || !all.includes(at!)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  };
+  return (
+    <dialog ref={ref} id={id} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
+      onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="dh">
+        <h2 id={name}>{title}</h2>
+        <button type="button" className="q" aria-label={tm.dialogClose} onClick={onClose}><KindIcon name="close" /></button>
+      </div>
+      <div className="db">{children}</div>
+    </dialog>
+  );
+}
+
+/** One row of a dialog (`.post`): the words on the left, the control on the right. */
+export function Post({ label, note, className = "", children }: { label: string; note?: string; className?: string; children: ReactNode }) {
+  return <div className={`post ${className}`.trim()}><span>{label}{note !== undefined && <small>{note}</small>}</span>{children}</div>;
+}
+
+/** One choice of a few (`.izb`); the one chosen is pressed. */
+export function Choice<T extends string | number>({ label, value, options, onPick }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]; onPick: (value: T) => void;
+}) {
+  return (
+    <div className="izb" role="group" aria-label={label}>
+      {options.map(([key, text]) => <button key={key} type="button" aria-pressed={key === value} onClick={() => onPick(key)}>{text}</button>)}
+    </div>
+  );
+}
+
+/** A switch over a whole row: the words are its label. */
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="post"><span>{label}</span><input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} /></label>
+  );
+}

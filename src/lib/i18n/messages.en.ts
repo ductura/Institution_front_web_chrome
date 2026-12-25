@@ -440,8 +440,8 @@ const en = {
       readerLabel: "The same text as the teacher sees it",
       facts: "Recorded facts",
       origin: "How the text came about",
-      typedIn: "typed in Ductura",
-      typedLabel: "Typed",
+      typedIn: "entered in Ductura",
+      typedLabel: "Entered",
       pastedLabel: "Pasted",
       versions: "Versions",
       chars: "{n} ch.",
@@ -607,15 +607,15 @@ const en = {
       startWriting: "start writing anywhere in the work",
       origin: "How the text came about",
       live: "live",
-      typedIn: "typed in Ductura",
-      typed: "Typed",
+      typedIn: "entered in Ductura",
+      typed: "Entered",
       inserted: "Inserted",
       sessions: "Sessions",
       thisSession: "This session",
       thatSession: "That session",
       ofN: "{i} of {n}",
       duration: "Duration",
-      typedRow: "Typed",
+      typedRow: "Entered",
       deletedRow: "Deleted",
       pastedRow: "Pasted",
       inserts: "Inserts",
@@ -623,7 +623,7 @@ const en = {
       happening: "What is happening now",
       feedPasted: "{n} words pasted, insert {k}",
       feedDeleted: "{n} words deleted",
-      feedTyped: "{n} words typed",
+      feedTyped: "{n} words entered",
       feedEmpty: "As soon as you start writing, this shows what the teacher follows, line by line.",
       submission: "Submission",
       submittedLabel: "Submitted",
@@ -1013,12 +1013,10 @@ const en = {
         unavailable: "Publishing the assignment was not confirmed. Please try again.",
       },
     },
-    // Verbatim text of the FPZG Smjernice, čl. 8 (owner decision on #87,
-    // 6236852400; text from #314, 6236916582). Words and punctuation are not
-    // edited, except the two places marked below. The keys of `purposes` are
-    // the database list (D-80).
+    // FAK-10 (D-340, 1a): these texts are the same for every faculty, so they name no faculty and quote no rule of one. What
+    // a faculty itself wrote about AI comes from that faculty's own record. The keys of `purposes` are the database list (D-80).
     tools: {
-      heading: "Use of tools (FPZG Guidelines, Article 8)",
+      heading: "Use of tools",
       narrowOnly: "You can only narrow the list.",
       allowed: "Allowed in this assignment",
       banned: "Not allowed",
@@ -1027,40 +1025,13 @@ const en = {
       reasonLabel: "Reason (optional): {purpose}",
       reasonHint: "The student sees the reason under the use that is not allowed. At most 300 characters.",
       reasonInvalid: "A reason can have at most 300 characters and no control characters.",
-      source:
-        "Source: Guidelines for the use of generative artificial intelligence in teaching and in preparing student work, FPZG Faculty Council, 21 May 2026, Article 8. The third indent of paragraph 1 is shortened and paragraph 3 is not shown; the full text is in the Guidelines.",
+      ruleNotEntered: "The text of your faculty's rule on the use of AI is not entered here. What you decide applies.",
       purposes: {
-        formatting: "use for formatting one's own written work;",
-        proofreading: "use for proofreading and language checking of one's own written work;",
-        // Not verbatim: the article's wording uses a word from the forbidden
-        // vocabulary (PRODUCT §5), as does stavak 3. Question on #314.
-        literature_search: "finding scholarly and professional literature (paragraph 1, third indent)",
-        transcription:
-          "transcribing interviews and audio or video recordings, with a mandatory check of the accuracy of the transcribed content and care for the protection of personal data;",
-        translation:
-          "translating from foreign languages into Croatian or from Croatian into a foreign language, with a mandatory check of meaning and terminology.",
-      },
-      conditions: {
-        own: "2) In all the cases listed, the final content must come from the student's individual reflection and work.",
-      },
-      alwaysBannedHead: "4) Inappropriate use of GenAI is considered to be:",
-      alwaysBanned: {
-        texts: "generating parts or the whole of oral presentations, short papers, essays, seminar papers, bachelor's or master's theses;",
-        media:
-          "generating parts or the whole of media content, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        data:
-          "generating and coding qualitative and quantitative data, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        graded:
-          "using GenAI to master and solve graded problem-solving and analytical tasks, unless the teacher has expressly set this as part of the student assignment, and only in the form in which it was explicitly set;",
-        arguments: "taking over arguments, interpretations or conclusions;",
-        asOwn:
-          "presenting content produced with GenAI in written work, oral presentations and other forms of work, and putting it forward as one's own work;",
-        unverified:
-          "using unverified sources, quotations or empirical data that were produced with GenAI and are partly or entirely made up;",
-        exams:
-          "using GenAI during exams or knowledge checks unless this is expressly allowed, and only in the form in which it is explicitly allowed;",
-        notes: "writing summaries and one's own notes without reading the works the notes are based on;",
-        ideas: "generating ideas for student work without the student's active participation in developing the argument.",
+        formatting: "formatting one's own written work",
+        proofreading: "proofreading and language checking of one's own written work",
+        literature_search: "finding scholarly and professional literature",
+        transcription: "transcribing interviews, audio and video recordings",
+        translation: "translating into and from Croatian",
       },
     },
     preview: {
@@ -1452,7 +1423,7 @@ const en = {
     upute: {
       task: "Assignment",
       due: "Deadline: {date} at {time}",
-      toolsAllowed: "Permitted use of tools (FPZG Guidelines, Art. 8)",
+      toolsAllowed: "Permitted use of tools",
       toolsNone: "The use of generative artificial intelligence tools is not permitted in this assignment.",
       checks: "Format check (FPZG)",
       checksNote: "The check is there to help; nothing blocks submission.",
@@ -1898,7 +1869,7 @@ const en = {
   // the limits of the record, with the two invented histories of the demo.
   recordLimits: {
     title: "What the record cannot show",
-    lead: "The record shows how text entered the work in Ductura: typed, pasted or imported. It does not show who came up with the text or where it was written before it entered Ductura.",
+    lead: "The record shows how text came into the work in Ductura: entered, pasted or imported. It does not show who came up with the text or where it was written before it entered Ductura.",
     exampleTitle: "Two invented histories",
     exampleA: "Student A wrote their text outside Ductura and imported it all at once. The record shows one import.",
     exampleB: "Student B gradually typed in a text that another person wrote. The record shows gradual writing in Ductura.",
@@ -2056,7 +2027,7 @@ const en = {
     step: "Before writing",
     courseEyebrow: "Course",
     dueAt: "Deadline: {time}",
-    toolsHeading: "Use of tools in this assignment (FPZG Art. 8)",
+    toolsHeading: "Use of tools in this assignment",
     noTools: "In this assignment the use of generative artificial intelligence tools is not allowed.",
     recordedHeading: "What is recorded",
     recorded: {
@@ -2533,7 +2504,7 @@ const en = {
     },
   },
   replay: {
-    titleStudent: "Replay of your work",
+    titleStudent: "Replay of the work",
     titleTeacher: "Replay of the work",
     context: "Replay",
     backToWork: "Back to the work",
@@ -2618,7 +2589,7 @@ const en = {
     note: "The rhythm of writing says nothing about authorship or effort.",
     foot: "The replay shows the order of changes. It does not grade the work or the person.",
     sources: {
-      editor: "typed",
+      editor: "entered",
       paste: "pasted (source not observed)",
       cut: "cut",
       drop: "dragged and dropped (source not observed)",

@@ -65,7 +65,7 @@ export function OglIconButton({ icon, label, tiny, ...rest }: ButtonProps & { ic
 }
 
 /** `entry(a, icon, title, small)`: `<button class="entry"><svg/><span><b/><small/></span><svg chevron/></button>`. */
-export function OglEntry({ icon, title, small, ...rest }: ButtonProps & { icon: string; title: string; small?: string }) {
+export function OglEntry({ icon, title, small, ...rest }: Omit<ButtonProps, "title"> & { icon: string; title: ReactNode; small?: string }) {
   return (
     <button type="button" className={styles.entry} {...rest}>
       <OglIcon name={icon} />

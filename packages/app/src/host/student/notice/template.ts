@@ -23,6 +23,8 @@ const three = {
   device: "IP adresa i podaci o uređaju uz Vaš rad. Za popis Vaših prijava pamte se samo vrsta preglednika i sustava.",
   purpose: "Prikaz uživo, reprodukcija i brojke o nastanku rada služit će praćenju nastanka rada i komentarima, nikad ocjeni ni rangiranju.",
   sameFigures: "Sesije, pauze, brzinu i ritam pisanja. Vi i nastavnik vidite iste brojke. One ne govore ništa o autorstvu ni o trudu.",
+  // D-342. The notice does not say whether the work is shared, and a team can be formed after the confirmation: hence "ako".
+  team: "Ako je rad zajednički, svi članovi tima vide cijelu njegovu reprodukciju: tko je što napisao, ritam pisanja i obrisani tekst. Vidi je i član koji se timu pridruži kasnije.",
   rhythmKept: "Ritam se čuva uz rad i briše zajedno s njim.",
 } as const;
 
@@ -37,7 +39,7 @@ const TEMPLATES: Readonly<Record<NoticeTemplateVersion, NoticeTemplate>> = {
   3: {
     recorded: [two.recorded.steps, three.live, three.gaps, three.figures, two.recorded.chain, two.recorded.versions],
     notRecorded: [three.inputs, two.notRecorded.outside, three.device],
-    teacher: [state, replay, three.sameFigures, three.purpose, history, workingNotes, rubric, workingGrade],
+    teacher: [state, replay, three.team, three.sameFigures, three.purpose, history, workingNotes, rubric, workingGrade],
     noVerdict, retention: `${two.retention} ${three.rhythmKept}`,
   },
 };

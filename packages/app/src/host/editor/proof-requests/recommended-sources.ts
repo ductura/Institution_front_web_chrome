@@ -1,6 +1,7 @@
 // EDI-R12: the sources the mentor recommended or required on the work, in the Izvori card. Read from
 // student.work-sources.get (the student's own sources come back with requirement null and are not listed here).
 import { createApi } from "../../../../../../src/client/api.ts";
+import type { ApiCall } from "../../shared/api-call.ts";
 
 export type Requirement = "recommended" | "required";
 
@@ -17,10 +18,7 @@ export type RecommendedRead =
   | { readonly kind: "signedOut" }
   | { readonly kind: "ready"; readonly sources: readonly RecommendedSource[] };
 
-type SourcesCall = (
-  id: "student.work-sources.get",
-  input: { readonly params: { readonly assignmentId: string }; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+type SourcesCall = ApiCall<"student.work-sources.get">;
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
@@ -61,4 +59,4 @@ export async function readRecommended(call: SourcesCall, assignmentId: string): 
   }
 }
 
-export const liveRecommended = (assignmentId: string) => readRecommended(createApi() as unknown as SourcesCall, assignmentId);
+export const liveRecommended = (assignmentId: string) => readRecommended(createApi(), assignmentId);

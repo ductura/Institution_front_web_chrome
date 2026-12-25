@@ -1,5 +1,7 @@
 export const editorTriggersHr = {
   sources: "Izvori",
+  places: "Izvori i uputnice",
+  placeGroups: { chapters: "poglavlje", figures: "prikaz", equations: "formula", listings: "ispis", boxes: "okvir" },
   commands: "Naredbe",
   citation: "Umetni navod",
   page: "str. {page}",

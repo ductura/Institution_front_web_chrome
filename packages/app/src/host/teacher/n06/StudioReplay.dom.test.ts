@@ -2,7 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { replayEntry } from "../n09/entry";
+import { replayEntry } from "../../shared/replay-entry/entry";
 import StudioReplay, { replayOptions, studioReturn } from "./StudioReplay";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

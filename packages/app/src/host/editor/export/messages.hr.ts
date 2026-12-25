@@ -32,6 +32,8 @@ export const pdfExportText = {
 /** LM-E1-WEB: the words the locally built .docx and print page write into the work itself. */
 export const localExportText = {
   bibliography: "Literatura",
+  /** The titles a student may already have given that chapter; the case and the spaces do not matter. As on the server. */
+  bibliographyTitles: ["Literatura", "Popis literature", "Bibliografija"],
   source: "Izvor:",
   table: "Tablica",
   figure: "Slika",

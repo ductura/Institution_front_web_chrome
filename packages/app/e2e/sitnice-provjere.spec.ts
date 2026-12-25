@@ -2,6 +2,7 @@
 // "Prije i poslije", "Popravi" fixes it, and "Vrati" takes the fix back while the text is unchanged. The server
 // is the VIZ "puno" scenario; every person and text is invented.
 import { expect, test, type Page } from "./fixtures/test";
+import { axe, settle } from "./a11y/check";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
@@ -20,6 +21,16 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
+async function openChecks(page: Page) {
+  const tab = page.getByRole("tab", { name: /Pregled/ });
+  // On a phone the right column is a sheet behind this button.
+  if (!(await tab.isVisible())) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+  await tab.click();
+  // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda" (the prototype's).
+  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
+  await page.getByRole("button", { name: "Provjere", exact: true }).click();
+}
+
 test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes the fix back", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -36,10 +47,7 @@ test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes
   await page.keyboard.insertText("Probni odlomak , za provjeru.");
   await expect(sheet).toContainText("Probni odlomak , za");
 
-  await page.getByRole("tab", { name: /Pregled/ }).click();
-  // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda" (the prototype's).
-  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
-  await page.getByRole("button", { name: "Provjere", exact: true }).click();
+  await openChecks(page);
   const fixes = page.getByRole("region", { name: "Sitnice" });
   const item = fixes.getByRole("list", { name: "Sitnice u tekstu" }).getByRole("listitem").filter({ hasText: "Probni" });
   await expect(item).toContainText("Razmak ispred interpunkcije");
@@ -59,3 +67,38 @@ test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes
   await expect(sheet).toContainText("Probni odlomak , za");
   await expect(fixes.getByRole("button", { name: "Vrati" })).toHaveCount(0);
 });
+
+for (const [width, height] of [[390, 844], [1280, 900]] as const) {
+  test(`NOVO-1: Sitnice offers the space after a sentence and %, and leads to what the student decides at ${width}px`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await student(page);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+    await skipGuide(page);
+    const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(sheet).toBeVisible({ timeout: 20_000 });
+    await sheet.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Probni kraj.Novi udio je 5 % ( probno).");
+    await expect(sheet).toContainText("Probni kraj.Novi");
+    await openChecks(page);
+
+    const fixes = page.getByRole("region", { name: "Sitnice" });
+    const items = fixes.getByRole("list", { name: "Sitnice u tekstu" }).getByRole("listitem");
+    const percent = items.filter({ hasText: "Znak % može prijeći u novi red" }).filter({ hasText: "udio je 5 %" });
+    await percent.getByText("Prije i poslije").click();
+    await expect(percent.locator("ins")).toContainText("čvrsti razmak");
+    const note = fixes.getByRole("list", { name: "Provjerite sami" }).getByRole("listitem").filter({ hasText: "Razmak uz zagradu" });
+    await note.scrollIntoViewIfNeeded();
+    await settle(page);
+    await axe(page, info, `sitnice-${width}`);
+
+    await percent.getByRole("button", { name: "Popravi" }).click();
+    await items.filter({ hasText: "Nedostaje razmak nakon rečenice" }).filter({ hasText: "Probni kraj" }).getByRole("button", { name: "Popravi" }).click();
+    await expect.poll(() => sheet.evaluate((el) => el.textContent)).toContain("Probni kraj. Novi udio je 5\u00a0% ( probno).");
+    await note.getByRole("button", { name: "Pokaži u tekstu" }).click();
+    await expect(page.getByRole("dialog", { name: "Svi alati pregleda" })).toHaveCount(0);
+    await expect(sheet).toBeFocused();
+  });
+}

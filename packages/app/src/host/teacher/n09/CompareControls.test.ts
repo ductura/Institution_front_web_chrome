@@ -1,0 +1,38 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { replayBlocks } from "@/components/replay/replay-view";
+import { canonicalToTiptapV4 } from "@/editor";
+import { chapterDifferences } from "./chapter-differences";
+import { CompareControls } from "./CompareControls";
+import { comparePages } from "./comparison";
+
+const NOTE = "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.";
+
+function status(before: object[], after: object[], open = false) {
+  const nodes = (content: object[]) => replayBlocks(canonicalToTiptapV4({ schemaVersion: 4, nodes: content, sources: [] } as never))!;
+  const [a, b] = [nodes(before), nodes(after)];
+  const chapters = chapterDifferences(a, b, comparePages(a, b));
+  const ignore = () => undefined;
+  return renderToStaticMarkup(createElement(CompareControls, {
+    spans: [], first: null, second: null, firstLabel: "", secondLabel: "", onFirst: ignore, onSecond: ignore,
+    chapters, chapter: open ? chapters[0]! : null, onChapter: ignore, onlyChanged: false, onOnlyChanged: ignore,
+    coverChanged: false, firstLater: false, gap: false,
+  }));
+}
+
+const text = (value: string) => ({ type: "text", text: value, marks: [] });
+const paragraph = (value: string, note = "Vidi prilog.") => ({ type: "paragraph", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", children: [text(value), { type: "footnote", text: note }] });
+const table = (cell: string) => ({ type: "table", id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", rows: [["Skupina", "Broj"], ["Prva", cell]], header: true, stripes: false, landscape: false, title: "Uzorak" });
+
+it("says that a counted change in a table or a footnote has no mark on the page", () => {
+  expect(status([table("12")], [table("123")])).toContain(`Dodano znakova: 1. Uklonjeno: 0. ${NOTE}`);
+  expect(status([paragraph("Opis")], [paragraph("Opis", "Vidi.")], true)).toContain(NOTE);
+});
+
+it("leaves the sentence out when every counted change is marked, or nothing differs", () => {
+  const marked = status([paragraph("Opis"), table("12")], [paragraph("Opis!"), table("12")]);
+  expect(marked).toContain("Dodano znakova: 1. Uklonjeno: 0.");
+  expect(marked).not.toContain(NOTE);
+  expect(status([table("12")], [table("12")])).not.toContain(NOTE);
+});

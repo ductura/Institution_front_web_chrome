@@ -3,14 +3,15 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import commentStyles from "@/components/teacher/LiveWorkView.module.css";
-import "./katex/katex.css";
 
 import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
-import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
@@ -19,8 +20,7 @@ import V4Image from "./V4Image";
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
  * local), code with line numbers (never run), box, table and images from the authorized attachment
- * route. The KaTeX stylesheet is a local copy (`./katex/`, fonts included): a specifier through the
- * package `dist` folder is an unwaivable "test file import" in src/client/no-direct-api.test.ts. Nothing is editable and no link is followed: a link mark shows its text only.
+ * route. paint.ts loads the formula styles, the same ones as in the editor. Nothing is editable and no link is followed: a link mark shows its text only.
  */
 type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 
@@ -77,9 +77,9 @@ function Block({ node, number, marks }: {
   }
 }
 
-/** A v5 list item's level (1 or 2) as an indent the reader sees; level 0 and every v1 to v4 item stay as they were. */
+/** A v5 list item's level (1 to 8) as an indent the reader sees; level 0 and every v1 to v4 item stay as they were. */
 function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { marginInlineStart: string } } {
-  const level = node.level === 1 || node.level === 2 ? node.level : 0;
+  const level = listLevelOf(node.level);
   return level === 0 ? {} : { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } };
 }
 
@@ -87,7 +87,7 @@ export function Formula({ tex, display, itemId }: { tex: string; display: boolea
   const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
   const out = renderTex(tex, display);
   if (out.html === "") return <code {...item}>{tex}</code>;
-  const body = <span dangerouslySetInnerHTML={{ __html: out.html }} />;
+  const body = <FormulaHtml html={out.html} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
   return display ? <div {...item}>{body}</div> : body;
   return (
@@ -122,7 +122,7 @@ function Inline({ node }: { node: InlineNodeV4 }) {
     case "footnote": {
       const number = references.footnoteNumbers.get(node);
       if (node.type === "citation" && number === undefined) {
-        return <span data-atom={node.type}>{references.citations.get(node) ?? text.citationOrphan}</span>;
+        return <span data-atom={node.type}>{references.citations.get(node) ?? MISSING_SOURCE}</span>;
       }
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }

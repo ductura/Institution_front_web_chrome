@@ -1,28 +1,6 @@
 [
   {
     "moduli": [
-      "src/repair/repair-outcome.ts",
-      "src/repair/repair-outcome-verified.ts",
-      "src/analysis/repair-regression.ts"
-    ],
-    "sto": "Nakon popravka kaže što je stvarno riješeno, što nije i je li se nešto pokvarilo",
-    "gdje": "stranica Popravak i popravak pri uvozu",
-    "korist": "velika",
-    "trud": "mali",
-    "zadatak": "DAN-1665"
-  },
-  {
-    "moduli": [
-      "src/core/"
-    ],
-    "sto": "Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost",
-    "gdje": "editor, kartica Provjere, umjesto kopije u `lekta-core`",
-    "korist": "velika",
-    "trud": "srednji",
-    "zadatak": "DAN-1633"
-  },
-  {
-    "moduli": [
       "src/citations/verify-existence.ts",
       "src/citations/crossref-text.ts",
       "src/citations/bibliography-enrichment.ts"
@@ -149,6 +127,16 @@
     "korist": "srednja",
     "trud": "mali",
     "zadatak": "DAN-1635"
+  },
+  {
+    "moduli": [
+      "src/profiles/program-notes.ts"
+    ],
+    "sto": "Napomena za program kojem fakultet ne propisuje pravila: provjera je tada samo opća",
+    "gdje": "ondje gdje student vidi profil po kojem se rad provjerava",
+    "korist": "mala",
+    "trud": "mali",
+    "zadatak": "DAN-1672"
   },
   {
     "moduli": [
@@ -314,5 +302,14 @@
     ],
     "sto": "Obrada datoteke na Lektinu poslužitelju",
     "razlog": "Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`."
+  },
+  {
+    "moduli": [
+      "src/core/index.ts",
+      "src/core/from-paragraphs.ts",
+      "src/core/types.ts"
+    ],
+    "sto": "Ulazna vrata jezgre, čitač odlomaka iz .docx-a i tipovi",
+    "razlog": "Ductura model dokumenta gradi iz editora, provjere uvozi izravno, a od tipova preuzima samo opis."
   }
 ]

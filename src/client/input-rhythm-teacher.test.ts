@@ -131,7 +131,7 @@ describe("assignment switch", () => {
     const task = () => assignmentRhythmPort(apiAnswering(200, off).call, TASK);
     for (const answer of [await course().read(), await course().set(true), await course().set(false),
       await task().read(), await task().set(true), await task().set(false), await task().reset!()]) {
-      expect(answer).toEqual({ kind: "unavailable", offByFaculty: true });
+      expect(answer).toEqual({ kind: "offByFaculty" });
     }
   });
 

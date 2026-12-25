@@ -67,11 +67,13 @@ function Rows({ call, assignmentId, submitted, onChanged, onSignedOut }: Props) 
     setRead(next);
     setBusy(false);
     close();
+    // Another tab or colleague changed it first: the rows now show that state, so there is nothing to warn about.
+    const changedElsewhere = outcome.kind === "conflict" && read?.kind === "ready" && next.kind === "ready" && next.state !== read.state;
     if (outcome.kind === "done") setNote({ tone: "status", text: t.done[asked] });
-    else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict[asked] : outcome.kind === "notFound" ? t.notHolder : t.unknown });
+    else if (!changedElsewhere) setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict[asked] : outcome.kind === "notFound" ? t.notHolder : t.unknown });
     // Turning on is refused after the first submission, which this page's list does not hold yet.
     const outdated = asked === "enable" && outcome.kind === "conflict";
-    if (outcome.kind === "done" || outcome.kind === "unknown" || outdated) onChanged();
+    if (outcome.kind === "done" || outcome.kind === "unknown" || outdated || changedElsewhere) onChanged();
   }
 
   if (read === null || read.kind === "signedOut" || read.kind === "notFound") return null;

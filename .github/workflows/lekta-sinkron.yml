@@ -3,6 +3,8 @@
 # Lekta (danielrisavi77-create/Lekta) is public and tags each release vX.Y.Z (Lekta L4, DAN-1627). The
 # version in its package.json is the floor of the tag, not the last tag (Lekta docs/STANJE.md): a release
 # raises the tag's patch and leaves package.json alone, so only a tag below that version is refused.
+# Only a tag whose commit was itself Lekta's master counts: another branch holds code Lekta has not reviewed.
+# The pinned release has to be part of the picked one, by hand too, so the package never goes back.
 # A tag in another repository cannot start this workflow without a token there, so the workflow looks for
 # a new tag itself: every day, and by hand with a tag of choice.
 # A new tag is applied with scripts/lekta-sinkron.mjs and the package's own guards run on the result
@@ -34,6 +36,7 @@ concurrency:
 
 jobs:
   sinkron:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -48,18 +51,41 @@ jobs:
         run: |
           set -euo pipefail
           L="$RUNNER_TEMP/lekta"
-          tag="${WANTED:-$(git -C "$L" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)}"
-          if [ -z "$tag" ]; then echo "Lekta has no release tag yet; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$tag is not vX.Y.Z"; exit 1; }
-          version="$(git -C "$L" show "$tag:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+          [ "$(git -C "$L" rev-parse --is-shallow-repository)" = "false" ] || { echo "::error::Lekta was not read whole"; exit 1; }
+          # The first-parent line: a commit that only passed through a merged branch was never Lekta's master.
+          git -C "$L" rev-list --first-parent refs/remotes/origin/master > "$RUNNER_TEMP/lekta-master" || { echo "::error::Lekta's master cannot be read"; exit 1; }
+          on_master() { grep -qxF "$1" "$RUNNER_TEMP/lekta-master"; }
+          commit_of() { git -C "$L" rev-parse --verify --quiet "refs/tags/$1^{commit}"; }
+          if [ -n "$WANTED" ]; then
+            [[ "$WANTED" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The tag asked for is not vX.Y.Z"; exit 1; }
+            tag="$WANTED"
+            sha="$(commit_of "$tag")" || { echo "::error::Lekta has no tag $tag"; exit 1; }
+            on_master "$sha" || { echo "::error::$tag is not on Lekta's master"; exit 1; }
+          else
+            tag="" sha=""
+            git -C "$L" for-each-ref --sort=-v:refname --format='%(refname:strip=2)' refs/tags > "$RUNNER_TEMP/lekta-tags"
+            while read -r name; do
+              [[ "$name" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+              sha="$(commit_of "$name")" || { echo "::error::$name is not a commit"; exit 1; }
+              if on_master "$sha"; then tag="$name"; break; fi
+              echo "::warning::$name is not on Lekta's master; it is left out."
+            done < "$RUNNER_TEMP/lekta-tags"
+            if [ -z "$tag" ]; then echo "Lekta has no release tag on master; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          version="$(git -C "$L" show "$sha:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Lekta's package.json version ($version) is not X.Y.Z"; exit 1; }
           lowest="$(printf '%s\n' "$version" "${tag#v}" | sort -V | sed -n 1p)"
           [ "$lowest" = "$version" ] || { echo "::error::$tag is below Lekta's package.json ($version)"; exit 1; }
-          sha="$(git -C "$L" rev-parse --verify "$tag^{commit}")"
           pinned="$(node -p 'require("./packages/lekta/LEKTA-PIN.json").sha')"
           branch="claude/lekta-sinkron-$tag"
           if [ "$sha" = "$pinned" ]; then echo "The pin is already $tag ($sha)."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then echo "$branch exists; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Never back: the pinned release is part of the picked one. 1 says it is not; anything else is a failed read.
+          rc=0; git -C "$L" merge-base --is-ancestor "$pinned" "$sha" || rc=$?
+          [ "$rc" -ne 1 ] || { echo "::error::$tag does not contain the pinned release ($pinned); the package never goes back"; exit 1; }
+          [ "$rc" -eq 0 ] || { echo "::error::The pinned release ($pinned) cannot be compared with $tag"; exit 1; }
+          rc=0; git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null || rc=$?
+          if [ "$rc" -eq 0 ]; then echo "$branch exists; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$rc" -eq 2 ] || { echo "::error::The branches of this repository cannot be read"; exit 1; }
           { echo "go=true"; echo "tag=$tag"; echo "sha=$sha"; echo "branch=$branch"; } >> "$GITHUB_OUTPUT"
       - if: steps.tag.outputs.go == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

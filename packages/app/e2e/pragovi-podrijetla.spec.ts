@@ -1,7 +1,7 @@
 // ARH-E5 (D-298): the faculty's origin thresholds, read and written through the v2 routes.
 import AxeBuilder from "@axe-core/playwright";
 
-import { settle } from "./a11y/check";
+import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -40,49 +40,50 @@ const PASTED: Row = { origin: "pasted_unknown", thresholdPercent: 15, strictness
 for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as const) {
   test(`administrator upisuje i uklanja prag, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
     const writes = await fake(page, [PASTED]);
     await page.goto(PATH);
-    const typed = page.locator('[data-origin="typed"]');
+    const imported = page.locator('[data-origin="imported_file"]');
     const save = page.getByRole("button", { name: "Spremi", exact: true });
-    await expect(page.locator("[data-origin]")).toHaveCount(6);
-    await expect(typed).toContainText("Bez praga");
+    await expect(page.locator("[data-origin]")).toHaveCount(5);
+    await expect(imported).toContainText("Bez praga");
+    await setTheme(page, colorScheme);
     await axe(page);
     // Nothing to save until a value changes.
     await expect(save).toHaveCount(0);
 
     // A percent that is not a whole number from 0 to 100 stays in the browser, and the field says why.
-    await typed.getByRole("textbox").fill("130");
-    await typed.getByRole("combobox").selectOption("hard");
+    await imported.getByRole("textbox").fill("130");
+    await imported.getByRole("combobox").selectOption("hard");
     await save.click();
-    await expect(typed.getByRole("textbox")).toBeFocused();
-    await expect(typed).toContainText("Upišite cijeli broj od 0 do 100.");
+    await expect(imported.getByRole("textbox")).toBeFocused();
+    await expect(imported).toContainText("Upišite cijeli broj od 0 do 100.");
     await axe(page);
     expect(writes).toEqual([]);
 
-    await typed.getByRole("textbox").fill("40");
+    await imported.getByRole("textbox").fill("40");
     await save.click();
     await expect(page.getByText("Prag je spremljen na poslužitelju.")).toBeVisible();
-    await expect(typed).toContainText("40 %, strogi");
+    await expect(imported).toContainText("40 %, strogi");
     await expect(save).toHaveCount(0);
 
     await page.locator('[data-origin="pasted_unknown"]').getByRole("button", { name: /^Ukloni prag/ }).click();
     await expect(page.locator('[data-origin="pasted_unknown"]')).toContainText("Bez praga");
-    expect(writes).toEqual(["PUT typed 40 hard", "DELETE pasted_unknown"]);
+    expect(writes).toEqual(["PUT imported_file 40 hard", "DELETE pasted_unknown"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
 
-test("spremljen prag za sedmu vrstu se vidi, a nakon uklanjanja redak nestaje", async ({ page }) => {
-  const writes = await fake(page, [PASTED, { origin: "unknown_input", thresholdPercent: 20, strictness: "hard" }]);
+test("D-343, D-345: prag koji stariji poslužitelj još vraća za tipkano i nepoznat unos nema redak, a ostali rade", async ({ page }) => {
+  const writes = await fake(page, [PASTED, { origin: "typed", thresholdPercent: 90, strictness: "hard" }, { origin: "unknown_input", thresholdPercent: 20, strictness: "hard" }]);
   await page.goto(PATH);
-  const seventh = page.locator('[data-origin="unknown_input"]');
-  await expect(seventh).toContainText("20 %, strogi");
+  await expect(page.locator("[data-origin]")).toHaveCount(5);
+  await expect(page.locator('[data-origin="typed"], [data-origin="unknown_input"]')).toHaveCount(0);
+  const pasted = page.locator('[data-origin="pasted_unknown"]');
+  await expect(pasted).toContainText("15 %, blagi");
   await axe(page);
-  await seventh.getByRole("button", { name: /^Ukloni prag/ }).click();
-  await expect(seventh).toHaveCount(0);
-  await expect(page.locator("[data-origin]")).toHaveCount(6);
-  expect(writes).toEqual(["DELETE unknown_input"]);
+  await pasted.getByRole("button", { name: /^Ukloni prag/ }).click();
+  await expect(pasted).toContainText("Bez praga");
+  expect(writes).toEqual(["DELETE pasted_unknown"]);
 });
 
 test("nastavnik ne vidi pragove fakulteta", async ({ page }) => {

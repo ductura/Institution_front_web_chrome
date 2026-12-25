@@ -19683,6 +19683,38 @@
                       }
                     }
                   }
+                },
+                "sessionRestores": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "from",
+                          "to",
+                          "restored"
+                        ],
+                        "properties": {
+                          "from": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                            "type": "string"
+                          },
+                          "to": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                            "type": "string"
+                          },
+                          "restored": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -98708,6 +98740,24 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "rubricVersion": {
+                          "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "justificationRubricVersion": {
+                          "minimum": 0,
+                          "maximum": 2147483647,
+                          "type": "integer"
                         }
                       }
                     },
@@ -98877,6 +98927,24 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "rubricVersion": {
+                        "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "justificationRubricVersion": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
                       }
                     }
                   }
@@ -99915,6 +99983,32 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "rubricVersion": {
+                          "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "justificationRubricVersion": {
+                          "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     },
@@ -100094,6 +100188,32 @@
                                   "type": "number"
                                 }
                               }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rubricVersion": {
+                          "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "justificationRubricVersion": {
+                          "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
                             },
                             {
                               "type": "null"
@@ -100284,6 +100404,32 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "rubricVersion": {
+                        "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "justificationRubricVersion": {
+                        "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -100421,6 +100567,12 @@
           "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
           "description": "ARH-C1: one key per press of the button, repeated when the same request is sent again. The same key with the same content writes nothing more and answers as the first time, from what is stored now; with other content it is 409 conflict. Kept for 24 hours, for the caller and this action only. Without the field every request is a new one.",
           "type": "string"
+        },
+        "rubricVersion": {
+          "minimum": 0,
+          "maximum": 2147483647,
+          "description": "OC-7: the rubric version the teacher was shown (teacher.assignment-rubric.get; 0 without an own rubric). Another one than the one in force is 409 conflict and nothing is written. The same grade under a newer version is then a new entry and needs no reason. Without the field a new value records the version in force, which does not prove what the teacher was shown, and a value already written keeps its own version, also when it is published.",
+          "type": "integer"
         }
       }
     },
@@ -100626,6 +100778,32 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "rubricVersion": {
+                          "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "justificationRubricVersion": {
+                          "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     },
@@ -100805,6 +100983,32 @@
                                   "type": "number"
                                 }
                               }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rubricVersion": {
+                          "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "justificationRubricVersion": {
+                          "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                          "anyOf": [
+                            {
+                              "minimum": 0,
+                              "maximum": 2147483647,
+                              "type": "integer"
                             },
                             {
                               "type": "null"
@@ -100990,6 +101194,32 @@
                                 "type": "number"
                               }
                             }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rubricVersion": {
+                        "description": "OC-7: the rubric version in force when this value was written; 0 is the default rubric. null is not recorded: a grade written before versions were kept, never filled in later.",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "justificationRubricVersion": {
+                        "description": "OC-7: the rubric version of the justification the entry was published with, which may differ from rubricVersion; null for an unpublished entry.",
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 2147483647,
+                            "type": "integer"
                           },
                           {
                             "type": "null"
@@ -147158,6 +147388,18 @@
                       }
                     }
                   }
+                },
+                "printVersion": {
+                  "description": "The version of the printing of citations, notes, bibliography and page setup: for a submitted work the one the submission was made under, also after the printing is corrected; for a work in progress, withdrawn or returned the one a submission would record now. null: the submission has no known version. A client that does not know the version, or gets null, must not show the work under another one. Absent from an older server, which knows only version 1.",
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -147234,6 +147476,18 @@
                     {
                       "const": "fusnote",
                       "type": "string"
+                    }
+                  ]
+                },
+                "printVersion": {
+                  "description": "The version of the printing of citations, notes, bibliography and page setup: for a submitted work the one the submission was made under, also after the printing is corrected; for a work in progress, withdrawn or returned the one a submission would record now. null: the submission has no known version. A client that does not know the version, or gets null, must not show the work under another one. Absent from an older server, which knows only version 1.",
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
                     }
                   ]
                 }
@@ -151191,6 +151445,18 @@
                             "type": "string"
                           }
                         ]
+                      },
+                      "printVersion": {
+                        "description": "The version of the printing of citations, notes, bibliography and page setup: for a submitted work the one the submission was made under, also after the printing is corrected; for a work in progress, withdrawn or returned the one a submission would record now. null: the submission has no known version. A client that does not know the version, or gets null, must not show the work under another one. Absent from an older server, which knows only version 1.",
+                        "anyOf": [
+                          {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -151285,6 +151551,18 @@
                             "type": "string"
                           }
                         ]
+                      },
+                      "printVersion": {
+                        "description": "The version of the printing of citations, notes, bibliography and page setup: for a submitted work the one the submission was made under, also after the printing is corrected; for a work in progress, withdrawn or returned the one a submission would record now. null: the submission has no known version. A client that does not know the version, or gets null, must not show the work under another one. Absent from an older server, which knows only version 1.",
+                        "anyOf": [
+                          {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -151304,6 +151582,216 @@
       ],
       "404": [
         "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.admin-rhythm-units.get": {
+    "path": "/api/v1/institution/admin/input-rhythm",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the switch of every unit",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "units"
+              ],
+              "properties": {
+                "units": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "unitId",
+                      "name",
+                      "enabled",
+                      "changedByName",
+                      "changedAt"
+                    ],
+                    "properties": {
+                      "unitId": {
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "changedByName": {
+                        "anyOf": [
+                          {
+                            "minLength": 1,
+                            "maxLength": 511,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "changedAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.admin-rhythm-unit.put": {
+    "path": "/api/v1/institution/admin/input-rhythm",
+    "method": "PUT",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "unitId",
+        "enabled"
+      ],
+      "properties": {
+        "unitId": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the unit and its switch",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "unitId",
+                "enabled"
+              ],
+              "properties": {
+                "unitId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"

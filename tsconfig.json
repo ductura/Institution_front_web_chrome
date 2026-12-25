@@ -1,8 +1,7 @@
 {
-  // WEB-01 (Ductus#2028 c.7008147932): the Next.js App Router over src/app.
-  // src/_cekanje holds the pages and components that still read the database
-  // directly (@/server, withActor); it is outside src/app and excluded here,
-  // so Next neither routes nor builds it. Each page PR brings its files back.
+  // The page middleware (src/middleware.ts), which the build of packages/app
+  // takes from here. Every other package checks its own files (`pnpm -r run
+  // typecheck`).
   "extends": "./packages/ui/tsconfig.json",
   "compilerOptions": {
     // WEB-TEST-BRZINA: `pnpm typecheck` keeps what it learned in .tsbuildinfo
@@ -17,7 +16,6 @@
     // because pages reach the source of @ductura/editor-core, which passes it.
     // No temporary exception (WEB-14b) may turn it off again.
     "noUncheckedIndexedAccess": true,
-    "plugins": [{ "name": "next" }],
     // Same bridge as src/components/tsconfig.json: "@/" of the code copied
     // from Ductus, editor and domain paths in @ductura/editor-core.
     "paths": {
@@ -42,6 +40,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["next-env.d.ts", "next.config.ts", "src/app", "src/middleware.ts", ".next/types/**/*.ts", "packages/ui/src/css-modules.d.ts"],
-  "exclude": ["node_modules", "src/_cekanje", "src/app/vitest.config.ts", "**/*.test.ts", "**/*.test.tsx"]
+  "include": ["src/middleware.ts"],
+  "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx"]
 }

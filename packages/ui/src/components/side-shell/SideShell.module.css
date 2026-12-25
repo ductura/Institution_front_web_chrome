@@ -215,7 +215,7 @@
   min-height: var(--row);
   padding: 0 var(--pad-x);
   color: var(--ink);
-  font: 500 24px / 1 var(--ff-display);
+  font: 500 24px / 1 var(--ff-brand);
   text-decoration: none;
 }
 

@@ -98,13 +98,13 @@ test("/podrijetlo opens the current student's draft and shows its composition be
   const vectors = JSON.parse(readFileSync(
     new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
   )) as typeof ContractVectors;
-  const composition = vectors.find(v => v.route === "work.origin-composition.get" && v.name === "composed")!.response.body;
+  const composition = vectors.find(v => v.route === "work.origin-composition-second.get" && v.name === "composed")!.response.body;
   await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works: [{
     workId, assignmentId: ID, assignmentTitle: "Ogledni seminar o gradskim vrtovima",
     courseId: COURSE, courseName: "Ogledni kolegij", academicYear: "2026/2027", dueAt: "2099-12-15T22:59:00.000Z",
     state: "in_progress", revision: 1, submittedAt: null, language: "hr",
   }] } }));
-  await page.route(`**/api/v1/works/${workId}/origin-composition`, route => route.fulfill({ json: composition }));
+  await page.route(`**/api/v1/works/${workId}/origin-composition/v2`, route => route.fulfill({ json: composition }));
   await page.keyboard.type("/podr");
   const option = page.getByRole("option", { name: /\/podrijetlo/ });
   await expect(option).toBeVisible();
@@ -112,6 +112,6 @@ test("/podrijetlo opens the current student's draft and shows its composition be
   await page.keyboard.press("Enter");
   // A dev server builds the provenance route on its first visit, so the soft navigation may take a while.
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}/podrijetlo-teksta$`), { timeout: 60_000 });
-  await expect(page.locator('li[data-kind="typed"]')).toContainText("60 %");
+  await expect(page.locator('li[data-kind="typed"]')).toContainText("50 %");
   await expect(page.locator('li[data-kind="imported_file"]')).toContainText("10 %");
 });

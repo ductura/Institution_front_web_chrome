@@ -4,9 +4,11 @@
 // numbers, heading and footnote format, empty paragraphs): a fixer that writes, moves or removes words is not on the
 // list below, and the sentences of the work are never touched. The host type-checks stricter than Lekta, so it sees
 // popravak.d.mts instead of this file; popravak.test.ts runs the real functions.
+import { detectPassRegressions, dropStaleFieldRegressions, splitTemplateFillRegressions } from '../src/analysis/repair-regression.ts';
 import { applyFixers } from '../src/repair/apply-fixers.ts';
 import { DEEP_CAPABLE, defaultSelectedItems } from '../src/repair/default-selection.ts';
 import { DOCX_MAX_UPLOAD_BYTES } from '../src/repair/docx-budget.ts';
+import { verifiedOutcomeFrom } from '../src/repair/repair-outcome-verified.ts';
 import { ensureRepairMapHeavy, repairEntriesFor } from '../src/profiles/profile-runtime-maps.ts';
 import {
   buildRepairableItems, footnoteSpacingRepairableItem, footnoteTypographyRepairableItem, headingFormatRepairableItem,
@@ -57,7 +59,7 @@ export async function planFromReport(report, profileId, workType) {
   return defaultSelectedItems(all)
     .filter((item) => FORM_FIXERS.includes(item.fixerId))
     .filter((item) => (seen.has(item.ruleId) ? false : (seen.add(item.ruleId), true)))
-    .map((item) => ({ ruleId: item.ruleId, fixerId: item.fixerId, label: item.label, params: item.params }));
+    .map((item) => ({ ruleId: item.ruleId, fixerId: item.fixerId, label: item.label, params: item.params, matchKeys: item.matchKeys ?? [] }));
 }
 
 /**
@@ -86,4 +88,26 @@ export async function applyRepair(file, items) {
     fixerId: i.fixerId, ruleId: i.ruleId, params: DEEP_CAPABLE.has(i.fixerId) ? { ...i.params, deep: true } : i.params,
   }));
   return applyFixers(bytes, requests);
+}
+
+/**
+ * What the repair really solved, from the checks before it and the checks of the repaired copy, the way Lekta's own
+ * page puts it together: a check counts as solved only when it failed before and passes now, never because the score
+ * rose. A table of contents Word will refresh on opening is not counted as broken. Titles of checks, not ids.
+ * @param {any} before Lekta's report of the work
+ * @param {any} after Lekta's report of the repaired copy
+ * @param {{ ruleId: string; matchKeys?: string[] }[]} items the repairs that were asked for
+ * @param {string[]} skipped rule ids Lekta skipped
+ */
+export function repairOutcome(before, after, items, skipped) {
+  const selected = items.map((i) => ({ ...i, matchKeys: i.matchKeys ?? [] }));
+  const verified = verifiedOutcomeFrom({ before: before.checks, after: after.checks, selected, skippedRuleIds: skipped, integrity: 'passed' });
+  const broken = splitTemplateFillRegressions(dropStaleFieldRegressions(detectPassRegressions(before.checks, after.checks), after), after.checks);
+  const titles = new Map([...after.checks, ...before.checks].filter((c) => c.id).map((c) => [c.id, c.title]));
+  const named = (/** @type {string[]} */ ids) => ids.map((id) => titles.get(id) ?? id);
+  return {
+    resolved: named(verified.resolvedIds),
+    unresolved: named([...verified.unresolvedIds, ...verified.skippedIds]),
+    broken: broken.regressions.map((r) => r.title),
+  };
 }

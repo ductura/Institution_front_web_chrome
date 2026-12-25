@@ -10,7 +10,7 @@
 import type { LiveBlock, LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
 import { blockText, commentBlocks } from "../../../../../../src/components/teacher/comment-place";
 import { runCore } from "../../editor/lekta-core/report";
-import { bodyWords } from "../../editor/lekta-core/scope";
+import { bodyWords } from "../../../../../lekta/ductura/jezgra.mjs";
 import type { CoreBlock, CoreBlockKind, CoreDoc, CoreReport } from "../../editor/lekta-core/types";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { duration, period, sessionsCount, at, type SummaryDetails } from "../n10/model";

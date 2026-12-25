@@ -38,8 +38,8 @@
   white-space: nowrap;
 }
 
-/* The status of every student under the ZIP file: a line of its own, small buttons, their note beside them. */
-.status { border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
+/* The status of every student under the ZIP file: a line of its own, small buttons, their note beside them. They sit beside this screen's own buttons and take their corners. */
+.status { --export-radius: var(--radius-control); border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
 .status > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: 0; }
 .status > div > div { display: flex; flex-wrap: wrap; }
 .status > div > p { flex: 1 1 280px; }

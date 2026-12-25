@@ -19,7 +19,7 @@ function Fixture() {
   const editor = useEditor({ extensions: createEditorExtensions(""), editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Tekst rada" } } });
   return <main style={{ margin: 16 }}><h1>Ogledni rad</h1>
     <Button onClick={() => setSaved(true)}>Spremi</Button>
-    <EditorHelpMenu onSelect={setView} />
+    <EditorHelpMenu editor={editor} onSelect={setView} />
     {saved && <p>Ogledni rad je spremljen.</p>}
     <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help}
       notice={{ course: "Ogledni kolegij", title: "Ogledni rad", due: "1. prosinca", length: { min: 10, max: 20 }, instructions: <p>Ogledna uputa.</p> }} />

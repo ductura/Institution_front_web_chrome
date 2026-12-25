@@ -4,6 +4,7 @@
  * (added / duplicates / rejected) is always shown whole and nothing is cut silently.
  */
 import { parseReferences, type Author, type RefRecord } from "../student/import-refs";
+import type { ApiCall } from "../../../shared/api-call.ts";
 
 export type LiteratureFormat = "bibtex" | "ris" | "csl-json";
 
@@ -121,11 +122,7 @@ export type ExportOutcome =
   | { readonly kind: "done"; readonly fileName: string; readonly count: number; readonly text: string }
   | { readonly kind: "signedOut" | "notFound" | "tooLarge" | "invalid" | "unavailable" };
 
-type Answer = { ok: boolean; status: number; body?: unknown };
-export type LiteratureCall = {
-  (id: "student.work-sources.import.post", input: { params: { assignmentId: string }; query: undefined; body: { format: LiteratureFormat; text: string } }): Promise<Answer>;
-  (id: "student.work-sources.export.get", input: { params: { assignmentId: string }; query: { format: LiteratureFormat }; body: undefined }): Promise<Answer>;
-};
+export type LiteratureCall = ApiCall<"student.work-sources.import.post" | "student.work-sources.export.get">;
 
 const REASONS: readonly string[] = ["missing_title", "missing_author", "missing_field", "unsupported_type", "invalid_record", "list_full"];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -139,8 +136,9 @@ export async function importLiterature(call: LiteratureCall, assignmentId: strin
     if (a.status === 404) return { kind: "notFound" };
     if (a.status === 413) return { kind: "tooLarge" };
     if (a.status === 422) return { kind: "invalid" };
-    const b = a.body;
-    if (!a.ok || a.status !== 200 || !isObject(b) || !Array.isArray(b.imported) || !Array.isArray(b.duplicates) || !Array.isArray(b.rejected)) return { kind: "unavailable" };
+    if (!a.ok) return { kind: "unavailable" };
+    const b: unknown = a.body;
+    if (a.status !== 200 || !isObject(b) || !Array.isArray(b.imported) || !Array.isArray(b.duplicates) || !Array.isArray(b.rejected)) return { kind: "unavailable" };
     const rejected: { index: number; reason: RejectReason; field?: string }[] = [];
     for (const r of b.rejected) {
       if (!isObject(r) || typeof r.index !== "number" || typeof r.reason !== "string" || !REASONS.includes(r.reason)) return { kind: "unavailable" };
@@ -159,8 +157,9 @@ export async function exportLiterature(call: LiteratureCall, assignmentId: strin
     if (a.status === 404) return { kind: "notFound" };
     if (a.status === 413) return { kind: "tooLarge" };
     if (a.status === 422) return { kind: "invalid" };
-    const b = a.body;
-    if (!a.ok || a.status !== 200 || !isObject(b) || typeof b.text !== "string" || typeof b.fileName !== "string" || typeof b.count !== "number") return { kind: "unavailable" };
+    if (!a.ok) return { kind: "unavailable" };
+    const b: unknown = a.body;
+    if (a.status !== 200 || !isObject(b) || typeof b.text !== "string" || typeof b.fileName !== "string" || typeof b.count !== "number") return { kind: "unavailable" };
     return { kind: "done", fileName: exportFileName(b.fileName, format), count: b.count, text: b.text };
   } catch {
     return { kind: "unavailable" };

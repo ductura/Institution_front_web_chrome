@@ -28,6 +28,8 @@ export type CrossReferenceTarget = {
   text: string;
   label: string;
   inPicker: boolean;
+  /** The source of a formula, for the drawing beside its number; a list never shows it as text. */
+  tex?: string;
 };
 
 /** Targets under the v3/v4 document contracts, with current positions and numbers. */
@@ -64,9 +66,9 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     if (!isCrossReferenceTarget(id)) return;
     const text = group === "equations" ? `(${number})` : `${prefix} ${number}`;
     const value = node.attrs[title];
-    const detail = typeof value === "string" ? (group === "equations" ? value.slice(0, 28) : value) : "";
-    const label = detail && group !== "equations" ? `${text}. ${detail}` : `${text} ${detail}`.trimEnd();
-    targets.push({ id, pos, group, text, label, inPicker: true });
+    const detail = typeof value === "string" ? value : "";
+    if (group === "equations") targets.push({ id, pos, group, text, label: `Formula ${text}`, tex: detail, inPicker: true });
+    else targets.push({ id, pos, group, text, label: detail ? `${text}. ${detail}` : text, inPicker: true });
   });
   return targets;
 }

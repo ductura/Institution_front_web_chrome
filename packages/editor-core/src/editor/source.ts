@@ -26,6 +26,10 @@
  * - A dictated phrase (`asDictation`, DIKTAT-GOVOR-WEB-LOGIKA) is `keyless-input`
  *   without a DOM event: our own server recognised the student's speech and the
  *   toolbar wrote it. It is input without a key, never a paste.
+ * - A table cell (ED-CELIJA-PODRIJETLO, plan Ductus#2088) keeps its events from ProseMirror, so the observer
+ *   listens to them on the sheet itself. An event of a cell counts only for a change of that cell, and only
+ *   when it explains the whole difference of its text (`cell-source.ts`); an event outside cells never for a cell.
+ *   Between tasks the observer keeps one number, how many typed spaces at the cell's end the document trimmed.
  * - A find and replace (`asFindReplace`, DAN-507) is `unattributed` and an
  *   event of its own in the same way.
  */
@@ -37,8 +41,10 @@ import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
 import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
+import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
+import { isForeign } from "./foreign-change";
 
 /*
  * ORIG-REGISTAR-WEB: the marks below are kept by the transaction's identity, like `isStoredLoad`, not
@@ -177,6 +183,8 @@ export type SourceObservation = Readonly<{
   replacement: boolean;
   /** The kind of a trusted paste, cut or drop event. */
   clipboard: StandaloneSource | null;
+  /** The source of a change of a table's cells, already decided; absent for every other change. */
+  cell?: EvidenceSource;
 }>;
 
 export const NO_OBSERVATION: SourceObservation = Object.freeze({
@@ -187,6 +195,10 @@ export const NO_OBSERVATION: SourceObservation = Object.freeze({
   replacement: false,
   clipboard: null,
 });
+
+const CELL_EVENTS = ["keydown", "beforeinput", "paste", "drop", "cut", "compositionstart", "compositionend"] as const;
+/** After these the cell shows its new text and the document has taken what it takes. */
+const CELL_SETTLED = ["input", "paste", "cut"] as const;
 
 const EDITING_KEYS = new Set(["Enter", "Backspace", "Delete"]);
 const FORMAT_KEYS = new Set(["b", "B", "i", "I"]);
@@ -367,43 +379,43 @@ export class SourceObserver {
   private composedText: string | null = null;
   private clearing = false;
 
+  /** The cell the events of this task came to; null for the running text. */
+  private cell: SeenCell | null = null;
+  /** What the clipboard, or a drag, brings into the cell; kept like `inputData`. */
+  private cellData: string | null = null;
+  /** A trusted key or input that only removes text in the cell. */
+  private cellRemoval = false;
+  /** The cell took something no event of this task explains, so none of its spaces are known. */
+  private unexplained = false;
+  /** Known spaces at the end of the cell for the event of this task: before it, and with those it brought. */
+  private spaces = { before: 0, with: 0 };
+  /** The spaces at the end of one cell that trusted events left and the document trimmed. No text and no time. */
+  private trimmed: { readonly element: Element; readonly count: number } | null = null;
+
   readonly plugin: Plugin = new Plugin({
     key: new PluginKey("evidenceSourceObserver"),
+    view: ({ dom }) => {
+      const see = (event: Event) => this.seeInCell(event);
+      const settle = () => this.settle();
+      const leave = (event: Event) => { if (event.target === this.trimmed?.element) this.trimmed = null; };
+      for (const type of CELL_EVENTS) dom.addEventListener(type, see, true);
+      for (const type of CELL_SETTLED) dom.addEventListener(type, settle);
+      dom.addEventListener("focusout", leave, true);
+      return { destroy: () => {
+        for (const type of CELL_EVENTS) dom.removeEventListener(type, see, true);
+        for (const type of CELL_SETTLED) dom.removeEventListener(type, settle);
+        dom.removeEventListener("focusout", leave, true);
+      } };
+    },
     props: {
-      handleKeyDown: (_view, event) => {
-        this.touch();
-        this.pendingKey = event.isTrusted ? typedKey(event) : null;
-        if (event.isTrusted && isKeymapKey(event)) this.seen.keymapKey = true;
-        return false;
-      },
-      handlePaste: (_view, event) => this.clipboard("paste", event),
-      handleDrop: (_view, event) => this.clipboard("drop", event),
+      handleKeyDown: (_view, event) => { this.aim(null); return this.key(event); },
+      handlePaste: (_view, event) => { this.aim(null); return this.clipboard("paste", event); },
+      handleDrop: (_view, event) => { this.aim(null); return this.clipboard("drop", event); },
       handleDOMEvents: {
-        beforeinput: (_view, event) => {
-          this.touch();
-          const key = this.pendingKey;
-          this.pendingKey = null;
-          if (!event.isTrusted) return false;
-          if (event.inputType === "insertReplacementText") {
-            this.seen.replacement = true;
-            // Chromium gives the suggested text in dataTransfer, not in data.
-            this.replacementText = event.data ?? event.dataTransfer?.getData("text/plain") ?? null;
-          }
-          else if (event.inputType === "insertCompositionText") {
-            this.seen.keylessInput = true;
-            this.compositionText = true;
-            if (event.data) this.composedText = event.data;
-          }
-          else if (event.inputType === "insertText") {
-            if (key !== null && event.data === key) this.seen.keyedInput = true;
-            else this.seen.keylessInput = true;
-            this.inputData = event.data;
-          }
-          return false;
-        },
-        cut: (_view, event) => this.clipboard("cut", event),
-        compositionstart: (_view, event) => this.composition(event),
-        compositionend: (_view, event) => this.composition(event),
+        beforeinput: (_view, event) => { this.aim(null); return this.input(event); },
+        cut: (_view, event) => { this.aim(null); return this.clipboard("cut", event); },
+        compositionstart: (_view, event) => { this.aim(null); return this.composition(event); },
+        compositionend: (_view, event) => { this.aim(null); return this.composition(event); },
       },
     },
   });
@@ -429,9 +441,26 @@ export class SourceObserver {
    * or composed text that changed, where it reads as that text (F-130, F-131).
    * A change that does not edit the document takes nothing.
    */
-  take(transactions: readonly Transaction[]): SourceObservation {
+  take(all: readonly Transaction[]): SourceObservation {
+    // Another writer's change is not what was seen here: that waits for this writer's own change.
+    const transactions = all.filter((tr) => !isForeign(tr));
+    if (transactions.length === 0 && all.length > 0) return NO_OBSERVATION;
     if (!transactions.some((tr) => tr.docChanged)) return this.observation;
     const seen = this.seen;
+    const table = tableChangeOf(transactions);
+    if (table !== null) {
+      const cell = this.sourceInCell(table);
+      const pasted = seen.pasted;
+      this.unexplained = cell === "unattributed";
+      if (this.unexplained) this.trimmed = null;
+      this.forget();
+      return { ...NO_OBSERVATION, cell, ...(cell === "paste" && pasted ? { pasted } : {}) };
+    }
+    // What came to a cell says nothing about the running text.
+    if (this.cell !== null) {
+      this.forget();
+      return NO_OBSERVATION;
+    }
     const text = insertedText(transactions);
     const sameText = this.inputData !== null && (text === this.inputData || typesWithSpaces(transactions, this.inputData));
     // Input without a key may also land shifted (a dictated phrase, ED-KEYLESS-FRAZA-WEB); a typed key may not.
@@ -458,6 +487,113 @@ export class SourceObserver {
     this.compositionText = false;
     this.replacementText = null;
     this.composedText = null;
+    this.cellData = null;
+    this.cellRemoval = false;
+  }
+
+  /** The events of one task belong to one place; another place starts anew. */
+  private aim(cell: SeenCell | null): void {
+    if (this.cell?.element !== cell?.element) this.forget();
+    this.cell = cell;
+  }
+
+  private key(event: KeyboardEvent): false {
+    this.touch();
+    this.pendingKey = event.isTrusted ? typedKey(event) : null;
+    if (event.isTrusted && isKeymapKey(event)) this.seen.keymapKey = true;
+    return false;
+  }
+
+  private input(event: InputEvent): false {
+    this.touch();
+    const key = this.pendingKey;
+    this.pendingKey = null;
+    if (!event.isTrusted) return false;
+    if (event.inputType === "insertReplacementText") {
+      this.seen.replacement = true;
+      // Chromium gives the suggested text in dataTransfer, not in data.
+      this.replacementText = event.data ?? event.dataTransfer?.getData("text/plain") ?? null;
+    }
+    else if (event.inputType === "insertCompositionText") {
+      this.seen.keylessInput = true;
+      this.compositionText = true;
+      if (event.data) this.composedText = event.data;
+    }
+    else if (event.inputType === "insertText") {
+      if (key !== null && event.data === key) this.seen.keyedInput = true;
+      else this.seen.keylessInput = true;
+      this.inputData = event.data;
+    }
+    return false;
+  }
+
+  /** An event of a table cell, before the cell acts on it. Events of the running text come through ProseMirror. */
+  seeInCell(event: Event): void {
+    const cell = cellOfEvent(event.target);
+    if (cell === null) return;
+    this.aim(cell);
+    this.unexplained = false;
+    if (event.type === "keydown") {
+      const pressed = event as KeyboardEvent;
+      this.key(pressed);
+      const deletes = pressed.key === "Backspace" || pressed.key === "Delete";
+      this.cellRemoval = pressed.isTrusted && deletes && !(pressed.ctrlKey && pressed.altKey);
+    } else if (event.type === "beforeinput") this.inputInCell(event as InputEvent);
+    else if (event.type === "compositionstart" || event.type === "compositionend") this.composition(event as CompositionEvent);
+    else this.clipboardInCell(event.type as StandaloneSource, event);
+    if (!event.isTrusted) return;
+    const before = this.trimmed?.element === cell.element ? this.trimmed.count : 0;
+    const brought = this.cellData ?? this.inputData ?? this.replacementText ?? this.composedText ?? "";
+    this.spaces = { before, with: before + spacesAtEnd(brought) };
+  }
+
+  private inputInCell(event: InputEvent): void {
+    // A native drag inside or into a cell is two inputs: the removal and the text it carries.
+    if (event.inputType === "insertFromDrop" || event.inputType === "deleteByDrag") this.clipboardInCell("drop", event);
+    else this.input(event);
+  }
+
+  private clipboardInCell(kind: StandaloneSource, event: Event): void {
+    this.clipboard(kind, event);
+    if (!event.isTrusted) return;
+    const data = kind === "paste" ? (event as ClipboardEvent).clipboardData : (event as DragEvent).dataTransfer;
+    const text = kind === "cut" ? null : (data?.getData("text/plain").replace(/\r\n/gu, " ") ?? null);
+    // A pasted text is trimmed before it is put in; a dragged one is not.
+    this.cellData = kind === "paste" ? text?.trim() ?? null : text;
+  }
+
+  /** The one source that explains the whole change of the table's cells, or none. */
+  private sourceInCell(change: TableChange): EvidenceSource {
+    const { seen, cell } = this;
+    if (cell === null || change.node !== cell.node || change.cells === null || change.cells.length === 0) return "unattributed";
+    // A chosen range is emptied by one key; only a cut of it has an event of its own.
+    if (change.range) return seen.clipboard === "cut" && change.cells.every(({ after }) => after === "") ? "cut" : "unattributed";
+    const [only] = change.cells;
+    if (change.cells.length !== 1 || only!.row !== cell.row || only!.column !== cell.column) return "unattributed";
+    const old = plain(only!.before);
+    const now = plain(only!.after);
+    const spaces = this.spaces.before;
+    const puts = (data: string | null) => data !== null && putsIn(old, now, plain(data), spaces);
+    const completes = (whole: string | null) => whole !== null && completesCell(old, now, plain(whole), spaces);
+    const removes = removesOnePart(old, now);
+    if (seen.clipboard !== null) {
+      const explained = seen.clipboard === "cut" ? removes : puts(this.cellData) || (seen.clipboard === "drop" && removes);
+      return explained ? seen.clipboard : "unattributed";
+    }
+    if (seen.replacement) return completes(this.replacementText) ? "system-replacement" : "unattributed";
+    if (seen.keyedInput) return puts(this.inputData) ? "editor" : "unattributed";
+    if (this.cellRemoval) return removes ? "editor" : "unattributed";
+    if (this.compositionText || seen.composing) return removes || completes(this.composedText) ? "keyless-input" : "unattributed";
+    return seen.keylessInput && puts(this.inputData) ? "keyless-input" : "unattributed";
+  }
+
+  /** After the cell took the event: which spaces at its end are still known. */
+  private settle(): void {
+    const { cell } = this;
+    if (cell === null) return;
+    const stored = cellOfEvent(cell.element);
+    const count = stored === null || this.unexplained ? 0 : spacesKept(cell, stored.text, this.spaces.with);
+    this.trimmed = count > 0 ? { element: cell.element, count } : null;
   }
 
   /** The first event of a task schedules the clearing at its end. */
@@ -466,6 +602,7 @@ export class SourceObserver {
     this.clearing = true;
     setTimeout(() => {
       this.forget();
+      this.cell = null;
       this.clearing = false;
     }, 0);
   }
@@ -511,6 +648,8 @@ export function sourceOfChange(
   if (uiEvent !== undefined) return observation.clipboard === uiEvent ? uiEvent : "unattributed";
   // 3b. A dictated phrase: input without a key, whatever else the task saw.
   if (transactions.some(isDictation)) return "keyless-input";
+  // 3c. A change of a table's cells: decided where the event and the cells were seen together.
+  if (observation.cell !== undefined) return observation.cell;
   // 4. Spelling or autocorrect of the browser.
   if (observation.replacement) return "system-replacement";
   // 5. A key typed or handled by the keymap.
@@ -524,7 +663,7 @@ export function sourceOfChange(
 /**
  * Records one change with its source. A paste, cut or drop is an event of
  * its own: the open event is closed before it, and it is closed after it.
- * Returns the source, or null when no transaction changed the document.
+ * Returns the source, or null when this writer changed nothing.
  */
 export function recordWithSource(
   recorder: EvidenceRecorder,
@@ -532,7 +671,27 @@ export function recordWithSource(
   observation: SourceObservation,
   at: number,
 ): EvidenceSource | null {
-  if (!transactions.some((tr) => tr.docChanged)) return null;
+  let source: EvidenceSource | null = null;
+  let own: Transaction[] = [];
+  const flush = () => {
+    if (own.some((tr) => tr.docChanged)) source = recordOwn(recorder, own, observation, at);
+    own = [];
+  };
+  // Decided for every transaction, not for the group: an own change can follow another writer's in one dispatch, or lead it.
+  for (const tr of transactions) {
+    if (!isForeign(tr)) {
+      own.push(tr);
+      continue;
+    }
+    flush();
+    // Another writer's change is in their record already.
+    if (tr.docChanged) recorder.continueAfter(tr.before, tr.doc);
+  }
+  flush();
+  return source;
+}
+
+function recordOwn(recorder: EvidenceRecorder, transactions: readonly Transaction[], observation: SourceObservation, at: number): EvidenceSource {
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);

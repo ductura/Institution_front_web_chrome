@@ -80,12 +80,12 @@ Stupci: **pojam** (što znači), **preporučeni izraz**, **ne rabiti** (nedoslje
 
 | # | Pojam | Preporučeni izraz | Ne rabiti | Gdje se koristi | Napomena |
 |---|---|---|---|---|---|
-| P-10a | Što je prošlo kroz uređivač (događaji) | **zapis** („praznina u zapisu”, „zapis je cjelovit i neizmijenjen od primitka”) | „log”, „integritet zapisa” (Rječnik), „nestali podaci” (Rječnik) | `student.recorded.*`, `howItWorks.recorded.*`, `teacher/provenance` | Uvijek bez ocjene (PRODUCT §5 pr. 3). |
+| P-10a | Što je prošlo kroz uređivač (događaji) | **zapis** („praznina u zapisu”, „zapis je cjelovit i neizmijenjen od primitka”) | „log”, „integritet zapisa” (Rječnik), „nestali podaci” (Rječnik) | `student.recorded.*`, `howItWorks.recorded.*`, `shared/provenance` | Uvijek bez ocjene (PRODUCT §5 pr. 3). |
 | P-10b | Popis radnji (pristup, praksa, dorada) | **dnevnik** („dnevnik pristupa”, „dnevnik prakse”, „dnevnik dorade”) | „log”, „zapisnik” | `student.access-log`, `teacher/practice-journal`, `teacher/fast-path` | „Zapisnik” je u kodu jednom („Učitavam zapisnik…”); uskladiti u „dnevnik” ili „zapisnik” po zaslonu. |
 | P-10c | Povijest verzija rada | **povijest rada** / **povijest verzija** | „historija”, „povijest dokumenta” (osim tehnički) | `revisions`, `shared/document-history`, `student/time-machine` | Za korisnika „rada”, ne „dokumenta” (P-2a). |
 | P-10d | Verzija dokumenta (broj) | **verzija** | „revizija” u korisničkim tekstovima | `student/document-history`, `teacher/n06` | „Revizija” ostaje u „revizijski trag” (audit) i internom broju predaje („revizija {n}”). |
 | P-10e | Alternativni tekst odlomka | **inačica** („Inačica odlomka”) | „verzija” za odlomak | `editor.toolbar`, `src/lib/i18n/m:1204` | Rječnik: „vlastita inačica odlomka” je tehnički pojam. |
-| P-10f | Podrijetlo teksta | **podrijetlo** (kako je tekst ušao u rad) | „izvor” u tom značenju, „porijeklo” | `teacher/provenance`, `student/submission/summary` | „Izvor” je literatura (P-10g). |
+| P-10f | Podrijetlo teksta | **podrijetlo** (kako je tekst ušao u rad) | „izvor” u tom značenju, „porijeklo” | `shared/provenance`, `student/submission/summary` | „Izvor” je literatura (P-10g). |
 | P-10g | Literatura i navod | **izvor** (literatura), **navod** (citat u tekstu) | „referenca”, „citat” | `editor/sources`, `bibliography` | „Kopiraj navod” je jedini dopušteni oblik od korijena „kopir” uz „Kopirano u međuspremnik” (Rječnik). |
 
 ## 8. Poruke, obavijesti, komentari

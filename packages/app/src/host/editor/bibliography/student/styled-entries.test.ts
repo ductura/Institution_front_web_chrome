@@ -4,7 +4,8 @@ import { citationStyleOf } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { deriveBibliography, formatCitation } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type { CanonicalDocumentV3, CitationNode, DocumentSource } from "../../../../../../editor-core/src/document/document/schema";
-import { citationToCopy, effectiveStyle, entryOfSource, styledLiterature, toSource, withVia } from "./styled-entries";
+import { citationToCopy, effectiveStyle, entryOfSource, styledLiterature, toSource } from "./styled-entries";
+import { withVia } from "../../sources-mention/citation-text";
 
 // Synthetic data only: invented authors, titles and publishers.
 const book = (family: string, title: string, year = 2020, extra: Record<string, unknown> = {}) =>

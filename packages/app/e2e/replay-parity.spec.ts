@@ -40,13 +40,16 @@ async function richRecord(page: Page) {
   return { ...base, total: 9, record: { ...base.record, segments: built.segments, head: built.head } };
 }
 
+/** Nine steps of the record: the table and the image are each shown with the step that writes their identifier. */
+const LAST = 7;
+
 test("both roles see the same annotated and rich revisions on phone and desktop", async ({ page }) => {
   test.setTimeout(120_000);
   const fixture = await richRecord(page);
   const player = page.locator("[data-rp-window]");
   const sheet = player.getByRole("document");
-  const slider = player.getByLabel("Pomak kroz cijeli rad");
-  const session = player.getByLabel("Prijeđi na sesiju");
+  const slider = player.getByLabel("Položaj u zapisu");
+  const session = page.getByLabel("Prijeđi na sesiju");
   const reference = new Map<number, unknown>();
   for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, fixture);
@@ -54,8 +57,8 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
       await test.step(role + " " + width, async () => {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
         await page.goto(path + "?promjena=2");
-        for (const [step, lane] of [[2, 2], [3, 2], [4, 3], [5, 3], [9, 4], [1, 1]] as const) {
-          if (step !== 2) await slider.press(step === 1 ? "Home" : step === 9 ? "End" : "ArrowRight");
+        for (const [step, lane] of [[2, 2], [3, 2], [4, 3], [5, 3], [7, 4], [1, 1]] as const) {
+          if (step !== 2) await slider.press(step === 1 ? "Home" : step === LAST ? "End" : "ArrowRight");
           await expect(slider).toHaveValue(String(step));
           await expect(session).toHaveValue(String(lane));
           await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
@@ -65,7 +68,7 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
           await expect(sheet.locator("u")).toHaveCount(step >= 4 ? 1 : 0);
           await expect(sheet.locator('[data-atom="inlineFormula"] math')).toHaveCount(step >= 5 ? 1 : 0);
           const picture = sheet.locator("canvas");
-          if (step === 9) {
+          if (step === LAST) {
             await expect(sheet.locator("table td")).toHaveText(["12", "24"]);
             await expect(picture).toBeVisible();
             expect(await picture.evaluate((c: HTMLCanvasElement) =>
@@ -73,7 +76,7 @@ test("both roles see the same annotated and rich revisions on phone and desktop"
           } else {
             await expect(sheet.locator("table,canvas")).toHaveCount(0);
           }
-          if (width === 390) await player.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).click();
+          if (width === 390) await player.locator("[data-rp-mobile-row]").click();
           const active = player.getByRole("region", { name: "Zapis promjena po skupinama" }).locator('button[aria-current="step"]');
           if (step === 2 || step === 3) await expect(active).toContainText("Prihvaćen prijedlog nastavnika");
           else await expect(active).not.toContainText("Prihvaćen prijedlog nastavnika");

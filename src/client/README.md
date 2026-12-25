@@ -60,7 +60,7 @@ node -e 'const b=require("fs").readFileSync(process.argv[1]);console.log(require
 
 Testne datoteke i `e2e/` kataloga ili paketa se ne čitaju, jer pokreću aplikaciju, a nisu njezin dio. Datoteka aplikacije ne smije uvesti testnu datoteku. Alati u korijenu (`dev-server.mjs`, `playwright.config.js`) također nisu kod aplikacije.
 
-**Baseline (`no-direct-api.baseline.json`).** Datoteke koje već krše pravilo (stari Next kod u `src/app` i `src/components`) popisane su s imenima pravila koja skener za njih prijavljuje. Test pada na svaki nalaz izvan baselinea i na unos koji više ne krši navedeno pravilo; `api.ts` i datoteke iz `EXCEPTIONS` ne smiju biti u njemu. Novi unos odlučuje samo Daniel; novi kod ga ne proširuje.
+**Baseline (`no-direct-api.baseline.json`).** Datoteke koje već krše pravilo (stariji kod u `src/components` i drugi) popisane su s imenima pravila koja skener za njih prijavljuje. Test pada na svaki nalaz izvan baselinea i na unos koji više ne krši navedeno pravilo; `api.ts` i datoteke iz `EXCEPTIONS` ne smiju biti u njemu. Novi unos odlučuje samo Daniel; novi kod ga ne proširuje.
 
 ## Paketi i registar
 

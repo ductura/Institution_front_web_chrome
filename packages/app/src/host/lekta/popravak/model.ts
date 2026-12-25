@@ -1,6 +1,6 @@
 import {
-  applyRepair, cancelActiveAnalysis, isAnalysisCancelled, listProfiles, MAX_REPAIR_BYTES, planRepair,
-  type RepairItem, type RepairResult,
+  applyRepair, cancelActiveAnalysis, isAnalysisCancelled, listProfiles, MAX_REPAIR_BYTES, planRepair, repairOutcome,
+  type CheckedOutcome, type RepairItem, type RepairResult,
 } from "../../../../../lekta/ductura/popravak.mjs";
 import type { LektaReport, ReportProfileInfo } from "../../../../../lekta/ductura/izvjestaj.mjs";
 
@@ -27,7 +27,8 @@ export function repairedName(fileName: string, suffix: string): string {
   return `${base || "rad"}${suffix}.docx`;
 }
 
-export type Plan = { score: number | null; items: RepairItem[] };
+/** `report` is Lekta's report of the work before the repair; the repaired copy is compared with it. */
+export type Plan = { score: number | null; items: RepairItem[]; report?: LektaReport };
 export type PlanOutcome = { status: "planned"; plan: Plan } | { status: "tooLong" | "failed" };
 
 export type RepairedView = {
@@ -36,6 +37,8 @@ export type RepairedView = {
   skipped: number;
   before: number | null;
   after: number | null;
+  /** What the repair solved by Lekta's second check; null when the copy could not be checked again. */
+  checked: CheckedOutcome | null;
   bytes: Uint8Array;
 };
 export type RepairOutcome =
@@ -68,7 +71,7 @@ export async function runPlan(
 ): Promise<PlanOutcome | null> {
   try {
     const { report, items } = await door.plan(file, profileId, (percent, text) => { if (current()) onProgress(percent, text); }, current);
-    return current() ? { status: "planned", plan: { score: scoreOf(report), items } } : null;
+    return current() ? { status: "planned", plan: { score: scoreOf(report), items, report } } : null;
   } catch (error) {
     if (door.cancelled(error) || !current()) return null;
     return { status: tooLong(error) ? "tooLong" : "failed" };
@@ -76,7 +79,7 @@ export async function runPlan(
 }
 
 /**
- * Repairs a copy of the work, then analyses the repaired copy again for the score after. Nothing is offered when Lekta
+ * Repairs a copy of the work, then analyses the repaired copy again for the score after and for what was really solved. Nothing is offered when Lekta
  * made no change or when the repaired package would not be sound (then the original bytes come back and nothing was applied).
  */
 export async function runRepair(
@@ -89,15 +92,18 @@ export async function runRepair(
     if (result.changelog.length === 0) return { status: "nothing" };
     onChecking();
     let after: number | null = null;
+    let checked: CheckedOutcome | null = null;
     try {
       const copy = new File([new Uint8Array(result.docxBytes)], file.name, { type: file.type });
-      after = scoreOf((await door.plan(copy, profileId, () => {}, current)).report);
+      const { report } = await door.plan(copy, profileId, () => {}, current);
+      after = scoreOf(report);
+      if (plan.report?.checks && report.checks) checked = repairOutcome(plan.report, report, plan.items, result.skipped);
     } catch (error) {
       if (door.cancelled(error)) return null;
     }
     if (!current()) return null;
     const labels = [...new Set(result.changelog.map((c) => plan.items.find((i) => i.ruleId === c.ruleId)?.label ?? c.beforeLabel))];
-    return { status: "repaired", view: { changed: labels, skipped: result.skipped.length, before: plan.score, after, bytes: result.docxBytes } };
+    return { status: "repaired", view: { changed: labels, skipped: result.skipped.length, before: plan.score, after, checked, bytes: result.docxBytes } };
   } catch (error) {
     if (door.cancelled(error)) return null;
     return { status: "failed" };

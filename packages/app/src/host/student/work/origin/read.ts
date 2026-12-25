@@ -1,11 +1,11 @@
-// The one read of the student's "Podrijetlo teksta": work.origin-composition.get from the contract extract, through
+// The one read of the student's "Podrijetlo teksta": work.origin-composition-second.get from the contract extract, through
 // createApi (the same operation the teacher's map reads); createApi also holds the answer to the generated schema.
 import { createApi, type ApiOptions } from "@/client/api";
-import type { OriginRead } from "../../../teacher/provenance/origin";
+import type { OriginRead } from "../../../shared/provenance/origin";
 
-import { readOfParts } from "./model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 
-const OPERATION = "work.origin-composition.get";
+const OPERATION = "work.origin-composition-second.get";
 
 export type OriginReadCall = (documentId: string) => Promise<OriginRead>;
 

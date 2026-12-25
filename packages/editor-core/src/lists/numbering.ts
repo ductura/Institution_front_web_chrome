@@ -3,9 +3,9 @@
 // block ends the run, so the next item starts at 1 again. The editor draws it and
 // the export writes it from this one function, so the two always agree.
 //
-// Document v5 (ED-OGL-POPISI) adds the item's `level` (absent = 0, then 1 and 2).
+// Document v5 (ED-OGL-POPISI) adds the item's `level` (absent = 0, then 1 to 8).
 // With `levels`, each level counts on its own: "1." on level 0, "a)" on level 1,
-// "i." on level 2 (as the sample's `ol ol` and `ol ol ol`). Going up a level
+// "i." on level 2 (as the sample's `ol ol` and `ol ol ol`), then again. Going up a level
 // (back to a lower number) resets every deeper level, so a new sublevel starts
 // at 1; a bullet item ends the numbered run of its own level only; any block
 // that is not a list item ends them all. A jump (level 2 right after level 0)
@@ -16,7 +16,7 @@
 export type NumberedBlock = { type: string; level?: unknown };
 
 /** The deepest level a list item can have (document v5). */
-export const MAX_NUMBERING_LEVEL = 2;
+export const MAX_NUMBERING_LEVEL = 8;
 
 /** One number per block in order: "1." for an item, `null` for every other block. */
 export function orderedListNumbers(
@@ -30,7 +30,7 @@ export function orderedListNumbers(
       counters.fill(0);
       return null;
     }
-    const level = options.levels ? levelOf(block.level) : 0;
+    const level = options.levels ? listLevelOf(block.level) : 0;
     for (let deeper = level + 1; deeper < counters.length; deeper += 1) counters[deeper] = 0;
     if (block.type !== "orderedItem") {
       counters[level] = 0;
@@ -41,14 +41,15 @@ export function orderedListNumbers(
   });
 }
 
-function levelOf(raw: unknown): number {
+/** The list level a field holds: 0 when it is absent. */
+export function listLevelOf(raw: unknown): number {
   return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? Math.min(raw, MAX_NUMBERING_LEVEL) : 0;
 }
 
-/** "1." on level 0, "a)" on level 1, "i." on level 2. */
+/** "1." on level 0, "a)" on level 1, "i." on level 2, and again in that order below, as in the export. */
 export function label(position: number, level: number): string {
-  if (level === 1) return `${letters(position)})`;
-  if (level === 2) return `${roman(position)}.`;
+  if (level % 3 === 1) return `${letters(position)})`;
+  if (level % 3 === 2) return `${roman(position)}.`;
   return `${position}.`;
 }
 

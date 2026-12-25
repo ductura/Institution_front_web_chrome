@@ -3,5 +3,5 @@
 // read Lekta's own sources under its stricter settings. Nothing here leaves the browser.
 export { categoryForSafe, profileOccurrences, riskyText } from "../../../../../lekta/src/core/typography.ts";
 export {
-  typoLint, KIND_LABELS_HR, KIND_HOMOGLIF_CIRILICA, KIND_DECIMALNI_SEPARATOR, KIND_RAZMAK_UZ_ZAGRADU,
+  typoLint, KIND_HOMOGLIF_CIRILICA, KIND_DECIMALNI_SEPARATOR, KIND_RAZMAK_UZ_ZAGRADU,
 } from "../../../../../lekta/src/tools/typo-lint.ts";

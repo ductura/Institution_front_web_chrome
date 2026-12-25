@@ -1,4 +1,4 @@
-import { LIST_LEVELS, MAX_PARAGRAPH_INDENT } from "../document/document/schema";
+import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT } from "../document/document/schema";
 
 // Word puts numbering in a generated span and the actual depth on the paragraph.
 // Keep an unrecognised marker as text instead of guessing at the author's words.
@@ -15,7 +15,7 @@ function listItem(p: HTMLElement): boolean {
   if (!bullet && !/^(?:\d+(?:\.\d+)*|([a-z])\1*|[ivxlcdm]+)[.)]$/iu.test(label)) return false;
   marker.remove();
   p.setAttribute("data-block", bullet ? "bullet-item" : "ordered-item");
-  p.setAttribute("data-level", String(Math.min(Math.max(0, Number(match[1]) - 1), LIST_LEVELS[LIST_LEVELS.length - 1]!)));
+  p.setAttribute("data-level", String(Math.min(Math.max(0, Number(match[1]) - 1), MAX_LIST_LEVEL)));
   return true;
 }
 
