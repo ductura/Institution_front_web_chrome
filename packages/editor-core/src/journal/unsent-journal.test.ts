@@ -164,9 +164,12 @@ it.each(["unsupported_step", "too_large"] as const)("a real stop (%s) that comes
   await ana.keep();
   await raw(journal).table("meta").update(DOC, { evidenceStopped: stop });
   // Also through a later write that renews the cover.
+  const { localSeq } = (await legacy(journal)).meta;
+  ana.type("dalje ", 11);
   await ana.keep(true);
+  expect((await legacy(journal)).meta).toMatchObject({ localSeq: localSeq + 1, evidenceStopped: stop });
   await ana.settle();
-  expect([await server.times("neposlano "), await rows(journal)]).toEqual([1, 0]);
+  expect([await server.times("neposlano dalje "), await rows(journal)]).toEqual([1, 0]);
   expect((await legacy(journal)).meta).toMatchObject({ state: "LOCAL_DURABLE", evidenceStopped: stop });
   expect(await hold(journal)).toBe(true);
   await expect(journal.openUnsent(DOC, UTC)).rejects.toMatchObject({ code: "evidence_stopped" });
