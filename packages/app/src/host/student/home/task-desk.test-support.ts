@@ -6,7 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { Desk, type DeskProps } from "./TaskDesk";
 import type { TaskRow } from "./model";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined; }
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 export const NOW = Date.parse("2099-03-02T09:00:00.000Z"); // a Monday
 export const DAY = 86_400_000;
@@ -53,7 +54,9 @@ export const tabsOf = (host: ParentNode) => [...host.querySelectorAll('[aria-lab
 export const tabOn = (host: ParentNode) => host.querySelector('[aria-label="Prikaz zadataka"] button[aria-pressed="true"]')?.textContent;
 export const field = (host: ParentNode) => host.querySelector<HTMLInputElement>("input[type=search]")!;
 export const type = (input: HTMLInputElement, value: string) => act(async () => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  // As typing does, past the value React keeps, so React sees the change.
+  if (input.type === "date") input.valueAsDate = value === "" ? null : new Date(value);
+  else input.setRangeText(value, 0, input.value.length);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 });
 export const key = async (el: Element, name: string, init: KeyboardEventInit = {}) => {
