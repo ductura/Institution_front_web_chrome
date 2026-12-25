@@ -23,10 +23,10 @@ export const MAX_RECENT = 4;
 /** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
 export const MAX_SEARCH_ONLY = 20;
 
-/** `also`: other words a command is found by and never shown, so a student who types a tool's old name still gets it. */
-export type ToolCommand = Command & { also?: string };
+/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. */
+export type ToolCommand = Command & { was?: string; also?: string };
 
-export type ToolSection = { title: string; items: Command[]; recent?: true };
+export type ToolSection = { title: string; items: ToolCommand[]; recent?: true };
 
 const rank = (title: string) => {
   const index = (PALETTE_GROUPS as readonly string[]).indexOf(title);
@@ -40,17 +40,36 @@ export function toolSections(commands: readonly ToolCommand[], query: string, re
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
-    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.also ?? ""}`)) return false;
+    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const byId = new Map(shown.map((command) => [command.id, command]));
-  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is Command => command !== undefined).slice(0, MAX_RECENT);
+  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is ToolCommand => command !== undefined).slice(0, MAX_RECENT);
   const taken = new Set(recents.map((command) => command.id));
   const titles: string[] = [];
   for (const command of shown) if (!taken.has(command.id) && !titles.includes(command.group)) titles.push(command.group);
   titles.sort((a, b) => rank(a) - rank(b));
   const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)).sort((a, b) => place(title, a.id) - place(title, b.id)) }));
   return recents.length > 0 ? [{ title: recentTitle, items: recents, recent: true }, ...sections] : sections;
+}
+
+/**
+ * The entry a typed query marks, and Enter runs: the tool of that very name, else one with a word that starts so, our own
+ * names before other programs'; else the first that merely holds the letters. So "opis" marks the table with its caption and
+ * not "Popis", and a chapter or a source, whose Enter would write into the text, never stands before a tool found by name.
+ */
+export function firstTool(items: readonly ToolCommand[], query: string): number {
+  const words = (value: string) => foldSearch(value).trim().replace(/\s+/g, " ");
+  const typed = words(query);
+  const own = (command: ToolCommand) => [command.label, command.was ?? ""];
+  const other = (command: ToolCommand) => (command.also ?? "").split(",");
+  const same = (name: string) => words(name) === typed;
+  const starts = (name: string) => ` ${words(name)}`.includes(` ${typed}`);
+  for (const [names, fits] of [[own, same], [other, same], [own, starts], [other, starts]] as const) {
+    const at = items.findIndex((command) => !command.disabled && !command.searchOnly && names(command).some(fits));
+    if (at >= 0) return at;
+  }
+  return items.findIndex((command) => !command.disabled);
 }
 
 /** Arrow keys over the runnable items; wraps; -1 when none can run. */

@@ -129,8 +129,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     if (!sheet) return;
     if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
     if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
-    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
-  }, [editor, format.captions?.table, format.captions?.figure]);
+    if (format.captions?.tableLines === "three") sheet.dataset.tableLines = "three";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; delete sheet.dataset.tableLines; };
+  }, [editor, format.captions?.table, format.captions?.figure, format.captions?.tableLines]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;

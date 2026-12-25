@@ -35,6 +35,7 @@ export const homeText = {
   revisionDue: "Rok za doradu: {due}",
   continueHeading: "Nastavak rada",
   continueMeta: "Rad je započet, nije predan",
+  wordForms: ["riječ", "riječi", "riječi"] as readonly [string, string, string],
   notStarted: "Rad još nije započet",
   // DIZ-ZADACI-STATUS: the work-state read did not answer, so the row says so instead of guessing.
   stateUnknown: "Stanje rada trenutno nije poznato",

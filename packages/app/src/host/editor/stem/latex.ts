@@ -139,7 +139,7 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
       const cell = texEscape(r[j] ?? "");
       return node.header && i === 0 ? `\\textbf{${cell}}` : cell;
     });
-    return `${cells.join(" & ")} \\\\${node.header && i === 0 ? " \\hline" : ""}`;
+    return `${cells.join(" & ")} \\\\${i < node.rows.length - 1 ? " \\hline" : ""}`;
   });
   const label = `\\label{${labelOf("table", node.id)}}`;
   const caption = node.title ? `\\caption{${texEscape(node.title)}}${label}\n` : `${label}\n`;
