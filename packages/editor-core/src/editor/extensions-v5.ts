@@ -4,7 +4,7 @@
  * alternative text. Blocks stay flat: the level is an attribute of an item,
  * never a list in a list. The v4 nodes are untouched; these are their copies.
  *
- * Keys in a list item: Tab one level deeper, Shift-Tab one level up (0..2);
+ * Keys in a list item: Tab one level deeper, Shift-Tab one level up (0..8);
  * Enter at the end opens an item of the same level; Backspace at the start of
  * a deeper item goes one level up first. Outside a list item Tab is left to
  * the editor (the code block, the table's cells) as in v4.
@@ -15,14 +15,14 @@
 import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { LIST_LEVELS, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
 import { Image, ParagraphV4, Table } from "./extensions-v4";
 
 /** The deepest level in the editor (0 is the first). */
-export const MAX_EDITOR_LIST_LEVEL = LIST_LEVELS[LIST_LEVELS.length - 1]!;
+export const MAX_EDITOR_LIST_LEVEL = MAX_LIST_LEVEL;
 
 const LIST_ITEMS: readonly string[] = [BULLET_ITEM, ORDERED_ITEM];
 
@@ -39,10 +39,14 @@ export function pastedListLevel(element: HTMLElement): number {
   return Math.max(0, Math.min(depth, MAX_EDITOR_LIST_LEVEL));
 }
 
+/** The level of an item: 0 while the attribute is `null` (absent). */
+const levelOf = (node: PmNode): number => (node.attrs.level as number | null) ?? 0;
+
+/** Level 0 is the absent field: written as `0`, the server would hold another document (contract v5 §9). */
 const levelAttribute = {
   level: {
-    default: 0,
-    parseHTML: (element: HTMLElement) => pastedListLevel(element),
+    default: null,
+    parseHTML: (element: HTMLElement) => pastedListLevel(element) || null,
     renderHTML: (attributes: Record<string, unknown>) =>
       typeof attributes.level === "number" && attributes.level > 0 ? { "data-level": String(attributes.level) } : {},
   },
@@ -52,23 +56,23 @@ const levelAttribute = {
 export function listItemEnterV5(editor: Editor): boolean {
   const { state } = editor;
   const { $from, empty } = state.selection;
-  const parent = $from.parent;
-  if (!editor.isEditable || editor.view.composing || !empty || !LIST_ITEMS.includes(parent.type.name)) return false;
-  if (!parent.content.size && (parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
-  return textBlockEnter(editor, parent.type.name);
+  const item = $from.parent;
+  if (!editor.isEditable || editor.view.composing || !empty || !LIST_ITEMS.includes(item.type.name)) return false;
+  if (!item.content.size && levelOf(item) > 0) return shiftListLevel(editor, -1);
+  return textBlockEnter(editor, item.type.name);
 }
 
 /** Backspace at the start of an item: a deeper item goes one level up, the first level becomes a paragraph. */
 export function listItemBackspaceV5(editor: Editor): boolean {
   const { $from, empty } = editor.state.selection;
   if (!empty || !LIST_ITEMS.includes($from.parent.type.name) || $from.parentOffset !== 0) return false;
-  if (($from.parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
+  if (levelOf($from.parent) > 0) return shiftListLevel(editor, -1);
   return editor.commands.setNode("paragraph");
 }
 
 /**
  * Tab (+1) and Shift-Tab (-1): every list item the selection touches moves one
- * level, kept in 0..2. False, so the key goes on, when the selection is not in
+ * level, kept in 0..8. False, so the key goes on, when the selection is not in
  * a list item (a table cell, a code block, a paragraph keep their own Tab).
  */
 export function shiftListLevel(editor: Editor, by: 1 | -1): boolean {
@@ -83,9 +87,9 @@ export function shiftListLevel(editor: Editor, by: 1 | -1): boolean {
   return editor.commands.command(({ tr, dispatch }) => {
     if (dispatch) {
       for (const { pos, node } of items) {
-        const level = Math.max(0, Math.min(MAX_EDITOR_LIST_LEVEL, (node.attrs.level as number) + by));
+        const level = Math.max(0, Math.min(MAX_EDITOR_LIST_LEVEL, levelOf(node) + by));
         // setNodeMarkup keeps the id: the item is the same block at another level.
-        if (level !== node.attrs.level) tr.setNodeMarkup(pos, undefined, { ...node.attrs, level });
+        if (level !== levelOf(node)) tr.setNodeMarkup(pos, undefined, { ...node.attrs, level: level || null });
       }
       if (tr.docChanged) separateBreak(tr);
     }
@@ -121,7 +125,7 @@ export const OrderedItemV5 = OrderedItem.extend({
 
 const isAlignment = (value: unknown): boolean => (PARAGRAPH_ALIGNMENTS as readonly unknown[]).includes(value);
 
-/** The v5 paragraph: alignment (null is left) and indent 0..4, written as data attributes (no inline style). */
+/** The v5 paragraph: alignment (null is left) and indent 1..5 (null is none), written as data attributes (no inline style). */
 export const ParagraphV5 = ParagraphV4.extend({
   addAttributes() {
     return {
@@ -130,16 +134,16 @@ export const ParagraphV5 = ParagraphV4.extend({
         default: null,
         parseHTML: (element: HTMLElement) => {
           const align = element.getAttribute("data-align") ?? element.style?.textAlign ?? null;
-          return isAlignment(align) ? align : null;
+          return isAlignment(align) && align !== "left" ? align : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
           ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left" }),
       },
       indent: {
-        default: 0,
+        default: null,
         parseHTML: (element: HTMLElement) => {
           const indent = Number(element.getAttribute("data-indent"));
-          return Number.isInteger(indent) && indent > 0 ? Math.min(indent, MAX_PARAGRAPH_INDENT) : 0;
+          return Number.isInteger(indent) && indent > 0 ? Math.min(indent, MAX_PARAGRAPH_INDENT) : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
           typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},

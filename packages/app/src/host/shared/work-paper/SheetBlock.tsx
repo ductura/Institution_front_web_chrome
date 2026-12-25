@@ -2,6 +2,7 @@
 
 import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
+import { listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
@@ -165,16 +166,16 @@ export function SheetBlock({ highlights, atoms, change, onChange, node, figure =
     }) };
   const content = rich && richContent(rich, figure, children);
   if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass(rich!)].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
-  if (numberLabel) return <p {...props} {...listLevelOf(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
+  if (numberLabel) return <p {...props} {...levelStyle(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
-  if (node.type === "bulletItem") return <li {...props} {...listLevelOf(node)}>{children}</li>;
+  if (node.type === "bulletItem") return <li {...props} {...levelStyle(node)}>{children}</li>;
   // The editor's own heading elements, so that one rule draws both sheets. The page has its own h1, so they are read a level lower.
   const H = node.level === 1 ? "h1" : node.level === 2 ? "h2" : "h3";
   return <H {...props} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
 }
 
 /** A v5 list item's level (ED-OGL-POPISI) as an indent; an item without one (v1 to v4) is left as it was. */
-function listLevelOf(node: object): { "data-level"?: number; style?: { marginInlineStart: string } } {
-  const level = (node as { level?: unknown }).level;
-  return level === 1 || level === 2 ? { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } } : {};
+function levelStyle(node: object): { "data-level"?: number; style?: { marginInlineStart: string } } {
+  const level = listLevelOf((node as { level?: unknown }).level);
+  return level > 0 ? { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } } : {};
 }

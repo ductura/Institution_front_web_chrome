@@ -173,13 +173,14 @@ export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unk
 }
 
 /**
- * The editor attributes v5 adds, each at its default when the field is
- * absent: `level` 0 of a list item, `align` null and `indent` 0 of a
- * paragraph. v4 has none of them.
+ * The editor attributes v5 adds, each `null` when the field is absent:
+ * `level` of a list item, `align` and `indent` of a paragraph. A default that
+ * is written (0, left) stays written, as on the server, or the document would
+ * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
-  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? 0 };
-  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? 0 };
+  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? null };
+  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
   return {};
 }
 
@@ -427,8 +428,8 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
       };
     case "bulletItem":
     case "orderedItem":
-      // A default level (0, or none) is absent; any other value goes to the validator.
-      return ctx.version === 5 && !isEmpty(attrs.level) && attrs.level !== 0
+      // `null` is the absent level; any other value goes to the validator.
+      return ctx.version === 5 && !isEmpty(attrs.level)
         ? ({ type, id, children, level: attrs.level } as DocumentNodeV4)
         : { type, id, children };
     default:
@@ -436,11 +437,11 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
   }
 }
 
-/** `align` and `indent` of a v5 paragraph: a default (left, 0, none) is absent. */
+/** `align` and `indent` of a v5 paragraph: `null` is absent. */
 function paragraphV5Fields(attrs: Record<string, unknown>): Record<string, unknown> {
   return {
-    ...(isEmpty(attrs.align) || attrs.align === "left" ? {} : { align: attrs.align }),
-    ...(isEmpty(attrs.indent) || attrs.indent === 0 ? {} : { indent: attrs.indent }),
+    ...(isEmpty(attrs.align) ? {} : { align: attrs.align }),
+    ...(isEmpty(attrs.indent) ? {} : { indent: attrs.indent }),
   };
 }
 

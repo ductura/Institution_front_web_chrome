@@ -173,6 +173,41 @@ describe("what changed without a word of the text", () => {
     expect([...mergeVersions(work, later).atoms].map(([id, kinds]) => [id, [...kinds.values()]])).toEqual([["a", ["removed"]]]);
   });
 
+  it("keeps what is gone on its side of a citation that stayed", () => {
+    const shown = (before: DocumentNodeV3, after: DocumentNodeV3) => mergeVersions([before], [after]).nodes[0]!.children.map((child) => (child.type === "text" ? child.text : (child as { sourceId: string }).sourceId)).join("|");
+    expect(shown(paragraph("a", text("Rastu"), citation("K"), text(" u gradu.")), paragraph("a", citation("K"), text("Cvatu u gradu.")))).toBe("Rastu|K|Cvatu u gradu.");
+    expect(shown(paragraph("a", citation("A"), citation("B"), text("Vrtovi.")), paragraph("a", citation("B"), text("Parkovi.")))).toMatch(/^A\|B\|/);
+    expect(shown(paragraph("a", text("Vrtovi rastu."), citation("A"), citation("B")), paragraph("a", text("Vrtovi rastu."), citation("A")))).toBe("Vrtovi rastu.|A|B");
+  });
+
+  it("puts every removed citation back among the words it stood between, and keeps the later version exact", () => {
+    const words = "vrt i u grad ljudi rastu na takav prostor zašto neki".split(" ");
+    let at = 7;
+    const next = (n: number) => (at = (at * 48271) % 2147483647) % n;
+    const node = (parts: string[]) => paragraph("a", ...parts.map((part) => (part.startsWith("#") ? citation(part) : text(`${part} `))));
+    const plain = (parts: string[]) => parts.join("").replaceAll(" ", "");
+    for (let round = 0; round < 1000; round++) {
+      let id = 0;
+      const before = Array.from({ length: 2 + next(12) }, () => (next(4) === 0 ? `#${id++};` : words[next(words.length)]!));
+      const after = before.flatMap((part) => [[part], [part], [], [part.startsWith("#") ? `#${id++};` : words[next(words.length)]!], [part, words[next(words.length)]!]][next(5)]!);
+      const { nodes, marks, atoms } = mergeVersions([node(before)], [node(after)]);
+      const without = (kind: string) => {
+        let start = 0;
+        return nodes[0]!.children.map((child, i) => {
+          if (child.type !== "text") return atoms.get("a")?.get(i) === kind ? "" : (child as { sourceId: string }).sourceId;
+          const from = start;
+          start += child.text.length;
+          return [...child.text].filter((_, n) => !(marks.get("a") ?? []).some((mark) => mark.kind === kind && mark.from <= from + n && from + n < mark.to)).join("");
+        });
+      };
+      expect(plain(without("removed"))).toBe(plain(after));
+      // A citation that stayed stands where the later version has it.
+      const stayed = new Set(after);
+      const moved = (parts: string[]) => plain(parts.filter((part) => !(part.startsWith("#") && stayed.has(part))));
+      expect(moved(without("added"))).toBe(moved(before));
+    }
+  });
+
   it("keeps a note inside removed words, and the words around it as they were", () => {
     const { nodes, atoms, marks } = mergeVersions(
       [paragraph("a", text("Vrtovi rastu brzo"), note("Vidi prilog."), text(" i lijepo u gradu."))], [paragraph("a", text("Vrtovi rastu u gradu."))]);

@@ -155,6 +155,8 @@ describe("LM-E1-WEB local .docx", () => {
       item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),
       { type: "paragraph", id: id(6), children: [] }, item(7, "orderedItem"),
       item(8, "orderedItem", 1), item(9, "bulletItem", 1), item(10, "orderedItem", 1), item(11, "orderedItem"),
+      // Down to the ninth level, and back up (contract v5 §2.3).
+      item(12, "orderedItem", 3), item(13, "orderedItem", 8), item(14, "orderedItem", 8), item(15, "bulletItem", 5), item(16, "orderedItem", 3),
     ];
     const places = listPlaces(docOf(nodes));
     expect(places.map((p) => (p?.ordered ? label(p.number, p.level) : null))).toEqual(orderedListNumbers(nodes as { type: string }[], { levels: true }));

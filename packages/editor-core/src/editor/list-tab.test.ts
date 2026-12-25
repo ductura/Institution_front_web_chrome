@@ -40,7 +40,15 @@ describe("Tab in a list item", () => {
     expect(taken()).toBe(true);
     expect(editor.state.doc.firstChild!.attrs.level).toBe(1);
     expect(taken(true)).toBe(true);
-    expect(editor.state.doc.firstChild!.attrs.level).toBe(0);
+    expect(editor.state.doc.firstChild!.attrs.level).toBeNull();
+  });
+
+  it.each(["bulletItem", "orderedItem"])("v5: moves a %s with the caret before its first letter, while the author writes", (type) => {
+    open(5, type);
+    editor.view.dom.dataset.manuscriptEntry = "writing";
+    editor.commands.setTextSelection(1);
+    expect(taken()).toBe(true);
+    expect(editor.state.doc.firstChild!.attrs.level).toBe(1);
   });
 
   it.each([4, 5] as const)("v%i: is left to the browser in a paragraph", (version) => {

@@ -749,8 +749,8 @@ const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, "columnWidths"] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource"] },
 };
-/** The editor's defaults are written too: level 0, alignment null. */
-const PM_LIST_LEVELS: readonly unknown[] = [0, ...LIST_LEVELS];
+/** `null` is the absent field (contract v5 §9). */
+const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
 const PM_PARAGRAPH_ALIGNMENTS: readonly unknown[] = [null, ...PARAGRAPH_ALIGNMENTS];
 /** A valid id for the document validators, which only pass it through. */
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
@@ -812,7 +812,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
     out.variantGroup = attrs.variantGroup;
     if (v5) {
       if (!PM_PARAGRAPH_ALIGNMENTS.includes(attrs.align)) reject("invalid_value", attrPath("align"));
-      if (!isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
+      if (attrs.indent !== null && !isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
       out.align = attrs.align;
       out.indent = attrs.indent;
     }

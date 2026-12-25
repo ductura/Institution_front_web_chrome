@@ -27,7 +27,8 @@ function shapeOf(node: DocumentNodeV3): string {
   return keyOf(shape.level === 0 ? { ...shape, level: undefined } : shape);
 }
 
-function atomsOf(node: DocumentNodeV3): Atom[] {
+/** Every citation, note, cross reference and formula of a block, in order. */
+export function atomsOf(node: DocumentNodeV3): Atom[] {
   const block = replayRichBlock(node);
   const inline: readonly object[] | undefined = block?.type === "box" ? block.children.flatMap((p) => p.children)
     : block && "children" in block ? block.children : undefined;
