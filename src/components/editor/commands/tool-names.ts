@@ -31,7 +31,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "sample:pageBreak": "umetni prijelom stranice, ručni prijelom, prijelom odjeljka, prijelom sekcije, nova stranica, insert page break, section break, manual break",
   "sample:cover": "naslovna stranica, umetni naslovnicu, insert cover page, title page",
   "sample:bookmark": "knjižna oznaka, zabilješka, insert bookmark",
-  importFile: "tekst iz datoteke, text from file, import",
+  importFile: "tekst iz datoteke, import, text from file",
   phrase: "brzi dijelovi, automatski tekst, quick parts, autotext",
   dictate: "diktiraj, diktat, dictate, voice typing",
   // Polazno
