@@ -140,8 +140,11 @@ const CHAPTERS: readonly (readonly [string, readonly (number | readonly [number,
   ["4. Rezultati", [140, 115, 130, [90, "assistant_inserted"], 85]], ["5. Rasprava", [120, [100, "pasted_unknown"], 95]], ["6. Zaključak", [90, 70]],
 ];
 
+/** A long work: `count` chapters under each other. */
+export const manyChapters = (count: number): typeof CHAPTERS => Array.from({ length: count }, (_, i) => [`${i + 1}. Ogledno poglavlje`, [40 + ((i * 37) % 90), 60]] as const);
+
 /** The text of the work and the ranges of its record; the list has 14 sources and 12 of them are cited. */
-export function overviewText() {
+export function overviewText(chapters = CHAPTERS) {
   let n = 0;
   const id = () => `44444444-4444-4444-8444-${String((n += 1)).padStart(12, "0")}`;
   const text = (value: string) => ({ type: "text", text: value, marks: [] });
@@ -149,7 +152,7 @@ export function overviewText() {
     authors: [{ kind: "person", family: `Ogledni ${String.fromCharCode(65 + i)}`, given: "Ana" }], year: 2010 + i, title: `Ogledna knjiga ${i + 1}`, place: "Grad", publisher: "Nakladnik" }));
   let cited = 0;
   const segments: { blockId: string; start: number; end: number; kind: Way; segmentRef: null }[] = [];
-  const nodes = CHAPTERS.flatMap(([title, paragraphs]) => [
+  const nodes = chapters.flatMap(([title, paragraphs]) => [
     { type: "heading", id: id(), level: 1, children: [text(title)] },
     ...paragraphs.map((entry) => {
       const [words, kind] = typeof entry === "number" ? [entry, "typed" as const] : entry;

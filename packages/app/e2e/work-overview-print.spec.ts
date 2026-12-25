@@ -2,14 +2,14 @@ import { writeFileSync } from "node:fs";
 
 import { expect, test } from "./fixtures/test";
 import { axe } from "./a11y/check";
-import { manyPlans } from "./fixtures/work-overview";
+import { manyChapters, manyPlans } from "./fixtures/work-overview";
 import { openOverview } from "./fixtures/work-overview-page";
 
-for (const [name, plans] of [["11", undefined], ["50", manyPlans(50, 90)]] as const) {
-  test(`the summary prints on one light sheet of A4 (${name} sessions)`, async ({ page }, info) => {
+for (const [name, plans, chapters] of [["11", undefined, undefined], ["50", manyPlans(50, 90), undefined], ["50-24", manyPlans(50, 90), manyChapters(24)]] as const) {
+  test(`the summary prints on one light sheet of A4 (${name})`, async ({ page }, info) => {
     await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printed = "true"; }; });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openOverview(page, plans);
+    await openOverview(page, plans, chapters);
     await expect(page.getByRole("list", { name: "Pokazatelji rada" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Odakle je tekst" }).getByRole("listitem").first()).toBeVisible();
     const button = page.getByRole("button", { name: "Ispiši na jednu stranicu" });

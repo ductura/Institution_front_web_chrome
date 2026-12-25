@@ -56,6 +56,15 @@ it("goes along a bar with the arrows from one stop of the Tab key", async () => 
   expect(parts.map((a) => a.tabIndex)).toEqual([-1, -1, 0]);
 });
 
+it("keeps the longest chapters of a long work on paper and says how many are left out", async () => {
+  const blocks = Array.from({ length: 12 }, (_, i) => [{ id: `h${i}`, heading: true as const, level: 1, text: `Poglavlje ${i + 1}` }, { id: `p${i}`, heading: false as const, text: "riba ".repeat(i + 1).trim() }]).flat();
+  await origin(async () => ({ kind: "text", text: placeRanges(1, blocks, [{ blockId: "p0", start: 0, end: 4, kind: "typed", segmentRef: null }]) }));
+  const rows = [...host.querySelectorAll("ul:not(header ul) > li")];
+  expect(rows).toHaveLength(12);
+  expect(rows.map((li) => li.hasAttribute("data-print-hide"))).toEqual(rows.map((_, i) => i < 3));
+  expect(host.textContent).toContain("Još u aplikaciji: 3 poglavlja.");
+});
+
 it("draws the chapters without links where there is no replay", async () => {
   await origin(async () => TEXT, null);
   expect(host.querySelectorAll("a")).toHaveLength(0);

@@ -10,7 +10,7 @@ import type { TextCall, TextState } from "../../shared/provenance/text-read";
 import type { ParagraphAt } from "../work-overview/change-at";
 import kinds from "../work-overview/kinds.module.css";
 import Bar from "./Bar";
-import { chaptersOf, COUNTED, paragraphsBy } from "./chapters";
+import { chaptersOf, COUNTED, paragraphsBy, printed } from "./chapters";
 import { originMessages as m } from "./messages.hr";
 import WayIcon from "./WayIcon";
 import styles from "./origin.module.css";
@@ -30,6 +30,7 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
     return () => { live = false; };
   }, [call, documentId, attempt]);
   const chapters = useMemo(() => (state.kind === "text" ? chaptersOf(state.text) : []), [state]);
+  const onPaper = printed(chapters);
   const longest = Math.max(1, ...chapters.map((c) => c.size));
   const count = paragraphsBy(chapters);
   return (
@@ -50,13 +51,14 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
           const title = chapter.title ?? (chapters.length === 1 ? m.whole : m.start);
           const first = chapter.paragraphs[0]!.id;
           const said = <span className="visually-hidden"> {chapter.words}{m.words(chapter.words)}{COUNTED.filter((way) => own.has(way)).map((way) => `, ${m.in(m.way[way], own.get(way)!)}`)}</span>;
-          return <li key={first} className={styles.row}>
+          return <li key={first} className={styles.row} data-print-hide={onPaper.has(chapter) ? undefined : ""}>
             {replayHref === null ? <span className={styles.name}>{title}{said}</span>
               : <a className={styles.name} href={replayLink(replayHref, replayOrigin, { kind: "paragraph", id: first })}>{title}{said}</a>}
             <Bar chapter={chapter} width={(chapter.size / longest) * 100} replayHref={replayHref} from={replayOrigin} paragraphAt={paragraphAt} />
             <span className={styles.words} aria-hidden="true">{chapter.words}</span>
           </li>;
         })}</ul>
+        {onPaper.size < chapters.length && <p className={`${styles.quiet} ${styles.onPaper}`}>{m.otherChapters(chapters.length - onPaper.size)}</p>}
         <p className={styles.quiet}>{m.part} {replayHref !== null && <span data-print-hide>{m.open} </span>}{m.hint}</p>
       </> : (
         <p className={styles.quiet} role="status">{state.kind === "loading" ? m.loading : state.kind === "notSubmitted" ? m.notSubmitted : state.kind === "noRanges" || state.kind === "text" ? m.noRanges : m.unavailable}</p>

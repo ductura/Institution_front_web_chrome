@@ -64,3 +64,8 @@ export function paragraphsBy(chapters: readonly Chapter[]): ReadonlyMap<Way, num
   }
   return count;
 }
+
+/** The chapters one sheet of paper has room for: the longest ones, whatever they hold, so the choice says nothing of the writing. */
+export function printed(chapters: readonly Chapter[], room = 9): ReadonlySet<Chapter> {
+  return new Set(chapters.length <= room + 1 ? chapters : [...chapters].sort((a, b) => b.size - a.size).slice(0, room));
+}

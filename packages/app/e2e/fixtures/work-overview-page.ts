@@ -12,14 +12,14 @@ const VECTORS = JSON.parse(readFileSync(new URL("../../../../src/client/migratio
 const vector = (route: string, name: string) => VECTORS.find((v) => v.route === route && v.name === name)!.response.body;
 const COMPOSED = vector("work.origin-composition-second.get", "composed");
 
-export async function openOverview(page: Page, plans?: Parameters<typeof overviewSummary>[0]) {
+export async function openOverview(page: Page, plans?: Parameters<typeof overviewSummary>[0], chapters?: Parameters<typeof overviewText>[0]) {
   const { path } = await serveReplay(page, "teacher", (await overviewReplay()).fixture);
   if (plans !== undefined) await serveOverviewReplay(page, plans);
   const { summary, details } = await overviewSummary(plans);
   await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
   await page.route("**/api/v1/process-summary/details", (r) => r.fulfill({ json: details }));
   await page.route("**/api/v1/works/*/origin-composition/v2", (r) => r.fulfill({ json: COMPOSED }));
-  const { document: text, segments } = overviewText();
+  const { document: text, segments } = overviewText(chapters);
   const body = canonicalizeJcs(text);
   await page.route("**/api/v1/live/*", (r) => r.fulfill({ contentType: "application/json", body, headers: { etag: `"${createHash("sha256").update(body).digest("hex")}"` } }));
   await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));

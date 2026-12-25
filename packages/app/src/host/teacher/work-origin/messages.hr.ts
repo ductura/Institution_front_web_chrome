@@ -37,6 +37,7 @@ export const originMessages = {
   },
   note: "Napomena studenta",
   all: (n: number): string => `Prikaži svih ${n}`,
+  otherChapters: (n: number): string => `Još u aplikaciji: ${countHr(n, "poglavlje", "poglavlja", "poglavlja")}.`,
   /** On paper, where the window cannot be opened. */
   others: (n: number): string => `Još u aplikaciji: ${countHr(n, "stavka", "stavke", "stavki")}.`,
   count: (n: number): string => countHr(n, "stavka", "stavke", "stavki"),
