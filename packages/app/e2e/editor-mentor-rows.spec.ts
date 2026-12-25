@@ -52,6 +52,12 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     await expect(tab.locator(".mentor-tab__filters")).toHaveCount(state === "greska" ? 0 : 1);
     await expect(tab.locator(".mentor-tab__step")).toHaveCount(state === "komentari" ? 2 : 0);
     await expect(tab.getByRole("button", { name: "Pitaj mentora" })).toHaveCount(state === "greska" ? 0 : 1);
+    // The row with "Pitaj mentora" stands at the lower edge: no comment shows under it.
+    if (state === "komentari") expect(await tab.locator(".mentor-tab__foot").evaluate((foot) => {
+      let scroller = foot.parentElement!;
+      while (!/auto|scroll/u.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement!;
+      return Math.round(scroller.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom);
+    })).toBe(0);
     if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/${state}-${width}-${theme}.png`, animations: "disabled", caret: "hide" });
   });
 }

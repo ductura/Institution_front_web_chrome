@@ -189,7 +189,8 @@
   }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { padding: 10px 0; gap: 9px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter { min-block-size: 44px; padding-block: 0; }
-  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 7px; }
+  /* On a phone the panel itself scrolls, with its own space at the end: the row stands at the edge, not above that space. */
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { inset-block-end: calc(-1 * var(--mentor-bottom)); padding-block: 7px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
 }
