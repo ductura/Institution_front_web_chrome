@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
-import { createPortal } from "react-dom";
 
 import { formatTime } from "../../i18n/format";
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import { reducedMotion } from "../../theme/display";
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
+import { arrivalIds, isNewer, joinArrivals, leadsHere, newestAt, shareSeen, type Arrival } from "./arrivals";
+import { NotificationToast } from "./NotificationToast";
 import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, type Bundle, type NotificationGroup } from "./notification-logic";
 import styles from "./NotificationBell.module.css";
 
@@ -29,6 +30,8 @@ export type NotificationEntry = {
   id: string;
   /** The line of text, already in the interface language. */
   text: string;
+  /** The name of the work or course it is about, as the person already sees it: the short card's second line. */
+  about?: string | undefined;
   /** When it came, already formatted. */
   when: string;
   /** Only the hour, already formatted: shown under "Danas" and "Jučer", whose heading already says the day. */
@@ -111,8 +114,9 @@ export type NotificationBellLabels = {
   hideRest: string;
   /** The days to a reminder's deadline (0 is the day itself). */
   dueIn: (days: number) => string;
-  /** The close button of the short card in the corner. */
+  /** The close button of the short card, and what it says when several came ("3 nove obavijesti"). */
   toastClose: string;
+  toastMany: (n: number) => string;
   /** The button that opens the list in a larger window on the middle of the screen, and the one that puts it back. */
   popOut: string;
   popIn: string;
@@ -180,6 +184,8 @@ export type NotificationBellProps = {
   unmutable?: readonly NotificationKind[];
   /** A link in the panel's head to a place of its own (the person's conversations); its name is also its title. */
   place?: { readonly href: string; readonly label: string } | undefined;
+  /** The person's quiet hours last now: a new line changes the number only, with no short card. */
+  hushed?: boolean;
 };
 
 /**
@@ -189,9 +195,8 @@ export type NotificationBellProps = {
 const PAGE_ATTRIBUTE = "data-obavijesti";
 const WHOLE_SCREEN_BELOW = "(max-width: 767.98px)";
 const CALM = "(prefers-reduced-motion: reduce)";
-/** How long a marked line takes to leave the "unread" view, and how long the card in the corner stays. */
+/** How long a marked line takes to leave the "unread" view. */
 const LEAVE_MS = 320;
-const TOAST_MS = 5000;
 
 /** What Tab can reach inside a modal window. */
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -228,9 +233,9 @@ const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) 
  * learns of a new notification without a reload; an unread line carries a word, not only a colour. The
  * live region has no status role: the bell sits in the shell of every page, and the page's own status stays
  * the only one. Esc closes the panel and the focus goes back to the bell. A new line that comes while the
- * panel is closed shows for a moment in a short card in the corner, and the bell sways once.
+ * panel is closed shows for a moment in a short card (NotificationToast), and the bell sways once.
  */
-export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive, unmutable = [], place }: NotificationBellProps) {
+export function NotificationBell({ entries, unread, status, labels, onOpenEntry, onMarkRead, onMarkAll, settingsHref, settings, defaultOpen = false, now, owner, archive, unmutable = [], place, hushed = false }: NotificationBellProps) {
   const mutable = (k: NotificationKind | undefined): k is NotificationKind => k !== undefined && labels.muteKind[k] !== undefined && !unmutable.includes(k);
   const [open, setOpen] = useState(defaultOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -241,7 +246,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [ring, setRing] = useState(false);
-  const [toast, setToast] = useState<NotificationEntry | null>(null);
+  const [toast, setToast] = useState<Arrival | null>(null);
   const [big, setBig] = useState(false);
   const [whole, setWhole] = useState(false);
   const [localHidden, setLocalHidden] = useState<Hidden>(NOTHING_HIDDEN);
@@ -257,6 +262,10 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   // When the user marks a line read, the count change that follows must not replace the status of that very action.
   const ownSaidAt = useRef(0);
   const seen = useRef<Set<string> | null>(null);
+  const baseline = useRef(0);
+  const hushedNow = useRef(hushed);
+  hushedNow.current = hushed;
+  const tell = useRef<(ids: readonly string[]) => void>(() => {});
   const userOpened = useRef(false);
   const [said, setSaid] = useState("");
   const panelId = useId();
@@ -383,18 +392,31 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     }
   }, [unread, status, labels]);
 
-  // A line not seen before, unread, while the panel is closed: the short card in the corner (not on the first read).
+  // What another tab of the person has just shown is not shown here again.
+  useEffect(() => {
+    const shared = shareSeen((ids, giveWay) => {
+      for (const id of ids) seen.current?.add(id);
+      if (giveWay) setToast((now) => (now !== null && arrivalIds(now).every((id) => ids.includes(id)) ? null : now));
+    });
+    tell.current = shared.tell;
+    return shared.close;
+  }, []);
+
+  // A line not seen before, unread, while the panel is closed: the short card (not on the first read).
   useEffect(() => {
     if (status !== "ready") return;
     if (seen.current === null) {
       seen.current = new Set(entries.map((e) => e.id));
+      baseline.current = newestAt(entries);
       return;
     }
     // A line snoozed (here or on another device) says nothing before its time: it is not marked seen, so once the snooze ends it counts as new.
     const asleep = (e: NotificationEntry) => (snoozedRef.current.get(e.id) ?? 0) > Date.now();
-    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e));
+    const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e) && isNewer(e, baseline.current));
     for (const e of entries) if (!asleep(e)) seen.current.add(e.id);
-    if (fresh.length > 0 && !open) setToast(fresh[0] ?? null);
+    if (fresh.length > 0) tell.current(fresh.map((e) => e.id));
+    const shown = open || hushedNow.current ? [] : fresh.filter((e) => !leadsHere(e.href, window.location.href));
+    if (shown.length > 0) setToast((now) => joinArrivals(now, shown));
     // While the panel is open a new line slides in at its place instead.
     if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));
   }, [entries, status, open]);
@@ -415,12 +437,6 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  useEffect(() => {
-    if (toast === null) return undefined;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const close = (toBell: boolean) => {
     setOpen(false);
@@ -926,20 +942,17 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </div>
         ) : null}
       </div>
-      {toast !== null && typeof document !== "undefined"
-        ? createPortal(
-          <div className={styles.toast} data-kind={toast.kind}>
-            <a className={styles.toastEntry} href={toast.href} onClick={() => { setToast(null); onOpenEntry(toast); }}>
-              <RailArt name={toast.kind !== undefined ? KIND_ICON[toast.kind] : "bell"} className={styles.kindIcon} />
-              <span className={styles.toastText}>{toast.text}</span>
-            </a>
-            <button type="button" className={styles.iconButton} aria-label={labels.toastClose} onClick={() => setToast(null)}>
-              <RailIcon name="close" className={styles.icon} />
-            </button>
-          </div>,
-          document.body,
-        )
-        : null}
+      {toast !== null ? (
+        <NotificationToast
+          arrival={toast} icon={toast.kind === "one" && toast.entry.kind !== undefined ? KIND_ICON[toast.entry.kind] : "bell"}
+          many={labels.toastMany} closeLabel={labels.toastClose} bell={bell} onGone={() => setToast(null)}
+          onOpen={() => {
+            if (toast.kind === "many") return toggle();
+            setToast(null);
+            onOpenEntry(toast.entry);
+          }}
+        />
+      ) : null}
     </span>
   );
 }
