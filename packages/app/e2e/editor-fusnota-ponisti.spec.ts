@@ -14,6 +14,7 @@ import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 import { clickBarTool } from "./fixtures/bar-tool";
+import { pressBarItem, tableBar as bar } from "./fixtures/table-bar";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -61,7 +62,6 @@ const marks = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]
 const notesList = (page: Page) => page.locator("#fnlist");
 const heading = (page: Page) => page.locator('.ProseMirror[contenteditable="true"] h2').first();
 const lastParagraph = (page: Page) => page.locator('.ProseMirror[contenteditable="true"] > p').last();
-const bar = (page: Page) => page.locator("[data-table-bar]");
 const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().locator("tr");
 
 /** Umetni, Fusnota at the requested paragraph (defaults to the empty last paragraph). */
@@ -164,7 +164,7 @@ test("Ctrl+Z undoes body text, a footnote and a table in reverse order, and each
   const cell = page.locator('[data-atom="table"]').first().locator('[data-row="2"][data-col="0"]');
   await cell.click();
   await expect(bar(page)).toBeVisible();
-  await bar(page).getByRole("button", { name: "Dodaj redak" }).click();
+  await pressBarItem(page, "Redak", "Dodaj redak");
   await expect(tableRows(page)).toHaveCount(rowsBefore + 1);
 
   await undo(page);

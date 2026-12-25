@@ -87,11 +87,12 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | `uzor.izvor` | `{ "repo": "...", "commit": "...", "putanja": "..." }` kad je uzor izvađen iz gita pa mu se commit ne može pročitati. |
 | `nas.verzija` | Adresa koja vraća commit izgrađene aplikacije. Bez nje dokaz piše da verzija nije potvrđena. |
 | `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par; pojavi li se izvan korijena nešto što nije navedeno, usporedba nije potpuna. |
-| `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`; sve troje je obvezno. `*` na cijelom korijenu nije dopušten. Razlika bez elementa (adresa, konzola, slika) ne može se prihvatiti. Broj prihvaćenih razlika i popis s razlozima pišu u dokazu, a ono odstupanje koje se više ne pojavljuje ispisuje se. |
+| `odstupanja` | Dogovorene razlike: `selektor` (vrijedi i za sve unutar njega), `svojstvo` (ime svojstva, vrsta iz ispisa ili `*`) i `razlog`; sve troje je obvezno. `*` na cijelom korijenu nije dopušten. Razlika bez elementa (adresa, konzola, slika) ne može se prihvatiti. Za očekivani neuspjeli odgovor poslužitelja postoji `ocekivaniOdgovori`. Broj prihvaćenih razlika i popis s razlozima pišu u dokazu, a ono odstupanje koje se više ne pojavljuje ispisuje se. |
 | `omotaci` | Naši elementi kojih u uzoru nema, a nisu vidljivi: `selektor` i `razlog`. |
 | `nazivi`, `kljuc` | Imena koja su kod nas drukčija, npr. `{ "Instrument Sans Variable": "Instrument" }`, i prefiks animacija iz `css:uzora`. |
 | `stanja` | Vlastiti niz koraka uz istraživanje: `{ "ime": "...", "koraci": [["klik", "#a"], ["tipka", "Escape"]] }`. `koraciNas` kad su selektori kod nas drukčiji. Uspoređuje se nakon svakog koraka. |
 | `probniPodaci` | Ogledna imena, naslovi i datumi iz uzora kojih kod nas ne smije biti: tekst, `{ "selektor" }` na uzoru ili `{ "datoteka" }` (JSON popis). Vrijednost koja se kod nas vidi u bilo kojem stanju je razlika vrste `probni`. Bez polja usporedba nije potpuna. `false` isključuje provjeru (uzor prema samom sebi, ili podaci namjerno isti kao u uzoru), i to piše u završnom retku. |
+| `ocekivaniOdgovori` | Neuspjeli odgovori našeg poslužitelja koji su po ugovoru ispravni, npr. 404 dok podatak ne postoji: `metoda`, točna `putanja` s upitom, `status` i `razlog`; sve četvero je obvezno, bez zamjenskih znakova. Sve drugo u konzoli i dalje je razlika, a razlika je i očekivani odgovor koji se nije dogodio. Piše u dokazu. |
 | `preskoci` | Kontrole i drugi elementi na koje se ne ide mišem: `selektor` i `razlog`. Piše u dokazu. |
 | `sirine`, `teme`, `istrazi`, `granice`, `najmanje`, `vrijeme` | Zadano: 1440, 1250, 1050 i 400; `dark` i `light`; `true`; `{ "kontrola": 500, "dubina": 4, "skupina": 8, "uzorak": 4, "tab": 400, "prelazaka": 400, "pokusaja": 300 }`; 30 vidljivih elemenata; sadašnji trenutak, isti na obje strane. |
 
@@ -107,7 +108,7 @@ Blok između `--- dokaz ---` i `--- kraj dokaza ---` zalijepi u opis PR-a. U nje
 
 ## Što radi
 
-1. Na svakoj širini i temi, i uz `prefers-reduced-motion`, uspoređuje elemente, tekst, atribute, položaj i veličinu (0,15 px je zaokruživanje), izračunate stilove s `::before`, `::after`, `::placeholder`, `::marker` i `::backdrop`, `@keyframes` te sliku vidljivog dijela.
+1. Na svakoj širini i temi, i uz `prefers-reduced-motion`, uspoređuje elemente, tekst, atribute, položaj i veličinu (0,15 px je zaokruživanje), izračunate stilove s `::before`, `::after`, `::placeholder`, `::marker` i `::backdrop`, `@keyframes` (bez obzira na redoslijed svojstava u kadru, osim kad on mijenja vrijednost) te sliku vidljivog dijela.
 2. Na najvećoj širini i na najmanjoj sam nalazi kontrole uzora i na obje strane radi isto: miš, pritisak, klik, čekanje 5 s, Esc, upis, tipke, Tab, prečaci iz skripti uzora, označavanje teksta, klizanje i promjena širine. Mišem ide i na elemente koji nisu kontrole, a pogađa ih pravilo s `:hover` ili `:active` na bilo kojoj strani (npr. `tr:hover td`). Uz Tab uspoređuje i elemente koje fokus mijenja oko sebe (`:focus-within`). Iz svakog novog stanja traži dalje.
 3. Nakon svake radnje uspoređuje sve iz prve točke i pokrenute animacije (ime, trajanje, krivulja, odgoda, i one iz skripte), otvorene prozore, fokus, pomak, označeni tekst, adresu, preuzimanja i greške u konzoli.
 4. Nađena stanja ponavlja na ostalim širinama i temama.
