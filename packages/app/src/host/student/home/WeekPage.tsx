@@ -29,6 +29,7 @@ import { readWorksProgress, type WorksProgress } from "../read/progress";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { addDays, adjacentActivity, longDay, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { LeftoverStrip, leftSteps } from "./WeekLeftover";
 import { ProposalStrip, useProposal } from "./WeekProposal";
 import { DayCard, inDays, NearDays, type WeekDesk as Desk } from "./WeekDay";
 import { deadlinesAfter, itemsByDay, withoutDone } from "./week-items";
@@ -117,6 +118,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
   const { plans: allPlans, unsaved, settled, toggle } = usePlans(allRows);
+  const left = useMemo(() => leftSteps(allRows, allPlans, todayDay), [allRows, allPlans, todayDay]);
   const proposal = useProposal(allRows, allPlans, settled, todayDay);
   // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
   const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
@@ -172,6 +174,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
           <Checkbox label={w.showCompleted} checked={completed} onChange={(event) => setCompleted(event.currentTarget.checked)} />
         </div>
       </div>
+      <LeftoverStrip left={left} today={todayDay} toggle={toggle} />
       <ProposalStrip proposal={proposal} slots={slots} />
       {monthly ? month.body : (
         <div className={styles.week}>

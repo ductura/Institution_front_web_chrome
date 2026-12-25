@@ -29,14 +29,14 @@ const wordCount = (n: number) => `${wholeNumber(n)} ${hrCount(n, t.wordForms).re
 /** The step as the plan keeps it, in the words of the plan's own suggestion. */
 const goalText = (words: number) => t.plan.suggestedStep.replace("{words}", String(words));
 
-/** The tasks a proposal may be about: still written, with a plan that was read and has no open step on a day ahead. */
+/** The tasks a proposal may be about: still written, with a plan that was read and has no open step on a day: one ahead is a plan, a passed one is first ticked or moved (WeekLeftover). */
 export function openToProposal(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, settled: ReadonlySet<string>, today: string): TaskRow[] {
   const last = Date.parse(`${today}T00:00:00Z`) + HORIZON_DAYS * 86_400_000;
   return rows.filter((row) => {
     const due = zagrebDayOf(row.dueAt);
     return (row.kind === "rad" || row.kind === "zadatak") && !row.unknown && !row.revision && isPlanTask(row.id) && settled.has(row.id)
       && due !== null && due >= today && Date.parse(`${due}T00:00:00Z`) <= last
-      && !(plans.get(row.id) ?? []).some((step) => !step.done && step.day !== undefined && step.day >= today);
+      && !(plans.get(row.id) ?? []).some((step) => !step.done && step.day !== undefined);
   }).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt)).slice(0, MAX_ASKED);
 }
 

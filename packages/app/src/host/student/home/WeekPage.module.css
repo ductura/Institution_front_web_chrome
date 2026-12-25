@@ -11,13 +11,18 @@
 .near b { margin-left: 2px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Days proposed for writing: one strip over the week, and a dashed line on each of the days until they are in the plan. */
-.proposal { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 16px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 10px; }
+.proposal { display: grid; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 16px; border-radius: 10px; }
+.proposal:not(.leftover) { grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
 .proposal h2 { color: var(--accent); font: 600 13px/1.4 var(--ff-ui); letter-spacing: 0; }
 .proposal p { margin-top: 2px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .proposal ol { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; list-style: none; }
 .proposal li { display: grid; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .proposal li b { color: var(--ink); font-weight: 600; }
 .proposalEnd { display: flex; flex-wrap: wrap; gap: 8px; }
+.leftover { grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--line); }
+.leftover ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 4px 20px; padding: 0; list-style: none; }
+.leftover li { align-content: start; }
+.leftover li > span { margin-top: -10px; padding-left: 26px; line-height: 1.35; }
 .proposalDone { margin-top: 12px; color: var(--ink-3); font-size: 13.5px; }
 .proposed { padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 8px; font-size: 13px; line-height: 1.4; }
 .proposed :is(span, small) { display: block; color: var(--ink-3); font-size: 13px; }
@@ -97,9 +102,10 @@
   .after ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 899.98px) {
-  .proposal { grid-template-columns: minmax(0, 1fr); }
+  .proposal:not(.leftover) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640.98px) {
+  .leftover { grid-template-columns: minmax(0, 1fr); }
   .proposalEnd > :first-child { flex: 1; }
   .bar { margin-top: 6px; }
   .bar > :first-child { flex: 1 1 100%; }

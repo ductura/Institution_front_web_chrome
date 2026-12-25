@@ -35,6 +35,7 @@ export const homeText = {
     draftCourse: "Skica bez zadatka",
     endLate: "rok je prošao",
     endToday: "danas",
+    planToday: "Danas: {step}",
     endTomorrow: "sutra",
     endDays: "za {n}",
     onRevision: "Na doradi",
@@ -221,6 +222,16 @@ export const homeText = {
       add: "Dodaj u plan",
       later: "Ne sada",
       added: "Dani su dodani u plan zadatka. Plan ne mijenja rok.",
+    },
+    // Unfinished steps of the plan whose day has passed.
+    leftover: {
+      heading: "Koraci s prošlih dana",
+      body: "Označite što je gotovo, a ostalo prebacite na dane do roka.",
+      of: "{title}, {day}",
+      more: "i još {count}",
+      stepForms: ["korak", "koraka", "koraka"],
+      move: "Prebaci na sljedeće dane",
+      moved: "Koraci su prebačeni na sljedeće dane. Plan ne mijenja rok.",
     },
     weekOf: "Tjedan {title}",
     // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.

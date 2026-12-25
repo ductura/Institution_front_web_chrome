@@ -61,7 +61,7 @@ describe("Prijedlog dana za pisanje", () => {
     await click(button(host, "Dodaj u plan"));
     expect(server.steps(B).map((step) => [step.day, step.text])).toEqual([["2026-12-17", "Doći do 300 riječi"], ["2026-12-20", "Doći do 600 riječi"], ["2026-12-22", "Doći do 900 riječi"]]);
     expect(strip(host)).toBeNull();
-    expect(host.querySelector('p[role="status"]')?.textContent).toContain("Plan ne mijenja rok");
+    expect([...host.querySelectorAll('p[role="status"]')].map((p) => p.textContent).join("")).toContain("Dani su dodani");
   });
 
   it("goes to the next work on Ne sada and is silent without a goal or without a count of a started work", async () => {
@@ -78,6 +78,31 @@ describe("Prijedlog dana za pisanje", () => {
   it("does not guess for a started work whose words are not known", async () => {
     offer(A, 500, "2026-12-17");
     expect(strip(await mount([row(A, "Probni esej", "2026-12-17T22:59:00.000Z", { kind: "rad" })]))).toBeNull();
+  });
+});
+
+describe("Koraci s prošlih dana", () => {
+  const strip = (host: HTMLElement) => host.querySelector('section[aria-label="Koraci s prošlih dana"]');
+  const seed = () => server.seed(B, [
+    { id: "s1", text: "Pročitati izvore", done: false, day: "2026-12-10" }, { id: "s2", text: "Napisati uvod", done: false, day: "2026-12-14" },
+    { id: "s3", text: "Gotov korak", done: true, day: "2026-12-11" }, { id: "s4", text: "Pregledati", done: false, day: "2026-12-17" }]);
+
+  it("names them over the week and moves them to free days before the deadline on one press", async () => {
+    seed();
+    const host = await mount();
+    expect([...strip(host)!.querySelectorAll("li")].map((li) => li.textContent)).toEqual([expect.stringContaining("Pročitati izvore"), expect.stringContaining("Napisati uvod")]);
+    await click(button(host, "Prebaci na sljedeće dane"));
+    expect(server.steps(B).map((step) => step.day)).toEqual(["2026-12-16", "2026-12-18", "2026-12-11", "2026-12-17"]);
+    expect(strip(host)).toBeNull();
+    expect([...host.querySelectorAll('p[role="status"]')].map((p) => p.textContent).join("")).toContain("Koraci su prebačeni");
+  });
+
+  it("ticks one as done where it stands", async () => {
+    seed();
+    const host = await mount();
+    await click(strip(host)!.querySelector('input[type="checkbox"]'));
+    expect(server.steps(B)[0]).toMatchObject({ id: "s1", done: true, day: "2026-12-10" });
+    expect(strip(host)?.textContent).not.toContain("Pročitati izvore");
   });
 });
 

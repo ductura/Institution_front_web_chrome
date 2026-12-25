@@ -34,12 +34,12 @@ it("never repeats a day and never goes down in words", () => {
   }
 });
 
-it("is only about work still written, with a plan that was read and has no day ahead", () => {
+it("is only about work still written, with a plan that was read and has no open day", () => {
   const id = (n: number) => `8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d8${n}`;
   const row = (n: number, more: Partial<TaskRow> = {}) => ({ id: id(n), title: `Probni ${n}`, course: "Probni kolegij", kind: "zadatak", dueAt: "2026-11-15T10:00:00Z", ...more }) as unknown as TaskRow;
   const step = (day: string, done = false): Step => ({ id: "a", text: "Probni korak", done, day });
-  const rows = [row(1), row(2, { kind: "predano" }), row(3), row(4), row(5, { dueAt: "2026-11-10T10:00:00Z", kind: "rad" }), row(6), row(7, { dueAt: "2027-11-10T10:00:00Z" })];
-  const plans = new Map([[id(3), [step("2026-11-07")]], [id(4), [step("2026-11-07", true), step("2026-11-01")]]]);
-  const settled = new Set([1, 2, 3, 4, 5, 7].map(id));
+  const rows = [row(1), row(2, { kind: "predano" }), row(3), row(4), row(5, { dueAt: "2026-11-10T10:00:00Z", kind: "rad" }), row(6), row(8), row(7, { dueAt: "2027-11-10T10:00:00Z" })];
+  const plans = new Map([[id(3), [step("2026-11-07")]], [id(4), [step("2026-11-07", true)]], [id(8), [step("2026-11-01")]]]);
+  const settled = new Set([1, 2, 3, 4, 5, 7, 8].map(id));
   expect(openToProposal(rows, plans, settled, "2026-11-05").map((one) => one.title)).toEqual(["Probni 5", "Probni 1", "Probni 4"]);
 });
