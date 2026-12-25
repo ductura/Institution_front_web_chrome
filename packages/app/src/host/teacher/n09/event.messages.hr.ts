@@ -21,6 +21,8 @@ export const eventMessages = {
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
   noReason: "Razlog nije zabilježen.",
+  /** R-61: how the claim is known, as the record itself says it. */
+  level: (kind: string) => `Razina dokaza: ${kind}.`,
   sourcesTitle: "Izvori po odlomcima završne verzije",
   sourcesLead: "Izvori su poredani kako se prvi put pojavljuju u radu. Odabir odlomka otvara njegovu zadnju zabilježenu promjenu.",
   sourcesNone: "U odlomcima završne verzije nema navoda izvora.",

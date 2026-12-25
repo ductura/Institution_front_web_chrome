@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+
 import { EventFacts } from "./EventFacts";
 import { changedCharacters, placesOf, sourceUses } from "./event-facts";
 import type { Histories } from "./video";
@@ -55,6 +57,20 @@ describe("event facts", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
 
+  it("names the level of evidence the record gives, whatever the way of entry (R-61)", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const how = (fields: object) => {
+      const change = { index: 1, kind: "insert", source: "editor", blockIds: ["p1"], segment: 0, evidenceKind: "observed", ...fields } as unknown as ReplayPlayerChange;
+      act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: null, what: "Promjena", work })));
+      return [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kako")!.querySelector("dd")!.textContent!;
+    };
+    for (const source of ["editor", "paste", "import", "unattributed"]) expect(how({ source })).toMatch(/\S\.Razina dokaza: opaženo\.$/);
+    expect(how({ evidenceKind: "imported" })).toContain("Razina dokaza: uvezeno.");
+    act(() => root.unmount());
+    host.remove();
+  });
+
   it("answers the five questions, says that no reason was recorded and opens a paragraph's last change", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
@@ -67,6 +83,8 @@ describe("event facts", () => {
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
     expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”.Odlomaka kojih nema u završnoj verziji: 1.");
     expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
+    // R-61: the level comes from the record's own kind of evidence, beside the way the text was entered.
+    expect(facts["Kako"]).toMatch(/\S\.Razina dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
     act(() => host.querySelector<HTMLButtonElement>("li button")!.click());
     expect(onPick).toHaveBeenCalledWith(4);
