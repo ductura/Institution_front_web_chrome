@@ -215,14 +215,54 @@ describe("useImageHost", () => {
     expect(view2.element.querySelector("[data-image-status]")!.getAttribute("role")).toBe("alert");
   });
 
-  it("shows the resize handle of an image drawn read-only once writing opens", async () => {
-    const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 60, align: "center", landscape: false, title: "" } }, { type: "paragraph" }] } as JSONContent;
-    const view = await render(4, fakeApi({}).api, ASSIGNMENT, content);
-    const handle = () => view.element.querySelector<HTMLElement>("[data-image-resize]")!;
-    act(() => { editor!.setEditable(false, false); });
-    expect(handle().hidden).toBe(true);
-    act(() => { editor!.setEditable(true, false); });
-    expect(handle().hidden).toBe(false);
+  describe("the resize handle (ED-OKVIR-I-RUCICA)", () => {
+    const handle = () => editor!.view.dom.querySelector<HTMLElement>("[data-image-resize]")!;
+    const choose = () => act(() => { editor!.commands.setNodeSelection(0); });
+    const leave = () => act(() => { editor!.commands.setTextSelection(2); });
+    /** A work with one attached picture that is drawn on the sheet. */
+    const drawn = async () => {
+      vi.stubGlobal("createImageBitmap", async () => ({ width: 7, height: 3, close() {} }));
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => {} } as never);
+      const attrs = { attachmentId: ATT, attachmentSha256: await sha256Hex(BYTES), widthPercent: 60, align: "center", landscape: false, title: "" };
+      const view = await render(4, fakeApi({ get: await readable() }).api, ASSIGNMENT, { type: "doc", content: [{ type: "image", attrs }, { type: "paragraph" }] });
+      await vi.waitFor(() => { expect(view.element.querySelector("canvas")!.hidden).toBe(false); });
+    };
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it("is shown only while the picture is chosen", async () => {
+      await drawn();
+      leave();
+      expect(handle().hidden).toBe(true);
+      choose();
+      expect(handle().hidden).toBe(false);
+      leave();
+      expect(handle().hidden).toBe(true);
+    });
+
+    it("is hidden in read-only mode and returns once writing opens", async () => {
+      await drawn();
+      choose();
+      act(() => { editor!.setEditable(false, false); });
+      expect(handle().hidden).toBe(true);
+      act(() => { editor!.setEditable(true, false); });
+      expect(handle().hidden).toBe(false);
+    });
+
+    it("stays, with the picture chosen, after a new width", async () => {
+      await drawn();
+      choose();
+      act(() => { handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+      expect(imageNodes()[0]!.attrs!.widthPercent).toBe(61);
+      expect(editor!.isActive("image")).toBe(true);
+      expect(handle().hidden).toBe(false);
+    });
+
+    it("is never shown for a picture without an attachment", async () => {
+      const attrs = { attachmentId: "", attachmentSha256: "", widthPercent: 60, align: "center", landscape: false, title: "" };
+      await render(4, fakeApi({}).api, ASSIGNMENT, { type: "doc", content: [{ type: "image", attrs }, { type: "paragraph" }] });
+      choose();
+      expect(handle().hidden).toBe(true);
+    });
   });
 
   it("adjusts the image with the keyboard and respects read-only mode", async () => {

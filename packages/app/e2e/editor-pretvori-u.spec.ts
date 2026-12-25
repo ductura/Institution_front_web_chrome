@@ -6,6 +6,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
+import { pressBarItem } from "./fixtures/table-bar";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -134,7 +135,7 @@ test.describe("on a computer", () => {
     await expect(table.locator("caption")).toContainText("Broj biljaka");
 
     await table.locator("td").first().click();
-    await page.getByRole("button", { name: "Pretvori u tekst" }).click();
+    await pressBarItem(page, "Više za tablicu", "Pretvori u tekst");
     await expect(losses).toContainText("bez potvrđenog izvora");
     await losses.getByRole("button", { name: "Pretvori" }).click();
     await expect(table).toHaveCount(0);
