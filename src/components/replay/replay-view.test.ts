@@ -13,6 +13,7 @@ import {
   runEditOf,
   characters,
   damageWords,
+  noReplayWords,
   describeChange,
   fill,
   gapWords,
@@ -100,6 +101,15 @@ describe("replay words (DAN-537)", () => {
       // The text after a resumed gap is the verified document; it is never put down to a recorded change.
       expect(replay.gapResumed).toContain(verified);
     }
+  });
+
+  // R-203: no answer and an answer "not now" are two texts, and neither calls the record damaged or offers another way to submit.
+  it("tells a lost connection from a server that cannot answer now, and both from a damaged record", () => {
+    expect(noReplayWords({ kind: "unavailable", cause: "offline" }, "drugo")).toBe(t.offline);
+    expect(noReplayWords({ kind: "unavailable", cause: "later" }, "drugo")).toBe(t.unavailable);
+    expect(noReplayWords({ kind: "unavailable" }, "drugo")).toBe("drugo");
+    expect(noReplayWords({ kind: "damaged", part: null, parts: 1 }, "drugo")).toBe(t.damaged);
+    for (const text of [t.offline, t.unavailable]) expect(text).not.toMatch(/ne slaže|provjer(om|a )|pokvaren|ošteć|zamjensk|pred(aj|at)/i);
   });
 
   // R-73: a record that does not agree is neither a lost connection nor a sign about the writer.

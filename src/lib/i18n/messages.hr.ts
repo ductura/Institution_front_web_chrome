@@ -2683,6 +2683,7 @@ export const hr = {
     loading: "Učitavam promjene rada.",
     empty: "Nema zabilježenih promjena.",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
+    offline: "Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.",
     damaged: "Zapis promjena ne slaže se s provjerom, pa reprodukcija nije prikazana. To govori samo o zapisu, ne o tome kako je rad pisan.",
     damagedAt: "Prvo neslaganje je u dijelu {part} od {parts}.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",

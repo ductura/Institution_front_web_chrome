@@ -2514,6 +2514,7 @@ const en = {
     loading: "Loading the changes of the work.",
     empty: "No changes are recorded.",
     unavailable: "The replay cannot be loaded right now.",
+    offline: "No connection to the server. Check the network and try again.",
     damaged: "The record of changes does not pass its check, so the replay is not shown. This says something only about the record, not about how the work was written.",
     damagedAt: "The first disagreement is in part {part} of {parts}.",
     unavailableStudent: "You can still write and submit the work.",

@@ -297,18 +297,21 @@ describe("fetchReplayRecord (DAN-537)", () => {
   });
 
   it.each([
-    [401, "signedOut"],
-    [404, "notFound"],
-    [503, "unavailable"],
-    [500, "unavailable"],
-    [204, "unavailable"],
-  ] as const)("maps HTTP %i to %s", async (status, kind) => {
-    const { fetcher } = scripted([{ status, body: { error: "x" } }]);
-    expect(await fetchReplayRecord(DOC, () => true, fetcher)).toStrictEqual({ kind });
+    [401, { kind: "signedOut" }],
+    [404, { kind: "notFound" }],
+    // R-203: the server cannot answer now; that says nothing of the record.
+    [503, { kind: "unavailable", cause: "later" }],
+    [500, { kind: "unavailable", cause: "later" }],
+    [429, { kind: "unavailable", cause: "later" }],
+    [204, { kind: "unavailable" }],
+  ] as const)("maps HTTP %i to %o", async (status, outcome) => {
+    // A 204 has no body, or the stand-in itself would fail and read as a lost connection.
+    const { fetcher } = scripted([status === 204 ? { status } : { status, body: { error: "x" } }]);
+    expect(await fetchReplayRecord(DOC, () => true, fetcher)).toStrictEqual(outcome);
   });
 
-  it("is unavailable when the network fails, or the body is not UTF-8 JSON", async () => {
-    expect(await fetchReplayRecord(DOC, () => true, scripted(["offline"]).fetcher)).toStrictEqual({ kind: "unavailable" });
+  it("is unavailable when the network fails, which it names, or the body is not UTF-8 JSON", async () => {
+    expect(await fetchReplayRecord(DOC, () => true, scripted(["offline"]).fetcher)).toStrictEqual({ kind: "unavailable", cause: "offline" });
     const bytes = vi.fn<typeof fetch>(async () => new Response(new Uint8Array([0x7b, 0xff, 0x7d]), { status: 200 }));
     expect(await fetchReplayRecord(DOC, () => true, bytes)).toStrictEqual({ kind: "unavailable" });
   });
@@ -528,7 +531,7 @@ describe("the text of the first page while the rest is read (ARH-R1)", () => {
   });
 
   it("a missing later page refuses the record, and nothing of it is shown afterwards", async () => {
-    expect((await read([ok(pageOf(one, 0, 1)), "offline"])).outcome).toStrictEqual({ kind: "unavailable" });
+    expect((await read([ok(pageOf(one, 0, 1)), "offline"])).outcome).toStrictEqual({ kind: "unavailable", cause: "offline" });
     expect((await read([ok(pageOf(one, 0, 1)), { status: 401 }])).outcome).toStrictEqual({ kind: "signedOut" });
   });
 

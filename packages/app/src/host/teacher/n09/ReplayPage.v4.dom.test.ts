@@ -183,7 +183,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     }));
     summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
-    expect(host.textContent).toContain(m.error);
+    // R-203: the same words as for the student.
+    expect(host.textContent).toContain(messagesHr.replay.unavailable);
     expect(summaryRead.fetch).not.toHaveBeenCalled();
     const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === m.retry)!;
     await act(async () => { retry.click(); });

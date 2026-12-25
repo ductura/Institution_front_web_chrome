@@ -99,6 +99,18 @@ describe("the first part of a record while the rest is read", () => {
     expect(host.querySelector("button[data-play]")).toBeNull();
   });
 
+  it("gives way to a lost connection, named as one, with the work still open to its student (R-203)", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().show({ document: player.documentAt(1) }));
+    await act(async () => { reading().answer({ kind: "unavailable", cause: "offline" }); });
+    expect(early(host)).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain(`${messagesHr.replay.offline} ${messagesHr.replay.unavailableStudent}`);
+    expect(host.textContent).not.toContain(messagesHr.replay.damaged);
+    expect(host.querySelector("button[data-play]")).toBeNull();
+  });
+
   it("is withdrawn when the record changes while it is read", async () => {
     const player = await playerOf();
     const host = mount();

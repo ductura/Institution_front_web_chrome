@@ -178,11 +178,16 @@ async function marksOnPage(page: ReplayPage): Promise<boolean> {
   return keys.every((key) => hashes.has(key));
 }
 
+/** R-203: `offline` when no answer came, `later` when the server says it cannot give the record now. Neither says a word of the record. */
+export type ReplayUnavailable = { kind: "unavailable"; cause?: "offline" | "later" };
+
 export type ReplayRecordOutcome =
   | { kind: "ok"; record: ReplayRecord; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
-type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" | "unavailable" };
+type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" } | ReplayUnavailable;
 
 async function readPage(
   documentId: string,
@@ -193,8 +198,11 @@ async function readPage(
   // The page is read only from the bytes of a 200, exactly as the route wrote them.
   let bytes: Uint8Array | null = null;
   let status = 0;
+  let answered = true;
   const transport: Transport = async (input, init) => {
+    answered = false;
     const response = await fetcher(input, { ...init, credentials: "same-origin", cache: "no-store" });
+    answered = true;
     status = response.status;
     bytes = response.status === 200 ? new Uint8Array(await response.clone().arrayBuffer()) : null;
     return response;
@@ -206,11 +214,12 @@ async function readPage(
       body: pin === null ? { documentId, from: 0 } : { documentId, from, head: pin },
     });
   } catch {
-    return { kind: "unavailable" };
+    return answered ? { kind: "unavailable" } : { kind: "unavailable", cause: "offline" };
   }
   if (status === 401) return { kind: "signedOut" };
   if (status === 404) return { kind: "notFound" };
   if (status === 409) return { kind: "changed" };
+  if (status >= 500 || status === 429) return { kind: "unavailable", cause: "later" };
   if (status !== 200 || bytes === null) return { kind: "unavailable" };
   let value: unknown;
   try {
@@ -291,6 +300,7 @@ export async function fetchReplayRecord(
         showBeginning?.(null);
         break;
       }
+      if (read.kind === "unavailable") { shown = -1; return read; }
       if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
       if (pin === null) {
@@ -401,7 +411,9 @@ export type ReplayDamage = { kind: "damaged"; part: number | null; parts: number
 export type ReplayOutcome =
   | ReplayDamage
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
 /**
  * The one entry both views call: the record read and verified, then replayed.

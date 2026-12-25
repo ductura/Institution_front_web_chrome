@@ -44,7 +44,7 @@ export async function loadTeacherReceiptReplay(
     if (!current()) return ended;
     const work = await readTeacherWorkReceipt(documentId, current, { fetchImpl });
     if (!current()) return ended;
-    if (work.kind !== "ready") return { kind: work.kind };
+    if (work.kind !== "ready") return work.kind === "unavailable" ? { kind: "unavailable", cause: "later" } : { kind: work.kind };
     if ((work.state !== "predano" && work.state !== "nakon_roka") || work.submission.kind !== "potvrdeno") return unavailable;
     const receipt = work.submission.receipt;
     if (receipt.payload.assignmentId !== work.assignmentId) return unavailable;

@@ -32,7 +32,7 @@ import palettes from "./Palette.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, damageWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, replayCover,
+  annotationLabel, noReplayWords, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks, replayCover,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -1571,7 +1571,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
           <p className="meta">{m.foot}</p>
         </>
       );
-  } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") body = <PageState kind="error" text={outcome.kind === "damaged" ? damageWords(outcome) : m.error} retryLabel={m.retry} onRetry={retry} />;
+  } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") body = <PageState kind="error" text={noReplayWords(outcome, m.error)} retryLabel={m.retry} onRetry={retry} />;
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;

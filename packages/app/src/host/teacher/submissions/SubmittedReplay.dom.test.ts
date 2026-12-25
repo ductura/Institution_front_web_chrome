@@ -6,6 +6,7 @@ import type { ReplayOutcome } from "@/client/replay";
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
 import { damageWords } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import SubmittedReplay from "./SubmittedReplay";
 import { submissionsMessages as text } from "./messages.hr";
 
@@ -20,6 +21,7 @@ vi.mock("../n09/ReplayPage", () => ({ N09Player: (props: { pasteAbove?: number |
   return h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
 } }));
 
+const { replay } = messagesHr;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const target: SubmittedReplayTarget = {
   documentId: "invented-submitted-work", assignmentId: "invented-assignment", studentId: "invented-student", revision: 3, document: "invented-document",
@@ -107,6 +109,13 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     mount(); await open();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(damageWords(damaged));
     expect(host.querySelector("[data-replay-player]")).toBeNull();
+    expect(host.querySelector("button")?.textContent).toContain(text.retry);
+  });
+
+  it.each([["offline", replay.offline], ["later", replay.unavailable]] as const)("a reading that failed (%s) does not say that the record is not of this submission (R-203)", async (cause, words) => {
+    reads.replay.mockResolvedValue({ kind: "unavailable", cause });
+    mount(); await open();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(words);
     expect(host.querySelector("button")?.textContent).toContain(text.retry);
   });
 
