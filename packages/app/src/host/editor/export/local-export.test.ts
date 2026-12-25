@@ -155,7 +155,9 @@ describe("LM-E1-WEB local .docx", () => {
     it("keeps every row whole in the Word file and on the print page", async () => {
       const rows = (await docxOf([table()])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
       expect(rows).toHaveLength(4);
-      for (const row of rows) expect(row).toMatch(/^<w:tr><w:trPr><w:cantSplit\/>/);
+      // Not on the first one, where LibreOffice could lose the row after it; its lines are kept together instead.
+      expect(rows.map((row) => row.includes("<w:cantSplit/>"))).toEqual([false, true, true, true]);
+      expect(rows.map((row) => row.split("<w:keepLines/>").length - 1)).toEqual([2, 0, 0, 0]);
       expect(rows.filter((row) => row.includes("<w:tblHeader/>"))).toEqual([rows[0]]);
       expect(await htmlOf()).toContain("tr{break-inside:avoid}");
     });
@@ -166,14 +168,18 @@ describe("LM-E1-WEB local .docx", () => {
       const head = ["A", "", "", "", "", "", ""];
       const count = async (tag: string, extra: object) => (await docxOf([table(extra)])).body.split(`<w:${tag}/>`).length - 1;
       const marked = (extra: object) => count("cantSplit", extra);
-      expect(await marked({ rows: [head, row(20), row(1)] })).toBe(3);
+      expect(await marked({ rows: [head, row(20), row(1)] })).toBe(2);
       expect(await marked({ rows: [head, row(28), row(1)] })).toBe(0);
       const merged = (count: number) => ({ rows: [head, row(count), row(0)], merges: [{ row: 1, column: 0, rowSpan: 2, columnSpan: 1 }] });
       expect(await marked(merged(28))).toBe(0);
       // Nor is the heading row repeated above a merged area that may be taller than a page.
       expect(await Promise.all([merged(28), merged(20), { rows: [head, row(28), row(1)] }].map((extra) => count("tblHeader", extra)))).toEqual([0, 1, 1]);
+      // A line also ends after a hyphen, and holds only whole characters.
+      const tall = [Array.from({ length: 12 }, () => "visoko").join(" "), "", "", "", "", "", ""];
+      expect(await marked({ rows: [tall, [Array.from({ length: 24 }, () => "samostalno").join("-"), "", "", "", "", "", ""]] })).toBe(0);
+      expect(await marked({ rows: [Array(24).fill("A"), ["o".repeat(60), ...Array(23).fill("")]] })).toBe(0);
       // The wider columns of a page laid on its side hold each word on one line.
-      expect(await marked({ rows: [head, row(28), row(1)], landscape: true })).toBe(3);
+      expect(await marked({ rows: [head, row(28), row(1)], landscape: true })).toBe(2);
     });
 
     it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {

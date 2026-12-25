@@ -19,17 +19,27 @@ function shareOf(char: string): number {
   return /[\p{Ll}\d]/u.test(char) ? 0.6 : 1;
 }
 
-function linesOf(text: string, room: number): number {
+/** Lines of a text that divides after each match of `after`; a longer piece divides between any two characters. */
+function linesWith(text: string, after: RegExp, room: number): number {
   let lines = 1;
   let used = 0;
-  for (const word of text.split(" ")) {
-    const width = [...word].reduce((all, char) => all + shareOf(char), 0);
-    if (used > 0 && used + shareOf(" ") + width > room) { lines += 1; used = 0; }
-    if (width > room) lines += Math.ceil(width / room) - 1;
-    used += (used > 0 ? shareOf(" ") : 0) + Math.min(width, room);
+  const next = () => { lines += 1; used = 0; };
+  for (const piece of text.split(after)) {
+    const widths = [...piece].map(shareOf);
+    const width = [...piece.trimEnd()].reduce((all, char) => all + shareOf(char), 0);
+    if (used > 0 && used + width > room) next();
+    for (const one of widths) {
+      // Only whole characters stand on a line, and at least one.
+      if (width > room && used > 0 && used + one > room) next();
+      used += one;
+    }
   }
   return lines;
 }
+
+/** Word and LibreOffice also divide after a hyphen and some other signs, which can leave more of a line empty. */
+const linesOf = (text: string, room: number): number =>
+  Math.max(linesWith(text, /(?<= )/u, room), linesWith(text, /(?<=[^\p{L}\p{N}\p{M}])/u, room));
 
 /** Each row surely fits a page of this text height under the heading row. */
 export function everyRowFits(node: TableNode, columnWidth: number, pageHeight: number): boolean {

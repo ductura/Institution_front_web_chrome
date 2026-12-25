@@ -132,6 +132,8 @@ const sourceLine = (source: string | undefined): string => (source ? styled("Cap
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
   const width = Math.floor(ctx.textWidth / columns);
+  // The first row is never marked: under a caption that stays with it LibreOffice can leave out the row after it. Its
+  // paragraphs keep their lines together instead.
   const whole = everyRowFits(node, width, ctx.textHeight);
   // Above a merged area taller than a page LibreOffice can lose text for the sake of a repeated heading row.
   const repeats = node.header && (whole || !node.merges?.some((m) => m.rowSpan > 1));
@@ -149,10 +151,10 @@ function table(node: TableNode, ctx: Ctx): string {
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", whole && r === 0 ? "<w:keepLines/>" : "")}</w:tc>`;
       c += span;
     }
-    const props = `${whole ? "<w:cantSplit/>" : ""}${repeats && r === 0 ? "<w:tblHeader/>" : ""}`;
+    const props = `${whole && r > 0 ? "<w:cantSplit/>" : ""}${repeats && r === 0 ? "<w:tblHeader/>" : ""}`;
     return `<w:tr>${props && `<w:trPr>${props}</w:trPr>`}${cells}</w:tr>`;
   }).join("");
   const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
