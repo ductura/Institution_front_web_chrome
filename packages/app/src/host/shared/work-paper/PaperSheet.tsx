@@ -90,9 +90,10 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes: standing } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [standing]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
-  let figure = 0;
+  const figures = { table: 0, image: 0 };
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
-    const figureNumber = replayRichBlock(node)?.type === "image" && !gone?.has(node.id) ? ++figure : 0;
+    const type = replayRichBlock(node)?.type;
+    const figureNumber = (type === "image" || type === "table") && !gone?.has(node.id) ? ++figures[type] : 0;
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
     const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}

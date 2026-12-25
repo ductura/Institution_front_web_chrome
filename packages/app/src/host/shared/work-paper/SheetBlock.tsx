@@ -49,6 +49,7 @@ export function SheetBlock({ highlights, atoms, change, onChange, node, figure =
   atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
   /** The whole block was added, removed or changed in something other than its words. */
   change?: BlockChange | undefined;
+  /** The number of a table or a figure among its kind; 0 for one the work no longer has. */
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
@@ -163,7 +164,7 @@ export function SheetBlock({ highlights, atoms, change, onChange, node, figure =
       },
     }) };
   const content = rich && richContent(rich, figure, children);
-  if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
+  if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass(rich!)].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
   if (numberLabel) return <p {...props} {...listLevelOf(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
   if (node.type === "bulletItem") return <li {...props} {...listLevelOf(node)}>{children}</li>;

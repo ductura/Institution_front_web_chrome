@@ -52,7 +52,6 @@
 .page[data-pages="paper"] > .text { padding-top: var(--pg-mt); }
 
 .body { overflow-wrap: anywhere; }
-.page[data-pages="paper"] .body { white-space: pre-wrap; }
 
 /* The space parts the text from the notes. */
 .body:has(+ .footNotes) { margin-bottom: 2em; }
@@ -67,7 +66,8 @@
   line-height: var(--pg-lh);
 }
 
-.page[data-paged] .body > p { margin: 0 0 var(--pg-after); }
+.page[data-paged] .body > p,
+.page[data-paged] .body [data-table-source] { margin: 0 0 var(--pg-after); }
 
 .page[data-pages="paper"] .body h1 { font-size: calc(29px * var(--tz, 1)); font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 1em; }
 .page[data-paged] .body h1 { font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0; }
@@ -104,6 +104,7 @@
 
 @media (max-width: 640px) {
   .body > p { hyphens: manual; }
+  .body [data-table-source] { text-align: left; hyphens: manual; }
 }
 
 /* The tint of the paragraph shown stops at the page's edge. */
@@ -160,6 +161,7 @@
   --wash: var(--rp-replace);
   --ink: var(--rp-replace-ink);
   position: relative;
+  margin-block: 12px;
   padding-block-start: 26px;
   outline: 2px dashed color-mix(in srgb, var(--wash) 45%, var(--ink));
   outline-offset: 4px;
