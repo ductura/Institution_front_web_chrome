@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+
+import { GOLDEN_IDS, goldenRecord } from "./golden-records.fixture";
+import { buildReplayPlayer } from "./replay-player";
+import { createBrowserReplayStepsV4 } from "./replay-steps";
+
+// R-179: the same writing gives the same bytes and the same replay in every release.
+type ViewNode = { type: string; text?: string; content?: ViewNode[] };
+const textOf = (node: ViewNode): string => node.text ?? (node.content ?? []).map(textOf).join("");
+
+describe.each(GOLDEN_IDS)("the golden record %s", (id) => {
+  it("has the pinned bytes, every time it is written", async () => {
+    const [first, second] = [await goldenRecord(id), await goldenRecord(id)];
+    expect(first.record.head?.segmentHash).toBe(first.headHash);
+    expect(second.record.segments).toEqual(first.record.segments);
+  });
+
+  it("replays to its finished text, whole and the same twice", async () => {
+    const { record, paragraphs } = await goldenRecord(id);
+    const read = async () => {
+      const player = await buildReplayPlayer(record, createBrowserReplayStepsV4());
+      if (!player.ok) throw new Error(player.reason);
+      return player;
+    };
+    const [one, two] = [await read(), await read()];
+    expect(one.end).toBe("complete");
+    const sheet = (one.documentAt(one.total) as unknown as ViewNode).content ?? [];
+    expect(sheet.filter((node) => node.type === "paragraph").map(textOf)).toEqual(paragraphs);
+    expect(two.entries).toEqual(one.entries);
+    for (let i = 0; i <= one.total; i++) expect(two.documentAt(i)).toEqual(one.documentAt(i));
+  });
+
+  it("has no break between its segments", async () => {
+    const player = await buildReplayPlayer((await goldenRecord(id)).record, createBrowserReplayStepsV4());
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.entries.filter((e) => e.entry === "gap" && e.gap !== "starts_later")).toEqual([]);
+  });
+
+  it("does not replay once a single character of it is changed", async () => {
+    const { record } = await goldenRecord(id);
+    const segments = record.segments.map((text, i) => (i === 0 ? text.replace("Ogledn", "ogledn").replace("Prvi", "prvi") : text));
+    expect(segments).not.toEqual(record.segments);
+    expect((await buildReplayPlayer({ ...record, segments }, createBrowserReplayStepsV4())).ok).toBe(false);
+  });
+});
+
+it("keeps the formula and the table of the technical record, put in from dialogs and so with no observed source", async () => {
+  const player = await buildReplayPlayer((await goldenRecord("technical")).record, createBrowserReplayStepsV4());
+  if (!player.ok) throw new Error(player.reason);
+  type AttrNode = { type: string; attrs?: Record<string, unknown>; content?: AttrNode[] };
+  const nodes = (node: AttrNode): AttrNode[] => [node, ...(node.content ?? []).flatMap(nodes)];
+  const all = nodes(player.documentAt(player.total) as unknown as AttrNode);
+  expect(all.filter((node) => node.type === "inlineFormula").map((node) => node.attrs?.tex)).toEqual(["F = m a"]);
+  expect(all.filter((node) => node.type === "table").map((node) => node.attrs?.rows)).toEqual([[["Masa", "Sila"], ["2", "19,6"], ["4", "39,2"]]]);
+  const sources = player.entries.flatMap((e) => (e.entry === "change" ? [e.change.source] : []));
+  // The formula is one change; the table is three: the blocks and the identifiers the editor writes on the two new ones.
+  expect(sources.flatMap((source, i) => (source === "editor" ? [] : [`${i + 1} ${source}`]))).toEqual(["4 unattributed", "11 unattributed", "12 unattributed", "13 unattributed"]);
+});
