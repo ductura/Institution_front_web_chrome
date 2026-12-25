@@ -107,5 +107,9 @@ export const editorCommandsHr = {
     empty: "Nema rezultata.",
     close: "Zatvori",
     recent: "Nedavno",
+    // NAR-2: what a grey tool waits for (tool-line.ts).
+    select: "najprije označi tekst",
+    inLink: "stani u poveznicu",
+    inTable: "stani u tablicu",
   },
 } as const;

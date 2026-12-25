@@ -28,6 +28,7 @@ const onClose = vi.fn();
 const render = () => act(() => root!.render(<AllToolsDialog open commands={commands} onRun={onRun} onClose={onClose} />));
 const input = () => document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+const nameOf = (option: HTMLElement) => option.querySelector("b")!.textContent;
 const type = (value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
   input().dispatchEvent(new Event("input", { bubbles: true }));
@@ -49,10 +50,12 @@ describe("Svi alati", () => {
     expect(input().getAttribute("aria-controls")).toBe(document.querySelector('[role="listbox"]')!.id);
     expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rad", "Oblikovanje", "Uz tekst"]);
     expect(options().map((o) => o.querySelector("b")!.textContent)).toEqual(["Povijest rada", "Podebljano", "Kurziv", "Pronađi"]);
-    // No visible subtitle; the reason stays as a title and a description. Nothing is highlighted until a key or hover.
-    expect(document.querySelector("small")).toBeNull();
-    expect(options()[2]!.getAttribute("title")).toBe("samo uz uređivanje");
-    expect(document.getElementById(options()[2]!.getAttribute("aria-describedby")!)?.textContent).toBe("samo uz uređivanje");
+    // NAR-2: under the name stands the shortcut, or why the tool is grey; the screen reader hears it as the description.
+    const lines = options().map((option) => option.querySelector("small")?.textContent);
+    expect(lines).toContain("Ctrl+B");
+    expect(lines[2]).toBe("samo uz uređivanje");
+    expect(document.getElementById(options()[2]!.getAttribute("aria-describedby")!)!.textContent).toBe("samo uz uređivanje");
+    // Nothing is highlighted until a key or hover.
     expect(options().every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
     expect(input().getAttribute("aria-activedescendant")).toBeNull();
   });
@@ -60,12 +63,12 @@ describe("Svi alati", () => {
   it("filters ignoring diacritics, lists chapters and sources for a query only, and says when nothing matches", () => {
     render();
     type("pronadi");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
     // The label the sample's name replaced is searched too, and not shown.
     type("trazi");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
     type("cuvari");
-    expect(options().map((o) => o.textContent)).toEqual(["Čuvari šuma"]);
+    expect(options().map(nameOf)).toEqual(["Čuvari šuma"]);
     type("zzz");
     expect(options()).toHaveLength(0);
     expect(document.body.textContent).toContain("Nema rezultata.");
@@ -74,7 +77,7 @@ describe("Svi alati", () => {
   it("finds a tool by Word's name without showing it, and Enter runs it", () => {
     render();
     type("find and replace");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
     expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
     expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
     press("Enter");
@@ -120,8 +123,8 @@ describe("Svi alati", () => {
     act(() => root!.render(<AllToolsDialog open={false} commands={commands} onRun={onRun} onClose={onClose} />));
     render();
     expect(document.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe("Nedavno");
-    expect(options()[0]!.textContent).toBe("Pronađi");
-    expect(options().filter((o) => o.textContent === "Pronađi")).toHaveLength(1);
+    expect(nameOf(options()[0]!)).toBe("Pronađi");
+    expect(options().filter((o) => nameOf(o) === "Pronađi")).toHaveLength(1);
   });
 });
 

@@ -6,6 +6,9 @@ import { Dialog, type Command } from "@ductura/ui";
 import { editorCommandsHr as t } from "./messages.hr";
 import { firstTool, pushRecent, readRecent, saveRecent, stepTool, toolSections, type ToolCommand } from "./all-tools-logic";
 import { CHEVRON_GLYPH, commandGlyph } from "./command-glyphs";
+import { currentShortcutSettings } from "./shortcut-settings";
+import { onMac } from "./shortcuts";
+import { toolLine } from "./tool-line";
 import { withToolNames } from "./tool-names";
 import styles from "./AllTools.module.css";
 
@@ -63,6 +66,7 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
   // The sample's own names where the command is the sample's; ours keep their label (tool-names.ts).
   const named = useMemo(() => withToolNames(commands), [commands]);
   const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
+  const settings = currentShortcutSettings();
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const found = flat.findIndex((command) => command.id === chosen && !command.disabled);
   const first = firstTool(flat, query);
@@ -117,14 +121,16 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
               {section.items.map((command) => {
                 const index = flat.indexOf(command);
                 const classes = [styles.entry, index === active ? styles.on : "", command.disabled ? styles.off : ""].filter(Boolean).join(" ");
+                const { line, about } = toolLine(command, settings, onMac());
+                const described = [line && `${listId}-${index}-l`, about && `${listId}-${index}-d`].filter(Boolean).join(" ");
                 return (
                   <div key={command.id} id={`${listId}-${index}`} role="option" className={classes}
                     aria-selected={index === active} aria-disabled={command.disabled || undefined}
-                    aria-describedby={command.hint ? `${listId}-${index}-d` : undefined} title={command.hint || undefined}
+                    aria-describedby={described || undefined} title={about}
                     onClick={() => run(command)}>
                     <GlyphSvg markup={commandGlyph(command.id)} />
-                    <span><b>{command.label}</b></span>
-                    {command.hint ? <span id={`${listId}-${index}-d`} hidden>{command.hint}</span> : null}
+                    <span><b>{command.label}</b>{line ? <small id={`${listId}-${index}-l`}>{line}</small> : null}</span>
+                    {about ? <span id={`${listId}-${index}-d`} hidden>{about}</span> : null}
                     <GlyphSvg markup={CHEVRON_GLYPH} size={15} />
                   </div>
                 );

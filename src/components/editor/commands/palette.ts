@@ -3,6 +3,7 @@ import type { Command } from "@ductura/ui";
 import { numberedHeadings } from "@/editor";
 import { ORDERED_ITEM } from "../../../../packages/editor-core/src/lists/ordered-item";
 import { displayKeys, SHORTCUTS, shortcutHint } from "./shortcut-definitions";
+import { onMac } from "./shortcuts";
 import { currentShortcutSettings } from "./shortcut-settings";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -78,7 +79,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const state = stateOf(editor);
   // A switched-off shortcut is not promised beside its command.
   const shortcuts = currentShortcutSettings();
-  const keyHint = (id: string) => shortcutHint(id, shortcuts);
+  const keyHint = (id: string) => shortcutHint(id, shortcuts, onMac());
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
     id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
     group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
@@ -89,6 +90,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   // ED-92: what Umetni offers runs from here too, through the same doors; the palette closes first (later()).
   const offered = slashCommandsOf(editor);
   const tools = editorToolbarActions.get(editor);
+  // What the page does not offer just now says so, and not what it would do.
+  const unless = (offers: boolean, hint?: string) => offers ? hint : text.sample.notHere;
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
@@ -128,7 +131,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), keyHint("cleanText")),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
-    action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), "„ ” … ° ×", !state.editable || !toolbarActionOffered("characters")),
+    action("specialChar", text.specialChar, later(() => { requestToolbarAction("characters"); }), unless(toolbarActionOffered("characters"), "„ ” … ° ×"), !state.editable || !toolbarActionOffered("characters")),
     // B42 (features.js help): opens the sample's "Smjernice za pisanje"; a page without that window gets the help settings.
     action("textHelp", text.textHelp, later(() => { if (!requestOglView("helpWriting")) requestHelpView("writing"); }), text.textHelpHint),
     ...(dialogOffered("rules") ? [action("rules", text.rules, later(() => { requestDialog("rules"); }), text.rulesHint)] : []),
@@ -139,11 +142,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("spellingToggle", text.spellingToggle, later(() => {
       const checker = activeSpelling();
       if (checker) say(toggleSpelling(checker));
-    }), undefined, !activeSpelling()),
+    }), unless(!!activeSpelling()), !activeSpelling()),
     action("spellingNext", editorSpellingHr.next, later(() => {
       const checker = activeSpelling();
       if (checker && !editor.isDestroyed) say(goToNext(editor, checker));
-    }), undefined, !activeSpelling()),
+    }), unless(!!activeSpelling()), !activeSpelling()),
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
     action("writingEnd", text.writingEnd, later(() => { requestWritingSession("end"); })),
@@ -151,13 +154,13 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("aiDeclaration", text.aiDeclaration, later(() => { requestRevisionAction("declaration"); })),
     // toolbar2.js CMD: "Poruka sebi" opens the work group (where the sealed note lives); the change steps wait for the mentor's review.
     action("noteSelf", text.noteSelf, later(edit(() => { requestPanel("work"); })), text.noteSelfHint, !state.editable),
-    action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), text.changeHint, !toolbarActionOffered("nextChange")),
-    action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), text.changeHint, !toolbarActionOffered("prevChange")),
+    action("nextChange", text.nextChange, later(() => { requestToolbarAction("nextChange"); }), unless(toolbarActionOffered("nextChange"), text.changeHint), !toolbarActionOffered("nextChange")),
+    action("prevChange", text.prevChange, later(() => { requestToolbarAction("prevChange"); }), unless(toolbarActionOffered("prevChange"), text.changeHint), !toolbarActionOffered("prevChange")),
     // toolbar2.js CMD: these need host state the palette cannot reach (comments card, sheet store); listed disabled with the reason.
     // ED-CIJELI: the comments card steps; it takes the request even if its group is only now opening.
     action("nextComment", text.nextComment, later(() => { requestPanel("comments"); requestCommentStep(1); }), text.commentStepHint),
     action("prevComment", text.prevComment, later(() => { requestPanel("comments"); requestCommentStep(-1); }), text.commentStepHint),
-    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), text.sheetTocHint, !toolbarActionOffered("sheetToc")),
+    action("sheetToc", text.sheetToc, later(() => { requestToolbarAction("sheetToc"); }), unless(toolbarActionOffered("sheetToc"), text.sheetTocHint), !toolbarActionOffered("sheetToc")),
     // DIKTAT-GOVOR-WEB-LOGIKA: listed only while the toolbar offers it (our server has dictation on), never grey.
     ...(state.editable && toolbarActionOffered("dictate")
       ? [action("dictate", dictationRunning() ? addonsMessages.dictateStop : addonsMessages.dictate, later(edit(() => { requestToolbarAction("dictate"); })), addonsMessages.dictateHint)] : []),
@@ -165,17 +168,17 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
     action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), text.newSourceHint, !state.editable),
-    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]), text.insertHint)),
-    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), text.insertHint, !state.editable || !offered.fusnota),
-    action("xref", t.toolbar.insertItems.xref, later(offered.ref), text.insertHint, !state.editable || !offered.ref),
+    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]), unless(!!tools?.[key], text.insertHint))),
+    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), unless(!!offered.fusnota, text.insertHint), !state.editable || !offered.fusnota),
+    action("xref", t.toolbar.insertItems.xref, later(offered.ref), unless(!!offered.ref, text.insertHint), !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
-    action("phrase", text.phrase, later(offered.fraza), text.phraseHint, !state.editable || !offered.fraza),
+    action("phrase", text.phrase, later(offered.fraza), unless(!!offered.fraza, text.phraseHint), !state.editable || !offered.fraza),
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
     action("focus", focusOn ? FOCUS_EXIT_TITLE : text.focus, () => toggleFocusMode(), focusOn ? "Esc" : keyHint("focus")),
     action("outline", text.outline, () => requestStructureRail(), keyHint("outline")),
-    action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
+    action("docx", t.toolbar.exportItems.docx, later(tools?.docx), unless(!!tools?.docx, text.docxHint)),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),
     // ED-60: the file import, the same item as in Umetni, also where the toolbar is folded on a phone.
     ...(dialogOffered("import") ? [action("importFile", "Uvezi tekst iz datoteke", later(() => { requestDialog("import"); }), undefined, !state.editable)] : []),
