@@ -2,6 +2,10 @@
 
 // The first view of "Zahtjevi rada", in the sample's order: faculty and work, formatting rows, scope and sources,
 // the check of the live text, what is left to do, sources, and the two buttons that lead on.
+// FAK-3: `work` is the head of a real work (its faculty, why its rules hold, the choice). With it nothing invented is
+// shown: neither the sample profile nor its list.
+import type { ReactNode } from "react";
+
 import { requestDialog, useDialogOffered } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 import { OglButton, OglFoot, OglIcon } from "../../../../../../src/components/editor/ogl-modal/OglModal";
@@ -18,21 +22,22 @@ import type { RulesRole } from "./RulesHost";
 import styles from "./Rules.module.css";
 import { GROUP_ORDER, cardLine, kindText, toolsText, type RuleItem } from "./rules-model";
 
-export function RulesView({ real, format, asked, realTools, profile, items, ticked, locked, role, readOnly, onTick, onChange, onLeave }: {
-  real: RealRules | null; format: RulesRead | null; asked: boolean; realTools: readonly ToolKey[] | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
+export function RulesView({ work = null, real, format, asked, realTools, profile, items, ticked, locked, role, readOnly, onTick, onChange, onLeave }: {
+  work?: ReactNode; real: RealRules | null; format: RulesRead | null; asked: boolean; realTools: readonly ToolKey[] | null; profile: RuleProfile; items: readonly RuleItem[]; ticked: Readonly<Record<string, boolean>>;
   locked: boolean; role: RulesRole; readOnly: boolean; onTick: (key: string) => void; onChange: () => void; onLeave: () => void;
 }) {
   const facultyView = facultyViewOf(format);
   const ready = facultyView?.kind === "ready" ? facultyView : null;
   const unit = unitById(profile.unitId);
   const done = items.filter((i) => i.state === "ok" || (i.state === "tick" && ticked[i.key]));
-  const rest = items.filter((i) => !done.includes(i));
+  const rest = items.filter((i) => !done.includes(i) && (!work || i.group === "duct"));
   const outline = useDialogOffered("oglViews"), page = useDialogOffered("pageFormat");
   const row = (i: RuleItem) => (i.state === "tick"
     ? <TickRow key={i.key} label={i.title} small={i.detail} checked={!!ticked[i.key]} disabled={locked} onChange={() => onTick(i.key)} />
     : <ValueRow key={i.key} label={i.title} small={i.detail} />);
   return (
     <div data-rules="">
+      {work ?? <>
       <div className={styles.intro}>
         <OglGlyph name="Landmark" size={25} />
         <div><b>{unit?.name ?? profile.label}</b>{unit ? <small className={styles.small}>{t.areas[unit.area]}</small> : null}</div>
@@ -49,7 +54,8 @@ export function RulesView({ real, format, asked, realTools, profile, items, tick
       </p>
       {role === "collaborator" ? <p>{t.role.collaborator}</p> : readOnly ? <p>{t.list.readOnly}</p> : null}
       <OglButton kind="soft" disabled={locked} onClick={onChange}><OglGlyph name="Settings2" />{t.list.change}</OglButton>
-      {asked ? <FacultyRulesSection view={facultyView} /> : null}
+      </>}
+      {asked && !(work && facultyView?.kind === "unavailable") ? <FacultyRulesSection view={facultyView} /> : null}
       {asked && (real || ready) ? <ScopeSection real={real} format={format} tools={realTools} /> : null}
       {asked && ready ? <RequirementsCheck format={format} /> : null}
       {GROUP_ORDER.map((group) => {
@@ -64,12 +70,12 @@ export function RulesView({ real, format, asked, realTools, profile, items, tick
           </section>
         );
       })}
-      {done.length > 0 ? <More summary={fill(t.list.doneGroup, { n: done.length })}><Rows>{done.map(row)}</Rows></More> : null}
-      {ready || profile.sources.length > 0 ? (
+      {!work && done.length > 0 ? <More summary={fill(t.list.doneGroup, { n: done.length })}><Rows>{done.map(row)}</Rows></More> : null}
+      {ready || (!work && profile.sources.length > 0) ? (
         <More summary={t.lines.sources}>
           {ready ? <Muted>{fill(t.facultyRules.package, { profile: ready.profileId, version: ready.packageVersion })}</Muted> : null}
-          {profile.sources.length > 0 ? <Muted>{t.list.sourcesNote}</Muted> : null}
-          {profile.sources.map((s) => (
+          {!work && profile.sources.length > 0 ? <Muted>{t.list.sourcesNote}</Muted> : null}
+          {(work ? [] : profile.sources).map((s) => (
             <a key={s.u} className={styles.source} href={s.u} target="_blank" rel="noreferrer noopener">{s.t} <OglGlyph name="ExternalLink" size={14} /></a>
           ))}
         </More>

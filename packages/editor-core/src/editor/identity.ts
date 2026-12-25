@@ -60,6 +60,7 @@ import {
   type ValidationError,
 } from "../document/document";
 
+import { isForeign } from "./foreign-change";
 import { canonicalToTiptap, NODE_ID_ATTRIBUTE } from "./interop";
 import { canonicalToTiptapV3 } from "./interop-v3";
 import { canonicalToTiptapV4 } from "./interop-v4";
@@ -534,6 +535,11 @@ export function nodeIdFixesOf(step: Step): readonly { pos: number; id: unknown }
   return step instanceof SetNodeIds ? step.fixes : null;
 }
 
+/** A step that sets the ids of a step of this plugin at the places another writer's change moved them to (`foreign-steps.ts`). */
+export function movedNodeIds(fixes: readonly { pos: number; id: unknown }[]): Step {
+  return new SetNodeIds(fixes);
+}
+
 /**
  * Ids that more than one block of `doc` holds, compared the way the validator
  * compares them. Only content the state was created with can hold one; it is
@@ -569,7 +575,8 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
         if (storedLoads.has(tr) && !storedEdits.has(tr)) {
           return NOTHING_REMOVED;
         }
-        return changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
+        // A block another writer removed is theirs: its id must not come back on a paragraph of this writer's.
+        return isForeign(tr) || changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
       },
     },
     appendTransaction(transactions, oldState, newState) {

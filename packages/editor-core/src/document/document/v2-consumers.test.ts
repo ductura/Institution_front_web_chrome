@@ -188,7 +188,7 @@ describe("D5: textBlocksOf v2", () => {
     const doc = valid(v2([text("Prema "), cite(1, "str. 12"), text(" i "), cite(9)]));
     expect(textBlocksOf(doc, rendering)).toEqual([
       { kind: "heading", text: "Uvod" },
-      { kind: "paragraph", text: `Prema (Prezime, 2020: str. 12) i ${ORPHAN}` },
+      { kind: "paragraph", text: `Prema (Prezime, 2020: 12) i ${ORPHAN}` },
     ]);
   });
 

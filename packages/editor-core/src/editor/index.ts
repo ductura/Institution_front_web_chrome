@@ -11,6 +11,7 @@ export * from "./chapter-numbers";
 export * from "./citation";
 export * from "./comment-anchor";
 export * from "./find-replace";
+export * from "./foreign-steps";
 export * from "./history";
 export * from "./identity";
 export * from "./interop";
