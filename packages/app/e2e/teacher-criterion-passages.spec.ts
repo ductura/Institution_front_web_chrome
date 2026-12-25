@@ -17,7 +17,7 @@ const WORK = "ogledni-rad-0050";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const TEXTS = ["Ogledni uvod o gradskim vrtovima.", "Ogledna rasprava o navodnjavanju.", "Ogledni zaključak.",
   // Longer than the label, which is cut after its last whole word: never "…zalijevanja.…".
-  `Ogledni ${"dugi ".repeat(14)}opis zalijevanja. ${"Nastavak ".repeat(8)}`.trim()];
+  `Ogledni ${"dugi ".repeat(16)}opis zalijevanja. ${"Nastavak ".repeat(8)}`.trim()];
 const manuscript = JSON.parse(REVISION_ZERO_JCS) as { nodes: { id: string; children: object[] }[] };
 const ids = TEXTS.map((_, i) => `00000000-0000-4000-8000-00000000050${i + 1}`);
 manuscript.nodes = TEXTS.map((text, i) => ({ ...manuscript.nodes[0]!, id: ids[i]!, children: [{ type: "text", marks: [], text }] }));
