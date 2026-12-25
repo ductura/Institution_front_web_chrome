@@ -4,6 +4,7 @@
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { FindMoment } from "./FindMoment";
 import { SentenceTrail } from "./SentenceTrail";
 import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
@@ -37,6 +38,7 @@ export function ParagraphDialog({ ordinal, trail, changes, isScoped, narrowed, o
         )}
       </ul>
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
+      {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">
