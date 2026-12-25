@@ -49,7 +49,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(sheet).toContainText("Zaključak");
     await sheet.evaluate(doc => {
       const range = document.createRange();
-      range.setStartBefore(doc.querySelector("h2")!);
+      range.setStartBefore(doc.querySelector("h1")!);
       range.setEndAfter(doc.querySelector("p")!);
       window.getSelection()!.removeAllRanges();
       window.getSelection()!.addRange(range);

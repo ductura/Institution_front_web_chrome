@@ -106,11 +106,6 @@
   --accent: var(--rp-accent);
 }
 
-.palette.palette :global(.sheet[data-sheet-theme="light"]) {
-  background: var(--rp-paper);
-  color: var(--rp-paper-ink);
-}
-
 /* The colour of a kind, for whatever carries `data-tone`: always with its icon or its word beside it. */
 .palette.palette [data-tone] { --tone: var(--rp-k-other); }
 .palette.palette [data-tone="type"] { --tone: var(--rp-k-type); }
