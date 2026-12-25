@@ -13,12 +13,27 @@ const mix = (added: Partial<SessionMix["added"]>, removed = 0): SessionMix => ({
 
 it("draws the words by kind, and what the paragraphs do not hold as other input", () => {
   const { columns, by } = columnsOf(rows([100, 50, 10]), new Map([
-    [items[0]!.from, mix({ type: 90, paste: 10 }, 8)], [items[1]!.from, mix({ type: 40 }, 2)], [items[2]!.from, mix({ type: 10 })],
+    [`${items[0]!.from}#0`, mix({ type: 90, paste: 10 }, 8)], [`${items[1]!.from}#0`, mix({ type: 40 }, 2)], [`${items[2]!.from}#0`, mix({ type: 10 })],
   ]), []);
   expect(by).toBe("words");
   expect(columns.map((c) => c.parts)).toEqual([[{ kind: "type", words: 90 }, { kind: "paste", words: 10 }], [{ kind: "type", words: 40 }, { kind: "other", words: 10 }], [{ kind: "type", words: 10 }]]);
   expect(columns.map((c) => c.height)).toEqual([100, 50, 10]);
   expect(columns.map((c) => c.depth)).toEqual([100, 25, 0]);
+});
+
+it("states the server's words: parts that add up to more are brought down to it, and what was taken out is its own figure", () => {
+  const mixes = new Map([[`${items[0]!.from}#0`, mix({ type: 70, replace: 21, paste: 20 }, 3)], [`${items[1]!.from}#0`, mix({ type: 5, paste: 1 }, 9)], [`${items[2]!.from}#0`, mix({ type: 4 }, 2)]]);
+  const { columns } = columnsOf(rows([100, 1, 0]), mixes, [], [12, 0, null]);
+  expect(columns.map((c) => c.parts!.reduce((n, p) => n + p.words, 0))).toEqual([100, 1, 0]);
+  expect(columns[0]!.parts).toEqual([{ kind: "type", words: 63 }, { kind: "replace", words: 19 }, { kind: "paste", words: 18 }]);
+  expect(columns.map((c) => c.height)).toEqual([100, 1, 0]);
+  expect(columns.map((c) => c.removed)).toEqual([12, 0, 2]);
+});
+
+it("gives each of two sessions of the same minute its own words", () => {
+  const twin = sessionRows([items[0]!, { ...items[0]! }], [], [3, 4], [], [false, false]);
+  const { columns } = columnsOf(twin, new Map([[`${items[0]!.from}#0`, mix({ type: 3 })], [`${items[0]!.from}#1`, mix({ paste: 4 })]]), []);
+  expect(columns.map((c) => c.parts![0]!.kind)).toEqual(["type", "paste"]);
 });
 
 it("names no kind before the record is read, and goes by minutes when a session has no words", () => {
@@ -35,7 +50,7 @@ it("puts what else happened in a session above its column", () => {
 
 it("uses the replay's own colours in both themes", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-  const replay = read("../n09/uzor/stil.ograden.css"), mine = read("./columns.module.css");
+  const replay = read("../n09/uzor/stil.ograden.css"), mine = read("./kinds.module.css");
   const values = (css: string, name: string) => [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "g"))].map((x) => x[1]);
   for (const [theirs, ours] of [["utip", "k-type"], ["izmj", "k-replace"], ["bris", "k-removed"], ["lijep", "k-paste"], ["prij", "k-suggestion"]] as const) {
     expect(values(mine, ours), ours).toHaveLength(2);

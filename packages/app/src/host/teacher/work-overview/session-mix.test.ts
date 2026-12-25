@@ -61,11 +61,17 @@ describe("sessionMixes", () => {
   const mixes = sessionMixes({ entries, paragraphHistory: (id) => history.get(id) ?? [] }, sessions);
 
   it("gives each session its words by the replay's kinds, and leaves out one with no change", () => {
-    expect([...mixes.keys()]).toEqual([sessions[0]!.startedAt, sessions[2]!.startedAt]);
-    expect(mixes.get(sessions[0]!.startedAt)).toEqual({ added: { type: 2, replace: 0, suggestion: 0, paste: 1, other: 0 }, removed: 0 });
+    expect([...mixes.keys()]).toEqual([`${sessions[0]!.startedAt}#0`, `${sessions[2]!.startedAt}#0`]);
+    expect(mixes.get(`${sessions[0]!.startedAt}#0`)).toEqual({ added: { type: 2, replace: 0, suggestion: 0, paste: 1, other: 0 }, removed: 0 });
   });
 
   it("counts what came and went in one segment as neither, whatever kind took it out", () => {
-    expect(mixes.get(sessions[2]!.startedAt)).toEqual({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0 }, removed: 1 });
+    expect(mixes.get(`${sessions[2]!.startedAt}#0`)).toEqual({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0 }, removed: 1 });
+  });
+
+  it("tells two sessions of the same minute apart, also when the first holds no change", () => {
+    const same = sessions.map((s) => ({ ...s, startedAt: sessions[0]!.startedAt }));
+    const read = sessionMixes({ entries, paragraphHistory: (id) => history.get(id) ?? [] }, same);
+    expect([...read.keys()]).toEqual([`${same[0]!.startedAt}#0`, `${same[0]!.startedAt}#2`]);
   });
 });

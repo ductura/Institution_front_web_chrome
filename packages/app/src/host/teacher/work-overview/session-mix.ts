@@ -86,12 +86,23 @@ function wordsBySegment(histories: Histories, segmentOf: ReadonlyMap<number, num
   return new Map([...segments].map(([segment, paragraphs]) => [segment, segmentWords(paragraphs.values())]));
 }
 
-/** The mix of every session that holds a change, by the minute the session began, as the process summary names it. */
+/** Two sessions may begin in the same minute; their order then tells them apart. `starts` in the order of the record. */
+export function sessionKeys(starts: readonly string[]): readonly string[] {
+  const seen = new Map<string, number>();
+  return starts.map((start) => {
+    const nth = seen.get(start) ?? 0;
+    seen.set(start, nth + 1);
+    return `${start}#${nth}`;
+  });
+}
+
+/** The mix of every session that holds a change, by its key (`sessionKeys`), so the process summary finds it. */
 export function sessionMixes(player: Pick<Extract<ReplayPlayer, { ok: true }>, "entries" | "paragraphHistory">, sessions: readonly ReplaySession[]): ReadonlyMap<string, SessionMix> {
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
   const histories = historiesOf(changes, player.paragraphHistory);
   const kinds = lookKinds(changes, changeTexts(histories));
   const segments = wordsBySegment(histories, new Map(changes.map((c) => [c.index, c.segment])), kinds);
+  const keys = sessionKeys(sessions.map((s) => s.startedAt));
   return new Map(sessionSpans(sessions, changes).map((span) => {
     const session = sessions.find((s) => s.number === span.number)!;
     const sum = none();
@@ -101,6 +112,6 @@ export function sessionMixes(player: Pick<Extract<ReplayPlayer, { ok: true }>, "
       for (const kind of MIX_KINDS) sum.added[kind] += words.added[kind];
       sum.removed += words.removed;
     }
-    return [span.startedAt, sum] as const;
+    return [keys[sessions.indexOf(session)]!, sum] as const;
   }));
 }

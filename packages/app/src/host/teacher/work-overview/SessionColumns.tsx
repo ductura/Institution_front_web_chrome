@@ -6,21 +6,14 @@
 import { type CSSProperties, type ReactNode } from "react";
 
 import { KindIcon, type KindIconName } from "../n09/KindIcon";
-import type { Column, EventKind } from "./columns";
+import type { Column } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
 import { MIX_KINDS, type MixKind } from "./session-mix";
 import styles from "./columns.module.css";
+import { EventIcon } from "./EventIcon";
+import kinds from "./kinds.module.css";
 
 const ICON: Record<MixKind, KindIconName> = { type: "type", replace: "replace", suggestion: "suggestion", paste: "paste", other: "add" };
-
-function EventIcon({ kind }: { kind: EventKind }) {
-  if (kind === "paste" || kind === "restore") return <KindIcon name={kind} size={16} />;
-  return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d={kind === "import" ? "M12 3v12M7 10l5 5 5-5M5 21h14" : "M12 3l2 6.5 6.5 2.5-6.5 2.5L12 21l-2-6.5L3.5 12 10 9.5z"} />
-    </svg>
-  );
-}
 
 export default function SessionColumns({ columns, by, chosen, onChoose, length, children }: {
   columns: readonly Column[]; by: "words" | "minutes"; chosen: number | null; onChoose: (index: number | null) => void;
@@ -47,7 +40,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
   // A date under every column while they fit, then under every few: `wide` on a desktop, `narrow` on a phone.
   const every = (fit: number) => Math.max(1, Math.ceil(n / fit));
   return (
-    <div className={styles.columns} data-chosen={open !== null || undefined}>
+    <div className={`${styles.columns} ${kinds.kinds}`} data-chosen={open !== null || undefined}>
       <div className={styles.scroll} role="group" aria-label={m.chart} tabIndex={n > 40 ? 0 : undefined}>
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined}>
           {columns.map((c) => (
@@ -77,14 +70,17 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
           <ul className={styles.legend}>
             {shown.map((kind) => {
               const words = open?.parts?.find((p) => p.kind === kind)?.words ?? 0;
+              if (open !== null && words === 0) return null;
               return (
-                <li key={kind} data-kind={kind} data-none={open !== null && words === 0 ? true : undefined} title={kind === "other" ? m.otherTitle : undefined}>
+                <li key={kind} data-kind={kind} title={kind === "other" ? m.otherTitle : undefined}>
                   <KindIcon name={ICON[kind]} />{m.kind[kind]}{open !== null && <b>+{words}</b>}
                 </li>
               );
             })}
-            {removed && <li data-kind="removed" data-none={open?.removed === 0 ? true : undefined}><KindIcon name="delete" />{m.removed}{open !== null && <b>−{open.removed}</b>}</li>}
-            {events.map((e) => <li key={e} data-kind={e} data-none={open !== null && !open.events.includes(e) ? true : undefined}><EventIcon kind={e} />{m.events[e]}</li>)}
+            {removed && open?.removed !== 0 && <li data-kind="removed"><KindIcon name="delete" />{m.removed}{open !== null && <b>−{open.removed}</b>}</li>}
+            {events.filter((e) => open === null || open.events.includes(e)).map((e) => (
+              <li key={e} data-kind={e}><EventIcon kind={e} /><span>{m.events[e]}{e === "restore" && by === "words" && <small>, {m.restoredWords}</small>}</span></li>
+            ))}
           </ul>
         )}
       </div>

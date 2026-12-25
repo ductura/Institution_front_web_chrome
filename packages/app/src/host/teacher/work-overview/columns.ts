@@ -1,7 +1,7 @@
 // The columns of "Kako je rad nastao": what each session shows, from the sessions the page already reads and, once the record is
 // verified, from its words by kind. Pure. A session whose words are not known is drawn by its minutes, never by a guess.
 import type { SessionRow } from "../n06/timeline-model";
-import { MIX_KINDS, type MixKind, type SessionMix } from "./session-mix";
+import { MIX_KINDS, sessionKeys, type MixKind, type SessionMix } from "./session-mix";
 
 export type EventKind = "paste" | "import" | "assistant" | "restore";
 export type KeyMinute = { readonly kind: "import" | "ai-transfer"; readonly at: string };
@@ -22,10 +22,25 @@ const within = (row: SessionRow, iso: string): boolean => {
   return at >= Date.parse(row.from) && at <= Date.parse(row.to);
 };
 
-export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string, SessionMix> | null, keys: readonly KeyMinute[]): { readonly columns: readonly Column[]; readonly by: "words" | "minutes" } {
-  const mixed = rows.map((row) => {
-    const mix = mixes?.get(row.from) ?? null;
-    if (mix === null) return { parts: null, removed: 0, words: row.words };
+/** The parts brought down to `total`, each by the same share; what rounding leaves goes to those that lost the most by it. */
+function fitted(parts: readonly { readonly kind: MixKind; readonly words: number }[], total: number) {
+  const sum = parts.reduce((n, p) => n + p.words, 0);
+  if (sum <= total) return parts;
+  const exact = parts.map((p) => (p.words * total) / sum), down = exact.map(Math.floor);
+  const lost = exact.map((x, i) => ({ i, by: x - down[i]! })).sort((a, b) => b.by - a.by);
+  for (const { i } of lost.slice(0, total - down.reduce((n, x) => n + x, 0))) down[i]! += 1;
+  return parts.map((p, i) => ({ kind: p.kind, words: down[i]! })).filter((p) => p.words > 0);
+}
+
+/**
+ * The server's count of words is the one the page states, so the parts always add up to it and what was taken out is its own
+ * figure (`removed`, by the order of `rows`): the paragraphs of the record hold neither notes nor the breaks of a line.
+ */
+export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string, SessionMix> | null, keys: readonly KeyMinute[], removed: readonly (number | null)[] = []): { readonly columns: readonly Column[]; readonly by: "words" | "minutes" } {
+  const names = sessionKeys(rows.map((row) => row.from));
+  const mixed = rows.map((row, i) => {
+    const mix = mixes?.get(names[i]!) ?? null;
+    if (mix === null) return { parts: null, removed: removed[i] ?? 0, words: row.words };
     const sum = MIX_KINDS.reduce((n, kind) => n + mix.added[kind], 0);
     // What the server counts and the paragraphs do not hold (a footnote, a table) is no typing: it goes with the other input.
     const rest = Math.max(0, (row.words ?? 0) - sum);
@@ -33,7 +48,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
       const words = mix.added[kind] + (kind === "other" ? rest : 0);
       return words > 0 ? [{ kind, words }] : [];
     });
-    return { parts, removed: mix.removed, words: sum + rest };
+    return { parts: row.words === null ? parts : fitted(parts, row.words), removed: removed[i] ?? mix.removed, words: row.words ?? sum };
   });
   const by = mixed.every((m) => m.words !== null) ? "words" : "minutes";
   const sizes = mixed.map((m, i) => (by === "words" ? m.words! : rows[i]!.minutes));

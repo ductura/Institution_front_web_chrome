@@ -20,14 +20,18 @@ import SessionColumns from "./SessionColumns";
 import { useSessionMixes } from "./useSessionMixes";
 import styles from "./overview.module.css";
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false }: {
+const nf = new Intl.NumberFormat("hr-HR");
+
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
+  /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
+  brief?: boolean;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
   const mixes = useSessionMixes(documentId, rows.length > 0);
-  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? []), [rows, mixes, known]);
+  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : []), [rows, mixes, known]);
   const [chosen, setChosen] = useState<number | null>(null);
   // A return from replay reselects the same session even if newer sessions have arrived.
   const restored = useRef<string | null>(null);
@@ -53,17 +57,16 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
     <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="kako-je-nastao">
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
+        {sum !== null && <ul className={styles.totals}>
+          {!brief && <li>{duration(sum.minutes)} {text.statWriting}</li>}
+          {!brief && <li>{sessionsCount(rows.length)}</li>}
+          <li>{sum.days} {text.statDays(sum.days)}</li>
+          {sum.words !== null && <li>{nf.format(sum.words)} {text.statWords(sum.words)}</li>}
+          {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
+        </ul>}
         {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
       {sum === null ? <p className={styles.quiet}>{text.timelineEmpty}</p> : <>
-        <ul className={styles.totals}>
-          <li>{duration(sum.minutes)} {text.statWriting}</li>
-          <li>{sessionsCount(rows.length)}</li>
-          <li>{sum.days} {text.statDays(sum.days)}</li>
-          {sum.words !== null && <li>{sum.words} {text.statWords(sum.words)}</li>}
-          {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
-        </ul>
-        {sum.words !== null && rows.some((r) => r.restored) && <p className={styles.quiet}>{text.totalRestored}</p>}
         <SessionColumns columns={columns} by={by} chosen={chosen} onChoose={setChosen} length={duration}>
           {open !== null && (
             <div className={styles.session}>
@@ -72,18 +75,24 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
                 <span>{open.day}, {open.time}</span>
                 <span>{duration(open.minutes)}</span>
                 {open.words !== null && <span>{m.words(open.words)}</span>}
-                {part !== null && <span>{part.percent} % {part.unit === "words" ? text.sShareWords : text.sShareMinutes}</span>}
-                {bursts !== null && <span>{text.sSpeed}: {speed ?? text.speedNone}</span>}
-                {bursts !== null && <span>{text.sPause}: {open.pauseBefore === null ? text.sFirst : pauseText(open.pauseBefore)}</span>}
-                {rhythm !== null && rhythm.bursts > 0 && <span>{text.sRhythm}: {text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</span>}
-                {open.pastes.map((p) => <span key={p.at.from}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</span>)}
-                {open.restored && <span>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</span>}
               </div>
               {replayHref !== null && <a className="btn secondary" href={replayLink(replayHref, replayOrigin, { kind: "session", at: open.from })}><KindIcon name="play" size={14} />{m.replayOne}</a>}
+              {/* Its own element for each session, so another session starts closed. */}
+              <details key={open.index} className={styles.more}>
+                <summary>{m.more}</summary>
+                <ul className={styles.sessionLine}>
+                  {part !== null && <li>{part.percent} % {part.unit === "words" ? text.sShareWords : text.sShareMinutes}</li>}
+                  {bursts !== null && <li>{text.sSpeed}: {speed ?? text.speedNone}</li>}
+                  {bursts !== null && <li>{text.sPause}: {open.pauseBefore === null ? text.sFirst : pauseText(open.pauseBefore)}</li>}
+                  {rhythm !== null && rhythm.bursts > 0 && <li>{text.sRhythm}: {text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</li>}
+                  {open.pastes.map((p, i) => <li key={i}>{m.events.paste}: {at(p.at.from)}, {characters(p.characters)}</li>)}
+                  {open.restored && <li>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</li>}
+                </ul>
+              </details>
             </div>
           )}
         </SessionColumns>
-        <WorkShare documentId={documentId} folded />
+        {!brief && <WorkShare documentId={documentId} folded />}
         <p className={styles.quiet}>{text.timelineNote}</p>
       </>}
     </section>

@@ -51,7 +51,7 @@ afterEach(() => { act(() => root?.unmount()); host?.remove(); history.replaceSta
 
 it("says that a version was restored, in the session, at its share and at the total, and gives no speed of it", async () => {
   const shown = await draw({ sessionRestores: restores(true) });
-  for (const line of [text.sRestoredSpeed, text.totalRestored]) expect(shown).toContain(line);
+  for (const line of [text.sRestoredSpeed, m.restoredWords]) expect(shown).toContain(line);
   expect(shown).toContain(`${text.sSpeed}: ${text.speedNone}`);
   expect(shown).not.toContain(text.speedInserted);
 });
@@ -71,7 +71,7 @@ it("shows no speed when the restores could not be read, and does not claim one",
 
 it("speaks of no speed at all when the rhythm is off for the work", async () => {
   const shown = await draw({ sessionRestores: restores(true) }, false);
-  expect(shown).toContain(text.totalRestored);
+  expect(shown).toContain(m.restoredWords);
   expect(shown).toContain(text.sRestored);
   expect(shown).not.toMatch(/brzin|riječi\/min/i);
 });
@@ -79,7 +79,7 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
 it("still says that a version was restored while the words of the sessions are not known", async () => {
   const shown = await draw({ sessionRestores: restores(true), sessionWords: items.map((s) => ({ from: s.from, to: s.to })) });
   expect(shown).toContain(text.sRestoredSpeed);
-  expect(shown).not.toContain(text.totalRestored);
+  expect(shown).not.toContain(m.restoredWords);
 });
 
 it("takes restores that do not belong to these sessions as not known", async () => {

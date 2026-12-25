@@ -12,6 +12,8 @@ export const overviewMessages = {
   heightMinutes: "Visina stupca je trajanje sesije.",
   column: (i: number, n: number): string => `Sesija ${i} od ${n}`,
   words: (n: number): string => countHr(n, "riječ dodana", "riječi dodane", "riječi dodano"),
+  restoredWords: "ulazi u dodane riječi",
+  more: "Više o sesiji",
   replayAll: "Pokreni",
   replayOne: "Pokreni ovu sesiju",
 } as const;
