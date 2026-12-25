@@ -42,6 +42,14 @@ describe("E-2 rows", () => {
     expect(rows[0]!.typeLabel).toBe("Esej");
     expect(rows[3]!.typeLabel).toBe("Zadatak");
   });
+  it("IDE-T8: only a started work carries its words, and only once they are known", () => {
+    const states = new Map([["a1", "in_progress" as const], ["a3", "submitted" as const]]);
+    const words = new Map([["a1", 1240], ["a3", 900], ["a4", 5]]);
+    const of = (rows: readonly TaskRow[]) => rows.map((r) => [r.id, r.words]);
+    expect(of(flatRows(COURSES, states, undefined, words))).toEqual([["a1", 1240], ["a2", undefined], ["a3", undefined], ["a4", undefined]]);
+    expect(of(flatRows(COURSES, states)).every(([, n]) => n === undefined)).toBe(true);
+    expect(flatRows(COURSES, states, undefined, new Map([["a1", 0]]))[0]!.words).toBe(0);
+  });
   it("continues the started work with an acknowledged notice only", () => {
     const rows = flatRows(COURSES, new Map([["a2", "in_progress" as const], ["a4", "in_progress" as const]]));
     expect(continueRow(rows)?.id).toBe("a4");
