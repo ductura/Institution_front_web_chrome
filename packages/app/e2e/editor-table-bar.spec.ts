@@ -131,41 +131,43 @@ test.describe("Mobile column-width preview", () => {
   }
 });
 
+/** The page rules of a faculty that has confirmed one rule about its tables and pictures. */
+const facultyRule = (name: string, value: object) => ({
+  wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+  facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{ ruleId: `primjer--${name}`, category: "elements", label: "Tablice", status: "verified", value }] },
+});
+
 for (const width of [1440, 390]) {
-  test(`a table stands as wide as the text, its title on one line, with three lines and no vertical ones at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const editor = await openWork(page);
-    const table = editor.locator('[data-atom="table"]').first();
-    await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
-    await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
-    const look = await table.evaluate((block) => {
-      const css = (element: Element) => getComputedStyle(element);
-      const grid = block.querySelector("table")!, caption = block.querySelector("caption")!;
-      const words = document.createRange();
-      words.selectNodeContents(caption);
-      return {
-        wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
-        titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
-        sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
-        lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
-        upright: [grid, ...block.querySelectorAll("th, td")].flatMap((cell) => [css(cell).borderLeftStyle, css(cell).borderRightStyle]).filter((style) => style !== "none"),
-        between: [...block.querySelectorAll("td")].flatMap((cell) => [css(cell).borderTopStyle, css(cell).borderBottomStyle]).filter((style) => style !== "none"),
-        // The faint lines of the screen: every cell draws them in its background, so no row grows by them.
-        faint: [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient")),
-      };
+  for (const three of [false, true]) {
+    test(`a table stands as wide as the text, its title on one line, ${three ? "with the three lines its faculty asks for" : "with a line around every cell"} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const editor = await openWork(page, three ? facultyRule("element-table-lines", { tableLines: "three" }) : undefined);
+      const table = editor.locator('[data-atom="table"]').first();
+      await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
+      await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
+      const look = () => table.evaluate((block) => {
+        const css = (element: Element) => getComputedStyle(element);
+        const grid = block.querySelector("table")!, caption = block.querySelector("caption")!, cells = [...block.querySelectorAll("th, td")];
+        const words = document.createRange();
+        words.selectNodeContents(caption);
+        /** The lines a cell draws in its background, in the colour of its text or fainter: no row grows by them. */
+        const drawn = (cell: Element) => css(cell).backgroundImage.split("linear-gradient").length - 1 === 3
+          ? css(cell).backgroundImage.includes(`linear-gradient(${css(cell).color}`) ? "strong" : "faint" : "none";
+        return {
+          wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
+          titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
+          sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
+          lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
+          between: [...new Set(cells.map(drawn))],
+        };
+      });
+      await expect.poll(look).toEqual({ wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", three ? "solid" : "none", "solid"], between: [three ? "faint" : "strong"] });
     });
-    expect(look).toEqual({ faint: true, wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
-  });
+  }
 }
 
 test("the faculty's confirmed rule puts a table's title under it and a picture's above, the source last", async ({ page }) => {
-  const editor = await openWork(page, {
-    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
-    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
-      ruleId: "primjer--element-caption-rules", category: "elements", label: "Naslovi", status: "verified",
-      value: { captionPosition: { table: "below", figure: "above" } },
-    }] },
-  });
+  const editor = await openWork(page, facultyRule("element-caption-rules", { captionPosition: { table: "below", figure: "above" } }));
   const tops = (block: string, parts: string[]) => editor.locator(block).first().evaluate((element, selectors) =>
     selectors.map((selector) => Math.round(element.querySelector(selector)!.getBoundingClientRect().top)), parts);
   const rising = (values: number[]) => values.every((value, i) => i === 0 || value > values[i - 1]!);

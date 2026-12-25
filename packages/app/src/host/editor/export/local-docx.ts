@@ -132,12 +132,13 @@ function caption(name: string, number: number, title: string | undefined, keepNe
 }
 const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
 
-/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
-const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
+/** A line around every cell, or the three a faculty asks for, as on the sheet (table-sheet.css). */
+const line = (side: string): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
   const width = Math.floor(ctx.textWidth / columns);
+  const three = ctx.captions.tableLines === "three";
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
@@ -151,7 +152,7 @@ function table(node: TableNode, ctx: Ctx): string {
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       // A merged heading cell carries the line in the last row it reaches.
-      const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
       cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
@@ -159,7 +160,7 @@ function table(node: TableNode, ctx: Ctx): string {
     }
     return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = line("top") + line("bottom");
+  const borders = (three ? ["top", "bottom"] : ["top", "left", "bottom", "right", "insideH", "insideV"]).map(line).join("");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
   const below = ctx.captions.table === "below";
   const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
