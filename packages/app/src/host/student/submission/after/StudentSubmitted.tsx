@@ -4,7 +4,7 @@
 // this component gives it the data, the text from our engine and the actions.
 import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "@/client/api";
@@ -13,6 +13,7 @@ import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { saveTheme } from "@/components/shell/theme";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
+import { markEditorLook } from "../../../editor/shell/shell-model";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "../../../editor/ogl-alati/plain-text";
 import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
@@ -52,6 +53,12 @@ export type StudentSubmittedProps = {
   /** Shown in the window "Uz predaju"; read only once it opens. */
   readonly more: ReactNode;
 };
+
+/** The windows here are the editor's sheets (Dialog `sheet`): their frame holds only under its look, so the page has it while one is open. */
+function EditorSheetLook() {
+  useLayoutEffect(() => markEditorLook(document.documentElement), []);
+  return null;
+}
 
 export default function StudentSubmitted(props: StudentSubmittedProps) {
   const { assignmentId, title, byline, replayHref } = props;
@@ -242,6 +249,8 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       </div>
       {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
+      {/* Before the windows: the look is there when they open. */}
+      {(more || notice !== "") && <EditorSheetLook />}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>
