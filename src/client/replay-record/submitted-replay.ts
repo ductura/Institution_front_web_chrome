@@ -2,11 +2,11 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { browserTransport } from "../api";
-import { fetchReplayRecord, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
+import { fetchReplayRecord, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
-import { buildReplayPlayer } from "./replay-player";
+import { runReplay } from "./replay-run";
 
 export type SubmittedReplayTarget = {
   assignmentId: string;
@@ -101,9 +101,8 @@ async function loadReceiptReplay(
     if (!current()) return ended;
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
-    const steps = replayStepsFor(record);
-    if (steps === null || record.head?.segmentHash !== head) return unavailable;
-    const player = await buildReplayPlayer(record, steps);
+    if (record.head?.segmentHash !== head) return unavailable;
+    const player = await runReplay(record);
     if (!current()) return ended;
     if (!player.ok || player.end !== "complete") return unavailable;
     // The verified segment hashes refer to canonical documents. player.documentAt is editor JSON.
