@@ -61,7 +61,7 @@ export function AssistantGuidance({ editor, assignmentId }: { editor: Editor | n
       <InfoBox title={name ?? t.noChapter}>{promptFor(name)}</InfoBox>
       {GUIDANCE_ROWS.map((row) => <GuidanceEntry key={row.id} id={row.id} icon={row.icon} title={t[row.id]} onClick={run[row.id]} />)}
       {editor && dialog === "voice" && <ReadAloudDialog open editor={editor} onClose={() => setDialog(null)} />}
-      {editor && dialog === "defense" && <DefenseDialog editor={editor} onClose={() => setDialog(null)} />}
+      {editor && dialog === "defense" && <DefenseDialog editor={editor} assignmentId={assignmentId} onClose={() => setDialog(null)} />}
     </>
   );
 }
