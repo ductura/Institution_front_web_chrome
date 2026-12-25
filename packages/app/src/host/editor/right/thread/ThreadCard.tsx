@@ -68,7 +68,7 @@ export function ThreadCard(props: ThreadCardProps) {
 
   return (
     <Tag ref={root as never} {...rootProps} className={`${styles.thread} ${active ? styles.active : ""}`} data-cid={id} data-comment-kind={kind ?? undefined}
-      data-resolved={resolved ? "" : undefined} data-menu={open ? "" : undefined} data-view={view} tabIndex={view === "current" ? -1 : undefined}>
+      data-resolved={resolved ? "" : undefined} data-menu={open ? "" : undefined} data-view={view} {...(view === "current" ? { tabIndex: -1 } : {})}>
       {view === "waiting" && onOpen ? <button type="button" className={styles.opener} data-card-open="" aria-label={onOpen.label} onClick={onOpen.run} /> : null}
       <header className={styles.head}>
         <span className={styles.num} aria-hidden="true">{number}</span>

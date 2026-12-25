@@ -177,9 +177,11 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     const send = replyFor === null ? null : listRef.current?.querySelector("[data-reply-actions]");
     if (send && typeof send.scrollIntoView === "function") send.scrollIntoView({ block: "nearest" });
   }, [replyFor]);
-  // The opened card moves to the top of the list; the focus goes with it.
+  // The opened card moves to the top of the list; the focus goes with it. A step from the foot leaves the focus on its arrow.
+  const focusCard = useRef(false);
   useEffect(() => {
-    if (chosen) [...listRef.current?.querySelectorAll<HTMLElement>("[data-cid]") ?? []].find((el) => el.dataset.cid === chosen.id)?.focus();
+    if (chosen && focusCard.current) [...listRef.current?.querySelectorAll<HTMLElement>("[data-cid]") ?? []].find((el) => el.dataset.cid === chosen.id)?.focus();
+    focusCard.current = false;
   }, [chosen]);
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
@@ -329,6 +331,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     const next = stepTarget(shown, cursor, by, filter);
     if (!next) return;
     setCursor(next.id);
+    setChosen({ id: next.id, resolved: next.resolved });
     if (!next.place.lost) onJump(next.place);
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
@@ -344,6 +347,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // "Dalje" goes round the open comments in the list's own order.
   const next = current && !current.resolved ? stepTarget(shown.filter((c) => !c.resolved), current.id, 1) : undefined;
   const openCard = (c: Comment) => {
+    focusCard.current = true;
     setChosen({ id: c.id, resolved: c.resolved });
     setPinned(c.id);
     setCursor(c.id);

@@ -55,6 +55,17 @@ describe("one comment at a time", () => {
     expect(current()?.dataset.cid).toBe("k1");
   });
 
+  it("follows the foot's arrows after a card was opened, and leaves the focus where it was", async () => {
+    await mount();
+    await click(act1("next"));
+    expect(current()?.dataset.cid).toBe("k1");
+    (document.activeElement as HTMLElement).blur();
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === t.nextComment));
+    expect(current()?.dataset.cid).toBe("k2");
+    expect(jumps.at(-1)).toBe("mjesto 2");
+    expect(current()!.contains(document.activeElement)).toBe(false);
+  });
+
   it("keeps every card whole for the other roles", async () => {
     await mount("collaborator");
     expect(host.querySelector("[data-view]")).toBeNull();
