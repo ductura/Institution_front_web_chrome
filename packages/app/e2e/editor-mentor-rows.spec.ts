@@ -39,7 +39,7 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     else await expect(tab.getByText(state === "prazno" ? /Još nema komentara/u : /nije moguće učitati/u)).toBeVisible();
 
     const rows = tab.locator(".mentor-tab__row");
-    await expect(rows).toHaveText([/^Plan dorade/u, /^Glasovne bilješke/u, /^Portfelj napretka/u]);
+    await expect(rows).toHaveText([/^Plan dorade/u, /^Glasovne bilješke/u]);
     const boxes = await rows.evaluateAll((all) => all.map((row) => {
       const box = row.getBoundingClientRect();
       const css = getComputedStyle(row);
@@ -48,7 +48,6 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     expect(new Set(boxes.map((box) => box.look)).size).toBe(1);
     // One line between two neighbours, not two and no gap.
     expect(boxes[1]!.top).toBeCloseTo(boxes[0]!.bottom - 1, 0);
-    expect(boxes[2]!.top).toBeCloseTo(boxes[1]!.bottom - 1, 0);
 
     await expect(tab.locator(".mentor-tab__filters")).toHaveCount(state === "greska" ? 0 : 1);
     await expect(tab.locator(".mentor-tab__step")).toHaveCount(state === "komentari" ? 2 : 0);
@@ -57,13 +56,18 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
   });
 }
 
-test("the rows open their windows", async ({ page }) => {
-  const tab = await open(page, "prazno", "dark", 1440);
-  for (const name of ["Glasovne bilješke", "Portfelj napretka"]) {
-    await tab.getByRole("button", { name }).click();
-    const dialog = page.getByRole("dialog", { name });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Zatvori" }).first().click();
-    await expect(dialog).toBeHidden();
-  }
-});
+for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const) {
+  test(`the progress portfolio stands in the work tab, ${width} px, ${theme}`, async ({ page }) => {
+    const tab = await open(page, "prazno", theme, width);
+    await tab.getByRole("button", { name: "Glasovne bilješke" }).click();
+    const voice = page.getByRole("dialog", { name: "Glasovne bilješke" });
+    await voice.getByRole("button", { name: "Zatvori" }).last().click();
+    await expect(voice).toBeHidden();
+    await page.locator("#right-tab-work:visible").click();
+    const row = page.getByRole("button", { name: /^Portfelj napretka/u });
+    await row.scrollIntoViewIfNeeded();
+    if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/rad-${width}-${theme}.png`, animations: "disabled", caret: "hide" });
+    await row.click();
+    await expect(page.getByRole("dialog", { name: "Portfelj napretka" })).toBeVisible();
+  });
+}

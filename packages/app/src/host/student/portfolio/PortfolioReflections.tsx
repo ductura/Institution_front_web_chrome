@@ -2,8 +2,12 @@
 
 import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button, Dialog, TextArea, ZAGREB } from "@ductura/ui";
+import { createPortal } from "react-dom";
+import { PlanTarget } from "../../editor/comments/PlanTarget";
+import { WorkRow } from "../../editor/work/review/WorkRow";
+import rows from "../../editor/work/review/Review.module.css";
 import { PanelRow } from "../../editor/right/PanelRow";
 import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
@@ -265,6 +269,8 @@ export function StudentPortfolio(props: StudentProps) {
 
 function StudentWork(props: StudentProps) {
   const [open, setOpen] = useState(false);
+  // The portfolio compares several works, so its row stands in the "Rad" tab when the panel has one.
+  const target = useContext(PlanTarget);
   const data = usePortfolio(props, open, true);
   const [adding, setAdding] = useState(false);
   const [share, setShare] = useState(false);
@@ -305,12 +311,17 @@ function StudentWork(props: StudentProps) {
   const shared = data.items?.filter(visible) ?? [];
   const personal = data.personal.filter(visible);
   const privateFull = data.personal.length >= 100;
-  return <>
-    <PanelRow icon="progress" name="Portfelj napretka" onClick={() => {
-      const selected = props.selection();
-      setExcerpt(selected?.sameParagraph ? selected.quote.trim() : "");
-      setOpen(true);
-    }} />
+  function show() {
+    const selected = props.selection();
+    setExcerpt(selected?.sameParagraph ? selected.quote.trim() : "");
+    setOpen(true);
+  }
+  // The window goes where its row is: in a hidden tab it would open unseen.
+  const inWork = target instanceof HTMLElement;
+  const view = <>
+    {inWork
+      ? <div className={rows.list}><WorkRow icon="TrendingUp" title="Portfelj napretka" meta="Osvrti na vještine kroz više radova" aria-haspopup="dialog" onClick={show} /></div>
+      : <PanelRow icon="progress" name="Portfelj napretka" onClick={show} />}
     <Dialog wide sheet open={open} title="Portfelj napretka" dismissible={!data.busy} onClose={close}>
       <OglScope />
       <div className={`${o.flex} ${o.between} ${o.wrap}`}>
@@ -419,6 +430,7 @@ function StudentWork(props: StudentProps) {
       {!adding && !!data.items && !shared.length && !personal.length && <OglEmpty>{filter ? "Nema osvrta za tu vještinu." : "Zabilježi prvi osvrt o radu."}</OglEmpty>}
     </Dialog>
   </>;
+  return inWork ? createPortal(view, target) : view;
 }
 
 type FeedbackDraft = { text: string; revision: number };
