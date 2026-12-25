@@ -37,7 +37,7 @@
   font: 500 .935rem/1.3 "Ductura UI",sans-serif; text-decoration: none; border-radius: 8px;
 }
 .frame :is(button,a):focus-visible { outline: 2px solid var(--active); outline-offset: -2px; }
-.header .brand { font: 500 1.875rem/1 var(--ff-heading, "Ductura Display", serif); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
+.header .brand { font: 500 1.875rem/1 var(--ff-brand); letter-spacing: -.048em; gap: 8px; min-height: 40px; }
 .identity { padding-left: var(--pad); }
 .brand span { padding-top: 4px; }
 .tabs { gap: 30px; padding-left: calc(var(--pad) + 2px); color: var(--subtle); }

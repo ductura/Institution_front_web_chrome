@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type APIResponse, type Page, type Request as NetworkRequest, type Response, type Route } from '@playwright/test';
 
 import { commentsHr } from '../../packages/app/src/host/editor/comments/messages.hr';
-import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
+import { n09Messages as replayText, trackMessages } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { railMessages } from '../../packages/app/src/host/teacher/n09/rail.messages.hr';
 import { createTextAnchor } from '../../packages/editor-core/src/document/collaboration/anchor';
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
@@ -113,7 +113,7 @@ function readReplay(page: Page, documentId: string) {
 
 async function inspectReplay(page: Page, role: 'student' | 'teacher', path: string, before: string, replacement: string, later: string, restoreLabel: string) {
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija Vašeg rada' : replayText.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija rada' : replayText.title, exact: true })).toBeVisible();
   const open = page.getByRole('button', { name: replayText.popOpen, exact: true });
   await expect(open).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
@@ -121,9 +121,17 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
-  // The shared timeline starts with the session overview. Its existing display-level control
-  // opens the annotated rail without changing the replay or its underlying evidence.
-  await player.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });
+  // The rows of the sessions stay closed under the track until they are asked for.
+  const rows = player.locator('button[aria-controls="rp-lanes"]');
+  await expect(rows).toHaveAttribute('aria-pressed', 'false');
+  await rows.click();
+  await expect(rows).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(player).toBeHidden();
+  // The timeline stands on the page, in its own fold. It starts with the session overview; its existing
+  // display-level control opens the annotated rail without changing the replay or its underlying evidence.
+  await page.getByRole('heading', { name: trackMessages.timeline, exact: true }).click();
+  await page.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });
 
   // The legend seeks the annotated event through the same controls for both roles. The picker
   // also works when adjacent marks have been packed together on a narrow rail.
@@ -131,30 +139,36 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
     [railMessages.legendSuggestion, 'Prihvaćen prijedlog nastavnika', replacement],
     [railMessages.legendRestore, restoreLabel, before],
   ] as const) {
-    await player.getByRole('button', { name: legend, exact: true }).click();
-    const mark = player.locator('[data-picker="legend"]').getByRole('button');
+    await page.getByRole('button', { name: legend, exact: true }).click();
+    const mark = page.locator('[data-picker="legend"]').getByRole('button');
     // A restore replaces the complete paragraph in several steps. All of them
     // belong to one confirmed segment. Its last step shows the restored text.
     const restoring = legend === railMessages.legendRestore;
     await expect(mark).toHaveCount(restoring ? 3 : 1);
     for (const item of await mark.all()) await expect(item).toContainText(annotation);
     await mark.last().click();
+    await page.getByRole('button', { name: /^Otvori promjenu \d+ u reprodukciji$/ }).click();
+    await expect(player).toBeVisible();
     const sheet = player.getByRole('document');
     if (!restoring) {
       await expect(sheet.locator('del')).toBeVisible();
       await expect(sheet.locator('ins')).toBeVisible();
     }
     // At the selected change the sheet also displays the removed text, crossed out. Read the
-    // current text from a detached copy; keep those visible decorations in the actual player.
+    // current text from a detached copy; keep those visible decorations in the actual player. Only the
+    // paragraphs of the work are read: the sheet is a page now, with its number at the foot.
     await expect.poll(() => sheet.evaluate((element) => {
       const current = element.cloneNode(true) as HTMLElement;
       current.querySelectorAll('del').forEach((removed) => removed.remove());
-      return current.textContent?.trim() ?? '';
-    })).toBe(document);
+      return [...current.querySelectorAll('[data-node-id]')].map((paragraph) => paragraph.textContent?.trim());
+    })).toEqual([document]);
     await expect(player.locator('[data-rp-mobile-row]')).toContainText(annotation);
+    await page.keyboard.press('Escape');
+    await expect(player).toBeHidden();
   }
+  await page.getByRole('button', { name: /^Otvori promjenu \d+ u reprodukciji$/ }).click();
   await player.getByRole('button', { name: replayText.last, exact: true }).click();
-  await expect(player.getByRole('document')).toHaveText(before + later);
+  await expect(player.getByRole('document').locator('[data-node-id]')).toHaveText([before + later]);
   await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Prihvaćen prijedlog');
   await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Vraćena verzija');
 }

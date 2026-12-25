@@ -14,7 +14,7 @@ const BLOCKS = Array.from({ length: 12 }, (_, i) => [
   { kind: "paragraph", change: "added", text: `Čitanje naglas je korisna praksa ${i + 1}.${LONG}` },
 ]).flat();
 
-async function openCompare(page: Page, versions: unknown[]) {
+async function openCompare(page: Page, versions: unknown[], blocks: unknown[] = BLOCKS) {
   const writes: string[] = [];
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   const server = generatedServer("puno");
@@ -23,7 +23,7 @@ async function openCompare(page: Page, versions: unknown[]) {
     const url = new URL(request.url());
     if (url.pathname.endsWith("/versions")) return route.fulfill({ json: { versions, nextBeforeRevision: null } });
     if (url.pathname.endsWith("/compare")) return route.fulfill({ json: {
-      from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")), blocks: BLOCKS } });
+      from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")), blocks } });
     if (request.method() !== "GET" && /submission|versions|compare/u.test(url.pathname)) writes.push(url.pathname);
     const result = server.answer("student", request.method(), url.pathname, request.postData());
     return result === "hang" ? undefined : route.fulfill(result);
@@ -79,6 +79,23 @@ for (const { width, theme } of [
     expect(writes).toEqual([]);
   });
 }
+
+// R4-USPOREDBA-PAR: one paragraph deleted, the next two reworded; each is compared with itself, not with its neighbour.
+test("a deleted paragraph does not shift the ones after it", async ({ page }) => {
+  await page.setViewportSize({ width: 1250, height: 900 });
+  const block = (change: string, text: string) => ({ kind: "paragraph", change, text });
+  await openCompare(page, [sent(4, "14"), sent(2, "02")], [
+    block("removed", "Mreža ima tri razine."), block("removed", "Sudionici su birani iz popisa."), block("removed", "Upitnik je imao deset pitanja."),
+    block("added", "Sudionici su birani iz javnog popisa."), block("added", "Upitnik je imao dvanaest pitanja."),
+  ]);
+  const dialog = page.getByRole("dialog", { name: "Usporedba predaja" });
+  await expect(dialog.getByRole("status")).toHaveText("Izmjena 1 od 3");
+  await expect(dialog.locator("del")).toHaveText([/Mreža ima tri razine\./u, /deset/u]);
+  await expect(dialog.locator("ins")).toHaveText([/javnog/u, /dvanaest/u]);
+  await dialog.getByRole("button", { name: "Dva lista usporedo" }).click();
+  const cells = page.getByRole("dialog", { name: "Usporedba usporedo" }).locator("[data-side]");
+  await expect(cells).toHaveText([/Mreža/u, "", /iz popisa/u, /iz javnog popisa/u, /deset/u, /dvanaest/u]);
+});
 
 test("with one submission there is nothing to choose, only the way to the history", async ({ page }) => {
   await openCompare(page, [sent(2, "02")]);

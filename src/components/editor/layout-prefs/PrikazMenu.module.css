@@ -2,13 +2,13 @@
    popover of its own, so it is drawn from its parts: the surface of its sheet (#modal: 1px --line2, 0 22px 70px #0005), the radius of
    its cards (.infoBox, 13px), plain menu actions (`button.row`: 42px, .912rem, weight 460, 8px radius, 10px gap, current at 570),
    the small caps head (.subhead: .72rem, 600, .11em, uppercase) and the hairline (details border-top). The sample's gold becomes
-   the editor's ink: gold is only for the main action. */
+   the editor's ink: gold is only for the main action. A menu that borrows the head may give it a colour with --menu-head. */
 .menu {
   position: absolute; inset-block-end: calc(100% + 8px); inset-inline-start: -6px; z-index: 5; display: grid; gap: 0; min-inline-size: 240px;
-  padding: 6px 8px 8px; border: 1px solid var(--rule-2); border-radius: 13px; background: var(--raised); box-shadow: 0 22px 70px #0005;
+  padding: 6px 8px 8px; border: 1px solid var(--rule-2); border-radius: 13px; background: var(--menu-ground, var(--raised)); box-shadow: 0 22px 70px #0005;
   font-family: Instrument, "Segoe UI", sans-serif; font-size: 14.59px; color: var(--ink-2);
 }
-.head { margin: 6px 0 4px; padding: 0 0 0 6px; min-block-size: 28px; display: flex; align-items: center; font-size: 11.52px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3); }
+.head { margin: 6px 0 4px; padding: 0 0 0 6px; min-block-size: 28px; display: flex; align-items: center; font-size: 11.52px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--menu-head, var(--ink-3)); }
 .rule { margin: 6px 0; border: 0; border-block-start: 1px solid var(--rule-2); }
 .item.item {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px; inline-size: 100%; min-block-size: 42px; block-size: auto; padding: 8px; margin: 0;

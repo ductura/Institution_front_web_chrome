@@ -29,7 +29,7 @@ for (const role of ["student", "teacher"] as const) {
     const open = view.getByRole("button", { name: "Otvori u reprodukciji" });
     await open.tap();
     const player = page.locator("[data-rp-window]");
-    await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("2");
+    await expect(player.getByLabel("Položaj u zapisu")).toHaveValue("2");
     await page.keyboard.press("Escape");
     await expect(open).toBeFocused();
     await view.getByRole("button", { name: "Ukloni oznaku" }).tap();
@@ -57,7 +57,7 @@ for (const role of ["student", "teacher"] as const) {
     await find.fill("zavrsni");
     await expect(view.getByText("Sesija 3, promjena 4", { exact: true })).toBeVisible();
     await view.getByRole("button", { name: "Otvori u reprodukciji" }).tap();
-    const slider = page.locator("[data-rp-window]").getByLabel("Pomak kroz cijeli rad");
+    const slider = page.locator("[data-rp-window]").getByLabel("Položaj u zapisu");
     await expect(slider).toHaveValue("4");
     await slider.press("End");
     await expect(slider).toHaveValue("5");
@@ -104,16 +104,63 @@ for (const role of ["student", "teacher"] as const) {
         button.dataset.origin = String(button.getBoundingClientRect().top);
       }, { once: true }));
       await jump.tap();
-      await expect(player.locator("[data-rp-scope]")).toHaveValue("s:" + number);
-      await expect(player.getByLabel("Prijeđi na sesiju")).toHaveValue(String(number));
-      await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue(String([1, 2, 4][number - 1]));
-      await player.getByRole("button", { name: "Zatvori", exact: true }).first().tap();
+      await expect(player.locator("[data-rp-scope]")).toHaveText("Sesija " + number);
+      await expect(page.getByLabel("Prijeđi na sesiju")).toHaveValue(String(number));
+      await expect(player.getByLabel("Položaj u zapisu")).toHaveValue(String([1, 2, 4][number - 1]));
+      await player.getByRole("button", { name: "Natrag na reprodukciju rada", exact: true }).tap();
       await expect(jump).toBeFocused();
       await expect.poll(() => jump.evaluate(button => Math.abs(button.getBoundingClientRect().top - Number(button.dataset.origin)))).toBeLessThan(2);
     }
     await tracks.getByRole("button", { name: "Sakrij promjene" }).tap();
     await tracks.getByRole("button", { name: "Istraži promjene" }).tap();
     await expect(page.locator("[data-explore]").getByText("Sesija 1, promjena 1", { exact: true })).toBeVisible();
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " sees how many changes the filters leave out and why", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const count = view.locator("[data-hidden-count]");
+    await expect(count).toBeEmpty();
+    await view.getByRole("combobox", { name: "Filtriraj po sesiji" }).selectOption("2");
+    await expect(count.locator("p")).toHaveText(["Promjene: prikazano 2 od 5, nije prikazano 3."]);
+    await expect(count.getByRole("listitem")).toHaveText(["Izvan odabrane sesije: 3"]);
+    await view.getByRole("searchbox").fill("Prvi dio");
+    await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
+    await expect(count.getByRole("listitem")).toHaveText(["Izvan odabrane sesije: 3", "Bez traženog teksta: 4"]);
+    // The shell rules every plain list; the reasons are one wrapped line of text, without rules between them.
+    expect(await count.getByRole("listitem").evaluateAll(items => items.map(item => getComputedStyle(item).borderBottomWidth))).toEqual(["0px", "0px"]);
+    await expect(count).toContainText("Ista promjena može biti ubrojena u više razloga.");
+    await view.getByRole("searchbox").fill("nema-ovakve-izmjene");
+    await expect(count.locator("p").first()).toHaveText("Promjene: prikazano 0 od 5, nije prikazano 5.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await view.getByRole("button", { name: "Prikaži sve promjene" }).tap();
+    await expect(count).toBeEmpty();
+  });
+}
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " finds a bookmarked change by the name of its kind, and the count agrees with the list", async ({ page }) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.goto(path);
+    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    const view = page.locator("[data-explore]");
+    const rows = view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button");
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
+    await expect(rows).toHaveCount(1);
+    // The name stands only in the title of the change, never in the recorded text.
+    const name = await rows.locator("strong").innerText();
+    await rows.tap();
+    await view.getByRole("button", { name: "Dodaj oznaku" }).tap();
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("");
+    await view.getByRole("button", { name: "Oznake (1)", exact: true }).tap();
+    await view.getByRole("searchbox").fill(name);
+    await expect(rows.locator("strong")).toHaveText([name]);
+    await expect(view.locator("[data-hidden-count] p").first()).toHaveText("Promjene: prikazano 1 od 5, nije prikazano 4.");
   });
 }
 

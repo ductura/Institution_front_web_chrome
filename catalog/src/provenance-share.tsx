@@ -8,7 +8,7 @@ const LABELS: ProvenanceShareLabels = {
   title: "Način unosa teksta",
   notice: "Prikazuje samo kako je tekst unesen. Ne pokazuje tko je autor teksta.",
   categories: {
-    written: "napisano u Ducturi",
+    written: "upisano u Ducturi",
     ai_transferred: "preneseno iz AI pomoćnika",
     pasted: "zalijepljeno",
     imported: "uvezeno",

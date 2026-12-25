@@ -6,6 +6,7 @@ import { LinkArrow } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
+import { readWorkWords, type WorkWords } from "../read/progress";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
@@ -146,6 +147,16 @@ export function HomePage() {
     return () => { live = false; };
   }, [read]);
 
+  // IDE-T8: the words of the started works. The list does not wait for them; without them the row says only its state.
+  const [words, setWords] = useState<WorkWords | null>(null);
+  useEffect(() => {
+    setWords(null);
+    if (read === null || read.kind !== "ready") return;
+    let live = true;
+    void readWorkWords().then((result) => { if (live) setWords(result); });
+    return () => { live = false; };
+  }, [read]);
+
   // IDE-F3-WEB-POCETNA-SLJEDECE: the returns and the bell, read once the works are; either failing stays null.
   const [returns, setReturns] = useState<ReadonlyMap<string, ReturnedWork> | null>(null);
   const [unread, setUnread] = useState<UnreadNotice[] | null>(null);
@@ -182,7 +193,7 @@ export function HomePage() {
     body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   } else if (read.courses.length === 0) body = <Empty />;
   else {
-    const rows = withRevisions(flatRows(read.courses, read.states, extras), returns);
+    const rows = withRevisions(flatRows(read.courses, read.states, extras, words), returns);
     // A submitted row with a return needs its submission time before we can say all work is done.
     const checkingReturns = sideReads < 2 || (extras === undefined &&
       rows.some(row => row.kind === "predano" && returns?.has(row.id.toLowerCase())));

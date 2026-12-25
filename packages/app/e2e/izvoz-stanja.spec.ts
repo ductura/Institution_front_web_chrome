@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { ASSIGNMENT_ID } from "./a11y/fake-server";
 import type { Screen } from "./a11y/screens";
 import { otvori } from "./viz/otvori";
@@ -62,8 +62,8 @@ test("the export links are reachable by keyboard and axe finds nothing blocking 
     await expect(first).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: /^Preuzmi Excel/ }).first()).toBeFocused();
-    for (const theme of ["dark", "light"]) {
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
       expect(await blocking(page), `${screen.name} ${theme}`).toEqual([]);
     }
   }

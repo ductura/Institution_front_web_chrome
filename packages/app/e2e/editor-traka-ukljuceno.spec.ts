@@ -1,6 +1,7 @@
 // ED-DIZ (uključeno, Daniel 9. 12.): a switched-on B, I or marker is seen at a glance on the student bar, a warm tint
 // and a line under it, and it goes away when the tool is switched off. Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
+import { setTheme } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { me } from "./fixtures/me";
 
@@ -28,8 +29,8 @@ async function openEditor(page: Page) {
 
 for (const theme of ["dark", "light"] as const) {
   test(`a switched-on tool is marked on the bar and the mark goes when it is off (${theme})`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: theme });
     await openEditor(page);
+    await setTheme(page, theme);
     const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
     await editor.click();
     await page.keyboard.press("End");

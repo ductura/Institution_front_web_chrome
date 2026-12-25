@@ -6,6 +6,7 @@
 // faked and keeps the state the requests change; every person, course and id is invented.
 import AxeBuilder from "@axe-core/playwright";
 
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -163,12 +164,12 @@ test("a waiting request is withdrawn, and 'withdrawn' appears only after the ser
   expect(state.oldCalls).toEqual([]);
 });
 
-for (const theme of ["light", "dark"]) {
+for (const theme of ["light", "dark"] as const) {
   test(`after the deadline the student asks for a late submission and withdraws it, ${theme}`, async ({ page }) => {
     const state = await server(page);
     state.dueAt = PAST_DUE;
     const panel = await openCourse(page, "Zahtjev za kasnu predaju");
-    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    await setTheme(page, theme);
     await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toHaveCount(0);
     await panel.getByRole("button", { name: "Zatraži kasnu predaju" }).click();
     await panel.getByLabel("Do kada želite predati").fill("20. 12. 2099. 23:59");
@@ -188,14 +189,14 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
-for (const theme of ["light", "dark"]) {
+for (const theme of ["light", "dark"] as const) {
   test(`after the deadline the teacher's answer to the extension stays, under its own name, ${theme}`, async ({ page }) => {
     const state = await server(page);
     state.dueAt = PAST_DUE;
     state.requests = [{ id: REQ, kind: "extension", reasonId: "technical", note: "Ogledni razlog.", proposedAt: "2020-12-20T22:59:00.000Z", state: "declined",
       response: "Ogledni odgovor: rok ostaje isti.", createdAt: "2020-12-10T09:00:00.000Z", decidedAt: "2020-12-11T09:00:00.000Z" }];
     const panel = await openCourse(page, "Zahtjev za kasnu predaju");
-    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    await setTheme(page, theme);
     await expect(page.getByRole("region", { name: "Zahtjev za produljenje roka" })).toBeVisible();
     await expect(panel.getByTestId("produljenje-stanje")).toContainText("Ogledni odgovor: rok ostaje isti.");
     await expect(panel.getByRole("button", { name: "Zatraži kasnu predaju" })).toBeVisible();

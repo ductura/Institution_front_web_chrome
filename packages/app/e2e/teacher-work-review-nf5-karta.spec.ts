@@ -98,7 +98,7 @@ test("PG-2: with „Podrijetlo teksta” off the words and lines go, the step is
   await expect(page.getByRole("table", { name: t.tableCaption }).getByRole("row")).toHaveCount(3);
 });
 
-test("PG-2: „Napisano u Ducturi” names only the typed range of a paragraph that also holds a paste", async ({ page }) => {
+test("PG-2: „Upisano u Ducturi” names only the typed range of a paragraph that also holds a paste", async ({ page }) => {
   await fakeServer(page);
   await page.goto(review);
   await expect(sheet(page).locator("[data-typed-label]")).toHaveCount(0);

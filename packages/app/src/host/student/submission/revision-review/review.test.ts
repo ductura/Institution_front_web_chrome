@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { changedRows, changedText, pendingItems, planSummary } from "./RevisionReview";
+import { changedRows } from "@/components/editor/diff/pair-blocks";
+import { changedText, pendingItems, planSummary } from "./RevisionReview";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", () => ({ createApi: () => api }));
@@ -43,6 +44,11 @@ it("pairs matching blocks and keeps a removed heading separate from a new paragr
     { kind: "paragraph", change: "removed", text: "D" },
     { kind: "paragraph", change: "added", text: "E" },
   ])).toEqual([{ before: "B" }, { after: "C" }, { before: "D", after: "E" }]);
+  expect(changedRows([
+    { kind: "paragraph", change: "removed", text: "Mreža ima tri razine." },
+    { kind: "paragraph", change: "removed", text: "Birani su iz popisa." },
+    { kind: "paragraph", change: "added", text: "Birani su iz javnog popisa." },
+  ])).toEqual([{ before: "Mreža ima tri razine." }, { before: "Birani su iz popisa.", after: "Birani su iz javnog popisa." }]);
 });
 
 it("uses the last response or decision for each item", () => {

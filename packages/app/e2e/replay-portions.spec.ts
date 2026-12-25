@@ -20,7 +20,12 @@ for (const role of ["student", "teacher"] as const) {
     const pop = page.locator("[data-rp-window]");
     const sheet = pop.getByRole("document");
     const scope = pop.locator("[data-rp-scope]");
-    const whole = pop.getByLabel("Pomak kroz cijeli rad");
+    const whole = pop.getByLabel("Položaj u zapisu");
+    const choose = async (name: string) => {
+      await scope.click();
+      await pop.getByRole("dialog", { name: "Što se reproducira", exact: true }).getByRole("button", { name, exact: true }).click();
+      await expect(pop.locator("dialog")).toHaveCount(0);
+    };
     await whole.press("End");
     await expect(sheet).toContainText("Jedna. Jedna.");
     await sheet.locator("p [data-replay-text]").first().evaluate(run => {
@@ -31,28 +36,28 @@ for (const role of ["student", "teacher"] as const) {
       window.getSelection()!.addRange(range);
     });
     await pop.getByRole("button", { name: "Reproduciraj odabir" }).click();
-    await expect(scope).toHaveValue("selection");
-    await expect(pop.locator("#rp-r")).toHaveAttribute("max", "2");
-    await expect(pop.locator("#rp-r")).toHaveValue("2");
+    await expect(scope).toHaveText(/^(Označeni tekst|Odabir \(djelomično\))$/);
+    await expect(whole).toHaveAttribute("max", "2");
+    await expect(whole).toHaveValue("2");
     await expect(sheet).not.toContainText("Zaključak");
-    await scope.selectOption({ label: "Uvod" });
-    await expect(scope).toHaveValue(/^c:/);
-    await pop.locator("#rp-r").press("End");
+    await choose("Uvod");
+    await expect(scope).toHaveText("Uvod");
+    await whole.press("End");
     await expect(sheet).not.toContainText("Zaključak");
-    await scope.selectOption("");
+    await choose("Cijeli rad");
     await whole.press("End");
     await expect(sheet).toContainText("Zaključak");
     await sheet.evaluate(doc => {
       const range = document.createRange();
-      range.setStartBefore(doc.querySelector("h2")!);
+      range.setStartBefore(doc.querySelector("h1")!);
       range.setEndAfter(doc.querySelector("p")!);
       window.getSelection()!.removeAllRanges();
       window.getSelection()!.addRange(range);
     });
     await pop.getByRole("button", { name: "Reproduciraj odabir" }).click();
-    await pop.locator("#rp-r").press("End");
+    await whole.press("End");
     await expect(sheet).toContainText("Jedna. Jedna.");
     await expect(sheet).not.toContainText("Zaključak");
-    await expect(pop.locator("#rp-r")).toHaveAttribute("max", "3");
+    await expect(whole).toHaveAttribute("max", "3");
   });
 }

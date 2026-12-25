@@ -13,10 +13,10 @@
   --rl-weak: var(--rp-weak, #ffffff18);
   --rl-paper: var(--rp-paper, #fcfbf7);
   --rl-text: var(--rp-paper-ink, #252623);
-  --rl-faint: #6b6a63;
+  --rl-faint: #5f6057;
   --rl-high: var(--rp-high, #f3e2b9);
-  --rl-cut: #3a6ea5;
-  --rl-cutbg: #e1ecf8;
+  --rl-cut: #8b3029;
+  --rl-cutbg: #f8dfd8;
   position: relative;
   padding: 6px 22px 0;
   color: var(--rl-ink);
@@ -100,7 +100,6 @@
   width: 2px;
   transform: translateX(-1px);
   background: var(--rl-accent);
-  box-shadow: 0 0 0 1px var(--rl-bg), 0 0 12px var(--rl-accent);
   pointer-events: none;
 }
 
@@ -205,7 +204,7 @@
 }
 
 .paste {
-  background: var(--rl-accent);
+  background: var(--rp-k-paste, var(--rl-accent));
 }
 
 .delete {
@@ -221,19 +220,19 @@
 }
 
 .restore {
-  border: 2px solid var(--rl-accent);
+  border: 2px solid var(--rl-dim);
   background: transparent;
 }
 
 .studio {
   border-radius: 2px;
   transform: rotate(45deg);
-  background: var(--rl-blue);
+  background: var(--rl-dim);
 }
 
 .suggestion {
   border-radius: 2px;
-  border: 2px solid var(--rl-teal);
+  border: 2px solid var(--rp-k-suggestion, var(--rl-teal));
   background: transparent;
 }
 
@@ -260,9 +259,8 @@
   border: 1px solid var(--rl-dim);
   border-radius: 8px;
   background: var(--rl-surface);
-  box-shadow: 0 1px 3px #0006;
   color: var(--rl-ink);
-  font: 500 0.78rem "JetBrains Mono", monospace;
+  font: 500 0.8125rem var(--rp-ui);
 }
 
 .tag:hover .pack,
@@ -290,8 +288,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 0 5px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 5px;
   background: none;
@@ -460,7 +458,7 @@
   .box { margin: 0 5px; }
   .rail { height: 44px; }
   .parts { height: 32px; }
-  .strip { margin-top: 0; min-height: 44px; padding-left: 38px; }
+  .strip { margin-top: 0; min-height: 44px; }
   .note { line-height: 1.3; }
 }
 
@@ -477,11 +475,8 @@
 .part { gap: 5px; }
 .strip { min-height: 44px; margin-top: 0; }
 .pickerItem { min-height: 44px; }
-.note { padding-right: 44px; }
 @media (max-width: 720px) {
   .legend { display: none; }
-  .note { padding-right: 0; }
-  .strip { padding-left: 38px; }
 }
 @media (max-height: 500px) and (max-width: 900px) and (orientation: landscape) {
   .parts { height: 24px; }

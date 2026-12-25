@@ -1,0 +1,8 @@
+/* Its one button is pressed by touch as well, on any width. */
+.bar { --target-dense: 44px; }
+/* The text lies over the sheet, so the sheet does not show through it. */
+.bar > section > div > div { background: var(--card); }
+/* mobile.css L44: above the bottom menu. The label outweighs the region's own narrow-screen place. */
+@media screen and (max-width: 760px) {
+  .bar > section[aria-label] { bottom: calc(68px + env(safe-area-inset-bottom)); }
+}

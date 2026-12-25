@@ -31,7 +31,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   "editor/import/studio-insert.ts": 3,
   "editor/import/studio-messages.hr.ts": 2,
   "editor/left/StudioReceipts.tsx": 5,
-  "editor/lekta-core/contents.ts": 1,
   "editor/sheet-import/SheetImport.tsx": 1,
   "editor/source-search/search-model.ts": 1,
   "editor/status/PageJump.tsx": 1,

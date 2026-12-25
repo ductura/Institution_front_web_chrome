@@ -26,8 +26,11 @@ export type V4RecordedEdit = V4Edit | { source: EvidenceSource; edit: V4Edit };
 
 const BASE = Date.parse("2026-12-09T10:00:00.000Z");
 
-/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart. */
-export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string } = {}) {
+/** Where and when a segment was written: the device's own clock and the writing session it belongs to. */
+export type V4Writing = { at: string; sessionId: string };
+
+/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart unless `writing` names their start. */
+export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string; writing?: readonly V4Writing[] } = {}) {
   let state = EditorState.create({ schema: v4Schema, doc: v4Start });
   const segments: string[] = [];
   const hashes: string[] = [];
@@ -37,6 +40,8 @@ export async function buildRecordV4(plans: V4RecordedEdit[][], options: { docume
   for (const [index, events] of plans.entries()) {
     // Each segment from its own recorder, so its events are exactly these.
     const recorder = new EvidenceRecorder(undefined, 4);
+    const writing = options.writing?.[index];
+    if (writing !== undefined) at = Date.parse(writing.at);
     for (const event of events) {
       const { edit, source } = typeof event === "function" ? { edit: event, source: "editor" as const } : event;
       const tr = edit(state);
@@ -47,7 +52,7 @@ export async function buildRecordV4(plans: V4RecordedEdit[][], options: { docume
     }
     const built = await recorder.takeSegment({
       documentId: options.documentId ?? V4_DOCUMENT_ID,
-      sessionId: "sesija-izmisljena-v4",
+      sessionId: writing?.sessionId ?? "sesija-izmisljena-v4",
       segmentId: `segment-v4-${index + 1}`,
       evidenceProfileId: "standard-v1",
       sequenceFrom: sequence,

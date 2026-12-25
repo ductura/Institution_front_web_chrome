@@ -1,14 +1,16 @@
 /* Where the offers after a paste stand: over the foot of the sheet as the sample's #toast (editor.css L168, on a phone
-   mobile.css L44), so the text does not move. Unlike it, an offer has buttons and takes the pointer. */
+   mobile.css L44), so the text does not move. Unlike it, an offer has buttons and takes the pointer.
+   The look of the text is set here once for every offer and answer. */
 .place {
   position: fixed; inset-inline: 0; inset-block-end: 60px; margin-inline: auto; z-index: 20;
   box-sizing: border-box; inline-size: fit-content; max-inline-size: min(560px, 92vw);
   display: flex; flex-direction: column; gap: 8px; padding: 12px 16px;
-  background: var(--exercise-raised, var(--card)); color: var(--text, var(--ink));
+  background: var(--menu-ground); color: var(--ink); font-family: var(--ff-ui); font-size: 0.91rem;
   border: 1px solid var(--line2, var(--glass-rim)); border-radius: 12px; box-shadow: var(--shadow);
 }
 .place:empty { display: none; }
 /* The caret stands where the offer would lie: it goes under the tool row instead. */
 .place[data-at="top"] { inset-block: var(--paste-offers-top, 0) auto; }
+@media (max-width: 760px) { .place { font-size: 0.86rem; } }
 @media (max-width: 760px) { .place:not([data-at="top"]) { inset-block-end: calc(68px + env(safe-area-inset-bottom)); } }
 @media (max-width: 760px), (pointer: coarse) { .place.place button { min-height: 44px; } }

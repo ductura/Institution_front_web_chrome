@@ -32,8 +32,8 @@
 /* Sample `body { font: 400 15px/1.48 var(--ui) }`. */
 :root[data-editor-look] body { font: 400 15px/1.48 var(--ff-ui); }
 
-/* Manuscripts disable Tiptap's injected CSS. Match src/app/prosemirror.css
-   for text spacing without changing the app's typography or line wrapping rules. */
+/* Manuscripts disable Tiptap's injected CSS. Match Tiptap's own
+   text spacing without changing the app's typography or line wrapping rules. */
 :where(:root[data-editor-look]) .ProseMirror.manuscript {
   white-space: pre-wrap;
   white-space: break-spaces;

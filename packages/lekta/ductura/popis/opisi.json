@@ -1,16 +1,6 @@
 [
   {
     "moduli": [
-      "src/core/"
-    ],
-    "sto": "Zajedničke provjere nad modelom dokumenta: naslovi, obvezni dijelovi, opseg, sadržaj, elementi, dosljednost",
-    "gdje": "editor, kartica Provjere, umjesto kopije u `lekta-core`",
-    "korist": "velika",
-    "trud": "srednji",
-    "zadatak": "DAN-1633"
-  },
-  {
-    "moduli": [
       "src/citations/verify-existence.ts",
       "src/citations/crossref-text.ts",
       "src/citations/bibliography-enrichment.ts"
@@ -312,5 +302,14 @@
     ],
     "sto": "Obrada datoteke na Lektinu poslužitelju",
     "razlog": "Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`."
+  },
+  {
+    "moduli": [
+      "src/core/index.ts",
+      "src/core/from-paragraphs.ts",
+      "src/core/types.ts"
+    ],
+    "sto": "Ulazna vrata jezgre, čitač odlomaka iz .docx-a i tipovi",
+    "razlog": "Ductura model dokumenta gradi iz editora, provjere uvozi izravno, a od tipova preuzima samo opis."
   }
 ]

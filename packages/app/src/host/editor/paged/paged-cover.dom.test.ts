@@ -46,7 +46,8 @@ describe("pagedCover", () => {
 describe("zoomAnchor", () => {
   function reading(focused = false) {
     const box = { top: 100, bottom: 700, left: 20, right: 620 };
-    const port = { scrollTop: 300, currentCSSZoom: 1.5, getBoundingClientRect: () => box };
+    const port = { scrollTop: 300, currentCSSZoom: 1.5, getBoundingClientRect: () => box,
+      scrollBy: ({ top, behavior }: { top: number; behavior: string }) => { if (behavior === "instant") port.scrollTop += top; } };
     const line = { caret: 140, middle: 400 };
     const selection = { head: 12, eq: (other: unknown): boolean => other === selection };
     const view = {
@@ -97,7 +98,6 @@ describe("zoomAnchor", () => {
     expect(capture()).toBeUndefined();
   });
 });
-
 
 describe("sheetLabels", () => {
   it("counts the hidden A4 cover on phones only if the faculty counts all pages", () => {

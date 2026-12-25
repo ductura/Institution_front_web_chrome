@@ -1,10 +1,4 @@
 {
- "src/app/layout.tsx": [
-  "test file import"
- ],
- "src/app/rad/[assignmentId]/page.tsx": [
-  "API URL"
- ],
  "src/components/auth/sign-in-link.ts": [
   "API URL"
  ],
@@ -36,9 +30,6 @@
  ],
  "src/components/fonts/woff2-codepoints.ts": [
   "import node:zlib"
- ],
- "src/components/how-it-works/access.ts": [
-  "API URL"
  ],
  "src/components/status/StatusBoard.tsx": [
   "API URL",

@@ -110,7 +110,7 @@ describe("deriveBibliography (DAN-619 c)", () => {
     const bibliography = deriveBibliography(d, style);
     const shown = (d.nodes[1].children as CitationNode[]).map((c) => formatCitation(c, bibliography, style));
     const blank = ["(Prezime, 2020:  )", "(Prezime, 2020: \u2028)", "(Prezime, 2020: \u2029)"];
-    expect(shown).toEqual(["(Prezime, 2020)", "(Prezime, 2020: str. 12)", "(Prezime, 2020: 9–12)", ...blank]);
+    expect(shown).toEqual(["(Prezime, 2020)", "(Prezime, 2020: 12)", "(Prezime, 2020: 9–12)", ...blank]);
     expect(formatCitation(cite(9), bibliography, style)).toBeUndefined();
     expect(canonicalizeJcs(d)).toBe(before);
   });

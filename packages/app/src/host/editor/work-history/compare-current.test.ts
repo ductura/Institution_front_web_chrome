@@ -31,6 +31,28 @@ describe("compareWithCurrent", () => {
     expect(kinds("same")).toContain("Isti odlomak.");
   });
 
+  // R4-USPOREDBA-PAR
+  const lines = (result: ReturnType<typeof compareWithCurrent>) =>
+    result.blocks.map((b) => b.parts.map((x) => (x.kind === "same" ? x.text : `${x.kind === "added" ? "+" : "-"}[${x.text}]`)).join(""));
+
+  it("shows a deleted paragraph as deleted and the reworded one after it by its words", () => {
+    const result = compareWithCurrent(
+      [p("Uvod."), p("Mreža ima tri razine."), p("Sudionici su birani slučajno iz popisa.")],
+      [p("Uvod."), p("Sudionici su birani slučajno iz javnog popisa.")],
+    );
+    expect(lines(result)).toEqual(["Uvod.", "-[Mreža ima tri razine.]", "Sudionici su birani slučajno iz +[javnog] popisa."]);
+  });
+
+  it("shows a new paragraph before a reworded one as new", () => {
+    const result = compareWithCurrent([p("Sudionici su birani slučajno iz popisa.")], [p("Mreža ima tri razine."), p("Sudionici su birani slučajno iz javnog popisa.")]);
+    expect(lines(result)).toEqual(["+[Mreža ima tri razine.]", "Sudionici su birani slučajno iz +[javnog] popisa."]);
+  });
+
+  it("does not mix the words of unrelated paragraphs", () => {
+    expect(lines(compareWithCurrent([p("Mreža ima tri razine."), p("Uzorak je malen.")], [p("Zaključak dolazi zadnji.")])))
+      .toEqual(["-[Mreža ima tri razine.]", "-[Uzorak je malen.]", "+[Zaključak dolazi zadnji.]"]);
+  });
+
   it("reports no change for equal texts", () => {
     expect(compareWithCurrent([p("Jedan.")], [p("Jedan.")]).changed).toBe(false);
   });
@@ -62,7 +84,7 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
   it("offers it per version and shows the difference to the current text, then goes back", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak novog teksta.")] }));
     expect(buttons(el)).toHaveLength(3);
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
     const shown = el.querySelector("[data-current-comparison='3']")!;
@@ -75,14 +97,14 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
 
   it("says when the version equals the current text", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak verzije 3.")] }));
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     expect(el.textContent).toContain(t.compareCurrentNoChanges);
   });
 
   it("'Samo promijenjeno' hides unchanged paragraphs behind a count; off, nothing changes", async () => {
     const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Ogledni odlomak novog teksta.")] }));
-    await act(async () => { buttons(el)[0]!.click(); });
+    await act(async () => { buttons(el)[1]!.click(); });
     await settle();
     const shown = el.querySelector("[data-current-comparison='3']")!;
     const box = shown.querySelector<HTMLInputElement>("input[type=checkbox]")!;

@@ -216,3 +216,21 @@ test("the server of the original does not follow a link out of its folder", asyn
     assert.deepEqual([await stanje("/a/x.html"), await stanje("/unutra/x.html"), await stanje("/van/t.txt")], [200, 200, 404]);
   } finally { await p?.zatvori(); rmSync(mapa, { recursive: true }); }
 });
+
+test("an expected answer names one exact request and says why", () => {
+  const osnova = { uzor: { adresa: "a" }, nas: { adresa: "b" } };
+  const x = { metoda: "GET", putanja: "/api/v1/rad/1/osvrt?v=2", status: 404, razlog: "osvrt nije objavljen" };
+  const greske = (...ocekivaniOdgovori) => provjeriOpis({ ...osnova, ocekivaniOdgovori });
+  assert.deepEqual(greske(x), []);
+  assert.deepEqual(greske(x, { ...x, metoda: "POST" }), []);
+  for (const [polje, vrijednosti, uzorak] of [
+    ["metoda", [undefined, "*", "get"], /metoda/],
+    ["putanja", [undefined, "", "osvrt", "/api/*", "/api/{id}", "//drugi.hr/x", "https://drugi.hr/x"], /točna putanja/],
+    ["status", [undefined, "404", 200, 4040], /status/],
+    ["razlog", [undefined, "  "], /razlog/],
+    ["bilo", [1], /bez polja „bilo”/],
+  ]) for (const v of vrijednosti) { const g = greske({ ...x, [polje]: v }); assert.equal(g.length, 1, polje + " " + v); assert.match(g[0], uzorak); }
+  assert.match(greske(x, x)[0], /samo jedan unos/);
+  assert.match(provjeriOpis({ ...osnova, ocekivaniOdgovori: x })[0], /potreban je popis/);
+  assert.equal(greske(null).length, 4);
+});

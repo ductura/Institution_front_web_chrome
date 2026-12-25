@@ -132,12 +132,12 @@ export function SheetChapterAction() {
   // The sample's #tail: the add action while the sheet is writable, "Kraj rada" when it is only read.
   if (!enabled) return <div className={leftStyles.chapterTail} data-chapter-tail=""><span>{leftHr.addChapter.endOfWork}</span></div>;
   return <div className={leftStyles.chapterTail} data-chapter-tail="">
-    <Button tone="quiet" aria-haspopup="dialog" onClick={open}>
+    <button type="button" aria-haspopup="dialog" onClick={open}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 12h14M12 5v14" />
       </svg>
       {leftHr.addChapter.title}
-    </Button>
+    </button>
     {adding && <NewChapter editor={editor} headings={numberedHeadings(editor.state.doc)} onClose={() => setAdding(false)} onAdded={() => {
       setAdding(false);
       requestAnimationFrame(() => { if (!editor.isDestroyed && editor.isEditable) editor.chain().focus().scrollIntoView().run(); });

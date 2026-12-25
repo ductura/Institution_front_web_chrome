@@ -65,6 +65,14 @@ describe("RubricSelfCheck", () => {
     expect(host.querySelector("[data-status=radim]")?.textContent).toContain("Uvod");
   });
 
+  it("names the built-in criteria of version 0 in words, never by the server's message key", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: { version: 0, criteria: [{ id: "topic", title: "workingCriteria.topic", levels: LEVELS }] } });
+    await mount();
+    expect(host.querySelectorAll("li")).toHaveLength(2);
+    expect(host.textContent).not.toContain("workingCriteria");
+    expect(host.querySelector("[role=group]")?.getAttribute("aria-label")).toMatch(/\S/);
+  });
+
   it("shows nothing without a rubric, or when the read does not answer", async () => {
     for (const answer of [{ ok: true, status: 200, body: { version: 1, criteria: [] } }, { ok: false, status: 503, code: "unavailable" }, { ok: false, status: 404, code: "not_found" }]) {
       api.mockResolvedValueOnce(answer);

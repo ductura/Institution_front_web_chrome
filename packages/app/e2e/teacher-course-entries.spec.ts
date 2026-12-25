@@ -4,7 +4,7 @@
 // and the light theme; the chooser by keyboard. The institution server is faked per test; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { settle, BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { settle, setTheme, BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -280,7 +280,9 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       await openCourse(page);
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      // The app sets the stored theme when it mounts, so the switch waits until the card is on the screen.
+      await expect(page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni esej" })).toBeVisible();
+      await setTheme(page, theme);
       await page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni esej" }).click();
       await expect(page.getByRole("group", { name: "Radnje zadatka: Ogledni esej" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
@@ -290,7 +292,7 @@ for (const width of [390, 1280]) {
       expect(await axe(page)).toEqual([]);
       await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
       await page.getByRole("button", { name: "Proširi sve" }).click();
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      await setTheme(page, theme);
       if (width === 390) {
         const name = page.getByRole("table", { name: "Studenti i predaje" }).first().getByRole("button", { name: /Ana Oglednić/ });
         await expect(name).toHaveAttribute("aria-expanded", "false");

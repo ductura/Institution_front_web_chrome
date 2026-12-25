@@ -9,8 +9,12 @@
 .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title i { color: var(--ink-muted); }
 .head button {
-  height: 26px; padding: 0 8px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+  /* WCAG 2.5.8: the sheet is drawn smaller in a narrow window, and the button stays at least 24 px on the screen. */
+  height: max(26px, calc(25px / var(--sheet-fit, 1) / var(--editor-scale, 1))); padding: 0 8px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
   background: none; font: 12px var(--ff-ui); color: var(--ink-2); white-space: nowrap; cursor: pointer;
+}
+@media (pointer: coarse) {
+  .head button { height: calc(44px / var(--sheet-fit, 1) / var(--editor-scale, 1)); }
 }
 .head button:hover { background: var(--hover); }
 /* Numbers stand inside the code's ground, 2.6em of 11.5px wide, the code starting at 3.4em of 13px. */

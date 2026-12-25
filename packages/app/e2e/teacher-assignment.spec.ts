@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 import type { TeacherCourse } from "../../../src/components/teacher/teacher-courses-read";
@@ -240,8 +241,8 @@ for (const width of [320, 390, 1280]) {
     await expect(asAssignment).toBeChecked();
     await expect(group.getByRole("radio")).toHaveCount(3);
     await expect(page.getByRole("button", { name: workLanguageException.save })).toBeDisabled();
-    for (const theme of ["light", "dark"]) {
-      await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
       await asAssignment.focus();
       await page.keyboard.press("Space");
       await page.keyboard.press("ArrowRight");

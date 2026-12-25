@@ -3,10 +3,8 @@ import { createElement as h } from "react";
 import styles from "./RouteLoading.module.css";
 
 /**
- * #732 item 4: the body a route shows while its page reads the database, in
- * the pattern of app/zadatak/[id]/loading.tsx; the loading.tsx puts it under
- * the plain AppHeader. Not AppShell: the fallback has no session to mark for
- * the other tabs (SessionObserver, D-118), so it reads none and claims none.
+ * #732 item 4: the body shown while the session or a page of the app loads. It
+ * reads no session and claims none.
  * Written with createElement, like the other screens tested by static render.
  * Moved from the web's shell (WEB-06). VIZ-0: the prototype's loading state
  * (E-2 "učitavanje"): grey bars over two item frames, the label read out by

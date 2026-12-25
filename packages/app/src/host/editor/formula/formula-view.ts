@@ -9,6 +9,7 @@ import type { EditorView, NodeView } from "@tiptap/pm/view";
 import type { ToolKey } from "../rules/profiles.ts";
 import type { FormulaKind } from "./limits.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
+import { paintFormula } from "./paint.ts";
 import { renderTex } from "./render.ts";
 
 export type FormulaAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -74,7 +75,7 @@ function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
   dom.setAttribute("title", t.editHint);
   const paint = (tex: string) => {
     const shown = renderTex(tex, kind === "block");
-    if (shown.html) dom.innerHTML = shown.html; // KaTeX output only; trust is off in renderTex
+    if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
     else dom.textContent = tex; // refused or empty: show the source, never a blank
     dom.setAttribute("data-tex", tex);
   };

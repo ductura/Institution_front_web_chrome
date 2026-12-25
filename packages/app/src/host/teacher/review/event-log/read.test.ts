@@ -47,3 +47,24 @@ describe("a record that is not found", () => {
     }
   });
 });
+
+describe("the restores of a record", () => {
+  const work = "dokument-izmisljeni-zv-1";
+  /** The first page of the record with one restore marked on the segment `hash`. */
+  const reader = (hash: (head: string) => string) => eventLogReader(() => true, { fetchImpl: (async (input: RequestInfo | URL) => {
+    const path = new URL(input instanceof Request ? input.url : String(input), BASE).pathname;
+    if (!path.includes("/replay")) return answer("teacher.submission-receipt.get", "none");
+    const page = await answer("evidence.replay.post", "first-page").json() as { head: { segmentHash: string } };
+    const restores = { [hash(page.head.segmentHash)]: { kind: "restore", revision: 5, restoredFromRevision: 2 } };
+    return new Response(JSON.stringify({ ...page, restores }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch })(work);
+
+  it("reach the log with the record", async () => {
+    const read = await reader((head) => head);
+    expect(read.kind === "ready" && Object.values(read.restores ?? {})).toEqual([{ kind: "restore", revision: 5, restoredFromRevision: 2 }]);
+  });
+
+  it("refuse the record when a mark names a segment that is not in it", async () => {
+    expect(await reader(() => "ab".repeat(32))).toEqual({ kind: "unavailable" });
+  });
+});

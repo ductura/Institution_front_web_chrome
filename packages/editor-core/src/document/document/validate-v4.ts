@@ -16,7 +16,7 @@ import {
   DOCUMENT_SCHEMA_VERSION_V3,
   DOCUMENT_SCHEMA_VERSION_V4,
   DOCUMENT_SCHEMA_VERSION_V5,
-  LIST_LEVELS,
+  MAX_LIST_LEVEL,
   MAX_CODE_CAPTION_CODE_POINTS,
   MAX_PARAGRAPH_INDENT,
   PARAGRAPH_ALIGNMENTS,
@@ -40,7 +40,7 @@ import {
 } from "./schema";
 import { checkUnknownFields, validateSources } from "./validate-sources";
 import { IMAGE_FIELDS, IMAGE_FIELDS_V5, validateCover, validateImage } from "./validate-image-cover-v4";
-import { TABLE_FIELDS, isInteger, validateTable } from "./validate-table-v4";
+import { TABLE_FIELDS, TABLE_FIELDS_V5, isInteger, validateTable } from "./validate-table-v4";
 import { marksV4Key, validateMarksV4 } from "./validate-marks-v4";
 import {
   validateCitation,
@@ -73,12 +73,13 @@ const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["table", TABLE_FIELDS],
   ["image", IMAGE_FIELDS],
 ]);
-/** v5 adds optional fields to three blocks (schema.ts, ED-OGL-POPISI). */
+/** v5 adds optional fields to these blocks (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ...BLOCK_FIELDS,
   ["paragraph", new Set(["type", "id", "children", "variantGroup", "align", "indent"])],
   ["bulletItem", new Set(["type", "id", "children", "level"])],
   ["orderedItem", new Set(["type", "id", "children", "level"])],
+  ["table", TABLE_FIELDS_V5],
   ["image", IMAGE_FIELDS_V5],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
@@ -96,7 +97,7 @@ export function validateDocumentV4(doc: unknown): V4ValidationOutcome {
   return validateFamily(doc, DOCUMENT_SCHEMA_VERSION_V4) as V4ValidationOutcome;
 }
 
-/** Document v5: v4 with the fields of schema.ts marked "v5 only", each at a non-default value. */
+/** Document v5: v4 with the fields of schema.ts marked "v5 only"; a default that is written stays written. */
 export function validateDocumentV5(doc: unknown): V5ValidationOutcome {
   return validateFamily(doc, DOCUMENT_SCHEMA_VERSION_V5) as V5ValidationOutcome;
 }
@@ -211,7 +212,7 @@ function validateBlock(
   // v5 fields; v4 has refused their keys above (unknown fields).
   const level = raw.level;
   const isListItem = type === "bulletItem" || type === "orderedItem";
-  if (isListItem && Object.hasOwn(raw, "level") && !(LIST_LEVELS as readonly unknown[]).includes(level)) {
+  if (isListItem && Object.hasOwn(raw, "level") && !isInteger(level, 0, MAX_LIST_LEVEL)) {
     errors.push({ path: `${path}.level`, code: "LIST_LEVEL_INVALID" });
   }
   const align = raw.align;
@@ -219,7 +220,7 @@ function validateBlock(
     errors.push({ path: `${path}.align`, code: "PARAGRAPH_ALIGN_INVALID" });
   }
   const indent = raw.indent;
-  if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 1, MAX_PARAGRAPH_INDENT)) {
+  if (type === "paragraph" && Object.hasOwn(raw, "indent") && !isInteger(indent, 0, MAX_PARAGRAPH_INDENT)) {
     errors.push({ path: `${path}.indent`, code: "PARAGRAPH_INDENT_INVALID" });
   }
   if (id === null || errors.length > before) {

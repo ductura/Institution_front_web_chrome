@@ -400,7 +400,7 @@ const sistemCases = [
   [['src/client/logout-request.ts'], 'true'],
   [['src/client/session.ts'], 'true'],
   [['src/components/auth/SignInScreen.tsx'], 'true'],
-  [['src/components/shell/sign-in-state.ts'], 'true'],
+  [['src/components/shell/SessionObserver.tsx'], 'true'],
   [['src/middleware.ts'], 'true'],
   [['src/lib/security/content-security-policy.ts'], 'true'],
   [['packages/app/src/host/SignOut.tsx'], 'true'],

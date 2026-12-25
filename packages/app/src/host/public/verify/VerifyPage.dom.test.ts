@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+// /provjera in an open page: the QR code of another receipt changes only the fragment, so the page has to hear it;
+// and an answer that arrives after a newer check, or after the code was changed, is never shown for the wrong receipt.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { VerificationCode } from "@/components/public-verification/code";
+import { publicVerificationHr as t } from "@/components/public-verification/messages.hr";
+import type { VerificationResult } from "@/components/public-verification/verify-receipt";
+import { HostContext, type HostValue } from "../../context";
+import VerifyPage from "./VerifyPage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const HOST = { base: "/aplikacija" } as unknown as HostValue;
+const FIRST = { receiptId: "11111111-1111-4111-8111-111111111111", fingerprint: "a".repeat(64) };
+const SECOND = { receiptId: "22222222-2222-4222-8222-222222222222", fingerprint: "b".repeat(64) };
+const MATCHED: VerificationResult = { kind: "matched", submittedAt: "2030-01-15T10:00:00.000Z", signedAt: "2030-01-15T10:00:01.000Z", keyId: "test-key" };
+const fragment = (code: VerificationCode) => `#r=${code.receiptId}&o=${code.fingerprint}`;
+
+describe("/provjera while it is open", () => {
+  let root: Root | undefined;
+  let host: HTMLElement;
+  let asked: { code: VerificationCode; answer: (result: VerificationResult) => void }[];
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    document.body.innerHTML = "";
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  const open = async (hash: string) => {
+    asked = [];
+    window.history.replaceState(null, "", hash);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const verify = (code: VerificationCode) => new Promise<VerificationResult>((answer) => { asked.push({ code, answer }); });
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(VerifyPage, { verify }))); });
+  };
+  /** Another QR code scanned into the same tab. */
+  const scan = (code: VerificationCode) => act(async () => {
+    window.history.replaceState(null, "", fragment(code));
+    window.dispatchEvent(new Event("hashchange"));
+  });
+  const answer = (index: number, result: VerificationResult) => act(async () => { asked[index]!.answer(result); });
+  const fields = () => [...host.querySelectorAll("input")].map((input) => input.value);
+
+  it("fills the form with the second receipt's code and checks it", async () => {
+    await open(fragment(FIRST));
+    await answer(0, MATCHED);
+    expect(host.textContent).toContain(t.matched);
+
+    await scan(SECOND);
+    expect(fields()).toEqual([SECOND.receiptId, SECOND.fingerprint]);
+    expect(asked.map((a) => a.code)).toEqual([FIRST, SECOND]);
+    expect(host.textContent).not.toContain(t.matched);
+    await answer(1, { kind: "notMatched" });
+    expect(host.textContent).toContain(t.notMatched);
+  });
+
+  it("does not show the first receipt's late answer for the second receipt", async () => {
+    await open(fragment(FIRST));
+    await scan(SECOND);
+    await answer(1, { kind: "notMatched" });
+    await answer(0, MATCHED);
+    expect(host.textContent).toContain(t.notMatched);
+    expect(host.textContent).not.toContain(t.matched);
+  });
+
+  it("does not show an answer for a code that was changed meanwhile", async () => {
+    await open(fragment(FIRST));
+    const input = host.querySelector("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, SECOND.receiptId);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await answer(0, MATCHED);
+    expect(fields()).toEqual([SECOND.receiptId, FIRST.fingerprint]);
+    expect(host.textContent).not.toContain(t.matched);
+  });
+});

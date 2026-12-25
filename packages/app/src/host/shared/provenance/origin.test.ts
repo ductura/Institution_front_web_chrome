@@ -27,7 +27,7 @@ const COMPOSITION: OriginComposition = {
 describe("WEB-0911 origin composition", () => {
   it("names every share by the closed list with its percent", () => {
     expect(shareRows(COMPOSITION).map((r) => r.label)).toEqual([
-      "Tipkano u Ducturi, 62 %",
+      "Upisano u Ducturi, 62 %",
       "Umetnuto iz pomoćnika, 10 %",
       "Podudara se s odgovorom pomoćnika, 4 %",
       "Uvezeno iz datoteke, 12 %",
@@ -46,7 +46,7 @@ describe("WEB-0911 origin composition", () => {
 
   it("NF-NAS-6B: gives the teacher every share with the server's basis in words, the student rows unchanged, and no total", () => {
     expect(teacherShareRows(COMPOSITION).map((r) => r.label)).toEqual([
-      "Tipkano u Ducturi, 62 % svih zabilježenih unosa u radu",
+      "Upisano u Ducturi, 62 % svih zabilježenih unosa u radu",
       "Umetnuto iz pomoćnika, 10 % svih zabilježenih unosa u radu",
       "Podudara se s odgovorom pomoćnika, 4 % svih zabilježenih unosa u radu",
       "Uvezeno iz datoteke, 12 % svih zabilježenih unosa u radu",
@@ -54,7 +54,7 @@ describe("WEB-0911 origin composition", () => {
       "Zalijepljeno, podrijetlo nepoznato, 3 % svih zabilježenih unosa u radu",
     ]);
     expect(shareOfBasis({ percent: 0, codePoints: 3 })).toBe("manje od 1 % svih zabilježenih unosa u radu");
-    expect(shareRows(COMPOSITION)[0]?.label).toBe("Tipkano u Ducturi, 62 %");
+    expect(shareRows(COMPOSITION)[0]?.label).toBe("Upisano u Ducturi, 62 %");
     expect(teacherShareRows(COMPOSITION).map((r) => r.label).join(" ")).not.toMatch(/ukupno|vjerojatn|autor|verzij/i);
   });
 
@@ -65,7 +65,7 @@ describe("WEB-0911 origin composition", () => {
     expect(shareOfBasis({ percent: 50, codePoints: 1 }, { characters: 2, changes: 1 })).toBe("50 % svih zabilježenih unosa u radu, 1 od 2 znaka");
     expect(shareOfBasis({ percent: 0, codePoints: 1 }, { characters: 2001, changes: 9 })).toBe("manje od 1 % svih zabilježenih unosa u radu, 1 od 2\u00a0001 znaka");
     const counted = { ...COMPOSITION, basis: { characters: 1000, changes: 20 } };
-    expect(teacherShareRows(counted)[0]?.label).toBe("Tipkano u Ducturi, 62 % svih zabilježenih unosa u radu, 620 od 1\u00a0000 znakova");
+    expect(teacherShareRows(counted)[0]?.label).toBe("Upisano u Ducturi, 62 % svih zabilježenih unosa u radu, 620 od 1\u00a0000 znakova");
     expect(percentHr(0, 0)).toBe("0 %");
     expect(percentHr(12.25, 0)).toBe("12,3 %");
   });
