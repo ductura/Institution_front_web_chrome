@@ -1,0 +1,169 @@
+// The chapters of the finished work over the changes of the record (R-7, R-44, R-116). Pure: it says which changes touched a
+// chapter, in which sessions, and how much of the text written in it still stands. It counts; it compares no one and grades nothing.
+import type { DocumentNodeV3 } from "@/domain/document";
+
+import type { LookKind } from "./kinds";
+import type { SessionSpan } from "./model";
+import { sessionAt } from "./model";
+import { chaptersOf } from "./portions";
+import type { TextLineage } from "./text-lineage";
+import type { Histories } from "./video";
+
+/** Text before the first heading, and text of chapters the finished work no longer has, are rows of their own. */
+export type ChapterRowKind = "chapter" | "before" | "gone";
+/** Neighbouring changes of one kind. Places are changes, never time. */
+export type Stretch = { readonly kind: LookKind; readonly first: number; readonly last: number };
+export type ChapterRow = {
+  readonly kind: ChapterRowKind;
+  readonly value: string;
+  readonly label: string | null;
+  /** The heading in the finished work. */
+  readonly heading: string | null;
+  readonly steps: readonly number[];
+  readonly sessions: readonly number[];
+  readonly stretches: readonly Stretch[];
+  /** The share of the text written here that stands at the end, 0 to 1; null when the record saw no text written here. */
+  readonly kept: number | null;
+  /** The nearest chapter that stands before this one in the work and was begun after it. */
+  readonly begunBefore: string | null;
+};
+
+type Chapter = ReturnType<typeof chaptersOf>[number];
+
+/** The chapters of the highest level. The one heading above everything (the title of the work) is no chapter. */
+export function mainChapters(all: readonly Chapter[]): readonly Chapter[] {
+  const within = (chapters: readonly Chapter[]): Chapter[] => {
+    const held = new Set<string>();
+    return chapters.filter((c) => {
+      const inner = held.has(c.value.slice(2));
+      if (!inner) for (const id of c.ids) held.add(id);
+      return !inner;
+    });
+  };
+  let main = within(all);
+  while (main.length === 1) {
+    const inner = within(all.slice(all.indexOf(main[0]!) + 1));
+    if (inner.length < 2) break;
+    main = inner;
+  }
+  return main;
+}
+
+const BEFORE = "b:", GONE = "g:";
+
+/**
+ * The paragraphs a change is about. A new or deleted paragraph is recorded together with its neighbour, or after a step that puts
+ * nothing into it: that neighbour may stand in another chapter, where nothing was done.
+ */
+function aboutOf({ changes, histories, blocksBefore, blocksAt }: ChapterInput): ReadonlyMap<number, readonly string[]> {
+  const altered = new Map<number, string[]>(), silent = new Map<number, string[]>();
+  for (const [id, history] of histories) for (const entry of history) {
+    if (entry.entry !== "change") continue;
+    const into = entry.before !== entry.after ? altered : entry.kind === "insert" || entry.kind === "delete" ? silent : null;
+    if (into === null) continue;
+    const own = into.get(entry.index);
+    if (own === undefined) into.set(entry.index, [id]); else own.push(id);
+  }
+  const same = (index: number, ids: readonly string[]) => {
+    const [was, now] = [blocksBefore(index), blocksAt(index)].map((blocks) => JSON.stringify(ids.map((id) => blocks?.find((node) => node.id === id) ?? null)));
+    return was === now;
+  };
+  return new Map(changes.map(({ index, blockIds }) => {
+    const put = altered.get(index);
+    if (put !== undefined) return [index, put];
+    // An insertion that added no text may still have put in a picture or a mark, so the paragraph itself is compared.
+    return [index, silent.get(index)?.length === blockIds.length && same(index, blockIds) ? [] : blockIds];
+  }));
+}
+
+export type ChapterInput = {
+  readonly nodes: readonly DocumentNodeV3[];
+  readonly changes: readonly { index: number; blockIds: readonly string[] }[];
+  readonly kinds: ReadonlyMap<number, LookKind>;
+  readonly spans: readonly SessionSpan[];
+  readonly histories: Histories;
+  readonly lineage: TextLineage;
+  /** The blocks of the work as it stood before a change; read only where the histories do not say enough. */
+  readonly blocksBefore: (index: number) => readonly DocumentNodeV3[] | null;
+  /** The same after the change. */
+  readonly blocksAt: (index: number) => readonly DocumentNodeV3[] | null;
+};
+
+export function chapterRows(input: ChapterInput): readonly ChapterRow[] {
+  const { nodes, changes, kinds, spans, lineage, blocksBefore } = input;
+  const chapters = mainChapters(chaptersOf(nodes));
+  if (chapters.length === 0) return [];
+  const rowOf = new Map<string, string>(nodes.map((node) => [node.id, BEFORE]));
+  for (const chapter of chapters) for (const id of chapter.ids) rowOf.set(id, chapter.value);
+
+  // A deleted paragraph belongs to the chapter it stood in when it was last there.
+  const last = new Map<string, number>();
+  for (const change of changes) for (const id of change.blockIds) if (!rowOf.has(id)) last.set(id, change.index);
+  const lost = new Map<number, string[]>();
+  for (const [id, index] of last) lost.set(index, [...(lost.get(index) ?? []), id]);
+  for (const [index, ids] of lost) {
+    const blocks = blocksBefore(index) ?? [];
+    const old = mainChapters(chaptersOf(blocks));
+    const known = new Set<string>(blocks.map((node) => node.id));
+    for (const id of ids) {
+      const home = old.find((c) => c.ids.has(id));
+      // The heading that is still in the work says the chapter; one that is not, says the chapter is gone.
+      const row = home === undefined ? (known.has(id) ? BEFORE : GONE) : rowOf.get(home.value.slice(2));
+      rowOf.set(id, row ?? GONE);
+    }
+  }
+
+  const about = aboutOf(input);
+  const steps = new Map<string, number[]>();
+  for (const change of changes) for (const row of new Set(about.get(change.index)!.map((id) => rowOf.get(id) ?? GONE))) {
+    const own = steps.get(row);
+    if (own === undefined) steps.set(row, [change.index]); else own.push(change.index);
+  }
+
+  // Text is counted where it stands now, so moving it to another chapter loses none; what is gone is counted where it was written.
+  const standing = new Map<string, number>(), written = new Map<number, number>();
+  const add = <K,>(map: Map<K, number>, key: K, n: number) => map.set(key, (map.get(key) ?? 0) + n);
+  for (const [id, writers] of lineage.writers) for (const writer of writers) {
+    if (writer === 0) continue;
+    add(standing, rowOf.get(id) ?? GONE, 1);
+    add(written, writer, 1);
+  }
+  const gone = new Map<string, number>();
+  for (const [index, perBlock] of lineage.brought) {
+    const all = [...perBlock.values()].reduce((sum, n) => sum + n, 0);
+    const missing = Math.max(0, all - (written.get(index) ?? 0));
+    if (missing > 0) for (const [id, n] of perBlock) add(gone, rowOf.get(id) ?? GONE, (missing * n) / all);
+  }
+
+  const order: { kind: ChapterRowKind; value: string; label: string | null }[] = [
+    { kind: "before", value: BEFORE, label: null },
+    ...chapters.map((c) => ({ kind: "chapter" as const, value: c.value, label: c.label })),
+    { kind: "gone", value: GONE, label: null },
+  ];
+  const begun = (value: string) => steps.get(value)?.[0] ?? Infinity;
+  return order.flatMap(({ kind, value, label }, place): ChapterRow[] => {
+    const own = steps.get(value) ?? [];
+    // A chapter with no change stays, so no heading of the work is missing; the other two rows are only there when they hold something.
+    if (own.length === 0 && kind !== "chapter") return [];
+    const stands = standing.get(value) ?? 0, total = stands + (gone.get(value) ?? 0);
+    const later = kind !== "chapter" ? undefined
+      : chapters.slice(0, place - 1).findLast((c) => begun(c.value) !== Infinity && begun(value) < begun(c.value));
+    return [{
+      kind, value, label, heading: kind === "chapter" ? value.slice(2) : null, steps: own,
+      sessions: [...new Set(own.flatMap((step) => sessionAt(spans, step)?.number ?? []))],
+      stretches: stretchesOf(own, kinds, spans), kept: total === 0 ? null : stands / total, begunBefore: later?.label ?? null,
+    }];
+  });
+}
+
+/** A stretch ends where the kind, the session or the row of numbers does. */
+function stretchesOf(steps: readonly number[], kinds: ReadonlyMap<number, LookKind>, spans: readonly SessionSpan[]): Stretch[] {
+  const out: { kind: LookKind; first: number; last: number }[] = [];
+  for (const step of steps) {
+    const kind = kinds.get(step) ?? "format";
+    const open = out.at(-1);
+    if (open?.kind === kind && open.last === step - 1 && sessionAt(spans, open.last) === sessionAt(spans, step)) open.last = step;
+    else out.push({ kind, first: step, last: step });
+  }
+  return out;
+}

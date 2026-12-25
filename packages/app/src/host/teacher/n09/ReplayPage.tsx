@@ -53,6 +53,8 @@ import { useQuickClock } from "./quick-clock";
 import { readingBeat, schedule } from "./quick-timing";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
+import { ChapterTracks, ViewTabs, type View } from "./ChapterTracks";
+import { chapterRows } from "./chapter-tracks";
 import { fateScopes } from "./fates";
 import { lineageOf } from "./text-lineage";
 import { WithoutChoice, WithoutDialog } from "./WithoutInsert";
@@ -264,6 +266,12 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
+  // Read only for the view that shows them: they follow the text of the whole record.
+  const [view, setView] = useState<View>("sessions");
+  const chapterTracks = useMemo(() => (view === "sessions" ? [] : chapterRows({
+    nodes: finalNodes, changes: allChanges, kinds, spans, histories, lineage: lineageOf(histories, player.total),
+    blocksBefore: (index) => replayBlocks(player.documentBefore(index)), blocksAt: (index) => replayBlocks(player.documentAt(index)),
+  })), [view, finalNodes, allChanges, kinds, spans, histories, player]);
   const chapterOf = useMemo(() => {
     if (chapters.length === 0) return undefined;
     // The chapters come in the order of the document, so the last one that holds a paragraph is the nearest heading above it.
@@ -582,9 +590,12 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   useEffect(() => { if (textOnly) setDrawerOpen(false); }, [textOnly]);
   // Run after a step and again once the pages of the sheet are cut, which moves the text the step stands in.
   const followRef = useRef(() => {});
+  /** The heading a chapter was opened at; it stands first in view until the reader moves on. */
+  const headingAt = useRef<string | null>(null);
   followRef.current = () => {
     const stage = stageRef.current;
     if (!popOpen || stage === null) return;
+    if (headingAt.current !== null) { scrollToBlock(stage, headingAt.current, 24); return; }
     if (!follow || toDifference.current) return;
     const caret = stage.querySelector<HTMLElement>(`.${styles.caret}`);
     const paragraph = stage.querySelector<HTMLElement>('[data-focus="on"]');
@@ -753,6 +764,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
     clock.current = null;
+    headingAt.current = null;
     setPeekAt(null);
     setPlaying(false);
     setRepeatEnd(null);
@@ -878,7 +890,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     setOnly(number);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest("[data-tracks]")) return;
+    if ((e.target as Element).closest("[data-tracks], [data-chapter-tracks]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
@@ -1083,6 +1095,11 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     seek(null);
     choose(value === "" ? null : value.slice(2));
   };
+  const viewTabs = chapters.length === 0 || spans.length === 0 ? null : <ViewTabs view={view} onView={(next) => {
+    setPlaying(false);
+    setExpanded(false);
+    setView(next);
+  }} />;
   const currentGroup = held || n < 1 ? undefined : groups[groupIndexAt(groups, n)];
   const hereGroup = currentGroup === undefined ? null : { from: currentGroup.first, to: currentGroup.last };
   const sheetStyle = { "--tz": zoom } as CSSProperties;
@@ -1408,7 +1425,12 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
-      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
+      <div {...(viewTabs !== null && { id: "rp-view", role: "tabpanel", "aria-labelledby": `rp-view-${view}` })}>
+      {view === "chapters" && <ChapterTracks tabs={viewTabs} rows={chapterTracks} spans={spans} total={player.total}
+        onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
+        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+        onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }} />}
+      {view === "sessions" && spans.length > 0 && <Tracks tabs={viewTabs} spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
         onPick={revealStep} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
         expanded={expanded} onExpand={() => {
           const first = spans[0]?.first ?? 0;
@@ -1431,6 +1453,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           if (change === undefined) playSession(number);
           else { setScoped(null); setOnly(null); seek(change); }
         }} />}
+      </div>
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {

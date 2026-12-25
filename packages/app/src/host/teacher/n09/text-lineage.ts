@@ -22,6 +22,8 @@ export type TextLineage = {
   readonly writers: ReadonlyMap<string, readonly number[]>;
   /** The text `writers` speaks of. */
   readonly texts: ReadonlyMap<string, string>;
+  /** For each change that brought new text: how many UTF-16 units it brought into each paragraph, also those that are gone by `at`. */
+  readonly brought: ReadonlyMap<number, ReadonlyMap<string, number>>;
   /** For every change up to `at` that touched a paragraph. */
   readonly fates: ReadonlyMap<number, Fate>;
 };
@@ -76,7 +78,7 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
     const own = states.get(id) ?? new Map<string, Writers>();
     states.set(id, own.set(text, writers.slice()));
   };
-  const brought = new Set<number>(), returned = new Set<number>();
+  const brought = new Map<number, Map<string, number>>(), returned = new Set<number>();
   for (const index of [...byIndex.keys()].sort((a, b) => a - b)) {
     const edits = byIndex.get(index)!.map(({ id, entry }): Edit => {
       const before = entry.before ?? "", after = entry.after ?? "";
@@ -100,7 +102,8 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       } else {
         const own = new Array<number>(edit.came.length).fill(index);
         moved(edit, edits, own);
-        if (own.includes(index)) brought.add(index);
+        const fresh = own.reduce((sum, writer) => sum + Number(writer === index), 0);
+        if (fresh > 0) brought.set(index, (brought.get(index) ?? new Map<string, number>()).set(edit.id, fresh));
         now.writers.splice(edit.start, edit.gone.length, ...own);
       }
       now.text = edit.after;
@@ -111,7 +114,7 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
   const standing = new Set([...writers.values()].flatMap((all) => [...new Set(all)]));
   const fates = new Map([...byIndex.keys()].map((index): [number, Fate] =>
     [index, standing.has(index) || returned.has(index) ? "kept" : brought.has(index) ? "discarded" : "none"]));
-  return { at, writers, texts: new Map([...texts].map(([id, now]) => [id, now.text])), fates };
+  return { at, writers, texts: new Map([...texts].map(([id, now]) => [id, now.text])), brought, fates };
 }
 
 /** The changes with one fate, in the order of the record. */

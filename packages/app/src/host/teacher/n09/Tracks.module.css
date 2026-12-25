@@ -4,7 +4,8 @@
 .folio button:disabled { opacity:.45; cursor:default; }
 .folio :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .head,.shift,.position,.action,.folio .run { display:flex; align-items:center; }
-.head { justify-content:space-between; margin-bottom:13px; flex-wrap:wrap; }
+.head { gap:0 24px; margin-bottom:13px; flex-wrap:wrap; }
+.head > .minor { margin-inline-start:auto; }
 .head h2,.history h3 { margin:0; font:460 29px var(--rp-display); letter-spacing:-.02em; color:inherit; }
 .folio .minor { color:var(--ink-2); font-size:14px; }
 .minor:hover,.minor[aria-expanded=true],.launch:hover { text-decoration:underline; text-underline-offset:5px; }
