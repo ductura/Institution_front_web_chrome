@@ -7,13 +7,13 @@ import type { Call } from "./port";
 export const PASSAGES_MAX = 20;
 /** The linked paragraph ids of each criterion. */
 export type Links = ReadonlyMap<string, readonly string[]>;
-export type LinksRead = { kind: "ready"; rubricVersion: number; links: Links } | { kind: "unavailable" };
+export type LinksRead = { kind: "ready"; rubricVersion: number; links: Links } | { kind: "unavailable" | "signedOut" };
 export type LinksSave = { kind: "saved"; passages: readonly string[] } | { kind: "changed"; links: Links } | { kind: "signedOut" | "gone" | "failed" | "unconfirmed" };
 
 export async function readLinks(call: Call, documentId: string): Promise<LinksRead> {
   try {
     const read = await call("teacher.work-rubric-aids.get", { params: { documentId }, query: undefined, body: undefined });
-    if (!read.ok) return { kind: "unavailable" };
+    if (!read.ok) return { kind: read.status === 401 ? "signedOut" : "unavailable" };
     return { kind: "ready", rubricVersion: read.body.rubricVersion, links: new Map(read.body.criteria.map((c) => [c.criterionId, c.passages])) };
   } catch {
     return { kind: "unavailable" };
@@ -25,7 +25,7 @@ const same = (a: readonly string[], b: readonly string[]): boolean => a.length =
 /** The write replaces the whole list, so it goes out only while the server still holds the list the teacher started from. */
 export async function saveLinks(call: Call, documentId: string, criterionId: string, from: readonly string[], passages: readonly string[]): Promise<LinksSave> {
   const now = await readLinks(call, documentId);
-  if (now.kind !== "ready") return { kind: "failed" };
+  if (now.kind !== "ready") return { kind: now.kind === "signedOut" ? "signedOut" : "failed" };
   const held = now.links.get(criterionId);
   if (held === undefined) return { kind: "gone" };
   if (same(held, passages)) return { kind: "saved", passages: held };

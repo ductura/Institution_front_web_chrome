@@ -114,7 +114,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
-      {passages.read?.kind === "unavailable" && <p role="status">{criterionPassagesHr.unavailable}</p>}
+      {passages.read?.kind === "unavailable" && <div role="status">{criterionPassagesHr.unavailable} <Button type="button" tone="secondary" onClick={passages.reload}>{criterionPassagesHr.retry}</Button></div>}
       {!started && <SubmissionNotice verdict={judge(undefined, submission.target)} submission={submission} />}
       <ul>
         {joinRows(read.rubric, marks).map(({ criterion, mark }) => {
@@ -134,7 +134,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd }: { do
                 ]}
                 onChange={(value) => enter(mark, { level: value === NONE ? null : (Number(value) as Level) })} />
               {criterion !== null && <CriterionPassages passages={passages} criterionId={mark.criterionId} title={title} documentId={documentId} call={call}
-                workHref={submission.href} onSessionEnd={onSessionEnd} />}
+                workHref={submission.href} revision={submission.revision} onSessionEnd={onSessionEnd} />}
               <TextArea label={t.noteLabel(title)} rows={2} value={f.note} maxLength={NOTE_MAX} disabled={closed}
                 onChange={(event) => enter(mark, { note: event.target.value })} />
               <Button type="button" disabled={closed || verdict !== "ok" || !isChanged(mark, f.level, f.note)} onClick={() => void save(mark)}>{t.save}</Button>

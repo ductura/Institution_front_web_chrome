@@ -39,6 +39,12 @@ describe("paragraphs beside a criterion (OC-50)", () => {
     expect(await saveLinks(call, "d1", "k1", [], ["b"])).toEqual({ kind: "failed" });
     expect(puts(call)).toHaveLength(0);
   });
+  it("an expired sign-in is told as such already by the read before the write", async () => {
+    const call = vi.fn(async () => ({ ok: false, status: 401, code: "unauthorized" })) as unknown as Call & ReturnType<typeof vi.fn>;
+    expect(await saveLinks(call, "d1", "k1", [], ["b"])).toEqual({ kind: "signedOut" });
+    expect(puts(call)).toHaveLength(0);
+  });
+
   it("a criterion of another rubric version is never written to", async () => {
     const call = client([]);
     expect(await saveLinks(call, "d1", "k9", [], ["b"])).toEqual({ kind: "gone" });

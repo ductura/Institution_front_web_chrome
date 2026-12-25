@@ -27,6 +27,7 @@ for (const width of [1440, 360]) {
   test(`the teacher links paragraphs to a criterion, ${width} px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
     let passages: string[] = [];
+    let down = false;
     const aid = () => ({ criterionId: "tema", passages, examples: [] });
     const puts: string[][] = [];
     const json = (path: string, body: object) => page.route(`**/api/v1/${path}`, (route) => route.fulfill({ json: body }));
@@ -38,7 +39,8 @@ for (const width of [1440, 360]) {
     await page.route(`**/api/v1/live/${WORK}`, (route) => route.fulfill({ contentType: "application/json", body: snapshot, headers: { etag } }));
     await json(`teacher/assignments/${ASSIGNMENT}/rubric`, { version: 3, criteria: [{ id: "tema", title: "Tema rada", levels: LEVELS }] });
     await json(`teacher/works/${WORK}/rubric`, { rubricVersion: 3, marks: [{ criterionId: "tema", level: null, note: null }] });
-    await page.route(`**/api/v1/teacher/works/${WORK}/rubric-aids`, (route) => route.fulfill({ json: { rubricVersion: 3, criteria: [aid()] } }));
+    await page.route(`**/api/v1/teacher/works/${WORK}/rubric-aids`, (route) => (down
+      ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: { rubricVersion: 3, criteria: [aid()] } })));
     await page.route(`**/api/v1/teacher/works/${WORK}/rubric/tema/passages`, (route) => {
       passages = (route.request().postDataJSON() as { passages: string[] }).passages;
       puts.push(passages);
@@ -78,5 +80,29 @@ for (const width of [1440, 360]) {
     await list.scrollIntoViewIfNeeded();
     await check("oc50-popis");
     await expect(list.getByRole("link", { name: "Nastanak odlomka 3" })).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${WORK}/reprodukcija?odlomak=${ids[2]}`);
+
+    // A linked paragraph that has left the work: found by no search, still listed, and with a full list still taken off.
+    const gone = Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-0000000006${10 + i}`);
+    passages = gone;
+    await open();
+    await page.getByRole("button", { name: "Uredi odlomke uz kriterij Tema rada" }).press("Enter");
+    await dialog.getByLabel("Pronađi odlomak").fill("nema ga");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(20);
+    await dialog.getByRole("checkbox", { name: "Odlomak kojeg više nema u prikazanom radu (1 od 20)", exact: true }).press("Space");
+    await dialog.getByLabel("Pronađi odlomak").fill("");
+    await dialog.getByRole("checkbox", { name: `2. ${TEXTS[1]}` }).press("Space");
+    await check("oc50-nestali");
+    await dialog.getByRole("button", { name: "Spremi" }).press("Enter");
+    await expect(dialog).toHaveCount(0);
+    expect(puts.at(-1)).toEqual([...gone.slice(1), ids[1]]);
+
+    // A failed read says so and can be tried again.
+    down = true;
+    await open();
+    const failed = page.getByRole("status").filter({ hasText: "Odlomci uz kriterije trenutačno nisu dostupni." });
+    await expect(failed).toBeVisible();
+    down = false;
+    await failed.getByRole("button", { name: "Pokušaj ponovno" }).press("Enter");
+    await expect(page.getByRole("list", { name: "Odlomci uz kriterij Tema rada" }).getByRole("listitem")).toHaveCount(20);
   });
 }

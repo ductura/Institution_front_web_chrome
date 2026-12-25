@@ -5,18 +5,19 @@ import { Button, Checkbox, Dialog, TextField } from "@ductura/ui";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { textBlocksOfDocument, type TextBlock } from "../../../shared/provenance/marked-text";
-import { replayLink } from "../../../shared/replay-entry/entry";
+import { pinReplay, replayLink } from "../../../shared/replay-entry/entry";
 import { MentorContent } from "../../n06/MentorTools";
 import { criterionPassagesHr as t } from "./criterion-passages.messages.hr";
 import { linkedOf, PASSAGES_MAX, readLinks, saveLinks, type Links, type LinksRead } from "./criterion-passages";
 import type { Call } from "./port";
 import css from "./CriterionPassages.module.css";
 
-export type Passages = { read: LinksRead | null; blocks: readonly TextBlock[] | null; replace: (links: Links) => void };
+export type Passages = { read: LinksRead | null; blocks: readonly TextBlock[] | null; replace: (links: Links) => void; reload: () => void };
 
 /** Read once for all the criteria. The paragraphs are those of the work on screen. */
 export function useCriterionPassages(call: Call, documentId: string): Passages {
   const [read, setRead] = useState<LinksRead | null>(null);
+  const [round, setRound] = useState(0);
   const { doc } = useContext(MentorContent);
   const blocks = useMemo(() => textBlocksOfDocument(doc)?.filter((block) => block.text.trim() !== "") ?? null, [doc]);
   useEffect(() => {
@@ -24,8 +25,8 @@ export function useCriterionPassages(call: Call, documentId: string): Passages {
     setRead(null);
     void readLinks(call, documentId).then((next) => { if (live) setRead(next); });
     return () => { live = false; };
-  }, [call, documentId]);
-  return { read, blocks, replace: (links) => setRead((now) => (now?.kind === "ready" ? { ...now, links } : now)) };
+  }, [call, documentId, round]);
+  return { read, blocks, reload: () => setRound((n) => n + 1), replace: (links) => setRead((now) => (now?.kind === "ready" ? { ...now, links } : now)) };
 }
 
 const brief = (text: string, max: number): string => {
@@ -33,20 +34,22 @@ const brief = (text: string, max: number): string => {
   return points.length <= max ? points.join("") : `${points.slice(0, max).join("").replace(/\s\S*$/, "")}…`;
 };
 
-export function CriterionPassages({ passages, criterionId, title, documentId, call, workHref, onSessionEnd }: {
-  passages: Passages; criterionId: string; title: string; documentId: string; call: Call; workHref: string; onSessionEnd?: (() => void) | undefined;
+export function CriterionPassages({ passages, criterionId, title, documentId, call, workHref, revision, onSessionEnd }: {
+  passages: Passages; criterionId: string; title: string; documentId: string; call: Call; workHref: string;
+  /** The submitted version on screen, so the replay opens the record of that version; null for a text still being written. */ revision: number | null; onSessionEnd?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const { read, blocks } = passages;
-  const ids = read?.kind === "ready" ? read.links.get(criterionId) : undefined;
-  if (ids === undefined || blocks === null) return null;
+  if (read?.kind !== "ready" || blocks === null) return null;
+  const ids = read.links.get(criterionId);
+  if (ids === undefined) return <p role="status">{t.otherVersion}</p>;
   const action = ids.length === 0 ? t.add : t.edit;
   return (
     <div className={css.passages} data-criterion-passages={criterionId}>
       {ids.length > 0 && <ul aria-label={t.label(title)}>{linkedOf(blocks, ids).map((p) => (
         <li key={p.id}>
           <span>{p.text === null ? t.gone : brief(p.text, 90)}</span>
-          <a href={replayLink(`${workHref}/reprodukcija`, "work", { kind: "paragraph", id: p.id })} aria-label={t.replayOf(p.ordinal)}>{t.replay}</a>
+          <a href={pinReplay(replayLink(`${workHref}/reprodukcija`, "work", { kind: "paragraph", id: p.id }), revision ?? undefined)} aria-label={t.replayOf(p.ordinal)}>{t.replay}</a>
         </li>
       ))}</ul>}
       <Button type="button" tone="secondary" aria-label={t.open(action, title)} onClick={() => setOpen(true)}>{action}</Button>
@@ -68,8 +71,15 @@ function Picker({ passages, blocks, ids, criterionId, title, documentId, call, o
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const asked = query.trim().toLocaleLowerCase("hr");
   const shown = blocks.map((block, i) => ({ block, n: i + 1 })).filter(({ block }) => block.text.toLocaleLowerCase("hr").includes(asked));
+  // Linked paragraphs that are not in the work on screen: always listed, whatever is searched for, so they can be taken off.
+  const gone = [...new Set([...from, ...chosen])].filter((id) => !blocks.some((block) => block.id === id));
   const full = chosen.length >= PASSAGES_MAX;
   const links = (passages.read?.kind === "ready" ? passages.read.links : new Map()) as Links;
+  const choice = (id: string, label: string) => {
+    const on = chosen.includes(id);
+    return <Checkbox key={id} label={label} checked={on} disabled={busy || (full && !on)}
+      onChange={() => setChosen((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]))} />;
+  };
   const save = async () => {
     setBusy(true);
     setError(undefined);
@@ -96,11 +106,10 @@ function Picker({ passages, blocks, ids, criterionId, title, documentId, call, o
       <p>{t.hint}</p>
       <TextField label={t.search} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
       <p role="status">{shown.length === 0 ? t.none : t.chosen(chosen.length, PASSAGES_MAX)}</p>
-      <div className={css.choices}>{shown.map(({ block, n }) => {
-        const on = chosen.includes(block.id);
-        return <Checkbox key={block.id} label={`${n}. ${brief(block.text, 110)}`} checked={on} disabled={busy || (full && !on)}
-          onChange={() => setChosen((now) => (now.includes(block.id) ? now.filter((id) => id !== block.id) : [...now, block.id]))} />;
-      })}</div>
+      <div className={css.choices}>
+        {gone.map((id, i) => choice(id, t.goneChoice(i + 1, gone.length)))}
+        {shown.map(({ block, n }) => choice(block.id, `${n}. ${brief(block.text, 110)}`))}
+      </div>
     </Dialog>
   );
 }

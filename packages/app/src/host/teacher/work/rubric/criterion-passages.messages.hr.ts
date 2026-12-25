@@ -6,6 +6,7 @@ export const criterionPassagesHr = {
   replay: "Nastanak odlomka",
   replayOf: (n: number | null): string => (n === null ? "Nastanak odlomka koji više nije u radu" : `Nastanak odlomka ${n}`),
   gone: "Odlomak više nije u prikazanom radu.",
+  goneChoice: (n: number, all: number): string => (all === 1 ? "Odlomak kojeg više nema u prikazanom radu" : `Odlomak kojeg više nema u prikazanom radu (${n} od ${all})`),
   hint: "Vidite ih samo Vi. Poveznice ne utječu na razinu ni na ocjenu.",
   search: "Pronađi odlomak",
   none: "Nema odlomka s tim tekstom.",
@@ -13,6 +14,8 @@ export const criterionPassagesHr = {
   save: "Spremi",
   cancel: "Odustani",
   unavailable: "Odlomci uz kriterije trenutačno nisu dostupni.",
+  retry: "Pokušaj ponovno",
+  otherVersion: "Odlomci se ne mogu vezati uz ovaj kriterij jer pripada drugoj verziji kriterija.",
   failed: {
     changed: "Odlomci su u međuvremenu promijenjeni u drugoj kartici. Prikazan je novi odabir.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
