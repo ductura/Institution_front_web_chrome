@@ -15,6 +15,8 @@ const schema = new Schema({
     heading: { content: "inline*", group: "block", attrs: { level: { default: 2 } } },
     blockquote: { content: "paragraph+", group: "block" },
     text: { group: "inline" },
+    atom: { group: "block", atom: true },
+    mark: { group: "inline", inline: true, atom: true },
   },
 });
 const p = (text = "") => schema.node("paragraph", null, text ? [schema.text(text)] : []);
@@ -54,6 +56,23 @@ describe("ghost text (ED-45)", () => {
     expect(ghostAt(at(text + 1, text + 3), true)).toBeNull();
     expect(ghostAt(at(doc.content.size - 2), true)).toBeNull();
     expect(ghostAt(at(1), false)).toBeNull();
+  });
+
+  it("is absent once the part between two headings holds anything but empty paragraphs", () => {
+    const shown = (blocks: ReturnType<typeof p>[], place: number) => {
+      const work = schema.node("doc", null, blocks);
+      let pos = 0;
+      for (const block of blocks.slice(0, place)) pos += block.nodeSize;
+      return ghostAt(EditorState.create({ doc: work, selection: TextSelection.create(work, pos + 1) }), true) !== null;
+    };
+    const table = schema.node("atom"), formula = schema.node("paragraph", null, [schema.node("mark")]);
+    for (const block of [table, formula, p("Tekst.")]) {
+      expect(shown([hd("Uvod"), p(), block], 1)).toBe(false);
+      expect(shown([hd("Uvod"), block, p()], 2)).toBe(false);
+      expect(shown([p(), block], 0)).toBe(false);
+      // What stands under another heading leaves this part empty.
+      expect(shown([hd("Uvod"), block, hd("Razrada"), p(), p(), hd("Zaključak"), block], 3)).toBe(true);
+    }
   });
 
   it("is a decoration only: the document stays as it was", () => {

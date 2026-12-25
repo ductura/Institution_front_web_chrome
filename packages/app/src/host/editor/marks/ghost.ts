@@ -1,5 +1,6 @@
 // ED-45 (P2-17, dio 3): the ghost text of an empty paragraph, as in the prototype (app.js `ghostText`).
-// While the cursor stands in an empty top-level paragraph of a text that can be written, a quiet hint
+// While the cursor stands in an empty top-level paragraph of a text that can be written, and nothing is
+// written yet between the headings around it, a quiet hint
 // in that paragraph says what the chapter around it usually holds. It is a decoration only: it never
 // enters the document, the export, the print or a submission, and it goes once the person types.
 import type { Node as PmNode } from "@tiptap/pm/model";
@@ -19,7 +20,7 @@ export function ghostText(title: string): string {
   return t.ghost.chapter(name);
 }
 
-/** Where the ghost stands now and what it says, or null: the cursor alone in an empty top-level paragraph. */
+/** Where the ghost stands now and what it says, or null: the cursor alone in an empty top-level paragraph of a part with no content. */
 export function ghostAt(state: EditorState, editable: boolean): { pos: number; size: number; text: string } | null {
   const { selection, doc } = state;
   if (!editable || !selection.empty) return null;
@@ -28,7 +29,25 @@ export function ghostAt(state: EditorState, editable: boolean): { pos: number; s
   const node = $at.parent;
   if (node.type.name !== "paragraph" || node.content.size !== 0) return null;
   const pos = $at.before(1);
+  if (partHasContent(doc, pos)) return null;
   return { pos, size: node.nodeSize, text: ghostText(chapterBefore(doc, pos)) };
+}
+
+/** Whether anything but empty paragraphs stands between the heading before the position and the next one. The hint is drawn
+ * over the sheet below its paragraph, so it may have only empty paper there. */
+function partHasContent(doc: PmNode, pos: number): boolean {
+  let holds = false;
+  let passed = false;
+  doc.forEach((node, offset) => {
+    if (node.type.name === "heading") {
+      if (offset > pos) passed = true;
+      else holds = false;
+    } else if (!passed && !holds) {
+      holds = node.isAtom;
+      node.descendants((inner) => { if (inner.isInline || inner.isAtom) holds = true; });
+    }
+  });
+  return holds;
 }
 
 /** The title of the chapter (a heading of level 1 or 2) the position falls under. */
