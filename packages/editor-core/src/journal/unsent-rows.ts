@@ -166,11 +166,14 @@ export async function putUnsentRows(tx: Transaction, work: UnsentWork, write: Un
 }
 
 /** The old record while anything is unsent, and once nothing is. */
+/** The stop an older app reads while something here is unsent. A record that stopped for another cause keeps that cause. */
+const COVER = "gap";
 export const coveredMeta = (meta: SyncMeta, head: EvidenceHead): SyncMeta => {
   const { lastError: _error, ...rest } = meta;
-  return { ...rest, localSeq: meta.localSeq + 1, state: "LOCAL_DURABLE", evidenceHead: head, evidenceStopped: "gap" };
+  return { ...rest, localSeq: meta.localSeq + 1, state: "LOCAL_DURABLE", evidenceHead: head, evidenceStopped: meta.evidenceStopped ?? COVER };
 };
 export const settledMeta = (meta: SyncMeta, head: EvidenceHead): SyncMeta => {
-  const { lastError: _error, evidenceStopped: _stop, ...rest } = meta;
-  return { ...rest, localSeq: meta.localSeq + 1, state: "SYNCED", evidenceHead: head };
+  const { lastError: _error, evidenceStopped, ...rest } = meta;
+  const stopped = evidenceStopped !== undefined && evidenceStopped !== COVER;
+  return { ...rest, localSeq: meta.localSeq + 1, state: stopped ? "LOCAL_DURABLE" : "SYNCED", evidenceHead: head, ...(stopped && { evidenceStopped }) };
 };

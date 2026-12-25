@@ -17,6 +17,8 @@ const scope = (journal: AtomicDexieJournal) => raw(journal).name.slice(-64);
 const peek = (journal: AtomicDexieJournal) => AtomicDexieJournal.peekLogoutHold(scope(journal), idb);
 const hold = (journal: AtomicDexieJournal) => AtomicDexieJournal.peekDocumentHold(scope(journal), DOC, idb);
 
+const NEW_TABLES = ["unsentWorks", "unsentBases", "unsentShipments", "unsentChanges"];
+
 describe("the order of writing", () => {
   it("1, 2, 3: a tab closed before or after any write, or around the server's answer, loses nothing and doubles nothing", async () => {
     for (const version of [4, 5] as const) {
@@ -146,8 +148,28 @@ describe("the record an older app reads", () => {
     await raw(journal).table("pending").clear();
     await raw(journal).table("meta").update(DOC, { evidenceStopped: "too_large" });
     await expect(journal.openUnsent(DOC, UTC)).rejects.toMatchObject({ code: "evidence_stopped" });
+    // A refusal leaves not one new row: here they are taken away first, so nothing of the earlier opening hides one.
+    for (const name of NEW_TABLES) await raw(journal).table(name).clear();
+    await expect(journal.openUnsent(DOC, UTC)).rejects.toMatchObject({ code: "evidence_stopped" });
+    for (const name of NEW_TABLES) expect(await raw(journal).table(name).count(), name).toBe(0);
     expect((await legacy(journal)).meta.evidenceStopped).toBe("too_large");
   });
+});
+
+it.each(["unsupported_step", "too_large"] as const)("a real stop (%s) that comes while the record is covered stays when the cover goes", async (stop) => {
+  const journal = kit.open();
+  const server = new WorkServer();
+  const ana = await tab(server, journal);
+  ana.type("neposlano ");
+  await ana.keep();
+  await raw(journal).table("meta").update(DOC, { evidenceStopped: stop });
+  // Also through a later write that renews the cover.
+  await ana.keep(true);
+  await ana.settle();
+  expect([await server.times("neposlano "), await rows(journal)]).toEqual([1, 0]);
+  expect((await legacy(journal)).meta).toMatchObject({ state: "LOCAL_DURABLE", evidenceStopped: stop });
+  expect(await hold(journal)).toBe(true);
+  await expect(journal.openUnsent(DOC, UTC)).rejects.toMatchObject({ code: "evidence_stopped" });
 });
 
 /** Ana's paragraph is deleted by Ivo while she types in it: her text is returned. */
@@ -220,7 +242,7 @@ describe("11, 12: sign-out, submission and the works on this device", () => {
     await raw(journal).table("unsentChanges").put(other);
     await journal.discardAfterSubmission(DOC);
     expect(await raw(journal).table("unsentChanges").toArray()).toEqual([other]);
-    for (const name of ["unsentWorks", "unsentBases", "unsentShipments"]) expect(await raw(journal).table(name).count()).toBe(0);
+    for (const name of NEW_TABLES.slice(0, 3)) expect(await raw(journal).table(name).count()).toBe(0);
   });
 });
 
@@ -291,7 +313,45 @@ it("22: the work is written by one again: taking the server's version keeps ever
   expect((await peek(journal)).kept).toBe(true);
 });
 
-/** Every one of these is written with a letter no other change has. */
+it("19: another member on the same computer has a journal of their own", async () => {
+  const server = new WorkServer();
+  const [mine, theirs] = [kit.open(), kit.open()];
+  const ana = await tab(server, mine);
+  ana.type("neposlano ");
+  await ana.keep();
+  const ivo = await tab(server, theirs);
+  expect([ivo.text(), await rows(theirs), (await peek(theirs)).kept]).toEqual(["", 0, false]);
+  await theirs.destroyForLogout();
+  expect([await rows(mine), (await peek(mine)).kept]).toEqual([1, true]);
+});
+
+it("20: 1000 waiting changes on a work of 120 pages are written one by one, and the work opens with all of them", async () => {
+  const server = new WorkServer();
+  const journal = kit.open();
+  const ana = await tab(server, journal);
+  const words = "Probna rečenica o vrtu i vodi za ovaj pokus. ".repeat(13).trim();
+  ana.edit((tr) => tr.insert(0, Array.from({ length: 360 }, () => tr.doc.type.schema.nodes.paragraph!.create(null, tr.doc.type.schema.text(words)))));
+  await ana.settle();
+  let worst = 0;
+  const before = performance.now();
+  for (let i = 0; i < 1_000; i++) {
+    ana.type("a", 5 + i);
+    const from = performance.now();
+    await ana.keep();
+    worst = Math.max(worst, performance.now() - from);
+  }
+  const each = (performance.now() - before) / 1_000;
+  await ana.keep(true);
+  ana.crash();
+  const open = performance.now();
+  const next = await tab(server, journal);
+  const took = performance.now() - open;
+  console.info(`1000 changes over the journal, 120 pages: one write ${each.toFixed(1)} ms (worst, with the text for an older app, ${worst.toFixed(0)} ms), the work opened in ${took.toFixed(0)} ms`);
+  expect([next.text() === ana.text(), await rows(journal)]).toEqual([true, 1_000]);
+  // Wide, so a busy CI does not fail it and a write that grows with what waits does.
+  expect(each).toBeLessThan(60);
+}, 120_000);
+
 const random = (seed: number) => {
   let a = seed * 2654435761;
   return (below: number) => {

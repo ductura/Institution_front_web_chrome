@@ -223,3 +223,26 @@ describe("23: back on the new app", () => {
     expect(await words(kit.open(scope))).toEqual(["neposlano "]);
   });
 });
+
+describe("24: an older tab is open while the journal is upgraded", () => {
+  it("the new app goes on at once with all of it, and the older tab says its write failed instead of keeping it nowhere", async () => {
+    const scope = kit.nextScope();
+    const work = new WorkServer(4);
+    const old = await olderApp(scope, work);
+    await old.write("stara ");
+    expect(raw(old.asToday).verno).toBe(6);
+    const { journal, tab } = await openNew(work, scope);
+    expect(raw(journal).verno).toBe(7);
+    expect(JSON.stringify(await table(journal, "snapshots"))).toContain("stara ");
+    tab.type("nova ");
+    await tab.keep();
+    await old.write("poslije ");
+    expect(old.text()).toContain("poslije ");
+    expect(old.session.snapshot()).toMatchObject({ unconfirmed: true });
+    expect(old.session.snapshot().state).not.toBe("SYNCED");
+    tab.crash();
+    const again = await openNew(work, scope);
+    expect(again.tab.text()).toContain("nova ");
+    old.session.close();
+  });
+});
