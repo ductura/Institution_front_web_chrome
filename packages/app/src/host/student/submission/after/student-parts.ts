@@ -24,6 +24,8 @@ export type StudentActions = {
   readonly refresh: () => void;
   readonly saveConclusion: () => void;
   readonly openEditor: () => void;
+  /** The replay of the submitted version at the paragraph of a comment; null when there is no replay to open. */
+  readonly replayOf: (thread: string, block: string) => string | null;
   /** Withdrawal, attachments, grade, instructions and how the work came about: what the prototype has no place for. */
   readonly openMore: () => void;
   readonly worksHref: string;
@@ -46,12 +48,12 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   if (s().state === "osvrt") kit.openPanel("letter");
 
   function commentBox(c: ReturnType<ReaderKit["linked"]>[number]) {
-    const a = placesOf(c).find(validAnchor), t = nacrti[c.id], busy = sending.has(c.id);
+    const a = placesOf(c).find(validAnchor), t = nacrti[c.id], busy = sending.has(c.id), replay = a && act.replayOf(c.id, a.block);
     return `<section class="fr-record" data-kom="${h(c.id)}"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span>
  ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
  ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}
  ${t !== undefined ? `<label class="fr-field">Tvoj odgovor<textarea rows="3" data-odgovor="${h(c.id)}" maxlength="${MAX_REPLY}"${busy ? " readonly" : ""}>${h(t)}</textarea></label><div class="fr-row">${B("salji:" + c.id, "Pošalji odgovor", "Check", "primary", t.trim() && !busy ? "" : "disabled")}${B("odustani:" + c.id, "Odustani", "", "quiet", busy ? "disabled" : "")}</div>`
-      : `<div class="fr-row">${c.resolved ? "" : B("odgovori:" + c.id, "Odgovori", "MessageSquareText", "quiet")}${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}</div>`}</section>`;
+      : `<div class="fr-row">${c.resolved ? "" : B("odgovori:" + c.id, "Odgovori", "MessageSquareText", "quiet")}${a ? B("remark:" + c.id, "U radu", "ScanText", "quiet") : ""}${replay ? `<a class="quiet st-link" href="${h(replay)}">${I("CirclePlay")}Reprodukcija</a>` : ""}</div>`}</section>`;
   }
   function receiptCard() {
     const { state, about, submittedAt, unread } = s();

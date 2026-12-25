@@ -21,7 +21,7 @@ const screenOf = (s: string, more: Partial<StudentScreen> = {}): StudentScreen =
 
 let root: HTMLElement, body: HTMLElement;
 let reader: Reader | undefined;
-const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), worksHref: "/radovi" };
+const act = { reply: vi.fn(), refresh: vi.fn(), saveConclusion: vi.fn(), openEditor: vi.fn(), openMore: vi.fn(), replayOf: vi.fn(), worksHref: "/radovi" };
 const start = (screen: StudentScreen, text = "Tekst") => { reader = createReader(root, body, data(text), {}, studentParts({ screen: () => screen, ...act })); };
 const $ = <T extends HTMLElement>(q: string) => body.querySelector<T>(q)!;
 const press = (command: string) => $(`[data-act="${command}"]`).click();
@@ -34,6 +34,7 @@ const type = (text: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   act.reply.mockResolvedValue(null);
+  act.replayOf.mockReturnValue(null);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -65,6 +66,18 @@ describe("the student's submitted work", () => {
       expect(body.innerHTML, command).not.toMatch(/<img src="?x|<b>x/);
       expect([...body.querySelectorAll("*")].some((n) => n.getAttributeNames().some((name) => name.startsWith("on"))), command).toBe(false);
     }
+  });
+
+  it("offers the replay beside a comment that has a place, and only when there is one to open", () => {
+    start(screenOf("Tekst"));
+    press("panel:remarks");
+    expect(body.querySelector("[data-kom] a")).toBeNull();
+    expect(act.replayOf).toHaveBeenCalledWith("t-1", "p1");
+    act.replayOf.mockReturnValue('/r?odlomak=p1&nit="><img src=x>');
+    press("at:p1");
+    expect($("dialog [data-kom] a").textContent).toBe("Reprodukcija");
+    expect($("dialog [data-kom] a").getAttribute("href")).toBe('/r?odlomak=p1&nit="><img src=x>');
+    expect(body.querySelector('img[src="x"]')).toBeNull();
   });
 
   it("sends a reply once and keeps the text when it was refused", async () => {
