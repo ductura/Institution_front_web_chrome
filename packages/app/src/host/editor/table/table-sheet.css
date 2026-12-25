@@ -21,7 +21,7 @@
   .ProseMirror [data-atom="table"] [data-empty-caption]::after { content: attr(data-empty-caption); opacity: 0.5; }
   .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty)::after { margin-inline-start: 0.3em; }
 }
-@media print { .ProseMirror [data-atom="table"] [data-empty-caption] { display: none; } }
+@media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
 .ProseMirror [data-atom="table"] :is(td, th)[style*="background-color"] { color: #191917; }
 /* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
