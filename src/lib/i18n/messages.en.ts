@@ -2512,6 +2512,8 @@ const en = {
     purpose: "It is for a conversation about the work, not for grading.",
     sameView: "Your mentor sees the same view.",
     loading: "Loading the changes of the work.",
+    checkedLabel: "Checking the record",
+    checked: "{percent}% of the record is checked.",
     empty: "No changes are recorded.",
     unavailable: "The replay cannot be loaded right now.",
     unavailableStudent: "You can still write and submit the work.",

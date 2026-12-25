@@ -29,6 +29,7 @@ import { replayMarks, replayResolutions, type RestoreMark, type SuggestionMark }
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
 import { runReplay } from "./replay-record/replay-run";
+import type { ReplayProgress } from "./replay-record/replay-timeline";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
 
 export { replayStepsFor } from "./replay-record/replay-format";
@@ -369,15 +370,17 @@ export type ReplayOutcome =
  * There is no input about who looks; a record that fails any check is
  * `unavailable`, never shown in part. While a record of more than one page is
  * still on its way, `showBeginning` is given its first page's text (ARH-R1).
+ * `progress` hears how much of the whole record is checked.
  */
 export async function loadReplay(
   documentId: string,
   current: () => boolean = () => true,
   fetcher?: Transport,
   showBeginning?: ShowBeginning,
+  progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
-  const player = await runReplay(read.record);
+  const player = await runReplay(read.record, progress);
   return player.ok ? { kind: "ok", player, sessions: read.sessions } : { kind: "unavailable" };
 }

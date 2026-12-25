@@ -31,6 +31,7 @@ import {
   changeSourceLabel, paragraphEdits, replayBlocks, replaySources, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
 } from "./replay-view";
+import { ReplayChecked, checkingOf, type ReplayChecking } from "./ReplayChecked";
 import styles from "./ReplayView.module.css";
 import type { ReceiptScope } from "./receipt-read";
 
@@ -38,7 +39,7 @@ const t = messagesHr.replay;
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
 /** While the record is read and checked, `beginning` is the text of its first part, when there is one (ARH-R1). */
-type Outcome = ReplayOutcome | { kind: "loading"; beginning?: ReplayBeginning };
+type Outcome = ReplayOutcome | { kind: "loading"; beginning?: ReplayBeginning; checking?: ReplayChecking };
 
 /** The replay of `documentId` while mounted; nothing more is read once the session ends here. */
 export function useReplay(documentId: string, session: SessionMark | null, submitted?: ReceiptScope & { revision: number }) {
@@ -46,6 +47,7 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
   const [read, setRead] = useState<{ key: string; outcome: ReplayOutcome } | null>(null);
   // Kept apart from the answer, so the first part of a record can never stand for the checked whole.
   const [early, setEarly] = useState<{ key: string; beginning: ReplayBeginning } | null>(null);
+  const [checked, setChecked] = useState<{ key: string; checking: ReplayChecking } | null>(null);
   const [ended, setEnded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const watchRef = useRef<SessionWatch | null>(null);
@@ -71,10 +73,16 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
     const showBeginning = (beginning: ReplayBeginning | null) => {
       if (live && current()) setEarly(beginning === null ? null : { key, beginning });
     };
-    const request = revision === undefined ? loadReplay(documentId, current, undefined, showBeginning)
+    // The page is drawn again only when the share it shows changes.
+    const progress = (done: number, total: number) => {
+      if (!live || !current()) return;
+      const checking = checkingOf(done, total);
+      setChecked((last) => (last?.key === key && last.checking.percent === checking.percent ? last : { key, checking }));
+    };
+    const request = revision === undefined ? loadReplay(documentId, current, undefined, showBeginning, progress)
       : import("./receipt-read").then(({ readReceiptReplay }) => readReceiptReplay(documentId, revision,
         studentAssignment === null ? { role: "teacher" } : { role: "student", assignmentId: studentAssignment },
-        () => live && current(), showBeginning));
+        () => live && current(), showBeginning, progress));
     request.then(
       (outcome) => { if (live && current()) setRead({ key, outcome }); },
       () => { if (live && current()) setRead({ key, outcome: { kind: "unavailable" } }); },
@@ -84,7 +92,11 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // D-118: once the session has ended in this browser the record is gone from the page.
   const outcome: Outcome = read !== null && read.key === key ? read.outcome
-    : early !== null && early.key === key ? { kind: "loading", beginning: early.beginning } : { kind: "loading" };
+    : {
+      kind: "loading",
+      ...(early !== null && early.key === key && { beginning: early.beginning }),
+      ...(checked !== null && checked.key === key && { checking: checked.checking }),
+    };
   // `current` goes out too, so a page that reads more about the same work asks under the same rule (F-093).
   return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry, current };
 }
@@ -296,6 +308,7 @@ export default function ReplayView({ documentId, session, student }: ReplayViewP
   if (outcome.kind === "loading") {
     body = h("div", { "aria-busy": true },
       h("p", { className: styles.state, role: "status" }, t.loading),
+      outcome.checking === undefined ? null : h(ReplayChecked, outcome.checking),
       ...["80", "60", "40"].map((w) => h("div", { key: w, className: `${styles.skel} ${styles[`w${w}`]}` })));
   } else if (outcome.kind === "ok") {
     const { player } = outcome;

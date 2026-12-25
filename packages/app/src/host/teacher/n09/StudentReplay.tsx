@@ -27,7 +27,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   const { format } = useWorkPageFormat(submitted?.assignmentId ?? assignmentId, null);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} format={format} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} format={format} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
