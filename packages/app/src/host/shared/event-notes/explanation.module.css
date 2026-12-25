@@ -1,8 +1,8 @@
 /* The student's explanation under an item: the item's own column of text, on a quiet ground. */
 .item { display: grid; justify-items: start; gap: 6px; margin-inline-start: 42px; min-width: 0; }
 @media screen { .item { padding-block-end: 8px; } }
-.told { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
-@media screen { .told { display: grid; justify-items: start; gap: 2px; } .said { flex-wrap: wrap; } }
+.told { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+@media screen { .told { padding: 8px 12px; display: grid; justify-items: start; gap: 2px; } .said { flex-wrap: wrap; } }
 .said { display: flex; align-items: baseline; gap: 2px 10px; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
 .said b { font-weight: 600; }
 .day { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -30,7 +30,7 @@
 @media print {
   .onPaper { display: block; }
   /* One line each, so that a sheet holds them all. */
-  .told { display: flex; align-items: baseline; gap: 10px; }
+  .told { display: flex; align-items: baseline; gap: 10px; padding: 1px 10px; }
   .said { flex: none; }
   .item { margin-block-start: -6px; padding-block-end: 2px; }
   .words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }

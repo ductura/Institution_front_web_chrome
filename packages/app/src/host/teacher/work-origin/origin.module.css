@@ -2,7 +2,7 @@
 .pair { display: grid; gap: 20px; align-items: stretch; min-width: 0; }
 @media print, (min-width: 1200px) { .pair { grid-template-columns: minmax(0, var(--origin-share, 1.9fr)) minmax(280px, 1fr); } }
 /* On paper the explanations get the room the short bars do not need. */
-@media print { .pair:has([data-explained]) { --origin-share: 1fr; } }
+@media print { .pair:has([data-explained]) { --origin-share: 1fr; --moment-row: 34px; } }
 .card, .plain { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .card { padding: 20px 24px; }
 :is(.card, .plain) h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
@@ -37,7 +37,7 @@ a.name:hover { color: var(--ink); text-decoration: underline; text-underline-off
 :is(.paragraph, .legend) i[data-kind="none"], .legend [data-kind="none"] i { background: repeating-linear-gradient(135deg, var(--rule) 0 2px, transparent 2px 6px); }
 .legend i { width: 18px; height: 14px; border: 1px solid var(--rule); border-radius: 3px; }
 
-.moment { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); font-size: 14.5px; line-height: 1.4; text-decoration: none; }
+.moment { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: var(--moment-row, 44px); padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); font-size: 14.5px; line-height: 1.4; text-decoration: none; }
 .icon { display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 1px solid var(--k, var(--k-other)); border-radius: 50%; color: var(--k, var(--ink-3)); }
 .note { padding: 6px 0; font-family: var(--ff-display); font-style: italic; font-size: 15px; overflow-wrap: anywhere; }
 .day { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
