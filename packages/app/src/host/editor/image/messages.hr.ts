@@ -1,4 +1,6 @@
 // F4-PM2-R05: tekstovi umetanja i prikaza slike u studentskom editoru. Poruke o odbijanju su postojeće (tableImageMessages.failed).
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
+
 export const imageHostHr = {
   insert: "Slika…",
   pickerLabel: "Odaberi sliku (PNG, JPEG ili WebP, do 12 MB)",
@@ -23,7 +25,7 @@ export const imageHostHr = {
   notFound: "Slika nije pronađena.",
   unavailable: "Slika se trenutno ne može prikazati.",
   tooLarge: "Slika je prevelika za prikaz u editoru.",
-  source: (text: string) => `Izvor: ${text}`,
+  source: sourceLine,
   altFallback: "Slika u radu",
   dialogTitle: "Umetni sliku",
   captionField: "Opis i izvor ispod slike",

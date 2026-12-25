@@ -167,8 +167,11 @@ for (const width of [390, 1440]) {
     const work = await longWork({ tables: true });
     // In hundredths of the type: the stage's zoom rounds the editor's sheet by a part of a pixel.
     const below = (source: Locator) => source.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return Math.round((parseFloat(style.marginBottom) / parseFloat(style.fontSize)) * 100);
+      // The space stands under the source itself or under the whole table around it (table-sheet.css).
+      const table = el.closest('[data-atom="table"], [data-rich="table"]');
+      if (!table) throw new Error("the source stands outside its table");
+      const under = [el, table].reduce((sum, part) => sum + parseFloat(getComputedStyle(part).marginBottom), 0);
+      return Math.round((under / parseFloat(getComputedStyle(el).fontSize)) * 100);
     });
     await openInEditor(page, work.document);
     await settle(page);
