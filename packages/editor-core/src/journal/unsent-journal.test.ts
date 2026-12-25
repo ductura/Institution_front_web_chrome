@@ -451,3 +451,22 @@ describe.each([4, 5] as const)("21: random on schema v%i", (version) => {
     expect(sums.cuts).toBeGreaterThan(0);
   }, 3_600_000);
 });
+
+it("a read that starts in the same moment as a write never tears it: all of it is kept, or none", async () => {
+  // Dexie loses a transaction it follows by counting steps when another starts beside it. Found by random flows of the
+  // session: the old record was covered and not one unsent row was written.
+  for (let i = 0; i < 40; i++) {
+    const journal = kit.open();
+    const ana = await tab(new WorkServer(), journal);
+    ana.type("neposlano ");
+    const kept = ana.keep();
+    for (let step = 0; step < i % 4; step++) await null;
+    await Promise.all([kept, journal.readReturned(DOC)]);
+    expect([await rows(journal), (await peek(journal)).kept]).toEqual([1, true]);
+    // The next write stands on the one before.
+    ana.type("još ");
+    await Promise.all([ana.keep(), journal.readReturned(DOC)]);
+    expect(await rows(journal)).toBeGreaterThan(0);
+    ana.crash();
+  }
+});
