@@ -138,7 +138,7 @@ function table(node: TableNode, ctx: Ctx): string {
       const origin = !merge || (merge.row === r && merge.column === c);
       const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color
         ?? (node.header && r === 0 ? node.headerFill : undefined)
-        ?? (node.stripes && r > 0 && r % 2 === 0 ? "#f2f2f2" : undefined);
+        ?? (node.stripes && r % 2 === (node.header ? 0 : 1) && r > 0 ? "#f2f2f2" : undefined);
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
@@ -147,7 +147,7 @@ function table(node: TableNode, ctx: Ctx): string {
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
       c += span;
     }
-    return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
+    return `<w:tr><w:trPr><w:cantSplit/>${node.header && r === 0 ? "<w:tblHeader/>" : ""}</w:trPr>${cells}</w:tr>`;
   }).join("");
   const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);

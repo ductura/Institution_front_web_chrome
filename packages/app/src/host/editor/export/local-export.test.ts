@@ -144,6 +144,39 @@ describe("LM-E1-WEB local .docx", () => {
     });
   });
 
+  describe("a table over the pages", () => {
+    const table = (extra: object = {}) => ({ type: "table", id: id(3), rows: [["A", "B"], ["1", "2"], ["3", "4"], ["5", "6"]], header: true, stripes: false, landscape: false, ...extra });
+    const htmlOf = async (extra?: object) => {
+      const out = await exportLocalPrint(await requestOf([table(extra)]));
+      if (!out.ok) throw new Error(out.reason);
+      return out.html;
+    };
+
+    it("keeps every row whole in the Word file and on the print page", async () => {
+      const rows = (await docxOf([table()])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      expect(rows).toHaveLength(4);
+      for (const row of rows) expect(row).toMatch(/^<w:tr><w:trPr><w:cantSplit\/>/);
+      expect(rows.filter((row) => row.includes("<w:tblHeader/>"))).toEqual([rows[0]]);
+      expect(await htmlOf()).toContain("tr{break-inside:avoid}");
+    });
+
+    it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {
+      expect(await htmlOf()).toContain("<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td>");
+      const tied = { rows: [["A", "B"], ["", "2"], ["3", "4"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] };
+      expect(await htmlOf(tied)).toContain("<table><tbody><tr>");
+      expect(await htmlOf({ header: false })).toContain("<table><tbody><tr><td>A</td>");
+    });
+
+    it("stripes the same rows in both, every second one under the heading", async () => {
+      for (const [header, striped] of [[true, ["3"]], [false, ["1", "5"]]] as const) {
+        const extra = { header, stripes: true };
+        const print = [...(await htmlOf(extra)).matchAll(/<tr><td style="background:#f2f2f2">(\d)/g)].map((m) => m[1]);
+        const word = (await docxOf([table(extra)])).body.match(/<w:tr>.*?<\/w:tr>/gs)!.filter((row) => row.includes('w:fill="F2F2F2"')).map((row) => />(\d)<\/w:t>/.exec(row)![1]);
+        expect([print, word]).toEqual([striped, striped]);
+      }
+    });
+  });
+
   it("gives the same bytes for the same work", async () => {
     const once = (await docxOf(await work())).out.blob;
     const twice = (await docxOf(await work())).out.blob;
