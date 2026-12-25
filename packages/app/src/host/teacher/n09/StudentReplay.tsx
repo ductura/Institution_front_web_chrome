@@ -13,26 +13,26 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { ReplayLoading } from "./ReplayBeginning";
 import { N09Player } from "./ReplayPage";
-import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
+import { usePageShape } from "../../editor/page-format/use-page-shape";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
 import type { Exit } from "./TopBar";
 import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-export default function StudentReplay({ documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: { /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
+export default function StudentReplay({ documentId, title = null, session, target = null, submitted, readSubmissions, exit }: { /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
-  const { format } = useWorkPageFormat(submitted?.assignmentId ?? assignmentId, null);
+  const format = usePageShape(documentId, submitted?.revision, current);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} format={format} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? <PageState kind="empty" text={t.empty} />
-      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
+      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} {...(format && { format })} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
   } else if (outcome.kind === "unavailable") {
     body = <PageState kind="error" text={`${t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;

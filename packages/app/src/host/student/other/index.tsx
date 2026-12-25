@@ -43,7 +43,7 @@ export type WorkDocument =
   | { readonly kind: "denied" }
   | { readonly kind: "notStarted" }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string; /** The title of the work, only to show it. */ readonly title: string };
+  | { readonly kind: "document"; readonly documentId: string; /** The title of the work, only to show it. */ readonly title: string };
 
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
@@ -89,7 +89,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
         }
         const documentId = publishedDocumentIdOf(assignmentId, own);
         if (!documentId) return setShown({ kind: "unavailable" });
-        return setShown({ kind: "document", assignmentId, documentId, title: read.title });
+        return setShown({ kind: "document", documentId, title: read.title });
       }
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });
       const submission = await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
@@ -97,7 +97,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       if (!live) return;
       if (submission.kind === "session-expired") return goToSignIn(here);
       if (submission.kind !== "potvrdeno") return setShown({ kind: "unavailable" });
-      setShown({ kind: "document", assignmentId, documentId: submission.receipt.payload.documentId, title: read.title });
+      setShown({ kind: "document", documentId: submission.receipt.payload.documentId, title: read.title });
     })();
     return () => {
       live = false;
@@ -216,7 +216,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <StudentReplay assignmentId={work.assignmentId} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
+    body = <StudentReplay documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
       submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;

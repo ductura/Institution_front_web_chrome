@@ -39,6 +39,7 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { replayStart } from "./start";
+import { usePageShape } from "../../editor/page-format/use-page-shape";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -144,7 +145,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   work?: string | null;
   /** The place the replay was opened from: its name, and its address when it is another page. */
   exit?: Exit | undefined;
-  /** The page of the assignment's format rules, when the page read them; else the editor's default. */
+  /** The page this version is exported on, when it was read; else the editor's default. */
   format?: PageFormat;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
@@ -1557,8 +1558,10 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   const { readCrumb, readHistory } = useWorkReading();
   const crumb = useTaskCrumb(documentId, readCrumb);
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
+  // The same page as the student's own replay has, from the rules the version was written under.
+  const format = usePageShape(documentId, entry.submittedRevision, current);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
@@ -1566,7 +1569,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       : (
         <>
           <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
-            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
+            pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} {...(format && { format })} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }} />
           <p className="meta">{m.foot}</p>
         </>
