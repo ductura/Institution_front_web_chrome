@@ -12,7 +12,7 @@ import {
   type EditStepV4,
 } from "@/domain/document/edit-step";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
-import { sha256WebCrypto } from "@/domain/forensics/crypto";
+import { sha256BytesWebCrypto, sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
   type EvidenceChainHeadV2,
@@ -51,11 +51,13 @@ export interface ReplayStepReplayer<TDocument> {
   /** JSON form whose JCS string is hashed and compared. */
   toCanonical(document: TDocument): JcsJsonValue;
   /**
-   * Exactly `canonicalizeJcs(toCanonical(document))`, with the same refusals,
-   * but free to reuse the text of blocks that did not change since the
-   * document before (ARH-R1). The end of a segment never relies on it.
+   * The UTF-8 bytes of exactly `canonicalizeJcs(toCanonical(document))`, with
+   * the same refusals, but free to reuse the text of blocks that did not
+   * change. The start, every resumed document, the end of every
+   * WHOLE_DOCUMENT_EVERY_SEGMENTS segments and the end of the record never
+   * rely on it.
    */
-  canonicalText?(document: TDocument): string;
+  canonicalBytes?(document: TDocument): Uint8Array<ArrayBuffer>;
   /**
    * Every step of the event applied exactly and in order: the document after
    * each step and the ids of the top-level blocks the step touched, before or
@@ -193,6 +195,9 @@ function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
 /** How many digests of one segment may wait for their comparison (ARH-R1). */
 const MAX_DIGESTS_IN_FLIGHT = 32;
 
+/** How often the end of a segment is read whole, with nothing kept from the documents before it (REPRO-BRZINA-WEB). */
+export const WHOLE_DOCUMENT_EVERY_SEGMENTS = 50;
+
 /** The part of `before` replaced by the part of `after`, by common prefix and suffix. */
 function difference(before: string, after: string): { removed: string; inserted: string } {
   const a = [...before];
@@ -304,6 +309,9 @@ export async function buildReplayTimeline<TDocument>(
             if (resumed === "invalid") return { ok: false, reason: "invalid_document" };
             markers.push({ kind: "gap", beforeIndex: nextIndex, resumed: resumed !== null });
             if (resumed === null) {
+              // The replay ends here, so this is its last document: read whole, like the end of a record.
+              const last = canonicalizeJcs(replayer.toCanonical(current as TDocument));
+              if ((await sha256WebCrypto(last)) !== previous.finalDocumentHash) return { ok: false, reason: "document_mismatch" };
               end = "stopped";
               break;
             }
@@ -381,10 +389,11 @@ export async function buildReplayTimeline<TDocument>(
           }
           if (step !== parsed.steps.length) return { ok: false, reason: "document_mismatch" };
           const reached = current as TDocument;
-          const text = event !== segment.events.at(-1) && replayer.canonicalText
-            ? replayer.canonicalText(reached)
-            : canonicalizeJcs(replayer.toCanonical(reached));
-          const digest = sha256WebCrypto(text);
+          const whole = event === segment.events.at(-1) &&
+            (segmentIndex === segments.length - 1 || (segmentIndex + 1) % WHOLE_DOCUMENT_EVERY_SEGMENTS === 0);
+          const digest = replayer.canonicalBytes && !whole
+            ? sha256BytesWebCrypto(replayer.canonicalBytes(reached))
+            : sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(reached)));
           // Awaited in `settle`; until then a rejection must not count as unhandled.
           digest.catch(() => undefined);
           digests.push(digest);
