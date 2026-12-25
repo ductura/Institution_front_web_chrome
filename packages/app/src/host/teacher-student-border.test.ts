@@ -34,9 +34,8 @@ const sourceFiles = (dir: string): string[] =>
 const listed = (baseline: Readonly<Record<string, readonly string[]>>): number => Object.values(baseline).flat().length;
 
 /** The imports BASELINE may list. Lower it with every cleared import; it never goes up. */
-const MOST_ALLOWED = 60;
+const MOST_ALLOWED = 57;
 const BASELINE: Readonly<Record<string, readonly string[]>> = {
-  "shared/revision-plan/StudentComparison.tsx": ["teacher/n11/model"],
   "shared/revision-playback/SavedVersions.dom.test.ts": [
     "teacher/slides/SlidesReview",
     "teacher/slides/read",
@@ -49,7 +48,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/work/sheet/SheetReview",
     "teacher/work/sheet/read",
   ],
-  "shared/rounds/Rounds.tsx": ["teacher/n11/model"],
   "student/mentorship-request/MentorshipRequestPage.dom.test.ts": ["teacher/mentorships/StudentSubstitutes"],
   "student/mentorship-request/MentorshipRequestPage.tsx": [
     "teacher/key-dates/KeyDates",
@@ -63,7 +61,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "teacher/n09/StudentReplay",
     "teacher/n09/useReplayEntry",
   ],
-  "student/submission/revision-review/RevisionReview.tsx": ["teacher/n11/model"],
   "student/submission/submitted-text-v5.test.ts": ["teacher/submissions/model"],
   "teacher/assignment-card/AssignmentCards.tsx": [
     "student/home/desk",

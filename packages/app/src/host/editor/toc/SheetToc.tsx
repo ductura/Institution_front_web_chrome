@@ -15,6 +15,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../..
 
 import { PageBand } from "../paged/PageBand";
 import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
+import { captionText } from "./caption-text";
 import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
@@ -53,13 +54,6 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
     return false;
   });
   return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
-}
-
-/** Show a manually typed "Slika 12." prefix only once, without rewriting the student's title. */
-function captionText(label: string, item: SheetTocPrikaz): string {
-  const title = label === t.sheetFigure ? item.title.replace(/^slika\s+\d+[.:](?:\s+|$)/iu, "")
-    : label === t.sheetTable ? item.title.replace(/^tablica\s+\d+[.:](?:\s+|$)/iu, "") : item.title;
-  return `${label} ${item.n}. ${title || t.sheetPrikazUntitled}`;
 }
 
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
