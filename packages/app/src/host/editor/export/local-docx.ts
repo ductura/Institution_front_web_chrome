@@ -135,8 +135,8 @@ function table(node: TableNode, ctx: Ctx): string {
   // The first row is never marked: under a caption that stays with it LibreOffice can leave out the row after it. Its
   // paragraphs keep their lines together instead.
   const whole = everyRowFits(node, width, ctx.textHeight);
-  // Above a merged area taller than a page LibreOffice can lose text for the sake of a repeated heading row.
-  const repeats = node.header && (whole || !node.merges?.some((m) => m.rowSpan > 1));
+  // With an area merged over rows, LibreOffice can lose text for the sake of a repeated heading row.
+  const repeats = node.header && !node.merges?.some((m) => m.rowSpan > 1);
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {

@@ -172,8 +172,8 @@ describe("LM-E1-WEB local .docx", () => {
       expect(await marked({ rows: [head, row(28), row(1)] })).toBe(0);
       const merged = (count: number) => ({ rows: [head, row(count), row(0)], merges: [{ row: 1, column: 0, rowSpan: 2, columnSpan: 1 }] });
       expect(await marked(merged(28))).toBe(0);
-      // Nor is the heading row repeated above a merged area that may be taller than a page.
-      expect(await Promise.all([merged(28), merged(20), { rows: [head, row(28), row(1)] }].map((extra) => count("tblHeader", extra)))).toEqual([0, 1, 1]);
+      // Nor is the heading row repeated with an area merged over rows, however low.
+      expect(await Promise.all([merged(28), merged(1), { rows: [head, row(28), row(1)] }].map((extra) => count("tblHeader", extra)))).toEqual([0, 0, 1]);
       // A line also ends after a hyphen, and holds only whole characters.
       const tall = [Array.from({ length: 12 }, () => "visoko").join(" "), "", "", "", "", "", ""];
       expect(await marked({ rows: [tall, [Array.from({ length: 24 }, () => "samostalno").join("-"), "", "", "", "", "", ""]] })).toBe(0);
