@@ -25,12 +25,13 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-async function openWork(page: Page) {
+async function openWork(page: Page, formatRules?: object) {
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/v1/evidence/commit") return;
+    if (formatRules && path.endsWith("/format-rules/v3")) return route.fulfill({ json: formatRules });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -128,6 +129,48 @@ test.describe("Mobile column-width preview", () => {
       expect(commits).toEqual([]);
     });
   }
+});
+
+for (const width of [1440, 390]) {
+  test(`a table stands as wide as the text, its title on one line, with three lines and no vertical ones at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = await openWork(page);
+    const table = editor.locator('[data-atom="table"]').first();
+    await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
+    await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
+    const look = await table.evaluate((block) => {
+      const css = (element: Element) => getComputedStyle(element);
+      const grid = block.querySelector("table")!, caption = block.querySelector("caption")!;
+      const words = document.createRange();
+      words.selectNodeContents(caption);
+      return {
+        wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
+        titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
+        sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
+        lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
+        upright: [grid, ...block.querySelectorAll("th, td")].flatMap((cell) => [css(cell).borderLeftStyle, css(cell).borderRightStyle]).filter((style) => style !== "none"),
+        between: [...block.querySelectorAll("td")].flatMap((cell) => [css(cell).borderTopStyle, css(cell).borderBottomStyle]).filter((style) => style !== "none"),
+        // The faint lines of the screen: every cell draws them in its background, so no row grows by them.
+        faint: [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient")),
+      };
+    });
+    expect(look).toEqual({ faint: true, wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
+  });
+}
+
+test("the faculty's confirmed rule puts a table's title under it and a picture's above, the source last", async ({ page }) => {
+  const editor = await openWork(page, {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
+      ruleId: "primjer--element-caption-rules", category: "elements", label: "Naslovi", status: "verified",
+      value: { captionPosition: { table: "below", figure: "above" } },
+    }] },
+  });
+  const tops = (block: string, parts: string[]) => editor.locator(block).first().evaluate((element, selectors) =>
+    selectors.map((selector) => Math.round(element.querySelector(selector)!.getBoundingClientRect().top)), parts);
+  const rising = (values: number[]) => values.every((value, i) => i === 0 || value > values[i - 1]!);
+  await expect.poll(async () => rising(await tops('[data-atom="table"]', ["tbody", "caption", "[data-table-source]"]))).toBe(true);
+  await expect.poll(async () => rising(await tops("figure[data-image]", ["figcaption", "div"]))).toBe(true);
 });
 
 /** The parts of the text the plate lies over: every line of text, title and cell that is in sight on the stage. */

@@ -381,7 +381,7 @@
   }
 }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 0.9em; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { margin-block: 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
    (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
    sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
@@ -401,15 +401,17 @@
 /* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { --list-base: 1.3em; margin-block: 0 0.2em; }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not([data-level]) { margin-inline-start: 1.3em; }
-/* A page gap drawn between two items does not end the list: it would add space there, and every new measure would cut the pages elsewhere. */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
+/* A page gap drawn between two items does not end the list: the space of a list's end there would cut the pages elsewhere at every
+   new measure. globals.css (a copy of Ductus's, not changed here) takes the gap for the end, so this rule answers it at the gap only. */
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:has(+ .ductura-page-gap + p[data-block="bullet-item"]) { margin-bottom: 0.2em; }
 /* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
   margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
 }
-[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
 /* Paragraphs are justified and hyphenated on a wide sheet (`#ed p`); the phone block below and the reading preferences override. */
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: justify; hyphens: auto; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { text-align: justify; hyphens: auto; }
 /* The empty sheet's invitation is the prototype's `p.ghost`: italic, quiet, never justified (`#ed p.ghost::before`). */
 [data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; text-align: left; white-space: pre-wrap; }
 /* ED-CIJELI: `p.ghost` and `p.variant` as the prototype draws them (editor.css 130, 259-260), for blocks that carry them. */
@@ -440,7 +442,7 @@
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
-:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { margin-block: 0 var(--pg-after); }
 /* A deeper list level is one Word step in, 360 twips, as in the exported file (lists/ordered-item.ts draws it). */
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * 0.635 / 21); }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
@@ -459,7 +461,7 @@
 @media (max-width: 640px) {
   [data-editor-look] main > .sheet { padding: 26px 20px 34px; border-radius: 0; }
   [data-editor-look] main > .sheet:not(:focus-visible) { box-shadow: none; }
-  [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: left; hyphens: manual; }
+  [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { text-align: left; hyphens: manual; }
 }
 
 /* ED-PROTOTIP-USKLADI (8, detalji): what was left of the rail, the drawers and the header's first button.

@@ -52,6 +52,14 @@ describe("groupChanges", () => {
     expect(groups[2]!.annotation).toBeUndefined();
   });
 
+  // ED-POB-102: a click between two blocks opens an empty line. Student and teacher read the same list.
+  it("calls a change without letters formatting, never text put in, and counts no letter of it", () => {
+    const groups = groupChanges([change(1), { ...change(8, "unattributed"), kind: "structure" }, change(9)], new Map([[1, text("", "a")], [8, text("", "")], [9, text("", "b")]]), []);
+    expect(groups.map((g) => [g.first, g.kind, g.untyped, groupTitle(g), g.inserted])).toEqual([
+      [1, "type", undefined, "Upisano u Ducturi", "a"], [8, "format", undefined, "Oblikovanje", ""], [9, "type", undefined, "Upisano u Ducturi", "b"],
+    ]);
+  });
+
   it.each(["unattributed", "keyless-input", "composition", "system-replacement"] as const)("does not call %s typing, nor merge it with typing", (source) => {
     const groups = groupChanges([change(1), change(2, source), change(3, source)], texts, []);
     expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Upisano u Ducturi"], [2, 3, "Dodavanje teksta"]]);

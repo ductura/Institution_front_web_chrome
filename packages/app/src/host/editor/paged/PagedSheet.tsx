@@ -156,6 +156,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
     if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
   }, [editor, zoom]);
+  // Before the pages are measured, and in every view of the sheet (table-sheet.css draws it).
+  useLayoutEffect(() => {
+    const sheet = editor && !editor.isDestroyed ? sheetOf(editor.view.dom as HTMLElement) : null;
+    if (!sheet) return;
+    if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
+    if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
+  }, [editor, format.captions?.table, format.captions?.figure]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -211,7 +219,8 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         timer = undefined;
         // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
         const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
-        newFont = false;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
         const stay = port ? widthAnchor(view, port) : undefined;
         measure();
         stay?.();
