@@ -214,6 +214,21 @@ const covered = (page: Page) => bar(page).evaluate((plate) => {
   }).map((part) => `${part.tagName} ${part.textContent?.slice(0, 30)}`);
 });
 
+test("in a table taller than the window the colours open in sight, with the cell they paint", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 520 });
+  await openWork(page);
+  const table = page.locator('[data-atom="table"]').first();
+  await cellOf(page, 0, 2, 1).click();
+  for (let n = 0; n < 14; n += 1) await pressBarItem(page, "Redak", "Dodaj redak");
+  const cell = cellOf(page, 0, 16, 1);
+  await cell.click();
+  await table.evaluate((el) => { const stage = el.closest("[data-work-scroll]")!; stage.scrollTop -= 300; });
+  await bar(page).getByRole("button", { name: "Boje", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Boje", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(cell).toBeInViewport({ ratio: 1 });
+  expect(await cell.evaluate((el) => { const box = el.getBoundingClientRect(); const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); return hit && el.contains(hit) ? "the cell" : hit?.outerHTML.slice(0, 160); })).toBe("the cell");
+});
+
 test("a menu of the plate is opaque, in the plate's colour and shadow", async ({ page }) => {
   await openWork(page);
   await cellOf(page, 0, 2, 1).click();

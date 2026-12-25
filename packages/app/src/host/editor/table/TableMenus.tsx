@@ -48,10 +48,11 @@ function clearOf(at: { grid: HTMLElement; row: number; column: number }): Clear 
     top: Math.min(...boxes.map((box) => box.top)), bottom: Math.max(...boxes.map((box) => box.bottom)),
     left: Math.min(...boxes.map((box) => box.left)), right: Math.max(...boxes.map((box) => box.right)),
   };
-  return { object, chosen, ceiling: stageOf(at.grid)?.getBoundingClientRect().top ?? 0 };
+  const stage = stageOf(at.grid)?.getBoundingClientRect();
+  return { object, chosen, ceiling: stage?.top ?? 0, floor: stage?.bottom ?? innerHeight };
 }
 
-/** Moves the sheet up by screen pixels; at its end it gets the missing room until the menu closes. */
+/** Moves the sheet up by screen pixels (down when below zero); at its end it gets the missing room until the menu closes. */
 function lift(stage: HTMLElement, by: number): void {
   const zoom = cssZoomOf(stage), goal = stage.scrollTop + by / zoom;
   const go = () => stage.scrollTo({ top: goal, behavior: "instant" });
@@ -87,7 +88,7 @@ function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: stri
       place={(size, viewport) => {
         const own = tool.current!, plate = own.closest<HTMLElement>("[data-object-plate]") ?? own;
         const { scroll, ...at } = plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport, actsOn ? clearOf(actsOn) : undefined);
-        const stage = actsOn && scroll > 0 ? stageOf(actsOn.grid) : null;
+        const stage = actsOn && scroll !== 0 ? stageOf(actsOn.grid) : null;
         if (stage) lift(stage, scroll);
         return at;
       }} />, layer ?? document.body)}
