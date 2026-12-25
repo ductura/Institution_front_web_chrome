@@ -188,6 +188,12 @@ export class UnsentChanges {
     return this.refusal;
   }
 
+  /** `frozen`: a shipment waits for its answer. `stale`: it was refused for its base, and the others' changes come first. */
+  get sending(): "nothing" | "frozen" | "stale" {
+    if (this.stale) return "stale";
+    return this.frozen ? "frozen" : "nothing";
+  }
+
   /** Text that left the sheet without reaching the work, each piece once. */
   takeReturned(): ReturnedText[] {
     return this.returned.splice(0);
