@@ -3,8 +3,9 @@
 // Several headless editors write in one work with `prosemirror-collab`; an in-memory server takes
 // only a segment that continues its last state, as the real one does. Invented text and ids only.
 import { Editor } from "@tiptap/core";
+import { redo, undo } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import { Selection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep, type Step } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 import { describe, expect, it } from "vitest";
@@ -22,6 +23,7 @@ import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { UnsentChanges, type ReturnedText, type Shipment } from "./unsent-changes";
 
 type TrialVersion = 4 | 5;
+const IMPORT = { importId: "11111111-0000-4000-8000-111111111111", importManifestSha256: "1".repeat(64) };
 const zeroOf = (version: TrialVersion) => (version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()) as unknown as JcsJsonValue;
 
 /** What the trial counts; none of these is an error by itself. */
@@ -84,16 +86,18 @@ class TrialWriter {
     this.unsent = new UnsentChanges(this.editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
       { documentId: "rad-izmisljeni", sessionId: `sesija-${name}`, evidenceProfileId: "profil-izmisljeni" }, () => `${name}-${this.sent += 1}`);
     this.editor.on("transaction", ({ transaction, appendedTransactions }) => {
-      if (!isForeign(transaction)) this.unsent.note([transaction, ...appendedTransactions], { source: this.source, at: this.now(), alone: false });
+      if (!isForeign(transaction)) this.unsent.note([transaction, ...appendedTransactions], { source: this.source, at: this.now(), alone: this.imported, ...(this.imported && { studioImport: IMPORT }) });
     });
   }
 
   private source: EvidenceSource = "editor";
+  private imported = false;
   get state() {
     return this.editor.state;
   }
-  dispatch(tr: Transaction, source: EvidenceSource = "editor") {
+  dispatch(tr: Transaction, source: EvidenceSource = "editor", imported = false) {
     this.source = source;
+    this.imported = imported;
     this.editor.view.dispatch(tr);
   }
   get waiting() {
@@ -197,7 +201,11 @@ async function opening(version: TrialVersion, people: number, now?: () => number
 }
 
 type Edit = (writer: TrialWriter, pick: (below: number) => number) => void;
-const place = (writer: TrialWriter, pick: (below: number) => number) => TextSelection.near(writer.state.doc.resolve(pick(writer.state.doc.content.size + 1))).from;
+const place = (writer: TrialWriter, pick: (below: number) => number) => {
+  const $at = writer.state.doc.resolve(pick(writer.state.doc.content.size + 1));
+  // Always in text, never a selected table.
+  return (Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true))!.from;
+};
 const range = (writer: TrialWriter, pick: (below: number) => number) => {
   const a = place(writer, pick);
   const b = place(writer, pick);
@@ -223,6 +231,61 @@ const EDITS: Edit[] = [
   },
 ];
 
+const TABLE = { rows: [["a", "b"], ["c", "d"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
+
+/** Every word on the sheet, those in tables too. */
+const wordsOf = (doc: PmNode) => JSON.stringify(doc.toJSON());
+const LETTER = /[\uac00-\ud7a3]/gu;
+type Mixed = (writer: TrialWriter, pick: (below: number) => number, words: () => string) => void;
+/** The edits of a real sheet, mixed: whole blocks come in, move and go, tables change, and any of it is undone and redone. */
+const MIXED: Mixed[] = [
+  (writer, pick, words) => writer.dispatch(writer.state.tr.insertText(words(), place(writer, pick))),
+  (writer, pick, words) => writer.dispatch(writer.state.tr.insertText(words(), place(writer, pick)), "paste"),
+  // An import, as the product puts it in: whole blocks between two others, or into a paragraph it splits.
+  (writer, pick, words) => {
+    const { paragraph, table } = writer.state.schema.nodes;
+    const block = () => paragraph!.create(null, writer.state.schema.text(words()));
+    const blocks = [block(), ...(pick(2) === 0 ? [table!.create({ ...TABLE, rows: [[words(), "b"]] }), block()] : [])];
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    const { tr } = writer.state;
+    if (pick(2) === 0 && $at.depth === 1) tr.split($at.pos).insert($at.pos + 1, blocks);
+    else tr.insert($at.before(1), blocks);
+    writer.dispatch(tr, "paste", true);
+  },
+  (writer, pick) => {
+    const { doc, tr } = writer.state;
+    const $at = doc.resolve(place(writer, pick));
+    const [from, node] = [$at.before(1), $at.node(1)];
+    tr.delete(from, from + node.nodeSize);
+    const to = pick(tr.doc.childCount + 1);
+    writer.dispatch(tr.insert(tr.doc.children.slice(0, to).reduce((pos, child) => pos + child.nodeSize, 0), node));
+  },
+  (writer, pick) => {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    if (writer.state.doc.childCount > 1) writer.dispatch(writer.state.tr.delete($at.before(1), $at.after(1)));
+  },
+  (writer, pick, words) => {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    writer.dispatch(writer.state.tr.insert($at.before(1), writer.state.schema.nodes.table!.create({ ...TABLE, rows: [[words(), words()]] })));
+  },
+  (writer, pick, words) => {
+    const tables: number[] = [];
+    writer.state.doc.descendants((node, pos) => { if (node.type.name === "table") tables.push(pos); });
+    if (tables.length === 0) return;
+    const pos = tables[pick(tables.length)]!;
+    const node = writer.state.doc.nodeAt(pos)!;
+    const { tr } = writer.state;
+    if (pick(3) === 0) writer.dispatch(tr.setNodeAttribute(pos, "title", words()));
+    else {
+      const rows = (node.attrs.rows as string[][]).map((row, i) => (i === 0 ? [words(), ...row.slice(1)] : row));
+      writer.dispatch(pick(2) === 0 ? tr.setNodeAttribute(pos, "rows", rows) : tr.setNodeMarkup(pos, undefined, { ...node.attrs, rows }));
+    }
+  },
+  (writer) => { undo(writer.state, (tr) => { writer.dispatch(tr); }); },
+  (writer) => { redo(writer.state, (tr) => { writer.dispatch(tr); }); },
+  ...EDITS.slice(2),
+];
+
 /** Which characters a writer typed, each used once in a whole trial, and where each came from. */
 type Typed = Map<string, { writer: TrialWriter; source: EvidenceSource; at: number }>;
 /** One edit that also writes down every new character, and those the writer took away again themselves. */
@@ -239,7 +302,6 @@ function tracked(writer: TrialWriter, pick: (below: number) => number, typed: Ty
   for (const letter of held) if (!left.has(letter)) taken.add(letter);
 }
 
-const TABLE = { rows: [["a", "b"], ["c", "d"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
 const source = (id: string, title: string) => ({
   id, type: "book", title, year: 2021, authors: [{ kind: "person", family: "Sintetična", given: "Ana" }], place: "Zagreb", publisher: "Sintetična naklada",
 });
@@ -377,6 +439,61 @@ describe("writing together (IP-1 trial)", () => {
       }
       console.info(`v${version}: ${COLLISIONS} collisions, ${wrong.length} wrong`, JSON.stringify(total));
       expect(wrong).toEqual([]);
+    }, 3_600_000);
+
+    // The queue must always empty, whatever the sheet is changed with: one change that cannot go never holds the rest back.
+    it(`random mixed edits on schema v${version}: imports, moved and deleted blocks, tables, undo and redo; the queue empties, nothing is lost or handed back twice`, async () => {
+      const wrong: string[] = [];
+      const sums = { typed: 0, returned: 0, imports: 0 };
+      for (let i = 0; i < COLLISIONS; i++) {
+        const pick = random(SEED + 900_000 + i);
+        const { server, writers } = await opening(version, 2 + pick(2));
+        const held = new Map<string, TrialWriter>();
+        const taken = new Set<string>();
+        try {
+          for (let turn = 0; turn < 3; turn++) {
+            for (const writer of writers) for (let n = 1 + pick(4); n > 0; n--) {
+              const before = new Set(wordsOf(writer.state.doc).match(LETTER));
+              const fresh: string[] = [];
+              const words = () => {
+                const letters = Array.from({ length: 1 + pick(3) }, (_, k) => String.fromCodePoint(0xac00 + held.size + fresh.length + k));
+                fresh.push(...letters);
+                return letters.join("");
+              };
+              // With no text left on the sheet there is no place to write in: only undo still has something to do.
+              if (writer.state.doc.children.some((node) => node.isTextblock)) MIXED[pick(MIXED.length)]!(writer, pick, words);
+              else undo(writer.state, (tr) => { writer.dispatch(tr); });
+              const after = new Set(wordsOf(writer.state.doc).match(LETTER));
+              for (const letter of fresh) if (after.has(letter)) held.set(letter, writer);
+              for (const letter of before) if (!after.has(letter)) taken.add(letter);
+            }
+            for (const writer of writers) {
+              await writer.push(pick(3) === 0);
+              if (pick(2) === 0) await writer.pull();
+            }
+          }
+          await settle(writers, server);
+          if ((await agreement(writers, server, version)) !== "same") throw new Error("not one text");
+          const recorded = new Set<string>();
+          for (const { read } of server.segments) for (const event of read.events as EvidenceEventV4[]) {
+            if (event.source === "import") sums.imports += 1;
+            for (const letter of JSON.stringify(event.steps).match(LETTER) ?? []) recorded.add(letter);
+          }
+          for (const [letter, writer] of held) {
+            const back = writer.returned.reduce((sum, { text }) => sum + text.split(letter).length - 1, 0);
+            if (back > 1) throw new Error(`${letter} is handed back ${back} times`);
+            if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
+            sums.returned += back;
+          }
+          sums.typed += held.size;
+        } catch (error) {
+          wrong.push(`${SEED + 900_000 + i}: ${(error as Error).message}`);
+        }
+        for (const writer of writers) writer.editor.destroy();
+      }
+      console.info(`v${version}: ${COLLISIONS} mixed, ${wrong.length} wrong`, JSON.stringify(sums));
+      expect(wrong).toEqual([]);
+      expect(sums.imports).toBeGreaterThan(0);
     }, 3_600_000);
 
     // IP-4, attack 15: with lost answers, pastes and a clock that goes back.

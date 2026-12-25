@@ -2,9 +2,9 @@
 // IP-4: one test for each attack of the plan (Ductus#2083, c.8050531133) and each condition of its review. Invented text and ids only.
 import { Editor } from "@tiptap/core";
 import { redo, undo } from "@tiptap/pm/history";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
-import { Step } from "@tiptap/pm/transform";
+import { ReplaceStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -16,15 +16,16 @@ import { EvidenceRecorder, type BuiltSegment } from "./capture";
 import type { EvidenceCompute } from "./evidence-compute";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { foreignPart, isForeign, receiveForeignSteps, simultaneousPlugins } from "./foreign-steps";
-import { tiptapToCanonicalV5 } from "./interop-v4";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { budgetedPause, type MainThreadPause } from "./main-thread-pause";
-import { createEditorExtensionsV5 } from "./schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { NO_OBSERVATION, asAiTransfer, changeOrigin, recordWithSource, type ChangeOrigin, type SourceObservation } from "./source";
 import { UnsentChanges, type Shipment } from "./unsent-changes";
 
 const ID = (letter: string) => `${letter.repeat(8)}-0000-4000-8000-${letter.repeat(12)}`;
 const paragraph = (letter: string, text: string) => ({ type: "paragraph", attrs: { nodeId: ID(letter) }, content: [{ type: "text", text }] });
 const WORK = { type: "doc", content: [paragraph("a", "Prvi odlomak."), paragraph("b", "Drugi odlomak."), paragraph("c", "Treći odlomak.")] };
+const TABLE = { rows: [["a", "b"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
 const NOON = Date.parse("2026-11-20T12:00:00.000Z");
 const IMPORT = { importId: ID("1"), importManifestSha256: "1".repeat(64) };
 const TRANSFER = { aiTransferId: ID("2"), aiTransferSha256: "2".repeat(64) };
@@ -53,12 +54,12 @@ class Server {
   }
 }
 
-function writer(name: string, server: Server, content: object = WORK, pause?: MainThreadPause, compute?: EvidenceCompute) {
-  const editor = new Editor({ element: null, enableCoreExtensions: V4_CORE_EXTENSIONS, content, extensions: createEditorExtensionsV5() });
+function writer(name: string, server: Server, content: object = WORK, pause?: MainThreadPause, compute?: EvidenceCompute, version: 4 | 5 = 5) {
+  const editor = new Editor({ element: null, enableCoreExtensions: V4_CORE_EXTENSIONS, content, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4() });
   open.push(editor);
   editor.view.updateState(editor.state.reconfigure({ plugins: simultaneousPlugins(editor.extensionManager.plugins, name) }));
   let made = 0;
-  const unsent = new UnsentChanges(editor, 5, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
+  const unsent = new UnsentChanges(editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
     { documentId: "rad", sessionId: `sesija-${name}`, evidenceProfileId: "profil" }, () => `${name}-${made += 1}`, pause, compute);
   const clock = { now: NOON };
   let origin: Partial<ChangeOrigin> = {};
@@ -81,21 +82,21 @@ function writer(name: string, server: Server, content: object = WORK, pause?: Ma
     }
     throw new Error("still waiting");
   };
-  return { editor, unsent, clock, edit, pull, settle, type: (text: string, pos: number) => edit((tr) => tr.insertText(text, pos)), doc: () => editor.state.doc, text: () => editor.state.doc.textBetween(0, editor.state.doc.content.size, "|") };
+  return { editor, unsent, clock, edit, pull, settle, version, type: (text: string, pos: number) => edit((tr) => tr.insertText(text, pos)), doc: () => editor.state.doc, text: () => editor.state.doc.textBetween(0, editor.state.doc.content.size, "|") };
 }
 type Writer = ReturnType<typeof writer>;
 const pair = () => { const server = new Server(); return { server, ana: writer("ana", server), ivo: writer("ivo", server) }; };
 /** The place `offset` letters into the block `index`. */
 const at = (doc: PmNode, index: number, offset = 0) => { let pos = 1; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize; return pos + offset; };
 const removeBlock = (person: Writer, index: number) => person.edit((tr) => { const from = at(tr.doc, index) - 1; return tr.delete(from, from + tr.doc.child(index).nodeSize); });
-const digest = async (doc: PmNode) => {
-  const out = tiptapToCanonicalV5(unmarkInlineAtoms(doc).toJSON());
+const digest = async (doc: PmNode, version: 4 | 5 = 5) => {
+  const out = (version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(unmarkInlineAtoms(doc).toJSON());
   if (!out.ok) throw new Error("no valid work");
   return (await digestCanonicalDocumentV2(out.doc as unknown as JcsJsonValue)).sha256;
 };
 /** Everyone holds one document, and it is the one the record ends in. */
 const agree = async (server: Server, ...people: Writer[]) => {
-  for (const { doc } of people) expect(await digest(doc())).toBe(server.segments.at(-1)!.finalDocumentHash);
+  for (const { doc, version } of people) expect(await digest(doc(), version)).toBe(server.segments.at(-1)!.finalDocumentHash);
 };
 const texts = (event: EvidenceEventV4) => JSON.stringify(event.steps).match(/"text":"[^"]*"/g)?.map((part) => part.slice(8, -1)).join("") ?? "";
 
@@ -423,7 +424,6 @@ describe("where a change came from stays with it", () => {
 
   it("7: words in a table of another's deleted block are returned too", async () => {
     const { server, ana, ivo } = pair();
-    const TABLE = { rows: [["a", "b"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
     ana.edit((tr) => tr.insert(at(tr.doc, 1) - 1, tr.doc.type.schema.nodes.table!.create(TABLE)));
     await ana.settle();
     await ivo.settle();
@@ -519,7 +519,6 @@ describe("a change that cannot go", () => {
     await agree(server, ana);
   });
 
-  const TABLE = { rows: [["a", "b"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
 
   it("9: one whose steps have no written form is written as one replacement of what it changed, with its source and its minute", async () => {
     const { server, ana, ivo } = pair();
@@ -556,6 +555,76 @@ describe("a change that cannot go", () => {
     expect(server.events.slice(events).map(texts)).toEqual(["poslije "]);
     expect(ana.unsent.takeReturned().map(({ text }) => text)).toEqual(["novo\nb", "moje "]);
     expect(ana.text()).toContain("Ivino Drugi odlomak.");
+    await agree(server, ana, ivo);
+  });
+
+  it("6: an import of whole blocks or into a split paragraph goes with its link, and what is typed after it goes too", async () => {
+    for (const version of [4, 5] as const) for (const how of ["blocks", "split", "after the last"] as const) {
+      const server = new Server();
+      const ana = writer("ana", server, WORK, undefined, undefined, version);
+      const ivo = writer("ivo", server, WORK, undefined, undefined, version);
+      const { paragraph: p, table } = ana.editor.schema.nodes;
+      const text = (words: string) => p!.create(null, ana.editor.schema.text(words));
+      ana.edit((tr) => {
+        if (how === "split") return tr.split(at(tr.doc, 1, 6)).insertText("uvezeno ", at(tr.doc, 2));
+        return tr.insert(how === "blocks" ? at(tr.doc, 1) - 1 : tr.doc.content.size, [text("uvezeno prvo"), table!.create(TABLE), text("uvezeno drugo")]);
+      }, { source: "paste", studioImport: IMPORT });
+      ana.type("tipkano ", 1);
+      ivo.type("Ivo: ", 1);
+      await ivo.settle();
+      await ana.settle();
+      await ivo.settle();
+      expect(server.events.filter(({ source }) => source === "import"), `${version} ${how}`).toHaveLength(1);
+      expect(server.events.map(texts).join("|")).toContain("tipkano ");
+      expect(ana.unsent.takeReturned()).toEqual([]);
+      await agree(server, ana, ivo);
+    }
+  });
+
+  it("6: an import whose steps cannot be described is returned, and does not stop what is typed after it", async () => {
+    const { server, ana, ivo } = pair();
+    /** A step of some plugin that only this editor knows. */
+    class Unknown extends Step {
+      constructor(readonly inner: Step) { super(); }
+      apply(doc: PmNode) { return this.inner.apply(doc); }
+      override getMap() { return this.inner.getMap(); }
+      invert(doc: PmNode) { return this.inner.invert(doc); }
+      map(mapping: Mappable) { const moved = this.inner.map(mapping); return moved && new Unknown(moved); }
+      toJSON(): never { throw new Error("no written form"); }
+    }
+    const unknown = (words: string) => (tr: Transaction) => tr.step(new Unknown(new ReplaceStep(1, 1, new Slice(Fragment.from(tr.doc.type.schema.text(words)), 0, 0))));
+    ana.edit(unknown("nepoznato "), { source: "paste", studioImport: IMPORT });
+    ana.type("poslije ", at(ana.doc(), 1));
+    ana.edit(unknown("bez veze "));
+    await ana.settle();
+    await ivo.settle();
+    expect(ana.unsent.takeReturned().map(({ text }) => text)).toEqual(["nepoznato "]);
+    expect(server.events.map(texts)).toEqual(["poslije bez veze "]);
+    await agree(server, ana, ivo);
+  });
+
+  it("7: the words of a table are returned once: put in and changed, changed twice, and changed beside its title", async () => {
+    const { server, ana, ivo } = pair();
+    const cells = (words: string) => (tr: Transaction) => { const pos = tr.doc.children.findIndex(({ type }) => type.name === "table"); return tr.setNodeAttribute(at(tr.doc, pos) - 1, "rows", [[words, "b"]]); };
+    // Put in and then changed, inside a paragraph's own deletion by Ivo: the whole import is one that lost a part.
+    ana.edit((tr) => tr.insertText("prije ", at(tr.doc, 1)).insert(at(tr.doc, 2) - 1, tr.doc.type.schema.nodes.table!.create(TABLE)), { source: "paste", studioImport: IMPORT });
+    ana.edit(cells("prva"));
+    ana.edit(cells("druga"));
+    removeBlock(ivo, 1);
+    await ivo.settle();
+    await ana.settle();
+    expect(ana.unsent.takeReturned().map(({ text }) => text).join("|")).toBe("prije |druga\nb");
+    ana.edit((tr) => tr.insert(at(tr.doc, 1) - 1, tr.doc.type.schema.nodes.table!.create(TABLE)));
+    await ana.settle();
+    await ivo.settle();
+    ana.edit(cells("treća"));
+    ana.edit((tr) => tr.setNodeAttribute(at(tr.doc, 1) - 1, "title", "Naslov"));
+    ana.edit(cells("četvrta"));
+    removeBlock(ivo, 1);
+    await ivo.settle();
+    await ana.settle();
+    expect(ana.unsent.takeReturned().map(({ text }) => text).sort()).toEqual(["Naslov", "četvrta\nb"]);
+    await ivo.settle();
     await agree(server, ana, ivo);
   });
 

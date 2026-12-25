@@ -5,7 +5,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { AttrStep, DocAttrStep, ReplaceStep, type Mappable, type Step, type StepMap } from "@tiptap/pm/transform";
+import { AttrStep, ReplaceStep, type Step, type StepMap } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
@@ -17,6 +17,8 @@ import { confirmOwnSteps, readForeignSteps, receiveForeignSteps, takeBackOwnStep
 import { nodeIdFixesOf } from "./identity";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 import type { ChangeOrigin } from "./source";
+import { goneText } from "./returned-text";
+import { RepairRuns } from "./storable-input";
 
 /**
  * Everything one send carries, frozen: until the server answers, exactly this is sent again. Plain values and bytes only,
@@ -53,36 +55,27 @@ const REBUILD: ReadonlySet<string> = new Set(["stale_base", "chain_conflict", "n
 /** Answers that say nothing about the shipment itself: it stays frozen and goes again under the same key. */
 const AGAIN: ReadonlySet<string> = new Set(["transport_error", "rate_limited", "pending_signature", "unverified_receipt", "unauthenticated"]);
 
-/** What a step brings, wherever it now stands: an import must arrive with exactly this. */
-const brought = (steps: readonly Step[]) => JSON.stringify(steps.map((step) => {
-  const { slice, attr, value } = step.toJSON() as Record<string, unknown>;
-  return nodeIdFixesOf(step)?.map(({ id }) => id) ?? [slice, attr, value];
-}));
-
-/** The words an atom or an attribute holds: a footnote, the cells of a table, a caption, a formula. */
-function wordsIn(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value.map(wordsIn).filter(Boolean).join("\n");
-  return "";
-}
-const WORDS = ["title", "text", "rows", "caption", "tex", "source"];
-const atomWords = (node: PmNode) => WORDS.map((name) => wordsIn(node.attrs[name])).filter(Boolean).join("\n");
+/**
+ * What a step brings, wherever it now stands: an import must arrive with exactly this. Two steps of the editor's own have
+ * no written form (the blocks' ids, the repaired text). "" for any other such step: it can never be shown to be whole.
+ */
+const brought = (steps: readonly Step[]): string => {
+  try {
+    return JSON.stringify(steps.map((step) => {
+      const ids = nodeIdFixesOf(step);
+      if (ids) return ids.map(({ id }) => id);
+      if (step instanceof RepairRuns) return step.repairs.map(({ text, marks }) => [text, marks.map((mark) => mark.toJSON() as unknown)]);
+      const { slice, attr, value } = step.toJSON() as Record<string, unknown>;
+      return [slice, attr, value];
+    }));
+  } catch {
+    return "";
+  }
+};
+const isWhole = ({ noted, steps }: { noted: { whole: string | null }; steps: readonly Step[] }) =>
+  noted.whole === null || (noted.whole !== "" && brought(steps) === noted.whole);
 
 type Range = { from: number; to: number };
-/** What is left of `ranges` after a later step of the same writer, on the document it made. */
-function after(ranges: readonly Range[], step: Step): Range[] {
-  const map = step.getMap();
-  return ranges.flatMap(({ from, to }) => {
-    const out: Range[] = [];
-    let start = from;
-    map.forEach((oldStart, oldEnd) => {
-      if (oldStart > start && oldStart < to) out.push({ from: start, to: oldStart });
-      if (oldEnd > start && oldStart < to) start = Math.max(start, oldEnd);
-    });
-    if (start < to) out.push({ from: start, to });
-    return out.map((range) => ({ from: map.map(range.from, 1), to: map.map(range.to, -1) })).filter((range) => range.from < range.to);
-  });
-}
 
 /**
  * The change as one replacement of the range that differs, for one whose own steps have no written form. Null when the
@@ -218,7 +211,7 @@ export class UnsentChanges {
     const changes = this.changes();
     if (changes.length === 0) return null;
     // An import goes in exactly as it was made or not at all: the server compares it with its receipt.
-    const broken = changes.findIndex(({ noted, steps }) => noted.whole !== null && brought(steps) !== noted.whole);
+    const broken = changes.findIndex((change) => !isWhole(change));
     if (broken === 0) return this.takeBack(changes[0]!) ? "again" : null;
     const whole = broken < 0 ? changes : changes.slice(0, broken);
     // The oldest change by itself, made on this thread: neither a later change nor a fault of the worker takes its text.
@@ -337,16 +330,11 @@ export class UnsentChanges {
     return result;
   }
 
-  /** Runs a change that may take steps of this writer off the sheet, and keeps the text that went with them. */
+  /** Runs a change that may take text of this writer off the sheet, and keeps that text. */
   private returning<T extends boolean | "received" | "waiting" | "refused">(move: () => T): T {
     const own = sendableSteps(this.editor.state);
-    const sheet = this.editor.state.doc;
-    let kept: ReadonlySet<number> | null = null;
-    let mapping: Mappable | null = null;
-    const seen = ({ transaction }: { transaction: Transaction }) => {
-      kept = new Set(foreignPart(transaction)?.own);
-      mapping = transaction.mapping;
-    };
+    let made: Transaction | null = null;
+    const seen = ({ transaction }: { transaction: Transaction }) => { made = transaction; };
     this.editor.on("transaction", seen);
     let moved: T;
     try {
@@ -354,37 +342,25 @@ export class UnsentChanges {
     } finally {
       this.editor.off("transaction", seen);
     }
-    if ((moved === true || moved === "received") && own && kept && mapping) this.keepText(own.steps, own.origins.map((tr) => this.noted.get(tr as Transaction)!), kept, sheet, mapping);
+    if ((moved === true || moved === "received") && own && made && foreignPart(made)) this.keepText(made, own.steps, own.origins as Transaction[]);
     return moved;
   }
 
-  private keepText(steps: readonly Step[], noted: readonly Noted[], kept: ReadonlySet<number>, sheet: PmNode, mapping: Mappable): void {
-    const gone: (Range & { noted: Noted; words?: string })[] = [];
-    steps.forEach((step, i) => {
-      if (kept.has(i)) return;
-      let ranges: Range[] = [];
-      step.getMap().forEach((_from, _to, from, to) => { if (from < to) ranges.push({ from, to }); });
-      if (step instanceof AttrStep && step.attr !== "nodeId") ranges = [{ from: step.pos, to: step.pos + 1 }];
-      for (const later of steps.slice(i + 1)) ranges = after(ranges, later);
-      const words = step instanceof AttrStep || step instanceof DocAttrStep ? wordsIn(step.value) : undefined;
-      if (step instanceof DocAttrStep) ranges = [{ from: 0, to: 0 }];
-      for (const range of ranges) gone.push({ ...range, noted: noted[i]!, ...(words !== undefined && { words }) });
-    });
-    gone.sort((a, b) => a.from - b.from);
+  private keepText(made: Transaction, steps: readonly Step[], origins: readonly Transaction[]): void {
+    const noted = origins.map((tr) => this.noted.get(tr)!);
     let open: { text: string; noted: Noted; to: number; pos: number } | null = null;
     const close = () => {
       if (open !== null && open.text.trim() !== "") this.returned.push({ text: open.text, origin: originOf(open.noted), pos: open.pos });
     };
-    for (const { from, to, noted: from_, words } of gone) {
-      const text = words ?? sheet.textBetween(from, to, "\n", atomWords);
+    for (const { step, from, to, text, value } of goneText(made, steps, noted)) {
       // Letters typed one after another are one piece of text, as they were on the sheet.
-      if (open !== null && open.to === from && words === undefined && sameSource(open.noted, from_)) {
+      if (open !== null && open.to === from && !value && sameSource(open.noted, noted[step]!)) {
         open.text += text;
         open.to = to;
         continue;
       }
       close();
-      open = { text, noted: from_, to, pos: mapping.map(from) };
+      open = { text, noted: noted[step]!, to, pos: made.mapping.map(from) };
     }
     close();
   }
