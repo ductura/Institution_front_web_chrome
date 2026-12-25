@@ -4,7 +4,7 @@
 // no page may switch it on before IP-12: until then undo takes another writer's text away with this writer's insertion.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, DocAttrStep, RemoveMarkStep, ReplaceStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 
@@ -168,6 +168,15 @@ function needsId(doc: PmNode, pos: number, old: unknown): boolean {
   return old === null || blocks > 1;
 }
 
+/** A selected table or image goes along with its block; where no block stands at the mapped place, the caret goes near it. */
+function keepSelection(state: EditorState, tr: Transaction): void {
+  try {
+    void tr.selection;
+  } catch {
+    tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(state.selection.from))));
+  }
+}
+
 /**
  * `receiveTransaction` of `prosemirror-collab` for steps of others only, with `moved` for this writer's ids. Null: the
  * others' steps do not fit. A fault in this writer's own steps is thrown, so nobody takes it for a bad batch.
@@ -200,7 +209,7 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[], gone
     const { anchor, head } = state.selection;
     tr.setSelection(TextSelection.between(tr.doc.resolve(tr.mapping.map(anchor, -1)), tr.doc.resolve(tr.mapping.map(head, -1)), -1));
     inner.updated &= ~1;
-  }
+  } else keepSelection(state, tr);
   asForeign(tr, { from: own.length, to: own.length + steps.length, own: again });
   return tr
     .setMeta("rebased", own.length)

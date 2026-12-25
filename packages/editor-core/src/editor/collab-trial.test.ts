@@ -10,6 +10,7 @@ import { ReplaceStep, type Step } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 import { describe, expect, it } from "vitest";
 
+import { BOX_KINDS } from "../document/document/schema";
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { EvidenceEventV4, EvidenceSegment, EvidenceSource } from "../document/forensics/evidence-segment-v2";
@@ -43,13 +44,15 @@ class TrialServer {
   readonly segments: { revision: number; segment: Uint8Array; sha256: string; author: string; read: EvidenceSegment }[] = [];
   private readonly keys = new Map<string, number>();
   private documentHash: string;
-  constructor(version: TrialVersion) {
+  private document: JcsJsonValue;
+  constructor(private readonly version: TrialVersion) {
+    this.document = zeroOf(version);
     this.documentHash = version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256;
   }
   get revision() {
     return this.segments.length;
   }
-  commit(author: string, shipment: Shipment): { status: "accepted"; revision: number } | { status: "stale_base" } {
+  async commit(author: string, shipment: Shipment): Promise<{ status: "accepted"; revision: number } | { status: "stale_base" }> {
     const known = this.keys.get(shipment.clientTransactionId);
     if (known !== undefined) return { status: "accepted", revision: known };
     if (shipment.baseRevision !== this.revision) return { status: "stale_base" };
@@ -58,6 +61,10 @@ class TrialServer {
     if (read.predecessorSegmentHash !== (last?.sha256 ?? null) || read.sequenceFrom !== (last?.read.sequenceTo ?? 0) + 1 || read.initialDocumentHash !== this.documentHash) {
       throw new Error("the segment does not continue the chain");
     }
+    // As the server does before it stores a segment: one it refuses would stop this writer's sending for good.
+    const replayed = await replayEvidenceSegmentsV2(this.document, [read], createBrowserAcademicReplayer(this.version));
+    if (!replayed.ok || replayed.documentSha256 !== read.finalDocumentHash) throw new Error(`the server refuses the segment: ${JSON.stringify(replayed)} ${JSON.stringify(read.events.map(({ steps }) => steps)).slice(0, 400)}`);
+    this.document = JSON.parse(replayed.canonicalDocument) as JcsJsonValue;
     const revision = this.revision + 1;
     this.segments.push({ revision, segment: shipment.segment, sha256: shipment.segmentHash, author, read });
     this.keys.set(shipment.clientTransactionId, revision);
@@ -71,6 +78,8 @@ class TrialWriter {
   readonly editor: Editor;
   readonly unsent: UnsentChanges;
   readonly returned: ReturnedText[] = [];
+  /** Letters that stood on this sheet twice: a paragraph moved while another writer deleted it stands in both places (IP-9). */
+  readonly twice = new Set<string>();
   private sent = 0;
 
   constructor(readonly name: string, private readonly version: TrialVersion, private readonly server: TrialServer, private readonly counts: TrialCounts, private readonly now: () => number) {
@@ -109,6 +118,8 @@ class TrialWriter {
     const before = this.removed();
     if ((await this.unsent.receive(this.server.segments)) === "refused") throw new Error("the sheet did not take the segments");
     this.counts.sweptChars += Math.max(0, this.removed() - before);
+    const seen = new Set<string>();
+    for (const letter of wordsOf(this.state.doc).match(LETTER) ?? []) (seen.has(letter) ? this.twice : seen).add(letter);
     this.keep();
   }
   private keep() {
@@ -127,7 +138,7 @@ class TrialWriter {
     const shipment = await this.unsent.next();
     this.keep();
     if (shipment === null) return;
-    const answer = this.server.commit(this.name, shipment);
+    const answer = await this.server.commit(this.name, shipment);
     if (lost) return this.unsent.answered(shipment.clientTransactionId, { status: "transport_error" });
     this.unsent.answered(shipment.clientTransactionId, answer);
     if (answer.status === "stale_base") this.counts.stale += 1;
@@ -281,9 +292,23 @@ const MIXED: Mixed[] = [
       writer.dispatch(pick(2) === 0 ? tr.setNodeAttribute(pos, "rows", rows) : tr.setNodeMarkup(pos, undefined, { ...node.attrs, rows }));
     }
   },
+  // A box round one paragraph, and out of it again.
+  function boxed(writer, pick) {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    const inside = $at.blockRange()!;
+    const { box, paragraph } = writer.state.schema.nodes;
+    if ($at.depth === 2) writer.dispatch(writer.state.tr.lift(inside, 0));
+    else if ($at.parent.type === paragraph) writer.dispatch(writer.state.tr.wrap(inside, [{ type: box!, attrs: { kind: BOX_KINDS[0] } }]));
+  },
   (writer) => { undo(writer.state, (tr) => { writer.dispatch(tr); }); },
   (writer) => { redo(writer.state, (tr) => { writer.dispatch(tr); }); },
   ...EDITS.slice(2),
+];
+
+/** Flows that once went wrong: a refused step after an undone heading, and a selected table with no block at its mapped place. */
+const KNOWN = [
+  { seed: 977_064, edits: MIXED.filter(({ name }) => name !== "boxed") },
+  { seed: 977_024, edits: MIXED },
 ];
 
 /** Which characters a writer typed, each used once in a whole trial, and where each came from. */
@@ -445,8 +470,9 @@ describe("writing together (IP-1 trial)", () => {
     it(`random mixed edits on schema v${version}: imports, moved and deleted blocks, tables, undo and redo; the queue empties, nothing is lost or handed back twice`, async () => {
       const wrong: string[] = [];
       const sums = { typed: 0, returned: 0, imports: 0 };
-      for (let i = 0; i < COLLISIONS; i++) {
-        const pick = random(SEED + 900_000 + i);
+      const flows = [...Array.from({ length: COLLISIONS }, (_, i) => ({ seed: SEED + 900_000 + i, edits: MIXED })), ...KNOWN];
+      for (const { seed, edits } of flows) {
+        const pick = random(seed);
         const { server, writers } = await opening(version, 2 + pick(2));
         const held = new Map<string, TrialWriter>();
         const taken = new Set<string>();
@@ -461,7 +487,7 @@ describe("writing together (IP-1 trial)", () => {
                 return letters.join("");
               };
               // With no text left on the sheet there is no place to write in: only undo still has something to do.
-              if (writer.state.doc.children.some((node) => node.isTextblock)) MIXED[pick(MIXED.length)]!(writer, pick, words);
+              if (Selection.findFrom(writer.state.doc.resolve(0), 1, true)) edits[pick(edits.length)]!(writer, pick, words);
               else undo(writer.state, (tr) => { writer.dispatch(tr); });
               const after = new Set(wordsOf(writer.state.doc).match(LETTER));
               for (const letter of fresh) if (after.has(letter)) held.set(letter, writer);
@@ -481,13 +507,13 @@ describe("writing together (IP-1 trial)", () => {
           }
           for (const [letter, writer] of held) {
             const back = writer.returned.reduce((sum, { text }) => sum + text.split(letter).length - 1, 0);
-            if (back > 1) throw new Error(`${letter} is handed back ${back} times`);
+            if (back > (writer.twice.has(letter) ? 2 : 1)) throw new Error(`${letter} is handed back ${back} times`);
             if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
             sums.returned += back;
           }
           sums.typed += held.size;
         } catch (error) {
-          wrong.push(`${SEED + 900_000 + i}: ${(error as Error).message}`);
+          wrong.push(`${seed}: ${(error as Error).message}`);
         }
         for (const writer of writers) writer.editor.destroy();
       }

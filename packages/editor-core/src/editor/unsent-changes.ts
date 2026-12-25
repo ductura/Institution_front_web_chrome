@@ -9,12 +9,14 @@ import { AttrStep, ReplaceStep, type Step, type StepMap } from "@tiptap/pm/trans
 import { sendableSteps } from "prosemirror-collab";
 
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
+import type { JcsJsonValue } from "../document/forensics/jcs";
 import { academicStepFormat, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { CaptureError, EvidenceRecorder, type BuiltSegment, type CapturedChange, type SegmentContext, type SegmentTiming } from "./capture";
-import type { EvidenceCompute } from "./evidence-compute";
+import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
 import { foreignPart } from "./foreign-change";
 import { confirmOwnSteps, readForeignSteps, receiveForeignSteps, takeBackOwnSteps } from "./foreign-steps";
 import { nodeIdFixesOf } from "./identity";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 import type { ChangeOrigin } from "./source";
 import { goneText } from "./returned-text";
@@ -74,6 +76,15 @@ const brought = (steps: readonly Step[]): string => {
 };
 const isWhole = ({ noted, steps }: { noted: { whole: string | null }; steps: readonly Step[] }) =>
   noted.whole === null || (noted.whole !== "" && brought(steps) === noted.whole);
+
+/** Letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
+const isTyping = ({ steps, docs }: CapturedChange) => steps.every((step, i) => {
+  if (!(step instanceof ReplaceStep) || step.slice.openStart + step.slice.openEnd > 0) return false;
+  const $from = docs[i]!.resolve(step.from);
+  let text = $from.parent.isTextblock && $from.sameParent(docs[i]!.resolve(step.to));
+  step.slice.content.forEach((node) => { text &&= node.isText; });
+  return text;
+});
 
 type Range = { from: number; to: number };
 
@@ -214,12 +225,18 @@ export class UnsentChanges {
     const broken = changes.findIndex((change) => !isWhole(change));
     if (broken === 0) return this.takeBack(changes[0]!) ? "again" : null;
     const whole = broken < 0 ? changes : changes.slice(0, broken);
-    // The oldest change by itself, made on this thread: neither a later change nor a fault of the worker takes its text.
-    const all = await this.segment(whole, this.compute);
-    const built = all ?? (await this.segment([whole[0]!])) ?? (await this.rewritten(whole[0]!));
+    let count = whole.length;
+    let built = await this.segment(whole, this.compute);
+    // One of them cannot go: half as many each time, on this thread, down to the oldest by itself. Neither a later
+    // change nor a fault of the worker takes a change's text.
+    for (let last = false; built === null && !last; last = count === 1) {
+      count = Math.max(1, count >> 1);
+      built = await this.segment(whole.slice(0, count));
+    }
+    built ??= await this.rewritten(whole[0]!);
     if (built === null) return this.takeBack(whole[0]!) ? "again" : null;
     if (built === "nothing") {
-      confirmOwnSteps(this.editor, countSteps(all === null ? [whole[0]!] : whole));
+      confirmOwnSteps(this.editor, countSteps(whole.slice(0, count)));
       return "again";
     }
     const sent = whole.slice(0, built.changeCount);
@@ -250,11 +267,22 @@ export class UnsentChanges {
     });
     recorder.close();
     try {
-      return (await recorder.takeSegment({ ...this.context, ...this.head, segmentId: this.newSegmentId() })) ?? "nothing";
+      const built = await recorder.takeSegment({ ...this.context, ...this.head, segmentId: this.newSegmentId() });
+      if (built === null) return "nothing";
+      return changes.slice(0, built.changeCount).every(isTyping) || (await this.replays(built, compute)) ? built : null;
     } catch (error) {
       if (error instanceof CaptureError) return null;
       throw error;
     }
+  }
+
+  /**
+   * The server replays a segment before it stores it, and refuses for good one whose steps break the format's rules: what
+   * the editor can do by itself, moved over another's change, may be such a step. So the same replay runs here first.
+   */
+  private async replays({ segment }: BuiltSegment, compute: EvidenceCompute = computeInThread(replayerFor(this.version), this.pause)): Promise<boolean> {
+    const base = (this.version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(this.confirmed.toJSON());
+    return base.ok && (await compute.replay(base.doc as unknown as JcsJsonValue, segment)) === segment.finalDocumentHash;
   }
 
   /** Takes the oldest change off the sheet; its text, and that of later changes that stood on it, is returned. */
