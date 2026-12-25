@@ -519,6 +519,46 @@ describe("a change that cannot go", () => {
     await agree(server, ana);
   });
 
+  const TABLE = { rows: [["a", "b"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
+
+  it("9: one whose steps have no written form is written as one replacement of what it changed, with its source and its minute", async () => {
+    const { server, ana, ivo } = pair();
+    ana.edit((tr) => tr.insert(at(tr.doc, 1) - 1, tr.doc.type.schema.nodes.table!.create(TABLE)));
+    await ana.settle();
+    await ivo.settle();
+    ana.clock.now += 60_000;
+    ana.edit((tr) => tr.setNodeAttribute(at(tr.doc, 1) - 1, "rows", [["novo", "b"]]), { source: "paste" });
+    ivo.type("tuđe ", 1);
+    await ivo.settle();
+    await ana.settle();
+    await ivo.settle();
+    expect(ana.unsent.takeReturned()).toEqual([]);
+    expect(ivo.doc().child(1).attrs.rows).toEqual([["novo", "b"]]);
+    const last = server.events.at(-1)! as unknown as { source: string; steps: { stepType: string }[] };
+    expect([last.source, last.steps.map(({ stepType }) => stepType)]).toEqual(["paste", ["replace"]]);
+    await agree(server, ana, ivo);
+  });
+
+  it("9: when that replacement would hold another's text, nothing of it is written and the text is returned", async () => {
+    const { server, ana, ivo } = pair();
+    ana.edit((tr) => tr.insert(at(tr.doc, 1) - 1, tr.doc.type.schema.nodes.table!.create(TABLE)));
+    await ana.settle();
+    await ivo.settle();
+    ivo.type("Ivino ", at(ivo.doc(), 2));
+    await ivo.settle();
+    await ana.settle();
+    const events = server.events.length;
+    // One change on both sides of Ivo's words: the table before them, and the paragraph after them.
+    ana.edit((tr) => tr.setNodeAttribute(at(tr.doc, 1) - 1, "rows", [["novo", "b"]]).insertText("moje ", at(tr.doc, 3)));
+    ana.type("poslije ", 1);
+    await ana.settle();
+    await ivo.settle();
+    expect(server.events.slice(events).map(texts)).toEqual(["poslije "]);
+    expect(ana.unsent.takeReturned().map(({ text }) => text)).toEqual(["novo\nb", "moje "]);
+    expect(ana.text()).toContain("Ivino Drugi odlomak.");
+    await agree(server, ana, ivo);
+  });
+
   it("9: a fault of the worker takes no text off the sheet", async () => {
     const server = new Server();
     const broken = { digest: () => Promise.reject(new Error("the worker stopped")) } as unknown as EvidenceCompute;

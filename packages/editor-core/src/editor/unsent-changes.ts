@@ -5,7 +5,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { AttrStep, DocAttrStep, type Mappable, type Step } from "@tiptap/pm/transform";
+import { AttrStep, DocAttrStep, ReplaceStep, type Mappable, type Step, type StepMap } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
@@ -82,6 +82,35 @@ function after(ranges: readonly Range[], step: Step): Range[] {
     if (start < to) out.push({ from: start, to });
     return out.map((range) => ({ from: map.map(range.from, 1), to: map.map(range.to, -1) })).filter((range) => range.from < range.to);
   });
+}
+
+/**
+ * The change as one replacement of the range that differs, for one whose own steps have no written form. Null when the
+ * range holds anything these steps did not replace themselves: it may be another's text, and would be written as this writer's.
+ */
+function asOneReplacement(change: Moving): Moving | null {
+  const before = change.docs[0]!;
+  const from = before.content.findDiffStart(change.after.content);
+  const end = before.content.findDiffEnd(change.after.content);
+  if (from === null || end === null) return null;
+  const overlap = Math.max(0, from - Math.min(end.a, end.b));
+  const [to, toAfter] = [end.a + overlap, end.b + overlap];
+  const touched: Range[] = [];
+  /** The steps so far, undone, the latest first: from the document a step is made on back to `before`. */
+  const undone: StepMap[] = [];
+  const back = (pos: number, side: 1 | -1) => undone.reduce((at, map) => map.map(at, side), pos);
+  for (const step of change.steps) {
+    const map = step.getMap();
+    const replaced = (start: number, stop: number) => { touched.push({ from: back(start, 1), to: back(stop, -1) }); };
+    // A new attribute replaces the block's opening; an atom (a table, an image) is all of it.
+    if (step instanceof AttrStep) replaced(step.pos, step.pos + 1);
+    map.forEach(replaced);
+    undone.unshift(map.invert());
+  }
+  let covered = from;
+  for (const range of touched.sort((a, b) => a.from - b.from)) if (range.from <= covered) covered = Math.max(covered, range.to);
+  if (covered < to) return null;
+  return { ...change, steps: [new ReplaceStep(from, to, change.after.slice(from, toAfter))], docs: [before] };
 }
 
 export class UnsentChanges {
@@ -194,7 +223,7 @@ export class UnsentChanges {
     const whole = broken < 0 ? changes : changes.slice(0, broken);
     // The oldest change by itself, made on this thread: neither a later change nor a fault of the worker takes its text.
     const all = await this.segment(whole, this.compute);
-    const built = all ?? (await this.segment([whole[0]!]));
+    const built = all ?? (await this.segment([whole[0]!])) ?? (await this.rewritten(whole[0]!));
     if (built === null) return this.takeBack(whole[0]!) ? "again" : null;
     if (built === "nothing") {
       confirmOwnSteps(this.editor, countSteps(all === null ? [whole[0]!] : whole));
@@ -208,6 +237,12 @@ export class UnsentChanges {
     });
     this.frozen = { shipment, after: unmarkInlineAtoms(sent.at(-1)!.after) };
     return shipment;
+  }
+
+  /** The change in the one form left when its own steps cannot be written. An import is never rewritten: it goes as it was made. */
+  private async rewritten(change: Moving): Promise<BuiltSegment | "nothing" | null> {
+    const one = change.noted.whole === null ? asOneReplacement(change) : null;
+    return one && this.segment([one]);
   }
 
   /** A segment from the start of `changes`; "nothing" when none of them changes the document; null when the first event cannot be written. */
