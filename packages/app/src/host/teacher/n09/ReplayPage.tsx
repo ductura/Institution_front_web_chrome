@@ -44,7 +44,7 @@ import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
-import { comparePages, comparisonBeat } from "./comparison";
+import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";

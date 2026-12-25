@@ -1,5 +1,5 @@
 // How tall a block of the sheet is and where its lines stand, with the page gaps already drawn inside it taken out. Read from the
-// drawn elements only, so the editor's text (paged-plugin.ts) and the replay's (teacher/n09/pages.ts) are measured the same way.
+// drawn elements only, so the editor's text (paged-plugin.ts) and the replay's (shared/work-paper/pages.ts) are measured the same way.
 import { cssZoomOf } from "@ductura/ui";
 
 export const GAP_CLASS = "ductura-page-gap";

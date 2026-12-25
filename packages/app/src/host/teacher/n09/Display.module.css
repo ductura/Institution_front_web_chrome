@@ -1,20 +1,6 @@
 /* Display tools of the replay window: the night sheet, the "Prati promjenu" button and the
    drawer for "Tijek pisanja". Colours come from the custom properties of the window; no coloured bar at any edge. */
 
-/* The night sheet ("Tamni"): the washes of each kind. The inner manuscript defines its own, so these stand there too. */
-:global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
-  --rp-type: #33452a;
-  --rp-type-ink: #d8efc9;
-  --rp-replace: #26405f;
-  --rp-replace-ink: #d3e6ff;
-  --rp-suggest: #1d4a48;
-  --rp-suggest-ink: #c9f3f0;
-  --rp-paste: #4b2f55;
-  --rp-paste-ink: #f1d5fa;
-  --rp-del: #532d2d;
-  --rp-del-ink: #ffcbc3;
-}
-
 :global([data-text-only="on"]) .aside { display: none; }
 
 .follow:focus-visible {
