@@ -1,6 +1,8 @@
 // What changed between two versions apart from their words: whole blocks without text, and the atoms inside a paragraph.
-import { nodeText, replayRichBlock } from "@/components/replay/replay-view";
+import { replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
+
+import type { Highlight } from "./comparison";
 
 export type BlockChange = "added" | "removed" | "changed";
 /** A citation, a footnote, a cross reference or a formula in the text: the child it is and the character of the block's text it stands before. */
@@ -39,7 +41,7 @@ function atomsOf(node: DocumentNodeV3): Atom[] {
   return out;
 }
 
-/** `list` without one item for each item of `other` that is the same. */
+/** `list` without one item for each item of `other` that is the same; of equal ones the first go. */
 function without<T extends { readonly key: string }>(list: readonly T[], other: readonly { readonly key: string }[]): T[] {
   const left = new Map<string, number>();
   for (const { key } of other) left.set(key, (left.get(key) ?? 0) + 1);
@@ -50,15 +52,40 @@ function without<T extends { readonly key: string }>(list: readonly T[], other: 
   });
 }
 
-type InBlock = Atom & { readonly block: string };
+type Ranges = ReadonlyMap<string, readonly Highlight[]>;
+/** An atom with its place among the characters both versions have, and whether the text beside it stays. */
+type Placed = Atom & { readonly place: string; readonly stays: boolean };
+
+function placed(node: DocumentNodeV3, changed: readonly Highlight[] = []): Placed[] {
+  const inRange = (at: number) => changed.some(({ from, to }) => from <= at && at < to);
+  return atomsOf(node).map((atom) => {
+    const before = changed.reduce((sum, { from, to }) => sum + Math.max(0, Math.min(to, atom.from) - from), 0);
+    return { ...atom, place: `${atom.from - before} ${atom.key}`, stays: !inRange(atom.from - 1) && !inRange(atom.from) };
+  });
+}
+
+/** The atoms of `list` that `other` does not have. The same citation can stand in a paragraph twice, so those in the same place are paired first. */
+function unpaired(list: readonly Placed[], other: readonly Placed[]): Placed[] {
+  const byPlace = (atoms: readonly Placed[]) => atoms.map((atom) => ({ key: atom.place, atom }));
+  const rest = without(byPlace(list), byPlace(other)).map(({ atom }) => atom);
+  return without(rest, without(byPlace(other), byPlace(list)).map(({ atom }) => atom));
+}
+
+/** What did not go on in another paragraph. Of equal atoms, the one whose own text stays is taken to be the one that went on. */
+function notMoved(list: readonly InBlock[], other: readonly InBlock[]): InBlock[] {
+  const left = new Set(without([...list.filter(({ stays }) => stays), ...list.filter(({ stays }) => !stays)], other));
+  return list.filter((atom) => left.has(atom));
+}
+
+type InBlock = Placed & { readonly block: string };
 const byBlock = (atoms: readonly InBlock[]) => {
   const out = new Map<string, Atom[]>();
   for (const { block, ...atom } of atoms) out.set(block, [...(out.get(block) ?? []), atom]);
   return out as ReadonlyMap<string, readonly Atom[]>;
 };
 
-/** What went on in another paragraph, or stands under another id, is neither removed nor added. */
-export function blockChanges(before: readonly DocumentNodeV3[], after: readonly DocumentNodeV3[]) {
+/** What went on in another paragraph, or stands under another id, is neither removed nor added. `left` and `right` are what changed in the words (`comparePages`). */
+export function blockChanges(before: readonly DocumentNodeV3[], after: readonly DocumentNodeV3[], { left, right }: { readonly left: Ranges; readonly right: Ranges }) {
   const earlier = new Map<string, DocumentNodeV3>(before.map((node) => [node.id, node]));
   const later = new Map<string, DocumentNodeV3>(after.map((node) => [node.id, node]));
   const blocks = new Map<string, BlockChange>();
@@ -69,7 +96,7 @@ export function blockChanges(before: readonly DocumentNodeV3[], after: readonly 
   for (const node of before) {
     const now = later.get(node.id);
     if (now === node) continue;
-    lost.push(...without(atomsOf(node), now ? atomsOf(now) : []).map((atom) => ({ ...atom, block: node.id })));
+    lost.push(...unpaired(placed(node, left.get(node.id)), now ? placed(now, right.get(now.id)) : []).map((atom) => ({ ...atom, block: node.id })));
     if (now === undefined) {
       if (wordless(node)) goneBlocks.push({ id: node.id, key: shapeOf(node) });
     } else if (shapeOf(node) !== shapeOf(now)) blocks.set(node.id, "changed");
@@ -77,10 +104,10 @@ export function blockChanges(before: readonly DocumentNodeV3[], after: readonly 
   for (const node of after) {
     const was = earlier.get(node.id);
     if (was === node) continue;
-    fresh.push(...without(atomsOf(node), was ? atomsOf(was) : []).map((atom) => ({ ...atom, block: node.id })));
+    fresh.push(...unpaired(placed(node, right.get(node.id)), was ? placed(was, left.get(was.id)) : []).map((atom) => ({ ...atom, block: node.id })));
     if (was === undefined && wordless(node)) newBlocks.push({ id: node.id, key: shapeOf(node) });
   }
   for (const { id } of without(goneBlocks, newBlocks)) blocks.set(id, "removed");
   for (const { id } of without(newBlocks, goneBlocks)) blocks.set(id, "added");
-  return { blocks: blocks as ReadonlyMap<string, BlockChange>, lost: byBlock(without(lost, fresh)), fresh: byBlock(without(fresh, lost)) };
+  return { blocks: blocks as ReadonlyMap<string, BlockChange>, lost: byBlock(notMoved(lost, fresh)), fresh: byBlock(notMoved(fresh, lost)) };
 }

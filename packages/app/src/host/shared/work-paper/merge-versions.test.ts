@@ -123,6 +123,25 @@ describe("what changed without a word of the text", () => {
     expect(atomsIn(before, [paragraph("a", text("Prva tvrdnja "), citation("s", "12"), text(". Druga tvrdnja."))]).sort()).toEqual(["citation added", "citation removed"]);
   });
 
+  it("of two equal citations marks the one that is gone, or the one that came", () => {
+    const both = paragraph("a", text("Prva "), citation("s"), text(". Druga "), citation("s"), text("."));
+    const second = paragraph("a", text("Prva . Druga "), citation("s"), text("."));
+    const first = paragraph("a", text("Prva "), citation("s"), text(". Druga ."));
+    const alone = paragraph("a", text("Druga "), citation("s"), text("."));
+    expect(atomsIn([both], [second])).toEqual(["citation removed", "citation same"]);
+    expect(atomsIn([both], [first])).toEqual(["citation same", "citation removed"]);
+    expect(atomsIn([both], [alone])).toEqual(["citation removed", "citation same"]);
+    expect(atomsIn([second], [both])).toEqual(["citation added", "citation same"]);
+    expect(atomsIn([alone], [both])).toEqual(["citation added", "citation same"]);
+  });
+
+  it("of two equal notes in two paragraphs takes the one whose text went on for the moved one", () => {
+    const work = [paragraph("a", text("Ovaj odlomak nestaje cijeli."), note("Vidi prilog.")), block("m", "Ostaje isto."),
+      paragraph("b", text("Prva rečenica rada. "), text("Druga rečenica rada."), note("Vidi prilog."))];
+    const later = [block("m", "Ostaje isto."), paragraph("b", text("Prva rečenica rada. ")), paragraph("c", text("Druga rečenica rada."), note("Vidi prilog."))];
+    expect([...mergeVersions(work, later).atoms].map(([id, kinds]) => [id, [...kinds.values()]])).toEqual([["a", ["removed"]]]);
+  });
+
   it("keeps a note inside removed words, and the words around it as they were", () => {
     const { nodes, atoms, marks } = mergeVersions(
       [paragraph("a", text("Vrtovi rastu brzo"), note("Vidi prilog."), text(" i lijepo u gradu."))], [paragraph("a", text("Vrtovi rastu u gradu."))]);
