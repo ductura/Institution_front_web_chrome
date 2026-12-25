@@ -25,13 +25,20 @@ export const filler = (count: number, seed: number) => {
 const block = (type: string, n: number, text: string, attrs: object = {}): V4Edit => (state) =>
   state.tr.insert(state.doc.content.size, v4Schema.nodes[type]!.create({ nodeId: id(n), ...attrs }, v4Schema.text(text)));
 
-/** Two chapters over four A4 pages: long paragraphs, a list, a quote, subheadings and a footnote. */
-export async function longWork() {
+const table = (n: number, attrs: object): V4Edit => (state) => state.tr.insert(state.doc.content.size, v4Schema.nodes.table!.create({ nodeId: id(n), stripes: false, landscape: false, ...attrs }));
+/** A table with a title and a source, and one with neither. */
+const TABLES = [
+  table(30, { title: "Obilježja triju oglednih vrtova", source: "ogledni podaci", header: true, rows: [["Vrt", "Površina", "Godina"], ["Prvi", "120", "2019"], ["Drugi", "80", "2021"]] }),
+  table(31, { header: false, rows: [["Ogledna ćelija s dužim tekstom", "1"], ["Kratka", "2"]] }),
+];
+
+/** Two chapters over four A4 pages: long paragraphs, a list, a quote, subheadings and a footnote; with `tables`, two tables among them. */
+export async function longWork({ tables = false } = {}) {
   const built = await buildRecordV4([
     [block("heading", 1, "Uvod", { level: 2 }), ...[2, 3, 4, 5].map((n) => block("paragraph", n, filler(130, n)))],
     [block("heading", 6, "Razrada", { level: 2 }), block("heading", 7, "Prva cjelina", { level: 3 }), ...[8, 9, 10].map((n) => block("paragraph", n, filler(170, n))),
       ...[11, 12, 13].map((n) => block("bulletItem", n, filler(9, n))), block("quote", 14, filler(28, 14)),
-      ...[15, 16, 17].map((n) => block("paragraph", n, filler(150, n)))],
+      ...[15, 16, 17].map((n) => block("paragraph", n, filler(150, n))), ...(tables ? TABLES : []), ...(tables ? [block("paragraph", 32, filler(150, 32))] : [])],
     [(state) => state.tr.insert(state.doc.content.size - 1, v4Schema.nodes.footnote!.create({ text: "Ogledna bilješka." })),
       block("paragraph", 18, "Završni ogledni odlomak.")],
   ]);

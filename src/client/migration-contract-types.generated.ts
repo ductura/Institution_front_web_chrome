@@ -126,6 +126,7 @@
 // ARH-E5: student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server 7ea4402d7 (API 1.443.0).
 // D-338: work.input-rhythm-setting.get, teacher.input-rhythm.get, teacher.input-rhythm.put, teacher.input-rhythm.delete, teacher.course-input-rhythm.get, teacher.course-input-rhythm.put (offByFaculty) from Institution_server 910f264f (API 1.445.0).
 // D-338: institution.admin-rhythm-units.get, institution.admin-rhythm-unit.put from Institution_server 52a67936 (API 1.445.0).
+// DAN-1684: printVersion of student.assignment-format-rules-third.get, teacher.work-citation-style-second.get, student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2020, before it is in main.
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6130,28 +6131,28 @@ export type MigrationOperations = {
     params: { "assignmentId": string };
     query: { [key: string]: unknown };
     body: undefined;
-    success: { status: 200; body: { "wordMin": number | null; "wordMax": number | null; "minSources": number; "requiredSections": (string)[]; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "font": string | null; "size": number | null; "spacing": number | null; "facultyRules"?: { "profileId": string; "packageVersion": string; "citationStyle": string | null; "titlePageTemplateId"?: string | null; "declarationId"?: string | null; "rules": ({ "ruleId": string; "label": string; "category": string; "value": unknown; "status": "verified" | "unverified" })[] } }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "wordMin": number | null; "wordMax": number | null; "minSources": number; "requiredSections": (string)[]; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null; "font": string | null; "size": number | null; "spacing": number | null; "facultyRules"?: { "profileId": string; "packageVersion": string; "citationStyle": string | null; "titlePageTemplateId"?: string | null; "declarationId"?: string | null; "rules": ({ "ruleId": string; "label": string; "category": string; "value": unknown; "status": "verified" | "unverified" })[] } }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
   };
   "teacher.work-citation-style-second.get": {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" }; headers: {  } };
+    success: { status: 200; body: { "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "student.assignment-submission-citation-styles.get": {
     params: { "assignmentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" })[] }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "teacher.work-submission-citation-styles.get": {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" })[] }; headers: {  } };
+    success: { status: 200; body: { "submissions": ({ "submissionId": string; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote"; "printVersion"?: number | null })[] }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "institution.admin-rhythm-units.get": {

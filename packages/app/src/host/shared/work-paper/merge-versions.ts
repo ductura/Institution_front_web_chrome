@@ -2,9 +2,10 @@
 import { nodeText, replayBlockWith, replayListWith, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
-import { blockChanges, type Atom, type BlockChange } from "./block-changes";
+import { atomPlaces, atomsOf, blockChanges, type Atom, type BlockChange } from "./block-changes";
 import { comparePages, type Highlight } from "./comparison";
 import { WORD } from "./pieces";
+import { joinRewrites } from "./rewrites";
 
 export type MergedVersions = {
   readonly nodes: readonly DocumentNodeV3[];
@@ -39,6 +40,29 @@ function placesIn(before: string, removed: readonly Highlight[], after: string, 
   }
   return places;
 }
+
+/** The atoms of the later text that the earlier one had too, by their child in the later one, as they stood in the earlier. */
+function stoodAtoms(was: readonly Atom[], lost: readonly Atom[], is: readonly Atom[], fresh: readonly Atom[]): Map<number, Atom> {
+  const left = was.filter(({ index }) => !lost.some((atom) => atom.index === index));
+  const out = new Map<number, Atom>();
+  for (const { index, key } of is) {
+    if (fresh.some((atom) => atom.index === index)) continue;
+    const at = left.findIndex((atom) => atom.key === key);
+    if (at >= 0) out.set(index, left.splice(at, 1)[0]!);
+  }
+  return out;
+}
+
+const stoodBefore = (gone: Removed, atom: Atom) => (gone.atom === undefined ? gone.from < atom.from : gone.atom.index < atom.index);
+
+/** Words removed on both sides of an atom that stayed, as two parts. */
+const partedBy = (removed: readonly Removed[], stood: Iterable<Atom>): Removed[] => {
+  const at = [...stood].map(({ from }) => from).sort((a, b) => a - b);
+  return removed.flatMap((words) => {
+    const cuts = [words.from, ...at.filter((from) => from > words.from && from < words.from + words.text.length), words.from + words.text.length];
+    return cuts.slice(1).map((to, i) => ({ ...words, from: cuts[i]!, text: words.text.slice(cuts[i]! - words.from, to - words.from) }));
+  });
+};
 
 /** The removed words with the removed atoms among them, as they stood. */
 function withAtoms(removed: readonly Removed[], atoms: readonly Atom[], places: readonly number[]): Removed[] {
@@ -85,21 +109,28 @@ function wholeWords(removed: readonly Removed[], added: readonly Highlight[], af
   return { removed: gone, added: come };
 }
 
-/** A piece of the block's child, or what the later version no longer has. */
-type Piece = { readonly from: number; readonly to: number } | { readonly removed: string } | { readonly atom: Atom };
+/** A piece of the block's child, a child without text whole, or what the later version no longer has. */
+type Piece = { readonly from: number; readonly to: number } | "whole" | { readonly removed: string } | { readonly atom: Atom };
 
 const pieceOf = ({ text, atom }: Removed): Piece => (atom === undefined ? { removed: text } : { atom });
 
-/** How each child is cut to let the removed words in; null for a child without text (a citation, a formula), which stays whole. */
-function cutsOf(texts: readonly (string | null)[], removed: readonly Removed[]): (readonly Piece[] | null)[] {
+/** How each child is cut to let the removed words in; null for a child without text (a citation, a formula) with nothing put before it.
+ * What stood before an atom that stayed (`stood`) stands before it here too. */
+function cutsOf(texts: readonly (string | null)[], removed: readonly Removed[], stood: ReadonlyMap<number, Atom>): (readonly Piece[] | null)[] {
   const last = texts.findLastIndex((text) => text !== null);
   let start = 0;
   let next = 0;
-  const cuts = texts.map((text, i) => {
-    if (text === null) return null;
+  const cuts = texts.map((text, i): Piece[] | null => {
     const out: Piece[] = [];
+    if (text === null) {
+      const atom = stood.get(i);
+      for (; atom !== undefined && next < removed.length && removed[next]!.at <= start && stoodBefore(removed[next]!, atom); next++) out.push(pieceOf(removed[next]!));
+      return out.length === 0 ? null : [...out, "whole" as const];
+    }
     let from = 0;
-    for (; next < removed.length && (i === last || removed[next]!.at < start + text.length); next++) {
+    const later = [...stood].filter(([index]) => index > i).map(([, atom]) => atom);
+    const here = (gone: Removed) => gone.at < start + text.length || (i === last && later.every((atom) => stoodBefore(gone, atom)));
+    for (; next < removed.length && here(removed[next]!); next++) {
       const to = removed[next]!.at - start;
       if (to > from) out.push({ from, to });
       out.push(pieceOf(removed[next]!));
@@ -117,7 +148,7 @@ const plain = (text: string) => ({ type: "text", text, marks: [] });
 
 /** The children cut as `cuts` says, those of one child together. */
 const cutUp = <T extends object>(children: readonly T[], cuts: readonly (readonly Piece[] | null)[], atomAs: (atom: Atom) => object): object[][] =>
-  cuts.map((pieces, i) => pieces?.map((piece) => ("removed" in piece ? plain(piece.removed) : "atom" in piece ? atomAs(piece.atom)
+  cuts.map((pieces, i) => pieces?.map((piece) => (piece === "whole" ? children[i]! : "removed" in piece ? plain(piece.removed) : "atom" in piece ? atomAs(piece.atom)
     : { ...children[i]!, text: (children[i] as unknown as { text: string }).text.slice(piece.from, piece.to) })) ?? [children[i]!]);
 
 /** The block with its children cut, and its richer copy cut alike. */
@@ -150,7 +181,7 @@ function atomMarks(cuts: readonly (readonly Piece[] | null)[], added: ReadonlySe
       if (added.has(i)) out.set(at, "added");
       at++;
     } else for (const piece of pieces) {
-      if ("atom" in piece) out.set(at, "removed");
+      if (piece !== "whole" && "atom" in piece) out.set(at, "removed");
       at++;
     }
   });
@@ -249,18 +280,19 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     const was = earlier.get(node.id);
     const text = nodeText(node);
     const old = was === undefined ? "" : nodeText(was);
-    const ranges = left.get(node.id) ?? [];
-    const fresh = right.get(node.id) ?? [];
+    const { removed: ranges, added: fresh } = joinRewrites(old, left.get(node.id) ?? [], text, right.get(node.id) ?? [], atomPlaces(node));
     const missing = was === undefined ? [] : lost.get(node.id) ?? [];
     const places = ranges.length + missing.length > 0 ? placesIn(old, ranges, text, fresh) : [];
     const whole = wholeWords(ranges.map(({ from, to }) => ({ at: places[from]!, from, text: old.slice(from, to) })), fresh, text);
-    const removed = withAtoms(whole.removed, missing, places);
+    const atomsNow = freshAtoms.get(node.id) ?? [];
+    const stood = was === undefined ? new Map<number, Atom>() : stoodAtoms(atomsOf(was), missing, atomsOf(node), atomsNow);
+    const removed = withAtoms(partedBy(whole.removed, stood.values()), missing, places);
     const found = marksOf(removed, whole.added);
     if (found.length > 0) marks.set(node.id, found);
-    const added = new Set((freshAtoms.get(node.id) ?? []).map(({ index }) => index));
+    const added = new Set(atomsNow.map(({ index }) => index));
     let shown = node;
     if (removed.length > 0) {
-      const cut = cutBlock(node, (texts) => cutsOf(texts, removed));
+      const cut = cutBlock(node, (texts) => cutsOf(texts, removed, stood));
       shown = cut.node;
       const marked = atomMarks(cut.cuts, added);
       if (marked.size > 0) atoms.set(node.id, marked);

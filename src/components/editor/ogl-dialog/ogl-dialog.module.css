@@ -57,7 +57,7 @@
   color: var(--text); padding: 10px 12px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-overflow: ellipsis;
 }
 :global([data-editor-look]) .field textarea { resize: vertical; min-height: 85px; }
-:global([data-editor-look]) .field select { appearance: auto; min-height: revert; }
+:global([data-editor-look]) .field select { min-height: revert; }
 :global([data-editor-look]) .field :is(input, textarea, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 :global([data-editor-look]) .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 :global([data-editor-look]) .grid2 > * { min-width: 0; }

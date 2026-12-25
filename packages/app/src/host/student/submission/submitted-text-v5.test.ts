@@ -45,7 +45,7 @@ describe("v5 list levels in the submitted readers", () => {
   });
 
   it("refuses a v5 text with a level out of range", () => {
-    const bad = { ...v5, nodes: [{ ...item(0, "bulletItem", "x"), level: 3 }] };
+    const bad = { ...v5, nodes: [{ ...item(0, "bulletItem", "x"), level: 9 }] };
     expect(documentBlocks(JSON.stringify(bad)).kind).toBe("unreadable");
   });
 });

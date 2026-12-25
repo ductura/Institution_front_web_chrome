@@ -76,6 +76,37 @@ describe("two versions of a work on one sheet", () => {
   });
 });
 
+describe("a rewritten sentence", () => {
+  it("reads as the old words and then the new ones, not word by word", () => {
+    expect(read([block("a", "Uvod pita što održava takav prostor nakon prve godine rada.")], [block("a", "Uvod pita zašto neki vrtovi opstaju rada.")]))
+      .toEqual(["Uvod pita [-što održava takav prostor nakon prve godine-][+zašto neki vrtovi opstaju+] rada."]);
+    // The words that stayed by chance, "i" and "u", do not part the two sentences.
+    expect(read([block("a", "Rad opisuje male gradske vrtove i njihove stare susjede u središtu grada.")], [block("a", "Rad mjeri koliko često i zašto ljudi dolaze u nove parkove.")]))
+      .toEqual(["Rad [-opisuje male gradske vrtove i njihove stare susjede u središtu grada-][+mjeri koliko često i zašto ljudi dolaze u nove parkove+]."]);
+  });
+
+  it("keeps small corrections apart, and a citation that stayed in its place", () => {
+    expect(read([block("a", "Stari vrtovi okupljaju ljude.")], [block("a", "Novi vrtovi privlače ljude.")])).toEqual(["[-Stari-][+Novi+] vrtovi [-okupljaju-][+privlače+] ljude."]);
+    const kept = mergeVersions([paragraph("a", text("Vrtovi rastu "), citation("s"), text(" brzo danas."))], [paragraph("a", text("Parkovi stoje "), citation("s"), text(" mirno sutra."))]);
+    const [first, last] = kept.nodes[0]!.children.map((child) => (child.type === "text" ? child.text : "|")).join("").split("|");
+    expect([first, last]).toEqual(["Vrtovi rastuParkovi stoje ", " brzo danasmirno sutra."]);
+  });
+
+  it("holds both versions whole, whatever was changed", () => {
+    const words = "vrt i u grad ljudi, rastu. na takav prostor zašto\nneki".split(" ");
+    let at = 7;
+    const next = (n: number) => (at = (at * 48271) % 2147483647) % n;
+    for (let round = 0; round < 400; round++) {
+      const before = Array.from({ length: 1 + next(16) }, () => words[next(words.length)]!);
+      const after = before.flatMap((word) => [[word], [word], [], [words[next(words.length)]!], [word, words[next(words.length)]!]][next(5)]!);
+      const { nodes, marks } = mergeVersions([block("a", before.join(" "))], [block("a", after.join(" "))]);
+      const shown = nodeText(nodes[0]!);
+      const without = (kind: string) => (marks.get("a") ?? []).filter((range) => range.kind === kind).reduceRight((rest, { from, to }) => rest.slice(0, from) + rest.slice(to), shown);
+      expect([without("added"), without("removed")]).toEqual([before.join(" "), after.join(" ")]);
+    }
+  });
+});
+
 /** A block of the newest schema as the sheet reads it: the richer copy beside the plain one. */
 const richBlock = (rich: Record<string, unknown>, children: unknown[] = []) =>
   replayBlockWith({ id: rich.id, type: "paragraph", children } as unknown as DocumentNodeV3, children as DocumentNodeV3["children"], rich as unknown as DocumentNodeV4);
@@ -140,6 +171,41 @@ describe("what changed without a word of the text", () => {
       paragraph("b", text("Prva rečenica rada. "), text("Druga rečenica rada."), note("Vidi prilog."))];
     const later = [block("m", "Ostaje isto."), paragraph("b", text("Prva rečenica rada. ")), paragraph("c", text("Druga rečenica rada."), note("Vidi prilog."))];
     expect([...mergeVersions(work, later).atoms].map(([id, kinds]) => [id, [...kinds.values()]])).toEqual([["a", ["removed"]]]);
+  });
+
+  it("keeps what is gone on its side of a citation that stayed", () => {
+    const shown = (before: DocumentNodeV3, after: DocumentNodeV3) => mergeVersions([before], [after]).nodes[0]!.children.map((child) => (child.type === "text" ? child.text : (child as { sourceId: string }).sourceId)).join("|");
+    expect(shown(paragraph("a", text("Rastu"), citation("K"), text(" u gradu.")), paragraph("a", citation("K"), text("Cvatu u gradu.")))).toBe("Rastu|K|Cvatu u gradu.");
+    expect(shown(paragraph("a", citation("A"), citation("B"), text("Vrtovi.")), paragraph("a", citation("B"), text("Parkovi.")))).toMatch(/^A\|B\|/);
+    expect(shown(paragraph("a", text("Vrtovi rastu."), citation("A"), citation("B")), paragraph("a", text("Vrtovi rastu."), citation("A")))).toBe("Vrtovi rastu.|A|B");
+  });
+
+  it("puts every removed citation back among the words it stood between, and keeps the later version exact", () => {
+    const words = "vrt i u grad ljudi rastu na takav prostor zašto neki".split(" ");
+    let at = 7;
+    const next = (n: number) => (at = (at * 48271) % 2147483647) % n;
+    const node = (parts: string[]) => paragraph("a", ...parts.map((part) => (part.startsWith("#") ? citation(part) : text(`${part} `))));
+    const plain = (parts: string[]) => parts.join("").replaceAll(" ", "");
+    for (let round = 0; round < 1000; round++) {
+      let id = 0;
+      const before = Array.from({ length: 2 + next(12) }, () => (next(4) === 0 ? `#${id++};` : words[next(words.length)]!));
+      const after = before.flatMap((part) => [[part], [part], [], [part.startsWith("#") ? `#${id++};` : words[next(words.length)]!], [part, words[next(words.length)]!]][next(5)]!);
+      const { nodes, marks, atoms } = mergeVersions([node(before)], [node(after)]);
+      const without = (kind: string) => {
+        let start = 0;
+        return nodes[0]!.children.map((child, i) => {
+          if (child.type !== "text") return atoms.get("a")?.get(i) === kind ? "" : (child as { sourceId: string }).sourceId;
+          const from = start;
+          start += child.text.length;
+          return [...child.text].filter((_, n) => !(marks.get("a") ?? []).some((mark) => mark.kind === kind && mark.from <= from + n && from + n < mark.to)).join("");
+        });
+      };
+      expect(plain(without("removed"))).toBe(plain(after));
+      // A citation that stayed stands where the later version has it.
+      const stayed = new Set(after);
+      const moved = (parts: string[]) => plain(parts.filter((part) => !(part.startsWith("#") && stayed.has(part))));
+      expect(moved(without("added"))).toBe(moved(before));
+    }
   });
 
   it("keeps a note inside removed words, and the words around it as they were", () => {

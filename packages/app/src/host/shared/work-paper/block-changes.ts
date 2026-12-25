@@ -27,7 +27,8 @@ function shapeOf(node: DocumentNodeV3): string {
   return keyOf(shape.level === 0 ? { ...shape, level: undefined } : shape);
 }
 
-function atomsOf(node: DocumentNodeV3): Atom[] {
+/** Every citation, note, cross reference and formula of a block, in order. */
+export function atomsOf(node: DocumentNodeV3): Atom[] {
   const block = replayRichBlock(node);
   const inline: readonly object[] | undefined = block?.type === "box" ? block.children.flatMap((p) => p.children)
     : block && "children" in block ? block.children : undefined;
@@ -40,6 +41,9 @@ function atomsOf(node: DocumentNodeV3): Atom[] {
   });
   return out;
 }
+
+/** Where the block's atoms stand among the characters of its text. */
+export const atomPlaces = (node: DocumentNodeV3): number[] => atomsOf(node).map(({ from }) => from);
 
 /** `list` without one item for each item of `other` that is the same; of equal ones the first go. */
 function without<T extends { readonly key: string }>(list: readonly T[], other: readonly { readonly key: string }[]): T[] {
