@@ -11,6 +11,7 @@ import {
   SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
 } from "./local-model";
 import { localExportText as t } from "./messages.hr";
+import { everyRowFits } from "./table-fit";
 
 export type LocalImage = {
   readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg";
@@ -52,6 +53,7 @@ type Ctx = {
   readonly media: { name: string; data: Uint8Array }[];
   readonly notes: Set<ExportNote>;
   textWidth: number;
+  textHeight: number;
 };
 
 function relation(ctx: Ctx, type: string, target: string, external = false): string {
@@ -130,6 +132,9 @@ const sourceLine = (source: string | undefined): string => (source ? styled("Cap
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
   const width = Math.floor(ctx.textWidth / columns);
+  const whole = everyRowFits(node, width, ctx.textHeight);
+  // Above a merged area taller than a page LibreOffice can lose text for the sake of a repeated heading row.
+  const repeats = node.header && (whole || !node.merges?.some((m) => m.rowSpan > 1));
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
@@ -147,7 +152,8 @@ function table(node: TableNode, ctx: Ctx): string {
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
       c += span;
     }
-    return `<w:tr><w:trPr><w:cantSplit/>${node.header && r === 0 ? "<w:tblHeader/>" : ""}</w:trPr>${cells}</w:tr>`;
+    const props = `${whole ? "<w:cantSplit/>" : ""}${repeats && r === 0 ? "<w:tblHeader/>" : ""}`;
+    return `<w:tr>${props && `<w:trPr>${props}</w:trPr>`}${cells}</w:tr>`;
   }).join("");
   const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
@@ -302,7 +308,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0,
+    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");
@@ -331,6 +337,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
     nodesOf(doc).forEach((node, i) => {
       turn((node.type === "table" || node.type === "image") && node.landscape);
       ctx.textWidth = widthOf(landscape);
+      ctx.textHeight = (landscape ? PAGE.width : PAGE.height) - twips(margins.top) - twips(margins.bottom);
       body += block(node, places[i]!, lists.ids[i]!, ctx);
     });
     literature = ctx.cite.entries();

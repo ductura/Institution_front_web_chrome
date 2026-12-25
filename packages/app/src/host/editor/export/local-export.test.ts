@@ -160,6 +160,22 @@ describe("LM-E1-WEB local .docx", () => {
       expect(await htmlOf()).toContain("tr{break-inside:avoid}");
     });
 
+    it("marks no row as whole in a Word file's table with a row that may be taller than a page, so no text is cut off", async () => {
+      // Seven narrow columns, where each of these words takes two lines: 20 of them surely fit a page, 28 may not.
+      const row = (count: number) => [Array.from({ length: count }, () => "izmišljenost").join(" "), "", "", "", "", "", ""];
+      const head = ["A", "", "", "", "", "", ""];
+      const count = async (tag: string, extra: object) => (await docxOf([table(extra)])).body.split(`<w:${tag}/>`).length - 1;
+      const marked = (extra: object) => count("cantSplit", extra);
+      expect(await marked({ rows: [head, row(20), row(1)] })).toBe(3);
+      expect(await marked({ rows: [head, row(28), row(1)] })).toBe(0);
+      const merged = (count: number) => ({ rows: [head, row(count), row(0)], merges: [{ row: 1, column: 0, rowSpan: 2, columnSpan: 1 }] });
+      expect(await marked(merged(28))).toBe(0);
+      // Nor is the heading row repeated above a merged area that may be taller than a page.
+      expect(await Promise.all([merged(28), merged(20), { rows: [head, row(28), row(1)] }].map((extra) => count("tblHeader", extra)))).toEqual([0, 1, 1]);
+      // The wider columns of a page laid on its side hold each word on one line.
+      expect(await marked({ rows: [head, row(28), row(1)], landscape: true })).toBe(3);
+    });
+
     it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {
       expect(await htmlOf()).toContain("<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td>");
       const tied = { rows: [["A", "B"], ["", "2"], ["3", "4"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] };
