@@ -364,7 +364,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
-                <CommentsHost feed={feed} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+                <CommentsHost feed={feed} notesId={assignmentId} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).

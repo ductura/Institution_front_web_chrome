@@ -130,6 +130,9 @@ export function withQuestionRemoved(n: WorkNotes, id: string, questionId: string
   return { ...n, questions: { ...n.questions, [id]: (n.questions[id] ?? []).filter((x) => x.id !== questionId) } };
 }
 
+/** Where a question goes that belongs to the whole work and to no chapter. */
+export const OWN_QUESTIONS = "rad";
+
 /** Every collected question in one list, as the preparation for the consultation takes them. */
 export const allQuestions = (n: WorkNotes): string[] => Object.values(n.questions).flatMap((list) => list.map((x) => x.text));
 

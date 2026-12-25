@@ -180,7 +180,10 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // The opened card moves to the top of the list; the focus goes with it. A step from the foot leaves the focus on its arrow.
   const focusCard = useRef(false);
   useEffect(() => {
-    if (chosen && focusCard.current) [...listRef.current?.querySelectorAll<HTMLElement>("[data-cid]") ?? []].find((el) => el.dataset.cid === chosen.id)?.focus();
+    const card = chosen ? [...listRef.current?.querySelectorAll<HTMLElement>("[data-cid]") ?? []].find((el) => el.dataset.cid === chosen.id) : undefined;
+    if (focusCard.current) card?.focus();
+    // By now the card stands at its new place in the list.
+    else if (typeof card?.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
     focusCard.current = false;
   }, [chosen]);
   const [walk, setWalk] = useState<WalkState | null>(null);
@@ -333,8 +336,6 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setCursor(next.id);
     setChosen({ id: next.id, resolved: next.resolved });
     if (!next.place.lost) onJump(next.place);
-    const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
-    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   };
   stepRef.current = step;
   const focusId = activeId ?? (at >= 0 ? cursor : null);
