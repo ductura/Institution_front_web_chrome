@@ -66,16 +66,18 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | 0 | `jednako u svemu što je izmjereno` |
 | 1 | ima razlika |
 | 2 | neispravan opis |
-| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata, nijedna kontrola, razvojni način, popis probnih podataka ne postoji, `--svi` bez ijednog opisa). To nije dokaz jednakosti. |
+| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata, nijedna kontrola, razvojni način, izgradnja s nespremljenim izmjenama, popis probnih podataka ne postoji, `--svi` bez ijednog opisa). To nije dokaz jednakosti. |
 
 ## Gotova izgradnja
 
 Mjerodavna je samo gotova izgradnja (`next build` + `next start`). U razvojnom načinu dio stilova stigne drugim redom ili uopće ne stigne, pa „bez razlika” ondje nije dokaz.
 
-- `nas.adresa` bez poslužitelja, npr. `/aplikacija/student`: alat sam izgradi i pokrene našu aplikaciju, jednom za sve opise, i ugasi je na kraju. Odgovore daje `priprema`; aplikacija ne zove nijedan poslužitelj.
-- `--bez-izgradnje` pokreće zatečenu izgradnju. Brže je za rad, a u dokazu piše da verzija nije potvrđena.
+- `nas.adresa` bez poslužitelja, npr. `/aplikacija/student`: alat sam izgradi i pokrene našu aplikaciju, jednom za sve opise, i ugasi je na kraju, i kad se usporedba prekine. Gradi u svoju mapu (`packages/app/.next/usporedba`), pa ne smeta izgradnji ni razvojnom načinu s kojima radiš. Odgovore daje `priprema`; aplikacija ne zove nijedan poslužitelj.
+- Dokaz navodi commit i nespremljene izmjene u trenutku izgradnje. Izgradnja s nespremljenim izmjenama nije izlaz 0.
+- `--bez-izgradnje` pokreće izgradnju iz prethodne usporedbe. Brže je za rad, ali nikad nije izlaz 0.
+- Ako se aplikacija ne izgradi ili ne pokrene, izlaz je 3.
 - Puna adresa: poslužitelj pokreni sam, iz gotove izgradnje. Prepozna li alat razvojni način, to napiše i izlaz ne može biti 0.
-- Imena klasa iz `*.module.css` u gotovoj su izgradnji skraćena, pa opis sa selektorom `[class*=…]` nije ispravan. Koristi data-atribut, ulogu ili `aria-*`. Za učitavanje aplikacije prije otvaranja zaslona: `[aria-busy=true], [data-ulaz]`.
+- Imena klasa iz `*.module.css` u gotovoj su izgradnji skraćena, pa opis s našim selektorom `[class*=…]` nije ispravan. Na strani uzora smije ostati. Koristi data-atribut, ulogu ili `aria-*`. Za učitavanje aplikacije prije otvaranja zaslona: `[aria-busy=true], [data-ulaz]`.
 
 ## Opis
 

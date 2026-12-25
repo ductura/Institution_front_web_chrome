@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokre
 import { ocisti, zakljucak } from "./izvjestaj.mjs";
 import { mete } from "./pravila.mjs";
 import { posluzi } from "./posluzitelj.mjs";
-import { jeNasa, jeRazvojna } from "./aplikacija.mjs";
+import { jeNasa, jeRazvojna, pokreni } from "./aplikacija.mjs";
 import { izborPreglednika, nadjiOpise, otporan, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
@@ -248,4 +248,17 @@ test("a description may not point at a module's class, whose name a finished bui
   const opis = (selektor) => ({ uzor: { adresa: "a.html" }, nas: { adresa: "/aplikacija" }, odstupanja: [{ selektor, svojstvo: "pokret", razlog: "r" }] });
   for (const x of ["[class*=RouteLoading]", ".a, [ class ^= 'Forms-module' ]", "[class~=x]"]) assert.match(provjeriOpis(opis(x))[0] ?? "", /gotovoj izgradnji/, x);
   assert.deepEqual(provjeriOpis(opis("[aria-busy=true], [data-ulaz], .fr-logo")), []);
+  const par = (uzor, nas) => ({ uzor: { adresa: "a.html", cekaj: uzor }, nas: { adresa: "/aplikacija", cekaj: nas }, korijeni: [[uzor, nas]], stanja: [{ ime: "a", koraci: [["klik", uzor]], koraciNas: [["klik", nas]] }] });
+  assert.equal(provjeriOpis(par(".a", "[class*=Reader]")).length, 3, "cekaj, korijeni and koraciNas on our side");
+  assert.deepEqual(provjeriOpis(par("[class*=reader]", "[data-citac]")), [], "the original's classes are stable");
+});
+
+test("a stopped program takes its children with it", async () => {
+  const dijete = "setInterval(()=>{},1000)";
+  const { p, zatvori } = pokreni(["-e", `const c=require("node:child_process").spawn(process.execPath,["-e",${JSON.stringify(dijete)}]);console.log(c.pid);${dijete}`], { stdio: ["ignore", "pipe", "inherit"] });
+  const pid = Number(await new Promise((r) => { p.stdout.once("data", (x) => { r(String(x)); }); }));
+  const zivi = () => { try { process.kill(pid, 0); return !existsSync(`/proc/${pid}/status`) || !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, "utf8")); } catch { return false; } };
+  try { assert.ok(zivi()); } finally { zatvori(); }
+  for (const kraj = Date.now() + 5000; zivi() && Date.now() < kraj;) await new Promise((r) => { setTimeout(r, 50); });
+  assert.ok(!zivi());
 });
