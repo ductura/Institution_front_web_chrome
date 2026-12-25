@@ -120,3 +120,28 @@ it("chooses the session a return from the replay names, and moves the focus to i
   expect(host.querySelector("#odabrana-sesija")!.textContent).toBe(text.sessionOf(1, 2));
   expect(document.activeElement).toBe(host.querySelector("#odabrana-sesija"));
 });
+
+it("takes the figures, the speed and the marked session away when the next reading fails, and gives them back after it (R-203)", async () => {
+  expect(await draw({ sessionRestores: restores(false) })).toMatch(/\d+ riječi\/min/);
+  const again = async (of: SummaryOutcome) => {
+    await act(async () => { root.render(h(WorkOverview, { documentId: "izmisljeni-rad", summary: of, replayHref: null })); });
+    await settle();
+  };
+  await again({ kind: "unavailable" });
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(text.timelineUnavailable);
+  expect(columns()).toHaveLength(0);
+  // The heading is the only other text left: no figure, no speed, no claim of an empty or a damaged record.
+  expect(host.textContent).toBe(`${text.timeline}${text.timelineUnavailable}`);
+  await again(summary());
+  expect(columns()).toHaveLength(items.length);
+  expect(host.textContent).toMatch(/\d+ riječi\/min/);
+});
+
+it("does not show the speed of one work at another while its rhythm is read (R-203)", async () => {
+  expect(await draw({ sessionRestores: restores(false) })).toMatch(/\d+ riječi\/min/);
+  serve({ sessionRestores: restores(false) }, false);
+  await act(async () => { root.render(h(WorkOverview, { documentId: "drugi-ogledni-rad", summary: summary(), replayHref: null })); });
+  expect(host.textContent).not.toMatch(/riječi\/min/);
+  await settle();
+  expect(host.textContent).not.toMatch(/riječi\/min/);
+});

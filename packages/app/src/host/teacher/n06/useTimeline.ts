@@ -4,10 +4,16 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { workFrameMessages as text } from "./messages.hr";
 import { sessionRows, type SessionRow } from "./timeline-model";
 import { readTimelineRhythm, readTimelineWords, type TimelineWords } from "./timeline-read";
 
 type Bursts = readonly { gapsMs: readonly number[]; recordedAt: string }[];
+
+/** R-203: a summary that is still read or cannot be read is never told as a work without sessions. */
+export function noSessionsText(summary: SummaryOutcome | null): string {
+  return summary === null ? text.timelineLoading : summary.kind === "ok" ? text.timelineEmpty : text.timelineUnavailable;
+}
 
 export function useTimeline(documentId: string, summary: SummaryOutcome | null): {
   readonly rows: readonly SessionRow[];
@@ -15,13 +21,15 @@ export function useTimeline(documentId: string, summary: SummaryOutcome | null):
   readonly bursts: Bursts | null;
   readonly known: TimelineWords | null;
 } {
-  const [bursts, setBursts] = useState<Bursts | null>(null);
+  const [rhythm, setRhythm] = useState<{ readonly of: string; readonly bursts: Bursts | null } | null>(null);
   useEffect(() => {
     let live = true;
-    void readTimelineRhythm(documentId).then((b) => { if (live) setBursts(b); });
+    void readTimelineRhythm(documentId).then((b) => { if (live) setRhythm({ of: documentId, bursts: b }); });
     return () => { live = false; };
   }, [documentId]);
   const read = summary?.kind === "ok" ? summary.summary : null;
+  // R-203: the rhythm goes with the summary, so neither an earlier reading nor another work leaves its speed behind.
+  const bursts = read !== null && rhythm?.of === documentId ? rhythm.bursts : null;
   const items = read?.sessions.items;
   const [added, setAdded] = useState<{ readonly of: typeof items; readonly read: TimelineWords | null } | null>(null);
   useEffect(() => {

@@ -13,7 +13,7 @@ import { workFrameMessages as text } from "./messages.hr";
 import { totals } from "./timeline-model";
 import styles from "./timeline.module.css";
 import MiniSessions from "./MiniSessions";
-import { useTimeline } from "./useTimeline";
+import { noSessionsText, useTimeline } from "./useTimeline";
 import WorkShare from "./WorkShare";
 
 /** A whole number that counts up once when it first shows; the final figure is in the markup from the start. */
@@ -47,7 +47,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         <a href={summaryHref}>{text.timelineMore}<LinkArrow /></a>
       </header>
-      {sum === null ? <p className={styles.muted}>{text.timelineEmpty}</p> : <>
+      {sum === null ? <p className={styles.muted} role="status">{noSessionsText(summary)}</p> : <>
         <div className={styles.board}>
         <dl className={styles.stats}>
           <div><dt>{text.statWriting}</dt><dd><b>{duration(sum.minutes)}</b></dd></div>

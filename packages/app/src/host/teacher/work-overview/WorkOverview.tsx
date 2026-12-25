@@ -9,7 +9,7 @@ import type { SummaryOutcome } from "@/client/process-summary";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
 import { pauseText, rhythmOf, sessionShare, totals } from "../n06/timeline-model";
-import { useTimeline } from "../n06/useTimeline";
+import { noSessionsText, useTimeline } from "../n06/useTimeline";
 import WorkShare from "../n06/WorkShare";
 import { KindIcon } from "../n09/KindIcon";
 import { rhythmMessages } from "../review/rhythm/messages.hr";
@@ -70,7 +70,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
         </ul>}
         {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
-      {sum === null ? <p className={styles.quiet}>{text.timelineEmpty}</p> : <>
+      {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
         <SessionColumns columns={columns} by={by} chosen={chosen} onChoose={setChosen} length={duration}>
           {open !== null && (
             <div className={styles.session}>
