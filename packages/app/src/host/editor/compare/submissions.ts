@@ -2,7 +2,8 @@
 // comparison come from the routes the history already uses, the word marks from the shared `diffRows`.
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readTimeMachineVersions } from "../../../../../../src/client/time-machine.ts";
-import { diffRows, submittedVersions, type N11Block, type N11Part } from "../../teacher/n11/model";
+import { diffRows, submittedVersions, type N11Block } from "../../teacher/n11/model";
+import type { WordPart } from "../../shared/text-diff/word-diff";
 import { historyRows } from "../work-history/work-history";
 import { submissionCompareHr as t } from "./messages.hr";
 
@@ -35,8 +36,8 @@ export async function readSubmissions(documentId: string, assignmentId?: string)
 }
 
 /** Changed words with nothing but space between them are one phrase, the deleted one before the added one, as in the sample. */
-export function phrases(parts: readonly N11Part[]): readonly N11Part[] {
-  const out: N11Part[] = [];
+export function phrases(parts: readonly WordPart[]): readonly WordPart[] {
+  const out: WordPart[] = [];
   let removed = "";
   let added = "";
   const flush = () => {
@@ -55,7 +56,7 @@ export function phrases(parts: readonly N11Part[]): readonly N11Part[] {
 }
 
 /** The changed paragraphs in the order of the text; an empty paragraph that came or went is not a change of the text. */
-export function changedParagraphs(blocks: readonly N11Block[]): readonly (readonly N11Part[])[] {
+export function changedParagraphs(blocks: readonly N11Block[]): readonly (readonly WordPart[])[] {
   return diffRows(blocks).flatMap((row) => row.change === "changed" ? [phrases(row.parts)]
     : row.change === "unchanged" || !row.text.trim() ? [] : [[{ kind: row.change, text: row.text }]]);
 }

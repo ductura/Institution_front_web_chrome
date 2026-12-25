@@ -68,14 +68,14 @@ export async function readRevisionRequest(call: RevisionCall, assignmentId: stri
   return kind === "ready" ? { kind, request } : { kind };
 }
 
-/** Keep only the newest date and deadline for each assignment. Never expose a partial list. */
-export async function readReturnsByAssignment(call: RevisionCall): Promise<ReadonlyMap<string, { dueAt: string | null; createdAt: string }> | null> {
-  const byAssignment = new Map<string, { dueAt: string | null; createdAt: string }>();
+/** Keep only the newest date, deadline and comment for each assignment. Never expose a partial list. */
+export async function readReturnsByAssignment(call: RevisionCall): Promise<ReadonlyMap<string, { dueAt: string | null; createdAt: string; comment?: string }> | null> {
+  const byAssignment = new Map<string, { dueAt: string | null; createdAt: string; comment?: string }>();
   const kind = await readPages(call, rows => {
     for (const n of rows) {
       const key = n.targetId.toLowerCase();
       const known = byAssignment.get(key);
-      if (!known || known.createdAt < n.createdAt) byAssignment.set(key, { dueAt: n.revisionDueAt, createdAt: n.createdAt });
+      if (!known || known.createdAt < n.createdAt) byAssignment.set(key, { dueAt: n.revisionDueAt, createdAt: n.createdAt, comment: n.comment });
     }
     return false;
   });

@@ -544,3 +544,22 @@ it("keeps all first-level reader chapters and jumps to each stable destination",
   expect(host.querySelectorAll(".outline__link")).toHaveLength(2);
   expect(host.querySelector("nav .rail-empty")).toBeNull();
 });
+
+// Panel uređivača: the writing help stands under the row of the chapter the cursor is in; its row folds it and opens it again.
+it.each(["a", "b", "c"] as const)("layout %s: the chapter's help opens under its own row and folds with it", (layout) => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined}
+    sections={{ lead: <p data-lead="">Ogledni korak</p>, coach: (id) => <p data-coach={id}>Ogledna pomoć</p> }} />));
+  expect(host.querySelector("[data-lead]")).not.toBeNull();
+  const row = (name: string) => [...host.querySelectorAll<HTMLElement>("li.outline__item")].find((li) => li.textContent?.includes(name))!;
+  const link = (name: string) => row(name).querySelector<HTMLButtonElement>(".outline__link")!;
+  act(() => link("Drugo ogledno poglavlje").click());
+  expect(host.querySelectorAll("[data-coach]")).toHaveLength(1);
+  expect(row("Drugo ogledno poglavlje").querySelector("[data-coach]")).not.toBeNull();
+  expect(link("Drugo ogledno poglavlje").getAttribute("aria-expanded")).toBe("true");
+  act(() => link("Drugo ogledno poglavlje").click());
+  expect(host.querySelector("[data-coach]")).toBeNull();
+  expect(link("Drugo ogledno poglavlje").getAttribute("aria-expanded")).toBe("false");
+  act(() => link("Drugo ogledno poglavlje").click());
+  expect(host.querySelector("[data-coach]")).not.toBeNull();
+});

@@ -115,6 +115,42 @@ describe("LM-E1-WEB local .docx", () => {
     expect(out.notes).toEqual(["formula-as-tex"]);
   });
 
+  it("puts the titles where the faculty wants them, the source last, and the word \"Izvor:\" once", async () => {
+    const nodes = [
+      { type: "table", id: id(3), rows: [["A"]], header: false, stripes: false, landscape: false, title: "Podaci", source: "Izvor: zbirka" },
+      { type: "image", id: id(4), widthPercent: 100, align: "center", landscape: false, attachmentId: id(9), attachmentSha256: (await sha256Hex(PNG))!, title: "Prikaz", source: "zbirka" },
+    ];
+    const orderOf = async (captions?: LocalExportInput["captions"]) => {
+      const { body } = await docxOf(nodes, { captions });
+      const print = await exportLocalPrint(await requestOf(nodes, { captions }));
+      if (!print.ok) throw new Error(print.reason);
+      const order = (text: string) => [...text.matchAll(/<w:tbl>|<table>|<w:drawing>|<img |Podaci|Prikaz(?=<\/)|Izvor: zbirka/gu)].map(([part]) => part);
+      expect(body + print.html).not.toMatch(/Izvor: Izvor:/u);
+      return [order(body), order(print.html)];
+    };
+    expect(await orderOf()).toEqual([
+      ["Podaci", "<w:tbl>", "Izvor: zbirka", "<w:drawing>", "Prikaz", "Izvor: zbirka"], ["Podaci", "<table>", "Izvor: zbirka", "<img ", "Prikaz", "Izvor: zbirka"]]);
+    expect(await orderOf({ table: "below", figure: "above" })).toEqual([
+      ["<w:tbl>", "Podaci", "Izvor: zbirka", "Prikaz", "<w:drawing>", "Izvor: zbirka"], ["<table>", "Podaci", "Izvor: zbirka", "Prikaz", "<img ", "Izvor: zbirka"]]);
+  });
+
+  // Faculty guides draw a table with lines above, under the heading row and below, and none down the sides.
+  it("draws a table with three lines and no vertical ones, in the file and on the printed page", async () => {
+    const { body } = await docxOf(await work());
+    const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
+    expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(["top", "bottom"]);
+    const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
+    expect(rows).toEqual([["bottom", "bottom"], []]);
+    expect(body).not.toMatch(/<w:(left|right|insideH|insideV) w:val/);
+
+    const out = await exportLocalPrint(await requestOf(await work()));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.html).toContain("border:solid #000;border-width:1px 0}");
+    expect(out.html).toContain("th{border-bottom:1px solid #000}");
+    expect(out.html).toContain("vertical-align:top}");
+    expect(out.html).not.toContain("th,td{border");
+  });
+
   // The same rule as in the exports of the server (DAN-1678).
   describe("the title of the list of sources", () => {
     const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });

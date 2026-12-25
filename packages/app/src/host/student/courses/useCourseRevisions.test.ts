@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { openDeadlines, progressOf } from "./model";
 import type { Course, WorkState } from "./read";
 import { courseRevisions, revisionView } from "./useCourseRevisions";
 
@@ -16,8 +15,8 @@ describe("course revisions", () => {
   it("uses the revision deadline and open status for the course summary, without modifying the server read", () => {
     const view = revisionView([course], states, courseRevisions(read, returns));
     const tasks = view.courses[0]!.assignments;
-    expect(openDeadlines(tasks, view.states, Date.parse(createdAt))).toEqual([{ id: "A", title: "Esej", dueAt }]);
-    expect(progressOf(tasks, view.states)).toEqual({ done: 0, total: 1 });
+    expect(tasks).toEqual([{ id: "A", title: "Esej", dueAt, extendedDueAt: null, noticeFirst: false }]);
+    expect(view.states?.get("A")).toBe("in_progress");
     expect(states.get("A")).toBe("submitted");
     expect(assignment.extendedDueAt).toBe("2026-12-30T09:00:00Z");
   });

@@ -1,5 +1,5 @@
-import { NotificationBell, type NotificationBellLabels, type NotificationEntry } from "@ductura/ui";
-import type { ReactNode } from "react";
+import { Button, NotificationBell, type NotificationBellLabels, type NotificationEntry } from "@ductura/ui";
+import { useState, type ReactNode } from "react";
 
 import type { CatalogState } from "./coverage";
 
@@ -35,6 +35,7 @@ const LABELS: NotificationBellLabels = {
   hideRest: "Sakrij",
   dueIn: (days) => (days === 0 ? "Rok je danas" : days === 1 ? "Još 1 dan" : `Još ${days} dana`),
   toastClose: "Zatvori",
+  toastMany: (n) => `${n} nove obavijesti`,
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
@@ -67,12 +68,28 @@ const bell = (note: string, props: { entries?: NotificationEntry[]; unread?: num
   </div>
 );
 
+const ARRIVING: NotificationEntry[] = [
+  { id: "n4", text: "Novi komentar uz rad", about: "Esej o oglednom gradu", when: "20. 11. 2026. 15:10", read: false, href: "/ogledni-rad", kind: "comment", at: "2026-11-20T14:10:00.000Z" },
+  { id: "n5", text: "Nova verzija zadatka", when: "20. 11. 2026. 15:11", read: false, href: "/ogledni-zadatak", kind: "assignment", at: "2026-11-20T14:11:00.000Z" },
+];
+
+/** The short card shows only when a line arrives, so a button brings one; the second press joins them in one card. */
+function Arriving() {
+  const [came, setCame] = useState(0);
+  return (
+    <>
+      {bell("Kratka kartica javlja novu obavijest i sama nestaje.", { entries: [...ARRIVING.slice(0, came), ...ENTRIES], unread: 2 + came })}
+      <Button onClick={() => setCame((n) => (n + 1) % (ARRIVING.length + 1))}>Nova obavijest</Button>
+    </>
+  );
+}
+
 export const notificationBellEntries = {
   NotificationBell: {
     prazno: () => bell("Nema obavijesti."),
     učitavanje: () => bell("Prije prvog čitanja zvonce ne pokazuje broj."),
     greška: () => bell("Obavijesti trenutačno nisu dostupne.", { entries: ENTRIES, unread: 2, status: "unavailable" }),
-    puno: () => bell("Nepročitanih obavijesti: 2", { entries: ENTRIES, unread: 2 }),
+    puno: () => <Arriving />,
     onemogućeno: () => bell("Obavijesti još nisu uključene.", { status: "unavailable" }),
   } satisfies Record<CatalogState, () => ReactNode>,
 };

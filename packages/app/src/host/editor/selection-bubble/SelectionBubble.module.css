@@ -1,7 +1,7 @@
 /* ED-75: the bubble beside the selected text (prototype editor.css #selBub). */
 .bubble {
   position: fixed; z-index: 38; display: flex; align-items: center; gap: 2px; padding: 4px;
-  background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
   box-shadow: var(--lift); font-family: var(--ff-ui); font-size: 12.5px;
   max-width: var(--bubble-room); overflow-x: auto; scrollbar-width: none;
 }
@@ -17,14 +17,14 @@
 .bubble:has([data-marker-pop]) { overflow: visible; }
 .markerPop {
   position: absolute; left: 0; top: calc(100% + 6px); width: 260px; padding: 8px;
-  background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
   box-shadow: var(--lift); color: var(--ink);
 }
 /* ED-ODABIR-KRATKI: "Više" widens the selection; its two choices hang under the bubble's right end. */
 .bubble:has([data-more-pop]) { overflow: visible; }
 .morePop {
   position: absolute; right: 0; top: calc(100% + 6px); display: grid; min-width: 180px; padding: 4px;
-  background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  background: var(--menu-ground); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
   box-shadow: var(--lift);
 }
 .morePop > button {
@@ -39,7 +39,7 @@
 /* The plus beside the caret: comments the whole sentence. 34 px, 44 px to touch on a phone. */
 .plus {
   position: fixed; z-index: 37; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-  border: 1px solid var(--raised-rule, var(--rule)); border-radius: 50%; background: var(--raised); color: var(--ink);
+  border: 1px solid var(--raised-rule, var(--rule)); border-radius: 50%; background: var(--menu-ground); color: var(--ink);
   box-shadow: var(--lift); cursor: pointer;
 }
 .plus:hover { background: var(--hover); }

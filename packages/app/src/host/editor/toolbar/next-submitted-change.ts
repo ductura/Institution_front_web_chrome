@@ -1,13 +1,9 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
-import { validateDocumentV4, validateDocumentV5, validateVersionedDocument } from "@/domain/document";
 import { readTimeMachineVersion, readTimeMachineVersions } from "@/client/time-machine";
 import { CITATION_MARK, readReviewDoc } from "@/components/editor/review/model";
-import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop";
-import { canonicalToTiptapV2 } from "../../../../../editor-core/src/editor/interop-v2";
-import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
-import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { savedJson } from "../../shared/work-paper/saved-work";
 import { versionText } from "../../student/time-machine/model";
 import { workHistoryHr } from "../work-history/messages.hr";
 import { historyRows } from "../work-history/work-history";
@@ -85,14 +81,7 @@ export async function readSubmittedChanges(editor: Editor, documentId: string): 
   if (editor.isDestroyed) return null;
 
   try {
-    const raw: unknown = JSON.parse(saved.document);
-    const previous = validateVersionedDocument(raw);
-    const v4 = validateDocumentV4(raw);
-    const v5 = validateDocumentV5(raw);
-    const doc = previous.ok ? previous.doc : null;
-    const json = v5.ok ? canonicalToTiptapV4(v5.doc) : v4.ok ? canonicalToTiptapV4(v4.doc)
-      : doc?.schemaVersion === 3 ? canonicalToTiptapV3(doc)
-      : doc?.schemaVersion === 2 ? canonicalToTiptapV2(doc) : doc ? canonicalToTiptap(doc) : null;
+    const json = savedJson(saved.document);
     if (!json) return { kind: "notice", message: unavailable };
     const baseline = readTexts(editor.schema.nodeFromJSON(json));
     const current = readTexts(editor.state.doc);

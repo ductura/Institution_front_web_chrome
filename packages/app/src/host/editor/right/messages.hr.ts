@@ -144,7 +144,8 @@ export const countersHr = {
 export const provjeraHr = {
   title: "Provjera",
   rules: "Pravila profila",
-  toReview: (n: number) => `Za pregled ${n}`,
+  /** The heading while something is open. */
+  left: (n: number) => `Još ${n} ${plural(n, "stvar", "stvari", "stvari")} prije predaje`,
   nothingOpen: "Nema otvorenih upozorenja",
   cardText: "Usporedba s odabranim profilom i uputama zadatka.",
   chapters: "Poglavlja",

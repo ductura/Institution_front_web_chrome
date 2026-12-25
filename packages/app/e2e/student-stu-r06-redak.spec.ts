@@ -1,4 +1,4 @@
-// F4-STU-R06 (PAR2-A3): the task row reads the same on E-2 and E-3. One deadline tag ("Rok je danas" only on
+// F4-STU-R06 (PAR2-A3): the task row reads the same on E-2 and E-3. One reading of the deadline ("danas" only on
 // today's Zagreb date), the year as "2026./27.", the same text for an expired sign-in, and the main nav named
 // "Glavna navigacija". Every person, course and identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
@@ -44,30 +44,28 @@ async function nav(page: Page) {
   await expect(page.getByRole("navigation", { name: "Radni prostor", exact: true })).toHaveCount(0);
 }
 
-test("one deadline tag for the same rows on /aplikacija/student/moji-zadaci (PAR2-A3)", async ({ page }) => {
+test("one reading of the deadline for the same rows on /aplikacija/student/moji-zadaci (PAR2-A3)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-zadaci");
-  const today = page.getByRole("listitem").filter({ hasText: "Esej o oglednom gradu" });
-  const tomorrow = page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" }).last();
-  await expect(today.getByText("Rok je danas", { exact: true })).toBeVisible();
-  await expect(tomorrow.getByText("Rok za 1 dan", { exact: true })).toBeVisible();
-  await expect(tomorrow.getByText("Rok je danas", { exact: true })).toHaveCount(0);
+  const today = page.locator(`#mz-${TODAY}`);
+  const tomorrow = page.locator(`#mz-${TOMORROW}`);
+  await expect(today.getByText("danas", { exact: true })).toBeVisible();
+  await expect(tomorrow.getByText("sutra", { exact: true })).toBeVisible();
+  await expect(tomorrow.getByText("danas", { exact: true })).toHaveCount(0);
   await nav(page);
   await axe(page);
 });
 
-// Daniel 6. 12.: Moji kolegiji lists only the courses (no task rows); the same Zagreb day reads in the course
-// summary: the next deadline is today's task, badged "danas", not the one 22 h ahead.
-test("the course summary on /aplikacija/student/moji-kolegiji reads the same Zagreb day (PAR2-A3)", async ({ page }) => {
+// The same Zagreb day reads in the row of the course: the next deadline is today's task, "danas", not the one 22 h ahead.
+test("the course row on /aplikacija/student/moji-kolegiji reads the same Zagreb day (PAR2-A3)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-kolegiji");
-  const course = page.locator(`section[aria-labelledby="kolegij-${COURSE}"]`);
+  const course = page.locator(`#kolegij-${COURSE}`);
   await expect(course.getByText("Esej o oglednom gradu", { exact: true })).toBeVisible();
   await expect(course.getByText("danas", { exact: true })).toBeVisible();
   await expect(course.getByText("Sažetak oglednog članka")).toHaveCount(0);
-  await expect(page.locator("li[data-row-kind]")).toHaveCount(0);
   await nav(page);
   await axe(page);
 });
@@ -83,12 +81,10 @@ for (const path of ["/aplikacija/student/moji-zadaci", "/aplikacija/student/moji
   });
 }
 
-test("the course card on E-3 writes the year as 2026./27. (PAR2-A3)", async ({ page }) => {
+test("the chosen course on E-3 writes the year as 2026./27. (PAR2-A3)", async ({ page }) => {
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-kolegiji");
-  // DIZ S-02: the parts of the card's line are separate elements, no middle dot (DIZ-KARTICE-KOLEGIJI: the line
-  // under the course's name, no longer an eyebrow over it).
-  const course = page.locator(`section[aria-labelledby="kolegij-${COURSE}"]`);
+  const course = page.getByRole("region", { name: "Odabrani kolegij" });
   await expect(course.getByText("2026./27.", { exact: true })).toBeVisible();
   await expect(page.getByText("Kolegij · 2026./27.")).toHaveCount(0);
   await expect(page.getByText("2026./2027.")).toHaveCount(0);

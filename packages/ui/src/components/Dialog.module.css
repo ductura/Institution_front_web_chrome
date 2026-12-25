@@ -269,7 +269,6 @@
   --pk-edge: #d4d2c9;
   --pk-line: #dfded7;
   --pk-icon: #4c4e47;
-  --pk-paper: #faf9f6;
   --pk-field: #f4f3ef;
   --pk-soft: #fffefa;
   --pk-note: #63645b;
@@ -282,7 +281,7 @@
   font-size: 15px;
   border-color: var(--pk-edge);
   border-radius: 19px;
-  background: var(--pk-paper);
+  background: var(--menu-ground);
   box-shadow: 0 22px 70px rgb(0 0 0 / 33.3%);
 }
 
@@ -297,7 +296,6 @@
   --pk-edge: #474844;
   --pk-line: #393a38;
   --pk-icon: #c4c5c0;
-  --pk-paper: #222323;
   --pk-field: #1f201f;
   --pk-soft: #292a29;
   --pk-note: #a9aaa5;

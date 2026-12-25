@@ -91,7 +91,7 @@ test.describe("on a computer", () => {
     await window.getByLabel("Izvor").fill("vlastito brojanje");
     await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
     await expect(window).toHaveCount(0);
-    await expect(source).toHaveText("vlastito brojanje");
+    await expect(source).toHaveText("Izvor: vlastito brojanje");
     // The caret is where the click put it, so writing goes on there.
     await page.keyboard.press("End");
     await page.keyboard.type(" Dopuna.");

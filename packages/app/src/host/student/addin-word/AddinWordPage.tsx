@@ -3,13 +3,17 @@
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, DataTable, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
 import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import { SnapshotReplay } from "./SnapshotReplay";
 import styles from "./AddinWordPage.module.css";
 import { addinWordText as t } from "./messages.hr";
@@ -363,88 +367,101 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }
 
   const frame = (children: ReactNode) => (
-    <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
-    </section>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>
+      <div className={`${sheet.split} ${sheet.full}`}>{children}</div>
+    </LookPage>
   );
 
-  if (view === null || view.kind === "signedOut") return frame(<RouteLoading label={t.loading} />);
-  if (view.kind === "notFound") return frame(<Card level={2} title={t.stateTitle}><LoadAlert body={t.gone} /></Card>);
-  if (view.kind === "unavailable") {
-    return frame(<Card level={2} title={t.stateTitle}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></Card>);
-  }
+  if (view === null || view.kind === "signedOut") return frame(<ListSkeleton label={t.loading} />);
+  if (view.kind === "notFound") return frame(<LoadAlert body={t.gone} />);
+  if (view.kind === "unavailable") return frame(<LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} />);
 
   const { link, records, recordCount } = view.value;
   const paired = link?.state === "paired";
-  const columns: readonly DataTableColumn<AddinRecord>[] = [
-    { id: "time", header: t.colTime, rowHeader: true, cell: (r) => <time dateTime={r.receivedAt}>{timeOf(r.receivedAt, region)}</time> },
-    { id: "kind", header: t.colKind, cell: (r) => kindOf(r) },
-    { id: "length", header: t.colLength, numeric: true, cell: (r) => charactersOf(r.characters) },
-    { id: "source", header: t.colSource, cell: (r) => sourceOf(r.source) },
-    {
-      id: "text", header: t.showText, cell: (r) => r.kind !== "snapshot" ? null : (
-        <Button tone="ghost" size="small" aria-expanded={opened?.recordId === r.recordId}
-          aria-label={opened?.recordId === r.recordId ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt, region))}
-          onClick={() => void toggleText(r)}>
-          {opened?.recordId === r.recordId ? t.hideText : t.showText}
-        </Button>
-      ),
-    },
-  ];
+  const row = (r: AddinRecord) => {
+    const open = opened?.recordId === r.recordId;
+    return (
+      <tr key={r.recordId}>
+        <th scope="row"><time dateTime={r.receivedAt}>{timeOf(r.receivedAt, region)}</time></th>
+        <td>{kindOf(r)}, {charactersOf(r.characters)}</td>
+        <td>{sourceOf(r.source)}</td>
+        <td>
+          {r.kind !== "snapshot" ? null : (
+            <button type="button" className={look.link} aria-expanded={open}
+              aria-label={open ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt, region))} onClick={() => void toggleText(r)}>
+              {open ? t.hideText : t.showText}
+            </button>
+          )}
+        </td>
+      </tr>
+    );
+  };
 
   return frame(
     <>
-      {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
-      <Card level={2} title={t.stateTitle}>
-        {paired && refreshFailed && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
-        <p data-testid="addin-state">{stateLine(link, region)}</p>
-        {shown !== null && expired !== shown.hideAt && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
-          <Notice>
-            <strong>{t.codeTitle}: </strong>
-            <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>
-            <br />{t.codeUntil.replace("{when}", timeOf(shown.until, region))}
-            <br />{t.codeSteps}
-          </Notice>
-        )}
-        {!paired && (
-          <p>
-            <Button busy={busy === "code"} disabled={busy !== null} onClick={() => void askCode()}>
-              {busy === "code" ? t.creating : link === null ? t.newCode : t.newCodeAgain}
-            </Button>
-          </p>
-        )}
-        {paired && (
-          <p><Button tone="danger" busy={busy === "end"} disabled={busy !== null || !canEnd} onClick={() => setConfirming(pairedId)}>{busy === "end" ? t.ending : t.end}</Button></p>
-        )}
-      </Card>
-      <Card level={2} title={t.whatTitle}>
-        <ul>
+      <div className={styles.main}>
+        {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
+        <section className={styles.link} aria-labelledby="word-veza">
+          <h2 id="word-veza" className={look.sr}>{t.stateTitle}</h2>
+          {paired && refreshFailed && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
+          <p className={styles.state} data-testid="addin-state">{stateLine(link, region)}</p>
+          {shown !== null && expired !== shown.hideAt && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
+            <div role="note" className={styles.code}>
+              <strong className={sheet.label}>{t.codeTitle}</strong>
+              <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>
+              <p>{t.codeSteps}</p>
+              <p className={sheet.fine}>{t.codeUntil.replace("{when}", timeOf(shown.until, region))}</p>
+            </div>
+          )}
+          {!paired && (
+            <p>
+              <button type="button" className={`${look.btn} ${look.main}`} aria-busy={busy === "code" || undefined} disabled={busy !== null} onClick={() => void askCode()}>
+                {busy === "code" ? t.creating : link === null ? t.newCode : t.newCodeAgain}
+              </button>
+            </p>
+          )}
+          {paired && (
+            <p><button type="button" className={look.btn} aria-busy={busy === "end" || undefined} disabled={busy !== null || !canEnd} onClick={() => setConfirming(pairedId)}>{busy === "end" ? t.ending : t.end}</button></p>
+          )}
+        </section>
+        <section className={`${sheet.part} ${styles.records}`} aria-labelledby="word-primljeno">
+          <h2 id="word-primljeno">{t.recordsTitle}</h2>
+          {pairedId && !opened && !confirming && !busy && !refreshFailed && (
+            <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
+          )}
+          {/* Daniel 18. 12.: an empty list is one line under the heading, not a framed table repeating it. */}
+          {records.length === 0 ? <p className={look.quiet}>{t.recordsEmpty}</p> : (
+            <div className={sheet.scroll} role="region" aria-label={t.recordsTitle} tabIndex={0}>
+              <table className={styles.table}>
+                <thead><tr><th scope="col">{t.colTime}</th><th scope="col">{t.colKind}</th><th scope="col">{t.colSource}</th><th scope="col">{t.showText}</th></tr></thead>
+                <tbody>{records.map(row)}</tbody>
+              </table>
+            </div>
+          )}
+          {recordCount > records.length && <p className={sheet.fine}>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
+          {opened !== null && (
+            <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt, region))} data-testid="addin-text">
+              {!records.some(record => record.recordId === opened.recordId) && (
+                <button type="button" className={look.link} onClick={() => setOpened(null)}>{t.hideText}</button>
+              )}
+              {opened.read === null ? <p role="status">{t.textLoading}</p>
+                : opened.read.kind === "notFound" ? <LoadAlert body={t.textGone} />
+                : opened.read.kind !== "ok" ? <LoadAlert body={t.textFailed} />
+                : opened.read.value.text === null || opened.read.value.text === "" ? <p>{t.textEmpty}</p>
+                : <p className={`${sheet.sheet} ${styles.text}`}>{opened.read.value.text}</p>}
+            </section>
+          )}
+        </section>
+      </div>
+      <section className={sheet.side} aria-labelledby="word-sto">
+        <h2 id="word-sto" className={sheet.head}>{t.whatTitle}</h2>
+        <ul className={`${sheet.rows} ${styles.what}`}>
           <li>{t.whatSent}</li>
           <li>{t.whatNever}</li>
           <li>{t.whatMarked}</li>
           <li>{t.whatYours}</li>
         </ul>
-      </Card>
-      <Card level={2} title={t.recordsTitle}>
-        {pairedId && !opened && !confirming && !busy && !refreshFailed && (
-          <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
-        )}
-        {/* Daniel 18. 12.: an empty list is one line under the heading, not a framed table repeating it. */}
-        {records.length === 0 ? <p>{t.recordsEmpty}</p> : <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />}
-        {recordCount > records.length && <p>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
-        {opened !== null && (
-          <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt, region))} data-testid="addin-text">
-            {!records.some(record => record.recordId === opened.recordId) && (
-              <Button tone="ghost" size="small" onClick={() => setOpened(null)}>{t.hideText}</Button>
-            )}
-            {opened.read === null ? <p role="status">{t.textLoading}</p>
-              : opened.read.kind === "notFound" ? <LoadAlert body={t.textGone} />
-              : opened.read.kind !== "ok" ? <LoadAlert body={t.textFailed} />
-              : opened.read.value.text === null || opened.read.value.text === "" ? <p>{t.textEmpty}</p>
-              : <p className={styles.text}>{opened.read.value.text}</p>}
-          </section>
-        )}
-      </Card>
+      </section>
       <StudentConfirmation
         open={confirming !== null && confirming === pairedId && canEnd}
         title={t.confirmEnd.title}

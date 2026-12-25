@@ -1,16 +1,15 @@
 "use client";
 
-import { ActionRow, Button, Card, Details, FileInput, Notice, PageFrame, Select } from "@ductura/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { Nastavi } from "../nastavi/Nastavi";
+import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill, label } from "../tool/Tool";
+import styles from "../tool/tool.module.css";
 import { izvjestajMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, runReport, unitsOf,
   type Door, type Outcome, type Problem, type View,
 } from "./model";
-
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -21,38 +20,48 @@ function problemText(problem: Problem): string {
   }
 }
 
-const label = <T extends Record<string, string>>(map: T, key: string): string => (map as Record<string, string>)[key] ?? key;
+const share = (earned: number, max: number) => ({ "--part": `${max > 0 ? Math.round((earned / max) * 100) : 0}%` }) as CSSProperties;
+
+/** A detail in which Lekta strings several requests after one another is a list. */
+function Detail({ text }: { text: string }) {
+  const parts = text.split("•").map((part) => part.trim()).filter((part) => part !== "");
+  return parts.length < 2 ? <p>{text}</p> : <ul className={styles.plain}>{parts.map((part) => <li key={part}>{part}</li>)}</ul>;
+}
 
 function Result({ view }: { view: View }) {
   const r = t.result;
   const groups = (["error", "warning", "info"] as const).map((severity) => ({ severity, rows: view.findings.filter((f) => f.severity === severity) }));
   return (
-    <Card level={2} title={r.heading}>
+    <Sheet title={r.heading}>
       <p>{fill(r.forFile, { name: view.fileName, profile: view.profile })}</p>
-      <h3>{r.score}</h3>
-      <p>{view.score === null ? r.noScore : <strong>{fill(r.scoreValue, { score: view.score })}</strong>}</p>
-      <h3>{r.categoriesHeading}</h3>
-      <ul>
-        {view.categories.map((c) => (
-          <li key={c.key}>{label(r.categories, c.key)}: {fill(r.categoryLine, { earned: c.earned, max: c.max })}</li>
-        ))}
-      </ul>
+      <div className={styles.measure}>
+        <div>
+          <h3>{r.score}</h3>
+          <p className={styles.score}>{view.score === null ? r.noScore : figures(r.scoreValue, { score: view.score })}</p>
+        </div>
+        <div>
+          <h3>{r.categoriesHeading}</h3>
+          <ul className={styles.parts}>
+            {view.categories.map((c) => (
+              <li key={c.key}><span>{label(r.categories, c.key)}</span> <i style={share(c.earned, c.max)} /> <span>{fill(r.categoryLine, { earned: c.earned, max: c.max })}</span></li>
+            ))}
+          </ul>
+        </div>
+      </div>
       <h3>{r.statsHeading}</h3>
-      <table>
-        <tbody>{view.stats.map((s) => <tr key={s.key}><th scope="row">{label(r.stats, s.key)}</th><td>{s.value}</td></tr>)}</tbody>
-      </table>
+      <dl className={styles.stats}>{view.stats.map((s) => <div key={s.key}><dt>{label(r.stats, s.key)}</dt><dd>{s.value}</dd></div>)}</dl>
       <h3>{r.findingsHeading}</h3>
-      {view.findingsTotal === 0 ? <p>{r.findingsNone}</p> : (
+      {view.findingsTotal === 0 ? <p className={styles.say}>{r.findingsNone}</p> : (
         <>
           {groups.filter((g) => g.rows.length > 0).map((g) => (
             <section key={g.severity} aria-label={r.severities[g.severity]}>
-              <h4>{r.severities[g.severity]} ({g.rows.length})</h4>
-              <ul>
+              <h4 data-severity={g.severity}>{r.severities[g.severity]} ({g.rows.length})</h4>
+              <ul className={styles.found}>
                 {g.rows.map((f, i) => (
                   <li key={`${f.title}|${f.where}|${i}`}>
                     <strong>{f.title}</strong>
-                    {f.detail ? <><br />{f.detail}</> : null}
-                    {f.where ? <><br />{fill(r.where, { where: f.where })}</> : null}
+                    {f.detail ? <Detail text={f.detail} /> : null}
+                    {f.where ? <small>{fill(r.where, { where: f.where })}</small> : null}
                   </li>
                 ))}
               </ul>
@@ -61,21 +70,26 @@ function Result({ view }: { view: View }) {
           {view.findingsTotal > view.findings.length ? <p>{fill(r.more, { shown: view.findings.length, total: view.findingsTotal })}</p> : null}
         </>
       )}
-      <Details summary={`${r.checksHeading} (${view.checksTotal})`}>
-        <ul>
-          {view.checks.map((c, i) => (
-            <li key={`${c.title}|${i}`}>
-              {c.scored
-                ? fill(r.checkLine, { title: c.title, status: label(r.status, c.status), earned: c.earned, max: c.max })
-                : fill(r.checkLineUnscored, { title: c.title, status: label(r.status, c.status) })}
-              {c.detail ? <><br />{c.detail}</> : null}
-            </li>
-          ))}
-        </ul>
+      <details>
+        <summary>{`${r.checksHeading} (${view.checksTotal})`}</summary>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead><tr><th scope="col">{r.checkColumns.title}</th><th scope="col">{r.checkColumns.status}</th><th scope="col">{r.checkColumns.points}</th></tr></thead>
+            <tbody>
+              {view.checks.map((c, i) => (
+                <tr key={`${c.title}|${i}`}>
+                  <th scope="row">{c.title}{c.detail ? <small>{c.detail}</small> : null}</th>
+                  <td>{label(r.status, c.status)}</td>
+                  <td>{c.scored ? fill(r.checkPoints, { earned: c.earned, max: c.max }) : r.checkUnscored}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {view.checksTotal > view.checks.length ? <p>{fill(r.more, { shown: view.checks.length, total: view.checksTotal })}</p> : null}
-      </Details>
-      <Notice>{t.note}</Notice>
-    </Card>
+      </details>
+      <p className={styles.end}>{t.note}</p>
+    </Sheet>
   );
 }
 
@@ -98,7 +112,6 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<State>({ phase: "idle" });
   const run = useRef(0);
-  const fileId = useId();
 
   // A report still being made when the page closes is stopped, so nothing keeps reading the file.
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
@@ -124,31 +137,25 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
     : state.phase === "stopped" ? t.stopped
     : state.phase === "outcome" && state.outcome.status !== "done" ? t.outcome[state.outcome.status] : "";
 
+  const done = state.phase === "outcome" && state.outcome.status === "done" ? state.outcome.view : null;
   return (
-    <PageFrame title={title} lede={t.lead} {...(toolsHref ? { back: { href: toolsHref, label: t.back } } : {})}>
-      <Card level={2} title={t.profile.heading}>
-        <Select label={t.profile.unit} name="unit" value={unitId} options={units.map((u) => ({ value: u.id, label: u.name }))}
-          onChange={(e) => { setUnitId(e.target.value); setProfileId(profilesOfUnit(profiles, e.target.value)[0]?.id ?? ""); changed(); }} />
-        <Select label={t.profile.study} name="profile" value={profileId} hint={t.profile.hint}
-          options={studies.map((p) => ({
-            value: p.id,
-            label: `${p.programs.join(", ") || p.unitName}: ${p.workTypes.map((w) => label(t.profile.workTypes, w)).join(", ")} (${label(t.profile.status, p.status)})`,
-          }))}
-          onChange={(e) => { setProfileId(e.target.value); changed(); }} />
-      </Card>
-      <Card level={2} title={t.work.heading}>
-        <label htmlFor={fileId}>{t.work.file}</label>
-        <FileInput id={fileId} name="work" accept=".docx" aria-describedby={`${fileId}-hint`}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => { setFile(e.currentTarget.files?.[0] ?? null); changed(); }} />
-        <p id={`${fileId}-hint`}>{fill(t.work.hint, { mb: MAX_FILE_MB })}</p>
-      </Card>
-      <ActionRow>
-        <Button tone="primary" disabled={state.phase === "running"} onClick={start}>{t.run}</Button>
-        {state.phase === "running" ? <Button tone="secondary" onClick={stop}>{t.stop}</Button> : null}
-      </ActionRow>
-      <p role="status">{status}</p>
-      {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
-      {continueInDuctura && file !== null && state.phase === "outcome" && state.outcome.status === "done" ? <Nastavi file={file} /> : null}
-    </PageFrame>
+    <ToolPage title={title} text={t} toolsHref={toolsHref}>
+      <Work kind="report" form={
+        <>
+          <div>
+            <h2>{t.work.heading}</h2>
+            <Files name="work" text={t.work.file} hint={fill(t.work.hint, { mb: MAX_FILE_MB })} onFiles={(files) => { setFile(files[0] ?? null); changed(); }} />
+          </div>
+          <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
+            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
+            onProfile={(id) => { setProfileId(id); changed(); }} />
+          <Run text={t.run} busy={state.phase === "running"} onRun={() => void start()} stop={t.stop} onStop={stop} status={status} />
+          {continueInDuctura && file !== null && done !== null ? <Nastavi file={file} /> : null}
+          <p className={styles.private}>{t.privacy}</p>
+        </>
+      }>
+        {done === null ? null : <Result view={done} />}
+      </Work>
+    </ToolPage>
   );
 }

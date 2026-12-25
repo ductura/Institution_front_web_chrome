@@ -1,9 +1,7 @@
 "use client";
 
-import { Card } from "@ductura/ui";
-
-import fields from "../../shared/form/form-fields.module.css";
 import { useLocale } from "../../../i18n";
+import { Pane, Rows } from "../pane/Pane";
 import type { PersonalStore } from "../personal/store";
 import { ViewChoice } from "../views/ViewDefaultsSettings";
 import { DEADLINE_HOUR, LATE_CHOICES, useTeacherDefaults } from "../../teacher/assignment-form/deadline-defaults";
@@ -30,16 +28,15 @@ export function TeachingDefaultsSettings({ store }: { store?: PersonalStore }) {
     : [...DAYS, defaults.deadlineDays.value].sort((a, b) => a - b);
 
   return (
-    <Card level={2} title={t.heading}>
-      <p>{t.hint}</p>
-      <div className={fields.fields}>
+    <Pane title={t.heading} hint={t.hint}>
+      <Rows>
         <ViewChoice label={t.deadlineDays} value={defaults.deadlineDays.value} values={days}
           names={(n) => daysText(n, t.day, t.days)} view={defaults.deadlineDays} />
         <ViewChoice label={t.deadlineHour} value={defaults.deadlineHour.value} values={HOURS}
           names={(h) => `${String(h).padStart(2, "0")}:00`} view={defaults.deadlineHour} />
         <ViewChoice label={t.late} value={defaults.late.value} values={LATE_CHOICES}
           names={(value) => t.lates[value]} view={defaults.late} />
-      </div>
-    </Card>
+      </Rows>
+    </Pane>
   );
 }
