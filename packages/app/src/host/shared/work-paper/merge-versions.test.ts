@@ -75,3 +75,79 @@ describe("two versions of a work on one sheet", () => {
     expect(nodeText(nodes[0]!)).toContain("svega");
   });
 });
+
+/** A block of the newest schema as the sheet reads it: the richer copy beside the plain one. */
+const richBlock = (rich: Record<string, unknown>, children: unknown[] = []) =>
+  replayBlockWith({ id: rich.id, type: "paragraph", children } as unknown as DocumentNodeV3, children as DocumentNodeV3["children"], rich as unknown as DocumentNodeV4);
+const table = (id: string, cell: string) => richBlock({ id, type: "table", header: true, rows: [["Kvart"], [cell]] });
+const text = (value: string) => ({ type: "text", text: value, marks: [] });
+const citation = (sourceId: string, locator?: string) => ({ type: "citation", sourceId, ...(locator !== undefined && { locator }) });
+const note = (words: string) => ({ type: "footnote", text: words });
+const paragraph = (id: string, ...children: object[]) => ({ id, type: "paragraph", children }) as unknown as DocumentNodeV3;
+
+/** The atoms of a block, in order, with what happened to each. */
+const atomsIn = (before: DocumentNodeV3[], after: DocumentNodeV3[]) => {
+  const { nodes, atoms } = mergeVersions(before, after);
+  return nodes.flatMap((node) => node.children.map((child, i) => [child.type, atoms.get(node.id)?.get(i) ?? "same"] as const).filter(([type]) => type !== "text").map(([type, kind]) => `${type} ${kind}`));
+};
+
+describe("what changed without a word of the text", () => {
+  it("puts a removed table back where it stood, and marks an added and a changed one", () => {
+    const kept = block("a", "Ostaje isto.");
+    const removed = mergeVersions([kept, table("t", "Centar"), block("b", "Kraj rada.")], [kept, block("b", "Kraj rada.")]);
+    expect(removed.nodes.map(({ id }) => id)).toEqual(["a", "t", "b"]);
+    expect([...removed.gone]).toEqual(["t"]);
+    expect([...removed.blocks]).toEqual([["t", "removed"]]);
+    expect(replayRichBlock(removed.nodes[1]!)).toMatchObject({ type: "table" });
+    expect([...mergeVersions([kept], [kept, table("t", "Centar")]).blocks]).toEqual([["t", "added"]]);
+    expect([...mergeVersions([table("t", "Centar")], [table("t", "Sjever")]).blocks]).toEqual([["t", "changed"]]);
+  });
+
+  it("finds no difference in the same table under another id, or in what is only not set", () => {
+    const moved = mergeVersions([table("t", "Centar")], [table("u", "Centar")]);
+    expect([moved.blocks.size, moved.gone.size, moved.nodes.length]).toEqual([0, 0, 1]);
+    expect(mergeVersions([richBlock({ id: "f", type: "formula", tex: "x" })], [richBlock({ type: "formula", caption: null, tex: "x", id: "f" })]).blocks.size).toBe(0);
+    expect(atomsIn([paragraph("a", text("Tvrdnja"), citation("s"))], [paragraph("a", text("Tvrdnja"), citation("s", ""))])).toEqual(["citation same"]);
+  });
+
+  it("calls a paragraph that became a heading changed", () => {
+    expect([...mergeVersions([block("a", "Metode")], [block("a", "Metode", "heading")]).blocks]).toEqual([["a", "changed"]]);
+  });
+
+  it("strikes a removed citation where it stood and marks the one in its place", () => {
+    const before = [paragraph("a", text("Prva tvrdnja "), citation("s"), text(". Druga tvrdnja."))];
+    const { nodes, atoms, marks } = mergeVersions(before, [paragraph("a", text("Prva tvrdnja . Druga tvrdnja."))]);
+    expect(nodes[0]!.children.map((child) => (child.type === "text" ? child.text : child.type))).toEqual(["Prva tvrdnja ", "citation", ". Druga tvrdnja."]);
+    expect([...atoms.get("a")!]).toEqual([[1, "removed"]]);
+    expect(marks.size).toBe(0);
+    expect(atomsIn(before, [paragraph("a", text("Prva tvrdnja "), citation("s", "12"), text(". Druga tvrdnja."))]).sort()).toEqual(["citation added", "citation removed"]);
+  });
+
+  it("keeps a note inside removed words, and the words around it as they were", () => {
+    const { nodes, atoms, marks } = mergeVersions(
+      [paragraph("a", text("Vrtovi rastu brzo"), note("Vidi prilog."), text(" i lijepo u gradu."))], [paragraph("a", text("Vrtovi rastu u gradu."))]);
+    expect(nodeText(nodes[0]!)).toBe("Vrtovi rastu brzo i lijepo u gradu.");
+    const at = nodes[0]!.children.findIndex(({ type }) => type === "footnote");
+    expect(nodes[0]!.children.slice(0, at).map((child) => (child as { text: string }).text).join("")).toBe("Vrtovi rastu brzo");
+    expect([...atoms.get("a")!]).toEqual([[at, "removed"]]);
+    expect(marks.get("a")!.map(({ from, to, kind }) => [nodeText(nodes[0]!).slice(from, to).trim(), kind])).toEqual([["brzo i lijepo", "removed"]]);
+  });
+
+  it("shows a removed paragraph with its note, and does not call a note removed that went on elsewhere", () => {
+    const kept = block("b", "Ostaje isto.");
+    expect(atomsIn([paragraph("a", text("Tvrdnja"), note("Vidi prilog.")), kept], [kept])).toEqual(["footnote removed"]);
+    expect(atomsIn([paragraph("a", note("Vidi prilog.")), kept], [kept])).toEqual(["footnote removed"]);
+    expect(atomsIn([paragraph("a", text("Prva rečenica rada. "), text("Druga rečenica rada."), note("Vidi prilog."))],
+      [paragraph("a", text("Prva rečenica rada. ")), paragraph("c", text("Druga rečenica rada."), note("Vidi prilog."))])).toEqual(["footnote same"]);
+  });
+
+  it("strikes a removed formula in the richer copy of the block too", () => {
+    const formula = { type: "inlineFormula", tex: "x" };
+    const before = richBlock({ id: "a", type: "paragraph", children: [text("Neka je "), formula, text(" broj.")] }, [text("Neka je "), text(""), text(" broj.")]);
+    const after = richBlock({ id: "a", type: "paragraph", children: [text("Neka je  broj.")] }, [text("Neka je  broj.")]);
+    const { nodes, atoms } = mergeVersions([before], [after]);
+    const drawn = (replayRichBlock(nodes[0]!) as unknown as { children: { type: string }[] }).children;
+    expect(drawn[[...atoms.get("a")!.keys()][0]!]).toMatchObject(formula);
+    expect(drawn.length).toBe(nodes[0]!.children.length);
+  });
+});

@@ -2,9 +2,11 @@
 
 import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
+import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
 import { PageBand } from "../../editor/paged/PageBand";
 import type { PageCut } from "./pages";
+import { v4ViewMessages as m } from "./messages.hr";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
@@ -41,8 +43,12 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
+export function SheetBlock({ highlights, atoms, change, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align, look = NO_LOOK }: {
   highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
+  /** Which children without text (a citation, a footnote, a formula) were added or removed, by their place. */
+  atoms?: ReadonlyMap<number, Highlight["kind"]> | undefined;
+  /** The whole block was added, removed or changed in something other than its words. */
+  change?: BlockChange | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
@@ -112,10 +118,12 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       const gap = gapBefore(1)?.gap;
       drawn++;
       const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
-      return <Fragment key={i}>{gap}{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+      const mark = atoms?.get(i);
+      const Mark = mark === undefined ? Fragment : mark === "added" ? "ins" : "del";
+      return <Fragment key={i}>{gap}<Mark {...(mark === undefined ? {} : { "data-diff": mark })}>{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
         : number !== undefined ? <sup data-atom="footnote" className={paper.noteRef}>{number}</sup>
         // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
-        : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Fragment>;
+        : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Mark></Fragment>;
     }
     const wrap = (inner: ReactNode): ReactNode => {
       let out = original?.type === "text" ? markedRun(original.marks, inner) : inner;
@@ -143,6 +151,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
   });
   const props = { "data-node-id": node.id, className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
     "data-focus": focus === "off" ? undefined : focus,
+    ...(change === undefined ? {} : { "data-diff-block": change, "data-diff-label": m.blockChange[change] }),
     ...(onOpen === undefined ? {} : {
       tabIndex: 0, title: openHint, "data-open-paragraph": "",
       onClick: () => {
@@ -154,7 +163,7 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       },
     }) };
   const content = rich && richContent(rich, figure, children);
-  if (content) return <div {...props} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
+  if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change] })} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
   if (numberLabel) return <p {...props} {...listLevelOf(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
   if (node.type === "bulletItem") return <li {...props} {...listLevelOf(node)}>{children}</li>;

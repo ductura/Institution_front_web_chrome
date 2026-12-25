@@ -45,6 +45,15 @@ it("marks what was added and removed, and a removed chapter takes no number from
   expect([...sheet.querySelectorAll("h1")].map((chapter) => chapter.getAttribute("data-chapter-number"))).toEqual(["1", null, "2"]);
 });
 
+it("strikes a removed note with its words and numbers only the notes that stand", () => {
+  const note = (text: string) => ({ type: "footnote", text });
+  const v3 = (...children: unknown[]) => savedWork(JSON.stringify({ schemaVersion: 3, sources: [], nodes: [paragraph(4, ...children)] }))!.nodes;
+  const sheet = draw({ label: "Usporedba", work: mergeVersions(v3(words("Prvo"), note("Stara bilješka."), words(" i drugo"), note("Ostaje.")), v3(words("Prvo i drugo"), note("Ostaje."))) });
+  expect([...sheet.querySelectorAll("del")].map((mark) => mark.textContent)).toEqual([expect.stringContaining("Stara bilješka.")]);
+  expect([...sheet.querySelectorAll('[data-node-id] sup[data-atom="footnote"]')].map((number) => number.textContent)).toEqual(["1"]);
+  expect(sheet.querySelector("[data-sheet-footnotes]")?.textContent).toBe("1 Ostaje.");
+});
+
 it("answers null for a document it cannot read", () => {
   expect(savedWork("nije zapis")).toBeNull();
   expect(savedWork('{"schemaVersion":99}')).toBeNull();
