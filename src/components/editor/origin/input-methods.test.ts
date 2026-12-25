@@ -22,6 +22,12 @@ const START = "Ogledni uvod ";
 
 type Fake = Record<string, unknown> & { isTrusted: boolean };
 
+const blocksOf = (state: EditorState) => {
+  const canonical = tiptapToCanonical(state.doc.toJSON() as Parameters<typeof tiptapToCanonical>[0]);
+  if (!canonical.ok) throw new Error("test document is not canonical");
+  return canonicalTextBlocks(canonical.doc);
+};
+
 function writing(withWatch = true) {
   const editor = new Editor({
     element: null,
@@ -261,6 +267,22 @@ describe("dictation in Ductura (D-343, plan Ductus#2095)", () => {
     script.fire("beforeinput", { isTrusted: false, inputType: "insertFromDictation", data: " lažno" });
     script.append(" lažno");
     expect(script.runs()).toEqual([["skripta lažno", "unknown_input"]]);
+  });
+
+  // ED-POB-102: a click between two blocks. With no letter there is nothing to mark, and what is typed there is typed.
+  it("an empty line opened by a click has no kind of origin", () => {
+    const tracker = new OriginTracker();
+    const start = writing().state();
+    const before = tracker.segmentsFor(blocksOf(start)).length;
+    const line = start.tr.insert(start.doc.content.size, start.schema.nodes.paragraph!.create({ [NODE_ID_ATTRIBUTE]: "22222222-2222-4222-8222-222222222222" }));
+    const source = sourceOfChange([line], new SourceObserver().take([line]));
+    expect(source).toBe("unattributed");
+    tracker.apply([line], originOfChange([line], source), 1);
+    const opened = start.apply(line);
+    expect(tracker.segmentsFor(blocksOf(opened))).toHaveLength(before);
+    const letters = opened.tr.insertText("riječ", opened.doc.content.size - 1);
+    tracker.apply([letters], originOfChange([letters], "editor"), 2);
+    expect(tracker.segmentsFor(blocksOf(opened.apply(letters))).map((s) => s.kind).slice(before)).toEqual(["typed"]);
   });
 
   it("of two transactions in one change only the dictated one is typed, in either order", () => {

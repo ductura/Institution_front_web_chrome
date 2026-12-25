@@ -49,7 +49,6 @@ export const editorTriggersHr = {
     sastavnice: ["Sve sastavnice", "tablica fakulteta po područjima"],
     podrijetlo: ["Podrijetlo teksta", "kako je rad nastao; vide ga student i mentor"],
     predaje: ["Usporedi predaje", "razlike između dva slanja"],
-    runda: ["Pregled runde", "za mentora: što je novo"],
   },
   // NAR-3: other names people type for the same command. Letters without signs find these too (items.ts `folded`).
   aliases: {

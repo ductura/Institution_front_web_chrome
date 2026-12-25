@@ -32,7 +32,7 @@ export function tableTarget(editor: Editor | null): { pos: number; attrs: Record
 type TableTarget = { pos: number; attrs: Record<string, unknown> };
 
 /** The table block a drawn grid belongs to. */
-function gridTarget(editor: Editor, grid: HTMLElement | null | undefined): TableTarget | null {
+export function gridTarget(editor: Editor, grid: HTMLElement | null | undefined): TableTarget | null {
   if (!grid || !grid.isConnected || !editor.view.dom.contains(grid)) return null;
   try {
     const pos = editor.view.posAtDOM(grid, 0);
