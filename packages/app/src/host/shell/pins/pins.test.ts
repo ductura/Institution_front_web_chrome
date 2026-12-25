@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetAllPins, MAX_PINS, movePin, personKey, pinsKey, readPins, togglePin, writePins, type Pin } from "./pins";
 
@@ -15,6 +15,18 @@ function memory() {
 }
 
 const pin = (n: number): Pin => ({ href: `/student/radni-prostor/${n}`, label: `Rad ${n}` });
+
+// The opaque id is base 36, so with real randomness it can spell "ffzg" by chance. Each browser here gets its own
+// fixed random value instead: the ids are the same on every run, and still differ from browser to browser.
+beforeEach(() => {
+  let made = 0;
+  vi.spyOn(globalThis.crypto, "getRandomValues").mockImplementation((bytes) => {
+    made += 1;
+    if (bytes instanceof Uint8Array) bytes.fill(made);
+    return bytes;
+  });
+});
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe("pins", () => {
   it("pins up to five places and unpins one that is pinned", () => {
