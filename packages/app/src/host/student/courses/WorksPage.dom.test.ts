@@ -14,6 +14,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("./read", () => ({ serverHistory: vi.fn(), readCourses: vi.fn(), readExtensions: async () => new Map() }));
+// The page chooses the first work once the returned works are read; the answer stands here, never on the network.
+vi.mock("../home/next-read", () => ({ readReturns: async () => new Map() }));
 vi.mock("../action-log/ActionLog", () => ({ default: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

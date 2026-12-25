@@ -8,7 +8,7 @@ const { FlowFrame, FlowStep } = await import("./Flow");
 const { default: WorkSheet, sheetBlocks } = await import("./WorkSheet");
 type Nodes = Parameters<typeof sheetBlocks>[0];
 
-const words = (html: string) => html.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, "");
+const words = (html: string) => html.replace(/<svg.*?<\/svg>/g, "").split(/<[^>]+>/).join("");
 const frame = (course: string, title: string, child: ReactNode = h(FlowStep, { title: "Izjava", current: 2 })) =>
   renderToStaticMarkup(h(FlowFrame, { workHref: "/rad", course, title, label: "Izjava", children: child }));
 const nodes = [
