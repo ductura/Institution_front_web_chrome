@@ -41,6 +41,9 @@ function atomsOf(node: DocumentNodeV3): Atom[] {
   return out;
 }
 
+/** Where the block's atoms stand among the characters of its text. */
+export const atomPlaces = (node: DocumentNodeV3): number[] => atomsOf(node).map(({ from }) => from);
+
 /** `list` without one item for each item of `other` that is the same; of equal ones the first go. */
 function without<T extends { readonly key: string }>(list: readonly T[], other: readonly { readonly key: string }[]): T[] {
   const left = new Map<string, number>();

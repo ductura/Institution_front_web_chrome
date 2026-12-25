@@ -2,9 +2,10 @@
 import { nodeText, replayBlockWith, replayListWith, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
-import { blockChanges, type Atom, type BlockChange } from "./block-changes";
+import { atomPlaces, blockChanges, type Atom, type BlockChange } from "./block-changes";
 import { comparePages, type Highlight } from "./comparison";
 import { WORD } from "./pieces";
+import { joinRewrites } from "./rewrites";
 
 export type MergedVersions = {
   readonly nodes: readonly DocumentNodeV3[];
@@ -249,8 +250,7 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     const was = earlier.get(node.id);
     const text = nodeText(node);
     const old = was === undefined ? "" : nodeText(was);
-    const ranges = left.get(node.id) ?? [];
-    const fresh = right.get(node.id) ?? [];
+    const { removed: ranges, added: fresh } = joinRewrites(old, left.get(node.id) ?? [], text, right.get(node.id) ?? [], atomPlaces(node));
     const missing = was === undefined ? [] : lost.get(node.id) ?? [];
     const places = ranges.length + missing.length > 0 ? placesIn(old, ranges, text, fresh) : [];
     const whole = wholeWords(ranges.map(({ from, to }) => ({ at: places[from]!, from, text: old.slice(from, to) })), fresh, text);

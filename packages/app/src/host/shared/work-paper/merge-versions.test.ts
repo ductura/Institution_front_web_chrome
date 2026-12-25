@@ -76,6 +76,37 @@ describe("two versions of a work on one sheet", () => {
   });
 });
 
+describe("a rewritten sentence", () => {
+  it("reads as the old words and then the new ones, not word by word", () => {
+    expect(read([block("a", "Uvod pita što održava takav prostor nakon prve godine rada.")], [block("a", "Uvod pita zašto neki vrtovi opstaju rada.")]))
+      .toEqual(["Uvod pita [-što održava takav prostor nakon prve godine-][+zašto neki vrtovi opstaju+] rada."]);
+    // The words that stayed by chance, "i" and "u", do not part the two sentences.
+    expect(read([block("a", "Rad opisuje male gradske vrtove i njihove stare susjede u središtu grada.")], [block("a", "Rad mjeri koliko često i zašto ljudi dolaze u nove parkove.")]))
+      .toEqual(["Rad [-opisuje male gradske vrtove i njihove stare susjede u središtu grada-][+mjeri koliko često i zašto ljudi dolaze u nove parkove+]."]);
+  });
+
+  it("keeps small corrections apart, and a citation that stayed in its place", () => {
+    expect(read([block("a", "Stari vrtovi okupljaju ljude.")], [block("a", "Novi vrtovi privlače ljude.")])).toEqual(["[-Stari-][+Novi+] vrtovi [-okupljaju-][+privlače+] ljude."]);
+    const kept = mergeVersions([paragraph("a", text("Vrtovi rastu "), citation("s"), text(" brzo danas."))], [paragraph("a", text("Parkovi stoje "), citation("s"), text(" mirno sutra."))]);
+    const [first, last] = kept.nodes[0]!.children.map((child) => (child.type === "text" ? child.text : "|")).join("").split("|");
+    expect([first, last]).toEqual(["Vrtovi rastuParkovi stoje ", " brzo danasmirno sutra."]);
+  });
+
+  it("holds both versions whole, whatever was changed", () => {
+    const words = "vrt i u grad ljudi, rastu. na takav prostor zašto\nneki".split(" ");
+    let at = 7;
+    const next = (n: number) => (at = (at * 48271) % 2147483647) % n;
+    for (let round = 0; round < 400; round++) {
+      const before = Array.from({ length: 1 + next(16) }, () => words[next(words.length)]!);
+      const after = before.flatMap((word) => [[word], [word], [], [words[next(words.length)]!], [word, words[next(words.length)]!]][next(5)]!);
+      const { nodes, marks } = mergeVersions([block("a", before.join(" "))], [block("a", after.join(" "))]);
+      const shown = nodeText(nodes[0]!);
+      const without = (kind: string) => (marks.get("a") ?? []).filter((range) => range.kind === kind).reduceRight((rest, { from, to }) => rest.slice(0, from) + rest.slice(to), shown);
+      expect([without("added"), without("removed")]).toEqual([before.join(" "), after.join(" ")]);
+    }
+  });
+});
+
 /** A block of the newest schema as the sheet reads it: the richer copy beside the plain one. */
 const richBlock = (rich: Record<string, unknown>, children: unknown[] = []) =>
   replayBlockWith({ id: rich.id, type: "paragraph", children } as unknown as DocumentNodeV3, children as DocumentNodeV3["children"], rich as unknown as DocumentNodeV4);
