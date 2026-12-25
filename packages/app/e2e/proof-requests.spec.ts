@@ -62,7 +62,7 @@ async function openSources(page: Page, now: Reply) {
     await drawer.focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Izvori" });
+  const tab = page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: "Izvori" });
   await tab.focus();
   await page.keyboard.press("Enter");
   // The Izvori list is drawn and the requests were asked for; the card itself shows only while something waits.

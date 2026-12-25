@@ -6,7 +6,7 @@
 .title { font: 600 13.5px/1.4 var(--ff-ui); color: var(--ink); }
 .ground {
   --paste: #d19a2a; --gap: #c9c5bb;
-  position: relative; height: 44px; border-radius: 10px; background: #242422;
+  position: relative; height: 56px; border-radius: 10px; background: #242422;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 .lane, .marks { position: absolute; inset: 6px 8px; margin: 0; padding: 0; list-style: none; }

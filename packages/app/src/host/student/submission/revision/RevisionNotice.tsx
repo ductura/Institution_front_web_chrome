@@ -2,12 +2,15 @@
 
 // Steps 2 to 4 distinguish an open return of the submission from a request
 // about a passage. Formal resubmission always keeps the confirmation dialog.
-import { Button, StepKv, StepPanel } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../../src/client/api";
 import { readRevisionDue } from "../../../../../../../src/client/revision-due";
 import { sendRevisionStatus } from "../../../../../../../src/client/revision-send";
+import { Fact } from "../../look/Look";
+import look from "../../look/look.module.css";
+import { FlowPart } from "../steps/Flow";
 import { atOf } from "../steps/time";
 import { readRevisionRequest, type RevisionCall, type RevisionRead } from "./contract";
 import styles from "./RevisionNotice.module.css";
@@ -68,26 +71,30 @@ export default function RevisionNotice({ assignmentId, workHref, onDeclaration =
     : t.sendUnknown;
   const due = dueAt === null ? null : atOf(dueAt);
   return (
-    <StepPanel id="sb-revision-h" level={2} title={t.title} tag={due === null ? t.tag : t.dueTag.replace("{due}", due)}>
-      <div className={styles.feedback}>
-        <div className={styles.heading}><strong>{t.comment}</strong><time dateTime={createdAt}>{atOf(createdAt)}</time></div>
-        <p dir="auto">{comment}</p>
-        {workHref && <a href={workHref}>{t.openWork}</a>}
+    <FlowPart id="sb-revision-h" title={t.title} tag={due === null ? t.tag : t.dueTag.replace("{due}", due)}>
+      <div className={styles.revision}>
+        <div className={styles.comment}>
+          <div><strong>{t.comment}</strong><time dateTime={createdAt}>{atOf(createdAt)}</time></div>
+          <p dir="auto">{comment}</p>
+        </div>
+        <div className={styles.next}>
+          <dl className={look.facts}><Fact name={t.due}>{due ?? t.dueMissing}</Fact></dl>
+          {route !== "unknown" && <p>{route === "whole" ? t.lead : t.passage}</p>}
+          {onDeclaration && <p>{t.declaration}</p>}
+          {route === "unknown" ? <>
+            <p role="status">{t.checkFailed}</p>
+            <Button tone="secondary" onClick={() => retry(n => n + 1)}>{t.retry}</Button>
+          </> : route === "whole" ? (
+            <p>{resubmitHref ? <a href={resubmitHref}>{t.reviewSubmission}</a> : t.confirmSubmission}</p>
+          ) : <>
+            <p>
+              <Button tone="secondary" onClick={sendNow} aria-disabled={sending === "sending" || sending === 200 ? true : undefined}>{t.send}</Button>
+            </p>
+            <p role="status" aria-live="polite">{notice}</p>
+          </>}
+          {workHref && <p><a href={workHref}>{t.openWork}</a></p>}
+        </div>
       </div>
-      {route !== "unknown" && <p className="note">{route === "whole" ? t.lead : t.passage}</p>}
-      <StepKv label={t.due}>{due ?? t.dueMissing}</StepKv>
-      {onDeclaration && <p className="note">{t.declaration}</p>}
-      {route === "unknown" ? <>
-        <p className="note" role="status">{t.checkFailed}</p>
-        <Button tone="secondary" onClick={() => retry(n => n + 1)}>{t.retry}</Button>
-      </> : route === "whole" ? (
-        <p>{resubmitHref ? <a href={resubmitHref}>{t.reviewSubmission}</a> : t.confirmSubmission}</p>
-      ) : <>
-        <p>
-          <Button tone="secondary" onClick={sendNow} aria-disabled={sending === "sending" || sending === 200 ? true : undefined}>{t.send}</Button>
-        </p>
-        <p className="meta" role="status" aria-live="polite">{notice}</p>
-      </>}
-    </StepPanel>
+    </FlowPart>
   );
 }

@@ -140,7 +140,7 @@ test("a student lands on Moji zadaci with the institution's name, without consol
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
   const task = ready.courses[0]!.assignments[0]!;
-  await expect(page.locator(`[data-return-row="${task.id}"]`).getByText(task.title, { exact: true })).toBeVisible();
+  await expect(page.locator(`#mz-${task.id}`).getByText(task.title, { exact: true })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);

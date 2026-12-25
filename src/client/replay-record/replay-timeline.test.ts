@@ -18,7 +18,8 @@ import {
 } from "@/domain/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 
-import { buildReplayTimeline, type ReplayTimelineInput } from "./replay-timeline";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import { buildReplayTimeline, evidenceKindOf, type ReplayEvidenceKind, type ReplayTimelineInput } from "./replay-timeline";
 
 // Synthetic only: invented ids and filler text, no real work or person.
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -445,4 +446,21 @@ describe("buildReplayTimeline on a long work (ARH-R1)", () => {
       expect(history.at(-1)!.after).toBe(finalBlocks[i]?.content?.[0]?.text);
     }
   }, 60_000);
+});
+
+describe("the kind of evidence of a signed source (R-61, D-343)", () => {
+  // Every source by name: a new one does not compile until someone decides what it says.
+  const KINDS: Record<EvidenceSourceV4, ReplayEvidenceKind | null> = {
+    editor: "observed", paste: "observed", cut: "observed", drop: "observed", composition: "observed",
+    "system-replacement": "observed", "keyless-input": "observed", "citation-form": "observed",
+    import: "imported", unattributed: null, "ai-transfer": null,
+  };
+
+  it.each(Object.entries(KINDS))("%s", (source, kind) => {
+    expect(evidenceKindOf(source as EvidenceSourceV4)).toBe(kind);
+  });
+
+  it("says the same of an input without a key as of a typed one", () => {
+    expect(evidenceKindOf("keyless-input")).toBe(evidenceKindOf("editor"));
+  });
 });

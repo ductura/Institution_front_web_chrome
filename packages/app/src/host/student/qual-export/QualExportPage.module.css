@@ -1,0 +1,16 @@
+/* The files on the left, the codebook with its counts as a ruled table on paper on the right. */
+.left { padding-top: 9px; }
+.file { --row-h: 72px; position: relative; }
+.file button { min-height: 28px; padding: 0; border: 0; background: none; font: 600 14.5px/1.35 var(--ff-ui); text-align: left; cursor: pointer; }
+.file button::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.file button:focus-visible { outline: 0; }
+.file button:focus-visible::after { outline: 2px solid var(--focus-ring); }
+.file span span { display: block; }
+.mark { justify-self: center; width: 33px; height: 44px; fill: none; stroke: #6b6962; stroke-width: 1.2; filter: drop-shadow(0 1px 1px #0004) drop-shadow(0 4px 5px #0003); }
+.mark path:first-child { fill: var(--mini); stroke: none; }
+.mark text { fill: #242422; stroke: none; font: 700 7.5px var(--ff-ui); }
+.sheet { padding: 38px 44px 40px; }
+.sheet h2 { font: 500 24px/1.25 var(--serif); letter-spacing: -.015em; }
+.sheet .name { color: var(--ink); font-size: inherit; font-weight: 600; }
+.count { font: 500 18px/1.2 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+@media (max-width: 640.98px) { .sheet { padding: 24px 16px 28px; } }

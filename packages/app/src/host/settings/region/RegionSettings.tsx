@@ -3,17 +3,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import {
-  Button, Card, DATE_FORMATS, formatDate, formatNumber, isUiLocale, KeyValueList, Select, TIME_FORMATS, UI_LOCALES, weekOf,
+  Button, DATE_FORMATS, formatDate, formatNumber, isUiLocale, Select, TIME_FORMATS, UI_LOCALES, weekOf,
   type UiLocale,
 } from "@ductura/ui";
 
-import fields from "../../shared/form/form-fields.module.css";
 import { useLocale } from "../../../i18n";
+import { Pane, Rows } from "../pane/Pane";
+import pane from "../pane/settings.module.css";
 import type { PersonalStore } from "../personal/store";
 import { usePersonalSetting } from "../personal/use-personal-setting";
 import { DEFAULT_REGION, oneOf, REGION_KEYS, TIME_ZONES, WEEK_STARTS, zoneLabel } from "./region";
 import { useRegion } from "./use-region";
-import styles from "./region-settings.module.css";
 
 /** A fixed instant for the choices and the deadline example: 21. 11. 2026., 23:59 in Zagreb. */
 const SAMPLE_DEADLINE = "2026-11-21T22:59:00Z";
@@ -49,8 +49,8 @@ function LanguageForm() {
   };
 
   return (
-    <form className={fields.fields} onSubmit={(event) => void save(event)}>
-      <Select
+    <form onSubmit={(event) => void save(event)}>
+      <Rows><Select
         label={l.label}
         hint={l.hint}
         value={chosen}
@@ -61,12 +61,12 @@ function LanguageForm() {
             setTouched(true);
           }
         }}
-      />
-      <div className={fields.actions}>
-        <Button type="submit" busy={saving}>{saving ? l.saving : l.save}</Button>
+      /></Rows>
+      <div className={pane.save}>
+        {status === null ? null : <p role={status.tone}>{status.text === "saved" ? l.saved : status.text}</p>}
+        {server === "failed" && status === null ? <p role="status">{l.loadFailed}</p> : null}
+        <Button type="submit" tone="secondary" busy={saving}>{saving ? l.saving : l.save}</Button>
       </div>
-      {status === null ? null : <p role={status.tone}>{status.text === "saved" ? l.saved : status.text}</p>}
-      {server === "failed" && status === null ? <p role="status">{l.loadFailed}</p> : null}
     </form>
   );
 }
@@ -112,10 +112,9 @@ export function RegionSettings({ store }: { store?: PersonalStore }) {
   const day = (date: Date) => formatDate(date, locale, { timeZone: "UTC", dateFormat: format.region.dateFormat });
 
   return (
-    <Card level={2} title={r.heading}>
-      <p>{r.hint}</p>
+    <Pane title={r.heading} hint={r.hint}>
       <LanguageForm />
-      <div className={`${fields.fields} ${styles.choices}`}>
+      <Rows>
         <RegionChoice settingKey={REGION_KEYS.timeZone} label={r.timeZone} values={TIME_ZONES} fallback={DEFAULT_REGION.timeZone}
           names={(v) => zoneLabel(v, locale)} store={store} />
         <RegionChoice settingKey={REGION_KEYS.dateFormat} label={r.dateFormat} values={DATE_FORMATS} fallback={DEFAULT_REGION.dateFormat}
@@ -124,14 +123,14 @@ export function RegionSettings({ store }: { store?: PersonalStore }) {
           names={(v) => r.timeFormats[v]} store={store} />
         <RegionChoice settingKey={REGION_KEYS.weekStart} label={r.weekStart} values={WEEK_STARTS} fallback={DEFAULT_REGION.weekStart}
           names={(v) => r.weekStarts[v]} store={store} />
-      </div>
-      <h3 className={styles.preview}>{r.preview.heading}</h3>
-      <KeyValueList items={[
+      </Rows>
+      <h3>{r.preview.heading}</h3>
+      <dl className={pane.figures}>{[
         { id: "today", label: r.preview.today, value: now === null ? app.host.loading : format.dateTime(now) },
         { id: "week", label: r.preview.week, value: week === null ? app.host.loading : `${day(week.first)} – ${day(week.last)}` },
         { id: "deadline", label: r.preview.deadline, value: format.deadline(SAMPLE_DEADLINE) },
         { id: "number", label: r.preview.number, value: formatNumber(SAMPLE_NUMBER, locale) },
-      ]} />
-    </Card>
+      ].map(({ id, label, value }) => <div key={id}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </Pane>
   );
 }

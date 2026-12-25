@@ -1,0 +1,8 @@
+/* The right in serif on the left, what to do for it on the right, a hairline between them. */
+.rights{max-width:940px;margin:26px 0 18px}
+.rights>section{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:4px 44px;padding:22px 0;border-top:1px solid var(--line)}
+.rights h2{font:500 23px/1.25 var(--head);letter-spacing:-.016em}
+.rights p{max-width:66ch;font-size:15.5px;line-height:1.62}
+.rights>footer{display:grid;gap:18px;padding-top:22px;border-top:1px solid var(--line)}
+.rights>footer>p{font-weight:600}
+@media(max-width:640.98px){.rights>section{grid-template-columns:minmax(0,1fr);padding:18px 0}}

@@ -1,5 +1,5 @@
 // How tall a block of the sheet is and where its lines stand, with the page gaps already drawn inside it taken out. Read from the
-// drawn elements only, so the editor's text (paged-plugin.ts) and the replay's (teacher/n09/pages.ts) are measured the same way.
+// drawn elements only, so the editor's text (paged-plugin.ts) and the replay's (shared/work-paper/pages.ts) are measured the same way.
 import { cssZoomOf } from "@ductura/ui";
 
 export const GAP_CLASS = "ductura-page-gap";
@@ -7,6 +7,24 @@ export const GAP_CLASS = "ductura-page-gap";
 export type BlockBox = { readonly height: number; readonly marginTop: number; readonly zoom: number };
 /** A drawn line in screen px. */
 export type LineBox = { readonly top: number; readonly left: number; readonly bottom: number };
+
+/**
+ * Reads the sheet as if no page were cut inside a paragraph. A gap drawn there starts a new line, so after the lines moved
+ * (a turned phone, a font that arrived) it would stand in the middle of one and the page would go on being cut there.
+ * The sheet keeps its height meanwhile: a shorter one would scroll the reader up.
+ */
+export function withoutCuts<T>(sheet: HTMLElement, read: () => T): T {
+  if (!sheet.querySelector(`.${GAP_CLASS}[data-inline]`)) return read();
+  const { minHeight } = sheet.style;
+  sheet.style.minHeight = `${Math.ceil(sheet.getBoundingClientRect().height / (cssZoomOf(sheet) || 1))}px`;
+  sheet.dataset.measuring = "";
+  try {
+    return read();
+  } finally {
+    delete sheet.dataset.measuring;
+    sheet.style.minHeight = minHeight;
+  }
+}
 
 /** The block's height with its margins; the gaps are not counted. */
 export function blockBox(dom: HTMLElement): BlockBox {

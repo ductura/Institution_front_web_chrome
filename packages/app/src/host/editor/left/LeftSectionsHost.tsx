@@ -41,6 +41,8 @@ import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
+import { Icon } from "../shell/sample-icons";
+import { ChapterCoach } from "./ChapterCoach";
 import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
@@ -656,8 +658,8 @@ function RailJump({ workId, query, onQuery }: Props & { query: string; onQuery: 
  * the chapters of the text, the question and roles kept on this device, and the first open task of each chapter.
  * ED-DIZ (panel): named "Što sada", with the requirements line at its foot (it was a second card under it).
  */
-function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | null }) {
-  const { editor, help } = useHelpState();
+function useNextSteps({ workId, range = null }: Props & { range?: WorkRange | null }) {
+  const { editor, help, live } = useHelpState();
   const [notes] = useWritingNotes(workId);
   const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
   const { chapters } = help;
@@ -668,7 +670,23 @@ function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | nul
     else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));
     else if (target.tab === "work" || target.tab === "comments" || target.tab === "sources") requestPanel(target.tab);
   };
-  return <NextStepCard steps={nextSteps(input)} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
+  return { steps: nextSteps(input), onGo, live };
+}
+
+function NextStepTop(props: Props & { range?: WorkRange | null }) {
+  const { steps, onGo } = useNextSteps(props);
+  return <NextStepCard steps={steps} onGo={onGo} label={t.requirements.card} foot={<RequirementsLine />} />;
+}
+
+/** Panel uređivača: the first of those steps as one gold row over the chapters; nothing when it leads nowhere. */
+export function NextStepLead(props: Props & { range?: WorkRange | null }) {
+  const { steps, onGo, live } = useNextSteps(props);
+  const step = steps[0];
+  const target = step?.target;
+  if (!step || !target || !live) return null;
+  return <button type="button" className={styles.lead} data-bare="" data-rail-lead="" onClick={() => onGo(target)}>
+    <Icon name="Lightbulb" size={18} /><span>{step.text}<small>{t.requirements.card}</small></span>
+  </button>;
 }
 
 /** EDI-R16: "Nit rada" of the writing help (question, hypotheses table, notes on the whole) and the entry to "Započnite rad". */
@@ -705,9 +723,11 @@ export function NotebookMount({ documentId }: { documentId: string }) {
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis" | "lead", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "coach"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
+    lead: <NextStepLead workId={workId} range={range} />,
+    coach: (headingId) => <ChapterCoach key={headingId} workId={workId} chapterId={headingId} />,
     thesis: <RailThesis workId={workId} />,
     stashCount: () => useStashCount(workId),
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,

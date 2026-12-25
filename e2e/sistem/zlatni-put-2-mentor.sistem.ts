@@ -296,7 +296,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(prepare).toBeHidden();
       await expect(draftMenu).toBeFocused();
       await studio.locator('.wt-stage [data-do=cancel]').click();
-      await studio.locator('button.d-logo').click();
+      await studio.locator('.su-alati').click();
       await search.fill('13');
       await search.press('Enter');
       await studio.locator('#as-blind-note').focus();

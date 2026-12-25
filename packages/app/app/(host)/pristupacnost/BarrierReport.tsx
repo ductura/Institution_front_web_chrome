@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Card, ProblemReportForm } from "@ductura/ui";
+import { ProblemReportForm } from "@ductura/ui";
 
 import { sendProblemReport, type ProblemReportCall } from "../../../../../src/components/support/problem-report-send.ts";
 import { INITIAL_FORM, createSender, scheduleUnlock, type FormState } from "../../../../../src/components/support/index.ts";
@@ -47,18 +47,16 @@ export default function BarrierReport({ text }: { text: StatementText["barrier"]
   );
 
   return (
-    <Card title={text.heading} level={2}>
-      <ProblemReportForm
-        view={{ ...view, button }}
-        labels={{
-          intro: text.intro, categoryLegend: s.categoryLegend, description: text.description, attachedTitle: s.attachedTitle,
-          attached: [s.attachedPage, s.attachedBrowser, s.attachedVersion.replace("{version}", APP_VERSION)], noContent: s.noContent,
-        }}
-        description={state.description}
-        onDescription={(description) => setState({ ...state, description })}
-        onCategory={() => {}}
-        onSubmit={() => void submit()}
-      />
-    </Card>
+    <ProblemReportForm
+      view={{ ...view, button }}
+      labels={{
+        intro: text.intro, categoryLegend: s.categoryLegend, description: text.description, attachedTitle: s.attachedTitle,
+        attached: [s.attachedPage, s.attachedBrowser, s.attachedVersion.replace("{version}", APP_VERSION)], noContent: s.noContent,
+      }}
+      description={state.description}
+      onDescription={(description) => setState({ ...state, description })}
+      onCategory={() => {}}
+      onSubmit={() => void submit()}
+    />
   );
 }

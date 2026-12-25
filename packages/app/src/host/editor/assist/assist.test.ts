@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allObservations, guessRole, hypothesesOf, observationsOf, roleOf, threadTable, wholeNotes, thesisTerms } from "./advice";
+import { allObservations, askedInIntro, guessRole, hypothesesOf, observationsOf, roleOf, ROLE_KEYS, threadTable, wholeNotes, thesisTerms } from "./advice";
 import { balanceRows, distribute, statusText, workStatus } from "./balance";
 import { chaptersOf, norm, type AssistBlock } from "./blocks";
 import { daysUntil, deadlineRows } from "./deadlines";
@@ -8,7 +8,8 @@ import { chipsOf, filterHeadings, nextPlace } from "./jump";
 import { holesOf, nextSteps, type NextStepInput } from "./next-step";
 import { assistHr as t } from "./messages.hr";
 import { makeSkeleton, parseChapters, wizardAllowed } from "./wizard";
-import { EMPTY_NOTES, LIMITS, loadNotes, notesKey, openTodos, parseNotes, planItemInText, pruneNotes, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved } from "./work-notes";
+import { coachPoints } from "./coach.hr";
+import { allQuestions, withCovered, withQuestionAdded, withQuestionRemoved, EMPTY_NOTES, LIMITS, loadNotes, notesKey, openTodos, parseNotes, planItemInText, pruneNotes, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved } from "./work-notes";
 
 // WEB-2128: invented text only (no real person, no real work).
 const h = (id: string, level: number, text: string): AssistBlock => ({ id, kind: "heading", level, text, cites: 0 });
@@ -25,6 +26,37 @@ const blocks: AssistBlock[] = [
 const chapters = chaptersOf(blocks);
 const thesis = "Kako čitanje naglas utječe na rječnik učenika?";
 const input = { chapters, thesis, roles: {} };
+
+describe("chapter help notes", () => {
+  it("keeps ticked points and consultation questions per chapter and survives a broken store", () => {
+    let n = withCovered(EMPTY_NOTES, "a", "pitanje", true);
+    n = withQuestionAdded(n, "a", " Trebam li kraće razdoblje? ", "q1");
+    n = withQuestionAdded(n, "b", "Drugo pitanje?", "q2");
+    expect(parseNotes(JSON.stringify(n))).toEqual(n);
+    expect(allQuestions(n)).toEqual(["Trebam li kraće razdoblje?", "Drugo pitanje?"]);
+    expect(allQuestions(withQuestionRemoved(n, "a", "q1"))).toEqual(["Drugo pitanje?"]);
+    expect(withCovered(n, "a", "pitanje", false).covered.a).toEqual([]);
+    expect(withQuestionAdded(n, "a", "  ", "q3")).toBe(n);
+    expect(parseNotes('{"questions":{"a":[{"text":1}],"b":2},"covered":{"a":[1,"x"]}}')).toMatchObject({ questions: { a: [] }, covered: { a: ["x"] } });
+    expect(pruneNotes(n, ["b"])).toMatchObject({ covered: {}, questions: { b: [{ text: "Drugo pitanje?" }] } });
+  });
+
+  it("has guidance with a question for every role", () => {
+    for (const role of ROLE_KEYS) {
+      expect(coachPoints[role].length).toBeGreaterThanOrEqual(3);
+      expect(new Set(coachPoints[role].map((x) => x.id)).size).toBe(coachPoints[role].length);
+      for (const point of coachPoints[role]) expect(point.ask.endsWith("?")).toBe(true);
+    }
+  });
+
+  it("finds the question of the work: the recorded one, else the introduction's last question", () => {
+    const chapter = { level: 2, cites: 0, parentId: null, empty: false, words: 9 };
+    const chapters = [{ ...chapter, id: "u", number: "1", title: "Uvod", text: "Je li to važno? Koliko mediji pišu o gradu? Slijedi pregled." }];
+    expect(askedInIntro({ chapters, thesis: "", roles: {} })).toBe("Koliko mediji pišu o gradu?");
+    expect(askedInIntro({ chapters, thesis: "Što rade mediji?", roles: {} })).toBe("Što rade mediji?");
+    expect(askedInIntro({ chapters: [{ ...chapters[0]!, text: "Bez pitanja." }], thesis: "", roles: {} })).toBeNull();
+  });
+});
 
 describe("chapters of the work", () => {
   it("numbers chapters and subchapters by position", () => {

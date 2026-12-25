@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Button, Card, PageFrame, RouteLoading, Select, Tag } from "@ductura/ui";
+import { Button, Select } from "@ductura/ui";
 
 import { createApi, goToSignIn, type Input } from "../../../../../../src/client/api";
 import {
@@ -11,11 +11,16 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { hostText } from "../../../text";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LoadAlert } from "../../states/States";
 import KeyDates from "../../teacher/key-dates/KeyDates";
 import { keyDatesPort, type KeyDatesCall } from "../../teacher/key-dates/contract";
 import { keyDatesMessages } from "../../teacher/key-dates/messages.hr";
 import { StudentSubstitutes } from "../../teacher/mentorships/StudentSubstitutes";
 import type { SubstitutionCall } from "../../teacher/mentorships/substitution";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import styles from "./Request.module.css";
 import { mentorshipRequestText as t, refreshRequests } from "./messages.hr";
 import { readOpened, withoutApproved, type OpenedCall, type OpenedMentorship, type OpenedRead } from "./opened";
@@ -130,57 +135,43 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
 
   let list;
   let approved: ReturnType<typeof approvedOf> | null = null;
-  if (read === null || read.kind === "session-expired") list = <RouteLoading label={hostText.loading} />;
-  else if (read.kind === "nepoznato") {
-    list = (
-      <Card level={2} title={t.listTitle}>
-        <p role="alert">{t.unavailable}</p>
-        <p><Button tone="quiet" disabled={busy !== null} onClick={retryRead}>{t.retry}</Button></p>
-      </Card>
-    );
-  } else {
+  if (read === null || read.kind === "session-expired") list = <ListSkeleton label={hostText.loading} />;
+  else if (read.kind === "nepoznato") list = <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { if (busy === null) retryRead(); } }} />;
+  else {
     approved = approvedOf(read.requests);
-    list = (
-      <Card level={2} title={t.listTitle}>
-        {read.requests.length === 0 ? <p>{t.empty}</p> : (
-          <ul className={styles.rows}>
-            {read.requests.map((request) => (
-              <li key={request.requestId} className={styles.request} data-testid="mentorship-request">
-                <div className={styles.details}>
-                  <div className={styles.heading}>
-                    <strong>{t.workTypes[request.workType]}</strong>
-                    <span className={styles.state} data-state={request.state}>
-                      {statusText(request)}
-                    </span>
-                  </div>
-                  <div className={styles.meta} id={`mentor-${request.requestId}`}>
-                    <span>{t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</span>
-                    <time dateTime={request.requestedAt}>{t.sentOn.replace("{date}", shownDate(request.requestedAt))}</time>
-                    {request.endedAt !== null && (
-                      <time dateTime={request.endedAt}>
-                        {(request.state === "withdrawn" ? t.withdrawnOn : t.decidedOn).replace("{date}", shownDate(request.endedAt))}
-                      </time>
-                    )}
-                  </div>
-                  {canRetarget(request) && <span className={styles.reason}>{t.declinedReason}</span>}
-                </div>
-                {canRetarget(request) && (
-                  <Button size="small" tone="quiet" disabled={busy !== null || verify || !canChoose}
-                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
-                    onClick={() => retarget(request.workType)}>{t.retarget}</Button>
+    list = read.requests.length === 0 ? <p className={look.quiet}>{t.empty}</p> : (
+      <ul className={sheet.rows}>
+        {read.requests.map((request) => (
+          <li key={request.requestId} className={styles.request} data-testid="mentorship-request">
+            <div>
+              <h3>{t.workTypes[request.workType]}</h3>
+              <p className={styles.meta} id={`mentor-${request.requestId}`}>
+                <span>{t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</span>
+                <time dateTime={request.requestedAt}>{t.sentOn.replace("{date}", shownDate(request.requestedAt))}</time>
+                {request.endedAt !== null && (
+                  <time dateTime={request.endedAt}>
+                    {(request.state === "withdrawn" ? t.withdrawnOn : t.decidedOn).replace("{date}", shownDate(request.endedAt))}
+                  </time>
                 )}
-                {canWithdraw(request) && (
-                  <Button size="small" tone="ghost" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)}
-                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`}
-                    onClick={() => void withdraw(request.requestId)}>
-                    {busy === request.requestId ? t.withdrawing : t.withdraw}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+              </p>
+              {canRetarget(request) && <p className={sheet.fine}>{t.declinedReason}</p>}
+            </div>
+            <span className={styles.state} data-state={request.state}>{statusText(request)}</span>
+            {canRetarget(request) && (
+              <button type="button" className={look.btn} disabled={busy !== null || verify || !canChoose}
+                aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
+                onClick={() => retarget(request.workType)}>{t.retarget}</button>
+            )}
+            {canWithdraw(request) && (
+              <Button size="small" tone="ghost" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)}
+                aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`}
+                onClick={() => void withdraw(request.requestId)}>
+                {busy === request.requestId ? t.withdrawing : t.withdraw}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
     );
   }
 
@@ -188,71 +179,80 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   const openedList: OpenedMentorship[] = opened?.kind === "ready"
     ? withoutApproved(opened.opened, (approved ?? []).flatMap((r) => (r.mentorshipId === null ? [] : [r.mentorshipId]))) : [];
   const shown = openedList.length + (approved?.length ?? 0);
+  const dates = (id: string | null, name: Parameters<typeof nameText>[0]) => id === null ? null
+    : <KeyDates mentorshipId={id} port={datesPort} title={keyDatesMessages.forMentor(nameText(name) ?? t.teacherUnnamed)} />;
   const mine = approved === null && opened?.kind !== "ready" && opened?.kind !== "unavailable" ? null : (
-    <Card level={2} title={t.mine.title}>
-      {opened?.kind === "unavailable" && <p role="alert">{t.mine.openedUnavailable}</p>}
-      {shown === 0 && approved !== null && opened?.kind === "ready" && <p>{t.mine.empty}</p>}
+    <section>
+      <h2 className={sheet.head}>{t.mine.title}</h2>
+      {opened?.kind === "unavailable" && <p role="alert" className={sheet.error}>{t.mine.openedUnavailable}</p>}
+      {shown === 0 && approved !== null && opened?.kind === "ready" && <p className={look.quiet}>{t.mine.empty}</p>}
       {shown > 0 && (
         <>
-          <ul className={styles.rows}>
+          <ul className={styles.mentors}>
             {openedList.map((o) => (
-              <li key={o.id} data-testid="my-mentorship">
-                <strong>{t.mine.mentor.replace("{type}", t.workTypes[o.workType]).replace("{name}", nameText(o.mentorName) ?? t.teacherUnnamed)}</strong>
-                {o.readAt === null && <>{" "}<Tag tone="accent">{t.mine.openedNew}</Tag></>}
-                <br />
-                <span>{t.mine.openedOn.replace("{date}", shownDate(o.createdAt))}</span>
-                {o.topic !== null && <><br /><span>{t.mine.openedTopic.replace("{topic}", o.topic)}</span></>}
+              <li key={o.id} className={styles.mine}>
+                <div data-testid="my-mentorship">
+                  <h3>{t.mine.mentor.replace("{type}", t.workTypes[o.workType]).replace("{name}", nameText(o.mentorName) ?? t.teacherUnnamed)}
+                    {o.readAt === null && <>{" "}<small>{t.mine.openedNew}</small></>}</h3>
+                  <p className={styles.meta}>
+                    <span>{t.mine.openedOn.replace("{date}", shownDate(o.createdAt))}</span>
+                    {o.topic !== null && <span>{t.mine.openedTopic.replace("{topic}", o.topic)}</span>}
+                  </p>
+                </div>
+                {dates(o.mentorshipId, o.mentorName)}
               </li>
             ))}
             {(approved ?? []).map((request) => (
-              <li key={request.requestId} data-testid="my-mentorship">
-                <strong>{t.mine.mentor.replace("{type}", t.workTypes[request.workType]).replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</strong>
-                <br />
-                <span>{t.mine.openedOn.replace("{date}", shownDate(request.endedAt ?? request.requestedAt))}</span>
+              <li key={request.requestId} className={styles.mine}>
+                <div data-testid="my-mentorship">
+                  <h3>{t.mine.mentor.replace("{type}", t.workTypes[request.workType]).replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</h3>
+                  <p className={styles.meta}><span>{t.mine.openedOn.replace("{date}", shownDate(request.endedAt ?? request.requestedAt))}</span></p>
+                </div>
+                {dates(request.mentorshipId, request.teacherName)}
               </li>
             ))}
           </ul>
-          <p>{t.mine.start} <a href={appHref(base, "/student/moji-zadaci")}>{t.mine.toTasks}</a></p>
+          <p className={`${sheet.wrap} ${look.quiet}`}>{t.mine.start} <a className={look.btn} href={appHref(base, "/student/moji-zadaci")}>{t.mine.toTasks}{ICONS.arrow}</a></p>
         </>
       )}
-    </Card>
+    </section>
   );
 
   return (
-    <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
-      {list}
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-      {verify && read?.kind === "ready" && <Button tone="quiet" onClick={retryRead}>{refreshRequests}</Button>}
-      <Card level={2} title={t.formTitle}>
-        <form className={styles.form} ref={formRef} onSubmit={(event) => void send(event)}>
-          {candidates !== null && candidates.kind === "nepoznato" && <>
-            <p role="alert">{t.candidatesUnavailable}</p>
-            {read?.kind === "ready" && !verify && <Button type="button" tone="quiet" disabled={busy !== null} onClick={retryRead}>{t.retry}</Button>}
-          </>}
-          {candidates !== null && candidates.kind === "ready" && candidates.candidates.length === 0 && <p>{t.noCandidates}</p>}
-          <Select label={t.fieldTeacher} value={teacherId} disabled={!canChoose}
-            options={[{ value: "", label: t.fieldTeacherPlaceholder }, ...(candidates?.kind === "ready" ? candidates.candidates.map((c) => ({ value: c.teacherId, label: [nameText(c.name) ?? t.teacherUnnamed, c.department].filter((x) => x !== null).join(", ") })) : [])]}
-            onChange={(event) => setTeacherId(event.target.value)} />
-          <Select label={t.fieldType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
-            onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
-          <p><Button type="submit" busy={busy === "send"} disabled={(busy !== null && busy !== "send") || !canChoose || verify || read === null}>
-            {busy === "send" ? t.sending : t.send}
-          </Button></p>
-        </form>
-      </Card>
-      {mine}
-      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
-      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
-      {read?.kind === "ready" && read.requests.flatMap((r) => (r.mentorshipId === null ? [] : [
-        <KeyDates key={r.mentorshipId} mentorshipId={r.mentorshipId} port={datesPort}
-          title={keyDatesMessages.forMentor(nameText(r.teacherName) ?? t.teacherUnnamed)} />,
-      ]))}
-      {openedList.map((o) => (
-        <KeyDates key={o.mentorshipId} mentorshipId={o.mentorshipId} port={datesPort}
-          title={keyDatesMessages.forMentor(nameText(o.mentorName) ?? t.teacherUnnamed)} />
-      ))}
-      </PageFrame>
-    </section>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
+      <div className={styles.desk}>
+        <div className={styles.lists}>
+          {note !== null && (note.tone === "alert" ? <p role="alert" className={sheet.error}>{note.text}</p> : <p role="status">{note.text}</p>)}
+          {verify && read?.kind === "ready" && <p><button type="button" className={look.btn} onClick={retryRead}>{refreshRequests}</button></p>}
+          {shown > 0 && mine}
+          <section>
+            <h2 className={sheet.head}>{t.listTitle}</h2>
+            {list}
+          </section>
+          {shown === 0 && mine}
+          {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
+          <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
+        </div>
+        <section className={styles.form} aria-labelledby="novi-zahtjev">
+          <h2 id="novi-zahtjev" className={sheet.head}>{t.formTitle}</h2>
+          <form ref={formRef} onSubmit={(event) => void send(event)}>
+            {candidates !== null && candidates.kind === "nepoznato" && <>
+              <p role="alert" className={sheet.error}>{t.candidatesUnavailable}</p>
+              {read?.kind === "ready" && !verify && <button type="button" className={look.btn} disabled={busy !== null} onClick={retryRead}>{t.retry}</button>}
+            </>}
+            {candidates !== null && candidates.kind === "ready" && candidates.candidates.length === 0 && <p>{t.noCandidates}</p>}
+            <Select label={t.fieldTeacher} value={teacherId} disabled={!canChoose}
+              options={[{ value: "", label: t.fieldTeacherPlaceholder }, ...(candidates?.kind === "ready" ? candidates.candidates.map((c) => ({ value: c.teacherId, label: [nameText(c.name) ?? t.teacherUnnamed, c.department].filter((x) => x !== null).join(", ") })) : [])]}
+              onChange={(event) => setTeacherId(event.target.value)} />
+            <Select label={t.fieldType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
+              onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
+            <button type="submit" className={`${look.btn} ${look.main}`} aria-busy={busy === "send" || undefined} aria-disabled={busy === "send" || undefined}
+              disabled={(busy !== null && busy !== "send") || !canChoose || verify || read === null}>
+              {busy === "send" ? t.sending : t.send}
+            </button>
+          </form>
+        </section>
+      </div>
+    </LookPage>
   );
 }

@@ -59,6 +59,7 @@ export const workTeamText = {
     failed: "Pregled nije mogao biti izrađen. Pokušajte kasnije.",
     none: "Pregled se pojavljuje kad ste u timu.",
     disabled: "Ovaj zadatak se ne radi u timu.",
+    way: "Način unosa",
     total: "Ukupno znakova",
     categories: {
       written: "upisano u Ducturi",

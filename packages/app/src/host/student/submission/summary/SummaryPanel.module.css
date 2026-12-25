@@ -1,11 +1,13 @@
-/* WEB-PREDAJA-SAZETO: the three figures on top of the summary, plain and on the panel's own ground. */
-.figures { display: grid; gap: 6px; min-width: 0; }
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.tile {
-  display: grid; align-content: start; justify-items: center; text-align: center; gap: 2px; min-width: 0;
-  border: 1px solid var(--rule-2); border-radius: var(--radius-control, 6px); padding: 8px 10px;
-}
-.tile dt { font: 400 12.5px/1.35 var(--ff-ui); color: var(--ink-2); overflow-wrap: anywhere; }
-.tile dd { margin: 0; overflow-wrap: anywhere; }
-.tile dd:not(:global(.meta)) { font: 600 17px/1.3 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
-@media (max-width: 420px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+/* How the work was made: the three figures beside the track of the sessions, then the sections in two columns. */
+.made{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 44px;align-items:start;padding-bottom:8px}
+.figures{display:grid;gap:14px}
+.numbers{display:grid;grid-template-columns:1.5fr 1fr 1fr;margin:0}
+.numbers>div{display:flex;flex-direction:column;gap:2px;padding-right:10px}
+.numbers>div+div{padding-left:18px;border-left:1px solid var(--line)}
+.numbers dt{order:1;color:var(--ink-3);font-size:13px;line-height:1.35}
+.numbers dd{margin:0}
+.numbers dd:nth-of-type(1){font:500 26px/1.15 var(--serif);letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.numbers dd:nth-of-type(2){order:2}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;align-items:start}
+@media(max-width:899.98px){.made,.parts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640.98px){.numbers dd:nth-of-type(1){font-size:21px}.numbers>div+div{padding-left:12px}}

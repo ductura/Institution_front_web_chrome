@@ -6,6 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
+
 import { EventFacts } from "./EventFacts";
 import { changedCharacters, placesOf, sourceUses } from "./event-facts";
 import type { Histories } from "./video";
@@ -55,6 +59,35 @@ describe("event facts", () => {
     expect(changedCharacters([{ removed: "č", inserted: "😀a" }, { removed: "", inserted: "b" }])).toEqual({ added: 3, removed: 1 });
   });
 
+  it("names the kind of evidence by the signed source of a real record, and none where the record does not say it (R-61)", async () => {
+    const importId = "00000000-0000-4000-8000-0000000000a1";
+    const built = await buildRecordV4([[
+      typeAtV4(1, "Unos"),
+      { source: "paste", edit: typeAtV4(1, "Lijepljenje") },
+      { source: "unattributed", edit: typeAtV4(1, "Uvoz"), studioImport: { importId, importManifestSha256: "e".repeat(64) } },
+      { source: "unattributed", edit: typeAtV4(1, "Program") },
+    ]]);
+    const player = await buildReplayPlayer({ startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+    if (!player.ok) throw new Error(player.reason);
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const said = player.entries.flatMap((shown) => {
+      if (shown.entry !== "change") return [];
+      const { change } = shown;
+      act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: null, what: "Promjena", work })));
+      const how = [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kako")!;
+      return [[change.source, [...how.querySelectorAll("p")].slice(1).map((line) => line.textContent)]];
+    });
+    expect(said).toEqual([
+      ["editor", ["Vrsta dokaza: opaženo."]],
+      ["paste", ["Vrsta dokaza: opaženo."]],
+      ["import", ["Vrsta dokaza: uvezeno."]],
+      ["unattributed", []],
+    ]);
+    act(() => root.unmount());
+    host.remove();
+  });
+
   it("answers the five questions, says that no reason was recorded and opens a paragraph's last change", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
@@ -67,6 +100,8 @@ describe("event facts", () => {
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
     expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”.Odlomaka kojih nema u završnoj verziji: 1.");
     expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
+    // R-61: the kind of evidence stands, beside the way the text was entered.
+    expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
     act(() => host.querySelector<HTMLButtonElement>("li button")!.click());
     expect(onPick).toHaveBeenCalledWith(4);
