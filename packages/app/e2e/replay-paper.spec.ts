@@ -131,6 +131,35 @@ for (const side of ["editor", "replay"] as const) {
   });
 }
 
+// The first measure can come before the letters with a caron: the pages follow the font, and what one reads stays in view.
+test("a font that arrives late cuts the pages as if it were there from the start, and keeps the reader's place", async ({ page }) => {
+  const work = await longWork({ tables: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openInEditor(page, work.document);
+  await settle(page);
+  await page.waitForTimeout(800);
+  const { pages } = await sheetOf(page, "main > .sheet", ".ProseMirror");
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  // The fonts the page itself waits for come at once; the ones the text asks for afterwards are late.
+  let loaded = false;
+  page.once("load", () => { loaded = true; });
+  await page.route("**/*.woff2", async (route) => { if (loaded) await held; await route.fallback(); });
+  await openInEditor(page, work.document);
+  await expect(page.locator(".ProseMirror .ductura-page-gap").nth(5)).toBeAttached();
+  await page.waitForTimeout(800);
+  expect((await sheetOf(page, "main > .sheet", ".ProseMirror")).pages).not.toEqual(pages);
+  const paragraph = page.locator(".ProseMirror p", { hasText: "Odlomak 14" });
+  await paragraph.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(300);
+  const before = (await paragraph.boundingBox())!.y;
+  release();
+  await expect.poll(async () => (await sheetOf(page, "main > .sheet", ".ProseMirror")).pages, { timeout: 10_000 }).toEqual(pages);
+  // Its own lines may wrap anew; the pages above it must not push it.
+  expect(Math.abs((await paragraph.boundingBox())!.y - before)).toBeLessThan(60);
+});
+
 // The comparison above skips the last block of a page, and where a page ends depends on the machine's fonts.
 for (const width of [390, 1440]) {
   test(`the source under a table has the editor's space below it wherever the page ends, ${width} px`, async ({ page }) => {
