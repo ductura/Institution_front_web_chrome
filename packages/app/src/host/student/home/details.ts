@@ -3,26 +3,34 @@
 import { useEffect, useState } from "react";
 
 import { readStudentNotice, type StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
+import type { NoticeView } from "../../../../../../src/components/student/assignment-notice-read";
+import { wholeNumber } from "./format";
 import { homeText as t } from "./messages.hr";
 
 export type Details =
   | { kind: "loading" }
   | { kind: "unavailable" }
-  | { kind: "ready"; instructions: string | null; words: string | null };
+  | {
+    kind: "ready"; instructions: string | null;
+    /** The word range the teacher set; both null when there is none. */
+    min: number | null; max: number | null;
+    ai: NoticeView["aiPolicy"]; mentor: string | null;
+  };
 
 /** The word range as one line, or null when the teacher set none. */
 export function wordsLine(min: number | null, max: number | null): string | null {
-  if (min !== null && max !== null) return t.wordsRange.replace("{min}", String(min)).replace("{max}", String(max));
-  if (min !== null) return t.wordsMin.replace("{min}", String(min));
-  if (max !== null) return t.wordsMax.replace("{max}", String(max));
-  return null;
+  const text = min !== null && max !== null ? t.mz.range.both : min !== null ? t.mz.range.min : max !== null ? t.mz.range.max : null;
+  return text === null ? null : text.replace("{min}", wholeNumber(min ?? 0)).replace("{max}", wholeNumber(max ?? 0));
 }
 
 export function detailsOf(read: StudentNoticeRead | null): Details {
   if (read === null) return { kind: "loading" };
   if (read.kind !== "available") return { kind: "unavailable" };
   const text = read.view.instructions.trim();
-  return { kind: "ready", instructions: text === "" ? null : text, words: wordsLine(read.view.wordMin, read.view.wordMax) };
+  return {
+    kind: "ready", instructions: text === "" ? null : text,
+    min: read.view.wordMin, max: read.view.wordMax, ai: read.view.aiPolicy, mentor: "mentorName" in read.view && typeof read.view.mentorName === "string" ? read.view.mentorName : null,
+  };
 }
 
 type Reader = (assignmentId: string) => Promise<StudentNoticeRead>;

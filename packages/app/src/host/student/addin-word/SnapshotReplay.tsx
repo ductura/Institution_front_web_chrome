@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Button } from "@ductura/ui";
 import { goToSignIn } from "@/client/api";
 import { useRevisionPlayback } from "../../shared/revision-playback/useRevisionPlayback";
 import { timeOf } from "./model";
 import { readRecord, type AddinRecord, type Read, type RecordText } from "./read";
 import { addinWordText as t } from "./messages.hr";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import styles from "./AddinWordPage.module.css";
 import { useRegion } from "../../settings/region/use-region";
 
@@ -54,16 +55,20 @@ function Sequence({ assignmentId, here, records, call }: Props) {
   }, [assignmentId, call, here, id, attempt]);
 
   const seek = (next: number | null) => { playback.pause(); setResult(null); pick(next === null ? null : records[next]!.recordId); };
-  return <section aria-label={t.snapshots}>
-    <p>{t.sequenceInfo}</p>
-    {read && !valid ? <Button tone="secondary" onClick={() => { setResult(null); retry(n => n + 1); }}>{t.retry}</Button>
-      : <Button tone="secondary" onClick={playback.toggle}>{playback.playing ? t.pause : index === last ? t.repeat : t.play}</Button>}
+  return <section aria-label={t.snapshots} className={styles.replay}>
+    <div className={sheet.wrap}>
+      {read && !valid ? <button type="button" className={look.btn} onClick={() => { setResult(null); retry(n => n + 1); }}>{t.retry}</button>
+        : <button type="button" className={look.btn} onClick={playback.toggle}>{playback.playing ? t.pause : index === last ? t.repeat : t.play}</button>}
+      {selected && index !== null && <>
+        <button type="button" className={look.btn} disabled={!index} onClick={() => seek(index - 1)}>{t.previous}</button>
+        <button type="button" className={look.btn} disabled={index === last} onClick={() => seek(index + 1)}>{t.next}</button>
+        <button type="button" className={look.link} onClick={() => seek(null)}>{t.closeSequence}</button>
+      </>}
+    </div>
+    <p className={sheet.fine}>{t.sequenceInfo}</p>
     {selected && index !== null && <>
-      <Button tone="quiet" disabled={!index} onClick={() => seek(index - 1)}>{t.previous}</Button>
-      <Button tone="quiet" disabled={index === last} onClick={() => seek(index + 1)}>{t.next}</Button>
-      <Button tone="quiet" onClick={() => seek(null)}>{t.closeSequence}</Button>
       <p role="status">{index + 1} / {records.length}, {timeOf(selected.receivedAt, region)}</p>
-      {!read ? <p>{t.textLoading}</p> : valid ? <p className={styles.text}>{read.value.text || t.textEmpty}</p>
+      {!read ? <p>{t.textLoading}</p> : valid ? <p className={`${sheet.sheet} ${styles.text}`}>{read.value.text || t.textEmpty}</p>
         : <p role="alert">{read.kind === "notFound" ? t.textGone : t.textFailed}</p>}
     </>}
   </section>;

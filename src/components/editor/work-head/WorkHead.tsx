@@ -5,6 +5,7 @@
 // (the palette's), so nothing is built twice; plan, minutes, templates and origin open windows of their own (WorkWindows); a row whose page-side door is missing is dimmed with the reason. Never a dot "·".
 import { useState, type ReactNode } from "react";
 
+import { useAssignmentNotice } from "../../../../packages/app/src/host/editor/assistant-rules/assistant-rules";
 import { useOnline } from "../../../client/online-status.ts";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { dialogOffered, requestDialog } from "../commands/dialog-request";
@@ -14,8 +15,9 @@ import { requestSubmitDialog } from "../commands/submit-dialog-event";
 import { requestWorkCompare, requestWorkHistory, workHistoryOffered } from "../commands/work-history-event";
 import { OGL_GLYPHS, type OglGlyph } from "../ogl-dialog/glyphs";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
-import { InnerTitle, TitleRow } from "../panels/parts";
+import { Group, InnerTitle, TitleRow } from "../panels/parts";
 import panel from "../panels/Panels.module.css";
+import { dueOf } from "./due";
 import { workHeadHr as t } from "./work-head.messages.hr";
 import styles from "./WorkHead.module.css";
 import { WorkWindows, type WorkWindow } from "./WorkWindows";
@@ -68,28 +70,38 @@ export function WorkHead({ assignmentId, title, readOnly = false }: WorkHeadProp
   const door = (ok: boolean, run: () => void): (() => void) | undefined => (ok ? run : undefined);
   const base = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const history = door(workHistoryOffered(), () => { requestWorkHistory(); });
-  const rows: { id: keyof typeof t.commands; icon: Glyph; run?: () => void; hint?: string }[] = [
-    { id: "works", icon: "Folders", run: () => { goToStudentPage("/student/moji-radovi"); } },
-    { id: "lekta", icon: "GraduationCap", run: door(dialogOffered("lekta"), () => { requestDialog("lekta"); }), hint: t.needsPage },
+  const due = dueOf(useAssignmentNotice(assignmentId), new Date());
+  type CommandDef = { id: keyof typeof t.commands; icon: Glyph; run?: () => void; hint?: string };
+  // Uredjivac-paneli: the sample's rows in three groups instead of one long list; none is left out.
+  const work: CommandDef[] = [
     { id: "facts", icon: "FileText", run: door(sampleA, () => { requestSampleA("facts"); }), hint: t.needsPage },
     { id: "rules", icon: "GraduationCap", run: door(dialogOffered("rules"), () => { requestDialog("rules"); }), hint: t.needsPage },
     { id: "structure", icon: "ListTree", run: () => { requestStructureRail(); } },
     { id: "planner", icon: "Target", run: () => { setOpen("planner"); } },
+    { id: "lekta", icon: "GraduationCap", run: door(dialogOffered("lekta"), () => { requestDialog("lekta"); }), hint: t.needsPage },
+    { id: "works", icon: "Folders", run: () => { goToStudentPage("/student/moji-radovi"); } },
+  ];
+  const past: CommandDef[] = [
     { id: "history", icon: "History", run: history, hint: t.needsPage },
     { id: "changes", icon: "GitCompare", run: door(toolbarActionOffered("diff"), () => { requestToolbarAction("diff"); }), hint: t.needsPage },
     { id: "compare", icon: "Columns2", run: door(workHistoryOffered(), () => { requestWorkCompare(); }), hint: t.needsPage },
     { id: "origin", icon: "FileClock", run: () => { setOpen("origin"); } },
     { id: "minutes", icon: "NotebookPen", run: () => { setOpen("minutes"); } },
     { id: "templates", icon: "BookCopy", run: () => { setOpen("templates"); } },
+  ];
+  const handIn: CommandDef[] = [
     { id: "export", icon: "FileDown", run: door(dialogOffered("export"), () => { requestDialog("export"); }), hint: t.needsPage },
     ...(readOnly ? [] : [{ id: "submit" as const, icon: "Send" as const, run: door(online, () => { if (!requestSubmitDialog()) goToStudentPage(`${base}/predaja`, "/predaja"); }) }]),
     { id: "visibility", icon: "Eye", run: door(sampleA, () => { requestSampleA("visibility"); }), hint: t.needsPage },
   ];
   return (
     <div data-work-head="" className={styles.group}>
-      <TitleRow title={t.title} />
+      <TitleRow title={due === null ? t.title : t.daysLeft(due.days)} />
+      {due !== null && <p className={styles.due}>{t.dueAt(due.when)}</p>}
       <InnerTitle>{title || t.untitled}</InnerTitle>
-      {rows.map((r) => <CommandRow key={r.id} id={r.id} icon={r.icon} title={t.commands[r.id]} hint={r.hint} onClick={r.run} />)}
+      {([["work", work], ["past", past], ["handIn", handIn]] as const).map(([id, rows]) => <Group key={id} title={t.groups[id]}>
+        {rows.map((r) => <CommandRow key={r.id} id={r.id} icon={r.icon} title={t.commands[r.id]} hint={r.hint} onClick={r.run} />)}
+      </Group>)}
       <WorkWindows assignmentId={assignmentId} open={open} onClose={() => { setOpen(null); }} />
     </div>
   );

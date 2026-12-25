@@ -25,7 +25,7 @@ const PUBLIC_NAMES = [
     "createStorableInputPlugin", "currentHeading", "defaultIdFactory", "emptyHeadingBackspace",
     "headingOutline", "inlineToTiptap", "markerToBulletItem", "markerToQuote", "mintMissingIds",
     "nodeIdFixesOf", "numberedHeadings", "projectInline", "projectTiptapBlocks", "quoteBackspace",
-    "quoteEnter", "recordWithSource", "removedSliceSha256", "repeatedNodeIds", "replaceAllTransaction",
+    "quoteEnter", "recordWithSource", "changeOrigin", "removedSliceSha256", "repeatedNodeIds", "replaceAllTransaction",
     "replaceMatchTransaction", "replaceWithStoredDocument", "searchDocument", "sourceOfChange",
     "startFreshHistory", "storableDocument", "storableSlice", "storableText", "textBlockBackspace",
     "textBlockEnter", "tiptapToCanonical", "tiptapToCanonicalV2", "unmarkCitations", "withoutNodeIds",
@@ -53,7 +53,7 @@ const PUBLIC_NAMES = [
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
     // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)
-    "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins",
+    "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins", "takeBackOwnSteps",
     "unconfirmedAfter",
 ];
 

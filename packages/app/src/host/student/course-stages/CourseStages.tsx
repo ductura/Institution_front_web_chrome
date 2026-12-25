@@ -53,7 +53,7 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
         <h3>{item.title}</h3>
         <p className={css.meta}>
           <span className="visually-hidden">{due === null ? t.noDue : `${t.due} ${due}`}</span>
-          <span aria-hidden="true" className={css.day}>{day ?? "–"}</span>
+          {day === null ? null : <span aria-hidden="true" className={css.day}>{day}</span>}
           <span className={css.word}>{t.states[item.state]}</span>
         </p>
         {item.state === "submitted" && submitted !== null ? <p className="visually-hidden">{`${t.submittedAt} ${submitted}`}</p> : null}
@@ -152,12 +152,12 @@ export function WorkStages({ work, stages }: { work: StageWork; stages: CourseSt
   );
 }
 
-/** What the page says about the stages once, above the cards: a read that did not answer and the outcome of "Predaj etapu". */
+/** What the page says about the stages once, beside them: a read that did not answer and the outcome of "Predaj etapu". */
 export function StagesStatus({ stages }: { stages: CourseStagesRead }) {
   const { view, notice } = stages;
   return (
     <>
-      {view === null ? <p role="status" className={css.notice}>{t.loading}</p> : null}
+      {view === null ? <p role="status" className="visually-hidden">{t.loading}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
       {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={stages.retry} /> : null}
       {notice !== null ? <p role={notice === "saved" ? "status" : "alert"} className={css.notice}>{t.notices[notice]}</p> : null}

@@ -1,0 +1,40 @@
+/* "Moja arhiva" beside the look (../look): each academic year is a shelf of covers, the export of everything stands beside it. */
+.archive{padding-top:22px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:0 52px;align-items:start;overflow-wrap:anywhere}
+.year+.year{margin-top:38px}
+.year[hidden],.shelf>section[hidden],.shelf li[hidden]{display:none}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 20px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.head h2,.all h2{font:500 21px/1.2 var(--head);letter-spacing:-.015em}
+.shelf{display:flex;flex-wrap:wrap;gap:24px 26px;padding-top:14px}
+.shelf>section{max-width:100%}
+.shelf section>ul{display:flex;flex-wrap:wrap;gap:22px 20px;padding-top:12px}
+.shelf li{width:138px}
+.shelf h3{font:500 13.5px/1.45 var(--ff-ui);letter-spacing:0}
+.shelf ul+p{padding-top:6px;max-width:300px;font-size:13px}
+.cover{position:relative;display:grid;place-items:center;height:190px;padding:28px 12px 26px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade)}
+.cover::before{content:"";position:absolute;top:0;left:16px;width:12px;height:26px;background:var(--c);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.cover h4{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;margin:0;font:500 14.5px/1.35 var(--serif);letter-spacing:0;text-align:center;text-wrap:balance}
+.seal{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#355b81;color:#fcfbf8}
+.seal svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.about{margin-top:10px;font-size:13px;line-height:1.45}
+/* An opened export needs the width of the shelf: the cover stays on the left, the export stands beside it. */
+.shelf>section:has(.export),.shelf li:has(.export){flex:1 1 100%;width:100%}
+.shelf li:has(.export){display:grid;grid-template-columns:138px minmax(0,1fr);gap:0 26px}
+.export{display:grid;gap:12px;margin-top:12px}
+.all{position:sticky;top:18px;display:grid;justify-items:start;gap:10px}
+.gap{padding-top:12px}
+@media(max-width:899.98px){
+.archive{grid-template-columns:minmax(0,1fr);gap:34px}
+.all{position:static;padding-top:18px;border-top:1px solid var(--line)}
+}
+@media(max-width:640.98px){
+.shelf,.shelf section>ul{gap:22px 18px}
+/* Two covers in a row; a course with one work shares its row with the next. */
+.shelf>section{width:calc(50% - 9px)}
+.shelf>section:has(li:nth-child(2)){width:100%}
+.shelf li{width:100%}
+.shelf li:not(:only-child){width:calc(50% - 9px)}
+.cover{height:218px}
+.shelf li:has(.export){width:100%;grid-template-columns:minmax(0,1fr)}
+.shelf li:has(.export) .cover{width:calc(50% - 9px)}
+.all .go{display:flex;width:100%}
+}

@@ -66,7 +66,7 @@ for (const width of [400, 1440]) {
       await expect(page.getByRole("button", { name: "Zatraži brisanje: Izlaganje o oglednom selu" })).toHaveCount(0);
 
       // The course and the state are read apart, not as one word.
-      await expect(list(page, "Koš")).toContainText("2026/2027 Možete", { useInnerText: true });
+      await expect(list(page, "Koš")).toContainText("2026./27. Možete", { useInnerText: true });
 
       // Every row action is a target of at least 44 px and nothing scrolls sideways.
       for (const button of await page.locator("main li button").all()) {

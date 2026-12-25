@@ -27,6 +27,7 @@ import { useMentorCompare } from "./MentorCompare";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
+import { allQuestions, loadNotes, noteStorage } from "../assist/work-notes";
 import { docWords } from "../mentor/prep-model";
 import { periodOf, type WorkPeriod } from "../mentor/draft-review";
 import { noticeOnce } from "../assistant-rules/assistant-rules";
@@ -253,7 +254,8 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
-        prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
+        prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText}
+          questions={() => allQuestions(loadNotes(noteStorage(), assignmentId ?? documentId))} />}
         defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}
           doc={() => (editor ? editor.state.doc as unknown as DefenseNode : null)} />}
         consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} submitted={submitted} />} />

@@ -140,7 +140,6 @@ export const studentHostHr = {
   },
   replay: {
     titleStudent: "Reprodukcija rada",
-    /** The card under the page title (the page title and a card title must not read the same). */
     cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
@@ -150,10 +149,10 @@ export const studentHostHr = {
   },
   accessLog: {
     title: "Tko je otvorio Vaš rad",
-    /** The card under the page title (the page title and a card title must not read the same). */
-    cardTitle: "Dnevnik pristupa",
     backToWork: "Natrag na rad",
     note: "Ovdje vidite tko je i kada otvorio Vaš rad i što je otvoreno. Vrijeme je zaokruženo na 5 minuta.",
+    /** The first line of the log: the newest opening, never a count or a duration. */
+    last: "Posljednje otvaranje: {who}, {date} u {time}.",
     loading: "Učitavam dnevnik pristupa.",
     notStarted: "Rad još nije započet, pa ga nitko nije otvorio.",
     invalid: "Adresa rada nije ispravna.",

@@ -33,7 +33,7 @@ export function useMyNumbers(here: string): MyNumbersRead {
   return { view, retry: useCallback(() => setAttempt((x) => x + 1), []) };
 }
 
-/** The figures of one work, inside its card (DIZ-POPIS-RADOVI): the card already says the deadline and the stages. */
+/** The figures of one work: a large number and its unit under it. */
 export function NumbersStrip({ n }: { n: WorkNumbers }) {
   return (
     <dl className={css.figures} aria-label={t.title}>
@@ -50,12 +50,12 @@ export function NumbersStrip({ n }: { n: WorkNumbers }) {
   );
 }
 
-/** A read of the figures that did not answer, said once above the cards. Who sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
+/** What stands in place of the figures while they are read or when the read did not answer. Who sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
 export function NumbersStatus({ read }: { read: MyNumbersRead }) {
   const { view } = read;
   return (
     <>
-      {view === null ? <p role="status" className={css.notice}>{t.loading}</p> : null}
+      {view === null ? <p role="status" className="visually-hidden">{t.loading}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
       {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={read.retry} /> : null}
     </>

@@ -8,7 +8,7 @@
 // progress mounts EditorPageWork, which opens the journal and evidence
 // (B-8); no save state is claimed while no journal is open.
 import { notFound, useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { trackVisualViewport } from "../editor/shell/visual-viewport";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
@@ -48,6 +48,7 @@ import { PasteWhatHost } from "../editor/paste-what/PasteWhatHost";
 import { ImportHost } from "../editor/import/ImportHost";
 import { RevisionActionsHost } from "../editor/work/review/ReviewHost";
 import { ShellView } from "../editor/shell/ShellView";
+import { markEditorLook } from "../editor/shell/shell-model";
 import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
@@ -191,7 +192,8 @@ function PracticeNote() {
 const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
 const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
-type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
+/** `plain`: a page of the app at the editor's address (the submitted work, no access), without the editor's look. */
+type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode; plain?: true };
 
 /** RIT-1: what the teacher sees about how the submitted work came about; its place reads it, the page only names the work. */
 function SubmittedOrigin(work: { documentId: string; submittedAt: string; replayHref: string }) {
@@ -207,6 +209,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   const [name, setName] = useState<string | null>(null);
   usePageTitle(workTitle(name, useLocale().app.host.titleWriting));
   useEffect(() => trackVisualViewport(), []);
+  // The first HTML carries the editor's look by the address alone (editor-look-path.ts): what is not the editor gives it back.
+  const plain = shown.kind === "page" && shown.plain === true;
+  useLayoutEffect(() => {
+    const clear = markEditorLook(document.documentElement);
+    if (plain) clear();
+    return clear;
+  }, [plain]);
   useEffect(() => {
     let live = true;
     if (attempt > 0) setShown({ kind: "loading" });
@@ -241,7 +250,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       // Design alignment 27. 11. 2026. (A3): a 403 is not a read error; the heading and the way back to one's own space.
       if (read.kind === "denied") {
-        return setShown({ kind: "page", node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
+        return setShown({ kind: "page", plain: true, node: <div className="page"><DeniedState title={t.access.deniedTitle} backLabel={t.access.backToOwn} backHref={appHref(base, "/")} /></div> });
       }
       const frame = openingView({ role: "student", read, wordRange });
       const useBeforeCount = beforeSubmissionFor(assignmentId);
@@ -281,7 +290,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const showSubmitted = (after: AfterSubmission) => {
         const { documentId } = after.submitted;
         const replayPage = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/reprodukcija`);
-        setShown({ kind: "page", node: <StudentSubmitted key={after.submitted.submissionId} assignmentId={assignmentId} work={after} title={title ?? t.workspace.title}
+        setShown({ kind: "page", plain: true, node: <StudentSubmitted key={after.submitted.submissionId} assignmentId={assignmentId} work={after} title={title ?? t.workspace.title}
           byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution, author: kept === null ? displayName : null }}
           replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
           worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
@@ -364,7 +373,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
-                <CommentsHost feed={feed} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+                <CommentsHost feed={feed} notesId={assignmentId} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).

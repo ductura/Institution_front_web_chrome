@@ -8,7 +8,6 @@
 // unknown assignment → not found. Every path a step opens gets the host's
 // base. "Predano" only with the signed receipt (B-6): step 5 reads it from
 // the server on every visit.
-import { StepFrame } from "@ductura/ui";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -28,6 +27,7 @@ import { StudentDenied } from "../read/denied";
 import DeclarationStep from "./declaration/DeclarationStep";
 import { createStepPorts, type StepPorts } from "./declaration/step-ports";
 import { stepsText } from "./steps/messages.hr";
+import { FlowFrame, type StepNumber } from "./steps/Flow";
 import StepsShell, { StepsLoading } from "./steps/StepsShell";
 import { atOf } from "./steps/time";
 import ReceiptScreen from "./receipt/ReceiptScreen";
@@ -110,7 +110,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
   return { ...shown, reload: () => setAttempt((n) => n + 1) };
 }
 
-type Loading = { readonly title: string; readonly message: string; readonly label: string; readonly workHref: string };
+type Loading = { readonly title: string; readonly message: string; readonly label: string; readonly workHref: string; readonly current?: StepNumber };
 
 function Shown<T>({ shown, loading, children }: { shown: Shown<T>; loading: Loading; children: (value: T) => ReactNode }) {
   const { base } = useHost();
@@ -191,7 +191,7 @@ export function DeclarationStepPage({ assignmentId, ports: given }: { assignment
   const shown = useChecked(assignmentId, "izjava", opened);
   const ports = useMemo(() => given ?? createStepPorts(), [given]);
   return (
-    <Shown shown={shown} loading={{ title: stepsText.declarationTitle, message: stepsText.loadingRecorded, label: stepsText.declarationTitle, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.declarationTitle, message: stepsText.loadingRecorded, label: stepsText.declarationTitle, workHref, current: 2 }}>
       {({ checked, id: assignment, requestedAt }) => (
         <StepsShell step="declaration" work={checked} workHref={workHref} label={stepsText.declarationTitle}
           receiptHref={hrefOf(stepPath(assignment, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
@@ -217,9 +217,9 @@ export function BeforeSubmitStepPage({ assignmentId, declaredFor }: { assignment
     return { ...open, timing };
   });
   return (
-    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref, current: 3 }}>
       {({ checked, id, requestedAt, timing }) => (
-        <StepsShell step="beforeSubmit" work={checked} workHref={workHref} label={stepsText.beforeSubmitTitle} wide
+        <StepsShell step="beforeSubmit" work={checked} workHref={workHref} label={stepsText.beforeSubmitTitle}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
           revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={hrefOf(stepPath(id, "slanje"))} />}>
           <BeforeSubmitStep assignmentId={id} declaredFor={declaredFor} hrefOf={hrefOf} workHref={workHref} timing={timing}
@@ -245,7 +245,7 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
     return { checked, id, timing: await timingFor(checked, id) };
   });
   return (
-    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref }}>
+    <Shown shown={shown} loading={{ title: stepsText.panelTitle, message: stepsText.loadingWork, label: stepsText.panelLabel, workHref, current: 4 }}>
       {({ checked, id, timing }) => (
         <StepsShell step="submit" work={checked} workHref={workHref} label={stepsText.panelLabel}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload}
@@ -266,7 +266,6 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
 /** Step 5, "Potvrda": the receipt from the server on every visit, so a reload shows the same receipt. */
 export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
-  const router = useRouter();
   const hrefOf = useHrefOf();
   const workHref = useWorkHref(assignmentId);
   const [withdrawn, setWithdrawn] = useState(false);
@@ -284,9 +283,9 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
     };
   });
   return (
-    <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref }}>
+    <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref, current: 5 }}>
       {({ id, receipt, course, title, deadline }) => (
-        <StepFrame backHref={workHref} onBack={() => router.push(workHref)} course={course} title={title} label={receiptText.label}>
+        <FlowFrame workHref={workHref} course={course} title={title} label={receiptText.label}>
           {/* NF-3 PR-11: a signed receipt also reads what was submitted and the summary of the work. PR-12 (answer 1):
               in the pilot the student saves only the PDF with the QR code, so neither the package for the
               registrar nor the portable record is shown here. */}
@@ -298,7 +297,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}
           <AfterSubmission assignmentId={id} deadline={deadline} workHref={workHref} receiptHref={hrefOf(stepPath(id, "potvrda"))}
             here={appHref(base, stepPath(id, "potvrda"))} onWithdrawnChange={setWithdrawn} />
-        </StepFrame>
+        </FlowFrame>
       )}
     </Shown>
   );

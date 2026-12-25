@@ -70,14 +70,16 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange).filter((row) => !personal || row.id !== "mentor"), [settled, holes, wordRange, personal]);
   const open = rows.filter((row) => row.ok === false).length;
+  // What still waits comes first; the order within each part stays.
+  const ordered = [...rows.filter((row) => row.ok === false), ...rows.filter((row) => row.ok !== false)];
   return (
     <div data-provjera="">
-      <TitleRow title={p.title}>
+      <TitleRow title={open > 0 ? p.left(open) : p.title}>
         {lekta && <QuietButton aria-haspopup="dialog" onClick={() => requestDialog("lekta")}>Lekta</QuietButton>}
         {rulesOffered && <IconButton icon="GraduationCap" label={p.rules} onClick={() => requestDialog("rules")} />}
       </TitleRow>
-      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
-      {rows.map((row) => (
+      <InfoBox title={open > 0 ? "" : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
+      {ordered.map((row) => (
         <Entry key={row.id} icon={row.ok === null ? "Info" : row.ok ? "CircleCheck" : "CircleDashed"} title={row.title} hint={row.text}
           data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)}
           onClick={() => (row.id === "praznine" && row.ok === false ? onNextHole() : row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
