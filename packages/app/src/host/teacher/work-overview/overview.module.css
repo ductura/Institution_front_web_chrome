@@ -11,7 +11,7 @@
 .session { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .sessionLine { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-width: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sessionLine h3 { margin: 0; font: 600 15px/1.5 var(--ff-ui); color: var(--ink); }
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .card { padding: 16px; }
   .totals { order: 1; flex-basis: 100%; }
   .session > a { flex: 1 1 100%; }

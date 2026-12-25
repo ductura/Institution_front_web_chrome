@@ -13,9 +13,10 @@ export const originMessages = {
   whole: "Tekst rada",
   words: (n: number): string => countHr(n, "riječ", "riječi", "riječi").replace(/^\d+/, ""),
   in: (way: string, n: number): string => `${way} u ${countHr(n, "odlomku", "odlomka", "odlomaka")}`,
-  hint: "Dio trake je jedan odlomak. Zapis pokazuje kako je tekst ušao u rad, a ne tko ga je smislio.",
-  hintOpen: "Dio trake je jedan odlomak. Otvorite ga za trenutak kad je ušao u rad. Zapis pokazuje kako je tekst ušao, a ne tko ga je smislio.",
-  part: (ordinal: number, way: string): string => `${ordinal}. odlomak, ${way}`,
+  part: "Dio trake je jedan odlomak.",
+  open: "Otvorite ga za trenutak kad je ušao u rad.",
+  hint: "Zapis pokazuje kako je tekst ušao u rad, a ne tko ga je smislio.",
+  paragraph: (ordinal: number, way: string): string => `${ordinal}. odlomak, ${way}`,
   parts: (chapter: string | null): string => (chapter === null ? "Odlomci" : `Odlomci, ${chapter}`),
   loading: "Učitavam tekst rada…",
   noRanges: "Za ovaj rad još nema zapisa po odlomcima.",
@@ -36,5 +37,7 @@ export const originMessages = {
   },
   note: "Napomena studenta",
   all: (n: number): string => `Prikaži svih ${n}`,
+  /** On paper, where the window cannot be opened. */
+  others: (n: number): string => `Još u aplikaciji: ${countHr(n, "stavka", "stavke", "stavki")}.`,
   count: (n: number): string => countHr(n, "stavka", "stavke", "stavki"),
 } as const;

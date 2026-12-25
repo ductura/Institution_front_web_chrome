@@ -87,7 +87,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
         </div>
       </div>
       <div className={styles.foot}>
-        <div aria-live="polite">{open === null ? <p className={styles.hint}>{by === "minutes" ? `${m.heightMinutes} ` : ""}{unit === "session" ? m.choose : m.chooseGroup[unit]}</p> : children}</div>
+        <div aria-live="polite">{open === null ? <p className={styles.hint}>{by === "minutes" ? `${m.heightMinutes} ` : ""}{unit !== "session" && `${m.chooseGroup[unit]} `}<span data-print-hide>{unit === "session" ? m.choose : m.openGroup}</span></p> : children}</div>
         {(shown.length > 0 || removed || events.length > 0) && (
           <ul className={styles.legend}>
             {shown.map((kind) => {

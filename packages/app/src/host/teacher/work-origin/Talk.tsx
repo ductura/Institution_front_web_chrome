@@ -50,6 +50,7 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
       <h2 id="za-razgovor">{m.talk}</h2>
       {moments.length === 0 ? whole && <p className={styles.quiet}>{m.talkEmpty}</p> : list(moments.slice(0, cut))}
       {cut < moments.length && <button type="button" className={styles.rest} aria-haspopup="dialog" onClick={() => setAll(true)}>{m.all(moments.length)}</button>}
+      {cut < moments.length && <p className={`${styles.quiet} ${styles.onPaper}`}>{m.others(moments.length - cut)}</p>}
       <Dialog open={all} page sheet title={`${m.talk}, ${m.count(moments.length)}`} onClose={() => setAll(false)}><div className={`${styles.columns} ${kinds.kinds}`}>{list(moments)}</div></Dialog>
       {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
       {unlisted.details && <p className={styles.quiet}>{m.detailsUnread}</p>}

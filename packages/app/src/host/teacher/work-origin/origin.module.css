@@ -1,6 +1,6 @@
 /* "Odakle je tekst" and "Za razgovor": two cards side by side, one under the other when there is no room. */
 .pair { display: grid; gap: 20px; align-items: stretch; min-width: 0; }
-@media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
+@media print, (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
 .card, .plain { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .card { padding: 20px 24px; }
 :is(.card, .plain) h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
@@ -40,11 +40,15 @@ a.name:hover { color: var(--ink); text-decoration: underline; text-underline-off
 .note { padding: 6px 0; font-family: var(--ff-display); font-style: italic; font-size: 15px; overflow-wrap: anywhere; }
 .day { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rest { width: fit-content; min-height: 44px; padding: 11px 0; border: 0; background: none; font: 400 14px/22px var(--ff-ui); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.onPaper { display: none; }
+@media print { .onPaper { display: block; } .rest { display: none; } }
 .columns > ul { columns: 2; column-gap: 40px; }
 .columns li { break-inside: avoid; }
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .card { padding: 16px; }
-  .columns > ul { columns: 1; }
+  .onPaper { display: none; }
+@media print { .onPaper { display: block; } .rest { display: none; } }
+.columns > ul { columns: 1; }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 8px; }
   .bar { grid-column: 1 / -1; grid-row: 2; }
 }

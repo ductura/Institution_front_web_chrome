@@ -57,7 +57,7 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
             <span className={styles.words} aria-hidden="true">{chapter.words}</span>
           </li>;
         })}</ul>
-        <p className={styles.quiet}>{replayHref === null ? m.hint : m.hintOpen}</p>
+        <p className={styles.quiet}>{m.part} {replayHref !== null && <span data-print-hide>{m.open} </span>}{m.hint}</p>
       </> : (
         <p className={styles.quiet} role="status">{state.kind === "loading" ? m.loading : state.kind === "notSubmitted" ? m.notSubmitted : state.kind === "noRanges" || state.kind === "text" ? m.noRanges : m.unavailable}</p>
       )}

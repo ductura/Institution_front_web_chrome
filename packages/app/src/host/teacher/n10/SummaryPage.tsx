@@ -13,6 +13,7 @@ import {
   period, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type ThresholdRow,
   type ThresholdState,
 } from "./model";
+import PrintHead from "./PrintHead";
 import { leafOf } from "../../student/home/taskCard";
 import { originText } from "../../shared/provenance/origin-messages.hr";
 import type { ThresholdKind } from "../../shared/provenance/origin";
@@ -232,9 +233,12 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     body = (
       <>
         <h1 className="visually-hidden">{text.title}</h1>
+        <PrintHead />
         {digest !== undefined && <div>{digest(read)}</div>}
         {header !== null && <div>{header}</div>}
         {below !== undefined && below(read)}
+        <div className={local.tail}>
+        <Button tone="quiet" className={local.print} onClick={() => window.print()}>{text.print}</Button>
         <details className={local.all}>
           <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
           <div className={local.two}>
@@ -242,6 +246,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
             {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
           </div>
         </details>
+        </div>
       </>
     );
   }

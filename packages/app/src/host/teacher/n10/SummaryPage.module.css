@@ -9,3 +9,24 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
 /* DIZ-MIRNO-SAZETAK: the state of the record, the page's one highlighted surface, sits clear above the sections. */
 .state { margin-block: 4px 8px; }
+
+.tail { position: relative; }
+.tail > .print { position: absolute; top: 0; right: 0; }
+@media screen and (max-width: 640px) { .tail > .print { position: static; width: 100%; } }
+.printHead { display: none; }
+
+/* One sheet of A4: the page as a desktop shows it, made smaller; what is pressed or unfolded stays on the screen. */
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  .printHead { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 14px; color: var(--ink-3); }
+  .printHead b { font: 400 26px/1.2 var(--ff-display); color: var(--ink); }
+  .tail { display: none; }
+  /* The rail, its ground and what is pressed stay on the screen; the paper is white. */
+  :is(html, body, [data-shell], [data-page]):has(.printHead) { background: #fff !important; }
+  [data-shell]:has(.printHead) { display: block !important; min-height: 0 !important; zoom: 0.8 !important; }
+  [data-shell]:has(.printHead)::before { display: none !important; }
+  [data-shell]:has(.printHead) :is(summary, :global(.btn), [data-print-hide]), [data-shell]:has(.printHead) > :not([data-page]) { display: none; }
+  /* The shell glides the page to its new place while the paper is taken (SideShell); !important outranks that motion. */
+  body:has(.printHead) * { animation: none !important; transition: none !important; }
+  [data-page]:has(.printHead) { max-width: none; padding: 0; transform: none !important; }
+}

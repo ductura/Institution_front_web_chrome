@@ -3,6 +3,8 @@
 // The "nije dostupno" lines are not in the prototype: the server does not yet give those parts to the teacher.
 export const n10Messages = {
   title: "Sažetak procesa",
+  print: "Ispiši na jednu stranicu",
+  printedAt: (when: string): string => `Ispisano ${when}`,
   allData: "Svi podaci",
   allDataNote: "razdoblje, sesije, verzije, umetci, karta podrijetla i granice zapisa",
   backToWork: "Natrag na rad",

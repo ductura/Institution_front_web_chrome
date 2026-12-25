@@ -27,7 +27,7 @@ export default function Bar({ chapter, width, replayHref, from, paragraphAt }: {
   const part = (paragraph: Paragraph, ordinal: number, piece: Piece, i: number) => {
     const style = { flexGrow: piece.size };
     if (replayHref === null) return <span key={i} style={style}>{fill(piece)}</span>;
-    const place = count++, index = paragraphAt?.(paragraph.id, piece.way) ?? null, name = m.part(ordinal, m.way[piece.way]);
+    const place = count++, index = paragraphAt?.(paragraph.id, piece.way) ?? null, name = m.paragraph(ordinal, m.way[piece.way]);
     return <a key={i} style={style} aria-label={name} title={name} tabIndex={place === stop ? 0 : -1} onFocus={() => setStop(place)}
       href={replayLink(replayHref, from, index === null ? { kind: "paragraph", id: paragraph.id } : { kind: "step", index })}>{fill(piece)}</a>;
   };
