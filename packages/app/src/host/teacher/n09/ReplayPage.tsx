@@ -15,6 +15,7 @@ import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { shownRecord } from "./shown-record";
 import { lookKinds, type LookKind } from "./kinds";
+import { CommentThreads, useTalks } from "./CommentThreads";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
 import type { PageFormat } from "@/components/editor/pages/page-format";
@@ -253,6 +254,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
   const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
+  const comments = useTalks(allChanges, gaps, histories);
+  const commented = useMemo(() => comments.talks.flatMap((talk) => talk.at || []), [comments]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
@@ -1366,7 +1369,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
           peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks}
-          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} sent={sent} {...(chapterOf === undefined ? {} : { chapterOf })}
+          texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} sent={sent} comments={comments} {...(chapterOf === undefined ? {} : { chapterOf })}
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
             <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
@@ -1382,7 +1385,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         speed={shownSpeed} onSpeed={pickSpeed} onSettings={() => openDialog("settings")}
         repeating={loop !== null} {...(quick || player.total === 0 ? {} : { onRepeat: () => openDialog("repeat") })}
         track={<SessionBar steps={trackSteps} kinds={kinds} spans={spans} n={n} total={player.total} held={held} session={hereSession} alone={alone}
-          filter={filter} bookmarks={bookmarks.items} sent={sent} loop={loop} onSeek={jumpFromPanel} />}
+          filter={filter} bookmarks={bookmarks.items} sent={sent} comments={commented} loop={loop} onSeek={jumpFromPanel} />}
         {...(spans.length === 0 ? {} : { lanesOpen, onLanes: () => setLanesOpen(!lanesOpen),
           lanes: <SessionRows steps={trackSteps} spans={spans} n={held ? 0 : n} session={hereSession} onPick={toSession} /> })} />
       {popOpen && dialogs}
@@ -1575,5 +1578,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
-  return <PageFrame title={m.title} lede={crumb} back={{ href: entry.backHref, label: entry.label ?? m.backToWork }}>{body}</PageFrame>;
+  return <PageFrame title={m.title} lede={crumb} back={{ href: entry.backHref, label: entry.label ?? m.backToWork }}>
+    {outcome.kind === "ok" ? <CommentThreads documentId={documentId} current={current}>{body}</CommentThreads> : body}
+  </PageFrame>;
 }

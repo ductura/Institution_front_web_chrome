@@ -81,7 +81,7 @@ export function interruptedReplay(): ReplayFixture {
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
-export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = []) {
+export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = [], /** Rows of the comment route. */ comments: readonly object[] = []) {
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
@@ -133,6 +133,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       recordState: fixture.total === 2 ? "has_gaps" : "complete",
     } });
   });
+  await page.route("**/api/v1/comments/list", r => r.fulfill({ json: { comments } }));
   // The student's explanations of the work, kept as the server keeps them: only ever added.
   const explanations: Record<string, unknown>[] = [];
   await page.route("**/api/v1/works/" + workId + "/event-explanations", r => {

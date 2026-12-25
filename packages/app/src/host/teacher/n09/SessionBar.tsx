@@ -24,6 +24,8 @@ export type SessionBarProps = {
   bookmarks: readonly number[]; loop: Loop | null;
   /** The number of the submitted version by the change it ends with. */
   sent: Submissions;
+  /** The changes a comment was written after. */
+  comments?: readonly number[];
   onSeek: (change: number) => void;
 };
 
@@ -67,7 +69,7 @@ function strips(steps: readonly number[], kinds: ReadonlyMap<number, LookKind>, 
   return [...QUIET, ...LOOK_KINDS.filter((kind) => !QUIET.includes(kind))].flatMap((kind) => (paths.has(kind) ? [{ kind, d: paths.get(kind)! }] : []));
 }
 
-export function SessionBar({ steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, sent, loop, onSeek }: SessionBarProps) {
+export function SessionBar({ steps, kinds, spans, n, total, held, session, alone, filter, bookmarks, sent, comments = [], loop, onSeek }: SessionBarProps) {
   const runs = useMemo(() => sessionRuns(steps, spans), [steps, spans]);
   const only = alone && session !== null ? runs.find((run) => run.span?.number === session.number) ?? null : null;
   const from = only?.from ?? 0;
@@ -83,7 +85,7 @@ export function SessionBar({ steps, kinds, spans, n, total, held, session, alone
   const oneYear = new Set(spans.map((s) => new Date(s.startedAt).getUTCFullYear())).size <= 1;
   const day = (span: SessionSpan) => (oneYear ? sessionDay(span.startedAt) : sessionDate(span.startedAt));
   const crowded = runs.length > CROWDED;
-  const marks = new Set([...bookmarks, ...sent.keys()]);
+  const marks = new Set([...bookmarks, ...sent.keys(), ...comments]);
   const quiet = (kind: LookKind) => (filter.size > 0 && !filter.has(kind) ? " tiho" : "");
   const loopFrom = loop === null ? -1 : steps.findIndex((s) => s >= loop.from);
   const loopTo = loop === null ? -1 : steps.findLastIndex((s) => s <= loop.to);

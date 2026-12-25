@@ -10,6 +10,7 @@ import { gapWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { Bookmarks } from "./bookmarks";
+import { PanelComments, type Talks } from "./CommentThreads";
 import type { Submissions } from "./submissions";
 import { kindCounts, kindFilter, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
@@ -63,6 +64,8 @@ export type PanelProps = {
   chapterOf?: (blockId: string) => string | null;
   /** The number of the submitted version by the change it ends with. */
   sent?: Submissions;
+  /** The comments of the work, by their place in the record. */
+  comments?: Talks;
   onCopyLink?: (from: HTMLButtonElement) => void;
   /** The button that closes the panel where it is a drawer. */
   close?: ReactNode;
@@ -95,7 +98,7 @@ export function Panel(p: PanelProps) {
     return kept.filter((s) => s.total > 0);
   }, [words, current]);
   const wordCount = hereWords.reduce((sum, s) => sum + s.count, 0);
-  const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.sent).length };
+  const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: markRows(bookmarks.items, marks, p.sent).length + (p.comments?.talks.length ?? 0) };
   // The labels stay whole: with long numbers the row of tabs is set a little smaller.
   const digits = Object.values(counts).join("").length;
 
@@ -177,6 +180,7 @@ export function Panel(p: PanelProps) {
         {tab === "words" && <PanelWords sessions={hereWords} n={current} onJump={p.onJump} />}
         {tab === "sessions" && <PanelSessions spans={p.spans} here={p.session} onJump={p.onJumpSession}
           kinds={p.kinds} words={words} sent={p.sent} />}
+        {tab === "bookmarks" && p.comments && <PanelComments {...p.comments} n={current} onJump={p.onJump} />}
         {tab === "bookmarks" && <PanelBookmarks bookmarks={bookmarks} marks={marks} kinds={p.kinds} sent={p.sent} n={current} where={where} onJump={p.onJump} />}
       </div>
       {children}
