@@ -1,6 +1,6 @@
 import type { KindCount } from "./kinds";
 import { kindMessages } from "./messages.hr";
-import type { StoryRow } from "./story";
+import type { StoryRow } from "./story-rows";
 
 type ChangeRow = Extract<StoryRow, { row: "change" }>;
 

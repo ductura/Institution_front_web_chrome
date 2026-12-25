@@ -9,7 +9,7 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { kindTitle } from "./kinds";
-import { storyOf, type StoryDay } from "./story";
+import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 import css from "./Story.module.css";
 

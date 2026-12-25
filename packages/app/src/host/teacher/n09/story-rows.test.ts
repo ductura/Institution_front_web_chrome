@@ -5,7 +5,7 @@ import type { ReplaySession } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
-import { STORY_TEXT, storyOf } from "./story";
+import { STORY_TEXT, storyOf } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
