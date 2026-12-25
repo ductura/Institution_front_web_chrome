@@ -242,5 +242,27 @@ describe("CaptionHost", () => {
     expect(written).toEqual(["Stari "]);
     expect(event.defaultPrevented).toBe(true);
     expect(line()!.textContent).toBe("naslov");
+    // Its own undo gives them back, and another one has nothing left to take; the work is never touched.
+    const before = editor.state.doc;
+    await key("z", { ctrlKey: true });
+    expect(line()!.textContent).toBe("Stari naslov");
+    await key("z", { ctrlKey: true });
+    expect(line()!.textContent).toBe("Stari naslov");
+    await key("z", { ctrlKey: true, shiftKey: true });
+    expect(line()!.textContent).toBe("naslov");
+    expect(editor.state.doc).toBe(before);
+  });
+
+  it("follows a change made elsewhere while a title is written: the words stay, and Esc shows what the work holds now", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, title: "Tuđi naslov" })); });
+    expect(line()!.textContent).toBe("Moje riječi");
+    await key("Escape");
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Tuđi naslov");
+    expect(attrs("table").title).toBe("Tuđi naslov");
   });
 });

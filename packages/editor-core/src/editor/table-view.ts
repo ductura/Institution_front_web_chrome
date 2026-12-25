@@ -105,7 +105,8 @@ export function createTableView(deps: TableViewDeps) {
     function writeCaptions(): void {
       const { title, source } = fields();
       const write = (place: Element | null, text: unknown, shown: (text: string) => string, label: string) => {
-        if (!place) return;
+        // A line that is being written in is written again by whoever put the field in.
+        if (!place || place.querySelector(`[${CAPTION_EDIT}]`)) return;
         const filled = typeof text === "string" && text !== "";
         place.textContent = filled ? shown(text) : "";
         if (filled) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", label);

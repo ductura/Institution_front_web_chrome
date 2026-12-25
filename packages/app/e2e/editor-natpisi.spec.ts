@@ -110,8 +110,29 @@ test.describe("on a computer", () => {
     await page.keyboard.press("End");
     await page.keyboard.type("!");
     await page.keyboard.press("Control+z");
-    await expect(caption.getByRole("textbox")).toHaveText("Stare gredice");
-    await expect(editor.locator("p").filter({ hasText: "Kraj rada. Dopuna." })).toHaveCount(1);
+    const title = caption.getByRole("textbox");
+    const work = editor.locator("p").filter({ hasText: "Kraj rada. Dopuna." });
+    await expect(title).toHaveText("Stare gredice");
+    // Cut, delete and paste, each followed by one undo more than there is to take back.
+    for (const keys of [["Control+a", "Control+x"], ["Control+a", "Delete"], ["End", "Control+v"], ["End", "Control+Backspace"]]) {
+      for (const key of keys) await page.keyboard.press(key);
+      await expect(title).not.toHaveText("Stare gredice");
+      for (let n = 0; n < 3; n += 1) await page.keyboard.press("Control+z");
+      await expect(title).toHaveText("Stare gredice");
+      await expect(work).toHaveCount(1);
+    }
+    // The same in the source.
+    await page.keyboard.press("Escape");
+    const source = editor.locator("[data-table-source]");
+    await source.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+x");
+    await page.keyboard.press("Control+v");
+    await page.keyboard.press("Control+v");
+    await expect(source.getByRole("textbox")).toHaveText("izrada autoraizrada autora");
+    for (let n = 0; n < 5; n += 1) await page.keyboard.press("Control+z");
+    await expect(source.getByRole("textbox")).toHaveText("izrada autora");
+    await expect(work).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(caption).toHaveText("Tablica 1. Stare gredice");
   });

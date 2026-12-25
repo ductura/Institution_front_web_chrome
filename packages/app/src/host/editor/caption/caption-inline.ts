@@ -6,6 +6,7 @@ import { TextSelection } from "@tiptap/pm/state";
 
 import { CAPTION_EDIT, chooseText } from "../../../../../editor-core/src/editor/table-view";
 import { WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { captionPlace, captionValues, saveCaption, type CaptionValues } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 
@@ -36,13 +37,13 @@ function caretInto(field: HTMLElement, at: Point | null): void {
  * Opens the line for writing; false when it cannot be (the caller then opens the window). `refused` gets the text the
  * document does not take, so that nothing written is lost.
  */
-export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineField, at: Point | null, refused: (values: CaptionValues) => void): boolean {
+export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineField, at: Point | null, refused: (values: CaptionValues, pos: number, node: PmNode) => void): boolean {
   const node = editor.state.doc.nodeAt(pos);
   const place = captionPlace(editor, pos, field), block = editor.view.nodeDOM(pos);
   if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(field === "title" ? "caption" : "[data-table-source]")) return false;
   if (place.querySelector(`[${CAPTION_EDIT}]`)) return true;
-  const page = place.ownerDocument, shown = place.textContent;
-  const { before, words } = partsOf(place, field, captionValues(node)[field] ?? "");
+  const page = place.ownerDocument, shown = place.textContent ?? "", stored = captionValues(node)[field] ?? "";
+  const { before, words } = partsOf(place, field, stored);
   const line = page.createElement("span");
   line.setAttribute(CAPTION_EDIT, "");
   line.setAttribute(WORK_TEXT_FIELD, "");
@@ -55,6 +56,13 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   empty();
   place.replaceChildren(before, line);
 
+  /** The line as it stood, with what changed around it since: its number, or the words themselves (undo by another hand). */
+  const asBefore = (): string => {
+    const now = captionValues(editor.state.doc.nodeAt(posOf()) ?? node)[field] ?? "";
+    if (field === "source") return now === stored ? shown : now && sourceLine(now);
+    const number = (line.previousSibling?.textContent ?? "").trimEnd();
+    return now === stored ? shown.replace(before.trimEnd(), () => number) : `${number} ${now}`.trim();
+  };
   let done = false;
   /** Ends the writing; the words go into the work unless they are the ones that stood there. */
   const end = (keep: boolean): boolean => {
@@ -62,12 +70,12 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     done = true;
     const text = line.textContent ?? "";
     // First the line as it was: the sheet draws the new words itself.
-    if (place.contains(line)) place.textContent = shown;
+    if (place.contains(line) && !editor.isDestroyed) place.textContent = asBefore();
     if (!keep || text.trim() === words.trim() || editor.isDestroyed) return true;
-    const now = editor.state.doc.nodeAt(posOf());
-    const values = { ...captionValues(now ?? node), [field]: text };
-    if (saveCaption(editor, { pos: posOf(), node }, values)) return true;
-    refused(values);
+    const at = posOf(), now = editor.state.doc.nodeAt(at) ?? node;
+    const values = { ...captionValues(now), [field]: text };
+    if (saveCaption(editor, { pos: at, node: now }, values)) return true;
+    refused(values, at, now);
     return false;
   };
   /** Text written elsewhere in the meantime (by another hand) may have moved the table. */
@@ -86,14 +94,45 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     editor.view.dispatch(tr.setSelection(selection));
     editor.view.focus();
   };
-  line.addEventListener("input", empty);
+  // The line keeps its own undo: the browser's has one history for the whole page, so a step it does not know (a cut
+  // written here) or one too many would take back the writing in the work around the table.
+  const past: string[] = [], ahead: string[] = [];
+  let stood = words, letters = false;
+  const changed = (joins: boolean) => {
+    const text = line.textContent ?? "";
+    if (text !== stood) {
+      if (!(joins && letters)) past.push(stood);
+      ahead.length = 0;
+      stood = text;
+    }
+    letters = joins;
+    empty();
+  };
+  const step = (from: string[], to: string[]) => {
+    const text = from.pop();
+    if (text === undefined) return;
+    to.push(stood);
+    line.textContent = stood = text;
+    letters = false;
+    empty();
+    caretInto(line, null);
+  };
+  const undo = () => step(past, ahead), redo = () => step(ahead, past);
+  // Letters of one word are one step, as in the work itself.
+  line.addEventListener("input", (event) => changed(event instanceof InputEvent && event.inputType === "insertText" && /\S/u.test(event.data ?? "")));
+  // The page's own menu asks the browser for it.
+  line.addEventListener("beforeinput", (event) => {
+    if (event.inputType !== "historyUndo" && event.inputType !== "historyRedo") return;
+    event.preventDefault();
+    if (event.inputType === "historyUndo") undo(); else redo();
+  });
   // Written here and not by the browser, so that the host can say which work the letters come from (as in a cell).
   const copy = (event: ClipboardEvent) => {
     const chosen = page.getSelection();
     if (!event.clipboardData || !chosen || chosen.isCollapsed || !line.contains(chosen.getRangeAt(0).commonAncestorContainer)) return;
     event.preventDefault();
     event.clipboardData.setData("text/plain", chosen.toString().replace(/\u00a0/gu, " "));
-    if (event.type === "cut") { chosen.getRangeAt(0).deleteContents(); empty(); }
+    if (event.type === "cut") { chosen.getRangeAt(0).deleteContents(); changed(false); }
   };
   line.addEventListener("copy", copy);
   line.addEventListener("cut", copy);
@@ -102,8 +141,12 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     if (event.isComposing) return;
     const letter = (event.ctrlKey || event.metaKey) && !event.altKey ? event.key.toLowerCase() : "";
     if (letter === "a") { event.preventDefault(); chooseText(line); return; }
-    // The browser's undo keeps to these letters; with none written it would reach into the work around them.
-    if (letter === "z" && !event.shiftKey && line.textContent === words) { event.preventDefault(); return; }
+    if (letter === "z" || letter === "y") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (letter === "y" || event.shiftKey) redo(); else undo();
+      return;
+    }
     const keep = event.key === "Enter" || event.key === "Tab";
     if (!keep && event.key !== "Escape") return;
     event.preventDefault();
