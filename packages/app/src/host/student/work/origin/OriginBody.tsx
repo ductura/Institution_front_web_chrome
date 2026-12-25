@@ -1,14 +1,18 @@
 "use client";
 
+import { useCallback, useState } from "react";
+
 import AssistantMatchSection from "../../../shared/provenance/AssistantMatchSection";
 import type { MatchCall } from "../../../shared/provenance/contract";
 import type { OriginRead } from "../../../shared/provenance/origin";
 import ReportExclusions from "../../../shared/report-exclusions/ReportExclusions";
 import type { ExclusionsPort } from "../../../shared/report-exclusions/port";
 import ParagraphOrigin from "../../../shared/paragraph-origin/ParagraphOrigin";
-import type { TextCall } from "../../../shared/provenance/text-read";
+import { readMarkedText, type TextCall, type TextState } from "../../../shared/provenance/text-read";
 import EvidenceExport from "../../evidence/EvidenceExport";
+import { OriginPaper } from "./OriginPaper";
 import { OriginView } from "./OriginView";
+import styles from "./Origin.module.css";
 
 /**
  * The composition and the assistant match section (PIL-P1-PODUDARANJE-KARTA; P-1 rule 2.2). The section is drawn
@@ -20,16 +24,29 @@ import { OriginView } from "./OriginView";
  * IZVJ-UKLONI-IZVOR-LOGIKA: the student sees the same record of items the teacher excluded from the report (read only).
  * NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" follows whatever the composition read answered: the export is the
  * student's own record and does not wait on the composition.
+ * The text on paper is the answer "Nastanak po odlomcima" read, kept here, so the text is read once for both.
  */
-export function OriginBody({ read, onRetry, documentId, matchCall, textCall, exclusionsPort }: {
+export function OriginBody({ read, onRetry, documentId, matchCall, textCall = readMarkedText, exclusionsPort }: {
   read: OriginRead | null; onRetry: () => void; documentId: string; matchCall?: MatchCall; textCall?: TextCall; exclusionsPort?: ExclusionsPort;
 }) {
   const readOk = read?.kind === "ready" || read?.kind === "empty";
+  const [text, setText] = useState<TextState>({ kind: "loading" });
+  const readText = useCallback<TextCall>(async (id) => {
+    setText({ kind: "loading" });
+    const next = await textCall(id);
+    setText(next);
+    return next;
+  }, [textCall]);
   return <>
     <OriginView read={read} onRetry={onRetry} />
-    {readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed panel />}
-    {readOk && <ReportExclusions documentId={documentId} port={exclusionsPort} level={2} panel />}
-    <ParagraphOrigin documentId={documentId} textCall={textCall} />
-    <EvidenceExport documentId={documentId} />
+    <div className={styles.desk}>
+      <div className={styles.main}>
+        <OriginPaper state={text} />
+        {readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed panel />}
+        {readOk && <ReportExclusions documentId={documentId} port={exclusionsPort} level={2} panel />}
+        <ParagraphOrigin documentId={documentId} textCall={readText} />
+      </div>
+      <div className={styles.evidence}><EvidenceExport documentId={documentId} tone="secondary" /></div>
+    </div>
   </>;
 }

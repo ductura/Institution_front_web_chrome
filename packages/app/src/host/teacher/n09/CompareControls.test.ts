@@ -5,7 +5,7 @@ import { replayBlocks } from "@/components/replay/replay-view";
 import { canonicalToTiptapV4 } from "@/editor";
 import { chapterDifferences } from "./chapter-differences";
 import { CompareControls } from "./CompareControls";
-import { comparePages } from "./comparison";
+import { comparePages } from "../../shared/work-paper/comparison";
 
 const NOTE = "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.";
 

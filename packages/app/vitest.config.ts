@@ -74,6 +74,7 @@ const forksOnly = [
   "src/host/teacher/n09/ReplaySessions.dom.test.ts",
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
+  "src/host/teacher/review/event-log/blank-line.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",
   // These passed in a VM context on Node 26 but not on Node 22 (CI): they load
   // the spell checker, which used hunspell-asm with nanoid through the CommonJS

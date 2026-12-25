@@ -12,7 +12,7 @@ for (const width of [320, 1440]) {
     const text = await paragraph.innerText();
     await page.getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
-    await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
+    await studio.getByRole("button", { name: "Više", exact: true }).click();
     await studio.getByRole("button", { name: "Alati aplikacije" }).click();
     const directory = page.getByRole("dialog", { name: "Studio", exact: true });
     await directory.getByText("Pogledi", { exact: true }).click();

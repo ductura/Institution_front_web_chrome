@@ -26,6 +26,7 @@ const P = "33333333-3333-4333-8333-333333333333";
 const chart = { kind: "bar", tableId: T, tableSha256: "a".repeat(64) };
 const table = (extra: Record<string, unknown> = {}) => ({ type: "table", id: T, rows: [["Rb.", "Grad"], ["1", "Ogled"]], header: true, stripes: false, landscape: false, ...extra });
 const image = (extra: Record<string, unknown> = {}) => ({ type: "image", id: I, widthPercent: 40, align: "right", landscape: false, ...extra });
+const LOOK = { widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] };
 const paragraph = { type: "paragraph", id: P, children: [] };
 const doc = (...nodes: unknown[]) => ({ schemaVersion: 5, sources: [], nodes }) as unknown as CanonicalDocumentV5;
 const errorsOf = (node: unknown, validate: typeof validateDocumentV4 | typeof validateDocumentV5 = validateDocumentV5, version = 5) => {
@@ -57,6 +58,20 @@ describe("the fields in the document", () => {
     expect(errorsOf(image({ columnWidths: [100] }))).toEqual(["columnWidths UNKNOWN_FIELD"]);
   });
 
+  it("takes the look of a table, and one look has one writing", () => {
+    const look = { widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] };
+    for (const own of [look, { widthPercent: 20 }, { widthPercent: 99, align: "right" }, { rowHeights: [400, 0] }]) {
+      expect(validateDocumentV5(doc(table(own)))).toEqual({ ok: true, doc: doc(table(own)) });
+    }
+    for (const [own, code] of [
+      [{ widthPercent: 100 }, "TABLE_WIDTH_INVALID"], [{ widthPercent: 19 }, "TABLE_WIDTH_INVALID"], [{ widthPercent: 40, columnWidths: [10, 190] }, "TABLE_WIDTH_INVALID"],
+      [{ align: "center" }, "TABLE_ALIGN_INVALID"], [{ widthPercent: 60, align: "left" }, "TABLE_ALIGN_INVALID"],
+      [{ rowHeights: [0, 0] }, "TABLE_ROW_HEIGHTS_INVALID"], [{ rowHeights: [24] }, "TABLE_ROW_HEIGHTS_INVALID"], [{ rowHeights: [401, 0] }, "TABLE_ROW_HEIGHTS_INVALID"],
+      [{ columnAligns: ["left", "left"] }, "TABLE_COLUMN_ALIGNS_INVALID"], [{ columnAligns: ["right"] }, "TABLE_COLUMN_ALIGNS_INVALID"],
+    ] as const) expect(errorsOf(table(own)).map((error) => error.split(" ")[1])).toEqual([code]);
+    expect(errorsOf(table(look), validateDocumentV4, 4)).toHaveLength(4);
+  });
+
   it("refuses text beside a picture that leaves no side for it", () => {
     for (const extra of [{ wrap: false }, { wrap: null }, { wrap: "left" }, { wrap: true, align: "center" }, { wrap: true, landscape: true }]) {
       expect(errorsOf(image(extra))).toEqual(["wrap IMAGE_WRAP_INVALID"]);
@@ -79,7 +94,7 @@ describe("the fields in the document", () => {
 
 describe("the fields in the editor", () => {
   it("round-trips them, and an absent one stays absent", () => {
-    for (const work of [doc(table({ columnWidths: [40, 160] }), image({ alt: "Opis", wrap: true, chartSource: chart })), doc(table(), image())]) {
+    for (const work of [doc(table({ columnWidths: [40, 160], ...LOOK }), image({ alt: "Opis", wrap: true, chartSource: chart })), doc(table(), image())]) {
       const editor = editorOf(work);
       expect(tiptapToCanonicalV5(editor.getJSON())).toEqual({ ok: true, doc: work });
       editor.destroy();
@@ -94,6 +109,16 @@ describe("the fields in the editor", () => {
     expect(fittingAttrs(beside)).toEqual(beside);
     expect(fittingAttrs({ ...beside, align: "center" })).toEqual({ ...beside, align: "center", wrap: null });
     expect(fittingAttrs({ ...beside, landscape: true })).toEqual({ ...beside, landscape: true, wrap: null });
+  });
+
+  it("keeps a table's look with its rows and columns, and widens it before a column gets too narrow", () => {
+    const four = [["a", "b", "c", "d"], ["1", "2", "3", "4"]];
+    const look = { rows: four, widthPercent: 20, align: "right", rowHeights: [0, 24], columnAligns: ["left", "left", "left", "right"] };
+    expect(fittingAttrs(look)).toEqual(look);
+    expect(fittingAttrs({ ...look, rows: four.slice(0, 1) })).toEqual({ ...look, rows: four.slice(0, 1), rowHeights: null });
+    expect(fittingAttrs({ ...look, rows: four.map((row) => [...row, ""]) })).toMatchObject({ widthPercent: 25, align: "right", rowHeights: [0, 24], columnAligns: null });
+    expect(fittingAttrs({ ...look, rows: [Array(21).fill("")] })).toMatchObject({ widthPercent: null, align: null });
+    expect(fittingAttrs({ ...look, rowHeights: [0, 0], columnAligns: Array(4).fill("left") })).toMatchObject({ rowHeights: null, columnAligns: null });
   });
 
   it("keeps the document valid when a command adds a column or centres the picture", () => {
@@ -116,7 +141,7 @@ describe("the fields in the steps and the replay", () => {
       const { id, ...fields } = node;
       return [{ stepType: "replace", from: 0, to: 1, removedSha256: "b".repeat(64), slice: { content: [{ ...fields, nodeId: id }] } }];
     };
-    for (const node of [table({ columnWidths: [40, 160] }), image({ alt: "Opis", wrap: true, chartSource: chart })]) {
+    for (const node of [table({ columnWidths: [40, 160] }), table(LOOK), image({ alt: "Opis", wrap: true, chartSource: chart })]) {
       expect(parseEditSteps(EDIT_STEP_FORMAT_V5, step(node))).toMatchObject({ ok: true });
       expect(parseEditSteps(EDIT_STEP_FORMAT_V4, step(node))).toMatchObject({ ok: false, code: "unknown_field" });
     }
@@ -140,6 +165,8 @@ describe("the fields in the steps and the replay", () => {
     const change = (pos: number, next: Record<string, unknown>) =>
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...next }));
     change(0, { columnWidths: [120, 80] });
+    change(0, LOOK);
+    change(0, { rowHeights: null });
     change(1, { wrap: null });
     recorder.close();
     const built = (await recorder.takeSegment({
@@ -149,7 +176,7 @@ describe("the fields in the steps and the replay", () => {
     const final = tiptapToCanonicalV5(editor.getJSON());
     editor.destroy();
     const replayed = await replayEvidenceSegmentsV2(zero as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(5));
-    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ columnWidths: [120, 80] }, { alt: "Opis", chartSource: chart }, {}] } });
+    expect(final).toMatchObject({ ok: true, doc: { nodes: [{ columnWidths: [120, 80], widthPercent: 60, align: "center", columnAligns: ["left", "right"] }, { alt: "Opis", chartSource: chart }, {}] } });
     expect(JSON.stringify(replayed)).toContain(sha(canonicalizeJcs((final as unknown as { doc: JcsJsonValue }).doc)));
   });
 
@@ -157,8 +184,9 @@ describe("the fields in the steps and the replay", () => {
   const removal = async (work: CanonicalDocumentV5, forget: readonly string[]) => {
     const replayer = createBrowserAcademicReplayer(5);
     const before = await replayer.load(work as unknown as JcsJsonValue);
-    const range = JSON.parse(removedRangeCanonical(before, 0, 2)) as { content: { attrs: Record<string, unknown> }[] };
-    for (const node of range.content) for (const field of forget) delete node.attrs[field];
+    const range = JSON.parse(removedRangeCanonical(before, 0, 2)) as { content: { type: string; attrs: Record<string, unknown> }[] };
+    // The look of a table shares two names with fields an image always had.
+    for (const node of range.content) for (const field of forget) if (node.type === "table" || !Object.hasOwn(LOOK, field)) delete node.attrs[field];
     const steps = [{ stepType: "replace", from: 0, to: 2, removedSha256: sha(canonicalizeJcs(range as unknown as JcsJsonValue)) }];
     const after = await replayer.apply(before, { steps } as never);
     return replayer.toCanonical(after);
@@ -166,13 +194,16 @@ describe("the fields in the steps and the replay", () => {
 
   it("replays a removal signed before any of the fields, after some of them and after all", async () => {
     const work = doc(table(), image(), paragraph);
-    for (const forget of [[], ["columnWidths", "wrap", "chartSource"], ["columnWidths", "wrap", "chartSource", "alt"], ["wrap"]]) {
+    const look = Object.keys(LOOK);
+    for (const forget of [[], look, [...look, "columnWidths", "wrap", "chartSource"], [...look, "columnWidths", "wrap", "chartSource", "alt"], ["wrap"]]) {
       expect(await removal(work, forget)).toEqual(doc(paragraph));
     }
   });
 
   it("refuses a removal that leaves out a value the document holds", async () => {
     await expect(removal(doc(table({ columnWidths: [40, 160] }), image(), paragraph), ["columnWidths"])).rejects.toThrow();
+    await expect(removal(doc(table({ rowHeights: [0, 24] }), image(), paragraph), Object.keys(LOOK))).rejects.toThrow();
+    await expect(removal(doc(table(), image(), paragraph), ["rowHeights"])).rejects.toThrow();
     await expect(removal(doc(table(), image({ wrap: true }), paragraph), ["wrap"])).rejects.toThrow();
     await expect(removal(doc(table({ title: "Naslov" }), image(), paragraph), ["title"])).rejects.toThrow();
   });

@@ -1,5 +1,5 @@
-// WEB-NF1-RADOVI (NF-1 P-5, P-6, P-7, P-13): the state filter, the submission time, the history of an
-// extended deadline and the row's one primary button on "Moji radovi". Every person, course and
+// WEB-NF1-RADOVI (NF-1 P-5, P-6, P-7, P-13): the views by state, the submission time, the history of an
+// extended deadline and the one primary button of the chosen work on "Moji radovi". Every person, course and
 // identifier here is invented; the server is faked per test.
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme, settle } from "./a11y/check";
@@ -56,62 +56,66 @@ const STATES = [
 const HISTORY = { extensions: [{ id: "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e6a1", scope: "one", previousDueAt: "2026-11-02T10:00:00.000Z",
   dueAt: "2099-12-29T10:00:00.000Z", reasonId: "technical", createdAt: "2026-11-01T10:00:00.000Z" }] };
 
+const LISTS = /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/;
+const rowsOf = (page: Page) => page.getByRole("list", { name: LISTS }).getByRole("listitem");
+/** The row in the list; on a phone the chosen work opens inside it, so its button is asked for. */
+const rowOf = (page: Page, title: string) => rowsOf(page).filter({ hasText: title }).locator("[aria-expanded]");
+/** Chooses the work and gives its panel. */
+async function choose(page: Page, title: string) {
+  const row = rowOf(page, title);
+  if (await row.getAttribute("aria-expanded") !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  return page.getByRole("region", { name: "Odabrani rad" });
+}
+
 for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
-    test(`P-5, P-6, P-7, P-13: filter, time, history and one button per row (${width} px, ${colorScheme})`, async ({ page }) => {
+    test(`P-5, P-6, P-7, P-13: views, time, history and one button for the chosen work (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       const asked = await student(page, STATES, { status: 200, json: HISTORY });
       await page.goto("/aplikacija/student/moji-radovi");
-      // DIZ-POPIS-RADOVI: the works sit in groups by state; one past its deadline in its own open group, „Rok prošao”.
-      const rows = page.getByRole("list", { name: /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/ }).getByRole("listitem");
+      // The works sit in groups by state.
+      const rows = rowsOf(page);
       await expect(rows).toHaveCount(4);
       await setTheme(page, colorScheme);
 
-      // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
-      const ext = rows.filter({ hasText: "Osvrt na ogledni film" });
+      // P-7: only the extended assignment is asked for; the chosen work tells the previous deadline, reason and scope.
+      const ext = await choose(page, "Osvrt na ogledni film");
       await expect(ext.getByText("Produljeni rok", { exact: true })).toBeVisible();
       await expect(ext.getByText("Prethodni rok: 2. studenoga 2026. u 11:00. Razlog: tehnički razlog. Vrijedi za samo Vas.")).toBeVisible();
       expect(asked).toEqual([`/api/v1/student/assignments/${A_EXT}/deadline-extensions`]);
 
-      // P-6: the time comes from student.assignment-submissions.get (one call for the list), not guessed.
-      const sent = rows.filter({ hasText: "Sažetak oglednog članka" });
-      await expect(sent.getByText("Predano 30. listopada 2026. u 10:15")).toBeVisible();
-      await expect(sent.getByText("nakon roka")).toHaveCount(0);
-      expect(submissionCalls).toBe(1);
-
-      // P-13: one primary button per row, named with the title and described by the date line (and the history).
-      for (let i = 0; i < 4; i += 1) await expect(rows.nth(i).getByRole("link")).toHaveCount(1);
-      const open = ext.getByRole("link", { name: "Otvori zadatak: Osvrt na ogledni film" });
-      await expect(open).toHaveAccessibleDescription(/Produljeni rok.*Prethodni rok/s);
-      // The card rises into place; until it rests, its place is a fraction of a pixel and 44 px reads as 43.99994.
+      // P-13: one primary button for the chosen work, named with its title and described by its deadline.
+      const open = ext.getByRole("link", { name: "Započni rad: Osvrt na ogledni film" });
+      await expect(open).toHaveCount(1);
+      await expect(open).toHaveAccessibleDescription(/29\. 12\./);
       await settle(page);
       const box = await open.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
 
-      // P-5: the state filter narrows and a closed value only.
-      const filters = page.getByRole("button", { name: /Filtri i prikaz/ });
-      const order = page.getByRole("group", { name: "Prikaz popisa" });
-      await expect(page.getByRole("search").getByRole("searchbox")).toBeVisible();
-      if (width === 390) {
-        await expect(page.getByLabel("Stanje")).toBeHidden();
-        await expect(order).toBeHidden();
-        await filters.click();
-      } else {
-        await expect(filters).toBeHidden();
-      }
-      await expect(order).toBeVisible();
-      await page.getByLabel("Stanje").selectOption("predano");
-      if (width === 390) {
-        await filters.click();
-        await expect(order).toBeHidden();
-        await expect(filters).toContainText("Predano");
-      }
-      await page.getByRole("button", { name: "Prikaži" }).click();
-      await expect(page).toHaveURL(/stanje=predano/);
+      // P-6: the time comes from student.assignment-submissions.get (one call for the list), not guessed.
+      const sent = await choose(page, "Sažetak oglednog članka");
+      await expect(sent.locator("dd").filter({ hasText: "30. listopada 2026. u 10:15" })).toBeVisible();
+      await expect(sent.getByText("nakon roka")).toHaveCount(0);
+      expect(submissionCalls).toBe(1);
+
+      // P-5: the views narrow the list; the display choices wait behind one button.
+      await expect(page.getByRole("searchbox", { name: "Traži radove" })).toBeVisible();
+      const display = page.locator('[aria-controls="radovi-prikaz"]');
+      const choices = page.getByRole("group", { name: "Prikaz popisa" });
+      await expect(choices).toBeHidden();
+      await display.click();
+      await expect(choices).toBeVisible();
+      await expect(choices.getByLabel("Akademska godina")).toBeVisible();
+      await axe(page);
+      await display.click();
+      await expect(choices).toBeHidden();
+      const views = page.getByRole("group", { name: "Radovi po stanju" });
+      await views.getByRole("button", { name: /^Predano/ }).click();
+      await expect(views.getByRole("button", { name: /^Predano/ })).toHaveAttribute("aria-pressed", "true");
       await expect(rows).toHaveCount(1);
       await expect(rows.first()).toContainText("Sažetak oglednog članka");
-      await setTheme(page, colorScheme);
       await axe(page);
 
       await page.goto("/aplikacija/student/moji-radovi?stanje=zapredati");
@@ -127,19 +131,18 @@ for (const width of [390, 1280]) {
   }
 }
 
-test("P-5: no match under the state filter says so, and the reset link clears it", async ({ page }) => {
+test("P-5: no match in a view says so, and the reset clears it", async ({ page }) => {
   await student(page, STATES.map((s) => (s.assignmentId === A_SENT ? { ...s, workState: "in_progress" } : s)));
   await page.goto("/aplikacija/student/moji-radovi?stanje=predano");
   await expect(page.getByText("Nijedan rad ne odgovara odabiru.")).toBeVisible();
-  await page.getByRole("link", { name: "Poništi odabir" }).click();
-  // DIZ-POPIS-RADOVI: the works sit in groups by state; one past its deadline in its own open group, „Rok prošao”.
-  await expect(page.getByRole("list", { name: /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/ }).getByRole("listitem")).toHaveCount(4);
+  await page.getByRole("button", { name: /^Poništi odabir/ }).click();
+  await expect(rowsOf(page)).toHaveCount(4);
 });
 
-test("P-7: a history that cannot be read leaves the row with 'Produljeni rok' alone", async ({ page }) => {
+test("P-7: a history that cannot be read leaves the work with 'Produljeni rok' alone", async ({ page }) => {
   await student(page, STATES, { status: 503 });
   await page.goto("/aplikacija/student/moji-radovi");
-  const ext = page.getByRole("listitem").filter({ hasText: "Osvrt na ogledni film" });
+  const ext = await choose(page, "Osvrt na ogledni film");
   await expect(ext.getByText("Produljeni rok", { exact: true })).toBeVisible();
   await expect(ext.getByText(/Prethodni rok/)).toHaveCount(0);
 });
@@ -148,12 +151,14 @@ test("P-6: a submission after the deadline says so, and an unreadable answer lea
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, STATES, undefined, [{ assignmentId: A_SENT, submittedAt: "2026-11-02T09:15:00.000000Z", afterDeadline: true }]);
   await page.goto("/aplikacija/student/moji-radovi");
-  const sent = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
-  await expect(sent.getByText("Predano 2. studenoga 2026. u 10:15, nakon roka")).toBeVisible();
+  const sent = await choose(page, "Sažetak oglednog članka");
+  await expect(sent.locator("dd").filter({ hasText: "2. studenoga 2026. u 10:15, nakon roka" })).toBeVisible();
   await axe(page);
 
   await student(page, STATES, undefined, null);
   await page.goto("/aplikacija/student/moji-radovi");
-  const alone = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
-  await expect(alone.getByText("Predano", { exact: true })).toBeVisible();
+  await expect(rowOf(page, "Sažetak oglednog članka")).toContainText("Predano");
+  const alone = await choose(page, "Sažetak oglednog članka");
+  await expect(alone.getByRole("link", { name: "Otvori potvrdu: Sažetak oglednog članka" })).toBeVisible();
+  await expect(alone.getByText(/2\. studenoga 2026\. u 10:15/)).toHaveCount(0);
 });

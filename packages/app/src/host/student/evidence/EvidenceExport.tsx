@@ -30,9 +30,11 @@ export type EvidenceExportProps = {
   readonly transport?: Transport;
   readonly save?: (blob: Blob, name: string) => void;
   readonly fileCheck?: ExportFileCheckProps["check"];
+  /** Secondary where the export stands beside the page's own content. */
+  readonly tone?: "primary" | "secondary";
 };
 
-export default function EvidenceExport({ documentId, here, transport = browserTransport, save = downloadBlob, fileCheck }: EvidenceExportProps) {
+export default function EvidenceExport({ documentId, here, transport = browserTransport, save = downloadBlob, fileCheck, tone }: EvidenceExportProps) {
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const mounted = useRef(true);
   useEffect(() => {
@@ -75,7 +77,7 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
         <p className="note">{t.notSubmission}</p>
         <p className="note">{t.notProof}</p>
         <StepActions>
-          <Button busy={shown.kind === "loading"} busyLabel={t.loading} onClick={() => { if (shown.kind !== "loading") void start(); }}>
+          <Button tone={tone} busy={shown.kind === "loading"} busyLabel={t.loading} onClick={() => { if (shown.kind !== "loading") void start(); }}>
             {failure === undefined ? t.start : t.retry}
           </Button>
         </StepActions>

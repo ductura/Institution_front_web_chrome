@@ -75,7 +75,6 @@ export const n09Messages = {
     other: "zalijepljeno, editor opazio: običan tekst (nije dokaz autorstva)",
   },
   sourceGap: "praznina u zapisu",
-  footNotesLabel: "Bilješke",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
   markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,

@@ -6,7 +6,7 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
   redo: 20, numberedList: 23, quote: 24, bulletList: 25, underline: 42, marker: 43, italic: 44, bold: 45, undo: 60,
   // ED-CIJELI: the rest of the row folds too, as every `.tb[data-tid]` of the prototype's #tools (toolbar2.js TL,
   // more2.js olist, rich.js menu-hl). The row's tools are keyed `row:<data-tool>` and `row:counter:<id>`.
-  "row:cite": 90, "row:comment": 85, "row:insert": 70, "row:send": 68, "row:convert": 65,
+  "row:cite": 90, "row:comment": 85, "row:footnote": 84, "row:table": 83, "row:char": 46, "row:align": 45, "row:insert": 70, "row:send": 68, "row:convert": 65,
   "row:counter:cntHole": 58, "row:counter:cntCmt": 57, "row:counter:cntSrc": 56, "row:find": 55, "row:hole": 50,
   "row:commands": 40, "row:marks": 35, "row:view": 30, "row:export": 28, "row:focus": 15,
   // ED-OGL-17: the sample's bar has none of the four by default (model.js prefs.toolbar) and drops strike first at
@@ -20,9 +20,9 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
  * A tool not named here folds before all of them.
  */
 export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
-  // STUD-3 (package toolbar): Navod, Umetni, B I, lists and the quote stay longest; the marker and Komentar are not in the
-  // package's row, so they fold into Više before the rest.
-  "row:cite": 90, "row:comment": 31, bold: 80, italic: 79, underline: 76, undo: 78, redo: 77, "row:insert": 70,
+  // STUD-3, uredjivac-paneli: Navod, Umetni, B I, the lists and the quote stay longest; then Komentar, Fusnota, Tablica, the special
+  // characters and the alignment fold, in that order from the last.
+  "row:cite": 90, "row:comment": 34, "row:footnote": 33, "row:table": 32, "row:char": 31, "row:align": 31, bold: 80, italic: 79, underline: 76, undo: 78, redo: 77, "row:insert": 70,
   marker: 32, bulletList: 65, numberedList: 64, quote: 40,
   "row:send": 30, "row:convert": 29, "row:hole": 28, "row:find": 27, "row:marks": 26,
   "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,

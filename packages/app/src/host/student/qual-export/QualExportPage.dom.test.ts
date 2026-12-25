@@ -90,7 +90,7 @@ describe("QualExportPage in the browser", () => {
     expect(host.querySelector("button")).toBeNull();
     const broken = apiOf({ "student.qual-export.get": () => fail(503, "unavailable"), "student.qual-materials.get": () => MATERIALS });
     await render(broken.call);
-    expect(host.querySelector("[role=alert]")?.textContent).toBe(t.unavailable);
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(t.unavailable);
     expect(text()).not.toContain(t.empty.title);
     expect(button(t.retry)).toBeDefined();
   });

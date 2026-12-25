@@ -1,13 +1,12 @@
 "use client";
 
-import { ActionRow, Button, Card, Details, FileInput, Notice, PageFrame, TextArea } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { TextArea } from "@ductura/ui";
+import { useEffect, useRef, useState } from "react";
 
+import { Files, Run, Sheet, ToolPage, Work, fill } from "../tool/Tool";
+import styles from "../tool/tool.module.css";
 import { izvoriMessages as t } from "./messages.hr";
 import { LEKTA, MAX_FILE_MB, MAX_SOURCES, problemOf, runCheck, type Door, type Outcome, type Problem, type View } from "./model";
-
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
-const filesOf = (event: ChangeEvent<HTMLInputElement>): File[] => [...(event.currentTarget.files ?? [])];
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -21,24 +20,25 @@ function problemText(problem: Problem): string {
 
 function Result({ view }: { view: View }) {
   return (
-    <Card level={2} title={t.result.heading}>
+    <Sheet title={t.result.heading}>
       <p>{fill(t.result.compared, { names: view.sources.join(", "), scanned: view.scanned })}</p>
       <h3>{t.result.overlapHeading}</h3>
-      {view.overlap.length === 0 ? <p>{t.result.overlapNone}</p> : (
-        <ul>
+      {view.overlap.length === 0 ? <p className={styles.say}>{t.result.overlapNone}</p> : (
+        <ul className={styles.found}>
           {view.overlap.map((row) => (
             <li key={row.paragraph}>
-              <strong>{fill(t.result.paragraph, { n: row.paragraph })}</strong>: „{row.excerpt}…”
-              <br />{fill(t.result.match, { file: row.fileName, count: row.count, sample: row.sample })}
+              <strong>{fill(t.result.paragraph, { n: row.paragraph })}</strong>
+              <mark>„{row.excerpt}…”</mark>
+              <small>{fill(t.result.match, { file: row.fileName, count: row.count, sample: row.sample })}</small>
             </li>
           ))}
         </ul>
       )}
-      {view.marked > 0 ? <p>{fill(t.result.marked, { count: view.marked })}</p> : null}
+      {view.marked > 0 ? <p className={styles.say}>{fill(t.result.marked, { count: view.marked })}</p> : null}
       <h3>{t.result.missingHeading}</h3>
-      {view.claimsChecked === 0 ? <p>{t.result.noClaims}</p> : view.missing.length === 0 ? <p>{t.result.missingNone}</p> : (
+      {view.claimsChecked === 0 ? <p className={styles.say}>{t.result.noClaims}</p> : view.missing.length === 0 ? <p className={styles.say}>{t.result.missingNone}</p> : (
         <>
-          <ul>
+          <ul className={styles.plain}>
             {view.missing.map((row) => (
               <li key={`${row.paragraph}|${row.claim}`}>{fill(t.result.claimLine, { n: row.paragraph, claim: row.claim, kind: t.kinds[row.kind] })}</li>
             ))}
@@ -47,8 +47,9 @@ function Result({ view }: { view: View }) {
         </>
       )}
       {view.found.length > 0 ? (
-        <Details summary={fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}>
-          <ul>
+        <details>
+          <summary>{fill(t.result.foundSummary, { count: view.claimsChecked - view.missingTotal })}</summary>
+          <ul className={styles.found}>
             {view.found.map((row) => (
               <li key={`${row.paragraph}|${row.claim}`}>
                 {fill(t.result.claimLine, { n: row.paragraph, claim: row.claim, kind: t.kinds[row.kind] })}
@@ -60,10 +61,10 @@ function Result({ view }: { view: View }) {
               </li>
             ))}
           </ul>
-        </Details>
+        </details>
       ) : null}
-      <Notice>{t.note}</Notice>
-    </Card>
+      <p className={styles.end}>{t.note}</p>
+    </Sheet>
   );
 }
 
@@ -80,8 +81,6 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
   const [sources, setSources] = useState<File[]>([]);
   const [state, setState] = useState<State>({ phase: "idle" });
   const run = useRef(0);
-  const workId = useId();
-  const sourcesId = useId();
 
   // A check still running when the page closes is stopped, so nothing keeps reading the files.
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
@@ -108,24 +107,25 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
     : state.phase === "outcome" && state.outcome.status !== "done" ? t.outcome[state.outcome.status] : "";
 
   return (
-    <PageFrame title={title} lede={t.lead} {...(toolsHref ? { back: { href: toolsHref, label: t.back } } : {})}>
-      <Card level={2} title={t.work.heading}>
-        <label htmlFor={workId}>{t.work.file}</label>
-        <FileInput id={workId} name="work" accept=".docx,.txt,.md" onChange={(e) => { setWorkFile(filesOf(e)[0] ?? null); changed(); }} />
-        <TextArea label={t.work.text} name="work-text" value={text} rows={8} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
-      </Card>
-      <Card level={2} title={t.sources.heading}>
-        <label htmlFor={sourcesId}>{t.sources.file}</label>
-        <FileInput id={sourcesId} name="sources" accept=".docx,.txt,.md" multiple aria-describedby={`${sourcesId}-hint`}
-          onChange={(e) => { setSources(filesOf(e)); changed(); }} />
-        <p id={`${sourcesId}-hint`}>{fill(t.sources.hint, { max: MAX_SOURCES, mb: MAX_FILE_MB })}</p>
-      </Card>
-      <ActionRow>
-        <Button tone="primary" disabled={state.phase === "running"} onClick={start}>{t.run}</Button>
-        {state.phase === "running" ? <Button tone="secondary" onClick={stop}>{t.stop}</Button> : null}
-      </ActionRow>
-      <p role="status">{status}</p>
-      {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
-    </PageFrame>
+    <ToolPage title={title} text={t} toolsHref={toolsHref}>
+      <Work kind="sources" form={
+        <>
+          <div>
+            <h2>{t.work.heading}</h2>
+            <Files name="work" text={t.work.file} accept=".docx,.txt,.md" onFiles={(files) => { setWorkFile(files[0] ?? null); changed(); }} />
+            <TextArea label={t.work.text} name="work-text" value={text} rows={5} hint={t.work.textHint} onChange={(e) => { setText(e.target.value); changed(); }} />
+          </div>
+          <div>
+            <h2>{t.sources.heading}</h2>
+            <Files name="sources" text={t.sources.file} hint={fill(t.sources.hint, { max: MAX_SOURCES, mb: MAX_FILE_MB })} accept=".docx,.txt,.md" multiple
+              onFiles={(files) => { setSources(files); changed(); }} />
+          </div>
+          <Run text={t.run} busy={state.phase === "running"} onRun={() => void start()} stop={t.stop} onStop={stop} status={status} />
+          <p className={styles.private}>{t.privacy}</p>
+        </>
+      }>
+        {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
+      </Work>
+    </ToolPage>
   );
 }

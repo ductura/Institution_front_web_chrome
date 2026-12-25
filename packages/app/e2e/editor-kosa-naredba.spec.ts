@@ -88,7 +88,7 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await expect(editor.locator("h1", { hasText: "Ogledni naslov" })).toHaveCount(1);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/stranica");
-  await expect(page.getByRole("option", { selected: true })).toContainText("/prijelom");
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("/prijelom");
   await page.keyboard.press("Enter");
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });
@@ -143,7 +143,7 @@ for (const width of [1440, 360]) {
     const dialog = page.getByRole("dialog", { name: "Svi alati" });
     const field = dialog.getByRole("combobox");
     const marked = dialog.getByRole("option", { selected: true });
-    await field.fill("section break");
+    await field.fill("insert page break");
     await expect(marked).toHaveAccessibleName(/^Prijelom stranice/u);
     await field.fill("opis");
     await expect(marked).toHaveAccessibleName(/^Tablica/u);

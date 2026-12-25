@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, Card, TextArea, TextField } from "@ductura/ui";
+import { useEffect, useId, useState } from "react";
+import { Button, TextField } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LoadAlert } from "../../states/States";
+import { leafDate } from "../home/format";
+import { homeText } from "../home/messages.hr";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
+import styles from "./Interview.module.css";
 
 type Ready = Extract<InterviewRead, { kind: "ready" }>;
 
@@ -42,15 +49,10 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     if (read?.kind === "notFound") onNotFound?.();
   }, [read, onSignedOut, onNotFound]);
 
-  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <Card level={2} title={text.title}><p role="status">{text.loading}</p></Card>;
-  if (read.kind === "notInvited") return <Card level={2} title={text.title}><p role="status">{text.notInvited}</p></Card>;
+  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <div className={look.state}><ListSkeleton label={text.loading} /></div>;
+  if (read.kind === "notInvited") return <p role="status" className={look.state}>{text.notInvited}</p>;
   if (read.kind !== "ready") {
-    return (
-      <Card level={2} title={text.title}>
-        <p role="alert">{text.unavailable}</p>
-        <p><Button tone="quiet" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>{text.retry}</Button></p>
-      </Card>
-    );
+    return <div className={look.state}><LoadAlert body={text.unavailable} retry={{ label: text.retry, onRetry: () => { setRead(null); setAttempt((n) => n + 1); } }} /></div>;
   }
 
   const shown: Ready = read;
@@ -85,67 +87,91 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
     if (result.kind === "held") setAttempt((n) => n + 1);
   };
 
-  const box = (key: string, questionId: string | null, label: string) => {
+  const box = (key: string, questionId: string | null, label: string, about?: string) => {
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
     return (
-      <div>
-        <TextArea label={label} value={value} error={error ?? undefined} invalid={error !== null} busy={pending === key}
-          onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))} />
-        <Button busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
+      <div className={styles.answer}>
+        <Answer label={label} about={about} value={value} error={error} busy={pending === key} onChange={(next) => setDrafts((d) => ({ ...d, [key]: next }))} />
+        <Button tone="secondary" busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
           {pending === key ? text.sending : text.send}
         </Button>
       </div>
     );
   };
+  const given = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId)
+    .map((e) => <blockquote key={e.id} className={`${sheet.sheet} ${styles.given}`}><p>{e.text}</p></blockquote>);
 
   const slot = read.slot;
+  const leaf = slot ? leafDate(slot.at) : null;
   return (
     <>
-      <Card level={2} title={read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}>
-        <p>{text.notice}</p>
-        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
-      </Card>
+      <p className={styles.lead}><strong>{read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}.</strong> {text.notice}</p>
+      <div className={styles.desk}>
+        <div className={styles.main}>
+          {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
+          <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
+          <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
+          <section>
+            <h2 className={sheet.head}>{text.questionsTitle}</h2>
+            {read.questions.length === 0 ? <p className={look.quiet}>{text.noQuestions}</p> : (
+              <ol className={styles.questions}>
+                {orderedQuestions(read.questions).map((q) => (
+                  <li key={q.id}>
+                    <p className={look.quiet}>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}
+                      {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
+                    <p className={styles.question}>{q.text}</p>
+                    {given(q.id)}
+                    {box(`q-${q.id}`, q.id, text.explanationLabel, q.text)}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+          <section className={sheet.part}>
+            <h2>{text.explanationsTitle}</h2>
+            {given(null)}
+            {box("general", null, text.explanationGeneral)}
+          </section>
+        </div>
 
-      <Card level={2} title={text.slotTitle}>
-        <p>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at, region)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
-        {onChooseSlot && <p><Button onClick={onChooseSlot}>{text.chooseSlot}</Button></p>}
-      </Card>
-
-      <Card level={2} title={text.questionsTitle}>
-        {read.questions.length === 0 ? <p>{text.noQuestions}</p> : (
-          <ol>
-            {orderedQuestions(read.questions).map((q) => (
-              <li key={q.id}>
-                <p><strong>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}</strong>
-                  {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
-                <p>{q.text}</p>
-                {read.explanations.filter((e) => e.questionId === q.id).map((e) => <p key={e.id}>{e.text}</p>)}
-                {box(`q-${q.id}`, q.id, `${text.explanationLabel}: ${q.text}`)}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
-
-      <Card level={2} title={text.explanationsTitle}>
-        {read.explanations.filter((e) => e.questionId === null).map((e) => <p key={e.id}>{e.text}</p>)}
-        {box("general", null, text.explanationGeneral)}
-
-        {port.attachNote !== undefined && canAttach(read) && (
-          <>
-            <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
-              onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-            <p>{text.attachNoteHint}</p>
-            {attaching && <p role="status">{text.attaching}</p>}
-            {fileError && <p role="alert">{fileError}</p>}
-          </>
-        )}
-        {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
-        {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
-        <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
-        <p role="alert">{notice?.tone === "alert" ? notice.message : ""}</p>
-      </Card>
+        <div className={styles.aside}>
+          <section>
+            <h2 className={sheet.head}>{text.slotTitle}</h2>
+            {slot && leaf && <p className={`${sheet.big} ${sheet.gap}`} aria-hidden="true"><b>{leaf.day}</b><span><strong>{homeText.monthsShort[leaf.month - 1]}</strong></span></p>}
+            <p className={sheet.gap}>{slot ? `${text.slotAt}: ${[slot.place, shownDate(slot.at, region)].filter((part) => part !== "").join(", ")}` : text.slotNone}</p>
+            {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
+            {onChooseSlot && <p className={sheet.gap}><button type="button" className={look.btn} onClick={onChooseSlot}>{text.chooseSlot}</button></p>}
+          </section>
+          {(read.attachments.length > 0 || (port.attachNote !== undefined && canAttach(read))) && (
+            <section className={`${sheet.part} ${styles.notes}`}>
+              {port.attachNote !== undefined && canAttach(read) && (
+                <>
+                  <TextField label={text.attachNote} type="file" accept=".pdf,.txt" disabled={attaching} invalid={fileError ? true : undefined}
+                    onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
+                  <p className={sheet.fine}>{text.attachNoteHint}</p>
+                  {attaching && <p role="status">{text.attaching}</p>}
+                  {fileError && <p role="alert" className={sheet.error}>{fileError}</p>}
+                </>
+              )}
+              {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
+            </section>
+          )}
+        </div>
+      </div>
     </>
+  );
+}
+
+/** One explanation's field; `about` is the question it answers, said with the label but not drawn twice. */
+function Answer({ label, about, value, error, busy, onChange }: { label: string; about?: string; value: string; error: string | null; busy: boolean; onChange: (value: string) => void }) {
+  const id = useId();
+  return (
+    <div className={sheet.field}>
+      <label htmlFor={id}>{label}{about ? <span className={look.sr}>: {about}</span> : null}</label>
+      <textarea id={id} rows={3} value={value} readOnly={busy} aria-busy={busy || undefined} aria-invalid={error !== null || undefined}
+        aria-describedby={error === null ? undefined : `${id}-note`} onChange={(e) => onChange(e.target.value)} />
+      {error !== null && <p id={`${id}-note`} className={sheet.error}>{error}</p>}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { nodeText, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
-import { compareText, type comparePages, type Highlight } from "./comparison";
+import { compareText, type comparePages, type Highlight } from "../../shared/work-paper/comparison";
 
 type Nodes = readonly DocumentNodeV3[];
 

@@ -21,6 +21,10 @@ const NUMBER = /^-?\d{1,15}([.,]\d{1,10})?$/;
 
 export const emptyField = (q: Question): string | readonly string[] => (q.kind === "multiple" ? [] : "");
 
+/** Whether the student has put anything in the field. */
+export const answered = (field: string | readonly string[] | undefined): boolean =>
+  field !== undefined && (typeof field === "string" ? field.trim() !== "" : field.length > 0);
+
 /** The integers a scale offers, from its minimum to its maximum. */
 export function scaleValues(q: Question): readonly number[] {
   if (q.scale === null) return [];

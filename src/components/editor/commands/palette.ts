@@ -51,6 +51,7 @@ import { dictationRunning } from "../addons/dictation/running";
 import { insertSourceAction } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 
 type Action = Command & { run?: () => void };
+const UNDERLINE = SHORTCUTS.find(({ id }) => id === "underline")!;
 type EditorToolActions = Partial<Record<"table" | "image" | "docx", () => void>>;
 const editorToolbarActions = new WeakMap<Editor, EditorToolActions>();
 
@@ -73,7 +74,7 @@ function openToolbarMenu(tool: string): void {
 const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "jumpBack", "jumpForward", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 /** `focusOn`: focus mode is on, so the focus entry offers the way out (ED-OGL-15, as the tool row's button). */
-export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false): Action[] {
+export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void, focusOn = false, say: (text: string) => void = () => {}): Action[] {
   const state = stateOf(editor);
   // A switched-off shortcut is not promised beside its command.
   const shortcuts = currentShortcutSettings();
@@ -91,6 +92,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
+  // NAR-1: underline runs from here wherever Mod+U does (underline-tool.ts marks the sheet): the service takes it for this work.
+  const underlined = !editor.isDestroyed && editor.view.dom.dataset.underlineShortcut === "true" && editor.schema.marks.underline;
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, keyHint("shortcuts")),
     action("find", text.findAndReplace, openFind, keyHint("find")),
@@ -104,12 +107,13 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // STUD-7: the prototype's left tools Statistika rada, Vrijeme za pisanje and Moje bilješke, offered where the work page mounts them.
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => action(name, dialogsBHr[name].title, later(() => { requestDialog(name); }))),
     ...TOOLS.filter(({ key }) => key !== "blockStyle").map((tool) => action(
-      tool.key, tool.label, edit(() => tool.run(editor)), tool.keys,
+      tool.key, tool.label, edit(() => tool.run(editor)), tool.keys ?? keyHint(tool.key === "bulletItem" ? "bulletList" : tool.key),
       !state.editable || !(tool.enabled?.(state) ?? true),
     )),
     ...(numbered && editor.schema.nodes[ORDERED_ITEM] ? [action(numbered.id, numbered.label, edit(() => {
       editor.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run();
     }), displayKeys(numbered))] : []),
+    ...(underlined ? [action("underline", UNDERLINE.label, edit(() => { editor.chain().focus().toggleMark("underline").run(); }), displayKeys(UNDERLINE), !state.editable)] : []),
     ...BLOCK_STYLES.map((style) => action(style.key, style.label, edit(() => style.run(editor)), undefined, !state.editable)),
     action("toQuote", text.toQuote, later(edit(() => { requestSelectionAction("toQuote"); })), text.selectedText,
       !state.editable || editor.state.selection.empty),
@@ -134,11 +138,11 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI D78 (app.js aiText): the editor's own "Izjava o AI-ju" dialog.
     action("spellingToggle", text.spellingToggle, later(() => {
       const checker = activeSpelling();
-      if (checker) toggleSpelling(checker);
+      if (checker) say(toggleSpelling(checker));
     }), undefined, !activeSpelling()),
-    action("spellingNext",editorSpellingHr.next, later(() => {
+    action("spellingNext", editorSpellingHr.next, later(() => {
       const checker = activeSpelling();
-      if (checker && !editor.isDestroyed) goToNext(editor, checker);
+      if (checker && !editor.isDestroyed) say(goToNext(editor, checker));
     }), undefined, !activeSpelling()),
     // ED-CIJELI owner decision 10 and defence skeleton: each goes through the part that owns it.
     action("writingStart", text.writingStart, later(() => { requestWritingSession("start"); })),
