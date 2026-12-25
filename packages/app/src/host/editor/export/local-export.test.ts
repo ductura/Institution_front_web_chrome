@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -162,24 +165,23 @@ describe("LM-E1-WEB local .docx", () => {
       expect(await htmlOf()).toContain("tr{break-inside:avoid}");
     });
 
-    it("marks no row as whole in a Word file's table with a row that may be taller than a page, so no text is cut off", async () => {
-      // Seven narrow columns, where each of these words takes two lines: 20 of them surely fit a page, 28 may not.
-      const row = (count: number) => [Array.from({ length: count }, () => "zrakoplovac").join(" "), "", "", "", "", "", ""];
-      const head = ["A", "", "", "", "", "", ""];
-      const count = async (tag: string, extra: object) => (await docxOf([table(extra)])).body.split(`<w:${tag}/>`).length - 1;
-      const marked = (extra: object) => count("cantSplit", extra);
-      expect(await marked({ rows: [head, row(20), row(1)] })).toBe(2);
-      expect(await marked({ rows: [head, row(28), row(1)] })).toBe(0);
-      const merged = (count: number) => ({ rows: [head, row(count), row(0)], merges: [{ row: 1, column: 0, rowSpan: 2, columnSpan: 1 }] });
-      expect(await marked(merged(28))).toBe(0);
-      // Nor is the heading row repeated with an area merged over rows, however low.
-      expect(await Promise.all([merged(28), merged(1), { rows: [head, row(28), row(1)] }].map((extra) => count("tblHeader", extra)))).toEqual([0, 0, 1]);
-      // A line also ends after a hyphen, and holds only whole characters.
-      const tall = [Array.from({ length: 12 }, () => "visoko").join(" "), "", "", "", "", "", ""];
-      expect(await marked({ rows: [tall, [Array.from({ length: 24 }, () => "samostalno").join("-"), "", "", "", "", "", ""]] })).toBe(0);
-      expect(await marked({ rows: [Array(24).fill("A"), ["o".repeat(60), ...Array(23).fill("")]] })).toBe(0);
-      // The wider columns of a page laid on its side hold each word on one line.
-      expect(await marked({ rows: [head, row(28), row(1)], landscape: true })).toBe(2);
+    // The same file stands in ductura/Institution_server; a change goes to both, with the same number.
+    const file = readFileSync(new URL("table-rows.examples.json", import.meta.url));
+    const { examples } = JSON.parse(file.toString("utf8")) as { readonly examples: readonly {
+      readonly name: string; readonly header: boolean; readonly landscape: boolean; readonly merges?: object[];
+      readonly rows: readonly (readonly [word: string, times: number, sign: string])[][];
+      readonly whole: readonly boolean[]; readonly headingRepeated: boolean;
+    }[] };
+
+    it.each(examples)("loses no text to a mark in the Word file, by the shared example: $name", async ({ header, landscape, merges, rows, whole, headingRepeated }) => {
+      const filled = rows.map((row) => row.map(([word, times, sign]) => Array<string>(times).fill(word).join(sign)));
+      const written = (await docxOf([table({ header, landscape, rows: filled, ...(merges ? { merges } : {}) })])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      expect(written.map((row) => row.includes("<w:cantSplit/>"))).toEqual(whole);
+      expect(written.map((row) => row.includes("<w:tblHeader/>"))).toEqual(whole.map((_, r) => headingRepeated && r === 0));
+    });
+
+    it("has the same examples as the server", () => {
+      expect(createHash("sha256").update(file).digest("hex")).toBe("866c17dfc2fd7de7d8b3371223dcd6c578341e090f35b1d9018e2fe708f41e59");
     });
 
     it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {
