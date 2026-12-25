@@ -6,6 +6,7 @@ export {
   normalizePages,
   sortBibliography,
 } from "./format";
+export { compareInList } from "./order";
 export { CitationStyleError, parseCitationStyle, type CitationStyle } from "./style";
 export * from "./types";
 
