@@ -54,9 +54,17 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await axe(page, info, `pregled-${width}-udio`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     // The replay opens at the first change of that session, though its own sessions are openings of the work, and leads back to it.
+    // "Za razgovor" leads to the paste itself, not to the start of its session; what the record does not name stays at its minute.
+    const lines = page.getByRole("region", { name: "Za razgovor" }).getByRole("link");
+    const paste = await lines.nth(1).getAttribute("href");
+    expect(paste).toMatch(/reprodukcija\?iz=summary&promjena=[1-9]\d*$/);
+    await expect(lines.first()).toHaveAttribute("href", /&mjesto=2026-10-24T/);
     const link = await region.getByRole("link", { name: "Pokreni ovu sesiju" }).getAttribute("href");
     await page.goto(link!);
     await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(/promjena=(\d+)/.exec(link!)![1]!);
     await expect(page.locator('a[href$="/sazetak?sesija=2026-11-02T18%3A00%3A00.000Z#odabrana-sesija"]').last()).toBeAttached();
+    await page.goto(paste!);
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(/promjena=(\d+)/.exec(paste!)![1]!);
+    await expect(page.locator('[data-rp-window] button[aria-current="step"]').first()).toContainText("Lijepljenje");
   });
 }

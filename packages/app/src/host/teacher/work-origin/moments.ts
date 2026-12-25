@@ -5,8 +5,9 @@ import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summ
 import type { N10Note, SummaryDetails } from "../n10/model";
 
 export type Moment =
-  | { readonly kind: "paste"; readonly at: string; readonly characters: number; readonly session?: number | null }
-  | { readonly kind: "import" | "assistant" | "gap"; readonly at: string; readonly session?: number | null }
+  | { readonly kind: "paste"; readonly at: string; readonly to: string; readonly characters: number; readonly session?: number | null }
+  | { readonly kind: "import" | "assistant"; readonly at: string; readonly to: string; readonly session?: number | null }
+  | { readonly kind: "gap"; readonly at: string; readonly session?: number | null }
   | { readonly kind: "note"; readonly at: string; readonly id: string; readonly text: string };
 
 /** What the list cannot show: parts that were not read, and the pastes the record only counts. Never read as "there were none". */
@@ -25,8 +26,8 @@ const numberAt = (summary: ProcessSummaryV1, iso: string): number | null => {
 
 export function momentsOf(summary: ProcessSummaryV1, details: SummaryDetails | null, notes: readonly N10Note[] = []): readonly Moment[] {
   const all: Moment[] = [
-    ...summary.pastes.listed.map((p) => ({ kind: "paste" as const, at: p.at.from, characters: p.characters })),
-    ...(details?.keyEvents ?? []).map((e) => ({ kind: e.kind === "import" ? "import" as const : "assistant" as const, at: e.at.from })),
+    ...summary.pastes.listed.map((p) => ({ kind: "paste" as const, at: p.at.from, to: p.at.to, characters: p.characters })),
+    ...(details?.keyEvents ?? []).map((e) => ({ kind: e.kind === "import" ? "import" as const : "assistant" as const, at: e.at.from, to: e.at.to })),
     ...summary.gaps.items.map((g) => ({ kind: "gap" as const, at: g.previousEndedAt })),
     ...notes.map((n) => ({ kind: "note" as const, at: n.createdAt, id: n.id, text: n.text })),
   ];

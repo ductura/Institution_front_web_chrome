@@ -1,10 +1,11 @@
-// "Za razgovor" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its session in the replay, and
+// "Za razgovor" (Daniel 24. 12. 2026.): the places to open together with the student, each a link to its change in the replay, and
 // the student's own notes. The first few are shown and all of them open in a window; nothing is ranked.
 import { useState } from "react";
 import { Dialog } from "@ductura/ui";
 
-import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
+import { replayLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import { KindIcon } from "../n09/KindIcon";
+import type { ChangeAt } from "../work-overview/change-at";
 import { EventIcon } from "../work-overview/EventIcon";
 import kinds from "../work-overview/kinds.module.css";
 import { originMessages as m } from "./messages.hr";
@@ -13,7 +14,13 @@ import styles from "./origin.module.css";
 
 const FIRST = 6;
 
-function Item({ moment, replayHref, from }: { moment: Moment; replayHref: string | null; from: ReplayOrigin }) {
+/** The very change once the record is read; until then, and where the record names none, the session around the minute. */
+function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | null): ReplayTarget {
+  const index = moment.kind === "gap" ? null : changeAt?.({ ...moment, from: moment.at }) ?? null;
+  return index === null ? { kind: "place", at: moment.at } : { kind: "step", index };
+}
+
+function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
   const row = <>
     <span className={styles.icon} data-kind={moment.kind}>
       {moment.kind === "note" ? <KindIcon name="replace" size={16} /> : moment.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={moment.kind} />}
@@ -24,18 +31,19 @@ function Item({ moment, replayHref, from }: { moment: Moment; replayHref: string
   </>;
   // A note belongs to the submission and not to a minute of writing, so it leads nowhere.
   return <li>{moment.kind === "note" || replayHref === null ? <div className={styles.moment}>{row}</div>
-    : <a className={styles.moment} href={replayLink(replayHref, from, { kind: "place", at: moment.at })}>{row}</a>}</li>;
+    : <a className={styles.moment} href={replayLink(replayHref, from, target(moment, changeAt))}>{row}</a>}</li>;
 }
 
-export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false }: {
+export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null }: {
   moments: readonly Moment[]; unlisted: Unlisted; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
+  changeAt?: ChangeAt | null;
 }) {
   const [all, setAll] = useState(false);
   // One more than the first few is shown at once instead of behind a window.
   const cut = moments.length > FIRST + 1 ? FIRST : moments.length;
-  const list = (items: readonly Moment[]) => <ul className={styles.moments}>{items.map((x, i) => <Item key={`${x.kind}:${x.at}:${i}`} moment={x} replayHref={replayHref} from={replayOrigin} />)}</ul>;
+  const list = (items: readonly Moment[]) => <ul className={styles.moments}>{items.map((x, i) => <Item key={`${x.kind}:${x.at}:${i}`} moment={x} replayHref={replayHref} from={replayOrigin} changeAt={changeAt} />)}</ul>;
   const whole = !unlisted.details && !unlisted.notes && unlisted.smaller === null;
   return (
     <section className={`${plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor">

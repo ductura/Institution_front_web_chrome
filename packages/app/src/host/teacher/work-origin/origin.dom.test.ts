@@ -50,7 +50,7 @@ it("says why there is no text, and reads again after a failure", async () => {
 });
 
 const NOTHING: Unlisted = { details: false, notes: false, smaller: null };
-const paste = (i: number): Moment => ({ kind: "paste", at: `2026-11-${10 + i}T10:00:00.000Z`, characters: 640 });
+const paste = (i: number): Moment => ({ kind: "paste", at: `2026-11-${10 + i}T10:00:00.000Z`, to: `2026-11-${10 + i}T10:00:00.000Z`, characters: 640 });
 it("links a moment to its place in the replay; a note leads nowhere", async () => {
   await act(async () => { root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", moments: [paste(1), { kind: "note", at: "2026-11-20T10:00:00.000Z", id: "n", text: "Bilješke." }] })); });
   expect(host.querySelectorAll("a")).toHaveLength(1);
@@ -82,6 +82,6 @@ it("never says there is nothing when a part was not read or the record only coun
 });
 
 it("names the session of a moment by the number under its column", async () => {
-  await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [{ kind: "import", at: "2026-11-11T10:00:00.000Z", session: 4 }], unlisted: NOTHING })); });
+  await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [{ kind: "import", at: "2026-11-11T10:00:00.000Z", to: "2026-11-11T10:00:00.000Z", session: 4 }], unlisted: NOTHING })); });
   expect(host.querySelector("a")!.textContent).toBe("Uvezena datotekaSesija 4, 11. 11.");
 });
