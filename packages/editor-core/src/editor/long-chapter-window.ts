@@ -21,7 +21,7 @@
 import { Extension } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
-import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type DecorationSource, type EditorView, type NodeView } from "@tiptap/pm/view";
 
 export const LONG_CHAPTER_MIN_BLOCKS = 200;
 /** Blocks before and after the one with the selection that stay realized (arrow keys, Enter, a click on the next line). */
@@ -76,25 +76,47 @@ type Size = { readonly height: number; readonly marginTop: number; readonly marg
 let sizes = new WeakMap<PmNode, Size>();
 let sizeSum = 0;
 let sizeCount = 0;
+let lastSize: Size | undefined;
+
+/** A widget with this in its spec (a page that ends inside the paragraph) is drawn in the empty box too. */
+export const LONG_CHAPTER_KEEPS = "longChapterKeeps";
+/** On the element of such a widget: its height is no height of the text. */
+export const LONG_CHAPTER_KEPT_ATTRIBUTE = "data-long-chapter-kept";
 
 function rememberSize(node: PmNode, dom: HTMLElement): void {
   if (!dom.isConnected) return;
   const style = window.getComputedStyle(dom);
   // The rect is in screen px; a zoomed page (the editor's scale above 1440 px) is divided back to CSS px for the placeholder.
   const zoom = (dom as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-  const size = { height: dom.getBoundingClientRect().height / (zoom > 0 ? zoom : 1), marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
+  // What the box draws itself is no height of the text.
+  const kept = [...dom.querySelectorAll(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
+  const size = { height: (dom.getBoundingClientRect().height - kept) / (zoom > 0 ? zoom : 1), marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
   if (!(size.height > 0)) return;
   sizes.set(node, size);
+  lastSize = size;
   sizeSum += size.height;
   sizeCount += 1;
 }
 
 function sizeOf(node: PmNode): Size {
-  return sizes.get(node) ?? { height: sizeCount > 0 ? sizeSum / sizeCount : FALLBACK_HEIGHT, marginTop: 0, marginBottom: 0 };
+  return sizes.get(node) ??
+    { height: sizeCount > 0 ? sizeSum / sizeCount : FALLBACK_HEIGHT, marginTop: lastSize?.marginTop ?? 0, marginBottom: lastSize?.marginBottom ?? 0 };
+}
+
+const remembered = new WeakMap<EditorView, EditorState>();
+/**
+ * Reads the heights of the real paragraphs once per drawing, before the first of them becomes an empty box. ProseMirror
+ * draws most of the boxes anew without asking the old view of the paragraph, so a view cannot remember its own height
+ * then; and reading after a box is put in would lay out the sheet again for every paragraph.
+ */
+function rememberSizes(view: EditorView): void {
+  if (remembered.get(view) === view.state) return;
+  remembered.set(view, view.state);
+  for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
 }
 
 /** What the observer of one editor view keeps: the block elements it watches and the ones on the screen now. */
-type Watch = { readonly getPos: () => number | undefined };
+type Watch = { readonly getPos: () => number | undefined; /** The paragraph drawn in a real block; none for an empty box. */ readonly drawn?: () => PmNode };
 type Controller = {
   readonly elements: Map<Element, Watch>;
   readonly visible: Set<Element>;
@@ -110,9 +132,18 @@ const controllers = new WeakMap<EditorView, Controller>();
 
 const supportsPlaceholders = () => typeof IntersectionObserver !== "undefined";
 
+/**
+ * Takes over a caret the browser has already moved. A click moves it at once, but the editor hears of it a moment later;
+ * a drawing in between put the old caret back, and the text typed next went to where the caret stood before the click.
+ */
+export function readSelection(view: EditorView): void {
+  if (!view.composing) (view as EditorView & { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
+}
+
 function dispatchViewport(view: EditorView, viewport: Viewport | null): void {
   const current = longChapterKey.getState(view.state)?.viewport ?? null;
   if (current === viewport || (current && viewport && current.lo === viewport.lo && current.hi === viewport.hi)) return;
+  readSelection(view);
   view.dispatch(view.state.tr.setMeta(longChapterKey, { viewport } satisfies Meta).setMeta("addToHistory", false));
 }
 
@@ -193,6 +224,7 @@ function controllerFor(view: EditorView): Controller | null {
         sizes = new WeakMap();
         sizeSum = 0;
         sizeCount = 0;
+        lastSize = undefined;
         dispatchViewport(view, null);
         // The observer reports changes only: settle again from what it last saw, once the real blocks are laid out.
         requestAnimationFrame(() => c.flush());
@@ -207,10 +239,10 @@ function controllerFor(view: EditorView): Controller | null {
   return c;
 }
 
-function watch(view: EditorView, el: HTMLElement, getPos: () => number | undefined): void {
+function watch(view: EditorView, el: HTMLElement, getPos: () => number | undefined, drawn?: () => PmNode): void {
   const c = controllerFor(view);
   if (!c) return;
-  c.elements.set(el, { getPos });
+  c.elements.set(el, { getPos, drawn });
   if (c.observer) c.observer.observe(el); else c.start();
 }
 
@@ -236,9 +268,23 @@ function excerpt(node: PmNode): string {
   return text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
 }
 
+/** The widgets inside the paragraph that its empty box draws too. */
+function keptWidgets(view: EditorView, node: PmNode, inside: DecorationSource): { readonly key: string; readonly draw: () => HTMLElement }[] {
+  const kept: { key: string; draw: () => HTMLElement }[] = [];
+  inside.forEachSet((set) => {
+    for (const widget of set.find(0, node.content.size, (spec) => spec[LONG_CHAPTER_KEEPS] === true)) kept.push({
+      key: String(widget.spec.key),
+      draw: () => (widget as unknown as { type: { toDOM: (view: EditorView, getPos: () => number | undefined) => HTMLElement } }).type.toDOM(view, () => undefined),
+    });
+  });
+  return kept;
+}
+
 class PlaceholderView implements NodeView {
   readonly dom: HTMLElement;
-  constructor(private node: PmNode, private view: EditorView, getPos: () => number | undefined, label: string) {
+  private kept = "";
+  constructor(private node: PmNode, private view: EditorView, getPos: () => number | undefined, label: string, inside: DecorationSource) {
+    rememberSizes(view);
     const size = sizeOf(node);
     const el = document.createElement("div");
     el.className = LONG_CHAPTER_PLACEHOLDER_CLASS;
@@ -246,15 +292,30 @@ class PlaceholderView implements NodeView {
     el.setAttribute("role", "group");
     const text = excerpt(node);
     el.setAttribute("aria-label", text ? `${label}: ${text}` : label);
-    el.style.height = `${size.height}px`;
+    // Padding, so that a page end drawn in the box adds its own height, as it does in the text.
+    el.style.paddingBottom = `${size.height}px`;
     el.style.marginTop = `${size.marginTop}px`;
     el.style.marginBottom = `${size.marginBottom}px`;
     this.dom = el;
+    this.keep(inside);
     watch(view, el, getPos);
   }
-  update(node: PmNode, decorations: readonly Decoration[]): boolean {
+  private keep(inside: DecorationSource): void {
+    const widgets = keptWidgets(this.view, this.node, inside);
+    const kept = widgets.map(({ key }) => key).join(" ");
+    if (kept === this.kept) return;
+    this.kept = kept;
+    this.dom.replaceChildren(...widgets.map(({ draw }) => {
+      const el = draw();
+      el.style.display = "block";
+      return el;
+    }));
+  }
+  update(node: PmNode, decorations: readonly Decoration[], inside: DecorationSource): boolean {
     // A realized block, another kind of block or other content: PM builds the view again.
-    return node.eq(this.node) && isFar(this.view, decorations);
+    if (!node.eq(this.node) || !isFar(this.view, decorations)) return false;
+    this.keep(inside);
+    return true;
   }
   ignoreMutation(): boolean { return true; }
   stopEvent(): boolean { return false; }
@@ -269,15 +330,11 @@ class RealBlockView implements NodeView {
     const rendered = DOMSerializer.renderSpec(document, spec ? spec(node) : ["p", 0]);
     this.dom = rendered.dom as HTMLElement;
     this.contentDOM = rendered.contentDOM as HTMLElement;
-    watch(view, this.dom, getPos);
+    watch(view, this.dom, getPos, () => this.node);
   }
   update(node: PmNode, decorations: readonly Decoration[]): boolean {
     if (node.type !== this.node.type || !node.sameMarkup(this.node)) return false;
-    if (isFar(this.view, decorations)) {
-      // Leaving the window: the placeholder takes the height it has now.
-      rememberSize(node, this.dom);
-      return false;
-    }
+    if (isFar(this.view, decorations)) return false;
     this.node = node;
     return true;
   }
@@ -302,7 +359,7 @@ function isTopLevel(doc: PmNode, pos: number): boolean {
 }
 
 function paragraphView(label: string) {
-  return (node: PmNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]): NodeView => {
+  return (node: PmNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[], inside: DecorationSource): NodeView => {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
     const drawnByProseMirror = undefined as unknown as NodeView;
     if (!supportsPlaceholders()) return drawnByProseMirror;
@@ -312,7 +369,7 @@ function paragraphView(label: string) {
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
     if (!isTopLevel(view.state.doc, pos)) return drawnByProseMirror;
-    return isFar(view, decorations) ? new PlaceholderView(node, view, getPos, label) : new RealBlockView(node, view, getPos);
+    return isFar(view, decorations) ? new PlaceholderView(node, view, getPos, label, inside) : new RealBlockView(node, view, getPos);
   };
 }
 

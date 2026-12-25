@@ -7,6 +7,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 
 import { CoverPage } from "@/components/editor/pages/CoverPage";
 import { FacultyCoverPage } from "./FacultyCoverPage";
@@ -16,10 +17,11 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
+import { longChapterKey } from "../../../../../editor-core/src/editor/long-chapter-window";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
+import { drawsReckoned, measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
 import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
@@ -222,7 +224,10 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         stay?.();
       }, WAIT_MS);
     };
-    const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
+    const changed = (p: { transaction: Transaction }) => {
+      if (p.transaction.docChanged) { edited = true; later(); }
+      else if (p.transaction.getMeta(longChapterKey) && drawsReckoned(view)) later();
+    };
     measureNow.current = measure;
     const initial = requestAnimationFrame(measure);
     // The stage can adjust its fit after the resize event. Track width only:

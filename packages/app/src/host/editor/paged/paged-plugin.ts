@@ -4,6 +4,7 @@ import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
+import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_PLACEHOLDER_CLASS, longChapterKey, readSelection } from "../../../../../editor-core/src/editor/long-chapter-window";
 import { isIntro } from "@/components/editor/pages/page-label";
 import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "./block-measure";
 import type { Block, Break, Line } from "./paged";
@@ -38,7 +39,10 @@ export function gapElement(page: string | number | null, align: Drawn["align"], 
   gap.contentEditable = "false";
   gap.setAttribute("aria-hidden", "true");
   gap.dataset.align = align;
-  if (inline) gap.dataset.inline = "";
+  if (inline) {
+    gap.dataset.inline = "";
+    gap.setAttribute(LONG_CHAPTER_KEPT_ATTRIBUTE, "");
+  }
   if (fill) gap.style.paddingTop = `${fill}px`;
   if (end) gap.dataset.end = "";
   const foot = doc.createElement("span");
@@ -109,7 +113,7 @@ export function pagedPlugin(): Plugin<Drawn> {
           const label = labelOf(drawn, page);
           const key = ["page", page, label, drawn.align, fill, inline ? "i" : "b"].join("-");
           return Decoration.widget(Math.max(0, Math.min(pos, size)),
-            () => gapElement(label, drawn.align, document, false, fill, inline), { side: -1, key, ignoreSelection: true });
+            () => gapElement(label, drawn.align, document, false, fill, inline), { side: -1, key, ignoreSelection: true, [LONG_CHAPTER_KEEPS]: inline });
         };
         const widgets = drawn.breaks.map((b) => widget(b.pos, b.page - 1, b.fill, b.inline));
         const set = DecorationSet.create(state.doc, widgets);
@@ -129,6 +133,7 @@ export function showPages(view: EditorView, drawn: Drawn, { typed, contents }: {
   const shown = PAGED_KEY.getState(view.state);
   const same = shown !== undefined && JSON.stringify(shown) === JSON.stringify(drawn);
   if (same && !(typed && contents)) return;
+  readSelection(view);
   const tr = view.state.tr.setMeta(PAGED_KEY, same ? shown : drawn).setMeta("addToHistory", false);
   if (!same && typed && drawn.pages && view.hasFocus() && view.state.selection.empty) {
     const caret = view.coordsAtPos(view.state.selection.head);
@@ -143,7 +148,7 @@ export function showPages(view: EditorView, drawn: Drawn, { typed, contents }: {
  * top (the gaps already drawn inside it taken out) and the position where it starts. A line that starts inside a word
  * (a hyphenated break) is cut at the start of that word, so no word is split without its hyphen.
  */
-function linesOf(view: EditorView, dom: HTMLElement, box: BlockBox): Line[] {
+function linesOf(view: EditorView, dom: HTMLElement, box: BlockBox, node: PmNode, offset: number): Line[] {
   const topOf = lineTopIn(dom, box);
   const doc = view.state.doc;
   const out: Line[] = [];
@@ -156,7 +161,38 @@ function linesOf(view: EditorView, dom: HTMLElement, box: BlockBox): Line[] {
     const lineTop = topOf(line);
     if (!out.length || (pos > out.at(-1)!.pos && lineTop > out.at(-1)!.top)) out.push({ top: lineTop, pos });
   }
+  measuredLines.set(node, { height: box.height, lines: out.map(({ top, pos }) => ({ top, pos: pos - offset })) });
   return out;
+}
+
+/** The lines of a paragraph as last drawn, with positions from its start; a text node never changes, so they hold for its height. */
+const measuredLines = new WeakMap<PmNode, { readonly height: number; readonly lines: readonly Line[] }>();
+/** The paragraphs of the last measure whose lines were only reckoned. */
+const reckoned = new WeakMap<EditorView, Set<PmNode>>();
+
+/**
+ * ED-POB-18: a paragraph far from the screen is an empty box without lines (long-chapter-window.ts), but a page can still end
+ * inside it. Its lines are those last measured. One never measured has as many lines as fit its height, so the pages come
+ * out right; where in the text each starts is only near, and is measured once the paragraph is drawn (`drawsReckoned`).
+ */
+function farLines(view: EditorView, dom: HTMLElement, box: BlockBox, node: PmNode, offset: number): Line[] {
+  const known = measuredLines.get(node);
+  if (known && Math.abs(known.height - box.height) < 1) return known.lines.map(({ top, pos }) => ({ top, pos: pos + offset }));
+  const style = window.getComputedStyle(dom);
+  const line = parseFloat(style.lineHeight);
+  const text = box.height - box.marginTop - (parseFloat(style.marginBottom) || 0);
+  const count = line > 0 ? Math.round(text / line) : 0;
+  reckoned.get(view)?.add(node);
+  return Array.from({ length: count }, (_, i) => ({ top: box.marginTop + i * (text / count), pos: offset + 1 + Math.floor(node.content.size * i / count) }));
+}
+
+/** True when a page ends inside a paragraph that is now drawn, at a place that was only reckoned. */
+export function drawsReckoned(view: EditorView): boolean {
+  const nodes = reckoned.get(view);
+  const viewport = longChapterKey.getState(view.state)?.viewport;
+  if (!nodes?.size || !viewport) return false;
+  for (let i = viewport.lo; i <= Math.min(viewport.hi, view.state.doc.childCount - 1); i++) if (nodes.has(view.state.doc.child(i))) return true;
+  return false;
 }
 
 /**
@@ -185,6 +221,7 @@ export function blockElements(view: EditorView): (Node | null)[] {
 export function measureBlocks(view: EditorView): Block[] {
   const out: Block[] = [];
   const elements = blockElements(view);
+  reckoned.set(view, new Set());
   view.state.doc.forEach((node, offset, index) => {
     const dom = elements[index];
     if (!(dom instanceof HTMLElement)) return;
@@ -195,7 +232,7 @@ export function measureBlocks(view: EditorView): Block[] {
     let lines: readonly Line[] | undefined;
     out.push({ pos: offset, height: box.height, heading, manual: node.type.name === "pageBreak",
       intro: heading && Number(node.attrs.level ?? 1) <= 2 && isIntro(node.textContent),
-      ...(splits && { lines: () => (lines ??= linesOf(view, dom, box)) }) });
+      ...(splits && { lines: () => (lines ??= dom.classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS) ? farLines(view, dom, box, node, offset) : linesOf(view, dom, box, node, offset)) }) });
   });
   return out;
 }

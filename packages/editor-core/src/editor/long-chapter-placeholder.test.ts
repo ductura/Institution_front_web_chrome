@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
-import { LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
+import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
 
@@ -85,6 +86,41 @@ describe("long chapter placeholders", () => {
     } finally {
       resolve.mockRestore();
     }
+  });
+
+  it("gives every box the height and the margins its own paragraph had", () => {
+    const editor = editorOf(300);
+    [...editor.view.dom.children].forEach((el, i) => {
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 20 + i));
+      (el as HTMLElement).style.marginBottom = "8px";
+    });
+    viewportIs(editor, { lo: 0, hi: 3 });
+    for (const index of [4, 5, 150, 298]) {
+      const { paddingBottom, marginBottom } = topBlock(editor, index).style;
+      expect([paddingBottom, marginBottom]).toEqual([`${20 + index}px`, "8px"]);
+    }
+  });
+
+  it("draws a page end that falls inside a far paragraph, and takes it away with the page end", () => {
+    const editor = editorOf(300);
+    const key = new PluginKey<number | null>("ends");
+    editor.registerPlugin(new Plugin<number | null>({
+      key,
+      state: { init: () => null, apply: (tr, was) => tr.getMeta(key) === undefined ? was : tr.getMeta(key) as number | null },
+      props: { decorations: (state) => {
+        const pos = key.getState(state);
+        return pos ? DecorationSet.create(state.doc, [Decoration.widget(pos, () => Object.assign(document.createElement("span"), { className: "end" }),
+          { key: "end", [LONG_CHAPTER_KEEPS]: true })]) : null;
+      } },
+    }));
+    viewportIs(editor, { lo: 0, hi: 3 });
+    let inside = 0;
+    editor.state.doc.forEach((_node, offset, index) => { if (index === 150) inside = offset + 5; });
+    editor.view.dispatch(editor.state.tr.setMeta(key, inside));
+    expect(topBlock(editor, 150).classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS)).toBe(true);
+    expect(topBlock(editor, 150).querySelectorAll(".end")).toHaveLength(1);
+    editor.view.dispatch(editor.state.tr.setMeta(key, null));
+    expect(editor.view.dom.querySelectorAll(".end")).toHaveLength(0);
   });
 
   it("keeps a nested paragraph real when block positions change", () => {
