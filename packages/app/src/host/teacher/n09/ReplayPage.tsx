@@ -53,6 +53,7 @@ import { useQuickClock } from "./quick-clock";
 import { readingBeat, schedule } from "./quick-timing";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
+import { fateScopes } from "./fates";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -254,6 +255,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
   const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
+  // Read only for the window that offers them: it follows the text of the whole record.
+  const fates = useMemo(() => (dialog === "scope" ? fateScopes(histories, player.total) : []), [dialog, histories, player]);
   // One reading of the kinds for the list, the track, the phone's row and the paper, so they can never differ.
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
@@ -1058,6 +1061,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const scopeValue = portion ? portion.value : onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`;
   const scopeChoices: ScopeChoice[] = [
     { value: "", label: m.scopeChipWhole, icon: "work" },
+    ...fates,
     ...chapters.map((c) => ({ value: c.value, label: c.label, icon: "tree" as const })),
     ...(ownParagraph === undefined ? [] : [{ value: `p:${ownParagraph}`, label: tm.scopeParagraph, note: placeOf(ownParagraph), icon: "tree" as const }]),
   ];
@@ -1065,6 +1069,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const pickScope = (value: string) => {
     closeDialog();
     if (value === scopeValue) return;
+    const fate = fates.find((f) => f.value === value);
+    if (fate) { beginPortion(value, fate.label, [...fate.steps], false); return; }
     const chapter = chapters.find((c) => c.value === value);
     if (chapter) {
       beginPortion(value, chapter.label, allChanges.filter((c) => c.blockIds.some((id) => chapter.ids.has(id))).map((c) => c.index), false);

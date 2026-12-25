@@ -1,0 +1,117 @@
+// Which change of the record brought each piece of the text that stands in the work after change `at` (R-54, R-43). Pure: it
+// follows the verified text of every paragraph forward, one change after another. It says where text stands, never who thought of it.
+import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import type { Histories } from "./video";
+
+type Change = Extract<ParagraphHistoryEntry, { entry: "change" }>;
+/** The writers of a text, one for each UTF-16 unit; 0 is text the record did not see come in. */
+type Writers = number[];
+export const BEFORE_RECORD = 0;
+
+export type Fate =
+  /** Some of the text it brought still stands, or it brought earlier text back. */
+  | "kept"
+  /** It brought text, and none of it stands any more. */
+  | "discarded"
+  /** It brought no text: it deleted, moved, joined or formatted. */
+  | "none";
+
+export type TextLineage = {
+  readonly at: number;
+  /** For each paragraph with text: the change that brought each UTF-16 unit of it. */
+  readonly writers: ReadonlyMap<string, readonly number[]>;
+  /** For every change up to `at` that touched a paragraph. */
+  readonly fates: ReadonlyMap<number, Fate>;
+};
+
+const LOW = /[\uDC00-\uDFFF]/;
+const splits = (text: string, at: number): boolean => at > 0 && at < text.length && LOW.test(text[at]!);
+
+/** What differs between two texts, never half of one character. */
+function differenceOf(before: string, after: string) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  if (splits(before, start) || splits(after, start)) start--;
+  let end = 0;
+  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  if (splits(before, before.length - end) || splits(after, after.length - end)) end--;
+  return { start, removed: before.length - start - end, inserted: after.length - start - end };
+}
+
+type Edit = { id: string; entry: Change; after: string; start: number; gone: string; goneWriters: Writers; came: string };
+
+/** Text that left one paragraph and came into another in the same change was moved (a split, a join), so it keeps its writers. */
+function moved(edit: Edit, edits: readonly Edit[], own: Writers): boolean {
+  for (const from of edits) {
+    if (from === edit || from.gone === "" || edit.came === "") continue;
+    const size = Math.min(from.gone.length, edit.came.length);
+    const [gone, came] = [from.gone.length - size, edit.came.length - size];
+    // The end first: a split and a join both move the end of a paragraph.
+    const [g, c] = from.gone.slice(gone) === edit.came.slice(came) ? [gone, came] : from.gone.slice(0, size) === edit.came.slice(0, size) ? [0, 0] : [-1, -1];
+    if (g < 0) continue;
+    for (let i = 0; i < size; i++) own[c + i] = from.goneWriters[g + i]!;
+    return true;
+  }
+  return false;
+}
+
+/** Undo, redo and the restore of a version bring back text the paragraph had; anything else that looks the same was written anew. */
+const mayReturn = (entry: Change): boolean => entry.restore !== undefined || entry.source === "unattributed";
+
+export function lineageOf(histories: Histories, at: number): TextLineage {
+  const byIndex = new Map<number, { id: string; entry: Change }[]>();
+  const wanted = new Map<string, Set<string>>();
+  for (const [id, history] of histories) for (const entry of history) {
+    if (entry.entry !== "change" || entry.index > at) continue;
+    const same = byIndex.get(entry.index);
+    if (same === undefined) byIndex.set(entry.index, [{ id, entry }]); else same.push({ id, entry });
+    if (mayReturn(entry) && entry.after) wanted.set(id, (wanted.get(id) ?? new Set()).add(entry.after));
+  }
+  const texts = new Map<string, { text: string; writers: Writers }>();
+  const states = new Map<string, Map<string, Writers>>();
+  const keep = (id: string, text: string, writers: Writers) => {
+    if (!wanted.get(id)?.has(text)) return;
+    const own = states.get(id) ?? new Map<string, Writers>();
+    states.set(id, own.set(text, writers.slice()));
+  };
+  const brought = new Set<number>(), returned = new Set<number>();
+  for (const index of [...byIndex.keys()].sort((a, b) => a - b)) {
+    const edits = byIndex.get(index)!.map(({ id, entry }): Edit => {
+      const before = entry.before ?? "", after = entry.after ?? "";
+      let now = texts.get(id);
+      if (now === undefined) texts.set(id, now = { text: "", writers: [] });
+      if (now.text !== before) {
+        // The paragraph changed inside a break of the record, or stood before it began: nobody is said to have written that.
+        const { start, removed, inserted } = differenceOf(now.text, before);
+        now.writers.splice(start, removed, ...new Array<number>(inserted).fill(BEFORE_RECORD));
+        keep(id, before, now.writers);
+      }
+      const { start, removed, inserted } = differenceOf(before, after);
+      return { id, entry, after, start, gone: before.slice(start, start + removed), goneWriters: now.writers.slice(start, start + removed), came: after.slice(start, start + inserted) };
+    });
+    for (const edit of edits) {
+      const now = texts.get(edit.id)!;
+      const earlier = edit.came !== "" && mayReturn(edit.entry) ? states.get(edit.id)?.get(edit.after) : undefined;
+      if (earlier !== undefined) {
+        now.writers = earlier.slice();
+        returned.add(index);
+      } else {
+        const own = new Array<number>(edit.came.length).fill(index);
+        moved(edit, edits, own);
+        if (own.includes(index)) brought.add(index);
+        now.writers.splice(edit.start, edit.gone.length, ...own);
+      }
+      now.text = edit.after;
+      keep(edit.id, now.text, now.writers);
+    }
+  }
+  const writers = new Map([...texts].flatMap(([id, now]) => (now.text === "" ? [] : [[id, now.writers] as const])));
+  const standing = new Set([...writers.values()].flatMap((all) => [...new Set(all)]));
+  const fates = new Map([...byIndex.keys()].map((index): [number, Fate] =>
+    [index, standing.has(index) || returned.has(index) ? "kept" : brought.has(index) ? "discarded" : "none"]));
+  return { at, writers, fates };
+}
+
+/** The changes with one fate, in the order of the record. */
+export const changesWith = (lineage: TextLineage, fate: Fate): readonly number[] =>
+  [...lineage.fates].flatMap(([index, own]) => (own === fate ? [index] : [])).sort((a, b) => a - b);
