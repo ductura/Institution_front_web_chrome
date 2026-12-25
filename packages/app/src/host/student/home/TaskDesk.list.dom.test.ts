@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+// The list of "Moji zadaci": POKRET-M01 (each task once), M02 (quick changes end where the last choice says), M03 (the
+// search), M06 (where a task opens), the keyboard, the drafts and the phone.
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("../../shell/pins/PinButton", () => ({ PinButton: () => null }));
+vi.mock("./details", async (original) => ({ ...await original<object>(), useDetails: () => ({ kind: "ready", instructions: "Probne upute.", min: null, max: null, ai: "prohibited", mentor: null }) }));
+vi.mock("../read/paper", () => ({ paperReader: () => ({ text: async () => null, cover: async () => null }) }));
+vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
+vi.mock("./Guide", () => ({ Guide: () => null }));
+import { button, clean, field, groupsOf, key, mountDesk, panelOf, press, rowOf, rowsOf, tabOn, tabsOf, task, titles, type, uuid } from "./task-desk.test-support";
+
+beforeEach(() => { window.localStorage.clear(); push.mockReset(); });
+afterEach(() => { clean(); vi.unstubAllGlobals(); });
+const narrow = () => vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 899.98px)" }));
+const chosen = (host: HTMLElement) => panelOf(host)?.querySelector("h2")?.textContent;
+
+const NINETEEN = [
+  task(1, "rad", 51, "Ogledni vodeći rad"),
+  task(2, "zadatak", -2, "Ogledni zakašnjeli esej"),
+  task(3, "zadatak", -5, "Ogledni zakašnjeli sažetak"),
+  task(4, "zadatak", 5, "Ogledni esej za tjedan"),
+  task(5, "zadatak", 11, "Ogledni esej za jedanaest dana"),
+  ...Array.from({ length: 14 }, (_, i) => task(6 + i, "zadatak", 30 + i, `Ogledni kasniji zadatak ${i + 1}`)),
+];
+
+describe("each task once (M01)", () => {
+  it("shows 19 rows, the passed ones first, then this week and the months", async () => {
+    const { host } = await mountDesk(NINETEEN);
+    expect(rowsOf(host)).toHaveLength(19);
+    expect(new Set(rowsOf(host).map((li) => li.querySelector("button")!.id)).size).toBe(19);
+    expect(groupsOf(host)).toEqual([["Rok prošao", 2], ["Ovaj tjedan", 1], ["Ožujak", 1], ["Travanj", 15]]);
+    expect(titles(host).slice(0, 4)).toEqual(["Ogledni zakašnjeli sažetak", "Ogledni zakašnjeli esej", "Ogledni esej za tjedan", "Ogledni esej za jedanaest dana"]);
+    expect(tabsOf(host)).toEqual(["Za predaju19", "Predano0", "Skice0"]);
+  });
+  it("keeps every row in place when the same set is read again, so nothing enters twice", async () => {
+    const { host, again } = await mountDesk(NINETEEN);
+    const before = rowsOf(host);
+    await again(NINETEEN.map((row) => ({ ...row })));
+    expect(rowsOf(host)).toHaveLength(before.length);
+    rowsOf(host).forEach((li, i) => expect(li).toBe(before[i]));
+  });
+  it("says how much time a task has left, and its state in place of a guess", async () => {
+    const { host } = await mountDesk([
+      task(1, "zadatak", -2, "A"), task(2, "zadatak", 0.1, "B"), task(3, "obavijest", 1, "C"), task(4, "rad", 5, "D"),
+      task(5, "zadatak", -1, "E", { unknown: true }), task(6, "rad", 30, "F", { dueAt: "", revision: { dueAt: null, createdAt: "2099-03-01T09:00:00Z" } }),
+    ]);
+    const end = (title: string) => rowOf(host, title).lastElementChild!;
+    expect(end("A").textContent).toBe("rok je prošao");
+    expect(end("B").textContent).toBe("danas");
+    expect(end("C").textContent).toBe("sutraPrvo obavijest");
+    expect(end("D").textContent).toBe("za 5 dana");
+    expect(end("E").textContent).toContain("Stanje nepoznato");
+    expect(end("F").textContent).toBe("Na doradi");
+    // The colour of a near deadline is not put on a task that may already be handed in.
+    expect(end("C").className).toContain("soon");
+    expect(end("D").className).not.toContain("soon");
+    expect(end("E").className).not.toContain("soon");
+  });
+});
+
+describe("the chosen task beside the list", () => {
+  const ROWS = [task(1, "obavijest", 30, "Ogledna obavijest"), task(2, "rad", 12, "Ogledni kasniji rad"), task(3, "zadatak", 20, "Ogledni zadatak"), task(4, "predano", -3, "Ogledni predani rad")];
+  it("opens on the suggested step, else on the nearest deadline, and waits while the step is not known", async () => {
+    const { host, again } = await mountDesk(ROWS, { checking: true });
+    expect(panelOf(host)).toBeNull();
+    await again(ROWS, { step: { reason: "kasnije", row: ROWS[2]! } });
+    expect(chosen(host)).toBe("Ogledni zadatak");
+    expect(host.querySelector('[data-next-step="kasnije"]')).not.toBeNull();
+    await again(ROWS, {});
+    expect(chosen(host)).toBe("Ogledni kasniji rad");
+  });
+  it("is named by its row and changes with it", async () => {
+    const { host } = await mountDesk(ROWS);
+    await press(rowOf(host, "Ogledna obavijest"));
+    expect(chosen(host)).toBe("Ogledna obavijest");
+    expect(rowOf(host, "Ogledna obavijest").getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(rowOf(host, "Ogledna obavijest").getAttribute("aria-controls")!)).toBe(panelOf(host));
+    expect(host.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1);
+    // Back finds one element by the key of a task (return-state), and it holds the link that was opened.
+    expect([...host.querySelectorAll(`[data-return-row="${uuid(1)}"]`)]).toEqual([panelOf(host)]);
+  });
+  it("leads to the notice, the receipt or the work, by a plain link (M06)", async () => {
+    const { host } = await mountDesk(ROWS);
+    const expected = { "Ogledna obavijest": ["Pročitaj obavijest", `zadatak/${uuid(1)}`], "Ogledni kasniji rad": ["Nastavi pisati", `radni-prostor/${uuid(2)}`],
+      "Ogledni zadatak": ["Započni rad", `radni-prostor/${uuid(3)}`], "Ogledni predani rad": ["Otvori potvrdu", `radni-prostor/${uuid(4)}/predaja/potvrda`] };
+    for (const [title, [action, path]] of Object.entries(expected)) {
+      if (title === "Ogledni predani rad") await press(button(host, "Predano"));
+      await press(rowOf(host, title));
+      const link = panelOf(host)!.querySelector<HTMLAnchorElement>(`a[aria-label="${action}: ${title}"]`)!;
+      expect(link.getAttribute("href")).toBe(`/aplikacija/student/${path}`);
+      for (const init of [{ button: 1 }, { ctrlKey: true }, { metaKey: true }] as MouseEventInit[]) {
+        const event = new MouseEvent(init.button === 1 ? "auxclick" : "click", { bubbles: true, cancelable: true, ...init });
+        act(() => { link.dispatchEvent(event); });
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
+    expect(push).not.toHaveBeenCalled();
+  });
+  it("follows the arrow keys through the list and stops at its ends", async () => {
+    const { host } = await mountDesk(ROWS);
+    rowOf(host, "Ogledni kasniji rad").focus();
+    expect(await key(document.activeElement!, "ArrowDown")).toBe(true);
+    expect(chosen(host)).toBe("Ogledni zadatak");
+    expect(document.activeElement).toBe(rowOf(host, "Ogledni zadatak"));
+    await key(document.activeElement!, "ArrowUp");
+    await key(document.activeElement!, "ArrowUp");
+    expect(chosen(host)).toBe("Ogledni kasniji rad");
+    expect(document.activeElement).toBe(rowOf(host, "Ogledni kasniji rad"));
+  });
+  it("opens the task of a sheet on the semester line, in its own view", async () => {
+    const { host } = await mountDesk(ROWS);
+    await type(field(host), "kasniji");
+    await press(button(host, "Ogledni predani rad, predano"));
+    expect(tabOn(host)).toMatch(/^Predano/);
+    expect(field(host).value).toBe("");
+    expect(chosen(host)).toBe("Ogledni predani rad");
+    expect(document.activeElement).toBe(rowOf(host, "Ogledni predani rad"));
+  });
+});
+
+describe("views and search", () => {
+  const ROWS = [task(1, "zadatak", 20, "Čitanje izvora"), task(2, "zadatak", 3, "Ogledni esej"), task(3, "zadatak", -1, "Ogledni sažetak"), task(4, "predano", -9, "Predani prikaz")];
+  const status = (host: HTMLElement) => host.querySelector('p[role="status"]')?.textContent;
+  it("ends where the last of quick choices says, the same as a clean load (M02)", async () => {
+    const { host } = await mountDesk(ROWS);
+    for (const [name, gap] of [["Predano", 70], ["Skice", 95], ["Za predaju", 80], ["Predano", 75], ["Za predaju", 0]] as const) {
+      await press(button(host, name));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, gap)); });
+    }
+    const { host: fresh } = await mountDesk(ROWS);
+    expect(tabOn(host)).toBe("Za predaju3");
+    expect([tabOn(host), groupsOf(host), titles(host), chosen(host)]).toEqual([tabOn(fresh), groupsOf(fresh), titles(fresh), chosen(fresh)]);
+  });
+  it("finds a title without its diacritics, counts only what it found and shows it (M03)", async () => {
+    const { host } = await mountDesk(ROWS);
+    await type(field(host), "citanje");
+    expect(titles(host)).toEqual(["Čitanje izvora"]);
+    expect(tabsOf(host)).toEqual(["Za predaju1", "Predano0", "Skice0"]);
+    expect(chosen(host)).toBe("Čitanje izvora");
+  });
+  it("says when nothing matches; Escape and the cross empty the field and keep the focus in it", async () => {
+    const { host } = await mountDesk(ROWS);
+    field(host).focus();
+    await type(field(host), "nepostojeći upit");
+    expect(status(host)).toBe("Nijedan zadatak ne odgovara pretrazi.");
+    expect(panelOf(host)).toBeNull();
+    expect(await key(field(host), "Escape", { isComposing: true })).toBe(false);
+    expect(field(host).value).toBe("nepostojeći upit");
+    expect(await key(field(host), "Escape")).toBe(true);
+    expect(field(host).value).toBe("");
+    expect(titles(host)).toHaveLength(3);
+    expect(await key(field(host), "Escape")).toBe(false);
+    await type(field(host), "esej");
+    await press(button(host, "Očisti pretragu"));
+    expect(field(host).value).toBe("");
+    expect(document.activeElement).toBe(field(host));
+  });
+  it("offers a match that is in another view and keeps the query there", async () => {
+    const { host } = await mountDesk(ROWS);
+    await type(field(host), "prikaz");
+    expect(status(host)).toBe("Rezultati su u drugom prikazu: Predano.");
+    await press(button(host, "Prikaži rezultate (1)"));
+    expect(tabOn(host)).toBe("Predano1");
+    expect(field(host).value).toBe("prikaz");
+    expect(titles(host)).toEqual(["Predani prikaz"]);
+  });
+  it("says that all is handed in only when that is known", async () => {
+    const sent = [task(4, "predano", -9, "Predani prikaz")];
+    const { host, again } = await mountDesk(sent, { checking: true });
+    expect(status(host)).toBe("Ovdje još nema ničega.");
+    await again(sent, {});
+    expect(status(host)).toBe("Sve je predano.");
+  });
+  it("reads the states again from the notice above the list", async () => {
+    const retry = vi.fn();
+    const { host } = await mountDesk([task(1, "zadatak", 3, "A", { unknown: true })], { onRetryStates: retry });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Stanje radova trenutno nije učitano");
+    await press(button(host, "Pokušaj ponovno"));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("drafts beside the tasks", () => {
+  const skice = { items: [{ id: "s1", title: "", updatedAt: 1_700_000_000_000, rev: 0, words: 1240, blocks: [{ kind: "p" as const, text: "Početak skice" }] }], problem: null, remove: vi.fn(async () => true) };
+  it("have their own view, also when the tasks could not be read", async () => {
+    const { host } = await mountDesk([], { skice, instead: "Zadaci nisu dostupni." });
+    expect(host.textContent).toContain("Zadaci nisu dostupni.");
+    await press(button(host, "Skice"));
+    expect(host.textContent).not.toContain("Zadaci nisu dostupni.");
+    expect(groupsOf(host)).toEqual([["Vidite ih samo Vi", 1]]);
+    expect(rowsOf(host)[0]!.textContent).toContain("1.240 riječi");
+    expect(panelOf(host)!.querySelector("a[href='/aplikacija/student/skica/s1']")).not.toBeNull();
+    expect(panelOf(host)!.textContent).toContain("Početak skice");
+  });
+  it("are deleted only after a confirmation", async () => {
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+    const { host } = await mountDesk([], { skice });
+    await press(button(host, "Skice"));
+    const remove = [...panelOf(host)!.querySelectorAll("button")].find((b) => b.getAttribute("aria-label")?.toLowerCase().includes("skic"))!;
+    await press(remove);
+    const dialog = document.querySelector("dialog[open]")!;
+    await press(dialog.querySelectorAll("button")[dialog.querySelectorAll("button").length - 2]!);
+    expect(skice.remove).not.toHaveBeenCalled();
+    await press(remove);
+    const buttons = document.querySelector("dialog[open]")!.querySelectorAll("button");
+    await press(buttons[buttons.length - 1]!);
+    expect(skice.remove).toHaveBeenCalledExactlyOnceWith("s1");
+  });
+});
+
+describe("on a phone", () => {
+  it("opens the task under its row, closes it with the same row and moves the focus without opening", async () => {
+    narrow();
+    const { host } = await mountDesk([task(1, "zadatak", 3, "Prvi"), task(2, "zadatak", 9, "Drugi")]);
+    expect(rowOf(host, "Prvi").parentElement!.contains(panelOf(host))).toBe(true);
+    await press(rowOf(host, "Drugi"));
+    expect(host.querySelectorAll("#mz-zadatak")).toHaveLength(1);
+    expect(rowOf(host, "Drugi").parentElement!.contains(panelOf(host))).toBe(true);
+    await press(rowOf(host, "Drugi"));
+    expect(panelOf(host)).toBeNull();
+    await key(rowOf(host, "Drugi"), "ArrowUp");
+    expect(document.activeElement).toBe(rowOf(host, "Prvi"));
+    expect(panelOf(host)).toBeNull();
+  });
+});

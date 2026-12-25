@@ -2,6 +2,8 @@
 import { useEffect, useState, useContext, createContext, useId, useRef, type ReactNode } from "react";
 import { applyDisplay, browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
 import { useLocale } from "../../../i18n";
+import { Row } from "../pane/Pane";
+import pane from "../pane/settings.module.css";
 import { useLockedTheme, type LockedTheme } from "./theme-lock";
 export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
@@ -73,17 +75,19 @@ export function ProfileAppearance() {
   const set = useContext(SetAppearance);
   if (!set) return null;
   return (
-    <div className="profileAppearance">
-      <div className="modes" role="group" aria-label="Stil prikaza">
-        {looks.map((name, i) => <button type="button" key={name} onClick={() => set({ ...prefs, look: name })}
-          aria-pressed={prefs.look === name}><Icon d={symbols[i]!} />{name}</button>)}
-      </div>
-      <label>Font
-        <select value={prefs.face} onChange={event => set({ ...prefs, face: event.target.value })}>
+    <>
+      <Row name="Stil prikaza">
+        <div className={pane.modes} role="group" aria-label="Stil prikaza">
+          {looks.map((name, i) => <button type="button" key={name} onClick={() => set({ ...prefs, look: name })}
+            aria-pressed={prefs.look === name}><Icon d={symbols[i]!} />{name}</button>)}
+        </div>
+      </Row>
+      <Row name="Font">
+        <select aria-label="Font" value={prefs.face} onChange={event => set({ ...prefs, face: event.target.value })}>
           {faces.map(face => <option key={face}>{face}</option>)}
         </select>
-      </label>
-    </div>
+      </Row>
+    </>
   );
 }
 export function useAppearance() {

@@ -1,0 +1,22 @@
+/* The plate of an object's tools, in the colour of the main bar (--menu-ground): upright beside the object with
+   drawings only, or lying at the foot of the stage with the names. */
+.plate {
+  position: fixed; inset: 0 auto auto 0; z-index: 50; box-sizing: border-box; display: flex; align-items: center; gap: 2px; padding: 3px;
+  max-inline-size: calc(100vw - 8px); white-space: nowrap;
+  background: var(--menu-ground); color: var(--ink); border: 1px solid var(--line2); border-radius: 10px;
+  box-shadow: var(--menu-shadow); font: 550 0.84rem var(--ff-ui);
+  opacity: 0; pointer-events: none; transition: opacity 120ms ease-out;
+}
+.plate[data-shown="true"]:not([data-out]) { opacity: 1; pointer-events: auto; }
+.plate > [role="toolbar"] { display: flex; align-items: center; gap: 2px; }
+.plate[data-place="side"], .plate[data-place="side"] > [role="toolbar"] { flex-direction: column; }
+.plate[data-place="foot"] { flex-wrap: wrap; justify-content: center; }
+/* Said by a screen reader, not shown. */
+.plate > [data-heard] { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* What the plate has to say (a choice under way, a refusal, why it is off): beside an upright plate, away from the text. */
+.plate > [data-says] { margin: 0; padding: 6px 10px; }
+.plate[data-place="side"] > [data-says] {
+  position: absolute; inset-inline-end: calc(100% + 6px); inset-block-start: 0; inline-size: max-content; max-inline-size: 190px; white-space: normal;
+  background: var(--menu-ground); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--menu-shadow);
+}
+@media (prefers-reduced-motion: reduce) { .plate { transition: none; } }

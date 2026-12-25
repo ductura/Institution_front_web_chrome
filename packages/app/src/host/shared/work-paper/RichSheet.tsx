@@ -2,9 +2,11 @@
 
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { captionText } from "../../editor/toc/caption-text";
 import { tocHr } from "../../editor/toc/messages.hr";
 import { v4ViewMessages as text } from "./messages.hr";
+import "../../editor/table/table-sheet.css";
 import type { TableChange, Words } from "./table-changes";
 import styles from "./RichSheet.module.css";
 
@@ -65,7 +67,7 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
       return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
     })}</tr>)}</tbody>
   </table>
-  {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source}</p>}</>;
+  {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source ? sourceLine(node.source) : null}</p>}</>;
 }
 
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[], table?: TableChange) {

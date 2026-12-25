@@ -1,5 +1,5 @@
 // WEB-NF1-POCETNA (NF-1 P-2, P-4, P-12): the reminder in the bell names its assignment,
-// the home page continues the nearest started work and lists by deadline, and a student
+// the home page opens on the nearest started work and lists by deadline, and a student
 // with several courses and no task sees all of them. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme } from "./a11y/check";
@@ -48,32 +48,34 @@ for (const width of [390, 1280]) {
         { assignmentId: FAR, workState: "in_progress" }, { assignmentId: NEAR, workState: "in_progress" },
         { assignmentId: DONE, workState: "submitted" },
       ]);
+      // IDE-T8: the server counts the words of two works; the third it cannot count, the submitted one says its receipt.
+      await page.route("**/api/v1/student/assignment-progress", (route) => route.fulfill({ json: { assignments: [
+        [NEAR, 1240], [FAR, null], [DONE, 900],
+      ].map(([assignmentId, wordCount]) => ({ assignmentId, wordCount, lastEditedAt: null, hasFeedback: false, feedbackUnread: false })) } }));
       await page.goto("/aplikacija/student/moji-zadaci");
       const tasks = page.getByRole("region", { name: "Popis zadataka" });
-      await expect(page.getByRole("region", { name: "Sažetak o bliskom roku" })).toHaveCount(0);
-      const next = tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" });
-      await expect(next).toHaveCount(1);
-      await expect(next.getByRole("link", { name: /Nastavi/ })).toBeVisible();
+      const chosen = page.getByRole("region", { name: "Odabrani zadatak" });
+      // The page opens on the nearest started work, with its words and its one action.
+      await expect(page.locator(`#mz-${NEAR}`)).toHaveAttribute("aria-expanded", "true");
+      // On a phone the open row above the panel is its title.
+      if (width === 1280) await expect(chosen.getByRole("heading", { level: 2 })).toHaveText("Sažetak o bliskom roku");
+      await expect(chosen).toContainText("1.240 riječi");
+      await expect(chosen.getByRole("link", { name: "Nastavi pisati: Sažetak o bliskom roku" })).toBeVisible();
       // The config starts a student who has closed the guide, so it does not cover the list here (see below).
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      // A section heading carries its count after the name.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Uskoro\d/, /^Kasnije\d/, /^Predano\d/]);
-      await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
-      await expect(tasks.getByRole("listitem").nth(1)).toContainText("Esej o dalekom roku");
-      // DIZ-ZADACI-SREDINA: the order sits behind one button that names the current order and opens the group.
-      const orderButton = page.getByRole("button", { name: "Poredak: Po roku" });
-      await orderButton.click();
-      await expect(orderButton).toHaveAttribute("aria-expanded", "true");
-      const orders = page.getByRole("group", { name: "Poredak" });
-      // The choices unfold (grid rows 0fr to 1fr) inside a clip, so a button keeps its box while still cut off;
-      // a click before the unfold ends can land past it (seen at 390 px). Wait for the unfold, not for longer.
-      await orders.evaluate((group) => Promise.all((group.parentElement?.parentElement ?? group)
-        .getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
-      await orders.getByRole("button", { name: "Po kolegiju" }).click();
-      await expect(page.getByRole("button", { name: "Poredak: Po kolegiju" })).toBeVisible();
-      // By course the headings are the courses (a heading per course group), no longer the deadline sections.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
-      await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
+      // By deadline, under the time each one falls in; the submitted work is in its own view.
+      const rows = tasks.locator("button[id^='mz-']");
+      await expect(rows).toHaveText([/Sažetak o bliskom roku/, /Esej o dalekom roku/, /Završni ogledni rad/]);
+      await expect(rows.first()).toContainText("Ogledni kolegij medija");
+      const views = page.getByRole("group", { name: "Prikaz zadataka" });
+      await expect(views.getByRole("button")).toHaveText(["Za predaju3", "Predano1", "Skice0"]);
+      // A work the server could not count says nothing of its words.
+      await page.locator(`#mz-${FAR}`).click();
+      await expect(page.locator(`#mz-${FAR}`)).toHaveAttribute("aria-expanded", "true");
+      await expect(chosen.getByRole("link", { name: /: Esej o dalekom roku$/ })).toBeVisible();
+      await expect(chosen).not.toContainText(/\d riječ/);
+      await views.getByRole("button", { name: /^Predano/ }).click();
+      await expect(rows).toHaveText([/Predani ogledni rad/]);
       await setTheme(page, colorScheme);
       await axe(page);
     });

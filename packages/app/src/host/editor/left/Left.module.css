@@ -100,5 +100,16 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
   .chapterTail { display: none; }
 }
 
+/* Panel uređivača: the next step, one gold row over the chapters. */
+.lead {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 11px; inline-size: 100%; margin-block: 8px 4px; padding: 11px 12px; border: 0; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); font: inherit; font-size: .95rem; line-height: 1.35; text-align: start; cursor: pointer; transition: background .2s;
+}
+.lead:hover { background: color-mix(in srgb, var(--accent) 19%, transparent); }
+.lead:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.lead > svg { flex: none; margin-block-start: 1px; color: var(--accent); }
+.lead > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.lead small { display: block; font-size: .8rem; color: var(--ink-2); }
+
 /* ED-OGL-7: panel density "Zbijeno". */
 :global(html[data-reading-density="compact"]) .list { gap: 3px; }

@@ -20,8 +20,7 @@ const NEEDED = ["--ground", "--raised", "--card", ...INKS];
 
 const TARGETS: { name: string; rules: Rule[]; selector: string }[] = [
   ...[".card", ".course"].map((selector) => ({ name: `Home ${selector}`, rules: css("./home/Home.module.css"), selector })),
-  ...[".card", ".course"].map((selector) => ({ name: `courses ${selector}`, rules: css("./courses/courses.module.css"), selector })),
-  { name: "Notice .card", rules: css("./notice/Notice.module.css"), selector: ".card" },
+  { name: "the weekly plan .course", rules: css("./courses/courses.module.css"), selector: ".course" },
 ];
 
 /** The token of a theme; a missing or non-hex token fails, it is never skipped. */

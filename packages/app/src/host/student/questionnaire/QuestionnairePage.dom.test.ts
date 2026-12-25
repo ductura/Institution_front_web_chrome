@@ -52,6 +52,8 @@ describe("QuestionnairePage in the browser", () => {
   };
   const text = () => host.textContent ?? "";
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label || b.getAttribute("aria-label") === label)!;
+  /** A row of the list, by its title: its name is the text it shows. */
+  const rowOf = (title: string) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid=questionnaire] button")].find((b) => b.querySelector("strong")?.textContent === title)!;
   const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
   const pick = async (value: string) => { await click(host.querySelector(`input[type=radio][value="${value}"]`)!); };
   const submit = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
@@ -98,6 +100,7 @@ describe("QuestionnairePage in the browser", () => {
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_B] }) }).call);
     expect(text()).toContain(t.filled);
     expect(button(t.fillAria.replace("{title}", ROW_B.title))).toBeUndefined();
+    expect(rowOf(ROW_B.title)).toBeUndefined();
   });
 
   it("shows success only after the server's answer, and posts the typed sheet", async () => {
@@ -108,7 +111,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => { filled = true; return ok(undefined, 204); },
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("da");
     expect(text()).not.toContain(t.saved);
     await submit();
@@ -124,7 +127,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => ok(undefined, 204),
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await submit();
     expect(text()).toContain(t.errors.none);
     expect(calls.some((c) => c.id === "student.questionnaire-responses.post")).toBe(false);
@@ -137,7 +140,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(409, "conflict"),
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("ne");
     await submit();
     expect(text()).toContain(t.conflict);
@@ -148,7 +151,7 @@ describe("QuestionnairePage in the browser", () => {
   it("a closed questionnaire (404 on the form) is gone, not an empty form", async () => {
     const { call } = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), "student.questionnaire.get": () => fail(404, "not_found") });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     expect(text()).toContain(t.gone);
     expect(host.querySelector("form")).toBeNull();
   });
@@ -159,7 +162,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("da");
     await submit();
     expect(text()).toContain(t.unknown);
@@ -173,7 +176,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("da");
     await submit();
     expect(text()).toContain(t.saved);
@@ -186,7 +189,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("da");
     await submit();
     expect(text()).toContain(t.unknown);
@@ -205,11 +208,11 @@ describe("QuestionnairePage in the browser", () => {
       return ok(undefined, 204);
     });
     await render((() => fn) as never);
-    await click(button(t.fillAria.replace("{title}", ROW_A.title)));
+    await click(rowOf(ROW_A.title));
     await pick("da");
     const sending = submit();
     await act(async () => { await Promise.resolve(); });
-    expect(button(t.fillAria.replace("{title}", "Drugi upitnik")).disabled).toBe(true);
+    expect(rowOf("Drugi upitnik").disabled).toBe(true);
     await act(async () => { release(); await sending; });
   });
 });

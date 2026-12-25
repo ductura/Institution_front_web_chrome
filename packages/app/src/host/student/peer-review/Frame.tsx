@@ -1,28 +1,26 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Card, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { LookPage } from "../look/Look";
 import { StudentDenied } from "../read/denied";
+import sheet from "../sheet/sheet.module.css";
 
 import { peerReviewText as t } from "./messages.hr";
 import type { Read } from "./read";
 
-/** The shared student frame: centred title and lede, the way back above, the content in cards. */
+/** The page of a peer review: the title, the way back and what `children` put side by side. */
 export function PeerFrame({ title, lede, back, children }: { title: string; lede: string; back: { href: string; label: string }; children?: ReactNode }) {
-  return (
-    <section className="page" data-role="student">
-      <PageFrame title={title} lede={lede} back={back}>{children}</PageFrame>
-    </section>
-  );
+  return <LookPage title={title} sub={lede} back={back}><div className={`${sheet.stack} ${sheet.full}`}>{children}</div></LookPage>;
 }
 
 /** The marks every peer-review screen carries: the work is anonymous and the review does not enter the grade. */
 export function Marks({ anonymous = true }: { anonymous?: boolean }) {
   return (
-    <p role="note" data-testid="peer-review-marks">
+    <p role="note" className={sheet.fine} data-testid="peer-review-marks">
       {anonymous && <><strong>{t.anonymousWork}.</strong> {t.anonymousWorkNote}{" "}</>}
       <strong>{t.notGraded}.</strong>
     </p>
@@ -33,12 +31,10 @@ export function Marks({ anonymous = true }: { anonymous?: boolean }) {
  * The three states of a read that are not an answer: still loading, gone and unavailable. A refusal is never
  * shown as "nothing to show". Returns null when the read is an answer (the caller draws it).
  */
-export function notAnswer<T>(read: Read<T> | null, title: string, retry: () => void): ReactNode | null {
-  if (read === null || read.kind === "signedOut") return <RouteLoading label={t.loading} />;
-  if (read.kind === "notFound") return <Card level={2} title={title}><LoadAlert body={t.gone} /></Card>;
-  if (read.kind === "unavailable") {
-    return <Card level={2} title={title}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></Card>;
-  }
+export function notAnswer<T>(read: Read<T> | null, retry: () => void): ReactNode | null {
+  if (read === null || read.kind === "signedOut") return <ListSkeleton label={t.loading} />;
+  if (read.kind === "notFound") return <LoadAlert body={t.gone} />;
+  if (read.kind === "unavailable") return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} />;
   return null;
 }
 

@@ -64,8 +64,9 @@ describe("suggestion on a comment card", () => {
     const linked: ReadonlySet<string>[] = [];
     await mount(base, { onSuggestion: async () => "", onLinked: (ids) => linked.push(ids) });
     const box = host!.querySelector("[data-suggestion]")!;
-    expect(box.querySelector("del")?.textContent).toBe("prvo");
-    expect(box.querySelector("ins")?.textContent).toBe("drugo");
+    // Uredjivac-paneli: the student reads the change on the paper snippet of the card.
+    expect(host!.querySelector("[data-card-quote] del")?.textContent).toBe("prvo");
+    expect(host!.querySelector("[data-card-quote] ins")?.textContent).toBe("drugo");
     expect(button(t.suggestion.accept)).toBeDefined();
     expect(button(t.suggestion.reject)).toBeDefined();
     expect([...linked.at(-1)!]).toEqual([S]);

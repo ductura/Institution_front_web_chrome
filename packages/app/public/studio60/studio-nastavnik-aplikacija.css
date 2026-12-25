@@ -1,0 +1,10 @@
+/* Radnje aplikacije koje prototip nema ili ih drukcije prikazuje. Odvojeno od odstupanja.css jer to vrijedi samo za svijetlu temu i izbornik Vise. */
+/* Prototip skriva prebacivanje uloga i kružni izbornik jer ih nema; u aplikaciji te radnje postoje (isprobaj kao student ili recenzent, uredi kao student, kružni izbornik) i ostaju dostupne na ekranima alata, ne na početnoj prototipa. */
+.d30:not(.d-home) :is([data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="role"],[data-do="wr-wheel"],[data-do="wr-radial"],[data-do="wr-dynamic"]):not([hidden]){display:inline-flex!important}
+/* Radnje glasovne bilješke: pravilo core/creative.css vrijedi samo dok je kartica uža od 352 px, a prototip joj daje manje margine. Dodir od 43 px (+ 2 px s obje strane) vrijedi na svim uskim prozorima. */
+@media (max-width:400px){
+.d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn{position:relative;min-height:43px}
+.d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn::after{content:"";position:absolute;inset:-2px 0}
+}
+/* Dok zaglavlje još nije preslagano (core.js ga iscrta i odmah fokusira gumb), stari gumb „Nastavnik” mora moći primiti fokus; preslagivanje ga zatim vraća na „Više”. */
+.d30 .d-head > .d-role[data-sys=teacher]{display:inline-flex!important}

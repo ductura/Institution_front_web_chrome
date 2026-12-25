@@ -6,8 +6,6 @@
 import { notFound } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Card, PageFrame } from "@ductura/ui";
-
 import { appHref } from "../../../../../../../src/components/index.ts";
 import { assignmentIdOf } from "../../../../../../../src/components/editor/EditorPage.read.ts";
 import { goToSignIn } from "../../../../../../../src/client/api.ts";
@@ -18,6 +16,9 @@ import type { MatchCall } from "../../../shared/provenance/contract";
 import { originText } from "../../../shared/provenance/origin-messages.hr";
 import { hostText } from "../../../../text";
 import { useHost } from "../../../context";
+import { ListSkeleton } from "../../../states/ListSkeleton";
+import { LookPage } from "../../look/Look";
+import look from "../../look/look.module.css";
 import { useWorkDocument } from "../../other";
 import { workPagePath } from "../../other/work-pages";
 import { OriginBody } from "./OriginBody";
@@ -46,16 +47,15 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && (read === null || read.kind === "signedOut"))) {
-    body = <Card level={2} title={originText.compositionHeading}><p role="status">{hostText.loading}</p></Card>;
+    body = <div className={look.state}><ListSkeleton label={hostText.loading} /></div>;
   } else if (work.kind === "invalid") {
-    body = <Card level={2} title={originText.compositionHeading}><p role="status">{t.replay.invalid}</p></Card>;
+    body = <p role="status" className={look.state}>{t.replay.invalid}</p>;
   } else if (work.kind === "notStarted") {
-    body = <Card level={2} title={originText.compositionHeading}><p role="status">{t.replay.notStarted}</p></Card>;
+    body = <p role="status" className={look.state}>{t.replay.notStarted}</p>;
   } else if (work.kind !== "document") {
-    body = <Card level={2} title={originText.compositionHeading}><p role="alert">{originText.unavailable}</p></Card>;
+    body = <p role="alert" className={look.state}>{originText.unavailable}</p>;
   } else {
     body = <OriginBody read={read} onRetry={retry} documentId={work.documentId} matchCall={matchCall} />;
   }
-  return <section className="page" data-role="student"><PageFrame title={originText.title} back={back}>{body}</PageFrame></section>;
+  return <LookPage title={originText.title} back={back}>{body}</LookPage>;
 }
-

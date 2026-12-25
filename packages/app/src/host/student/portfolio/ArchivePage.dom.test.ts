@@ -49,13 +49,23 @@ const press = async (label: string) => { const b = button(label); expect(b, labe
 describe("Moja arhiva", () => {
   it("lists the works by year and course with the day of deletion and the last submission", async () => {
     await mount(deps({ archive: async () => ({ kind: "ok", works: [work(), work({ workId: "rad-2", academicYear: "2024/2025", deletesOn: null, submissions: [] })] }) }));
-    expect([...host.querySelectorAll("h2")].map((x) => x.textContent)).toEqual([t.all.title, t.year("2025/2026"), t.year("2024/2025")]);
+    expect([...host.querySelectorAll("h2")].map((x) => x.textContent)).toEqual([t.year("2025./26."), t.year("2024./25."), t.all.title]);
     expect(host.querySelector("[data-archive-course] h3")?.textContent).toBe("Ogledni kolegij");
     expect([...host.querySelectorAll("[data-archive-deletes]")].map((x) => x.textContent)).toEqual([t.deletesOn("15. 3. 2027."), t.noDeletion]);
     expect(host.textContent).toContain(t.afterDeadline);
     expect(host.textContent).toContain(t.notSubmitted);
     // A work never submitted has nothing to export for the portfolio.
     expect([...host.querySelectorAll("button")].filter((b) => b.textContent === t.portfolio)).toHaveLength(1);
+  });
+
+  it("says a day of deletion once for a year that shares it, and for each work when they differ", async () => {
+    const texts = () => [...host.querySelectorAll("[data-archive-deletes]")].map((x) => x.textContent);
+    await mount(deps({ archive: async () => ({ kind: "ok", works: [work(), work({ workId: "rad-2" })] }) }));
+    expect(texts()).toEqual([t.deletesOn("15. 3. 2027.")]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await mount(deps({ archive: async () => ({ kind: "ok", works: [work(), work({ workId: "rad-2", deletesOn: "2028-03-15" })] }) }));
+    expect(texts()).toEqual([t.deletesOn("15. 3. 2027."), t.deletesOn("15. 3. 2028.")]);
   });
 
   it("opens the existing portfolio export of a work only when asked", async () => {
