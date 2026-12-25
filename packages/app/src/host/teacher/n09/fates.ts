@@ -13,7 +13,7 @@ export function fateScopes(histories: Histories, total: number): readonly FateSc
   const [kept, discarded] = [changesWith(lineage, "kept"), changesWith(lineage, "discarded")];
   if (kept.length === 0 || discarded.length === 0) return [];
   return [
-    { value: "f:kept", label: t.kept, note: t.count(kept.length), icon: "check", steps: kept },
+    { value: "f:kept", label: t.kept, note: t.count(kept.length), icon: "add", steps: kept },
     { value: "f:discarded", label: t.discarded, note: t.count(discarded.length), icon: "delete", steps: discarded },
   ];
 }

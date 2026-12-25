@@ -54,6 +54,8 @@ import { readingBeat, schedule } from "./quick-timing";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
 import { fateScopes } from "./fates";
+import { lineageOf } from "./text-lineage";
+import { WithoutChoice, WithoutDialog } from "./WithoutInsert";
 import { chaptersOf, type Portion } from "./portions";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
@@ -525,7 +527,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const playRef = useRef<HTMLButtonElement>(null);
   // While a dialog is open the focus stays in it: "Nastavi" is behind it, and Enter there would play instead of closing.
   useEffect(() => {
-    if (stoppedAt !== null && stoppedAt === n && dialog === null && linkHref === null && !appearanceOpen() && paragraphId === null) goRef.current?.focus();
+    if (stoppedAt !== null && stoppedAt === n && dialog === null && linkHref === null && !appearanceOpen() && paragraphId === null && without === null) goRef.current?.focus();
     // The dialogs are read, not followed: closing one gives the focus back to what opened it.
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
@@ -537,6 +539,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // frame follows the app's own theme.
   const { tint, setTint, zoom, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const [without, setWithout] = useState<{ change: number; paragraph: string } | null>(null);
+  const lineage = useMemo(() => (paragraphId !== null || without !== null ? lineageOf(histories, n) : null), [paragraphId, without, histories, n]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerButton = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
@@ -912,7 +916,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
-  const closeDialog = () => { setDialog(null); setLinkHref(null); setParagraphId(null); };
+  const closeDialog = () => { setDialog(null); setLinkHref(null); setParagraphId(null); setWithout(null); };
   const openDialog = (which: NonNullable<typeof dialog>) => { setPlaying(false); setDialog(which); };
   const repeatPart = (part: Loop | null) => {
     if (part !== null) {
@@ -1235,9 +1239,13 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {paragraphId !== null && (
         <ParagraphDialog ordinal={ordinal(paragraphId)} changes={paragraphChanges}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
+          without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
           onOnly={() => { choose(paragraphId); closeDialog(); }} onWhole={() => { choose(null); closeDialog(); }}
           onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeDialog(); }} onClose={closeDialog} />
+      )}
+      {without !== null && lineage !== null && nodes !== null && (
+        <WithoutDialog {...without} {...pageFormat} lineage={lineage} nodes={nodes} sources={replaySources(currentDocument)} omitted={omitted} zoom={zoom} onClose={closeDialog} />
       )}
     </>
   );

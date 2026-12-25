@@ -20,6 +20,8 @@ export type TextLineage = {
   readonly at: number;
   /** For each paragraph with text: the change that brought each UTF-16 unit of it. */
   readonly writers: ReadonlyMap<string, readonly number[]>;
+  /** The text `writers` speaks of. */
+  readonly texts: ReadonlyMap<string, string>;
   /** For every change up to `at` that touched a paragraph. */
   readonly fates: ReadonlyMap<number, Fate>;
 };
@@ -109,7 +111,7 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
   const standing = new Set([...writers.values()].flatMap((all) => [...new Set(all)]));
   const fates = new Map([...byIndex.keys()].map((index): [number, Fate] =>
     [index, standing.has(index) || returned.has(index) ? "kept" : brought.has(index) ? "discarded" : "none"]));
-  return { at, writers, fates };
+  return { at, writers, texts: new Map([...texts].map(([id, now]) => [id, now.text])), fates };
 }
 
 /** The changes with one fate, in the order of the record. */
