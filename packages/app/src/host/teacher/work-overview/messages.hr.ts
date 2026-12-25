@@ -17,7 +17,7 @@ export const overviewMessages = {
   times: (name: string, n: number): string => (n === 1 ? name : `${name}, ${n} puta`),
   several: "Više događaja, broj kaže koliko",
   cut: "Viši od grafa, broj iznad je njegova veličina",
-  window: {
+  opened: {
     previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", number: "Broj sesije", go: "Otvori",
     only: "Samo s umetkom, uvozom ili AI pomoćnikom", none: "U ovom razdoblju nema takve sesije.", unknown: (n: number): string => `Rad ima sesije od 1 do ${n}.`,
   },
