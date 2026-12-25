@@ -265,4 +265,36 @@ describe("CaptionHost", () => {
     expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Tuđi naslov");
     expect(attrs("table").title).toBe("Tuđi naslov");
   });
+
+  it.each([
+    ["another table", { ...table, attrs: { ...table.attrs, title: "Druga" } }],
+    ["a paragraph", { type: "paragraph", content: [{ type: "text", text: "iza" }] }],
+  ])("keeps the words in the window when the table is taken away by another hand and %s follows it", async (_name, next) => {
+    await render();
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.commands.insertContentAt(pos + editor.state.doc.nodeAt(pos)!.nodeSize, next); });
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    await act(async () => { editor.view.dispatch(editor.state.tr.delete(pos, pos + editor.state.doc.nodeAt(pos)!.nodeSize)); });
+    const after = editor.state.doc;
+    expect(line()).toBeNull();
+    expect(inputs()[0]!.value).toBe("Moje riječi");
+    expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
+    await press("Spremi");
+    expect(inputs()[0]!.value).toBe("Moje riječi");
+    expect(editor.state.doc).toBe(after);
+    await press("Odustani");
+    expect(editor.state.doc).toBe(after);
+  });
+
+  it("writes into its own table when another hand moved it while the title was written", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    await act(async () => { editor.view.dispatch(editor.state.tr.insert(0, editor.schema.nodes.table!.create({ ...table.attrs, title: "Druga" }))); });
+    await key("Enter");
+    expect(editor.getJSON().content!.filter((node) => node.type === "table").map((node) => node.attrs!.title)).toEqual(["Druga", "Moje riječi"]);
+  });
 });

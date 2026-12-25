@@ -56,40 +56,55 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   empty();
   place.replaceChildren(before, line);
 
-  /** The line as it stood, with what changed around it since: its number, or the words themselves (undo by another hand). */
-  const asBefore = (): string => {
-    const now = captionValues(editor.state.doc.nodeAt(posOf()) ?? node)[field] ?? "";
-    if (field === "source") return now === stored ? shown : now && sourceLine(now);
+  let last = node;
+  /**
+   * This very table and where it stands now, by its id: writing elsewhere (by another hand) may have moved it, or taken
+   * it away. A new table gets its id a moment after it is drawn; until then its element tells it apart.
+   */
+  const table = (): { pos: number; node: PmNode } | null => {
+    const id: unknown = last.attrs.nodeId;
+    let found: { pos: number; node: PmNode } | null = null;
+    editor.state.doc.forEach((one, where) => {
+      if (found === null && one.type === last.type && (id == null ? editor.view.nodeDOM(where) === block : one.attrs.nodeId === id)) found = { pos: where, node: one };
+    });
+    if (found !== null) last = (found as { node: PmNode }).node;
+    return found;
+  };
+  /** Shows the line as it stood, with what changed around it since: its number, or the words themselves. */
+  const showAgain = () => {
+    const now = captionValues(table()?.node ?? last)[field] ?? "";
     const number = (line.previousSibling?.textContent ?? "").trimEnd();
-    return now === stored ? shown.replace(before.trimEnd(), () => number) : `${number} ${now}`.trim();
+    if (now === stored) { place.textContent = field === "source" ? shown : shown.replace(before.trimEnd(), () => number); return; }
+    place.textContent = field === "source" ? now && sourceLine(now) : `${number} ${now}`.trim();
+    if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", field === "title" ? t.title.table : t.source);
   };
   let done = false;
   /** Ends the writing; the words go into the work unless they are the ones that stood there. */
   const end = (keep: boolean): boolean => {
     if (done) return true;
     done = true;
+    editor.off("transaction", follow);
     const text = line.textContent ?? "";
     // First the line as it was: the sheet draws the new words itself.
-    if (place.contains(line) && !editor.isDestroyed) place.textContent = asBefore();
+    if (place.contains(line) && !editor.isDestroyed) showAgain();
     if (!keep || text.trim() === words.trim() || editor.isDestroyed) return true;
-    const at = posOf(), now = editor.state.doc.nodeAt(at) ?? node;
-    const values = { ...captionValues(now), [field]: text };
-    if (saveCaption(editor, { pos: at, node: now }, values)) return true;
-    refused(values, at, now);
+    const now = table();
+    const values = { ...captionValues(last), [field]: text };
+    if (now && saveCaption(editor, now, values)) return true;
+    // Without its table the words belong nowhere: the end of the work is no block, so the window can write them into none.
+    refused(values, now?.pos ?? editor.state.doc.content.size, last);
     return false;
   };
-  /** Text written elsewhere in the meantime (by another hand) may have moved the table. */
-  const posOf = () => {
-    let found = pos;
-    editor.state.doc.descendants((one, where) => { if (editor.view.nodeDOM(where) === block) found = where; return !one.isTextblock; });
-    return found;
-  };
+  /** The table is gone, or drawn anew without this field: the writing ends with the words kept. */
+  const follow = () => { if (table() === null || !line.isConnected) end(true); };
+  editor.on("transaction", follow);
   const leave = (back: boolean) => {
     const cells = block.querySelectorAll<HTMLElement>("[data-row]");
     // The title leads into the table and the source into the text after it; Shift+Tab the other way.
     const cell = field === "title" ? (back ? null : cells[0]) : (back ? cells[cells.length - 1] : null);
     if (cell) { cell.focus({ preventScroll: true }); caretInto(cell, null); return; }
-    const from = posOf(), { doc, tr } = editor.state;
+    const from = table()?.pos, { doc, tr } = editor.state;
+    if (from === undefined) return;
     const selection = back ? TextSelection.near(doc.resolve(from), -1) : TextSelection.near(doc.resolve(from + (doc.nodeAt(from)?.nodeSize ?? 0)), 1);
     editor.view.dispatch(tr.setSelection(selection));
     editor.view.focus();
