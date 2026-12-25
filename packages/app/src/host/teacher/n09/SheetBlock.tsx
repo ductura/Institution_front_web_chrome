@@ -4,6 +4,8 @@ import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 import { listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { Highlight } from "./comparison";
+import { PageBand } from "../../editor/paged/PageBand";
+import type { PageCut } from "./pages";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
@@ -16,6 +18,7 @@ import styles from "./Replay.module.css";
 
 type Focus = "on" | "dim" | "off";
 
+const NO_CUTS: readonly PageCut[] = [];
 const NO_TEXT: DocumentNodeV3["children"] = [{ type: "text", text: "", marks: [] }];
 
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
@@ -35,13 +38,17 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
+export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint, chapter, cuts = NO_CUTS, align }: {
   highlights?: Highlight[] | undefined; onChange?: ((change: number) => void) | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
   /** When given, a footnote is a raised number in the text (its words stand at the foot of the sheet), by child index. */
   noteNumbers?: ReadonlyMap<number, number>;
+  /** A heading's number, drawn before it as on the editor's sheet. */
+  chapter?: string | undefined;
+  /** Where a page ends between two lines of this paragraph, by its drawn characters (pages.ts `drawnText`). */
+  cuts?: readonly PageCut[]; align?: "center" | "right";
 }) {
   const rich = replayRichBlock(node);
   const inline = rich?.type === "box" ? rich.children.flatMap(p => p.children)
@@ -81,13 +88,26 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
     parts.push(text.slice(start));
     return parts;
   };
+  // A page gap stands between pieces, never inside one: what is read from a piece is the text of the work.
+  let drawn = 0;
+  let nextCut = 0;
+  const gapBefore = (length: number): { at: number; gap: ReactNode } | null => {
+    const cut = cuts[nextCut];
+    if (cut === undefined || cut.at >= drawn + length) return null;
+    nextCut++;
+    return { at: Math.max(0, cut.at - drawn), gap: <PageBand key={"page" + cut.at} as="span" align={align} label={String(cut.label ?? "")} fill={cut.fill} /> };
+  };
   const children = texts.map((child, i) => {
     const original = inline?.[i];
-    if (original?.type === "inlineFormula") return <span key={i} data-atom="inlineFormula"><Equation tex={original.tex} /></span>;
-    const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
-    if (number !== undefined) return <sup key={i} data-atom="footnote" className={styles.noteRef}>{number}</sup>;
-    // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
-    if (child.type !== "text") return <span key={i} data-atom={child.type}>{atomLabel(child, sources)}</span>;
+    if (original?.type === "inlineFormula" || child.type !== "text") {
+      const gap = gapBefore(1)?.gap;
+      drawn++;
+      const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
+      return <Fragment key={i}>{gap}{original?.type === "inlineFormula" ? <span data-atom="inlineFormula"><Equation tex={original.tex} /></span>
+        : number !== undefined ? <sup data-atom="footnote" className={styles.noteRef}>{number}</sup>
+        // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
+        : child.type !== "text" && <span data-atom={child.type}>{atomLabel(child, sources)}</span>}</Fragment>;
+    }
     const wrap = (inner: ReactNode): ReactNode => {
       let out = original?.type === "text" ? markedRun(original.marks, inner) : inner;
       if (child.marks.includes("italic")) out = <em>{out}</em>;
@@ -98,7 +118,17 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
+        const part = (text: string, from: number) => <Tag key={`${k}-${from}`} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined} data-apart={from === 0 && apart.has(p) ? "" : undefined}>{wrap(p.kind === "removed" ? text : highlight(text))}</Tag>;
+        const parts: ReactNode[] = [];
+        let from = 0;
+        for (let gap = gapBefore(p.text.length); gap !== null; gap = gapBefore(p.text.length)) {
+          if (gap.at > from) parts.push(part(p.text.slice(from, gap.at), from));
+          parts.push(gap.gap);
+          from = gap.at;
+        }
+        parts.push(part(p.text.slice(from), from));
+        drawn += p.text.length;
+        return parts;
       })}</span>
     );
   });
@@ -116,12 +146,12 @@ export function SheetBlock({ highlights, onChange, node, figure = 0, numberLabel
     }) };
   const content = rich && richContent(rich, figure, children);
   if (content) return <div {...props} className={[props.className, richClass].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
-  if (numberLabel) return <p {...props} {...levelStyle(node)}><span data-atom="list-label">{numberLabel} </span>{children}</p>;
+  if (numberLabel) return <p {...props} {...levelStyle(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
   if (node.type === "bulletItem") return <li {...props} {...levelStyle(node)}>{children}</li>;
-  // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.
-  const H = node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4";
-  return <H {...props}>{children}</H>;
+  // The editor's own heading elements, so that one rule draws both sheets. The page has its own h1, so they are read a level lower.
+  const H = node.level === 1 ? "h1" : node.level === 2 ? "h2" : "h3";
+  return <H {...props} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
 }
 
 /** A v5 list item's level (ED-OGL-POPISI) as an indent; an item without one (v1 to v4) is left as it was. */

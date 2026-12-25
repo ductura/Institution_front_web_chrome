@@ -13,6 +13,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID, footnoteStyle, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
 import type { ApiCall } from "../../shared/api-call.ts";
+import { useRulesVersion } from "../rules/work-rules/rules-changed";
 
 export type InstitutionStyle =
   | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle }
@@ -51,10 +52,11 @@ export const liveInstitutionStyle = (assignmentId: string) =>
 
 export function useInstitutionStyle(assignmentId: string): InstitutionStyleRead {
   const [state, setState] = useState<{ for: string; read: InstitutionStyle } | null>(null);
+  const version = useRulesVersion();
   useEffect(() => {
     let live = true;
     void liveInstitutionStyle(assignmentId).then((read) => { if (live) setState({ for: assignmentId, read }); });
     return () => { live = false; };
-  }, [assignmentId]);
+  }, [assignmentId, version]);
   return state !== null && state.for === assignmentId ? state.read : { kind: "loading" };
 }
