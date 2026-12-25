@@ -113,7 +113,7 @@ function readReplay(page: Page, documentId: string) {
 
 async function inspectReplay(page: Page, role: 'student' | 'teacher', path: string, before: string, replacement: string, later: string, restoreLabel: string) {
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija Vašeg rada' : replayText.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija rada' : replayText.title, exact: true })).toBeVisible();
   const open = page.getByRole('button', { name: replayText.popOpen, exact: true });
   await expect(open).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
@@ -155,19 +155,20 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
       await expect(sheet.locator('ins')).toBeVisible();
     }
     // At the selected change the sheet also displays the removed text, crossed out. Read the
-    // current text from a detached copy; keep those visible decorations in the actual player.
+    // current text from a detached copy; keep those visible decorations in the actual player. Only the
+    // paragraphs of the work are read: the sheet is a page now, with its number at the foot.
     await expect.poll(() => sheet.evaluate((element) => {
       const current = element.cloneNode(true) as HTMLElement;
       current.querySelectorAll('del').forEach((removed) => removed.remove());
-      return current.textContent?.trim() ?? '';
-    })).toBe(document);
+      return [...current.querySelectorAll('[data-node-id]')].map((paragraph) => paragraph.textContent?.trim());
+    })).toEqual([document]);
     await expect(player.locator('[data-rp-mobile-row]')).toContainText(annotation);
     await page.keyboard.press('Escape');
     await expect(player).toBeHidden();
   }
   await page.getByRole('button', { name: /^Otvori promjenu \d+ u reprodukciji$/ }).click();
   await player.getByRole('button', { name: replayText.last, exact: true }).click();
-  await expect(player.getByRole('document')).toHaveText(before + later);
+  await expect(player.getByRole('document').locator('[data-node-id]')).toHaveText([before + later]);
   await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Prihvaćen prijedlog');
   await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Vraćena verzija');
 }

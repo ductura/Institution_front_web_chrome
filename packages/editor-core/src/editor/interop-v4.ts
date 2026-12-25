@@ -76,13 +76,15 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
   formula: ["tex"],
   pageBreak: [],
 };
-/** v5: the image takes its alternative text too (schema.ts, ED-OGL-POPISI). */
+/** v5: the table and the image take their added fields too (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  image: [...BLOCK_ATOM_FIELDS.image, "alt"],
+  table: [...BLOCK_ATOM_FIELDS.table, "columnWidths"],
+  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource"],
 };
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
+  "columnWidths", "wrap", "chartSource",
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
@@ -152,6 +154,22 @@ export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Rec
   const fields = node as unknown as Record<string, unknown>;
   const names = version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS;
   return Object.fromEntries(names[node.type].map((key) => [key, structuredClone(fields[key] ?? null)]));
+}
+
+/**
+ * The attributes after a change of an atom's other fields: a v5 field the
+ * change leaves impossible goes with it, in the same step, or the document
+ * would be refused (contract v5 §2.5 and §2.6). Widths fit only their number
+ * of columns; text runs beside a picture only at a side of an upright page.
+ */
+export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
+  const { columnWidths, rows, wrap } = attrs;
+  const columns = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0].length : 0;
+  return {
+    ...attrs,
+    ...(Array.isArray(columnWidths) && columnWidths.length !== columns ? { columnWidths: null } : {}),
+    ...(wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { wrap: null } : {}),
+  };
 }
 
 /**

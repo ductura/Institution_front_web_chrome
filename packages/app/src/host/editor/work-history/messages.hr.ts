@@ -27,11 +27,16 @@ export const workHistoryHr = {
   replay: "Reprodukcija",
   replayVersion: "Otvori verziju u reprodukciji",
   showText: "Tekst verzije",
-  copiesTitle: "Osobne kopije",
+  copiesTitle: "Kopije rada",
   copyLabel: "Naziv kopije",
   copyPlaceholder: "Primjerice, prije prerade uvoda",
   copySave: "Spremi kopiju",
-  copyInfo: "Kopije se čuvaju uz vaš rad na poslužitelju. Oporavak vraća tekst dokumenta. Izvori i komentari ostaju sačuvani.",
+  copyInfo: {
+    own: "Vidi ih i nastavnik. Oporavak vraća samo tekst.",
+    team: "Vide ih i nastavnik i članovi tima. Oporavak vraća samo tekst.",
+    /** While the server has not said whether the work is a team's: true for both. */
+    unknown: "Vidi ih i nastavnik, a u timskom radu i članovi tima. Oporavak vraća samo tekst.",
+  },
   // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S, as the sample's action 'save'; the toast says where the copy is (PRODUCT §5).
   manualCopyName: "Ručna kopija",
   manualCopySaved: "Kopija je spremljena na poslužitelju.",

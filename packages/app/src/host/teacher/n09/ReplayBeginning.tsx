@@ -5,6 +5,7 @@
 import { PageState } from "@ductura/ui";
 import { useMemo } from "react";
 
+import type { PageFormat } from "@/components/editor/pages/page-format";
 import type { ReplayBeginning } from "@/client/replay";
 import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 
@@ -14,7 +15,7 @@ import { Stage, Text } from "./Stage";
 const NONE: ReadonlySet<string> = new Set();
 const NO_ENTRIES = new Map<string, never>();
 
-export function ReplayLoading({ label, beginning }: { label: string; beginning?: ReplayBeginning | undefined }) {
+export function ReplayLoading({ label, beginning, format }: { label: string; format?: PageFormat; beginning?: ReplayBeginning | undefined }) {
   const nodes = useMemo(() => (beginning === undefined ? null : replayBlocks(beginning.document)), [beginning]);
   return (
     <>
@@ -23,7 +24,7 @@ export function ReplayLoading({ label, beginning }: { label: string; beginning?:
         <section aria-label={m.beginningLabel} data-replay-beginning="">
           <p className="meta">{m.beginningNote}</p>
           <Stage stageRef={null}>
-            <Text nodes={nodes} touched={NONE} edits={NO_ENTRIES} origins={NO_ENTRIES} pasteNow={false} sources={replaySources(beginning.document)} />
+            <Text {...(format === undefined ? {} : { format })} nodes={nodes} touched={NONE} edits={NO_ENTRIES} origins={NO_ENTRIES} pasteNow={false} sources={replaySources(beginning.document)} />
           </Stage>
         </section>
       )}

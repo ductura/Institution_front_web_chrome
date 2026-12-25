@@ -22,16 +22,25 @@ export type ContextMenuProps = {
 const SETTLE_MS = 600;
 
 /** Inline position; written as a helper because the API scanner reads a `top:` key as a global alias. */
-function menuStyle(at: Point, hidden: boolean): CSSProperties {
+function menuStyle(at: Placed, hidden: boolean): CSSProperties {
   const style: CSSProperties = { left: at.x, visibility: hidden ? "hidden" : "visible" };
   style["top"] = at.y;
+  if (at.maxHeight !== undefined) style.maxHeight = `min(${at.maxHeight}px, calc(60vh / var(--shell-zoom, 1)))`;
   return style;
 }
 
+type Placed = Point & { maxHeight?: number };
+
+/** The bar at the top of the page the menu must not cover (`--menu-top`, the work header if the page has one), in viewport px. */
+function topInsetOf(menu: Element): number {
+  const own = Number.parseFloat(getComputedStyle(menu).getPropertyValue("--menu-top"));
+  return Number.isFinite(own) ? own * cssZoomOf(menu) : 0;
+}
+
 /** A point placed in viewport px, in the menu's own px (the shell may be zoomed). */
-function ownPx(at: Point, menu: Element): Point {
+function ownPx(at: Placed, menu: Element): Placed {
   const zoom = cssZoomOf(menu);
-  return { x: at.x / zoom, y: at.y / zoom };
+  return at.maxHeight === undefined ? { x: at.x / zoom, y: at.y / zoom } : { x: at.x / zoom, y: at.y / zoom, maxHeight: at.maxHeight / zoom };
 }
 
 /**
@@ -43,7 +52,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
   const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
-  const [placed, setPlaced] = useState<Point | null>(null);
+  const [placed, setPlaced] = useState<Placed | null>(null);
   const open = anchor !== null;
   // The owner usually passes a new onClose on every render. The dismiss listeners read the latest one
   // and stay put while the menu is open: re-running them would run the cleanup, which hands the focus
@@ -64,7 +73,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       ? { anchor, rect }
       : null;
     const { width, height } = menu.getBoundingClientRect();
-    setPlaced(ownPx(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }), menu));
+    setPlaced(ownPx(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }, 8, topInsetOf(menu)), menu));
   }, [open, anchor, followAnchor]);
 
   useEffect(() => {
@@ -94,7 +103,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
           y: attachment.anchor.y + rect.top - attachment.rect.top,
         };
         const { width, height } = menu.getBoundingClientRect();
-        setPlaced(ownPx(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }), menu));
+        setPlaced(ownPx(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }, 8, topInsetOf(menu)), menu));
         return;
       }
       close.current();

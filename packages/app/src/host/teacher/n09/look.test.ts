@@ -9,7 +9,6 @@ import { changeLink } from "./copy-link";
 import { replayEntry } from "../../shared/replay-entry/entry";
 import { kindCounts, lookKindOf, lookKinds, LOOK_KINDS, type LookKind } from "./kinds";
 import { kindMessages } from "./messages.hr";
-import { paperFormatOf } from "./paper-format";
 
 describe("the kinds of a change", () => {
   const kind = (change: object, removed: string, inserted: string) => lookKindOf({ source: "editor", ...change } as Parameters<typeof lookKindOf>[0], { removed, inserted });
@@ -95,16 +94,5 @@ describe("the numbers in the comparison", () => {
     ]);
     // Two keys of one group are one piece, under the number the list shows.
     expect(numberHighlights([{ from: 0, to: 2, kind: "added" }], [2, 3], () => 2)).toEqual([{ from: 0, to: 2, kind: "added", change: 2 }]);
-  });
-});
-
-describe("the paper of the format rules", () => {
-  it("takes the font, the size and the spacing only when all three are known", () => {
-    expect(paperFormatOf({ font: "Times New Roman", size: 12, spacing: 1.5 })).toMatchObject({ size: "1rem" });
-    expect(paperFormatOf({ font: "Times New Roman", size: 12, spacing: 1.5 })!.font).toContain("Times New Roman");
-    expect(paperFormatOf({ font: "Times New Roman", size: 12, spacing: 1.5 })!.line).toBeGreaterThan(1.5);
-    expect(paperFormatOf({ font: null, size: 12, spacing: 1.5 })).toBeNull();
-    expect(paperFormatOf({ font: "Arial", size: null, spacing: 1.5 })).toBeNull();
-    expect(paperFormatOf({ font: "Arial", size: 11, spacing: null })).toBeNull();
   });
 });

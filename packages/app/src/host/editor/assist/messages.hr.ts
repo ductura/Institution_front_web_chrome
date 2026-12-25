@@ -1,12 +1,12 @@
 // WEB-2128 (paritet "Pomoć u pisanju", plus.js i advice.js; INVENTAR-editor §2.4).
 // Hrvatski tekst sučelja doslovno kao u prototipu. Sva zapažanja nose izvor
-// "Ductura, iz Vašeg teksta" i nisu pravilo fakulteta.
+// "Ductura, iz teksta rada" i nisu pravilo fakulteta.
 import { plural } from "../toolbar/counters";
 
 const words = (n: number) => plural(n, ["riječ", "riječi", "riječi"]);
 
 export const assistHr = {
-  source: "Ductura, iz Vašeg teksta",
+  source: "Ductura, iz teksta rada",
   roleLabel: "Uloga poglavlja",
   roles: {
     uvod: "Uvod",
@@ -63,7 +63,7 @@ export const assistHr = {
       "Na kraju: veza sa sljedećim poglavljem",
     ],
   },
-  observationsTitle: "Za pogledati, iz Vašeg teksta",
+  observationsTitle: "Za pogledati, iz teksta rada",
   observationsLater: "Zapažanja o sadržaju pojavljuju se kad poglavlje ima 150 riječi.",
   obs: {
     noTerms: (terms: string) => `Ne spominje nijedan pojam iz pitanja rada (${terms}).`,
@@ -108,7 +108,7 @@ export const assistHr = {
     subchapters: "Potpoglavlja",
     tooShort: "Poglavlje ima manje od 150 riječi, pa zapažanja o sadržaju još nema.",
     nothing: "Editor nema zapažanja. To ne znači da je poglavlje gotovo; sadržaj procjenjujete Vi i mentor.",
-    footer: "Zapažanja dolaze iz Vašeg teksta: pitanja rada, hipoteza i uloge poglavlja. Nisu pravila fakulteta.",
+    footer: "Zapažanja dolaze iz teksta rada: pitanja rada, hipoteza i uloge poglavlja. Nisu pravila fakulteta.",
     later: "Vratit ću se",
     markDone: "Ipak označi gotovo",
   },

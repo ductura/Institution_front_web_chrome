@@ -12,25 +12,19 @@ import { CoverPage } from "@/components/editor/pages/CoverPage";
 import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
-import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
+import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
-import { geometryOf, pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
+import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
+import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
+import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
-const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
-/** The prototype's 26 px band between two sheets and the 6 pt after a paragraph (pages.js `applyCss`). */
-const GAP_PX = 26;
-/** Below this sheet width the band narrows with the page, down to a thin line of the canvas. */
-const FULL_WIDTH_PX = 640;
-const MIN_GAP_PX = 10;
-const PT_CM = 0.03528;
 const WAIT_MS = 250;
 
 /** Where the title page goes: a host first in the sheet, above the title and the contents (prototype pages.js `coverBox`). */
@@ -143,63 +137,32 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const draw = (drawn: Drawn) => {
       const changed = edited;
       edited = false;
-      if (editor.isDestroyed || (!(changed && toc) && JSON.stringify(PAGED_KEY.getState(view.state)) === JSON.stringify(drawn))) return;
-      const tr = view.state.tr.setMeta(PAGED_KEY, drawn).setMeta("addToHistory", false);
-      if (changed && drawn.pages && view.hasFocus() && view.state.selection.empty) {
-        const caret = view.coordsAtPos(view.state.selection.head);
-        const box = sheet.closest("[data-work-scroll]")?.getBoundingClientRect();
-        if (box && caret.bottom > box.top && caret.top < box.bottom) tr.scrollIntoView();
-      }
-      view.dispatch(tr);
+      if (editor.isDestroyed) return;
+      showPages(view, drawn, { typed: changed, contents: toc });
     };
-    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; delete sheet.dataset.cover; VARS.forEach((k) => sheet.style.removeProperty(k)); };
+    const plain = () => { clearSheetGeometry(sheet); delete sheet.dataset.cover; };
     let disposed = false;
     let measuredWidth = 0;
     const measure = () => {
       if (disposed || editor.isDestroyed || view.composing) return;
       const a4 = mode === "a4" && !reflowsOnPhone(window.innerWidth);
-      if (a4) sheet.dataset.paged = "";
-      else delete sheet.dataset.paged;
-      sheet.dataset.pages = a4 ? "a4" : "paper";
+      markSheet(sheet, a4);
       // The title page names the work, so the sheet does not draw its own header under it.
       if (mode === "a4" && drawsTitlePage) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
-      const width = sheet.clientWidth;
-      if (!(width > 0)) { plain(); return; }
-      measuredWidth = width;
-      const { top, bottom, left, right } = format.margins;
-      const px = width / PAGE_WIDTH_CM;
-      const g = geometryOf(format, (width * (PAGE_WIDTH_CM - left - right)) / PAGE_WIDTH_CM);
-      const set = (name: (typeof VARS)[number], value: string) => sheet.style.setProperty(name, value);
-      const margin = width < 600 ? 42 : 60;
-      const height = a4 ? g.textHeight : Math.max(700, Math.round(width * 29.7 / 21)) - 2 * margin;
-      set("--pg-w", width + "px");
-      set("--pg-h", height + "px");
-      set("--pg-mt", (a4 ? top * px : margin) + "px");
-      set("--pg-mb", (a4 ? bottom * px : margin) + "px");
-      set("--pg-gap", (a4 ? Math.max(MIN_GAP_PX, Math.round(GAP_PX * Math.min(1, width / FULL_WIDTH_PX))) : width < 600 ? 16 : GAP_PX) + "px");
-      if (a4) {
-        set("--pg-ml", left * px + "px");
-        set("--pg-mr", right * px + "px");
-        set("--pg-fs", g.fontSize + "px");
-        set("--pg-lh", String(g.lineHeight));
-        set("--pg-font", g.font);
-        set("--pg-after", 6 * PT_CM * px + "px");
-      } else {
-        for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
-      }
+      const geometry = setSheetGeometry(sheet, format, a4);
+      if (!geometry) { plain(); return; }
+      const { height, margin } = geometry;
+      measuredWidth = geometry.width;
       if (mode === "a4" && drawsTitlePage) {
         // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
-        if (!a4) { set("--pg-font", g.font); set("--pg-fs", getComputedStyle(dom).fontSize); }
+        if (!a4) { setSheetVar(sheet, "--pg-font", geometry.font); setSheetVar(sheet, "--pg-fs", getComputedStyle(dom).fontSize); }
         setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else setCover(null);
       const paper = sheet.getBoundingClientRect();
       const text = dom.getBoundingClientRect();
       const scale = cssZoomOf(dom) || 1;
-      if (!a4) {
-        set("--pg-ml", (text.left - paper.left) / scale + "px");
-        set("--pg-mr", (paper.right - text.right) / scale + "px");
-      }
+      if (!a4) setPhoneSides(sheet, dom);
       // A cover or generated contents is outside ProseMirror. Only include the height
       // actually preceding the body on the first text page (a notice; title and byline without a title page).
       const contents = sheet.querySelector("[data-sheet-toc]");

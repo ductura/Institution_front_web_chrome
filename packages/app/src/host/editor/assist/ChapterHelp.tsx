@@ -1,7 +1,7 @@
 "use client";
 
 // WEB-2128: the card of a chapter (advice.js and plus.js): role of the
-// chapter, "Što ovdje ide", "Za pogledati, iz Vašeg teksta", the chapter
+// chapter, "Što ovdje ide", "Za pogledati, iz teksta rada", the chapter
 // review before "gotovo", the plan, own tasks and sources in the chapter.
 // Per-chapter facts that only the server knows (what the mentor saw, notes of
 // sources waiting) are stated as unavailable instead of invented.
