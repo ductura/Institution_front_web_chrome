@@ -519,7 +519,11 @@ test.describe("Mobile handover to an already open tab", () => {
     await expect(editor).toContainText(local, { timeout: 15_000 });
     await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
     expect(server.commits.filter(doc => textOf(doc).includes(local))).toHaveLength(1);
-    await editor.locator("p").first().tap();
+    // The end of the last line: the middle of a two-line paragraph is the border of its lines, and End stops at the end of
+    // the tapped line, so the next edit could land inside the first one.
+    const paragraph = editor.locator("p").first();
+    const box = (await paragraph.boundingBox())!;
+    await paragraph.tap({ position: { x: box.width - 4, y: box.height - 8 } });
     await waiting.keyboard.press("End");
     await waiting.keyboard.insertText(next);
     await expect.poll(received(server, local, next), { timeout: 30_000 }).toBe(true);

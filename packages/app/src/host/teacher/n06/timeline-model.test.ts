@@ -27,6 +27,32 @@ describe("Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect(totals(rows)).toMatchObject({ words: 4100, perMinute: 10 });
   });
 
+  // VR-2c (Ductus#2104). The words of a restored version were written earlier.
+  const three = [s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T13:30:00Z"), s("2026-11-04T13:00:00Z", "2026-11-04T13:30:00Z")];
+
+  it("gives no speed for a session with a restored version, and leaves it out of the speed of the work, not of its words (T1)", () => {
+    const rows = sessionRows(three, [], [600, 9000, 300], [], [false, true, false]);
+    expect(rows.map((r) => [r.restored, r.inserted, r.perMinute, r.words])).toEqual([[false, false, 10, 600], [true, false, null, 9000], [false, false, 10, 300]]);
+    expect(totals(rows)).toMatchObject({ words: 9900, perMinute: 10 });
+  });
+
+  it("ties the restore to its session, not to its minute, whatever order the sessions come in (T2)", () => {
+    const same = s("2026-11-02T13:00:00Z", "2026-11-02T13:00:00Z");
+    expect(sessionRows([same, same], [], [5, 5], [], [false, true]).map((r) => [r.restored, r.perMinute])).toEqual([[false, 5], [true, null]]);
+    expect(sessionRows([...three].reverse(), [], [1, 2, 3], [], [true, false, false]).map((r) => r.restored)).toEqual([false, false, true]);
+  });
+
+  it("keeps both events of a session with an insertion and a restore (T4)", () => {
+    expect(sessionRows(three, [], [600, 600, 600], ["2026-11-03T13:05:00Z"], [false, true, false])[1]).toMatchObject({ inserted: true, restored: true, perMinute: null });
+  });
+
+  it("gives no speed at all when the restores could not be read, and the speed as before when the server does not say (T7)", () => {
+    const unread = sessionRows(three, [], [600, 300, 300], [], null);
+    expect(unread.map((r) => [r.perMinute, r.restored])).toEqual([[null, false], [null, false], [null, false]]);
+    expect(totals(unread)).toMatchObject({ words: 1200, perMinute: null });
+    expect(sessionRows(three, [], [600, 300, 300], [], undefined).map((r) => r.perMinute)).toEqual([10, 10, 10]);
+  });
+
   it("puts a listed paste into the session whose minutes hold it", () => {
     const paste = { at: s("2026-11-02T13:20:00Z", "2026-11-02T13:20:00Z"), characters: 640, origin: "not_observed" as const };
     const rows = sessionRows([s("2026-11-02T13:00:00Z", "2026-11-02T14:00:00Z"), s("2026-11-03T13:00:00Z", "2026-11-03T14:00:00Z")], [paste]);
