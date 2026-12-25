@@ -14,6 +14,7 @@ import type { WorkMilestone } from "../../../../../../src/client/work-milestones
 import styles from "./Mentor.module.css";
 import { absStatus, badgeCount, consentLine, type ConsentLine, badgeText, nextStageLine, prepText, stateView, type ActionId, type PrepInput, type Role, type WorkState } from "./mentor-model";
 import type { WorkPeriod } from "./draft-review";
+import { helpRequestHr } from "./help-request.messages.hr";
 import { mentorCardHr as t } from "./messages.hr";
 
 /** `undefined` = still reading; `null` = the server does not give it. */
@@ -41,6 +42,8 @@ export type MentorCardProps = {
   prepPanel?: ReactNode;
   /** ED-113: "Kostur za obranu" (DefensePanel), mounted by the caller beside the preparation. */
   defense?: ReactNode;
+  /** R-38: the student tells the mentor they are stuck; only while writing. */
+  help?: ReactNode;
   /** D22: the mentor's consent as the server holds it; `undefined` = still reading, `null` = unreadable. */
   consent?: Read<ConsentLine>;
   /** ED-CIJELI (mentor3.js:176 m2bar): "Podrijetlo teksta", drawn only when the caller wires it. */
@@ -92,6 +95,7 @@ export function MentorCard(p: MentorCardProps) {
           {p.role === "teacher" && p.onRound && <Button size="dense" tone="secondary" onClick={p.onRound}>{t.round}</Button>}
         </div>
       )}
+      {p.help !== undefined && <Details className={styles.rpd} summary={helpRequestHr.title}>{p.help}</Details>}
       {p.said}
       {p.consult}
       <Details className={styles.rpd} summary={t.prep.title}>

@@ -17,7 +17,7 @@ import { readWorkMessages, type WorkMessage } from "../../../../../../src/client
 import { readWorkMilestones, type WorkMilestone } from "../../../../../../src/client/work-milestones.ts";
 
 import {
-  currentReturn, DefensePanel, MentorCard, OwnPanel, PrepPanel, prepPort, SaidPanel, withReturn,
+  currentReturn, DefensePanel, HelpRequest, MentorCard, OwnPanel, PrepPanel, prepPort, SaidPanel, withReturn,
   type ReadingPlace, type ReadingPort, type ReadingWrite, type ReturnNotice, type TasksRead,
 } from "../mentor";
 import { placeOf, positionOf, type PlaceEditor } from "../mentor/own-place";
@@ -27,6 +27,7 @@ import { useMentorCompare } from "./MentorCompare";
 import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
+import { useWorkSnapshotOf } from "../left/use-left";
 import { docWords } from "../mentor/prep-model";
 import { periodOf, type WorkPeriod } from "../mentor/draft-review";
 import { noticeOnce } from "../assistant-rules/assistant-rules";
@@ -219,6 +220,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   }, [documentId]);
   const prep = useMemo(() => prepPort(documentId, readTasks), [documentId]);
   const mark = useMemo(() => readingPort(documentId), [documentId]);
+  const { headings, current: heading } = useWorkSnapshotOf(editor);
   const placeEditor = editor as unknown as (PlaceEditor & { commands?: { focus(pos?: number): boolean } }) | null;
   // ED-CIJELI D08: the operations stay where they are (comments, the send dialog, the rehearsal); the card asks for them.
   const onAction = useCallback((action: string) => {
@@ -252,6 +254,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
       <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} period={period} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}
+        help={submitted ? undefined : <HelpRequest key={documentId} chapter={headings[heading]?.title || null} send={prep.send} />}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
         prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
         defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}
