@@ -15,6 +15,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
 import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
@@ -248,6 +249,31 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(switchOf(settings, m.pauseAtMarks)).not.toBeNull();
     closeSettings(settings);
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
+  });
+
+  it("student: reads the record as a table by days and prints every day with what the record does not see (R-23)", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
+    const story = host.querySelector<HTMLDetailsElement>("details[data-replay-story]")!;
+    const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
+    expect(story.querySelector("table")).toBeNull();
+    await toggle(story);
+    const days = [...story.querySelectorAll("details")];
+    expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
+    await toggle(days[0]!);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak 1Dodano: Sintetična rečenica."]);
+    expect(days[1]!.querySelector("table")).toBeNull();
+
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    await act(async () => { [...story.querySelectorAll("button")].find((b) => b.textContent === storyMessages.print)!.click(); });
+    const paper = document.querySelector("body > [data-story-paper]")!;
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(paper.querySelectorAll("table")).toHaveLength(2);
+    expect(paper.textContent).toContain("Ogledni rad");
+    expect(paper.querySelector<HTMLDetailsElement>("details[data-record-limits]")!.open).toBe(true);
+    await act(async () => { window.dispatchEvent(new Event("afterprint")); });
+    expect(document.querySelector("[data-story-paper]")).toBeNull();
   });
 
   it("student and teacher start at the same speed", async () => {

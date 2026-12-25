@@ -1,0 +1,23 @@
+import type { KindCount } from "./kinds";
+import { kindMessages } from "./messages.hr";
+import type { StoryRow } from "./story";
+
+type ChangeRow = Extract<StoryRow, { row: "change" }>;
+
+export const storyMessages = {
+  title: "Nastanak rada kao tekst i tablica",
+  lead: "Iste promjene i isti brojevi kao u reprodukciji. Dulji tekst je skraćen.",
+  noDate: "Bez datuma",
+  day: (date: string | null, changes: number, kinds: readonly KindCount[]): string =>
+    `${date ?? storyMessages.noDate}: ${kindMessages.countChanges(changes)}${kinds.length === 0 ? "" : ` (${kinds.map((k) => `${kindMessages.done[k.kind]} ${k.count}`).join(", ")})`}`,
+  change: "Promjena",
+  what: "Što",
+  where: "Gdje",
+  text: "Tekst",
+  range: (first: number, last: number): string => (first === last ? String(first) : `${first} do ${last}`),
+  place: ({ place }: Pick<ChangeRow, "place">): string =>
+    place === null ? kindMessages.notInFinal : `Odlomak ${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
+  removed: "Izbrisano:",
+  inserted: "Dodano:",
+  print: "Ispiši",
+};
