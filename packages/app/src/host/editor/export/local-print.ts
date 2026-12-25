@@ -1,6 +1,6 @@
 // LM-E1-WEB: the same work as a page the browser prints, which is how it becomes a PDF without a server ("Spremi
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
-import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4, TableNode } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
@@ -51,6 +51,15 @@ function figure(file: LocalImage, address: string, node: ImageNode): string {
   const up = (crop.top * file.pixelHeight) / (file.pixelWidth * across);
   return `<div style="overflow:hidden;width:${percent(node.widthPercent)};margin:${margin};aspect-ratio:${file.pixelWidth * across}/${file.pixelHeight * down}">`
     + `<img alt="${esc(node.alt ?? node.title ?? "")}" src="${address}" style="display:block;width:${percent(100 / across)};margin-left:${percent(-crop.left / across)};margin-top:${percent(-up)}"></div>`;
+}
+
+/** The width and the place of a table on the page; one that fills the text says nothing. */
+function lookOf(node: TableNode): string {
+  const style = [
+    (node.columnWidths || node.widthPercent) && "table-layout:fixed", node.widthPercent && `width:${node.widthPercent}%`,
+    node.align && `margin-left:auto${node.align === "center" ? ";margin-right:auto" : ""}`,
+  ].filter(Boolean).join(";");
+  return style && ` style="${style}"`;
 }
 
 /** Cells start at their upper edge, as on the sheet (table-sheet.css). Named, because the API scanner reads the bare word as a window alias. */
@@ -115,15 +124,18 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       }
       case "pageBreak": return '<div class="break"></div>';
       case "table": {
-        const rows = node.rows.map((row, r) => `<tr>${row.map((cell, c) => {
+        const rows = node.rows.map((row, r) => `<tr${node.rowHeights?.[r] ? ` style="height:${node.rowHeights[r]}pt"` : ""}>${row.map((cell, c) => {
           const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
           if (merge && (merge.row !== r || merge.column !== c) && cell === "") return "";
           const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color ?? (node.header && r === 0 ? node.headerFill : undefined);
           const tag = node.header && r === 0 ? "th" : "td";
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
-          return `<${tag}${span}${fill ? ` style="background:${esc(fill)}"` : ""}>${esc(cell)}</${tag}>`;
+          const align = node.columnAligns?.[c];
+          const style = [fill && `background:${esc(fill)}`, align && align !== "left" && `text-align:${align}`].filter(Boolean).join(";");
+          return `<${tag}${span}${style ? ` style="${style}"` : ""}>${esc(cell)}</${tag}>`;
         }).join("")}</tr>`).join("");
-        const title = captionOf(t.table, node.id, node.title), grid = `<table>${rows}</table>`;
+        const title = captionOf(t.table, node.id, node.title), grid = `<table${lookOf(node)}>${node.columnWidths
+          ? `<colgroup>${node.columnWidths.map((own) => `<col style="width:${own / node.columnWidths!.length}%">`).join("")}</colgroup>` : ""}${rows}</table>`;
         return `${captions.table === "below" ? grid + title : title + grid}${sourceOf(node.source)}`;
       }
       case "image": {

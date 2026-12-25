@@ -138,8 +138,10 @@ const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
-  const width = Math.floor(ctx.textWidth / columns);
-  const rows = node.rows.map((row, r) => {
+  // One share of 100 per column is an even one (columnWidths); without the look's fields the table fills the text.
+  const widths = Array.from({ length: columns }, (_, c) => Math.floor((ctx.textWidth * (node.widthPercent ?? 100) * (node.columnWidths?.[c] ?? 100)) / (10_000 * columns)));
+  const widthOf = (from: number, count: number) => widths.slice(from, from + count).reduce((sum, own) => sum + own, 0);
+  const rows = node.rows.map((cellsOf, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
       const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
@@ -149,22 +151,28 @@ function table(node: TableNode, ctx: Ctx): string {
         ?? (node.header && r === 0 ? node.headerFill : undefined)
         ?? (node.stripes && r > 0 && r % 2 === 0 ? "#f2f2f2" : undefined);
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
-      const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
+      const text = merge ? cellsOf.slice(c, c + span).filter(Boolean).join(" ") : cellsOf[c] ?? "";
+      const align = node.columnAligns?.[merge?.column ?? c];
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       // A merged heading cell carries the line in the last row it reaches.
       const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
-      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
+      cells += `<w:tc><w:tcPr><w:tcW w:w="${widthOf(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", align && align !== "left" ? `<w:jc w:val="${align}"/>` : "")}</w:tc>`;
       c += span;
     }
-    return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
+    const height = node.rowHeights?.[r] ? `<w:trHeight w:val="${node.rowHeights[r]! * 20}" w:hRule="atLeast"/>` : "";
+    const row = height + (node.header && r === 0 ? "<w:tblHeader/>" : "");
+    return `<w:tr>${row && `<w:trPr>${row}</w:trPr>`}${cells}</w:tr>`;
   }).join("");
   const borders = line("top") + line("bottom");
-  const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
+  const grid = widths.map((own) => `<w:gridCol w:w="${own}"/>`).join("");
+  const place = node.align ? `<w:jc w:val="${node.align}"/>` : "";
+  // Word would fit the columns to their words again.
+  const fixed = node.columnWidths || node.widthPercent ? '<w:tblLayout w:type="fixed"/>' : "";
   const below = ctx.captions.table === "below";
   const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
-  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${widthOf(0, columns)}" w:type="dxa"/>${place}<w:tblBorders>${borders}</w:tblBorders>${fixed}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {

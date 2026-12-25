@@ -152,6 +152,39 @@ describe("LM-E1-WEB local .docx", () => {
   });
 
   // The same rule as in the exports of the server (DAN-1678).
+  it("keeps a table's widths, place, row heights and alignment, in the file and on the printed page", async () => {
+    const plain = { type: "table", id: id(2), rows: [["Rb.", "Grad"], ["1", "Ogled"]], header: true, stripes: false, landscape: false };
+    const set = { ...plain, columnWidths: [40, 160], widthPercent: 60, align: "center", rowHeights: [30, 0], columnAligns: ["left", "right"] };
+    expect(validateDocumentV5(docOf([set])).ok).toBe(true);
+    const wordOf = async (node: unknown) => {
+      const made = await exportLocalDocx(await requestOf([node]));
+      if (!made.ok) throw new Error(made.reason);
+      const xml = (await parts(made.blob)).get("word/document.xml")!;
+      expect(wellFormed(xml)).toBe(true);
+      return xml;
+    };
+    const [before, after] = [await wordOf(plain), await wordOf(set)];
+    const columns = (xml: string) => [...xml.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((own) => Number(own[1]));
+    const [half] = columns(before);
+    expect(columns(before)).toEqual([half, half]);
+    expect(columns(after).map((own) => Math.round((own / (2 * half!)) * 100))).toEqual([12, 48]);
+    expect(/<w:tblW w:w="(\d+)"/.exec(after)![1]).toBe(String(columns(after)[0]! + columns(after)[1]!));
+    expect(after).toContain('w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>');
+    expect(after).toContain('</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>');
+    expect(after).toContain('<w:trPr><w:trHeight w:val="600" w:hRule="atLeast"/><w:tblHeader/></w:trPr>');
+    expect(after.match(/<w:pStyle w:val="TableText"\/><w:jc w:val="right"\/>/g)).toHaveLength(2);
+    expect(before).not.toMatch(/tblLayout|trHeight|TableText"\/><w:jc/);
+
+    const [paper, moved] = await Promise.all([plain, set].map(async (node) => {
+      const made = await exportLocalPrint(await requestOf([node]));
+      if (!made.ok) throw new Error(made.reason);
+      return /<table.*<\/table>/.exec(made.html)![0];
+    }));
+    expect(moved).toContain('<table style="table-layout:fixed;width:60%;margin-left:auto;margin-right:auto"><colgroup><col style="width:20%"><col style="width:80%"></colgroup><tr style="height:30pt">');
+    expect(moved!.match(/text-align:right/g)).toHaveLength(2);
+    expect(paper).not.toMatch(/style=|colgroup/);
+  });
+
   describe("the title of the list of sources", () => {
     const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });
     const note = { type: "footnote", text: "Ogledna bilješka" };
