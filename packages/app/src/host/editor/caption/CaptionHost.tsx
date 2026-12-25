@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 
 import { jumpTo } from "@/components/editor/crossref/jump-trail";
 import { useEscLayer } from "@/components/editor/esc-layers";
+import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view";
 import { figureMentions, type FigureMention } from "@/editor/figure-mentions";
 import { fitsBesideText } from "../marks/beside-text";
 import marks from "../marks/Marks.module.css";
@@ -18,26 +19,34 @@ import {
   CAPTION_EVENT, captionAt, captionFields, captionLimit, captionPlace, captionValues, isCaptionKind, saveCaption,
   type CaptionEventDetail, type CaptionField, type CaptionKind, type CaptionValues,
 } from "./caption-edit";
+import { isInlineField, writeCaptionInPlace } from "./caption-inline";
 import { captionHr as t } from "./messages.hr";
 import "./caption.css";
 import "../table/table-sheet.css";
 
-type Open = { readonly pos: number; readonly node: PmNode; readonly field: CaptionField; readonly left: number | null };
+type Open = {
+  readonly pos: number; readonly node: PmNode; readonly field: CaptionField; readonly left: number | null;
+  /** Written on the sheet and refused by the document: the window opens with it and says why. */
+  readonly refused?: CaptionValues;
+};
 
 export function CaptionHost({ editor }: { editor: Editor | null }) {
   const [open, setOpen] = useState<Open | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return undefined;
     const dom = editor.view.dom;
-    const show = (pos: number, field: CaptionField | undefined, left: number | null) => {
+    const show = (pos: number, field: CaptionField | undefined, left: number | null, at: { x: number; y: number } | null = null) => {
       const node = editor.isEditable ? editor.state.doc.nodeAt(pos) : null;
       if (!node || !isCaptionKind(node.type.name)) return;
+      // A table's title and source are written on the sheet; the window is for the rest (where the text mentions it).
+      if (field && isInlineField(node, field) && writeCaptionInPlace(editor, pos, field, at, (refused) => setOpen({ pos, node, field, left, refused }))) return;
       setOpen({ pos, node, field: field ?? captionFields(node)[0]!, left });
     };
     const onClick = (event: MouseEvent) => {
       if (event.button !== 0 || event.shiftKey || !editor.isEditable) return;
+      if (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`)) return;
       const hit = captionAt(editor, event.target);
-      if (hit) show(hit.pos, hit.field, event.clientX);
+      if (hit) show(hit.pos, hit.field, event.clientX, { x: event.clientX, y: event.clientY });
     };
     const onAsk = (event: Event) => {
       const { pos, field } = (event as CustomEvent<CaptionEventDetail>).detail;
@@ -53,8 +62,8 @@ export function CaptionHost({ editor }: { editor: Editor | null }) {
 
 function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; onClose: () => void }) {
   const kind = open.node.type.name as CaptionKind;
-  const [values, setValues] = useState<CaptionValues>(() => captionValues(open.node));
-  const [refused, setRefused] = useState(false);
+  const [values, setValues] = useState<CaptionValues>(() => open.refused ?? captionValues(open.node));
+  const [refused, setRefused] = useState(open.refused !== undefined);
   const [beside] = useState(fitsBesideText);
   const first = useRef<HTMLInputElement>(null);
   const anchor = useMemo(() => ({ current: editor.view.dom }), [editor]);
@@ -69,9 +78,12 @@ function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; 
   const leave = () => { onClose(); requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); }); };
   const save = (then: () => void) => { if (saveCaption(editor, open, values)) then(); else setRefused(true); };
   const rect = useCallback(() => {
-    const place = (captionPlace(editor, open.pos, open.field) ?? editor.view.dom).getBoundingClientRect();
+    const block = editor.view.nodeDOM(open.pos);
+    // Opened from the bar, the window stands under the whole table, not over its cells (unless the table is a tall one).
+    const whole = open.left === null && kind === "table" && block instanceof HTMLElement && block.getBoundingClientRect().height < innerHeight / 2;
+    const place = (whole ? block : captionPlace(editor, open.pos, open.field) ?? editor.view.dom).getBoundingClientRect();
     return open.left === null ? place : new DOMRect(open.left, place.y, 0, place.height);
-  }, [editor, open]);
+  }, [editor, open, kind]);
   const fields = <CaptionFields kind={kind} node={open.node} at={open.field} first={first} values={values} refused={refused}
     className={beside ? undefined : sheet.field}
     onChange={(field, value) => { setValues((old) => ({ ...old, [field]: value })); setRefused(false); }} onEnter={() => save(leave)} />;

@@ -18,8 +18,8 @@
     background-repeat: no-repeat; background-size: 1px 100%, 100% 1px; background-position: right, bottom;
   }
   .ProseMirror { --table-guide: color-mix(in srgb, currentColor 18%, transparent); }
-  .ProseMirror [data-atom="table"] [data-empty-caption]::after { content: attr(data-empty-caption); opacity: 0.5; }
-  .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty)::after { margin-inline-start: 0.3em; }
+  .ProseMirror [data-atom="table"] [data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
+  .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty, :has([data-caption-edit]))::after { margin-inline-start: 0.3em; }
 }
 @media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* The cell colours are light ones, so their text stays dark on the dark sheet too. */

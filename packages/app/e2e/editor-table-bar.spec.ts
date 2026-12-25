@@ -112,8 +112,7 @@ test("an empty table looks like one at once: thin lines and pale places on the s
   await expect(source).toBeHidden();
   await page.emulateMedia({ media: "screen" });
   await source.click();
-  const window = page.getByRole("dialog", { name: "Natpis tablice" });
-  await expect(window.getByLabel("Izvor")).toBeFocused();
+  await expect(source.getByRole("textbox", { name: "Izvor" })).toBeFocused();
   await page.keyboard.type("izrada autora");
   await page.keyboard.press("Enter");
   await expect(source).toHaveText("Izvor: izrada autora");
