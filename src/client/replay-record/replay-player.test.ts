@@ -161,7 +161,7 @@ describe("buildReplayPlayer (DAN-537, rb 261)", () => {
     const r = buildRecord(start, [{ at: "10:00", events: [typeAt(17, "X")] }]);
     const tampered = r.segments[0].replace("\"X\"", "\"W\"");
     expect(await play(r, { segments: [tampered] })).toStrictEqual({ ok: false, reason: "chain_mismatch" });
-    expect(await play(r, { startDocument: REVISION_ZERO_JCS })).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    expect(await play(r, { startDocument: REVISION_ZERO_JCS })).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
   });
 
   it("takes no input about who looks: the same record gives the same player", async () => {

@@ -12,6 +12,7 @@ import {
   changeSourceLabel,
   runEditOf,
   characters,
+  damageWords,
   describeChange,
   fill,
   gapWords,
@@ -98,6 +99,16 @@ describe("replay words (DAN-537)", () => {
       }
       // The text after a resumed gap is the verified document; it is never put down to a recorded change.
       expect(replay.gapResumed).toContain(verified);
+    }
+  });
+
+  // R-73: a record that does not agree is neither a lost connection nor a sign about the writer.
+  it("names the first disagreeing part only when it is known, and says nothing about the writer", () => {
+    expect(damageWords({ kind: "damaged", part: 2, parts: 5 })).toBe(`${t.damaged} Prvo neslaganje je u dijelu 2 od 5.`);
+    expect(damageWords({ kind: "damaged", part: null, parts: 5 })).toBe(t.damaged);
+    expect(damageWords({ kind: "damaged", part: 1, parts: 1 })).toBe(t.damaged);
+    for (const text of [t.damaged, messagesEn.replay.damaged]) {
+      expect(text).not.toMatch(/mrež|vez[aeu]\b|krivotvor|promijenio|sumnj|network|connection|forg|suspic/i);
     }
   });
 

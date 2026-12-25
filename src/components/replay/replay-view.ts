@@ -6,6 +6,7 @@
  */
 
 import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
+import type { ReplayDamage } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
@@ -22,6 +23,11 @@ export function fill(text: string, values: Readonly<Record<string, string | numb
     const value = values[key];
     return value === undefined ? whole : typeof value === "number" ? groupHr(value) : value;
   });
+}
+
+/** R-73: the same words for student and teacher. The place is named only when it is known and there is more than one part. */
+export function damageWords({ part, parts }: ReplayDamage): string {
+  return part === null || parts < 2 ? t.damaged : `${t.damaged} ${fill(t.damagedAt, { part, parts })}`;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

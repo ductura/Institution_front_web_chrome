@@ -2,7 +2,7 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { browserTransport } from "../api";
-import { fetchReplayRecord, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
+import { fetchReplayRecord, refusalOf, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
@@ -105,12 +105,15 @@ async function loadReceiptReplay(
     if (steps === null || record.head?.segmentHash !== head) return unavailable;
     const player = await buildReplayPlayer(record, steps);
     if (!current()) return ended;
-    if (!player.ok || player.end !== "complete") return unavailable;
+    if (!player.ok) return refusalOf(player, record);
+    if (player.end !== "complete") return unavailable;
     // The verified segment hashes refer to canonical documents. player.documentAt is editor JSON.
     const last = record.segments.at(-1);
     if (last === undefined) return unavailable;
     const final = JSON.parse(last) as EvidenceSegmentV2;
-    if (final.documentId !== documentId || final.finalDocumentHash !== payload.artifactSha256) return unavailable;
+    if (final.documentId !== documentId) return unavailable;
+    // The record is whole, but it does not end at the submitted text.
+    if (final.finalDocumentHash !== payload.artifactSha256) return { kind: "damaged", part: record.segments.length, parts: record.segments.length };
     return { kind: "ok", player, sessions };
   } catch {
     return unavailable;
