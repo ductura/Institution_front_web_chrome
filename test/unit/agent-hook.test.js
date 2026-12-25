@@ -96,7 +96,7 @@ test("the hook answers in the form Claude Code reads", (t) => {
   assert.equal(JSON.parse(read.stdout).hookSpecificOutput.permissionDecision, "deny");
   const transcript = (tokens) => JSON.stringify({ transcript_path: write("t.jsonl", usage(tokens)) });
   const budget = run("budget", root, transcript(CONTEXT_REMIND_AT));
-  assert.match(JSON.parse(budget.stdout).hookSpecificOutput.additionalContext, /150k tokens/);
+  assert.match(JSON.parse(budget.stdout).hookSpecificOutput.additionalContext, /250k tokens/);
   assert.equal(run("budget", root, transcript(CONTEXT_REMIND_AT - 1)).stdout, "");
 });
 

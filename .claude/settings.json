@@ -1,7 +1,7 @@
 {
-  "autoCompactWindow": 200000,
+  "autoCompactWindow": 300000,
   "env": {
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"
   },
   "hooks": {
     "PreToolUse": [
