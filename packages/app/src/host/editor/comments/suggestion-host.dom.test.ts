@@ -33,8 +33,8 @@ const schema = new Schema({
   nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
 });
 /** An editor holding one invented paragraph with the anchored passage. */
-const fakeEditor = () => {
-  let state = EditorState.create({ doc: schema.nodes.doc!.create(null, schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text("Tema je kućno kompostiranje u gradu"))) });
+const fakeEditor = (after = "") => {
+  let state = EditorState.create({ doc: schema.nodes.doc!.create(null, schema.nodes.paragraph!.create({ nodeId: ANCHOR.nodeId }, schema.text(`Tema je kućno kompostiranje u gradu${after}`))) });
   const editor = { get state() { return state; }, isDestroyed: false, view: { dispatch: (tr: never) => { state = state.apply(tr); } } };
   return { editor, text: () => state.doc.textContent };
 };
@@ -91,6 +91,23 @@ describe("a suggestion on a comment in the student's card", () => {
     await vi.waitFor(async () => { await act(async () => {}); expect(confirmed.text()).toBe(`Tema je ${PROPOSED} u gradu`); });
     expect(confirmed.text()).toBe(`Tema je ${PROPOSED} u gradu`);
     expect(second.host.textContent).toContain(s.toast.accepted);
+  });
+
+  it("after an acceptance says where the replaced expression still stands, and nothing after a refusal or when it is gone", async () => {
+    const said = (host: HTMLElement) => host.querySelector("[data-same-elsewhere]")?.textContent ?? null;
+    const more = ". Kućno kompostiranje traje.";
+    const run = async (after: string, answer: () => Response, done: string) => {
+      const view = fakeEditor(after);
+      const { host } = await mount(answer, view.editor);
+      await act(async () => { button(host, t.suggestion.accept)!.click(); });
+      await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(done); });
+      const text = said(host);
+      act(() => root?.unmount());
+      return text;
+    };
+    expect(await run(more, () => json(200, acceptedSuggestion(`Tema je kućno kompostiranje u gradu${more}`)), s.toast.accepted)).toContain(t.same.found("kućno kompostiranje", 1));
+    expect(await run("", accepted, s.toast.accepted)).toBeNull();
+    expect(await run(more, () => json(409), s.errors.conflict)).toBeNull();
   });
 
   it("says when accepted text is still waiting for its save confirmation", async () => {

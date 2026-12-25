@@ -57,11 +57,12 @@
 .mentor-tab { container: mentor / inline-size; display: flex; flex-direction: column; flex: 1 0 auto; min-inline-size: 0; }
 .mentor-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mentor-tab__threads { display: contents; }
-.mentor-tab__threads > :not([data-comments-root], [data-mentor-rows]) { order: 8; margin-top: 12px; }
+.mentor-tab__threads > :not([data-comments-root], [data-mentor-rows], [data-same-elsewhere], [data-consult-questions]) { order: 8; margin-top: 12px; }
 .mentor-tab__filters { order: -1; }
 .mentor-tab__group { order: 9; }
 .mentor-tab__threads > [data-mentor-rows] { order: 10; display: grid; margin-block: 0 20px; }
-.mentor-tab__foot { order: 11; }
+.mentor-tab__questions { order: 11; margin-block: 6px 24px; }
+.mentor-tab__foot { order: 12; }
 
 /* "Uz mentora": plain rows with an icon, the ground only on hover. */
 .mentor-tab__group { display: grid; margin-block-start: 26px; }
@@ -79,6 +80,14 @@
   min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 .775rem var(--ff-ui);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
+/* "Za konzultacije": the student's own questions and the field for a new one. */
+.mentor-tab__questions ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.mentor-tab__questions li { display: flex; align-items: flex-start; gap: 8px; }
+.mentor-tab__questions li > span { flex: 1; min-inline-size: 0; padding-block: 6px; font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__questions li > button { flex: none; display: grid; place-items: center; inline-size: var(--row-x, 34px); block-size: var(--row-x, 34px); border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__questions li > button:hover { background: var(--hover); color: var(--ink); }
+.mentor-tab__questions input { inline-size: 100%; margin-block-start: 8px; }
+.mentor-tab__questions small { display: block; margin-block-start: 8px; color: var(--ink-3); font-size: .82rem; line-height: 1.45; }
 /* How many of the comments are solved. */
 .mentor-tab__bar { flex: none; inline-size: 56px; block-size: 3px; border-radius: 2px; overflow: hidden; background: var(--rule); }
 .mentor-tab__bar > i { display: block; block-size: 100%; border-radius: 2px; background: var(--accent); transition: inline-size .5s cubic-bezier(.22, 1, .36, 1); }
@@ -86,6 +95,7 @@
 .mentor-tab__done > b { font: 600 1.35rem/1.25 var(--ff-ui); letter-spacing: -.02em; }
 .mentor-tab__done > p { margin: 6px 0 0; color: var(--ink-3); font-size: .95rem; line-height: 1.45; }
 @media (any-pointer: coarse) { :root[data-editor-look] [data-panel-scroll] :is(.mentor-tab__row, [data-mentor-rows] > button) { min-block-size: 44px; } }
+@media (any-pointer: coarse) { .mentor-tab__questions { --row-x: 44px; } }
 @media (prefers-reduced-motion: reduce) { :is(.mentor-tab__row, [data-mentor-rows] > button) > svg, .mentor-tab__bar > i { transition: none; } }
 /* Filters. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; align-items: center; gap: 19px; overflow-x: auto; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }

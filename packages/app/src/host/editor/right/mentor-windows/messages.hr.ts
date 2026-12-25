@@ -16,6 +16,15 @@ export const mentorWindowsHr = {
     /** The person row's icon (sample `minutes`). */
     minutes: "Zapisnici konzultacija",
   },
+  questions: {
+    title: "Za konzultacije",
+    add: "Novo pitanje za konzultacije",
+    placeholder: "Što želite pitati mentora?",
+    note: "Pitanja vidite samo Vi, na ovom uređaju.",
+    remove: (text: string) => `Ukloni pitanje „${text}”`,
+    full: "Popis je pun. Prvo uklonite neko pitanje.",
+    notSaved: "Pitanje nije spremljeno na uređaju.",
+  },
   plan: {
     title: "Plan dorade",
     agreement: "Dogovor s mentorom",
