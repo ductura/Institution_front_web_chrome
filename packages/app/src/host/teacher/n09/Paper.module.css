@@ -43,7 +43,8 @@
 .page[data-pages="paper"] > .text { padding-top: var(--pg-mt); }
 
 .body { overflow-wrap: anywhere; }
-.page[data-pages="paper"] .body { white-space: pre-wrap; }
+/* Spaces as in the editor (shell/ogl-base.css). */
+.page[data-pages] .body { white-space: pre-wrap; }
 
 /* The space parts the text from the notes. */
 .body:has(+ .footNotes) { margin-bottom: 2em; }
@@ -52,7 +53,6 @@
 .body p:empty { min-height: 1lh; }
 
 .page[data-paged] .body {
-  white-space: break-spaces;
   font-family: var(--pg-font);
   font-size: var(--pg-fs);
   line-height: var(--pg-lh);

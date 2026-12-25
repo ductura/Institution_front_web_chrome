@@ -25,11 +25,12 @@ export const filler = (count: number, seed: number) => {
 const block = (type: string, n: number, text: string, attrs: object = {}): V4Edit => (state) =>
   state.tr.insert(state.doc.content.size, v4Schema.nodes[type]!.create({ nodeId: id(n), ...attrs }, v4Schema.text(text)));
 
-/** Two chapters over four A4 pages: long paragraphs, a list, a quote, subheadings and a footnote. */
+/** Two chapters over four A4 pages: long paragraphs, a list, a quote, subheadings and a footnote. Paragraph 9 has the words of
+ * seed 19: with its own, one word ended within half a pixel of the edge, where the browser's rounding of letter widths decides. */
 export async function longWork() {
   const built = await buildRecordV4([
     [block("heading", 1, "Uvod", { level: 2 }), ...[2, 3, 4, 5].map((n) => block("paragraph", n, filler(130, n)))],
-    [block("heading", 6, "Razrada", { level: 2 }), block("heading", 7, "Prva cjelina", { level: 3 }), ...[8, 9, 10].map((n) => block("paragraph", n, filler(170, n))),
+    [block("heading", 6, "Razrada", { level: 2 }), block("heading", 7, "Prva cjelina", { level: 3 }), ...[8, 9, 10].map((n) => block("paragraph", n, filler(170, n === 9 ? 19 : n))),
       ...[11, 12, 13].map((n) => block("bulletItem", n, filler(9, n))), block("quote", 14, filler(28, 14)),
       ...[15, 16, 17].map((n) => block("paragraph", n, filler(150, n)))],
     [(state) => state.tr.insert(state.doc.content.size - 1, v4Schema.nodes.footnote!.create({ text: "Ogledna bilješka." })),

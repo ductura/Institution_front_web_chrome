@@ -49,13 +49,28 @@ async function sheetOf(page: Page, article: string, body: string) {
       range.setEndAfter(text.lastChild!);
       return range.toString().trim().slice(0, 40);
     };
+    // A space that ends a full line hangs past its edge, as in Word: it never opens the next line and sets it in.
+    const indentedBySpace: string[] = [];
+    for (const block of blocks) {
+      const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode() as Text | null, last: DOMRect | null = null; node; node = walk.nextNode() as Text | null) {
+        for (let at = 0; at < node.length; at += 1) {
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + 1);
+          const box = range.getBoundingClientRect();
+          if (node.data[at] === " " && last && box.width > 0 && box.top > last.bottom - 2) indentedBySpace.push(node.data.slice(at, at + 20));
+          if (box.width > 0) last = box;
+        }
+      }
+    }
     const gaps = [...text.querySelectorAll<HTMLElement>(`.${GAP}:not([data-end])`)].filter((gap) => gap.checkVisibility());
     const band = sheet.querySelector<HTMLElement>(`.${GAP}:not([data-end]) > .${GAP}__g`);
     return {
       paper: { background: style.backgroundColor, ink: style.color, shadow: style.boxShadow, radius: style.borderRadius,
         // In millimetres of an A4 page, for the same reason.
         margins: ["left", "right"].map((side) => Math.round((parseFloat(style.getPropertyValue(`padding-${side}`)) / sheet.clientWidth) * 210)) },
-      look, pages: gaps.map(after), numbers: [...gaps, sheet.querySelector(`.${GAP}[data-end]`)!].map((gap) => gap.textContent),
+      look, indentedBySpace, pages: gaps.map(after), numbers: [...gaps, sheet.querySelector(`.${GAP}[data-end]`)!].map((gap) => gap.textContent),
       band: Math.round(parseFloat(getComputedStyle(band!).height)),
     };
   }, [article, body] as const);
@@ -84,6 +99,8 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     const shown = await sheetOf(page, "[data-rp-window] article.sheet", '[class*="writing"]');
 
     expect(editor.pages.length).toBeGreaterThan(3);
+    expect(editor.indentedBySpace).toEqual([]);
+    expect(shown.indentedBySpace).toEqual([]);
     expect(shown.paper).toEqual(editor.paper);
     expect(shown.look).toEqual(editor.look);
     expect(shown.pages).toEqual(editor.pages);

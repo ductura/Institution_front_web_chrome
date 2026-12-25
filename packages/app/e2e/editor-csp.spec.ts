@@ -23,8 +23,8 @@ for (const role of ["student", "teacher"] as const) {
     const manuscript = page.locator(".ProseMirror.manuscript").first();
     for (const [width, height] of [[320, 568], [844, 390], [1440, 900]] as const) {
       await page.setViewportSize({ width, height });
-      await expect(manuscript).toHaveCSS("white-space", /^(pre-wrap|break-spaces)$/);
-      await expect(manuscript.locator("p").first()).toHaveCSS("white-space", /^(pre-wrap|break-spaces)$/);
+      await expect(manuscript).toHaveCSS("white-space", "pre-wrap");
+      await expect(manuscript.locator("p").first()).toHaveCSS("white-space", "pre-wrap");
     }
   });
 }
