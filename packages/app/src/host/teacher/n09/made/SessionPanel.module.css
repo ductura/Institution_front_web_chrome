@@ -1,0 +1,55 @@
+/* One session under the columns: what it did, on the paper. The colours of the kinds are the replay's (Palette.module.css). */
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; margin-bottom: 24px; padding: 20px 24px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.head h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.head p { flex: 1 1 220px; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.head div { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* The shared tabs, without the ground and the margins they have in the editor's side panel. */
+.card :global(.panel-tabs__list) { padding-inline: 0; background: none; }
+.card :global(.panel-tabs__panel) { padding: 0; }
+
+.frame { max-height: min(62vh, 620px); overflow: auto; margin-top: 14px; border-radius: 6px; overscroll-behavior: contain; }
+.frame:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.none { margin: 0; padding: 28px 0; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; }
+.play { width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: 50%; }
+.strip { flex: 1 1 260px; position: relative; display: grid; align-items: center; min-height: 44px; }
+.strip > span { display: flex; gap: 2px; height: 12px; border-radius: 3px; overflow: hidden; }
+.strip i { flex: 1 1 0; min-width: 2px; background: var(--tone); }
+/* The native range over the strip, so a drag, a tap and the arrows all work; only its line is drawn. */
+.strip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.strip::after { content: ""; position: absolute; inset-block: 6px; left: var(--at); width: 3px; margin-inline-start: -1.5px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+.strip:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.count { min-width: 9.5em; font-size: 14px; line-height: 1.4; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bar select { width: auto; min-height: 44px; }
+
+/* The lists: a table of real lines, the same three columns in every row. */
+.rows { margin: 14px 0; padding: 0; list-style: none; max-height: min(62vh, 620px); overflow: auto; border: 1px solid var(--rule-2); border-radius: 6px; }
+.rows li { display: grid; grid-template-columns: minmax(0, 1fr) 48px; border-top: 1px solid var(--rule-2); }
+.rows li:first-child { border-top: 0; }
+.rows button { min-height: 44px; border: 0; background: none; color: var(--ink); font: 400 14.5px/1.45 var(--ff-ui); text-align: start; cursor: pointer; }
+.rows li > button:first-child { display: grid; grid-template-columns: 170px minmax(0, 1fr) 160px; padding: 0; }
+.rows li > button:first-child > span { padding: 10px 14px; border-inline-end: 1px solid var(--rule-2); overflow-wrap: anywhere; }
+.rows button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.rows button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.kind { display: flex; align-items: flex-start; gap: 8px; }
+.kind svg { flex: none; margin-top: 2px; color: var(--tone); }
+.words ins { text-decoration: none; }
+.words del { color: var(--ink-2); }
+.chapter { color: var(--ink-2); }
+.rows .open { display: grid; place-items: center; color: var(--ink-2); }
+
+@media (max-width: 720px) {
+  .card { padding: 16px; }
+  .head div { flex: 1 1 100%; }
+  .strip { flex: 1 1 calc(100% - 64px); }
+  .count { flex: 1 1 auto; }
+  .rows li > button:first-child { grid-template-columns: minmax(0, 1fr); }
+  .rows li > button:first-child > span { padding: 4px 12px; }
+  .rows li > button:first-child > span:first-child { padding-top: 10px; }
+  .rows li > button:first-child > span:last-child { padding-bottom: 10px; }
+  .rows li > button:first-child > span:empty { display: none; }
+}
+@media (forced-colors: active) { .strip i { forced-color-adjust: none; } }

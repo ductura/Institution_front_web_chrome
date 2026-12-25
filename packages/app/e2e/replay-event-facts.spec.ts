@@ -8,7 +8,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 360, height: 800 } : { width: 1440, height: 900 });
     await page.goto(path);
-    await page.locator('[data-tracks] [aria-controls="rp-details"]').click();
+    await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
     const view = page.locator("[data-explore]");
     const summary = view.getByText("Pet pitanja o ovoj promjeni", { exact: true });
     await summary.focus();
@@ -33,7 +33,7 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   const { path } = await serveReplay(page, "student", await citedReplay());
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(path);
-  await page.locator('[data-tracks] [aria-controls="rp-details"]').click();
+  await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
   const view = page.locator("[data-explore]");
   await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
   await view.getByText("Pet pitanja o ovoj promjeni", { exact: true }).click();

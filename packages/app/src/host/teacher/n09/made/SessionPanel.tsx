@@ -1,0 +1,183 @@
+"use client";
+
+// One session of the work, opened from its column: what it did, on the paper of the editor, replayed in place word by word, and
+// its changes, deletions and insertions as lists. The whole record is one click further, in the full window. Facts only (D-317).
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { PanelTabs } from "@ductura/ui";
+
+import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
+import { replayBlocks, replaySources } from "@/components/replay/replay-view";
+import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { PaperSheet } from "../../../shared/work-paper/PaperSheet";
+import paper from "../../../shared/work-paper/Paper.module.css";
+import { duration } from "../../n10/model";
+import { KindIcon } from "../KindIcon";
+import { lookOfPin, type LookKind } from "../kinds";
+import { sessionDate, sessionMinutes, type SessionSpan } from "../model";
+import { brief, type ChangeGroup } from "../panel-model";
+import { groupTitle } from "../PanelChanges";
+import type { Histories } from "../video";
+import { groupWords, type ChangedParagraph } from "../whole-word";
+import { madeMessages as m } from "./messages.hr";
+import { sessionSheet, stopsOf, stripOf } from "./session-panel";
+import styles from "./SessionPanel.module.css";
+
+const SPEEDS = [0.5, 1, 1.5, 2];
+/** Rows drawn before the reader asks for more. */
+const ROWS = 30;
+const PHRASE = 160;
+
+export type SessionPanelProps = {
+  player: Extract<ReplayPlayer, { ok: true }>; changes: readonly ReplayPlayerChange[]; spans: readonly SessionSpan[]; place: number; onChoose: (place: number) => void;
+  /** The change the page stands on: a return from the window keeps its place. */
+  current: number; blocked: boolean;
+  groups: readonly ChangeGroup[]; kinds: ReadonlyMap<number, LookKind>; histories: Histories;
+  texts: ReadonlyMap<number, { readonly removed: string; readonly inserted: string }>;
+  paragraphs: ReadonlyMap<number, readonly ChangedParagraph[]>; chapterOf: ((blockId: string) => string | null) | undefined;
+  onPlaySession: (from: HTMLElement, place: number) => void;
+  onOpen: (from: HTMLElement, change: number) => void;
+  onParagraph: (from: HTMLElement, id: string, change: number) => void;
+  onLocalPlay: () => void;
+  /** The list of every change with its filters, under the panel. */
+  exploring: boolean; onExplore: () => void;
+};
+
+export function SessionPanel(props: SessionPanelProps) {
+  const span = props.spans[props.place]!;
+  return (
+    <section className={`panel ${styles.card}`} aria-labelledby="rp-session" data-session-panel="">
+      <header className={styles.head}>
+        <h2 id="rp-session">{m.session(span.number)}</h2>
+        <p>{[sessionDate(span.startedAt), ...((sessionMinutes(span) ?? 0) > 0 ? [duration(sessionMinutes(span)!)] : []), m.changes(span.last - span.first + 1)].map((text) => <span key={text}>{text}</span>)}</p>
+        <div>
+          <button type="button" className="btn secondary" disabled={props.place === 0} aria-label={m.previous} onClick={() => props.onChoose(props.place - 1)}>{m.previousShort}</button>
+          <button type="button" className="btn secondary" disabled={props.place === props.spans.length - 1} aria-label={m.next} onClick={() => props.onChoose(props.place + 1)}>{m.nextShort}</button>
+          <button type="button" className="btn secondary" aria-controls="rp-details" aria-expanded={props.exploring} onClick={props.onExplore}>{props.exploring ? m.hideChanges : m.explore}</button>
+        </div>
+      </header>
+      <Session key={span.number} {...props} span={span} />
+    </section>
+  );
+}
+
+function Session({ player, changes, place, current, blocked, groups: all, kinds, histories, texts, paragraphs, chapterOf, onPlaySession, onOpen, onParagraph, onLocalPlay, span }: SessionPanelProps & { span: SessionSpan }) {
+  const { first, last } = span;
+  const groups = useMemo(() => all.filter((g) => g.first >= first && g.last <= last), [all, first, last]);
+  const stops = useMemo(() => stopsOf({ first, last }, groups, texts), [first, last, groups, texts]);
+  const strip = useMemo(() => stripOf(stops, kinds), [stops, kinds]);
+  // 0 is the work as the session found it. The session opens at its end, with everything it did on the sheet.
+  const placeOf = (change: number) => stops.findIndex((stop) => stop >= change) + 1;
+  const opened = () => (current <= first || current > last ? stops.length : placeOf(current));
+  const [at, setAt] = useState(opened);
+  const [followed, setFollowed] = useState(current);
+  if (followed !== current) { setFollowed(current); setAt(opened()); }
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [tab, setTab] = useState("text");
+  const stop = at === 0 ? null : stops[at - 1]!;
+
+  useEffect(() => {
+    if (!playing) return;
+    if (blocked || at >= stops.length) { setPlaying(false); return; }
+    // Long enough to read what comes next.
+    const written = texts.get(stops[at]!)?.inserted.length ?? 0;
+    const timer = setTimeout(() => setAt(at + 1), (190 + Math.min(written, 40) * 20) / speed);
+    return () => clearTimeout(timer);
+  }, [playing, blocked, at, stops, texts, speed]);
+  useEffect(() => {
+    const pause = () => { if (document.hidden) setPlaying(false); };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
+
+  const touched = useMemo(() => new Set(changes.slice(first - 1, last).flatMap((c) => c.blockIds)), [changes, first, last]);
+  const before = useMemo(() => replayBlocks(player.documentBefore(first)) ?? [], [player, first]);
+  const document_ = useMemo(() => (stop === null ? player.documentBefore(first) : player.documentAt(stop)), [player, first, stop]);
+  const sheet = useMemo(() => sessionSheet(before, replayBlocks(document_) ?? [], first - 1, stop ?? first - 1, touched, histories, kinds), [before, document_, first, stop, touched, histories, kinds]);
+  const shown = stop === null ? null : groups.find((g) => stop >= g.first && stop <= g.last) ?? null;
+  const here = useMemo(() => new Set(shown?.blockId == null ? [] : [shown.blockId]), [shown]);
+
+  // The sheet follows the writing inside its own frame; the page stays where it is.
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = frame.current, block = shown?.blockId == null ? null : box?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(shown.blockId)}"]`);
+    if (!box || !block || at === stops.length) return;
+    const top = block.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (top < 0 || top + Math.min(block.offsetHeight, box.clientHeight) > box.clientHeight) box.scrollTop += top - box.clientHeight / 3;
+  }, [shown, at, stops]);
+
+  const go = (to: number) => { setPlaying(false); setAt(to); };
+  const toggle = () => {
+    if (!playing) { onLocalPlay(); if (at >= stops.length) setAt(0); }
+    setPlaying(!playing);
+  };
+  const list = (rows: readonly ChangeGroup[], none: string, part: "both" | "removed") => (
+    <Rows rows={rows} none={none} part={part} kinds={kinds} paragraphs={paragraphs} chapterOf={chapterOf}
+      onPick={(g) => { go(placeOf(g.last)); setTab("text"); }} onOpen={onOpen} />
+  );
+  const removed = groups.filter((g) => g.removed.trim() !== ""), pasted = groups.filter((g) => g.kind === "paste");
+  return (
+    <PanelTabs label={m.tabs} selected={tab} onChange={setTab} tabs={[
+      { id: "text", label: m.text, content: (
+        <>
+          <div ref={frame} className={`${styles.frame} ${manuscript.frame}`} tabIndex={0} role="region" aria-label={m.sheet(span.number)}>
+            <div className={paper.wrap} data-work-scroll="">
+              {touched.size === 0 ? <p className={styles.none}>{m.noText}</p> : (
+                <PaperSheet whole notesAtFoot label={m.sheet(span.number)} nodes={sheet.nodes} highlights={sheet.marks} atoms={sheet.atoms} blocks={sheet.blocks} gone={sheet.gone} omitted={sheet.omitted}
+                  sources={replaySources(document_)} touched={here} playing={playing} openHint={() => m.paragraph}
+                  onOpenParagraph={(id) => { const from = frame.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`); if (from) onParagraph(from, id, stop ?? first); }} />
+              )}
+            </div>
+          </div>
+          <div className={styles.bar}>
+            <button type="button" className={`btn ${styles.play}`} aria-label={playing ? m.pause : m.play} aria-pressed={playing} onClick={toggle}><KindIcon name={playing ? "pause" : "play"} size={18} /></button>
+            <div className={styles.strip} style={{ "--at": `${(at / stops.length) * 100}%` } as CSSProperties}>
+              <span aria-hidden="true">{strip.map((part, i) => <i key={i} data-tone={part.kind} style={{ flexGrow: part.stops }} />)}</span>
+              <input type="range" min={0} max={stops.length} value={at} aria-label={m.position} aria-valuetext={at === 0 ? m.start : m.changeOf((stop ?? first) - first + 1, last - first + 1)}
+                onChange={(event) => go(Number(event.target.value))} />
+            </div>
+            <span className={styles.count}>{at === 0 ? m.start : m.changeOf((stop ?? first) - first + 1, last - first + 1)}</span>
+            <select aria-label={m.speed} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+              {SPEEDS.map((v) => <option key={v} value={v}>{`${String(v).replace(".", ",")}×`}</option>)}
+            </select>
+            <button type="button" className="btn secondary" onClick={(event) => (at === 0 || at === stops.length ? onPlaySession(event.currentTarget, place) : onOpen(event.currentTarget, stop!))}>
+              {at === 0 || at === stops.length ? m.playSession : m.openHere}
+            </button>
+          </div>
+        </>
+      ) },
+      { id: "changes", label: m.list, count: { value: groups.length, label: m.changes(groups.length) }, content: list(groups, m.none, "both") },
+      { id: "removed", label: m.removed, count: { value: removed.length, label: m.changes(removed.length) }, content: list(removed, m.noneRemoved, "removed") },
+      { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.changes(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
+    ]} />
+  );
+}
+
+function Rows({ rows, none, part, kinds, paragraphs, chapterOf, onPick, onOpen }: Pick<SessionPanelProps, "kinds" | "paragraphs" | "chapterOf" | "onOpen"> & {
+  rows: readonly ChangeGroup[]; none: string; part: "both" | "removed"; onPick: (group: ChangeGroup) => void;
+}) {
+  const [most, setMost] = useState(ROWS);
+  if (rows.length === 0) return <p className={styles.none}>{none}</p>;
+  return (
+    <>
+      <ol className={styles.rows}>
+        {rows.slice(0, most).map((g) => {
+          const words = g.kind === "studio" ? null : groupWords(g, g.last, paragraphs);
+          const [gone, put] = words === null || (words.removed === "" && words.inserted === "") ? [g.removed, g.inserted] : [words.removed, words.inserted];
+          const kind = kinds.get(g.first) ?? lookOfPin(g), title = groupTitle(g), chapter = g.blockId === null ? null : chapterOf?.(g.blockId);
+          return (
+            <li key={g.first} data-tone={kind}>
+              <button type="button" onClick={() => onPick(g)}>
+                <span className={styles.kind}><KindIcon name={kind} />{title}</span>
+                <span className={styles.words}>{gone.trim() !== "" && <del>{brief(gone, PHRASE)}</del>}{gone.trim() !== "" && part === "both" && put.trim() !== "" && " "}{part === "both" && put.trim() !== "" && <ins>{brief(put, PHRASE)}</ins>}</span>
+                <span className={styles.chapter}>{chapter}</span>
+              </button>
+              <button type="button" className={styles.open} aria-label={m.openChange(title, g.first)} title={m.openHere} onClick={(event) => onOpen(event.currentTarget, g.first)}><KindIcon name="play" size={14} /></button>
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length > most && <button type="button" className="btn secondary" onClick={() => setMost(most + ROWS * 3)}>{m.more(rows.length - most)}</button>}
+    </>
+  );
+}

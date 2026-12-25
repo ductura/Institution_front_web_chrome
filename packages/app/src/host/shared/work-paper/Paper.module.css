@@ -158,6 +158,11 @@
   text-decoration: none;
 }
 
+/* Where the record says how the words came in, they have the wash of that kind, as in the replay. */
+.text [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
+.text [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
+.text [data-diff="added"][data-by="suggestion"] { background: var(--rp-suggest); color: var(--rp-suggest-ink); }
+
 .text [data-diff="removed"] {
   background: var(--rp-del);
   color: var(--rp-del-ink);

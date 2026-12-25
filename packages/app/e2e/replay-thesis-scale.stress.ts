@@ -31,7 +31,7 @@ for (const count of [100, 300]) {
     const load = Date.now();
     console.log("Prepared fixture (ms)", load - started);
     await page.goto(path);
-    const tracks = page.locator("[data-tracks]");
+    const tracks = page.locator("[data-session-panel]");
     await expect(tracks).toBeVisible({ timeout: 120_000 });
     expect(seen.pages).toEqual(Array.from({ length: count / 2 }, (_, i) => i * 2));
     const ready = Date.now();

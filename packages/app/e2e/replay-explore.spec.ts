@@ -7,7 +7,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
-    const tracks = page.locator("[data-tracks]");
+    const tracks = page.locator("[data-session-panel]");
     const toggle = tracks.locator('[aria-controls="rp-details"]');
     const view = page.locator("[data-explore]");
     await toggle.tap();
@@ -49,7 +49,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
-    const tracks = page.locator("[data-tracks]");
+    const tracks = page.locator("[data-session-panel]");
     await expect(tracks.locator("section").first().locator("button[aria-current=step]")).toHaveCount(1);
     await tracks.getByRole("button", { name: "Istraži promjene" }).tap();
     const view = page.locator("[data-explore]");
@@ -82,7 +82,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
     const player = page.locator("[data-rp-window]");
-    const tracks = page.locator("[data-tracks]");
+    const tracks = page.locator("[data-session-panel]");
     await tracks.getByRole("button", { name: "Povijest rečenice" }).tap();
     const history = tracks.locator("[data-sentence-history]");
     await history.getByRole("button", { name: /Reproduciraj povijest/ }).tap();
@@ -122,7 +122,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(path);
-    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).tap();
     const view = page.locator("[data-explore]");
     const count = view.locator("[data-hidden-count]");
     await expect(count).toBeEmpty();
@@ -147,7 +147,7 @@ for (const role of ["student", "teacher"] as const) {
   test(role + " finds a bookmarked change by the name of its kind, and the count agrees with the list", async ({ page }) => {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.goto(path);
-    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).tap();
     const view = page.locator("[data-explore]");
     const rows = view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button");
     await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
@@ -169,7 +169,7 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(path);
-    await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+    await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).tap();
     const view = page.locator("[data-explore]");
     const around = view.getByRole("list", { name: "Prije i poslije ovog trenutka" });
     await expect(around.getByRole("listitem").first()).toHaveText("Početak zapisa");
@@ -189,7 +189,7 @@ for (const role of ["student", "teacher"] as const) {
 test("a gap in the record stands between the changes it separates", async ({ page }) => {
   const { path } = await serveReplay(page, "teacher", interruptedReplay());
   await page.goto(path);
-  await page.locator("[data-tracks]").getByRole("button", { name: "Istraži promjene" }).tap();
+  await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).tap();
   const rows = page.locator("[data-explore]").getByRole("list", { name: "Prije i poslije ovog trenutka" }).getByRole("listitem");
   await expect(rows.filter({ hasText: "Praznina u zapisu nakon promjene 1" })).toHaveCount(1);
   const texts = await rows.allTextContents();

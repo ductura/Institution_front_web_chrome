@@ -24,7 +24,7 @@ import { Legend } from "./Legend";
 import { Explore } from "./Explore";
 import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
-import { Tracks } from "./Tracks";
+import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -84,7 +84,7 @@ import { changeTexts, groupChanges, groupIndexAt, type ChangeGroup } from "./pan
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
 import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
-import { groupWords, wholeWords } from "./whole-word";
+import { changedParagraphs, groupWords, wholeWords } from "./whole-word";
 import { panelMessages as pm } from "./panel.messages.hr";
 import styles from "./Replay.module.css";
 import "./uzor/stil.ograden.css";
@@ -263,6 +263,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const paragraphs = useMemo(() => newParagraphs(allChanges, texts, player), [allChanges, texts, player]);
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
+  const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
@@ -884,7 +885,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     setOnly(number);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest("[data-tracks], [data-made] [role=grid]")) return;
+    if ((e.target as Element).closest("[data-session-panel], [data-made] [role=grid]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
@@ -1094,6 +1095,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const sheetStyle = { "--tz": zoom } as CSSProperties;
   const pageFormat = format === undefined ? {} : { format };
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
+  // The session the panel shows: the one the page stands in, or the first before any is chosen.
+  const panelPlace = Math.max(0, positioned ? spans.findIndex((s) => s.number === shownLane) : 0);
+  const chooseSession = (place: number) => { setPlaying(false); seekOnPage(spans[place]!.first); };
   const keysBlock = (
           <p className={styles.keys}>
             <span className="visually-hidden">{m.lanesLegend}: </span>
@@ -1304,7 +1308,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </div>
       {spans.length === 0 ? opening : (
         <Made changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
-          chosen={positioned && hereSession !== null ? spans.indexOf(hereSession) : null} onChoose={(place) => { setPlaying(false); if (place === null) setPositioned(false); else seekOnPage(spans[place]!.first); }}
+          chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
@@ -1424,9 +1428,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </p>
       <p aria-live="polite" className={note === "" ? "visually-hidden" : display.toast} data-rp-note="">{note}</p>
       </div>
-      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
-        onPick={revealStep} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
-        expanded={expanded} onExpand={() => {
+      {spans.length > 0 && <SessionPanel player={player} changes={allChanges} spans={spans} place={panelPlace} onChoose={chooseSession} current={positioned ? n : 0} groups={groups} kinds={kinds} histories={histories} texts={texts}
+        paragraphs={paragraphTexts} chapterOf={chapterOf} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
+        exploring={expanded} onExplore={() => {
           const first = spans[0]?.first ?? 0;
           setPlaying(false);
           setOnly(null);
@@ -1442,11 +1446,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
             heading?.scrollIntoView?.({ block: "start" });
           });
         }}
-        onOpen={(from, number, change) => {
-          showPop(from);
-          if (change === undefined) playSession(number);
-          else { setScoped(null); setOnly(null); seek(change); }
-        }} />}
+        onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
+        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
+        onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {

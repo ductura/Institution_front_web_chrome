@@ -1064,10 +1064,6 @@
 /* In comparison mode removals live on the earlier sheet. */
 .pop[data-compare="on"] .gone { display: none; }
 .pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
-/* The two pages use the washes of the kinds, as the single page does; plain added and removed are the paper's (Paper.module.css). */
-.pop[data-compare="on"] [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="suggestion"] { background: var(--rp-suggest); color: var(--rp-suggest-ink); }
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
 .pop .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }

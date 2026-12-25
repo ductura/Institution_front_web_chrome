@@ -5,8 +5,7 @@
 .top ul { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The columns of the chart above, with a table of real lines under them. */
-/* The foot of the chart draws the last line, so the table has none of its own. */
-.grid { display: grid; min-width: 0; margin-bottom: -12px; }
+.grid { display: grid; min-width: 0; border-bottom: 1px solid var(--rule-2); }
 .row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--rule-2); }
 .head { min-width: 0; display: flex; align-items: center; }
 .head button { width: 100%; min-height: 36px; padding: 6px 12px 6px 0; border: 0; background: none; color: var(--ink-2); font: 400 14px/1.35 var(--ff-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer; }

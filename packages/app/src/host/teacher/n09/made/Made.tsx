@@ -23,7 +23,7 @@ export type MadeProps = MadeInput & ChapterActions & {
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
   total: number;
   /** The place of the session the page stands at, or null before one is chosen. */
-  chosen: number | null; onChoose: (place: number | null) => void;
+  chosen: number | null; onChoose: (place: number) => void;
   onPlaySession: (from: HTMLElement, place: number) => void;
   /** The way into the whole replay. */
   actions: ReactNode;
@@ -48,6 +48,8 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
   const bySession = periods.unit === "session";
   const session = chosen === null ? null : columns[chosen] ?? null;
   const minutes = columns.reduce((n, c) => n + c.minutes, 0);
+  // The period the shown session stands in, where the columns are periods.
+  const column = chosen === null ? null : bySession ? chosen : periods.groups.findIndex((g) => g.sessions.includes(chosen));
   const figures = session !== null && (
     <div className={styles.session}>
       <h3>{m.session(session.number)}, {session.day}</h3>
@@ -72,15 +74,13 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
         </ul>
         {actions}
       </header>
-      <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? onChoose : setPeriod} length={duration}
+      <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
         {...(rows.length === 0 ? {} : { under: (
-          <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={bySession ? chosen : null} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
+          <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
             kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
-        ) })}>
-        {bySession && figures}
-      </SessionColumns>
+        ) })} />
       {period !== null && !bySession && (
-        <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={onChoose} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
+        <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
       )}
     </section>
   );
