@@ -37,7 +37,7 @@ export type ToastSpot = { place: "bottom" | "rail" | "beside"; left?: number; wi
 
 export function toastSpot(card: HTMLElement, bell: HTMLElement | null): ToastSpot | null {
   if (bell === null || !visible(bell) || document.querySelector('[data-tool="focus"][data-focus-on]') !== null) return null;
-  if ([...document.querySelectorAll('[aria-modal="true"], dialog[open]')].some((node) => visible(node) && meet(node.getBoundingClientRect(), { left: 0, top: 0, right: innerWidth, bottom: innerHeight }))) return null;
+  if ([...document.querySelectorAll('[aria-modal="true"], dialog[open]')].some((node) => visible(node) && meet(node.getBoundingClientRect(), { top: 0, left: 0, right: innerWidth, bottom: innerHeight }))) return null;
   const phone = window.matchMedia(PHONE).matches;
   const field = document.activeElement?.closest(EDITABLE) ?? null;
   if (phone && field !== null) return null;
@@ -54,7 +54,7 @@ export function toastSpot(card: HTMLElement, bell: HTMLElement | null): ToastSpo
     const left = spot.left ?? (parseFloat(style.left) || 0) * scale;
     const width = spot.width ?? (parseFloat(style.width) || 0) * scale;
     const base = spot.bottom ?? (parseFloat(style.bottom) || 0) * scale;
-    const boxAt = (bottom: number): Box => ({ left, right: left + width, top: innerHeight - bottom - height, bottom: innerHeight - bottom });
+    const boxAt = (bottom: number): Box => ({ top: innerHeight - bottom - height, bottom: innerHeight - bottom, left, right: left + width });
     const found = under(card, boxAt(base), rail);
     if (spot.place === "rail" && (found.full || boxAt(base).top < EDGE)) return "full";
     let bottom = base;

@@ -414,7 +414,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const asleep = (e: NotificationEntry) => (snoozedRef.current.get(e.id) ?? 0) > Date.now();
     const fresh = entries.filter((e) => !e.read && !seen.current?.has(e.id) && !hiddenIn(hiddenNow.current, e) && !asleep(e) && isNewer(e, baseline.current));
     for (const e of entries) if (!asleep(e)) seen.current.add(e.id);
-    const shown = open || hushedNow.current ? [] : fresh.filter((e) => !leadsHere(e.href, window.location.href));
+    const shown = open || hushedNow.current ? [] : fresh.filter((e) => !leadsHere(e.href, document.URL));
     if (shown.length > 0) setToast((now) => joinArrivals(now, shown));
     // While the panel is open a new line slides in at its place instead.
     if (fresh.length > 0 && open && !calm()) setArrived(new Set(fresh.map((e) => e.id)));

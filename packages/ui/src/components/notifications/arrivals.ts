@@ -33,7 +33,7 @@ export const leadsHere = (href: string, here: string) => pathOf(href, here) === 
  */
 export function shareSeen(onSeen: (ids: readonly string[], giveWay: boolean) => void): { tell: (ids: readonly string[]) => void; close: () => void } {
   if (typeof BroadcastChannel === "undefined") return { tell: () => {}, close: () => {} };
-  const channel = new BroadcastChannel("ductura.notifications-seen");
+  const channel = new BroadcastChannel("ductura:notifications-seen");
   const me = Math.random();
   channel.onmessage = ({ data }: MessageEvent<{ from: number; ids: string[] }>) => onSeen(data.ids, data.from < me);
   return { tell: (ids) => channel.postMessage({ from: me, ids }), close: () => channel.close() };
