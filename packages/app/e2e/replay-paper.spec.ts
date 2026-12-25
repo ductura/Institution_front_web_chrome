@@ -1,6 +1,6 @@
 // The sheet of the replay is the editor's sheet: one work opened in both has the same paper, the same type and the same pages at
 // every width and on either theme of the sheet. Values are read from the drawn pages, so a rule changed on one side alone fails here.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { setTheme, settle } from "./a11y/check";
 import { longWork, openInEditor } from "./fixtures/long-work";
@@ -100,6 +100,29 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
       const { band, ground } = await bandOn(page, "[data-rp-window] article.sheet");
       expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
     }
+  });
+}
+
+// The comparison above skips the last block of a page, and where a page ends depends on the machine's fonts.
+for (const width of [390, 1440]) {
+  test(`the source under a table has the editor's space below it wherever the page ends, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const work = await longWork({ tables: true });
+    // In hundredths of the type: the stage's zoom rounds the editor's sheet by a part of a pixel.
+    const below = (source: Locator) => source.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return Math.round((parseFloat(style.marginBottom) / parseFloat(style.fontSize)) * 100);
+    });
+    await openInEditor(page, work.document);
+    await settle(page);
+    const editor = await below(page.locator(".ProseMirror [data-table-source]"));
+    expect(editor).toBeGreaterThan(0);
+
+    const { path } = await serveReplay(page, "student", work.replay);
+    await page.goto(path + "?promjena=1");
+    const replay = page.locator("[data-rp-window]");
+    await replay.getByLabel("Položaj u zapisu").press("End");
+    await expect.poll(() => below(replay.locator("[data-table-source]"))).toBe(editor);
   });
 }
 
