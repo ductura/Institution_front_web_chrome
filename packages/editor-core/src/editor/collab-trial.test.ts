@@ -11,15 +11,15 @@ import { describe, expect, it } from "vitest";
 
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
-import type { EvidenceSegment } from "../document/forensics/evidence-segment-v2";
+import type { EvidenceEventV4, EvidenceSegment, EvidenceSource } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
-import { CaptureError, EvidenceRecorder, type BuiltSegment, type CapturedChange } from "./capture";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
-import { confirmOwnSteps, isForeign, readForeignSteps, receiveForeignSteps, simultaneousPlugins } from "./foreign-steps";
+import { isForeign, simultaneousPlugins } from "./foreign-steps";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+import { UnsentChanges, type ReturnedText, type Shipment } from "./unsent-changes";
 
 type TrialVersion = 4 | 5;
 const zeroOf = (version: TrialVersion) => (version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()) as unknown as JcsJsonValue;
@@ -29,22 +29,17 @@ type TrialCounts = {
   stale: number;
   segments: number;
   bytes: number;
-  /** Own changes that changed nothing any more once moved over another writer's. */
-  nothingLeft: number;
-  /** Own changes the record could write only as one replacement of the changed range. */
-  rewritten: number;
-  /** Own changes the record could not write at all; taken back on the writer's sheet. */
-  takenBack: number;
-  /** Characters typed by a writer that never reached the work: the block under them was deleted. */
-  lostChars: number;
+  /** Characters a writer typed that never reached the work and were handed back: what they stood in was deleted. */
+  returnedChars: number;
   /** Characters another writer had already saved that a moved deletion took with it. */
   sweptChars: number;
 };
-const noCounts = (): TrialCounts => ({ stale: 0, segments: 0, bytes: 0, nothingLeft: 0, rewritten: 0, takenBack: 0, lostChars: 0, sweptChars: 0 });
+const noCounts = (): TrialCounts => ({ stale: 0, segments: 0, bytes: 0, returnedChars: 0, sweptChars: 0 });
 
 /** The server's rule of today: a segment is taken only on the exact last state, else `stale_base`. */
 class TrialServer {
-  readonly segments: { segment: EvidenceSegment; sha256: string; author: string }[] = [];
+  readonly segments: { revision: number; segment: Uint8Array; sha256: string; author: string; read: EvidenceSegment }[] = [];
+  private readonly keys = new Map<string, number>();
   private documentHash: string;
   constructor(version: TrialVersion) {
     this.documentHash = version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256;
@@ -52,33 +47,28 @@ class TrialServer {
   get revision() {
     return this.segments.length;
   }
-  get head() {
+  commit(author: string, shipment: Shipment): { status: "accepted"; revision: number } | { status: "stale_base" } {
+    const known = this.keys.get(shipment.clientTransactionId);
+    if (known !== undefined) return { status: "accepted", revision: known };
+    if (shipment.baseRevision !== this.revision) return { status: "stale_base" };
+    const read = JSON.parse(new TextDecoder().decode(shipment.segment)) as EvidenceSegment;
     const last = this.segments.at(-1);
-    return { predecessorSegmentHash: last?.sha256 ?? null, sequenceFrom: (last?.segment.sequenceTo ?? 0) + 1 };
-  }
-  commit(author: string, baseRevision: number, built: BuiltSegment): "committed" | "stale_base" {
-    if (baseRevision !== this.revision) return "stale_base";
-    const { segment } = built;
-    if (segment.predecessorSegmentHash !== this.head.predecessorSegmentHash || segment.sequenceFrom !== this.head.sequenceFrom || segment.initialDocumentHash !== this.documentHash) {
+    if (read.predecessorSegmentHash !== (last?.sha256 ?? null) || read.sequenceFrom !== (last?.read.sequenceTo ?? 0) + 1 || read.initialDocumentHash !== this.documentHash) {
       throw new Error("the segment does not continue the chain");
     }
-    this.segments.push({ segment, sha256: built.sha256, author });
-    this.documentHash = segment.finalDocumentHash;
-    return "committed";
+    const revision = this.revision + 1;
+    this.segments.push({ revision, segment: shipment.segment, sha256: shipment.segmentHash, author, read });
+    this.keys.set(shipment.clientTransactionId, revision);
+    this.documentHash = read.finalDocumentHash;
+    return { status: "accepted", revision };
   }
 }
 
-type Change = { at: number };
-type Pending = { origin: Change; steps: Step[] };
-const insertedChars = (step: Step) => (step instanceof ReplaceStep ? step.slice.content.textBetween(0, step.slice.content.size).length : 0);
-const removedChars = (doc: PmNode, step: Step) => (step instanceof ReplaceStep ? doc.textBetween(step.from, step.to).length : 0);
-
-/** One member's editor: the last confirmed document, and the changes the server has not confirmed yet. */
+/** One member's editor, with their changes the server has not confirmed yet. */
 class TrialWriter {
   readonly editor: Editor;
-  private readonly changes = new WeakMap<Transaction, Change>();
-  private confirmed: PmNode;
-  private revision = 0;
+  readonly unsent: UnsentChanges;
+  readonly returned: ReturnedText[] = [];
   private sent = 0;
 
   constructor(readonly name: string, private readonly version: TrialVersion, private readonly server: TrialServer, private readonly counts: TrialCounts, private readonly now: () => number) {
@@ -91,151 +81,56 @@ class TrialWriter {
     });
     const plugins = simultaneousPlugins(this.editor.extensionManager.plugins, name);
     this.editor.view.updateState(this.editor.state.reconfigure({ plugins }));
-    this.confirmed = this.editor.state.doc;
+    this.unsent = new UnsentChanges(this.editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
+      { documentId: "rad-izmisljeni", sessionId: `sesija-${name}`, evidenceProfileId: "profil-izmisljeni" }, () => `${name}-${this.sent += 1}`);
     this.editor.on("transaction", ({ transaction, appendedTransactions }) => {
-      if (isForeign(transaction)) return;
-      const change = { at: this.now() };
-      for (const tr of [transaction, ...appendedTransactions]) this.changes.set(tr, change);
+      if (!isForeign(transaction)) this.unsent.note([transaction, ...appendedTransactions], { source: this.source, at: this.now(), alone: false });
     });
   }
 
+  private source: EvidenceSource = "editor";
   get state() {
     return this.editor.state;
   }
-  dispatch(tr: Transaction) {
+  dispatch(tr: Transaction, source: EvidenceSource = "editor") {
+    this.source = source;
     this.editor.view.dispatch(tr);
   }
-
-  /** The unconfirmed changes, each with all its steps (the ids the editor gave the new blocks among them). */
-  private pending(): Pending[] {
-    const sendable = sendableSteps(this.state);
-    const out: Pending[] = [];
-    sendable?.steps.forEach((step, i) => {
-      const origin = this.changes.get(sendable.origins[i]!)!;
-      const last = out.at(-1);
-      if (last?.origin === origin) last.steps.push(step);
-      else out.push({ origin, steps: [step] });
-    });
-    return out;
-  }
   get waiting() {
-    return sendableSteps(this.state) !== null;
-  }
-
-  private receive(steps: readonly Step[]) {
-    if (receiveForeignSteps(this.editor, steps) !== "received") throw new Error("the sheet did not take the steps");
+    return this.unsent.waiting;
   }
 
   /** Puts others' segments into the sheet and moves our own changes over them. */
-  pull(): void {
-    const news = this.server.segments.slice(this.revision);
-    if (news.length === 0) return;
-    const read = readForeignSteps(this.confirmed, this.version, news.flatMap<{ steps: unknown }>(({ segment }) => segment.events));
-    if (!read.ok) throw new Error("unreadable segment");
-    const { steps, doc } = read;
-    const before = this.measure(this.confirmed);
-    this.receive(steps);
-    this.confirmed = doc;
-    this.revision = this.server.revision;
-    const after = this.measure(doc);
-    this.counts.lostChars += Math.max(0, before.inserted - after.inserted);
-    this.counts.sweptChars += Math.max(0, after.removed - before.removed);
+  async pull(): Promise<void> {
+    const before = this.removed();
+    if ((await this.unsent.receive(this.server.segments)) === "refused") throw new Error("the sheet did not take the segments");
+    this.counts.sweptChars += Math.max(0, this.removed() - before);
+    this.keep();
   }
-  private measure(from: PmNode) {
-    let doc = from;
-    let inserted = 0;
-    let removed = 0;
-    for (const step of this.pending().flatMap((change) => change.steps)) {
-      inserted += insertedChars(step);
-      removed += removedChars(doc, step);
-      doc = step.apply(doc).doc!;
-    }
-    return { inserted, removed };
+  private keep() {
+    const back = this.unsent.takeReturned();
+    this.returned.push(...back);
+    this.counts.returnedChars += back.reduce((sum, { text }) => sum + text.length, 0);
+  }
+  /** The characters our waiting changes take away: the library keeps the inverse of each beside it, and that one brings them back. */
+  private removed(): number {
+    const kept = this.state.plugins.map((plugin) => plugin.getState(this.state) as { unconfirmed?: { inverted: Step }[] } | undefined).find((value) => value?.unconfirmed);
+    return (kept?.unconfirmed ?? []).reduce((sum, { inverted }) => sum + (inverted instanceof ReplaceStep ? inverted.slice.content.textBetween(0, inverted.slice.content.size).length : 0), 0);
   }
 
-  private captured({ origin, steps }: Pending, from: PmNode): CapturedChange {
-    const docs: PmNode[] = [];
-    let after = from;
-    for (const step of steps) {
-      docs.push(after);
-      after = step.apply(after).doc!;
+  /** Offers the next shipment; `lost`: the server got it and its answer never came. */
+  async push(lost = false): Promise<void> {
+    const shipment = await this.unsent.next();
+    this.keep();
+    if (shipment === null) return;
+    const answer = this.server.commit(this.name, shipment);
+    if (lost) return this.unsent.answered(shipment.clientTransactionId, { status: "transport_error" });
+    this.unsent.answered(shipment.clientTransactionId, answer);
+    if (answer.status === "stale_base") this.counts.stale += 1;
+    else {
+      this.counts.segments += 1;
+      this.counts.bytes += shipment.segment.byteLength;
     }
-    return { steps, docs, after, source: "editor", at: origin.at };
-  }
-  /** The same change as one replacement of the range that differs. */
-  private asOneReplace(change: CapturedChange): CapturedChange {
-    const before = change.docs[0]!;
-    const start = before.content.findDiffStart(change.after.content)!;
-    let { a, b } = before.content.findDiffEnd(change.after.content)!;
-    const overlap = start - Math.min(a, b);
-    if (overlap > 0) { a += overlap; b += overlap; }
-    return { ...change, steps: [new ReplaceStep(start, a, change.after.slice(start, b))], docs: [before] };
-  }
-  private build(changes: readonly CapturedChange[]): Promise<BuiltSegment | null> {
-    const recorder = new EvidenceRecorder(undefined, this.version);
-    for (const change of changes) recorder.record(change);
-    recorder.close();
-    this.sent += 1;
-    return recorder.takeSegment({
-      documentId: "rad-izmisljeni", sessionId: `sesija-${this.name}`, segmentId: `${this.name}-${this.sent}`, evidenceProfileId: "profil-izmisljeni", ...this.server.head,
-    });
-  }
-
-  /**
-   * Closes a segment over the confirmed document and offers it. False once nothing waits.
-   * A change that cannot be written is written as one replacement, and only then taken back.
-   */
-  async push(): Promise<boolean> {
-    const pending = this.pending();
-    if (pending.length === 0) return false;
-    let doc = this.confirmed;
-    const changes = pending.map((change) => {
-      const captured = this.captured(change, doc);
-      doc = captured.after;
-      return captured;
-    });
-    const base = this.revision;
-    let count = changes.length;
-    let built: BuiltSegment | null = null;
-    try {
-      built = await this.build(changes);
-    } catch (error) {
-      if (!(error instanceof CaptureError)) throw error;
-      count = 1;
-      try {
-        built = await this.build(changes.slice(0, 1));
-      } catch {
-        try {
-          built = await this.build([this.asOneReplace(changes[0]!)]);
-          this.counts.rewritten += 1;
-        } catch {
-          this.counts.takenBack += 1;
-          const { steps, docs, after } = changes[0]!;
-          const undo = steps.map((step, i) => step.invert(docs[i]!)).reverse();
-          confirmOwnSteps(this.editor, steps.length);
-          this.receive(undo);
-          if (undo.reduce((held, step) => step.apply(held).doc!, after).eq(this.confirmed)) return true;
-          throw new Error("a change taken back left something behind");
-        }
-      }
-    }
-    const steps = pending.slice(0, count).flatMap((change) => change.steps);
-    if (built === null) {
-      this.counts.nothingLeft += 1;
-      confirmOwnSteps(this.editor, steps.length);
-      return true;
-    }
-    // One segment holds at most 30 s; the trial never waits that long.
-    if (this.server.commit(this.name, base, built) === "stale_base") {
-      this.counts.stale += 1;
-      return true;
-    }
-    this.counts.segments += 1;
-    this.counts.bytes += built.bytes.byteLength;
-    confirmOwnSteps(this.editor, steps.length);
-    this.confirmed = unmarkInlineAtoms(changes[count - 1]!.after);
-    this.revision = this.server.revision;
-    return true;
   }
 
   /** The exact document this editor holds, in the form the record hashes. */
@@ -251,9 +146,10 @@ async function settle(writers: readonly TrialWriter[], server: TrialServer): Pro
   for (let round = 0; round < 200; round++) {
     for (const writer of writers) {
       await writer.push();
-      writer.pull();
+      await writer.pull();
     }
-    if (writers.every((writer) => !writer.waiting) && writers.every((writer) => { writer.pull(); return true; })) return;
+    for (const writer of writers) await writer.pull();
+    if (writers.every((writer) => !writer.waiting)) return;
   }
   throw new Error(`still waiting after 200 rounds at revision ${server.revision}`);
 }
@@ -262,7 +158,7 @@ async function settle(writers: readonly TrialWriter[], server: TrialServer): Pro
 async function agreement(writers: readonly TrialWriter[], server: TrialServer, version: TrialVersion): Promise<"same" | "editors_differ" | "replay_differs"> {
   const held = await Promise.all(writers.map((writer) => writer.digest()));
   if (new Set(held).size !== 1) return "editors_differ";
-  const replayed = await replayEvidenceSegmentsV2(zeroOf(version), server.segments.map(({ segment }) => segment), createBrowserAcademicReplayer(version));
+  const replayed = await replayEvidenceSegmentsV2(zeroOf(version), server.segments.map(({ read }) => read), createBrowserAcademicReplayer(version));
   return replayed.ok && replayed.documentSha256 === held[0] ? "same" : "replay_differs";
 }
 
@@ -327,6 +223,22 @@ const EDITS: Edit[] = [
   },
 ];
 
+/** Which characters a writer typed, each used once in a whole trial, and where each came from. */
+type Typed = Map<string, { writer: TrialWriter; source: EvidenceSource; at: number }>;
+/** One edit that also writes down every new character, and those the writer took away again themselves. */
+function tracked(writer: TrialWriter, pick: (below: number) => number, typed: Typed, taken: Set<string>, at: number): void {
+  const held = new Set(writer.state.doc.textContent);
+  if (pick(2) === 0) {
+    const source: EvidenceSource = pick(3) === 0 ? "paste" : "editor";
+    const letters = Array.from({ length: 1 + pick(5) }, (_, i) => String.fromCodePoint(0xac00 + typed.size + i));
+    for (const letter of letters) typed.set(letter, { writer, source, at });
+    const [from, to] = pick(4) === 0 ? range(writer, pick) : [place(writer, pick)];
+    writer.dispatch(writer.state.tr.insertText(letters.join(""), from, Math.min(to ?? from, from + 5)), source);
+  } else EDITS[2 + pick(4)]!(writer, pick);
+  const left = new Set(writer.state.doc.textContent);
+  for (const letter of held) if (!left.has(letter)) taken.add(letter);
+}
+
 const TABLE = { rows: [["a", "b"], ["c", "d"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
 const source = (id: string, title: string) => ({
   id, type: "book", title, year: 2021, authors: [{ kind: "person", family: "Sintetična", given: "Ana" }], place: "Zagreb", publisher: "Sintetična naklada",
@@ -342,12 +254,12 @@ describe("writing together (IP-1 trial)", () => {
     expect(ana.state.doc.textContent).toContain("vrlo ");
     expect(ana.state.doc.childCount).toBe(4);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
-    expect(trial.counts).toMatchObject({ lostChars: 0, sweptChars: 0, takenBack: 0 });
+    expect(trial.counts).toMatchObject({ returnedChars: 0, sweptChars: 0 });
   });
 
-  // What the plan names as open (§3, items 6 and 7; §4). The editors agree and the replay is exact, but text is lost:
+  // What the plan names as open (§3, items 6 and 7; §4). The editors agree and the replay is exact, but not all of it stays:
   // each of these is turned round by its own task, IP-8 and IP-9.
-  it("known limit, IP-8: text typed into a paragraph another writer deleted is gone from the work", async () => {
+  it("known limit, IP-8: text typed into a paragraph another writer deleted is handed back, but no page shows it yet", async () => {
     const trial = await opening(5, 2);
     const [ana, ivo] = trial.writers as [TrialWriter, TrialWriter];
     const second = ana.state.doc.child(0).nodeSize;
@@ -356,7 +268,7 @@ describe("writing together (IP-1 trial)", () => {
     await ana.push();
     await settle(trial.writers, trial.server);
     expect(ivo.state.doc.textContent).not.toContain("važno");
-    expect(trial.counts.lostChars).toBe(5);
+    expect(ivo.returned.map(({ text }) => text)).toEqual(["važno"]);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
@@ -390,7 +302,7 @@ describe("writing together (IP-1 trial)", () => {
     ana.dispatch(ana.state.tr.setBlockType(1, 1, ana.state.schema.nodes.heading!, { level: 1 }));
     await ana.push();
     await settle(trial.writers, trial.server);
-    expect(trial.counts.takenBack).toBe(0);
+    expect(trial.counts.returnedChars).toBe(0);
     expect(ivo.state.doc.childCount).toBe(4);
     expect(new Set(ivo.state.doc.children.map((block) => block.attrs.nodeId as string)).size).toBe(4);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
@@ -425,13 +337,13 @@ describe("writing together (IP-1 trial)", () => {
             const a = performance.now();
             await writer.push();
             const b = performance.now();
-            writer.pull();
+            await writer.pull();
             push.push(b - a);
             pull.push(performance.now() - b);
           }
         }
       }
-      for (const writer of writers) writer.pull();
+      for (const writer of writers) await writer.pull();
       expect(await agreement(writers, server, 5)).toBe("same");
       const at = (values: number[], share: number) => Math.round([...values].sort((a, b) => a - b)[Math.floor(values.length * share)]! * 10) / 10;
       const segments = server.revision - opened;
@@ -464,6 +376,62 @@ describe("writing together (IP-1 trial)", () => {
         for (const writer of writers) writer.editor.destroy();
       }
       console.info(`v${version}: ${COLLISIONS} collisions, ${wrong.length} wrong`, JSON.stringify(total));
+      expect(wrong).toEqual([]);
+    }, 3_600_000);
+
+    // IP-4, attack 15: with lost answers, pastes and a clock that goes back.
+    it(`random collisions on schema v${version}: every character typed is recorded with its source and time, handed back, or taken away by its writer`, async () => {
+      const wrong: string[] = [];
+      const sums = { typed: 0, recorded: 0, returned: 0, lostAnswers: 0 };
+      for (let i = 0; i < COLLISIONS; i++) {
+        const pick = random(SEED + 500_000 + i);
+        let clock = 1_800_000_000_000;
+        const { server, writers } = await opening(version, 2 + pick(3), () => clock);
+        const typed: Typed = new Map();
+        const taken = new Set<string>();
+        try {
+          for (let turn = 0; turn < 4; turn++) {
+            for (const writer of writers) for (let n = 1 + pick(4); n > 0; n--) {
+              // Only forward for what is compared below: a clock that goes back is held at the last time, tested by itself (attack 11).
+              clock += pick(2_000);
+              tracked(writer, pick, typed, taken, clock);
+            }
+            for (const writer of writers) {
+              const lost = pick(3) === 0;
+              if (lost) sums.lostAnswers += 1;
+              await writer.push(lost);
+              if (pick(2) === 0) await writer.pull();
+            }
+          }
+          await settle(writers, server);
+          if ((await agreement(writers, server, version)) !== "same") throw new Error("not one text");
+          const recorded = new Set<string>();
+          for (const { read } of server.segments) for (const event of read.events as EvidenceEventV4[]) {
+            const whose = read.sessionId.slice("sesija-".length);
+            for (const letter of JSON.stringify(event.steps.filter((step) => "slice" in step)).match(/[\uac00-\ud7a3]/gu) ?? []) {
+              const origin = typed.get(letter)!;
+              if (recorded.has(letter)) continue;
+              recorded.add(letter);
+              if (origin.writer.name !== whose || origin.source !== event.source) throw new Error(`${letter} is recorded as ${whose}, ${event.source}`);
+              const minute = new Date(Math.floor(origin.at / 60_000) * 60_000).toISOString();
+              if (minute < read.observedStartedAt || minute > read.observedEndedAt) throw new Error(`${letter} is recorded in another minute`);
+            }
+          }
+          const text = writers[0]!.state.doc.textContent;
+          for (const [letter, { writer }] of typed) {
+            const back = writer.returned.filter((item) => item.text.includes(letter)).length;
+            if (back > 1 || (back === 1 && text.includes(letter))) throw new Error(`${letter} is handed back and in the work`);
+            if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
+            sums.returned += back;
+          }
+          sums.typed += typed.size;
+          sums.recorded += recorded.size;
+        } catch (error) {
+          wrong.push(`${SEED + 500_000 + i}: ${(error as Error).message}`);
+        }
+        for (const writer of writers) writer.editor.destroy();
+      }
+      console.info(`v${version}: ${COLLISIONS} collisions by character, ${wrong.length} wrong`, JSON.stringify(sums));
       expect(wrong).toEqual([]);
     }, 3_600_000);
   }
