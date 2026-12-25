@@ -43,3 +43,16 @@ describe.each(GOLDEN_IDS)("the golden record %s", (id) => {
     expect((await buildReplayPlayer({ ...record, segments }, createBrowserReplayStepsV4())).ok).toBe(false);
   });
 });
+
+it("keeps the formula and the table of the technical record, put in from dialogs and so with no observed source", async () => {
+  const player = await buildReplayPlayer((await goldenRecord("technical")).record, createBrowserReplayStepsV4());
+  if (!player.ok) throw new Error(player.reason);
+  type AttrNode = { type: string; attrs?: Record<string, unknown>; content?: AttrNode[] };
+  const nodes = (node: AttrNode): AttrNode[] => [node, ...(node.content ?? []).flatMap(nodes)];
+  const all = nodes(player.documentAt(player.total) as unknown as AttrNode);
+  expect(all.filter((node) => node.type === "inlineFormula").map((node) => node.attrs?.tex)).toEqual(["F = m a"]);
+  expect(all.filter((node) => node.type === "table").map((node) => node.attrs?.rows)).toEqual([[["Masa", "Sila"], ["2", "19,6"], ["4", "39,2"]]]);
+  const sources = player.entries.flatMap((e) => (e.entry === "change" ? [e.change.source] : []));
+  // The formula is one change; the table is three: the blocks and the identifiers the editor writes on the two new ones.
+  expect(sources.flatMap((source, i) => (source === "editor" ? [] : [`${i + 1} ${source}`]))).toEqual(["4 unattributed", "11 unattributed", "12 unattributed", "13 unattributed"]);
+});

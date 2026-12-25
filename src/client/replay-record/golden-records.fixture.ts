@@ -40,10 +40,14 @@ const takeBack = (characters: number): V4Edit => (state) => {
   const end = state.doc.content.size - 1;
   return state.tr.delete(end - characters, end);
 };
-const formula = (tex: string): V4Edit => (state) => state.tr.insert(state.doc.content.size - 1, state.schema.nodes.inlineFormula!.create({ tex }));
-const table = (rows: string[][]): V4Edit => (state) => state.tr.insert(state.doc.content.size, state.schema.nodes.table!.create({
-  nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", rows, header: true, stripes: true, landscape: false,
-}));
+/** Put in from a dialog, with no key in the text, so the editor observes no source (`sourceOfChange`). */
+const fromDialog = (edit: V4Edit): V4RecordedEdit => ({ source: "unattributed", edit });
+const formula = (tex: string) => fromDialog((state) => state.tr.insert(state.doc.content.size - 1, state.schema.nodes.inlineFormula!.create({ tex })));
+/** As the editor's own command: a table at the end of the work gets an empty paragraph after it, in the same change. */
+const table = (rows: string[][]) => fromDialog((state) => state.tr.insert(state.doc.content.size, [
+  state.schema.nodes.table!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", rows, header: true, stripes: true, landscape: false }),
+  state.schema.nodes.paragraph!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2" }),
+]));
 
 const PLANS: readonly Plan[] = [
   {
@@ -77,8 +81,8 @@ const PLANS: readonly Plan[] = [
   },
   {
     id: "technical",
-    headHash: "a00ffeb5be37c76e8a04eaaa0457ea6eab3488f3d1e05e84a3d3c58ea7aa18c4",
-    paragraphs: ["Ogledni zakon glasi , a mjerenja su u tablici."],
+    headHash: "5816ea39326fa41ff2e2281477ebcfa07066b1ddf9b93aeb4cccb0d31a7b215d",
+    paragraphs: ["Ogledni zakon glasi , a mjerenja su u tablici.", ""],
     segments: [
       { at: "2026-12-09T10:00:00.000Z", sessionId: "sesija-1", events: [...typed("Ogledni zakon glasi "), formula("F = m a"), ...typed(", a mjerenja su u tablici.")] },
       { at: "2026-12-09T10:10:00.000Z", sessionId: "sesija-1", events: [table([["Masa", "Sila"], ["2", "19,6"], ["4", "39,2"]])] },
