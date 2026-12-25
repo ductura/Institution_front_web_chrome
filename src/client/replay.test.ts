@@ -151,7 +151,7 @@ describe("optional replay events from the current server", () => {
       expect(await loadReplay(DOC, () => true, scripted([ok(first), ok(page)]).fetcher)).toEqual({ kind: "unavailable" });
     }
     const typing = { ...pageOf(one, 2, 2), restores: { [one.hashes[2]!]: restore } };
-    expect(await loadReplay(DOC, () => true, scripted([ok(pageOf(one, 0, 2)), ok(typing)]).fetcher)).toEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(pageOf(one, 0, 2)), ok(typing)]).fetcher)).toEqual({ kind: "damaged", part: null, parts: 3 });
   });
 
   it("drops annotations when the record changes and the reader restarts", async () => {
@@ -170,7 +170,7 @@ describe("optional replay events from the current server", () => {
   it("keeps integrity checks when the documented maps are empty", async () => {
     const tampered = { ...pageOf(one, 0, 3), ...noEvents,
       segments: [one.segments[0], one.segments[1].replace("\"Y\"", "\"W\""), one.segments[2]] };
-    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toEqual({ kind: "damaged", part: 3, parts: 3 });
     expect(parseReplayPage({ ...pageOf(one, 0, 2), ...noEvents, unexpected: {} }, 0, null)).toBeNull();
     const wrongHead = scripted([ok({ ...pageOf(one, 0, 2), ...noEvents }), ok({ ...pageOf(other, 2, 2), ...noEvents })]);
     expect(await loadReplay(DOC, () => true, wrongHead.fetcher)).toEqual({ kind: "unavailable" });
@@ -475,7 +475,7 @@ describe("loadReplay (DAN-537)", () => {
 
   it("is unavailable, never partly shown, when the record fails a check", async () => {
     const tampered = { ...pageOf(one, 0, 3), segments: [one.segments[0], one.segments[1].replace("\"Y\"", "\"W\""), one.segments[2]] };
-    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "damaged", part: 3, parts: 3 });
   });
 
   it("passes signed out and not found through", async () => {
@@ -518,13 +518,13 @@ describe("the text of the first page while the rest is read (ARH-R1)", () => {
   it("gives nothing of a first page that fails a check, and the record is refused", async () => {
     const seen: (ReplayBeginning | null)[] = [];
     const { fetcher } = scripted([ok(tamper(pageOf(one, 0, 2), "\"X\"", "\"W\"")), ok(pageOf(one, 2, 1))]);
-    expect(await loadReplay(DOC, () => true, fetcher, (beginning) => { seen.push(beginning); })).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, fetcher, (beginning) => { seen.push(beginning); })).toStrictEqual({ kind: "damaged", part: 2, parts: 3 });
     expect(seen).toStrictEqual([]);
   });
 
   it("a fault on a later page still refuses the whole record, though the first page was in order", async () => {
     const { fetcher } = scripted([ok(pageOf(one, 0, 1)), ok(tamper(pageOf(one, 1, 2), "\"Z\"", "\"W\""))]);
-    expect(await loadReplay(DOC, () => true, fetcher, () => undefined)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, fetcher, () => undefined)).toStrictEqual({ kind: "damaged", part: null, parts: 3 });
   });
 
   it("a missing later page refuses the record, and nothing of it is shown afterwards", async () => {
@@ -640,22 +640,22 @@ describe("replay of a work of document v3 (INT-23)", () => {
 
   it("stays fail-closed: a changed v3 segment, or a start document of another schema", async () => {
     const tampered = { ...pageV3(v3, 0, 2), segments: [v3.segments[0], v3.segments[1]!.replace("rečenica", "recenica")] };
-    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "damaged", part: null, parts: 2 });
     const v1Start = pageV3(v3, 0, 2, REVISION_ZERO_JCS);
-    expect(await loadReplay(DOC, () => true, scripted([ok(v1Start)]).fetcher)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(v1Start)]).fetcher)).toStrictEqual({ kind: "damaged", part: 1, parts: 2 });
     expect(await buildReplayTimeline(recordV3(v3, REVISION_ZERO_JCS), createBrowserReplayStepsV3()))
-      .toStrictEqual({ ok: false, reason: "document_mismatch" });
+      .toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
     // The v3 revision 0 under the wrong hash is no start either.
     expect(await buildReplayTimeline(recordV3(v3, V3_START_JCS.replace("[]}", "[] }")), createBrowserReplayStepsV3()))
-      .toStrictEqual({ ok: false, reason: "document_mismatch" });
+      .toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
   });
 
   it("each replayer refuses the other's format: v3 is never read as v1, nor v1 as v3", async () => {
     // Each segment is checked against the replayer's own format, so it is no segment of the other.
     expect(await buildReplayTimeline(recordV3(v3), createBrowserReplayStepsV1()))
-      .toStrictEqual({ ok: false, reason: "invalid_segment" });
+      .toStrictEqual({ ok: false, reason: "invalid_segment", segment: 0 });
     const v1 = { startDocument: jcsOf(start), segments: one.segments, head: one.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
-    expect(await buildReplayTimeline(v1, createBrowserReplayStepsV3())).toStrictEqual({ ok: false, reason: "invalid_segment" });
+    expect(await buildReplayTimeline(v1, createBrowserReplayStepsV3())).toStrictEqual({ ok: false, reason: "invalid_segment", segment: 0 });
   });
 });
 
@@ -730,19 +730,19 @@ describe("replay of a work of document v4 (the new editor)", () => {
 
   it("stays fail-closed: a changed v4 segment, or a start document of another schema", async () => {
     const tampered = { ...pageV4(v4, 0, 2), segments: [v4.segments[0], v4.segments[1]!.replace("Drugi", "Druga")] };
-    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toStrictEqual({ kind: "damaged", part: null, parts: 2 });
     expect(await loadReplay(DOC, () => true, scripted([ok(pageV4(v4, 0, 2, V3_START_JCS))]).fetcher))
-      .toStrictEqual({ kind: "unavailable" });
+      .toStrictEqual({ kind: "damaged", part: 1, parts: 2 });
     expect(await buildReplayTimeline(recordV4(v4, V3_START_JCS), createBrowserReplayStepsV4()))
-      .toStrictEqual({ ok: false, reason: "document_mismatch" });
+      .toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
   });
 
   it("each replayer refuses the other's format: v4 is never read as v3, nor v3 as v4", async () => {
     expect(await buildReplayTimeline(recordV4(v4), createBrowserReplayStepsV3()))
-      .toStrictEqual({ ok: false, reason: "invalid_segment" });
+      .toStrictEqual({ ok: false, reason: "invalid_segment", segment: 0 });
     const v3 = await buildRecordV3([[typeAtV3(1, "Sintetična")]]);
     const recordV3 = { startDocument: V3_START_JCS, segments: v3.segments, head: v3.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
     expect(await buildReplayTimeline(recordV3, createBrowserReplayStepsV4()))
-      .toStrictEqual({ ok: false, reason: "invalid_segment" });
+      .toStrictEqual({ ok: false, reason: "invalid_segment", segment: 0 });
   });
 });

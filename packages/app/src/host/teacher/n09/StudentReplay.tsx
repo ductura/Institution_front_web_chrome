@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { positionScope } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { useReplay } from "@/components/replay/ReplayView";
+import { damageWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
@@ -33,8 +34,8 @@ export default function StudentReplay({ documentId, title = null, session, targe
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? <PageState kind="empty" text={t.empty} />
       : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
-  } else if (outcome.kind === "unavailable") {
-    body = <PageState kind="error" text={`${t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
+  } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
+    body = <PageState kind="error" text={`${outcome.kind === "damaged" ? damageWords(outcome) : t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
   return (
     <>

@@ -2683,6 +2683,8 @@ export const hr = {
     loading: "Učitavam promjene rada.",
     empty: "Nema zabilježenih promjena.",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
+    damaged: "Zapis promjena ne slaže se s provjerom, pa reprodukcija nije prikazana. To govori samo o zapisu, ne o tome kako je rad pisan.",
+    damagedAt: "Prvo neslaganje je u dijelu {part} od {parts}.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
     retry: "Pokušaj ponovno",
     notFound: "Reprodukcija nije dostupna ovom računu.",

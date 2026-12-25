@@ -133,7 +133,10 @@ describe("the direct player and HTTP reader share annotation validation", () => 
     ];
     for (const value of cases) {
       expect(await play(value)).toMatchObject({ ok: false });
-      expect(await load(value)).toEqual({ kind: "unavailable" });
+      // An answer that is not a page at all is `unavailable`; a page whose mark contradicts the record is `damaged` (R-73).
+      const refused = await load(value);
+      expect(["unavailable", "damaged"]).toContain(refused.kind);
+      expect(refused).not.toHaveProperty("player");
     }
   });
 
@@ -172,9 +175,9 @@ describe("the direct player and HTTP reader share annotation validation", () => 
       const value = { ...record, segments: [...built.segments.slice(0, 2), text], head: { segmentCount: 3, segmentHash: hash },
         restores: { [hash]: restore } };
       expect(await play(value)).toMatchObject({ ok: false });
-      expect(await load(value)).toEqual({ kind: "unavailable" });
+      expect(await load(value)).toEqual({ kind: "damaged", part: 3, parts: 3 });
     }
-    expect(await load({ ...record, segments: [built.segments[0]! + " ", ...built.segments.slice(1)] })).toEqual({ kind: "unavailable" });
+    expect(await load({ ...record, segments: [built.segments[0]! + " ", ...built.segments.slice(1)] })).toEqual({ kind: "damaged", part: 1, parts: 3 });
   });
 });
 

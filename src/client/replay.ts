@@ -391,14 +391,22 @@ export function replayStepsFor(record: Pick<ReplayRecord, "segments">): ReplaySt
   return typeof format === "string" && Object.hasOwn(STEP_REPLAYERS, format) ? STEP_REPLAYERS[format]!() : null;
 }
 
+/**
+ * R-73: the record was read whole, but it does not agree with itself or with the submitted text. `part` is the place of the
+ * first segment that does not (from 1, of `parts`), null when the disagreement has no place of its own. It says something of
+ * the record and nothing of its writer, and is never a lost connection.
+ */
+export type ReplayDamage = { kind: "damaged"; part: number | null; parts: number };
+
 export type ReplayOutcome =
+  | ReplayDamage
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
 /**
  * The one entry both views call: the record read and verified, then replayed.
  * There is no input about who looks; a record that fails any check is
- * `unavailable`, never shown in part. While a record of more than one page is
+ * `damaged`, never shown in part. While a record of more than one page is
  * still on its way, `showBeginning` is given its first page's text (ARH-R1).
  */
 export async function loadReplay(
@@ -412,5 +420,11 @@ export async function loadReplay(
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);
-  return player.ok ? { kind: "ok", player, sessions: read.sessions } : { kind: "unavailable" };
+  return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
+}
+
+/** What a refused record is called. A format this version does not read is no damage: a newer version may read it. */
+export function refusalOf(player: Extract<ReplayPlayer, { ok: false }>, record: Pick<ReplayRecord, "segments">): ReplayDamage | { kind: "unavailable" } {
+  if (player.reason === "unsupported_format") return { kind: "unavailable" };
+  return { kind: "damaged", part: player.segment === undefined ? null : player.segment + 1, parts: record.segments.length };
 }
