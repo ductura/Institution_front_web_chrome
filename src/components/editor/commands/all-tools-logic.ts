@@ -44,10 +44,10 @@ export function toolSections(commands: readonly ToolCommand[], { query, tab = AL
     if (!match(`${command.label} ${command.disabled ? "" : command.hint ?? ""} ${command.keys ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
-  const top = typed ? bestTools([...shown].sort((a, b) => order(a) - order(b)), query)
+  const lead = typed ? bestTools([...shown].sort((a, b) => order(a) - order(b)), query)
     : tab === ALL_TOOLS ? recent.map((id) => shown.find((command) => command.id === id)).filter((command) => command !== undefined).slice(0, MAX_RECENT) : [];
-  const rest = shelved(shown.filter((command) => !top.includes(command)), typed ? ALL_TOOLS : tab);
-  return top.length > 0 ? [{ title: typed ? bestTitle : recentTitle, items: top }, ...rest] : rest;
+  const rest = shelved(shown.filter((command) => !lead.includes(command)), typed ? ALL_TOOLS : tab);
+  return lead.length > 0 ? [{ title: typed ? bestTitle : recentTitle, items: lead }, ...rest] : rest;
 }
 
 /**
