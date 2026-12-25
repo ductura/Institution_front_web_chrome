@@ -12,6 +12,7 @@ import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
 import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
+import "../../../editor/table/table-sheet.css";
 import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
@@ -179,10 +180,10 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const [head, ...rest] = node.rows;
   const body = node.header ? rest : node.rows;
   return (
-    <table>
+    <div data-rich="table"><table>
       <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
-    </table>
+    </table></div>
   );
 }

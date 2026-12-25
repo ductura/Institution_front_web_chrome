@@ -37,6 +37,12 @@ for (const role of ["student", "teacher"] as const) {
     await expect(sheet).toContainText("Četvrti");
     await expect(sheet).toContainText("Ogledni prikaz");
     expect(await player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    // The table of every sheet: a line around each cell.
+    expect(await sheet.locator('[data-rich="table"]').evaluate((block) => {
+      const css = (element: Element) => getComputedStyle(element);
+      return [css(block.querySelector("table")!).borderTopStyle, css(block.querySelector("table")!).borderBottomStyle,
+        [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient") && css(cell).textAlign === "start")];
+    })).toEqual(["solid", "solid", true]);
     for (const [selector] of [...changes].reverse()) {
       await slider.press("ArrowLeft");
       await expect(sheet.locator(selector)).toHaveCount(0);

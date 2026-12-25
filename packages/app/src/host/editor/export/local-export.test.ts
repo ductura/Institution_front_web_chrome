@@ -6,6 +6,8 @@ import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/
 import { sha256Hex } from "../attachments/model";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { texCitationsOf } from "../stem/latex-export-menu";
+import { readFormatRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
 import { readZip } from "./local-lekta.mjs";
 import { listPlaces } from "./local-model";
@@ -130,25 +132,41 @@ describe("LM-E1-WEB local .docx", () => {
     };
     expect(await orderOf()).toEqual([
       ["Podaci", "<w:tbl>", "Izvor: zbirka", "<w:drawing>", "Prikaz", "Izvor: zbirka"], ["Podaci", "<table>", "Izvor: zbirka", "<img ", "Prikaz", "Izvor: zbirka"]]);
-    expect(await orderOf({ table: "below", figure: "above" })).toEqual([
+    expect(await orderOf({ table: "below", figure: "above", tableLines: "grid" })).toEqual([
       ["<w:tbl>", "Podaci", "Izvor: zbirka", "Prikaz", "<w:drawing>", "Izvor: zbirka"], ["<table>", "Podaci", "Izvor: zbirka", "Prikaz", "<img ", "Izvor: zbirka"]]);
   });
 
-  // Faculty guides draw a table with lines above, under the heading row and below, and none down the sides.
-  it("draws a table with three lines and no vertical ones, in the file and on the printed page", async () => {
-    const { body } = await docxOf(await work());
-    const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
-    expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(["top", "bottom"]);
-    const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
-    expect(rows).toEqual([["bottom", "bottom"], []]);
-    expect(body).not.toMatch(/<w:(left|right|insideH|insideV) w:val/);
+  // The usual table has a line around every cell; some faculties ask for three: above, under the heading row and below.
+  it.each([["grid", ["top", "left", "bottom", "right", "insideH", "insideV"], [[], []]], ["three", ["top", "bottom"], [["bottom", "bottom"], []]]] as const)(
+    "draws the lines of a table as the faculty wants them (%s), in the file and on the printed page", async (tableLines, around, own) => {
+      const extra = { captions: { table: "above", figure: "below", tableLines } } as const;
+      const { body } = await docxOf(await work(), extra);
+      const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
+      expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(around);
+      const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
+      expect(rows).toEqual(own);
 
-    const out = await exportLocalPrint(await requestOf(await work()));
-    if (!out.ok) throw new Error(out.reason);
-    expect(out.html).toContain("border:solid #000;border-width:1px 0}");
-    expect(out.html).toContain("th{border-bottom:1px solid #000}");
-    expect(out.html).toContain("vertical-align:top}");
-    expect(out.html).not.toContain("th,td{border");
+      const out = await exportLocalPrint(await requestOf(await work(), extra));
+      if (!out.ok) throw new Error(out.reason);
+      expect(out.html).toContain("border:solid #000;border-width:1px 0}");
+      expect(out.html).toContain("vertical-align:top}");
+      expect(out.html.includes("th{border-bottom:1px solid #000}")).toBe(tableLines === "three");
+      expect(out.html.includes("th,td{border:1px solid #000}")).toBe(tableLines === "grid");
+    });
+
+  // One answer of the server decides for both: the sheet reads its lines from `captions` of the page, and so does the file.
+  it.each([["three", "three"], ["grid", "grid"], [undefined, "grid"]] as const)("the sheet and the file draw the same lines from one answer (%s)", async (sent, lines) => {
+    const answer = {
+      wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+      facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [], ...(sent && { tableLines: sent }) },
+    };
+    const captions = facultyPageFormat(await readFormatRules("a-1", async () => ({ ok: true, body: answer })))?.captions;
+    expect(captions?.tableLines).toBe(lines);
+    const { body } = await docxOf(await work(), { captions });
+    expect(/<w:tblBorders>.*?<w:insideV .*?<\/w:tblBorders>/.test(body)).toBe(lines === "grid");
+    const print = await exportLocalPrint(await requestOf(await work(), { captions }));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html.includes("th,td{border:1px solid #000}")).toBe(lines === "grid");
   });
 
   // The same rule as in the exports of the server (DAN-1678).

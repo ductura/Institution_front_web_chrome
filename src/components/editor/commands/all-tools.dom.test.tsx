@@ -71,6 +71,16 @@ describe("Svi alati", () => {
     expect(document.body.textContent).toContain("Nema rezultata.");
   });
 
+  it("finds a tool by Word's name without showing it, and Enter runs it", () => {
+    render();
+    type("find and replace");
+    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
+    press("Enter");
+    expect(onRun).toHaveBeenCalledWith("find");
+  });
+
   it("moves with the arrow keys over runnable entries only and runs the active one on Enter", () => {
     render();
     press("ArrowDown");
