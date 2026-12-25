@@ -3,8 +3,9 @@
 import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV4 } from "@/editor";
+import { createEditorExtensionsV2, createEditorExtensionsV4 } from "@/editor";
 import { DEFAULT_SHORTCUT_SETTINGS } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
+import { toolSections } from "./all-tools-logic";
 import { editorCommandsHr as text } from "./messages.hr";
 import { paletteActions } from "./palette";
 import { toolLine } from "./tool-line";
@@ -48,6 +49,21 @@ describe("the line under a tool", () => {
       expect(line, command.id).toBeTruthy();
       expect(about, command.id).not.toContain(line);
     }
+  });
+
+  it("says Esc for the way out of focus, and that an older document has no tables", () => {
+    expect(toolLine({ id: "focus", label: "Izađi", group: "Pogled", hint: "Esc" }, { ...DEFAULT_SHORTCUT_SETTINGS, enabled: false }, false).line).toBe("Esc");
+    const older = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2() });
+    expect(paletteActions(older, () => {}).find(({ id }) => id === "table")?.hint).toBe(text.sample.newSchema);
+    older.destroy();
+  });
+
+  it("is found by its shortcut, and never by the reason it is grey", () => {
+    const find = (query: string) => toolSections([
+      { id: "a", label: "Poveznica", group: "Umetanje", keys: "Ctrl+Shift+K" }, { id: "b", label: "Slika", group: "Umetanje", disabled: true, hint: text.sample.notHere },
+    ], query, [], "").flatMap(({ items }) => items.map(({ id }) => id));
+    expect(find("ctrl+shift+k")).toEqual(["a"]);
+    expect(find("stranici")).toEqual([]);
   });
 
   it("keeps a chapter and a source as they are, and a menu's mark out of the text", () => {

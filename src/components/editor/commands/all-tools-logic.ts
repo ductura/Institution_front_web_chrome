@@ -23,8 +23,8 @@ export const MAX_RECENT = 4;
 /** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
 export const MAX_SEARCH_ONLY = 20;
 
-/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. */
-export type ToolCommand = Command & { was?: string; also?: string };
+/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. `keys`: the shortcut shown under it. */
+export type ToolCommand = Command & { was?: string; also?: string; keys?: string };
 
 export type ToolSection = { title: string; items: ToolCommand[]; recent?: true };
 
@@ -40,7 +40,8 @@ export function toolSections(commands: readonly ToolCommand[], query: string, re
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
-    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
+    // Why a tool is grey is no name of it: "stranica" must not find all that this page does not offer.
+    if (!match(`${command.label} ${command.disabled ? "" : command.hint ?? ""} ${command.keys ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const byId = new Map(shown.map((command) => [command.id, command]));

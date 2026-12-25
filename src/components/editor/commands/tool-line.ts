@@ -23,6 +23,7 @@ const KEYS = /^(?:(?:Ctrl|Cmd|⌘|Ctrl\/⌘|Alt|Shift)\+|Esc$|›$)/u;
 export function toolLine(command: ToolCommand, settings: ShellShortcutSettings, mac: boolean): { line?: string; about?: string } {
   const about = command.hint && !KEYS.test(command.hint) ? command.hint : undefined;
   if (command.searchOnly) return { about };
+  if (command.hint === "Esc") return { line: "Esc" };
   if (command.disabled && about) return { line: FIRST[about] ?? about };
   // A tool only the row has keeps the shortcut the row shows, which knows a tablet and an unknown keyboard too.
   if (command.id.startsWith("bar:") && command.hint && !about && command.hint !== "›") return { line: command.hint };

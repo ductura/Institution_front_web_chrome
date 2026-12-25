@@ -91,7 +91,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const offered = slashCommandsOf(editor);
   const tools = editorToolbarActions.get(editor);
   // What the page does not offer just now says so, and not what it would do.
-  const unless = (offers: boolean, hint?: string) => offers ? hint : text.sample.notHere;
+  const unless = (offers: boolean, hint?: string, node?: string) => offers ? hint : node && !editor.schema.nodes[node] ? text.sample.newSchema : text.sample.notHere;
   const later = (fn?: () => void) => fn && (() => { setTimeout(fn, 0); });
   const selected = !editor.state.selection.empty;
   const numbered = SHORTCUTS.find(({ id }) => id === "numberedList");
@@ -168,9 +168,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("copy", text.copyWork, () => { void copyText(editor); }),
     action("cite", t.toolbar.insertItems.cite, edit(() => insertSourceAction(editor, "cite")), text.citeHint, !state.editable),
     action("newSource", t.toolbar.insertItems.newSource, edit(() => insertSourceAction(editor, "newSource")), text.newSourceHint, !state.editable),
-    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]), unless(!!tools?.[key], text.insertHint))),
-    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), unless(!!offered.fusnota, text.insertHint), !state.editable || !offered.fusnota),
-    action("xref", t.toolbar.insertItems.xref, later(offered.ref), unless(!!offered.ref, text.insertHint), !state.editable || !offered.ref),
+    ...(["table", "image"] as const).map((key) => action(key, t.toolbar.insertItems[key], later(tools?.[key]), unless(!!tools?.[key], text.insertHint, key))),
+    action("footnote", t.toolbar.insertItems.footnote, later(offered.fusnota), unless(!!offered.fusnota, text.insertHint, "footnote"), !state.editable || !offered.fusnota),
+    action("xref", t.toolbar.insertItems.xref, later(offered.ref), unless(!!offered.ref, text.insertHint, "crossReference"), !state.editable || !offered.ref),
     // ED-122: Fraza opens "Fraze" through "/fraza" (ED-94), whenever the toolbar offers it.
     action("phrase", text.phrase, later(offered.fraza), unless(!!offered.fraza, text.phraseHint), !state.editable || !offered.fraza),
     // A comment stands on the selected text, as the selection bubble's Komentar.

@@ -64,7 +64,10 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
 
   const narrow = useNarrow(open);
   // The sample's own names where the command is the sample's; ours keep their label (tool-names.ts).
-  const named = useMemo(() => withToolNames(commands), [commands]);
+  const named = useMemo(() => {
+    const now = currentShortcutSettings();
+    return withToolNames(commands).map((command) => (command.disabled ? command : { ...command, keys: toolLine(command, now, onMac()).line }));
+  }, [commands]);
   const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
   const settings = currentShortcutSettings();
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
