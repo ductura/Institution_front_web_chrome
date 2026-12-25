@@ -82,6 +82,19 @@ test("v4 with ductura-underline persists the selected text's underline across a 
   }
 });
 
+test("the palette runs underline while its button stands in the bar (NAR-1)", async ({ page }) => {
+  const { line, underline } = await openWork(page, true);
+  await expect(underline).toBeVisible();
+  await line.click({ clickCount: 3 });
+  await page.keyboard.press("Control+k");
+  const { search, list, dialog } = allTools(page);
+  await search.fill("podcrtano");
+  await expect(list.getByRole("option", { name: /^Podcrtano/ })).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(line.locator("u")).toHaveText(text);
+});
+
 test("v4 without the header keeps bold available and does not offer underline", async ({ page }) => {
   const { line, bold, underline } = await openWork(page, false);
   await line.click();

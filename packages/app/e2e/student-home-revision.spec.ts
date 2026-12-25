@@ -7,7 +7,7 @@ const work = `/aplikacija/student/radni-prostor/${T3}`;
 const receipt = `${work}/predaja/potvrda`;
 
 for (const width of [390, 1280]) {
-  test(`Moji zadaci: recommendation and row agree through revision and resubmission (${width}px)`, async ({ page }) => {
+  test(`Moji zadaci: the row and the open task agree through revision and resubmission (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
     const server = generatedServer("puno");
@@ -29,24 +29,33 @@ for (const width of [390, 1280]) {
       if (result !== "hang") return route.fulfill(result);
     });
     await page.goto("/aplikacija/student/moji-zadaci");
+    // The page opens on the returned work: beside the list on a computer, under its row on a phone.
     const next = page.locator("[data-next-step]");
-    const row = page.locator(`li[data-return-row="${T3}"]`);
-    const revise = row.getByRole("link", { name: /Nastavi doradu/ });
-    await expect(next.getByRole("link", { name: /Nastavi doradu/ })).toHaveAttribute("href", work);
+    const row = page.locator(`#mz-${T3}`);
+    const task = page.getByRole("region", { name: "Odabrani zadatak" });
+    const revise = page.getByRole("link", { name: /^Nastavi doradu: / });
+    await expect(next).toHaveAttribute("data-next-step", "dorada");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toContainText("Na doradi");
+    await expect(revise).toHaveCount(1);
     await expect(revise).toBeVisible();
     await expect(revise).toHaveAttribute("href", work);
-    await expect(row).toContainText("14:25");
-    const previous = row.getByRole("link", { name: /Prethodna predaja/ });
+    await expect(task).toContainText("rok za doradu, subota, 7. 11. u 14:25");
+    const previous = task.getByRole("link", { name: /Prethodna predaja/ });
     await expect(previous).toBeVisible();
     await expect(previous).toHaveAttribute("href", receipt);
-    await expect.poll(() => row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
     // Keep the notification. A newer submission alone must close the revision.
     submittedAt = "2026-11-05T10:00:00.000000Z";
     await page.reload();
     await expect(next).toBeVisible();
     await expect(next).not.toHaveAttribute("data-next-step", "dorada");
-    await expect(row.getByRole("link", { name: /Potvrda/ })).toHaveAttribute("href", receipt);
+    await expect(row).toHaveCount(0);
+    await page.getByRole("group", { name: "Prikaz zadataka" }).getByRole("button", { name: /^Predano/ }).click();
+    await expect(row).toContainText("Predano");
+    if (width === 390) await row.click();
+    await expect(task.getByRole("link", { name: /^Otvori potvrdu: / })).toHaveAttribute("href", receipt);
     await expect(revise).toHaveCount(0);
     await expect(previous).toHaveCount(0);
   });

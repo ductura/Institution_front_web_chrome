@@ -75,7 +75,7 @@ import { validateSources } from "./validate-sources";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
-import { isInteger, validateTable } from "./validate-table-v4";
+import { isInteger, TABLE_ADDED_FIELDS_V5, validateTable } from "./validate-table-v4";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
 export const EDIT_STEP_FORMAT_V1 = "ductus-edit-steps-v1" as const;
@@ -111,8 +111,8 @@ export const EDIT_STEP_FORMAT_V4 = "ductus-edit-steps-v4" as const;
  * Steps on a document of schema version 5 (ED-OGL-POPISI): the v4 steps,
  * where a list item also writes its `level` (0, 1 or 2), a paragraph its
  * `align` (null, "center", "right" or "justify") and `indent` (0 to 4), an
- * image may hold `alt`, and the `strike` mark exists. A level, alignment or
- * indent changes by the markup form of `replaceAround`, as a heading level.
+ * image may hold `alt`, `wrap` and `chartSource`, a table `columnWidths` and its look, and
+ * the `strike` mark exists. A level, alignment or indent changes by the markup form of `replaceAround`, as a heading level.
  */
 export const EDIT_STEP_FORMAT_V5 = "ductus-edit-steps-v5" as const;
 
@@ -743,13 +743,14 @@ const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
   bulletItem: ["level", "nodeId"],
   orderedItem: ["level", "nodeId"],
 };
-/** v5: the image may hold its alternative text. */
+/** v5: the optional fields the table and the image gain (contract v5 §2.4 to §2.7). */
 const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   ...ATOM_FIELDS,
-  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt"] },
+  table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5] },
+  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource"] },
 };
-/** The editor's defaults are written too: level 0, alignment null. */
-const PM_LIST_LEVELS: readonly unknown[] = [0, ...LIST_LEVELS];
+/** `null` is the absent field (contract v5 §9). */
+const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];
 const PM_PARAGRAPH_ALIGNMENTS: readonly unknown[] = [null, ...PARAGRAPH_ALIGNMENTS];
 /** A valid id for the document validators, which only pass it through. */
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
@@ -811,7 +812,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
     out.variantGroup = attrs.variantGroup;
     if (v5) {
       if (!PM_PARAGRAPH_ALIGNMENTS.includes(attrs.align)) reject("invalid_value", attrPath("align"));
-      if (!isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
+      if (attrs.indent !== null && !isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
       out.align = attrs.align;
       out.indent = attrs.indent;
     }

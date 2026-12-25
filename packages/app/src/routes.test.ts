@@ -143,7 +143,7 @@ describe("the student's pages of Ductus app/", () => {
     expect(resolve("/nastavnik/radovi-uz-mentora/dnevnik-prakse", "teacher")).toMatchObject({ kind: "page", page: { current: "/nastavnik/radovi-uz-mentora" } });
     expect(resolve("/nastavnik/radovi-uz-mentora/dnevnik-prakse", "student")).not.toMatchObject({ kind: "page" });
     expect(resolve("/student/radni-prostor/a1/dnevnik-pristupa", "student")).toMatchObject({ kind: "page", page: { label: "Dnevnik pristupa" } });
-    expect(resolve("/student/radni-prostor/a1/reprodukcija", "student")).toMatchObject({ kind: "page", page: { label: "Reprodukcija Vašeg rada" } });
+    expect(resolve("/student/radni-prostor/a1/reprodukcija", "student")).toMatchObject({ kind: "page", page: { label: "Reprodukcija rada" } });
     expect(resolve("/student/upis-u-kolegij/k1", "student")).toMatchObject({ kind: "page", page: { label: "Upis u kolegij", current: "/student/upis-u-kolegij" } });
   });
 

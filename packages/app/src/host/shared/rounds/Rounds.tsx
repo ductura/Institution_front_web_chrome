@@ -1,10 +1,11 @@
 "use client";
 
 import { Acceptance } from "./Acceptance";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createApi } from "@/client/api";
 import type { TimeMachineBlock } from "@/client/time-machine";
-import { wordDiff } from "../../teacher/n11/model";
+import { changedRows } from "@/components/editor/diff/pair-blocks";
+import { wordDiff } from "../text-diff/word-diff";
 import s from "./rounds.module.css";
 
 type Event = {
@@ -29,16 +30,7 @@ export async function compare(a: Event, b: Event) {
 
 function Diff({ blocks }: { blocks: TimeMachineBlock[] }) {
   const [limit, setLimit] = useState(8);
-  const rows: { before?: string; after?: string }[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]!, next = blocks[i + 1];
-    if (b.change === "unchanged") continue;
-    if (b.change === "removed" && next?.change === "added" && b.kind === next.kind && b.level === next.level &&
-      blocks[i - 1]?.change !== "removed" && blocks[i + 2]?.change !== "added") {
-      rows.push({ before: b.text, after: next.text });
-      i++;
-    } else rows.push(b.change === "added" ? { after: b.text } : { before: b.text });
-  }
+  const rows = useMemo(() => changedRows(blocks), [blocks]);
   if (!rows.length) return <p role="status">Nema razlika u tekstu.</p>;
   return <>
     {rows.slice(0, limit).map(({ before, after }, i) => {

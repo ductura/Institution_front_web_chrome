@@ -8,6 +8,7 @@
 :global(:root[data-editor-look]) [data-rule-status="unverified"] .small { color: var(--accent); }
 :global(:root[data-editor-look]) .muted { font-size: .87rem; line-height: 1.52; color: var(--ink-3); }
 :global(:root[data-editor-look]) .status { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; color: var(--accent); margin-bottom: 9px; }
+:global(:root[data-editor-look]) .notice { display: grid; justify-items: start; gap: 14px; margin: 18px 0 24px; }
 :global(:root[data-editor-look]) .good { color: var(--ogl-green); }
 
 :global(:root[data-editor-look]) .rows { list-style: none; margin: 0 0 12px; padding: 0; }

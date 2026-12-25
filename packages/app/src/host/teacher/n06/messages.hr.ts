@@ -108,7 +108,7 @@ export const workFrameMessages = {
   sShareWords: "svih dodanih riječi",
   sShareMinutes: "ukupnog vremena pisanja",
   /** NF-NAS-6B: the basis of the share is all inputs recorded in the work (Ductus#2064 c.7501596642), not one version. */
-  typedIn: "svih zabilježenih unosa u radu natipkano u Ducturi",
+  typedIn: "svih zabilježenih unosa u radu upisano u Ducturi",
   typedOf: (part: number, basis: number): string => `${groupHr(part)} od ${groupHr(basis)} ${pluralHr(basis, "znaka", "znaka", "znakova")}`,
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
   timelineNote: "Brojke su podatak, ne presuda. Tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
@@ -126,6 +126,12 @@ export const workFrameMessages = {
   sWords: "Dodano riječi",
   sSpeed: "Brzina",
   speedInserted: "ne računa se zbog umetka",
+  // VR-2c: a restored version is a fact of the session; its words were written earlier.
+  speedNone: "–",
+  sRestoredSpeed: "Uključuje vraćenu raniju verziju, zato brzina nije izračunata.",
+  /** Where no speed is spoken of, or an insertion already took it away. */
+  sRestored: "Uključuje vraćenu raniju verziju.",
+  totalRestored: "Dodane riječi uključuju i tekst vraćenih verzija.",
   sPastes: "Umetci u sesiji",
   sReplay: "Otvori reprodukciju",
   shareTitle: "Udio rada",

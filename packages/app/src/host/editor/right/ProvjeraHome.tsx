@@ -2,7 +2,8 @@
 
 // STUD-5: the top of the first screen of Pregled as the student package's "Provjera" panel (faculties.js `checkPane`):
 // the title with the cap icon, the "Za pregled N" card and rows with a state circle, a title, a grey subtitle and a
-// chevron. Every row reads what the sub views read and opens the view that holds the detail. Nothing is edited here.
+// chevron. Every row reads what the sub views read and opens the view that holds the detail; the places marked [?] or
+// [izvor] lead to the next one in the text. Nothing is edited here.
 import { useMemo } from "react";
 
 import { requestDialog, useDialogOffered } from "@/components/editor/commands/dialog-request";
@@ -62,24 +63,26 @@ export function provjeraRows(doc: ReviewDoc, holes: number, wordRange: Range): R
  * state glyph (CircleCheck, Info, CircleDashed), `note`, then `row('rehearsal', 'ClipboardCheck', ...)`. Same parts as the
  * other sample panels (panels/parts); the caller wraps this in `data-ogl`.
  */
-export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup, personal = false }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void; personal?: boolean }) {
+export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup, onNextHole, personal = false }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void; onNextHole: () => void; personal?: boolean }) {
   const lekta = useDialogOffered("lekta");
   const rulesOffered = useDialogOffered("rules");
   const settled = useSettledValue(doc, restMs);
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange).filter((row) => !personal || row.id !== "mentor"), [settled, holes, wordRange, personal]);
   const open = rows.filter((row) => row.ok === false).length;
+  // What still waits comes first; the order within each part stays.
+  const ordered = [...rows.filter((row) => row.ok === false), ...rows.filter((row) => row.ok !== false)];
   return (
     <div data-provjera="">
-      <TitleRow title={p.title}>
+      <TitleRow title={open > 0 ? p.left(open) : p.title}>
         {lekta && <QuietButton aria-haspopup="dialog" onClick={() => requestDialog("lekta")}>Lekta</QuietButton>}
         {rulesOffered && <IconButton icon="GraduationCap" label={p.rules} onClick={() => requestDialog("rules")} />}
       </TitleRow>
-      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
-      {rows.map((row) => (
+      <InfoBox title={open > 0 ? "" : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
+      {ordered.map((row) => (
         <Entry key={row.id} icon={row.ok === null ? "Info" : row.ok ? "CircleCheck" : "CircleDashed"} title={row.title} hint={row.text}
           data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)}
-          onClick={() => (row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
+          onClick={() => (row.id === "praznine" && row.ok === false ? onNextHole() : row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
       ))}
       <Note>{p.note}</Note>
       {!personal && <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />}

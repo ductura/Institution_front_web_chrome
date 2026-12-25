@@ -12,25 +12,20 @@ import { CoverPage } from "@/components/editor/pages/CoverPage";
 import { FacultyCoverPage } from "./FacultyCoverPage";
 import { buildCover, type Cover, type CoverWork } from "@/components/editor/pages/cover";
 import { readCover } from "@/components/editor/pages/cover-v4";
-import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
+import type { PageFormat } from "@/components/editor/pages/page-format";
 
 import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
-import { geometryOf, pageBreaks, reflowsOnPhone, type PageView } from "./paged";
-import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
+import { withoutCuts } from "./block-measure";
+import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
+import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
+import { clearSheetGeometry, markSheet, setPhoneSides, setSheetGeometry, setSheetVar } from "./sheet-geometry";
 import { facultyCoverOf, useTitlePage, withTitlePageValues } from "./title-page";
 import styles from "./Paged.module.css";
 
-const VARS = ["--pg-w", "--pg-mt", "--pg-mb", "--pg-ml", "--pg-mr", "--pg-fs", "--pg-lh", "--pg-font", "--pg-h", "--pg-gap", "--pg-after"] as const;
-/** The prototype's 26 px band between two sheets and the 6 pt after a paragraph (pages.js `applyCss`). */
-const GAP_PX = 26;
-/** Below this sheet width the band narrows with the page, down to a thin line of the canvas. */
-const FULL_WIDTH_PX = 640;
-const MIN_GAP_PX = 10;
-const PT_CM = 0.03528;
 const WAIT_MS = 250;
 
 /** Where the title page goes: a host first in the sheet, above the title and the contents (prototype pages.js `coverBox`). */
@@ -77,6 +72,11 @@ export function watchMedia(dom: HTMLElement, changed: () => void) {
   return () => { children.disconnect(); resize.disconnect(); };
 }
 
+/** Moves the port by what the text moved, at once: the port scrolls smoothly, and a slow slide would lose the place again. */
+function hold(port: HTMLElement, delta: number) {
+  if (Math.abs(delta) > 0.5) port.scrollBy({ top: delta / (cssZoomOf(port) || 1), behavior: "instant" });
+}
+
 /** Before zoom changes the line wrapping, remember a visible caret or a point in the text
  * being read. Adjust only this scrollport after pagination. Do not move the selection. */
 export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
@@ -97,7 +97,34 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
   return () => {
     if (view.isDestroyed || view.composing || view.state.doc !== doc || !selection.eq(view.state.selection)) return;
     const delta = view.coordsAtPos(pos).top - port.getBoundingClientRect().top - y;
-    if (Math.abs(delta) > 0.5) port.scrollTop += delta / (cssZoomOf(port) || 1);
+    hold(port, delta);
+  };
+}
+
+/** What stands closest to the middle of the port. The middle itself can be the bare sheet between two parts, which holds nothing. */
+function nearMiddle(text: Element, port: HTMLElement, box: DOMRect): Element | null {
+  const middle = (box.top + box.bottom) / 2;
+  for (let away = 0; middle + away < box.bottom; away += 8) {
+    for (const y of away === 0 ? [middle] : [middle - away, middle + away]) {
+      const at = port.ownerDocument.elementFromPoint?.((box.left + box.right) / 2, y);
+      if (at && port.contains(at) && !at.contains(text)) return at;
+    }
+  }
+  return null;
+}
+
+/** A new width (a turned phone) draws the pages again a moment later. Whatever the reader has in front of them must stay
+ * there, or a tap on the notes under the text lands on an empty page. The caret and the text go first; what stands
+ * outside the text (the notes, the literature, the title page) is held by its own element. */
+export function widthAnchor(view: Editor["view"], port: HTMLElement) {
+  const box = port.getBoundingClientRect();
+  const seen = view.hasFocus() || port.scrollTop === 0 ? null : nearMiddle(view.dom, port, box);
+  if (!seen || view.dom.contains(seen)) return zoomAnchor(view, port);
+  const y = seen.getBoundingClientRect().top - box.top;
+  return () => {
+    if (!seen.isConnected) return;
+    const delta = seen.getBoundingClientRect().top - port.getBoundingClientRect().top - y;
+    hold(port, delta);
   };
 }
 
@@ -129,6 +156,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
     if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
   }, [editor, zoom]);
+  // Before the pages are measured, and in every view of the sheet (table-sheet.css draws it).
+  useLayoutEffect(() => {
+    const sheet = editor && !editor.isDestroyed ? sheetOf(editor.view.dom as HTMLElement) : null;
+    if (!sheet) return;
+    if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
+    if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
+  }, [editor, format.captions?.table, format.captions?.figure]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -143,74 +178,53 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const draw = (drawn: Drawn) => {
       const changed = edited;
       edited = false;
-      if (editor.isDestroyed || (!(changed && toc) && JSON.stringify(PAGED_KEY.getState(view.state)) === JSON.stringify(drawn))) return;
-      const tr = view.state.tr.setMeta(PAGED_KEY, drawn).setMeta("addToHistory", false);
-      if (changed && drawn.pages && view.hasFocus() && view.state.selection.empty) {
-        const caret = view.coordsAtPos(view.state.selection.head);
-        const box = sheet.closest("[data-work-scroll]")?.getBoundingClientRect();
-        if (box && caret.bottom > box.top && caret.top < box.bottom) tr.scrollIntoView();
-      }
-      view.dispatch(tr);
+      if (editor.isDestroyed) return;
+      showPages(view, drawn, { typed: changed, contents: toc });
     };
-    const plain = () => { delete sheet.dataset.pages; delete sheet.dataset.paged; delete sheet.dataset.cover; VARS.forEach((k) => sheet.style.removeProperty(k)); };
+    const plain = () => { clearSheetGeometry(sheet); delete sheet.dataset.cover; };
     let disposed = false;
     let measuredWidth = 0;
     const measure = () => {
       if (disposed || editor.isDestroyed || view.composing) return;
       const a4 = mode === "a4" && !reflowsOnPhone(window.innerWidth);
-      if (a4) sheet.dataset.paged = "";
-      else delete sheet.dataset.paged;
-      sheet.dataset.pages = a4 ? "a4" : "paper";
+      markSheet(sheet, a4);
       // The title page names the work, so the sheet does not draw its own header under it.
       if (mode === "a4" && drawsTitlePage) sheet.dataset.cover = "";
       else delete sheet.dataset.cover;
-      const width = sheet.clientWidth;
-      if (!(width > 0)) { plain(); return; }
-      measuredWidth = width;
-      const { top, bottom, left, right } = format.margins;
-      const px = width / PAGE_WIDTH_CM;
-      const g = geometryOf(format, (width * (PAGE_WIDTH_CM - left - right)) / PAGE_WIDTH_CM);
-      const set = (name: (typeof VARS)[number], value: string) => sheet.style.setProperty(name, value);
-      const margin = width < 600 ? 42 : 60;
-      const height = a4 ? g.textHeight : Math.max(700, Math.round(width * 29.7 / 21)) - 2 * margin;
-      set("--pg-w", width + "px");
-      set("--pg-h", height + "px");
-      set("--pg-mt", (a4 ? top * px : margin) + "px");
-      set("--pg-mb", (a4 ? bottom * px : margin) + "px");
-      set("--pg-gap", (a4 ? Math.max(MIN_GAP_PX, Math.round(GAP_PX * Math.min(1, width / FULL_WIDTH_PX))) : width < 600 ? 16 : GAP_PX) + "px");
-      if (a4) {
-        set("--pg-ml", left * px + "px");
-        set("--pg-mr", right * px + "px");
-        set("--pg-fs", g.fontSize + "px");
-        set("--pg-lh", String(g.lineHeight));
-        set("--pg-font", g.font);
-        set("--pg-after", 6 * PT_CM * px + "px");
-      } else {
-        for (const name of ["--pg-font", "--pg-fs", "--pg-lh", "--pg-after"]) sheet.style.removeProperty(name);
-      }
+      const geometry = setSheetGeometry(sheet, format, a4);
+      if (!geometry) { plain(); return; }
+      const { height, margin } = geometry;
+      measuredWidth = geometry.width;
       if (mode === "a4" && drawsTitlePage) {
         // A phone keeps the size of its text; the title page takes that size and the faculty's typeface.
-        if (!a4) { set("--pg-font", g.font); set("--pg-fs", getComputedStyle(dom).fontSize); }
+        if (!a4) { setSheetVar(sheet, "--pg-font", geometry.font); setSheetVar(sheet, "--pg-fs", getComputedStyle(dom).fontSize); }
         setCover({ host, typedDate: readCover(editor)?.date, data: pagedCover(editor, { title: sheetTitleOf(sheet), unit: format.unit }, new Date()) });
       } else setCover(null);
       const paper = sheet.getBoundingClientRect();
       const text = dom.getBoundingClientRect();
       const scale = cssZoomOf(dom) || 1;
-      if (!a4) {
-        set("--pg-ml", (text.left - paper.left) / scale + "px");
-        set("--pg-mr", (paper.right - text.right) / scale + "px");
-      }
+      if (!a4) setPhoneSides(sheet, dom);
       // A cover or generated contents is outside ProseMirror. Only include the height
       // actually preceding the body on the first text page (a notice; title and byline without a title page).
       const contents = sheet.querySelector("[data-sheet-toc]");
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
-      const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
+      const pages = withoutCuts(sheet, () => pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" }));
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
+    let newFont = false;
     const later = () => {
-      if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
+      if (!disposed && timer === undefined) timer = setTimeout(() => {
+        timer = undefined;
+        // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
+        const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
+        const stay = port ? widthAnchor(view, port) : undefined;
+        measure();
+        stay?.();
+      }, WAIT_MS);
     };
     const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
     measureNow.current = measure;
@@ -230,6 +244,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     editor.on("transaction", changed);
     window.addEventListener("resize", later);
     void document.fonts?.ready.then(later);
+    // `ready` answers at once while no font is asked for yet; one that arrives later (the letters with a caron) breaks the lines elsewhere.
+    const fontArrived = () => { newFont = true; later(); };
+    document.fonts?.addEventListener?.("loadingdone", fontArrived);
     return () => {
       disposed = true;
       measureNow.current = undefined;
@@ -242,6 +259,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       clearTimeout(timer);
       editor.off("transaction", changed);
       window.removeEventListener("resize", later);
+      document.fonts?.removeEventListener?.("loadingdone", fontArrived);
       plain();
       host.remove();
       setCover(null);

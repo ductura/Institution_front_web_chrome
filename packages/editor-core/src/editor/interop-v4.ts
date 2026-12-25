@@ -41,6 +41,8 @@ import {
   type ValidationError,
 } from "../document/document";
 import { validateSources } from "../document/document/validate-sources";
+import { readable } from "../document/document/validate-table-look";
+import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { isPlainObject } from "../document/json";
 import {
   defaultIdFactory,
@@ -76,13 +78,15 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
   formula: ["tex"],
   pageBreak: [],
 };
-/** v5: the image takes its alternative text too (schema.ts, ED-OGL-POPISI). */
+/** v5: the table and the image take their added fields too (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  image: [...BLOCK_ATOM_FIELDS.image, "alt"],
+  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
+  image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource"],
 };
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
+  "wrap", "chartSource", ...TABLE_ADDED_FIELDS_V5,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
@@ -155,13 +159,46 @@ export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Rec
 }
 
 /**
- * The editor attributes v5 adds, each at its default when the field is
- * absent: `level` 0 of a list item, `align` null and `indent` 0 of a
- * paragraph. v4 has none of them.
+ * The attributes after a change of an atom's other fields: a v5 field the
+ * change leaves impossible goes with it, in the same step, or the document
+ * would be refused (contract v5 §2.5 to §2.11). Widths, heights and alignments
+ * fit only their number of columns or rows; text runs beside a picture only at
+ * a side of an upright page.
+ */
+export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
+  if (Array.isArray(attrs.rows)) return fittingTable(attrs, attrs.rows as readonly (readonly string[])[]);
+  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { ...attrs, wrap: null } : attrs;
+}
+
+function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly string[])[]): Record<string, unknown> {
+  const columns = rows[0]?.length ?? 0;
+  const misfit = (field: string, length: number, absent?: unknown) => {
+    const list = attrs[field];
+    return Array.isArray(list) && (list.length !== length || (absent !== undefined && list.every((own) => own === absent)));
+  };
+  const next: Record<string, unknown> = {
+    ...attrs,
+    ...(misfit("columnWidths", columns) ? { columnWidths: null } : {}),
+    ...(misfit("rowHeights", rows.length, 0) ? { rowHeights: null } : {}),
+    ...(misfit("columnAligns", columns, "left") ? { columnAligns: null } : {}),
+  };
+  if (typeof next.widthPercent !== "number") return next;
+  // More columns need a wider table; one as wide as the text has no width of its own and no other place.
+  const widths = Array.isArray(next.columnWidths) ? (next.columnWidths as number[]) : undefined;
+  let width = next.widthPercent;
+  while (width < 100 && !readable(width, columns, widths)) width += 1;
+  return width < 100 ? { ...next, widthPercent: width } : { ...next, widthPercent: null, align: null };
+}
+
+/**
+ * The editor attributes v5 adds, each `null` when the field is absent:
+ * `level` of a list item, `align` and `indent` of a paragraph. A default that
+ * is written (0, left) stays written, as on the server, or the document would
+ * get another hash (contract v5 §2.2). v4 has none of them.
  */
 function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
-  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? 0 };
-  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? 0 };
+  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? null };
+  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? null };
   return {};
 }
 
@@ -409,8 +446,8 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
       };
     case "bulletItem":
     case "orderedItem":
-      // A default level (0, or none) is absent; any other value goes to the validator.
-      return ctx.version === 5 && !isEmpty(attrs.level) && attrs.level !== 0
+      // `null` is the absent level; any other value goes to the validator.
+      return ctx.version === 5 && !isEmpty(attrs.level)
         ? ({ type, id, children, level: attrs.level } as DocumentNodeV4)
         : { type, id, children };
     default:
@@ -418,11 +455,11 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
   }
 }
 
-/** `align` and `indent` of a v5 paragraph: a default (left, 0, none) is absent. */
+/** `align` and `indent` of a v5 paragraph: `null` is absent. */
 function paragraphV5Fields(attrs: Record<string, unknown>): Record<string, unknown> {
   return {
-    ...(isEmpty(attrs.align) || attrs.align === "left" ? {} : { align: attrs.align }),
-    ...(isEmpty(attrs.indent) || attrs.indent === 0 ? {} : { indent: attrs.indent }),
+    ...(isEmpty(attrs.align) ? {} : { align: attrs.align }),
+    ...(isEmpty(attrs.indent) ? {} : { indent: attrs.indent }),
   };
 }
 

@@ -28,24 +28,24 @@ describe("change row accessible names", () => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
     const onJump = vi.fn();
-    const render = (current: number | null) => act(() => root!.render(h(PanelChanges, { groups, current, texts: new Map(),
+    const render = (current: number | null) => act(() => root!.render(h(PanelChanges, { groups, current, paragraphs: new Map(),
       ordinalAt: () => 1, peek: false, onPeek: () => {}, onJump, onRepeat: () => {} })));
     render(4);
     const buttons = [...host.querySelectorAll<HTMLButtonElement>("button[aria-description]")];
     expect(buttons.every((button) => !button.hasAttribute("aria-label"))).toBe(true);
     const names = accessibleNames(buttons);
-    expect(names[0]).toMatch(/^Utipkavanje\s+Odlomak 1, Sesija 2\s+4$/);
+    expect(names[0]).toMatch(/^Upisano u Ducturi\s+Odlomak 1, Sesija 2\s+4$/);
     expect(names[1]).toMatch(/^Lijepljenje\s+Odlomak 1\s+9$/);
     expect(names[2]).toContain("Vraćena verzija 1 kao verzija 4; Prihvaćen prijedlog nastavnika");
     expect(names[2]).toMatch(/Odlomak 1, Sesija 3\s+10$/);
-    expect(buttons[0]!.getAttribute("aria-description")).toBe("Utipkavanje, Odlomak 1, Sesija 2, promjene 3 do 7");
+    expect(buttons[0]!.getAttribute("aria-description")).toBe("Upisano u Ducturi, Odlomak 1, Sesija 2, promjene 3 do 7");
     expect(buttons[0]!.querySelector("small")!.textContent).toBe("Odlomak 1, Sesija 2");
     expect(buttons[0]!.lastElementChild!.textContent).toBe("4");
     act(() => buttons[0]!.click());
     expect(onJump).toHaveBeenCalledWith(3);
     render(null);
     const grouped = host.querySelector<HTMLButtonElement>("button[aria-description]")!;
-    expect(accessibleNames([grouped])[0]).toMatch(/^Utipkavanje\s+Odlomak 1, Sesija 2\s+3–7$/);
+    expect(accessibleNames([grouped])[0]).toMatch(/^Upisano u Ducturi\s+Odlomak 1, Sesija 2\s+3–7$/);
     expect(grouped.lastElementChild!.textContent).toBe("3–7");
   });
 });

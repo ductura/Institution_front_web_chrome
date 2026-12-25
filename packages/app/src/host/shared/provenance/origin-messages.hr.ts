@@ -3,7 +3,7 @@ export const originText = {
   title: "Podrijetlo teksta",
   intro: "Kako je tekst rada ušao u Ducturu. Isto vide student i nastavnik.",
   compositionHeading: "Sastav teksta",
-  kindTyped: "Tipkano u Ducturi",
+  kindTyped: "Upisano u Ducturi",
   kindAssistantInserted: "Umetnuto iz pomoćnika",
   kindAssistantMatch: "Podudara se s odgovorom pomoćnika",
   kindImportedFile: "Uvezeno iz datoteke",

@@ -7,14 +7,13 @@
 /* The phone: its sheet has no top margin of its own and a wider right one, so the title page adds the first and evens out the second. */
 :global(article[data-pages="paper"]) .coverFrame > section { padding-block-start: var(--pg-mt); padding-inline-start: calc(var(--pg-mr) - var(--pg-ml)); }
 
-/* The gaps inside the text (widgets of the plugin, plain class names) and the same rows for the title page and the contents. */
+/* The gaps inside the text (widgets of the plugin, plain class names) and the same rows for the title page and the contents.
+   As high as its rows, and the paper left on the page above them (the padding the plugin or PageBand sets). */
 .gap {
   display: none;
-  box-sizing: content-box;
   position: relative;
   width: calc(100% + var(--pg-ml) + var(--pg-mr));
   margin: 0 0 0 calc(-1 * var(--pg-ml));
-  height: calc(var(--pg-mt) + var(--pg-mb) + var(--pg-gap));
   user-select: none;
   cursor: default;
   text-indent: 0;
@@ -24,6 +23,8 @@
 :global(article[data-pages]) .gap { display: block; }
 /* ED-PAPIR-WORD: a cut between two lines of one paragraph, a line-wide inline box at the top of its own line. */
 :global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
+/* Out of the text while the pages are measured (block-measure.ts `withoutCuts`). */
+:global(article[data-pages][data-measuring]) .gap[data-inline] { display: none; }
 .gap > span { display: block; }
 .gap > :global(.ductura-page-gap__f) {
   display: flex;
@@ -40,7 +41,7 @@
 .gap > :global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
-.gap[data-end] { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }
+.gap[data-end] { margin-bottom: calc(-1 * var(--pg-mb)); }
 .gap[data-end] > :global(.ductura-page-gap__g), .gap[data-end] > :global(.ductura-page-gap__h) { display: none; }
 @media print { .gap { display: none !important; } }
 

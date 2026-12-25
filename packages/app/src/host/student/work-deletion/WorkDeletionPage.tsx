@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, CalmRow, CalmRows, Dialog, PageFrame, PageState, TextArea } from "@ductura/ui";
+import { Dialog, hrCount, PageState, TextArea } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { signInHref } from "../../../../../../src/client/api.ts";
@@ -12,11 +12,17 @@ import {
 } from "../../../../../../src/client/work-deletion.ts";
 
 import { useHost } from "../../context";
-import { RowAction } from "../../institution/RowAction";
 import { useRegion } from "../../settings/region/use-region";
+import { MiniSheet } from "../courses/MiniSheet";
+import { yearLabel } from "../courses/model";
+import { courseSlot } from "../home/desk";
+import { daysTo } from "../home/groups";
+import { homeText } from "../home/messages.hr";
+import { LookPage } from "../look/Look";
 import { StudentDenied } from "../read/denied";
 import { deletionText as t } from "./messages.hr";
 import { deletionView, reasonLength, type DeletionView, type SubmittedRow } from "./model";
+import look from "../look/look.module.css";
 import styles from "./WorkDeletion.module.css";
 
 export const WORK_DELETION_PATH = "/student/moji-radovi/brisanje";
@@ -55,7 +61,7 @@ async function readAll(deps: WorkDeletionDeps): Promise<Read> {
 }
 
 const nameOf = (work: ArchiveWork | null) => work?.assignmentTitle ?? t.untitled;
-const courseOf = (work: ArchiveWork | null) => (work === null ? [] : [`${work.courseName}, ${work.academicYear}`]);
+const courseOf = (work: ArchiveWork | null) => (work === null ? null : `${work.courseName}, ${yearLabel(work.academicYear)}`);
 
 /**
  * "Brisanje radova" (ARH-D2, D-299): a draft goes to the trash and back until its deadline; for a submitted work the
@@ -113,92 +119,121 @@ export default function WorkDeletionPage({ deps = browserDeletionDeps() }: { dep
     void run(id, () => deps.move(id), { done: t.drafts.moved(name), refused: t.drafts.refused });
   };
 
-  /** The shared quiet action; an arrow only when it opens something, and the busy label while the server works. */
-  const action = (id: string, label: string, name: string, onClick: () => void, more: { busyLabel?: string; expanded?: boolean; opens?: boolean } = {}) => (
-    <RowAction opens={more.opens ?? more.expanded !== undefined} aria-label={`${label}: ${name}`} aria-busy={busy === id || undefined}
+  /** The action of a row; while the server works it says so. */
+  const action = (id: string, label: string, name: string, onClick: () => void, more: { busyLabel?: string; expanded?: boolean } = {}) => (
+    <button type="button" className={`${look.link} ${styles.action}`} aria-label={`${label}: ${name}`} aria-busy={busy === id || undefined}
       disabled={busy !== null} aria-expanded={more.expanded} onClick={onClick}>
       {busy === id ? more.busyLabel ?? label : label}
-    </RowAction>
+    </button>
   );
 
   let body: ReactNode;
   if (failure === "signedOut") {
-    body = <p role="status">{t.signedOut} <a className="btn" href={signInHref(appHref(base, WORK_DELETION_PATH))}>{t.signIn}</a></p>;
-  } else if (failure === "denied") body = <StudentDenied base={base} />;
+    body = <div className={look.state}><p role="status">{t.signedOut}</p><div className={styles.gap}><a className={look.btn} href={signInHref(appHref(base, WORK_DELETION_PATH))}>{t.signIn}</a></div></div>;
+  } else if (failure === "denied") body = <div className={look.state}><StudentDenied base={base} /></div>;
   else if (view === null) {
-    body = failure === null ? <PageState kind="loading" label={t.loading} />
-      : <><p role="alert">{t.unavailable}</p><Button onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></>;
+    body = (
+      <div className={look.state}>
+        {failure === null ? <PageState kind="loading" label={t.loading} /> : (
+          <><p role="alert">{t.unavailable}</p><div className={styles.gap}><button type="button" className={look.btn} onClick={() => { setFailure(null); setAttempt((n) => n + 1); }}>{t.retry}</button></div></>
+        )}
+      </div>
+    );
   } else {
     const { drafts, trash, submitted } = view;
     body = (
       <>
         {failure === "unavailable" && (
-          <div role="alert" className={styles.note}>
-            {t.stale} <RowAction onClick={() => { retried.current = true; setAttempt((n) => n + 1); }}>{t.retry}</RowAction>
+          <div role="alert" className={look.notice}>
+            {t.stale} <button type="button" className={look.link} onClick={() => { retried.current = true; setAttempt((n) => n + 1); }}>{t.retry}</button>
           </div>
         )}
-        <Section title={t.drafts.title} empty={drafts.length === 0 ? t.drafts.empty : null}>
-          {drafts.map(({ documentId: id, work }) => (
-            <CalmRow key={id} className={styles.row} title={<Name>{nameOf(work)}</Name>} meta={<Lines of={courseOf(work)} />}
-              actions={action(id, t.drafts.move, nameOf(work), () => setMoving({ id, name: nameOf(work) }), { busyLabel: t.drafts.moving, opens: true })} />
-          ))}
-        </Section>
-        <Section title={t.trash.title} empty={trash.length === 0 ? t.trash.empty : null} hint={t.trash.hint}>
-          {trash.map(({ documentId: id, work, purgeAfter, restorable }) => (
-            <CalmRow key={id} className={styles.row} title={<Name>{nameOf(work)}</Name>}
-              meta={<Lines of={[...courseOf(work), (restorable ? t.trash.until : t.trash.expired)(region.dateTime(purgeAfter))]} />}
-              actions={restorable
-                ? action(id, t.trash.restore, nameOf(work), () => void run(id, () => deps.restore(id), { done: t.trash.restored(nameOf(work)), refused: t.trash.refused, late: t.trash.late }), { busyLabel: t.trash.restoring })
-                : undefined} />
-          ))}
-        </Section>
-        <Section title={t.submitted.title} empty={submitted.length === 0 ? t.submitted.empty : null}>
-          {submitted.map((row) => {
-            const { documentId: id, work, request, canAsk } = row;
-            const open = canAsk && asking === id;
-            return (
-              <CalmRow key={id} className={styles.row} title={<Name>{nameOf(work)}</Name>} meta={<Lines of={[...courseOf(work), stateText(request, region.date)]} />}
-                actions={canAsk ? action(`open-${id}`, request === null ? t.submitted.ask : t.submitted.askAgain, nameOf(work), () => setAsking(open ? null : id), { expanded: open }) : undefined}
-                details={open ? (
-                  <AskForm row={row} busy={busy === id} onCancel={() => setAsking(null)}
-                    onSend={(reason) => void run(id, () => deps.ask(id, reason), { done: t.submitted.sent(nameOf(work)), refused: t.submitted.refused })} />
-                ) : undefined} />
-            );
-          })}
-        </Section>
+        <div className={styles.flow}>
+          <Section title={t.drafts.title} empty={drafts.length === 0 ? t.drafts.empty : null}>
+            {drafts.map(({ documentId: id, work }) => (
+              <Row key={id} work={work} mark={<MiniSheet kind="text" />}
+                action={action(id, t.drafts.move, nameOf(work), () => setMoving({ id, name: nameOf(work) }), { busyLabel: t.drafts.moving })} />
+            ))}
+          </Section>
+          <Section title={t.trash.title} empty={trash.length === 0 ? t.trash.empty : null} hint={t.trash.hint}>
+            {trash.map(({ documentId: id, work, purgeAfter, restorable }) => (
+              <Row key={id} work={work} mark={<DaysLeft until={restorable ? purgeAfter : null} />}
+                state={(restorable ? t.trash.until : t.trash.expired)(region.dateTime(purgeAfter))}
+                action={restorable
+                  ? action(id, t.trash.restore, nameOf(work), () => void run(id, () => deps.restore(id), { done: t.trash.restored(nameOf(work)), refused: t.trash.refused, late: t.trash.late }), { busyLabel: t.trash.restoring })
+                  : null} />
+            ))}
+          </Section>
+          <Section title={t.submitted.title} empty={submitted.length === 0 ? t.submitted.empty : null}>
+            {submitted.map((row) => {
+              const { documentId: id, work, request, canAsk } = row;
+              const open = canAsk && asking === id;
+              return (
+                <Row key={id} work={work} mark={<MiniSheet kind="sent" />} state={stateText(request, region.date)} waiting={request?.state === "pending"}
+                  action={canAsk ? action(`open-${id}`, request === null ? t.submitted.ask : t.submitted.askAgain, nameOf(work), () => setAsking(open ? null : id), { expanded: open }) : null}>
+                  {open ? (
+                    <AskForm row={row} busy={busy === id} onCancel={() => setAsking(null)}
+                      onSend={(reason) => void run(id, () => deps.ask(id, reason), { done: t.submitted.sent(nameOf(work)), refused: t.submitted.refused })} />
+                  ) : null}
+                </Row>
+              );
+            })}
+          </Section>
+        </div>
       </>
     );
   }
 
   return (
-    <section className={`page ${styles.page}`} data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back }}>
-        {note !== null && <p ref={noteRef} tabIndex={-1} role={note.tone} className={styles.note}>{note.text}</p>}
-        {body}
-      </PageFrame>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-radovi"), label: t.back }}>
+      {note !== null && <p ref={noteRef} tabIndex={-1} role={note.tone} className={`${look.notice} ${styles.note}`}>{note.text}</p>}
+      {body}
       {moving !== null && (
         <Dialog open title={t.drafts.confirmTitle} onClose={() => setMoving(null)} initialFocus={safe}
           actions={<>
-            <RowAction ref={safe} onClick={() => setMoving(null)}>{t.cancel}</RowAction>
-            <Button tone="primary" onClick={() => move(moving)}>{t.drafts.move}</Button>
+            <button ref={safe} type="button" className={look.btn} onClick={() => setMoving(null)}>{t.cancel}</button>
+            <button type="button" className={`${look.btn} ${look.main}`} onClick={() => move(moving)}>{t.drafts.move}</button>
           </>}>
           <p>{t.drafts.confirmBody(moving.name)}</p>
         </Dialog>
       )}
-    </section>
+    </LookPage>
   );
 }
 
-const Name = ({ children }: { children: string }) => <span className={styles.name}>{children}</span>;
-/** The course and the state each on its own line; plain strings would run together into one word. */
-const Lines = ({ of }: { of: readonly string[] }) => of.map((line) => <span key={line} className={styles.line}>{line}</span>);
+/** The days a draft can still be taken back, large; an empty place once they are over. */
+function DaysLeft({ until }: { until: string | null }) {
+  const days = until === null ? null : daysTo(until, Date.now());
+  return (
+    <span className={look.day}>
+      {days === null ? null : <><b>{days}</b><small>{hrCount(days, homeText.dayForms).replace(/^\S+\s/u, "")}</small></>}
+    </span>
+  );
+}
+
+/** One work: its sheet or its days, the name, the course and the state each on its own line, and what can be done. */
+function Row({ work, mark, state, waiting = false, action, children }: { work: ArchiveWork | null; mark: ReactNode; state?: string; waiting?: boolean; action: ReactNode; children?: ReactNode }) {
+  const course = courseOf(work);
+  return (
+    <li className={styles.row} data-slot={work === null ? "draft" : courseSlot(work.courseName)}>
+      {mark}
+      <div>
+        <strong>{nameOf(work)}</strong>
+        {course === null ? null : <p className={look.course}>{course}</p>}
+        {state === undefined ? null : <p className={waiting ? undefined : look.quiet}>{state}</p>}
+      </div>
+      {action}
+      {children}
+    </li>
+  );
+}
 
 function Section({ title, empty, hint, children }: { title: string; empty: string | null; hint?: string; children: ReactNode }) {
   return (
-    <section className={styles.section}>
-      <h2 className={styles.heading}>{title}</h2>
-      {empty === null && hint !== undefined && <p className={styles.empty}>{hint}</p>}
-      {empty === null ? <CalmRows label={title}>{children}</CalmRows> : <p className={styles.empty}>{empty}</p>}
+    <section>
+      <h2>{title}</h2>
+      {empty === null ? <ul aria-label={title}>{children}</ul> : <p className={look.quiet}>{empty}</p>}
+      {empty === null && hint !== undefined && <p className={look.told}>{hint}</p>}
     </section>
   );
 }
@@ -230,8 +265,8 @@ function AskForm({ row, busy, onSend, onCancel }: { row: SubmittedRow; busy: boo
     <form ref={field} className={styles.form} onSubmit={submit} noValidate aria-label={`${t.submitted.ask}: ${nameOf(row.work)}`}>
       <TextArea label={t.submitted.reason} hint={t.submitted.reasonHint} error={error} busy={busy} value={reason} onChange={(e) => setReason(e.target.value)} />
       <p className={styles.formActions}>
-        <Button type="submit" busy={busy} busyLabel={t.submitted.sending}>{t.submitted.send}</Button>
-        <RowAction disabled={busy} onClick={cancel}>{t.cancel}</RowAction>
+        <button type="submit" className={`${look.btn} ${look.main}`} disabled={busy} aria-busy={busy || undefined}>{busy ? t.submitted.sending : t.submitted.send}</button>
+        <button type="button" className={look.btn} disabled={busy} onClick={cancel}>{t.cancel}</button>
       </p>
     </form>
   );

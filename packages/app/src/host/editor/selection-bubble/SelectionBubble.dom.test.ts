@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "@/editor";
 
+import { QUIET_SELECTION } from "./bubble-model";
 import { SelectionBubble } from "./SelectionBubbleHost";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +67,29 @@ describe("SelectionBubble", () => {
     expect(bubble()).not.toBeNull();
     await select(5, 5);
     await select(18, 16);
+    expect(bubble()).not.toBeNull();
+  });
+
+  it("stays away over a place a jump selected, until the student marks something", async () => {
+    await mount();
+    await select();
+    await act(async () => {
+      const { state, view } = editor!;
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 5, 9)).setMeta(QUIET_SELECTION, true));
+      document.dispatchEvent(new Event("selectionchange"));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(bubble()).toBeNull();
+    await select(5, 10);
+    expect(bubble()).not.toBeNull();
+    // Marking the very same place by hand brings it too.
+    await act(async () => {
+      const { state, view } = editor!;
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 5, 9)).setMeta(QUIET_SELECTION, true));
+      view.dom.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      view.dom.dispatchEvent(new Event("pointerup", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 30));
+    });
     expect(bubble()).not.toBeNull();
   });
 

@@ -3,7 +3,7 @@
    colour variables read our tokens (--panel = --chrome, --line = --rule, --line2 = --rule-2, --text = --ink, --sub = --ink-2,
    --muted = --ink-3, --gold = --accent, --exercise-field = --field, --exercise-card = --card, --exercise-danger = --error). */
 :global(:root[data-editor-look]) .modal {
-  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--chrome);
+  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--menu-ground);
   border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, calc(94vw / var(--shell-zoom, 1))); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
@@ -24,7 +24,7 @@
 :global(:root[data-editor-look]) .modal h3 { font-size: 1.03rem; margin: 14px 0 9px; font-weight: 600; }
 :global(:root[data-editor-look]) .modal header .ib { border-radius: 8px; }
 :global(:root[data-editor-look]) .modal button { max-width: 100%; }
-:global(:root[data-editor-look]) .modal select { appearance: auto; min-height: revert; }
+:global(:root[data-editor-look]) .modal select { min-height: revert; }
 :global(:root[data-editor-look]) .modal input { accent-color: var(--accent); }
 :global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
 :global(:root[data-editor-look]) .modal textarea,

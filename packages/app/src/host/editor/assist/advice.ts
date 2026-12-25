@@ -1,7 +1,7 @@
 // WEB-2128: roles of chapters, the recommendation by role and the observations
-// "Za pogledati, iz Vašeg teksta" (INVENTAR-editor §2.4 advice.js). Heuristics
+// "Za pogledati, iz teksta rada" (INVENTAR-editor §2.4 advice.js). Heuristics
 // over the student's own text; no model, no AI. Every observation is a hint
-// with the source "Ductura, iz Vašeg teksta" and is never a faculty rule.
+// with the source "Ductura, iz teksta rada" and is never a faculty rule.
 import { assistHr as t, type RoleKey } from "./messages.hr";
 import { norm, ownAndSub, type AssistChapter } from "./blocks";
 
@@ -175,4 +175,12 @@ export function threadTable(chapters: readonly AssistChapter[]): ThreadTable {
     columns: top.map((c) => ({ id: c.id, number: c.number })),
     rows: labels.map((label) => ({ label, cells: top.map((c) => mentions(ownAndSub(chapters, c.id).text, [label]).length > 0) })),
   };
+}
+
+/** The question the work asks: the recorded one, else the last sentence of the introduction that ends with "?". */
+export function askedInIntro({ chapters, thesis, roles }: AdviceInput): string | null {
+  if (thesis.trim().endsWith("?")) return thesis.trim();
+  const intro = chapters.find((c) => c.parentId === null && roleOf(chapters, c.id, roles) === "uvod");
+  if (!intro) return null;
+  return ownAndSub(chapters, intro.id).text.match(/[^.!?\n]+\?/gu)?.at(-1)?.trim() ?? null;
 }

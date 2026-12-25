@@ -1,12 +1,6 @@
 /* E-2 (VIZ-S1): the prototype's po-* blocks (Ductura_student.html, pocetna) on the shared tokens. */
 /* The wrap is the search's containing block (DAN-1623: the search at the top right, level with the title). */
-.wrap:has(.hero) { --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif; font-family: var(--ff-ui); }
-.wrap { position: relative; width: 100%; max-width: 1052px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
 /* DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): the title stands left over the list, today's date quiet under it. */
-.hero { display: grid; justify-items: start; gap: 6px; text-align: start; padding-inline-end: 290px; }
-.today { margin: 0; color: var(--ink-3); font-size: .9375rem; }
-.hero h1 { margin: 0; font: var(--fw-heading, 480) clamp(2rem, 1.72rem + 1.25vw, 2.875rem)/1.16 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
-.hero em { font-style: italic; color: var(--ink); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 /* DIZ S-02: the parts of the line are separate elements 12 px apart, no "·". */
 .eyebrow { display: flex; flex-wrap: wrap; justify-content: inherit; gap: 0 12px; }
@@ -45,36 +39,14 @@
 .steps { display: grid; gap: 12px; text-align: left; width: 100%; }
 .step { background: var(--card); border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; text-align: left; width: 100%; }
 /* DIZ-POKRET-KOSTUR (Daniel 17. 12.): the motion package has no loops, so the loading placeholder stays still instead of blinking. */
-@media (max-width: 900px) { .hero { padding-inline-end: 0; } }
 @media (max-width: 640px) {
   .card { padding: 16px; }
 }
 /* Daniel 17. 12.: "Sljedeće" sits in the page like the rest of Moji zadaci, not as a glass card:
    the text left, the one action right, a hairline under it as under the list's rows. */
-.next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 4px 0 20px; border-bottom: 1px solid var(--rule-2); color: var(--ink); }
-.nextText { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.next h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
-.next :global(.btn) { flex: none; min-width: 200px; }
-@media (max-width: 640px) { .next :global(.btn) { flex: 1 1 100%; } }
 
 /* The row's open link: the prototype's .btn.small (secondary: .btn.secondary), a link so that it opens under the same base. */
 
 /* P-4: the sections of the list by deadline. Layout only. */
-.icsCourses { display: grid; gap: 4px; border: 0; margin: 0; padding: 0; }
-.ics { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }
-
-
- :global(html[data-face]) .wrap {--ff-ui:var(--appearance-ui);--ff-display:var(--appearance-head);font-family:var(--appearance-ui);container-type:inline-size}
- :global(html[data-face]) .hero h1{font-family:var(--appearance-head);font-size:calc(clamp(1.875rem,4vw,3rem)*var(--appearance-zoom,1));letter-spacing:-.03em}
-:global(html[data-face]) .today{font-size:calc(15px*var(--appearance-zoom,1))}
- :global(html[data-face]) .hero{min-height:54px;padding-inline-end:292px}
-:global(html[data-face][data-look=Minimal]) .today{display:none}
- :global(html[data-face][data-look=Minimal]) .hero h1, :global(html[data-face][data-look=Compact]) .hero h1{font-size:calc(30px*var(--appearance-zoom,1))}
- :global(html[data-face][data-look=Minimal]) .wrap{max-width:920px}
- :global(html[data-face][data-look=Compact]) .wrap{gap:10px}
- :global(html[data-face][data-look=Focus]) .wrap{max-width:850px}
-@container(max-width:760px){
-  :global(html[data-face]) .hero{padding-inline-end:0;min-height:0}
-}

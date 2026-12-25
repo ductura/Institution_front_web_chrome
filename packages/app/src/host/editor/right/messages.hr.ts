@@ -144,7 +144,8 @@ export const countersHr = {
 export const provjeraHr = {
   title: "Provjera",
   rules: "Pravila profila",
-  toReview: (n: number) => `Za pregled ${n}`,
+  /** The heading while something is open. */
+  left: (n: number) => `Još ${n} ${plural(n, "stvar", "stvari", "stvari")} prije predaje`,
   nothingOpen: "Nema otvorenih upozorenja",
   cardText: "Usporedba s odabranim profilom i uputama zadatka.",
   chapters: "Poglavlja",
@@ -158,7 +159,7 @@ export const provjeraHr = {
   sourcesCited: (shown: string, n: number) => `${shown} ${plural(n, "navod", "navoda", "navoda")} u radu`,
   holes: "Mjesta za dopunu",
   holesNone: "Nema oznake za dopunu.",
-  holesSome: (n: number) => `${n} ${plural(n, "mjesto čeka", "mjesta čekaju", "mjesta čeka")} dopunu`,
+  holesSome: (n: number) => `${n} ${plural(n, "mjesto čeka", "mjesta čekaju", "mjesta čeka")} dopunu, idi na sljedeće`,
   mentor: "Mentor",
   mentorText: "Teme i povratne informacije mentora.",
   page: "Oblik stranice",

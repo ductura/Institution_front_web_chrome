@@ -29,7 +29,7 @@
 .header button, .role { padding: 8px; min-height: 39px; color: var(--studio-sub); font-size: .9rem; }
 .role, .logo { display: inline-flex; align-items: center; gap: 9px; }
 .role { line-height: 1.28; border-radius: 8px; border: 1px solid var(--studio-border); color: inherit; padding-inline: 12px; }
-.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 1.61rem/1 var(--studio-display); letter-spacing: -.035em; }
+.logo { border-left: 1px solid var(--rule-2); padding-left: 17px; font: 500 1.61rem/1 var(--ff-brand); letter-spacing: -.035em; }
 .logo svg { width: 31px; height: 28px; }
 .title { min-width: 0; flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; color: var(--studio-sub); }
 .title span { margin-left: 10px; color: var(--studio-muted); }
@@ -133,12 +133,23 @@
   .actions :is(button, a) { padding-inline: 7px; font-size: .81rem; }
 }
 
+/* STUDIO-NASTAVNIK-IZGLED-WEB: Studio je prozor nad radom, kao u prototipu (prozor.css: 1240 px, radijus 19, zamućena pozadina).
+   Ugniježđeni paneli (reprodukcija, parovi, glas, obrana) i dalje pokrivaju cijeli zaslon; kotač je prozirni puni zaslon. */
 .workspace {
-  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
-  padding: 0; margin: 0; border: 0; border-radius: 0; overflow: hidden;
-  color: var(--fg); background: var(--stage);
+  width: min(1240px, calc(100vw - 48px)); max-width: none; height: calc(100dvh - 48px); max-height: none;
+  padding: 0; margin: auto; border: 1px solid #474844; border-radius: 19px; overflow: hidden;
+  color: var(--fg); background: var(--stage); box-shadow: 0 22px 70px #0005;
 }
-.workspace[data-wheel], .workspace[data-wheel]::backdrop { background: transparent; }
+.workspace::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
+/* Rub prozora je --line2 prototipa. --stroke ovdje nije definiran (stoji na drugom korijenu), pa je rub prije bio nula. */
+:global([data-theme="light"]) .workspace { border-color: #d4d2c9; }
+.workspace[data-wheel] {
+  position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+}
+.workspace[data-wheel]::backdrop { background: transparent; backdrop-filter: none; }
+@media (max-width: 760px) {
+  .workspace { width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+}
 .workspace iframe:not([hidden]) {
   display: block; width: 100%; height: 100%; border: 0;
   /* Composite the visible workbook as one surface. Without this boundary,

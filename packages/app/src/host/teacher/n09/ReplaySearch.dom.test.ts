@@ -37,7 +37,7 @@ async function mount(props: Partial<Parameters<typeof N09Player>[0]> = {}): Prom
 }
 const press = (el: Element, key: string, init: KeyboardEventInit = {}) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })); });
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
-const dialogs = () => [...document.querySelectorAll<HTMLElement>("[role=dialog]")].filter((d) => d.getAttribute("aria-label") === null);
+const dialogs = () => [...document.querySelectorAll<HTMLElement>("dialog")];
 const type = (input: HTMLInputElement, value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));

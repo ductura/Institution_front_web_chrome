@@ -108,7 +108,7 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands, mac = f
     { id: "blocks", label: t.blocks, actions: [
       { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, shortcut: keysOf("bulletList"), onSelect: run.toggleBulletList },
       { id: "numberedList", label: t.numberedList, icon: "numberedList", pressed: state.numberedList, disabled: off, shortcut: keysOf("numberedList"), onSelect: run.toggleNumberedList },
-      { id: "quote", label: t.quote, icon: "quote", pressed: state.quote, disabled: off, onSelect: run.toggleQuote },
+      { id: "quote", label: t.quote, icon: "quote", pressed: state.quote, disabled: off, shortcut: keysOf("quote"), onSelect: run.toggleQuote },
     ] },
   ];
 }

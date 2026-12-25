@@ -157,6 +157,21 @@
   --focus-offset: 2px;
 }
 
+/* Every menu and small plate over the page or the sheet: opaque, near black, and the light frame in the light theme. */
+:root {
+  --menu-ground: #191a1a;
+  --menu-shadow: 0 3px 12px rgb(0 0 0 / 22%);
+}
+:root[data-theme="light"] {
+  --menu-ground: var(--chrome);
+  --menu-shadow: 0 3px 12px rgb(0 0 0 / 12%);
+}
+
+/* The name beside the mark: one face in both themes (Daniel, 24 Dec 2026), so no theme block and no --ff-heading here. */
+:root {
+  --ff-brand: var(--font-display-plain), Georgia, serif;
+}
+
 :focus-visible {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);

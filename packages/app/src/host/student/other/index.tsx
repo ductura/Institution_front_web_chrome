@@ -8,7 +8,7 @@
 // and never use an id from a query parameter for a read.
 import { publishedDocumentIdOf } from "./published-document";
 import { notFound, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Card, PageFrame } from "@ductura/ui";
 
@@ -19,16 +19,22 @@ import { readSubmittedWork } from "../../../../../../src/components/editor/mento
 import { useReplayEntry } from "../../teacher/n09/useReplayEntry";
 import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
-import { AccessLogDays, AccessLogUnavailable } from "../access-log/AccessLogView.tsx";
+import { AccessLogDays, AccessLogUnavailable, lastOpening } from "../access-log/AccessLogView.tsx";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import type { SessionMark } from "../../../../../../src/client/session-marks.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { StudentDenied } from "../read/denied";
 
+import { readStudentHistory } from "../submission/history/contract";
 import { nextPath } from "../../../bases";
 import { workPagePath, workPath, type WorkDocumentPage } from "./work-pages";
 import { hostText } from "../../../text";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
+import logStyles from "../access-log/AccessLogView.module.css";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
@@ -42,7 +48,7 @@ export type WorkDocument =
   | { readonly kind: "denied" }
   | { readonly kind: "notStarted" }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string };
+  | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string; /** The title of the work, only to show it. */ readonly title: string };
 
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
@@ -88,7 +94,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
         }
         const documentId = publishedDocumentIdOf(assignmentId, own);
         if (!documentId) return setShown({ kind: "unavailable" });
-        return setShown({ kind: "document", assignmentId, documentId });
+        return setShown({ kind: "document", assignmentId, documentId, title: read.title });
       }
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });
       const submission = await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
@@ -96,7 +102,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       if (!live) return;
       if (submission.kind === "session-expired") return goToSignIn(here);
       if (submission.kind !== "potvrdeno") return setShown({ kind: "unavailable" });
-      setShown({ kind: "document", assignmentId, documentId: submission.receipt.payload.documentId });
+      setShown({ kind: "document", assignmentId, documentId: submission.receipt.payload.documentId, title: read.title });
     })();
     return () => {
       live = false;
@@ -113,7 +119,7 @@ function Denied({ base }: { base: string }) {
 /** The shared student frame: centred title, the way back above it, the content in cards. */
 function Page({ title, back, children }: { title: string; back: { href: string; label: string } | null; children: ReactNode }) {
   return (
-    <section className="page access-log" data-role="student">
+    <section className="page" data-role="student">
       <PageFrame title={title} back={back ?? undefined}>{children}</PageFrame>
     </section>
   );
@@ -151,24 +157,22 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.accessLog.backToWork };
 
   let body: ReactNode;
-  if (work === null || (work.kind === "document" && (log === null || log.kind === "signedOut"))) {
-    body = <Card level={2} title={t.accessLog.cardTitle}><p role="status">{t.accessLog.loading}</p></Card>;
-  } else if (work.kind === "invalid") {
-    body = <Card level={2} title={t.accessLog.cardTitle}><p role="status">{t.accessLog.invalid}</p></Card>;
-  } else if (work.kind === "notStarted") {
-    body = <Card level={2} title={t.accessLog.cardTitle}><p className="access-log__note" role="status">{t.accessLog.notStarted}</p></Card>;
-  } else if (work.kind !== "document" || log?.kind !== "ok") {
-    body = <Card level={2} title={t.accessLog.cardTitle}><AccessLogUnavailable onRetry={retry} /></Card>;
-  } else {
-    body = (
-      <>
-        <Card level={2} title={t.accessLog.cardTitle}><p className="access-log__note">{t.accessLog.note}</p></Card>
-        <AccessLogDays days={log.days} olderHref={log.next === null ? null : pageHref(here, log.next)}
-          newestHref={cursor === null ? null : here} />
-      </>
-    );
+  let last: string | null = null;
+  if (work === null || (work.kind === "document" && (log === null || log.kind === "signedOut"))) body = <div className={look.state}><ListSkeleton label={t.accessLog.loading} /></div>;
+  else if (work.kind === "invalid") body = <p role="status" className={look.state}>{t.accessLog.invalid}</p>;
+  else if (work.kind === "notStarted") body = <p role="status" className={look.state}>{t.accessLog.notStarted}</p>;
+  else if (work.kind !== "document" || log?.kind !== "ok") body = <div className={look.state}><AccessLogUnavailable onRetry={retry} /></div>;
+  else {
+    // An older page does not hold the newest opening, so it names none.
+    if (cursor === null) last = lastOpening(log.days);
+    body = <AccessLogDays days={log.days} olderHref={log.next === null ? null : pageHref(here, log.next)} newestHref={cursor === null ? null : here} />;
   }
-  return <Page title={t.accessLog.title} back={back}>{body}</Page>;
+  return (
+    <LookPage title={t.accessLog.title} sub={t.accessLog.note} back={back ?? undefined}>
+      {last !== null && <p className={`${sheet.head} ${logStyles.last}`}>{last}</p>}
+      {body}
+    </LookPage>
+  );
 }
 
 /** The session the replay is read under: profile.me.get's tag, at this render. */
@@ -197,6 +201,10 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   const session = useSessionMark();
   const id = assignmentIdOf(raw);
   const entry = useReplayEntry(id === null ? "" : appHref(base, workPath(id)), "student");
+  const readSubmissions = useCallback(async () => {
+    const read = id === null ? null : await readStudentHistory(createApi(), id);
+    return read?.kind === "ready" ? read.history.events : [];
+  }, [id]);
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
   const back = id === null ? null : { href: entry.backHref, label: entry.label ?? t.replay.backToWork };
@@ -211,7 +219,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <StudentReplay documentId={work.documentId} session={session ?? null} target={entry.target}
+    body = <StudentReplay assignmentId={work.assignmentId} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
       submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;

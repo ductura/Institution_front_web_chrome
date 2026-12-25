@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Select, TextArea } from "@ductura/ui";
+import { Button, Select, TextArea } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import { Marks, Denied, Lines, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
-import styles from "./moderation.module.css";
+import styles from "./Peer.module.css";
 import { buildReview, EMPTY_DRAFT, grouped, MAX_TEXT, type Draft, type TextError } from "./model";
 import { readWork, sendReview, type Read, type SendOutcome, type WorkView } from "./read";
 
@@ -70,7 +72,7 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
   const frame = (children: ReactNode) => (
     <PeerFrame title={t.work.title} lede={t.work.lead} back={{ href: list, label: t.backToList }}>{children}</PeerFrame>
   );
-  const pending = notAnswer(read, t.work.textTitle, retry);
+  const pending = notAnswer(read, retry);
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const work = read.view;
   const m = t.moderation;
@@ -125,67 +127,68 @@ function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
     return e === undefined ? undefined : t.errors[e];
   };
 
-  const content = (
-    <>
-      <Card level={2} title={t.work.textTitle}>
-        <Marks />
-        {work.moderated && <p>{m.info}</p>}
-        <div data-testid="anonymous-work">
-          {work.document.blocks.length === 0 && <p>{t.work.emptyDocument}</p>}
-          {grouped(work.document.blocks).map((item, i) => {
-            if (item.kind === "list") return <ul key={i}>{item.items.map((text, j) => <li key={j}>{text}</li>)}</ul>;
-            const { kind, text } = item.block;
-            if (kind === "heading") return <h3 key={i}>{text}</h3>;
-            if (kind === "quote") return <blockquote key={i}><p>{text}</p></blockquote>;
-            if (work.moderated) {
-              const number = ++paragraph;
-              return <p key={i} className={styles.passage} data-current={paragraphs[number - 1]?.value === current || undefined}>
-                <span>{String(number).padStart(2, "0")}</span><span>{text}</span>
-              </p>;
-            }
-            return <p key={i}>{text}</p>;
-          })}
-        </div>
-      </Card>
-      {sent || waiting || (returned && !work.reviewId) ? (
-        <p><a className="btn" href={list} data-testid="back-to-list">{t.backToList}</a></p>
-      ) : (
-        <Card level={2} title={work.moderated ? returned ? m.revise : m.title : t.work.formTitle}>
-          {returned && work.reason && <aside className={styles.reason}>
-            <strong>{m.reason}</strong>
-            <Lines text={work.reason} />
-            <p>{m.reasonNote}</p>
-          </aside>}
-          <form noValidate onSubmit={(event) => { event.preventDefault(); ask(); }}>
-            {paragraphs.length > 0 && <Select label={m.passage} placeholder={m.whole} hint={m.passageHint}
-              value={current ?? ""} options={paragraphs} onChange={(e) => selectPassage(e.target.value)} disabled={busy} />}
-            {work.rubrics.map((rubric) => (
-              <TextArea key={rubric.key} label={rubric.label} hint={work.moderated ? m.hint : t.work.rubricHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.byRubric[rubric.key] ?? ""}
-                error={errorOf(rubric.key)} onChange={(e) => setDraft({ ...draft, byRubric: { ...draft.byRubric, [rubric.key]: e.target.value } })} />
-            ))}
-            <TextArea label={t.work.general} hint={t.work.generalHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.general}
-              error={errorOf("general")} onChange={(e) => setDraft({ ...draft, general: e.target.value })} />
-            <p><Button type="submit" busy={busy} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</Button></p>
-          </form>
-          <StudentConfirmation open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
-            actions={(
-              <>
-                <Button tone="quiet" disabled={busy} onClick={() => setConfirming(false)}>{t.work.confirmNo}</Button>
-                <Button busy={busy} disabled={busy} onClick={() => void send()}>{busy ? t.work.sending : t.work.confirmYes}</Button>
-              </>
-            )}>
-            <p>{work.moderated ? m.confirmBody : t.work.confirmBody}</p>
-          </StudentConfirmation>
-        </Card>
-      )}
-    </>
-  );
   return frame(
     <>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {note !== null && (note.tone === "alert" ? <p role="alert" className={sheet.error}>{note.text}</p> : <p role="status">{note.text}</p>)}
       {waiting && <p role="status">{work.moderation === "awaiting" ? m.submitted : m.approved}</p>}
-      {returned && !work.reviewId && <p role="alert">{m.conflict}</p>}
-      {work.moderated ? <div className={styles.split}>{content}</div> : content}
+      {returned && !work.reviewId && <p role="alert" className={sheet.error}>{m.conflict}</p>}
+      <div className={styles.review}>
+        <article className={sheet.sheet} aria-labelledby="recenzija-rad">
+          <h2 id="recenzija-rad" className={look.sr}>{t.work.textTitle}</h2>
+          <div className={styles.work} data-testid="anonymous-work">
+            {work.document.blocks.length === 0 && <p>{t.work.emptyDocument}</p>}
+            {grouped(work.document.blocks).map((item, i) => {
+              if (item.kind === "list") return <ul key={i}>{item.items.map((text, j) => <li key={j}>{text}</li>)}</ul>;
+              const { kind, text } = item.block;
+              if (kind === "heading") return <h3 key={i}>{text}</h3>;
+              if (kind === "quote") return <blockquote key={i}><p>{text}</p></blockquote>;
+              if (work.moderated) {
+                const number = ++paragraph;
+                return <p key={i} className={styles.passage} data-current={paragraphs[number - 1]?.value === current || undefined}>
+                  <span>{number}</span><span>{text}</span>
+                </p>;
+              }
+              return <p key={i}>{text}</p>;
+            })}
+          </div>
+        </article>
+        <div className={styles.beside}>
+          {sent || waiting || (returned && !work.reviewId) ? (
+            <p><a className={`${look.btn} ${look.main}`} href={list} data-testid="back-to-list">{t.backToList}</a></p>
+          ) : (
+            <section className={styles.form} aria-labelledby="recenzija-obrazac">
+              <h2 id="recenzija-obrazac" className={sheet.head}>{work.moderated ? returned ? m.revise : m.title : t.work.formTitle}</h2>
+              {returned && work.reason && <aside className={styles.told}>
+                <h3>{m.reason}</h3>
+                <Lines text={work.reason} />
+                <p className={sheet.fine}>{m.reasonNote}</p>
+              </aside>}
+              <form noValidate onSubmit={(event) => { event.preventDefault(); ask(); }}>
+                {paragraphs.length > 0 && <Select label={m.passage} placeholder={m.whole} hint={m.passageHint}
+                  value={current ?? ""} options={paragraphs} onChange={(e) => selectPassage(e.target.value)} disabled={busy} />}
+                {work.rubrics.map((rubric) => (
+                  <TextArea key={rubric.key} label={rubric.label} hint={work.moderated ? m.hint : t.work.rubricHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.byRubric[rubric.key] ?? ""}
+                    error={errorOf(rubric.key)} onChange={(e) => setDraft({ ...draft, byRubric: { ...draft.byRubric, [rubric.key]: e.target.value } })} />
+                ))}
+                <TextArea label={t.work.general} hint={t.work.generalHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.general}
+                  error={errorOf("general")} onChange={(e) => setDraft({ ...draft, general: e.target.value })} />
+                <button type="submit" className={`${look.btn} ${look.main}`} aria-busy={busy || undefined} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</button>
+              </form>
+              <StudentConfirmation open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
+                actions={(
+                  <>
+                    <Button tone="quiet" disabled={busy} onClick={() => setConfirming(false)}>{t.work.confirmNo}</Button>
+                    <Button busy={busy} disabled={busy} onClick={() => void send()}>{busy ? t.work.sending : t.work.confirmYes}</Button>
+                  </>
+                )}>
+                <p>{work.moderated ? m.confirmBody : t.work.confirmBody}</p>
+              </StudentConfirmation>
+            </section>
+          )}
+          <Marks />
+          {work.moderated && <p className={sheet.fine}>{m.info}</p>}
+        </div>
+      </div>
     </>,
   );
 }

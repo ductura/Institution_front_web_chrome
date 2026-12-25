@@ -14,7 +14,7 @@
 /* Roots, sums and brackets grow only in a font with a MATH table; the generic family may resolve to one without it. */
 .math math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; }
 
-.stage { position: sticky; top: -19px; z-index: 1; margin: -19px -24px 0; padding: 14px 24px 0; background: var(--pk-paper, var(--exercise-card)); border-bottom: 1px solid var(--line); }
+.stage { position: sticky; top: -19px; z-index: 1; margin: -19px -24px 0; padding: 14px 24px 0; background: var(--menu-ground); border-bottom: 1px solid var(--line); }
 /* What takes the focus comes to rest below the drawing that stays in place (WCAG 2.4.11). */
 .stage ~ * :is(input, select, textarea, button, summary) { scroll-margin-top: 285px; }
 .preview { display: grid; align-items: center; min-height: 104px; max-height: 210px; overflow: auto; color: var(--text); font-size: 25px; text-align: center; }
@@ -72,7 +72,7 @@
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; color: var(--sub); font-size: 13.92px; }
 .controls:empty { display: none; }
 .choice, .stepper, .switch { display: inline-flex; align-items: center; gap: 9px; }
-.choice select { appearance: auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-field); color: var(--text); font: inherit; }
+.choice select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-field); color: var(--text); font: inherit; }
 .stepper button { width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--line2); border-radius: 8px; background: var(--exercise-card); color: var(--text); font: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
 .stepper button[aria-disabled="true"] { opacity: .45; cursor: default; }
 .stepper output { min-width: 1.2em; color: var(--text); text-align: center; font-variant-numeric: tabular-nums; }

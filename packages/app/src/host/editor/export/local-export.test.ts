@@ -115,6 +115,71 @@ describe("LM-E1-WEB local .docx", () => {
     expect(out.notes).toEqual(["formula-as-tex"]);
   });
 
+  it("puts the titles where the faculty wants them, the source last, and the word \"Izvor:\" once", async () => {
+    const nodes = [
+      { type: "table", id: id(3), rows: [["A"]], header: false, stripes: false, landscape: false, title: "Podaci", source: "Izvor: zbirka" },
+      { type: "image", id: id(4), widthPercent: 100, align: "center", landscape: false, attachmentId: id(9), attachmentSha256: (await sha256Hex(PNG))!, title: "Prikaz", source: "zbirka" },
+    ];
+    const orderOf = async (captions?: LocalExportInput["captions"]) => {
+      const { body } = await docxOf(nodes, { captions });
+      const print = await exportLocalPrint(await requestOf(nodes, { captions }));
+      if (!print.ok) throw new Error(print.reason);
+      const order = (text: string) => [...text.matchAll(/<w:tbl>|<table>|<w:drawing>|<img |Podaci|Prikaz(?=<\/)|Izvor: zbirka/gu)].map(([part]) => part);
+      expect(body + print.html).not.toMatch(/Izvor: Izvor:/u);
+      return [order(body), order(print.html)];
+    };
+    expect(await orderOf()).toEqual([
+      ["Podaci", "<w:tbl>", "Izvor: zbirka", "<w:drawing>", "Prikaz", "Izvor: zbirka"], ["Podaci", "<table>", "Izvor: zbirka", "<img ", "Prikaz", "Izvor: zbirka"]]);
+    expect(await orderOf({ table: "below", figure: "above" })).toEqual([
+      ["<w:tbl>", "Podaci", "Izvor: zbirka", "Prikaz", "<w:drawing>", "Izvor: zbirka"], ["<table>", "Podaci", "Izvor: zbirka", "Prikaz", "<img ", "Izvor: zbirka"]]);
+  });
+
+  // Faculty guides draw a table with lines above, under the heading row and below, and none down the sides.
+  it("draws a table with three lines and no vertical ones, in the file and on the printed page", async () => {
+    const { body } = await docxOf(await work());
+    const borders = /<w:tblBorders>(.*?)<\/w:tblBorders>/.exec(body)![1]!;
+    expect([...borders.matchAll(/<w:(\w+) /g)].map((m) => m[1])).toEqual(["top", "bottom"]);
+    const rows = [...body.matchAll(/<w:tr>.*?<\/w:tr>/g)].map(([row]) => [...row.matchAll(/<w:tcBorders><w:(\w+) [^>]*\/><\/w:tcBorders>/g)].map((m) => m[1]));
+    expect(rows).toEqual([["bottom", "bottom"], []]);
+    expect(body).not.toMatch(/<w:(left|right|insideH|insideV) w:val/);
+
+    const out = await exportLocalPrint(await requestOf(await work()));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.html).toContain("border:solid #000;border-width:1px 0}");
+    expect(out.html).toContain("th{border-bottom:1px solid #000}");
+    expect(out.html).toContain("vertical-align:top}");
+    expect(out.html).not.toContain("th,td{border");
+  });
+
+  // The same rule as in the exports of the server (DAN-1678).
+  describe("the title of the list of sources", () => {
+    const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });
+    const note = { type: "footnote", text: "Ogledna bilješka" };
+    const cited = { type: "paragraph", id: id(50), children: [text("Tvrdnja "), { type: "citation", sourceId: SOURCE.id }, note] };
+    const titlesOf = async (nodes: unknown[]) => {
+      const out = await exportLocalPrint(await requestOf(nodes));
+      if (!out.ok) throw new Error(out.reason);
+      const { body } = await docxOf(nodes);
+      return [body, out.html].map((file) => file.replace(/<title>.*?<\/title>/s, "").match(/literatura|popis\s+literature|bibliografija/giu)?.length ?? 0);
+    };
+
+    it("is the student's own when the work ends with that chapter", async () => {
+      for (const own of ["Literatura", " LITERATURA ", "Popis  literature", "Bibliografija"])
+        expect(await titlesOf([cited, heading(51, own)]), own).toEqual([1, 1]);
+    });
+
+    it("is added when the work has none, or has another chapter after it", async () => {
+      expect(await titlesOf([cited])).toEqual([1, 1]);
+      expect(await titlesOf([cited, heading(51, "Literatura"), heading(52, "Prilozi")])).toEqual([2, 2]);
+    });
+
+    it("keeps the list right under the student's title on the print page", async () => {
+      const out = await exportLocalPrint(await requestOf([cited, heading(51, "Literatura")]));
+      if (!out.ok) throw new Error(out.reason);
+      expect(out.html.indexOf('class="literature"')).toBeLessThan(out.html.indexOf('class="footnotes"'));
+    });
+  });
+
   it("gives the same bytes for the same work", async () => {
     const once = (await docxOf(await work())).out.blob;
     const twice = (await docxOf(await work())).out.blob;
@@ -126,6 +191,8 @@ describe("LM-E1-WEB local .docx", () => {
       item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),
       { type: "paragraph", id: id(6), children: [] }, item(7, "orderedItem"),
       item(8, "orderedItem", 1), item(9, "bulletItem", 1), item(10, "orderedItem", 1), item(11, "orderedItem"),
+      // Down to the ninth level, and back up (contract v5 §2.3).
+      item(12, "orderedItem", 3), item(13, "orderedItem", 8), item(14, "orderedItem", 8), item(15, "bulletItem", 5), item(16, "orderedItem", 3),
     ];
     const places = listPlaces(docOf(nodes));
     expect(places.map((p) => (p?.ordered ? label(p.number, p.level) : null))).toEqual(orderedListNumbers(nodes as { type: string }[], { levels: true }));

@@ -21,7 +21,7 @@ export type ReceiptView =
   | { readonly kind: "none" }
   | { readonly kind: "ceka"; readonly title: string; readonly lead: string; readonly rows: readonly Row[]; readonly utc: readonly Row[] }
   | {
-    readonly kind: "potvrdeno"; readonly title: string; readonly afterDeadline: boolean; readonly gaps: boolean;
+    readonly kind: "potvrdeno"; readonly title: string; readonly at: string; readonly afterDeadline: boolean; readonly gaps: boolean;
     readonly rows: readonly Row[]; readonly utc: readonly Row[]; readonly fingerprint: string;
   };
 
@@ -54,7 +54,7 @@ export function receiptView(read: ReceiptRead, code: string | null = null, dueAt
   return {
     kind: "potvrdeno",
     title: (p.afterDeadline ? t.titleAfterDeadline : t.titleSubmitted).replace("{when}", when(p.requestedAt)),
-    afterDeadline: p.afterDeadline, gaps: p.evidenceRecord === "with_gaps", fingerprint: p.artifactSha256,
+    at: when(p.requestedAt), afterDeadline: p.afterDeadline, gaps: p.evidenceRecord === "with_gaps", fingerprint: p.artifactSha256,
     rows: [
       // S-08: "Kod potvrde" first, only the server's own code; "čeka potpis" (K3) has none.
       ...(code === null ? [] : [{ id: "code", label: t.code, value: code }]),

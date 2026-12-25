@@ -5,7 +5,10 @@ import { Button, TextArea } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
 import { type createApi, goToSignIn } from "@/client/api";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import { Lines } from "./Frame";
+import styles from "./Peer.module.css";
 import { peerReviewText as t } from "./messages.hr";
 import { checkText, MAX_TEXT } from "./model";
 import { sendResponse, type ReceivedView } from "./read";
@@ -27,9 +30,9 @@ export function AuthorResponse({ assignmentId, review, call, here, onReread }: {
   if (!review.moderated) return null;
   const response = review.response ?? saved;
   if (response !== null) return (
-    <section>
+    <section className={styles.answer}>
       {saved !== null && <p role="status">{m.saved}</p>}
-      <h3>{m.response}</h3>
+      <h3 className={sheet.label}>{m.response}</h3>
       <Lines text={response} />
     </section>
   );
@@ -56,11 +59,11 @@ export function AuthorResponse({ assignmentId, review, call, here, onReread }: {
   }
 
   return (
-    <section>
+    <section className={styles.answer}>
       <TextArea label={m.response} hint={m.responseHint} placeholder={m.responsePlaceholder} maxLength={MAX_TEXT * 2}
         value={draft} busy={busy} readOnly={blocked} onChange={(e) => { setDraft(e.target.value); setError(null); }} />
-      {error && <p role="alert">{error}</p>}
-      <p>{blocked ? <Button tone="secondary" onClick={onReread}>{t.list.receivedLink}</Button> : <Button onClick={ask} disabled={busy}>{m.save}</Button>}</p>
+      {error && <p role="alert" className={sheet.error}>{error}</p>}
+      <p>{blocked ? <button type="button" className={look.btn} onClick={onReread}>{t.list.receivedLink}</button> : <button type="button" className={`${look.btn} ${look.main}`} onClick={ask} disabled={busy}>{m.save}</button>}</p>
       <StudentConfirmation open={confirmed !== null} title={m.confirmResponse} onClose={() => { if (!busy) setConfirmed(null); }} dismissible={!busy}
         actions={(
           <>

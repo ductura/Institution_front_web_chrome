@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useBookmarks } from "./bookmarks";
 import { Panel, type PanelProps } from "./Panel";
+import { PanelWords } from "./PanelOthers";
 import { panelMessages as pm } from "./panel.messages.hr";
 import type { Histories } from "./video";
 
@@ -45,10 +46,40 @@ function mount(onJump = vi.fn(), current: number | null = 2) {
 const tabs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
 const press = (el: Element, key: string) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
 
+describe("the words of a long work", () => {
+  const word = (i: number) => ({ text: `r${i}`, kind: "text" as const, first: i, last: i });
+  const sessions = [{ session: 1, rows: Array.from({ length: 100 }, (_, r) => Array.from({ length: 10 }, (_, k) => word(r * 10 + k + 1))), total: 1000, count: 1000 }];
+  const shown = () => [...document.querySelectorAll<HTMLElement>("p button")].map((b) => b.textContent);
+  const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text);
+  const draw = (n: number | null) => {
+    if (root === null) root = createRoot(document.body.appendChild(document.createElement("div")));
+    act(() => root!.render(createElement(PanelWords, { sessions, n, onJump: () => {} })));
+  };
+
+  it("are drawn from near the change shown, with the earlier and the later ones to ask for", () => {
+    draw(850);
+    expect(document.querySelector("[aria-current=step]")!.textContent).toBe("r850");
+    expect([shown()[0], shown().length]).toEqual(["r801", 200]);
+    expect(button(pm.moreWords)).toBeUndefined();
+    act(() => button(pm.earlierWords)!.click());
+    expect(shown()[0]).toBe("r401");
+    act(() => button(pm.earlierWords)!.click());
+    expect([shown()[0], shown().at(-1)]).toEqual(["r1", "r1000"]);
+    expect(button(pm.earlierWords)).toBeUndefined();
+  });
+
+  it("start with the first word at the beginning of the record", () => {
+    draw(null);
+    expect([shown()[0], shown().length]).toEqual(["r1", 400]);
+    act(() => button(pm.moreWords)!.click());
+    expect(shown()).toHaveLength(800);
+  });
+});
+
 describe("the panel tabs", () => {
   it("shows four tabs with their counts and the first one selected", () => {
     mount();
-    expect(tabs().map((t) => t.textContent)).toEqual([`${pm.tabChanges}2`, `${pm.tabWords}2`, `${pm.tabSessions}0`, `${pm.tabBookmarks}0`]);
+    expect(tabs().map((t) => t.textContent)).toEqual([`${pm.tabChanges}2`, `${pm.tabWords}1`, `${pm.tabSessions}0`, `${pm.tabBookmarks}0`]);
     expect(tabs()[0]!.getAttribute("aria-selected")).toBe("true");
     expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
     expect(document.querySelector('[role="tabpanel"]')).not.toBeNull();

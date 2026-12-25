@@ -94,30 +94,33 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--
 .history [data-version-history] li > button { inline-size: 100%; justify-content: flex-start; text-align: start; }
 .history [data-import] { display: flex; flex-direction: column; gap: 2px; padding-block: 6px; border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); }
 .history [data-import] ul { gap: 2px; color: var(--ink-soft, var(--ink)); }
+/* The sample's #tail and .paperAction, in the paper's own colours. */
 .chapterTail {
-  margin-block-start: 2em;
-  border-block-start: 1px solid var(--linepaper, var(--rule, currentColor));
-  padding-block-start: 20px;
-  text-align: center;
-  font: 500 .85rem var(--ff-ui);
-  color: var(--ink-2, inherit);
+  margin-block-start: 2em; border-block-start: 1px solid var(--hairline); padding-block-start: 20px;
+  text-align: center; font: 500 .85rem Instrument, "Segoe UI", sans-serif; color: var(--byline);
 }
-
 .chapterTail > button {
-  color: inherit;
-  font-size: .85rem;
-  font-weight: 500;
-  padding: 10px;
-  gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 38px; padding: 10px; border: 0; border-radius: 8px;
+  background: none; color: inherit; font: inherit; line-height: 1.28; cursor: pointer; transition: background .16s, color .16s;
 }
-
-.chapterTail > button:hover {
-  background: var(--linepaper, transparent);
-}
+.chapterTail > button:hover { background: var(--hairline); color: var(--ink); }
+.chapterTail > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (any-pointer: coarse) { .chapterTail > button { min-block-size: 44px; } }
 
 @media print {
   .chapterTail { display: none; }
 }
+
+/* Panel uređivača: the next step, one gold row over the chapters. */
+.lead {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 11px; inline-size: 100%; margin-block: 8px 4px; padding: 11px 12px; border: 0; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); font: inherit; font-size: .95rem; line-height: 1.35; text-align: start; cursor: pointer; transition: background .2s;
+}
+.lead:hover { background: color-mix(in srgb, var(--accent) 19%, transparent); }
+.lead:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.lead > svg { flex: none; margin-block-start: 1px; color: var(--accent); }
+.lead > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.lead small { display: block; font-size: .8rem; color: var(--ink-2); }
 
 /* ED-OGL-7: panel density "Zbijeno". */
 :global(html[data-reading-density="compact"]) .list { gap: 3px; }

@@ -29,8 +29,8 @@ const document = {
   ],
 };
 
-async function openWork(page: Page, content = document) {
-  const jcs = canonicalizeJcs(content);
+async function openWork(page: Page) {
+  const jcs = canonicalizeJcs(document);
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -91,7 +91,7 @@ test.describe("on a computer", () => {
     await window.getByLabel("Izvor").fill("vlastito brojanje");
     await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
     await expect(window).toHaveCount(0);
-    await expect(source).toHaveText("vlastito brojanje");
+    await expect(source).toHaveText("Izvor: vlastito brojanje");
     // The caret is where the click put it, so writing goes on there.
     await page.keyboard.press("End");
     await page.keyboard.type(" Dopuna.");
@@ -130,10 +130,25 @@ test.describe("on a computer", () => {
     await expect(popover(page, "Natpis tablice").getByLabel("Naslov tablice")).toBeFocused();
   });
 
+  test("the buttons in a listing's header are large enough to click when the sheet is scaled down", async ({ page }, info) => {
+    const editor = await openWork(page);
+    const buttons = editor.locator("[data-code-block] > :first-child button");
+    for (const width of [1440, 1250, 1050]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(buttons).toHaveCount(3);
+      for (const button of await buttons.all()) {
+        await expect.poll(async () => (await button.boundingBox())!.height, { message: `${width} px` }).toBeGreaterThanOrEqual(24);
+      }
+    }
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `listing-${theme}`);
+    }
+  });
+
   test("the places that mention a table are large enough to click, and Alt+Left in the open window leaves the caret and the field alone", async ({ page }, info) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    // Without the listing: axe finds the buttons in its header too small, with or without this window (reported on its own).
-    const editor = await openWork(page, { ...document, nodes: document.nodes.filter(({ type }) => type !== "codeBlock") });
+    const editor = await openWork(page);
     await editor.locator("p").filter({ hasText: "Kraj rada." }).click();
     await page.keyboard.press("End");
     await page.keyboard.type(" Broj daje tablica 1. Vrt opisuje i tablica 1.");

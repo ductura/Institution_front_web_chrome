@@ -6,7 +6,7 @@
 // of the prototype, aria-disabled instead of disabled, and a backdrop click that closes PD-3 (R-30).
 // PIL-K-IZJAVA-VRATA: the declaration is read from the server (student.declaration-third.get), never from this
 // browser; a failed read keeps sending closed, and the server's 409 declaration_required is a warning.
-import { Button, Dialog, StepActions, StepCheck, StepKv, StepLoading, StepNav, StepPanel, StepSpinner } from "@ductura/ui";
+import { Button, Dialog, StepCheck, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { RevisionReview } from "../revision-review/RevisionReview";
@@ -15,7 +15,12 @@ import { LoadAlert } from "../../../states/States";
 import RequestPanel, { type RequestPort } from "../../courses/extension-request/RequestPanel";
 import { submitText as t } from "./messages.hr";
 import outcome from "./Outcome.module.css";
+import { cx, FlowDuo, FlowFoot, FlowLoading, FlowNote, FlowStep } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import { clockOf, dayOf } from "../steps/time";
+import WorkSheet from "../steps/WorkSheet";
+import { Fact } from "../../look/Look";
+import look from "../../look/look.module.css";
 import { atOf, fill, isErrorLine, thousands } from "./model";
 import OutcomePanel, { OUTCOME_ID } from "./OutcomePanel";
 import type { PageMarkRead } from "./retry-halt";
@@ -28,6 +33,8 @@ import { serverGate, type GateRead } from "../summary/declaration-gate";
 import type { SubmitStage } from "./model";
 import { LengthLine } from "../length/LengthNote";
 import type { RequirementsRead } from "../length/use-requirements";
+import { deadlineNow } from "./time-left";
+import TimeLeft from "./TimeLeft";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
 /** A click on the backdrop (outside the dialog's box) closes it (R-30), unless a submission is on its way. */
@@ -53,7 +60,7 @@ export type SubmitStepProps = {
   readonly dueAt: string | null;
   /** Where the deadline stands, with the teacher's exception (PR-17); from `stage` alone when not given. */
   readonly timing?: Timing;
-  /** The kind of work, the panel's tag when the deadline gives none (E-10); none when the server does not name it. */
+  /** The kind of work, the title's tag when the deadline gives none (E-10); none when the server does not name it. */
   readonly kind?: string;
   /** The declaration's gate; the server's by default, a recorded one in tests. */
   readonly declarationGate?: GateRead;
@@ -85,6 +92,7 @@ function Step(props: SubmitStepProps) {
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
     requirements, length,
   } = useSubmit(props);
+  const due = deadlineNow(timing, props.dueAt);
   const root = useRef<HTMLDivElement>(null);
   // NF-3 PR-5 (PD-10): the declaration as a dialog, without leaving this step.
   const [declaring, setDeclaring] = useState(false);
@@ -95,77 +103,82 @@ function Step(props: SubmitStepProps) {
   useBackdropClose(root, dialog, closeDialog);
 
   return (
-    <div ref={root} style={{ display: "contents" }}>
-      <div><StepNav current={4} /></div>
-      {work.kind === "loading" && <StepPanel title={t.panelTitle} busy><StepLoading message={t.loading} /></StepPanel>}
+    <div ref={root} className={flow.whole}>
+      {work.kind === "loading" && <FlowLoading title={t.panelTitle} message={t.loading} current={4} />}
       {work.kind === "unavailable" && (
-        <StepPanel title={t.panelTitle}>
+        <FlowStep title={t.panelTitle} current={4}>
           {/* S-08 D3: the frame in the error colour; "Učitaj ponovno" stays a button under it, so no extra link. */}
-          <LoadAlert body={t.loadError} />
-          <StepActions><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></StepActions>
-        </StepPanel>
+          <FlowNote>
+            <LoadAlert body={t.loadError} />
+            <FlowFoot><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></FlowFoot>
+          </FlowNote>
+        </FlowStep>
       )}
-      {/* A failure the student cannot repeat from here is a panel of its own (PR-8, PR-9, PR-17). */}
+      {/* A failure the student cannot repeat from here is a page of its own (PR-8, PR-9, PR-17). */}
       {next !== null && !next.retry && (
-        <OutcomePanel line={next} workHref={href(idPath)} declarationHref={href(`${idPath}/predaja/izjava`)} onBack={goBack}
+        <OutcomePanel page line={next} workHref={href(idPath)} declarationHref={href(`${idPath}/predaja/izjava`)} onBack={goBack}
           onReload={() => void load()} onRetry={() => void load()} onCheck={() => void check()} checking={checking}
           recheck={recheck.state} saved={saved} />
       )}
       {(work.kind === "empty" || ready !== null) && (next === null || next.retry) && (
-        <StepPanel title={t.title} tag={panelTag} busy={sending}>
-          {ready && !offline && <RevisionReview assignmentId={assignmentId} key={ready.documentId + ":" + ready.revision} work={ready} />}
-          {work.kind === "empty" && <p className="note" role="status">{t.empty}</p>}
-          {ready !== null && offline && (
-            <>
-              <StepKv label={t.due}>{dueText}</StepKv>
-              <p className="note" role="status" id={WHY_ID}>{t.offline}</p>
-            </>
-          )}
-          {ready !== null && !offline && late_line !== null && (
-            <>
-              <p className="note" id="sb-late" role={closed ? "note" : undefined}>{late_line}</p>
-              {closed && <p className="meta">{t.late.forbiddenMeta}</p>}
-              {/* NF-S-PRODULJ-WEB: the student asks for a late submission; an approval makes the exception the step then reads. */}
-              {closed && <RequestPanel assignmentId={assignmentId} kind="late_exception" dueAt={props.dueAt} port={props.requestPort} />}
-              {timing.kind === "exception" && <StepKv label={t.late.exceptionDue}>{atOf(timing.until)}</StepKv>}
-              {!closed && <p className="note">{t.timeNote}</p>}
-            </>
-          )}
-          {ready !== null && !offline && timing.kind === "extended" && (
-            <>
-              <p className="note">{fill(t.extendedNote, { until: dayOf(timing.until) ?? timing.until, time: clockOf(timing.until) ?? "" })}</p>
-              <p className="note">{t.noLonger}</p>
-            </>
-          )}
-          {ready !== null && !offline && late_line === null && timing.kind !== "extended" && (
-            <>
-              <StepKv label={t.due}>{dueText}</StepKv>
-              <StepKv label={t.words}>{thousands(words)}</StepKv>
-              {gate.kind === "not_required" && <StepKv label={t.declarationRow}>{declarationWhy}</StepKv>}
-              {conversationsRow(attached) !== null && <StepKv label={t.conversationsRow}>{conversationsRow(attached)}</StepKv>}
-              {/* S-08 D13: the deadline could not be read; a role=alert frame, not a note. */}
-              {stage.kind === "unavailable" && <LoadAlert body={t.stageUnavailable} />}
-              <p className="note">{t.timeNote}</p>
-            </>
-          )}
-          {ready !== null && !offline && <LengthLine words={words} requirements={requirements} workHref={href(idPath)} />}
-          {next !== null && next.retry && lines.map((line, i) => (
-            <p key={line} className={next !== null && isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>
-          ))}
-          {!offline && !confirmed && ready !== null && next?.offer !== "declaration" && (
-            <p className="note" id={WHY_ID}>{declarationWhy}{" "}
-              {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
-            </p>
-          )}
-          {!offline && gate.kind === "unavailable" && ready !== null && <StepActions><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></StepActions>}
-          {next?.retry && next.offer === "declaration" && <Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button>}
-          {sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
-          <StepActions>
-            <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
-              onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
-            <Button tone="secondary" onClick={goBack}>{t.back}</Button>
-          </StepActions>
-        </StepPanel>
+        <FlowStep title={t.title} tag={panelTag} busy={sending} current={4}>
+          <FlowDuo work paper={<WorkSheet nodes={ready?.nodes} />}>
+            {work.kind === "empty" && <p role="status">{t.empty}</p>}
+            {ready !== null && !offline && due !== null && <TimeLeft dueAt={due} />}
+            {ready !== null && offline && (
+              <>
+                <dl className={look.facts}><Fact name={t.due}>{dueText}</Fact></dl>
+                <p role="status" id={WHY_ID}>{t.offline}</p>
+              </>
+            )}
+            {ready !== null && !offline && late_line !== null && (
+              <>
+                <p id="sb-late" role={closed ? "note" : undefined}>{late_line}</p>
+                {closed && <p className="meta">{t.late.forbiddenMeta}</p>}
+                {/* NF-S-PRODULJ-WEB: the student asks for a late submission; an approval makes the exception the step then reads. */}
+                {closed && <RequestPanel assignmentId={assignmentId} kind="late_exception" dueAt={props.dueAt} port={props.requestPort} />}
+                {timing.kind === "exception" && <dl className={look.facts}><Fact name={t.late.exceptionDue}>{atOf(timing.until)}</Fact></dl>}
+              </>
+            )}
+            {ready !== null && !offline && timing.kind === "extended" && (
+              <p>{fill(t.extendedNote, { until: dayOf(timing.until) ?? timing.until, time: clockOf(timing.until) ?? "" })}</p>
+            )}
+            {ready !== null && !offline && late_line === null && timing.kind !== "extended" && (
+              <>
+                <dl className={cx(look.facts, flow.facts)}>
+                  <Fact name={t.due}>{dueText}</Fact>
+                  <Fact name={t.words}>{thousands(words)}</Fact>
+                  {gate.kind === "not_required" && <Fact name={t.declarationRow}>{declarationWhy}</Fact>}
+                  {conversationsRow(attached) !== null && <Fact name={t.conversationsRow}>{conversationsRow(attached)}</Fact>}
+                </dl>
+                {/* S-08 D13: the deadline could not be read; a role=alert frame, not a note. */}
+                {stage.kind === "unavailable" && <LoadAlert body={t.stageUnavailable} />}
+              </>
+            )}
+            {ready !== null && !offline && <LengthLine words={words} requirements={requirements} workHref={href(idPath)} />}
+            {next !== null && next.retry && lines.map((line, i) => (
+              <p key={line} className={isErrorLine(next) ? outcome.error : undefined} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === lines.length - 1 ? "alert" : undefined}>{line}</p>
+            ))}
+            {!offline && !confirmed && ready !== null && next?.offer !== "declaration" && (
+              <p id={WHY_ID}>{declarationWhy}{" "}
+                {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
+              </p>
+            )}
+            {!offline && gate.kind === "unavailable" && ready !== null && <p><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></p>}
+            {next?.retry && next.offer === "declaration" && <p><Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button></p>}
+            {sending && <p role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
+            <FlowFoot>
+              <Button tone="secondary" onClick={goBack}>{t.back}</Button>
+              <Button ref={mainSubmit} aria-disabled={!canSend || undefined} aria-describedby={describedBy}
+                onClick={openDialog}>{sending ? t.inProgress : t.submit}</Button>
+            </FlowFoot>
+            {/* What the click means, right under it: when the submission counts and that the text is then locked. */}
+            {ready !== null && !offline && !closed && <p className={flow.fine}>{timing.kind === "extended" ? t.noLonger : t.timeNote}</p>}
+          </FlowDuo>
+        </FlowStep>
+      )}
+      {ready !== null && (next === null || next.retry) && !offline && (
+        <div className={flow.revised}><RevisionReview assignmentId={assignmentId} key={ready.documentId + ":" + ready.revision} work={ready} /></div>
       )}
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => goToSignIn(href(here))}
         onClose={() => { setDeclaring(false); readGate(); }} />

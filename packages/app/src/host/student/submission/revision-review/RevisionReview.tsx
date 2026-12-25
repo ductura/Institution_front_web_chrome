@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createApi } from "@/client/api";
 import { listComments } from "@/client/comments";
 import { readRevisionDue } from "@/client/revision-due";
 import type { TimeMachineBlock } from "@/client/time-machine";
-import { wordDiff } from "../../../teacher/n11/model";
+import { changedRows } from "@/components/editor/diff/pair-blocks";
+import { wordDiff } from "../../../shared/text-diff/word-diff";
 import type { Plan } from "../../../shared/revision-plan/SharedPlan";
 import s from "./review.module.css";
 
@@ -40,20 +41,6 @@ export async function changedText({ work: { documentId, revision }, assignmentId
   return { from, blocks: result.body.blocks };
 }
 
-export function changedRows(blocks: readonly TimeMachineBlock[]) {
-  const rows: { before?: string; after?: string }[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i]!;
-    if (block.change === "unchanged") continue;
-    const next = blocks[i + 1];
-    if (block.change === "removed" && next?.change === "added" && next.kind === block.kind && next.level === block.level) {
-      rows.push({ before: block.text, after: next.text });
-      i++;
-    } else rows.push(block.change === "removed" ? { before: block.text } : { after: block.text });
-  }
-  return rows;
-}
-
 function Difference({ before, after }: { before?: string; after?: string }) {
   const parts = before && after ? wordDiff(before, after) : null;
   return <li className={s.diff}>
@@ -74,11 +61,11 @@ function Changes({ work, assignmentId, round }: Comparison) {
     void changedText({ work: { documentId, revision }, assignmentId, round }).catch(() => null).then(result => { if (active) setData(result); });
     return () => { active = false; };
   }, [documentId, revision, attempt, assignmentId, round]);
+  const rows = useMemo(() => changedRows(data?.blocks ?? []), [data]);
   if (data === undefined) return <p role="status">Uspoređujem tekst…</p>;
   if (!data) return <p role="status">Usporedba nije dostupna. <button type="button" onClick={() => {
     setData(undefined); retry(n => n + 1);
   }}>Pokušaj ponovno</button></p>;
-  const rows = changedRows(data.blocks);
   return <>
     <p>Zadnja predaja V{data.from} i spremljeni tekst V{revision}. Novije lokalne izmjene nisu uključene.</p>
     {!rows.length ? <p>Nema promjena u tekstu.</p> :

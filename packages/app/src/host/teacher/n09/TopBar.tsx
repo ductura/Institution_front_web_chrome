@@ -1,63 +1,61 @@
 "use client";
 
-// The top bar of the replay window (REP-1): brand mark and title on the left; search, look, help, text-only, the sheet theme
-// and the close button on the right. The four tools only call the optional callbacks they are given; their work is wired in
-// by other steps. No role="group" here: the first group of the window is the deck.
+// The top bar of the replay window, copied from the approved prototype (`.top`): the mark and the title on the left, the tools and
+// the way back on the right. The tools only call the callbacks they are given.
+// No role="group" here: the first group of the window is the deck.
 import { DucturaMark } from "@ductura/ui";
 import type { ReactNode, Ref } from "react";
 
-import { displayMessages as dm } from "./display.messages.hr";
+import { KindIcon } from "./KindIcon";
 import { n09Messages as m } from "./messages.hr";
-import styles from "./TopBar.module.css";
 
-const svg = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
+/** The way out: the name of the place the replay was opened from. With an address it goes there, without one it closes the window. */
+export type Exit = { label: string; href?: string | undefined };
 
-export function TopBar({ review, compare, onCompare, note, onSearch, onLook, onHelp, onTextOnly, textOnly = false, theme, closeRef, onClose }: {
+export function TopBar({ review, work, compare = false, onCompare, note, onSearch, onLook, onTextOnly, textOnly = false, exit = { label: m.popClose }, closeRef, onClose }: {
   review?: ReactNode;
+  /** The work under the title, when the page has read it. */
+  work?: string | null;
   compare?: boolean; onCompare?: () => void;
   note?: string | null;
-  onSearch?: () => void; onLook?: () => void; onHelp?: () => void; onTextOnly?: () => void; textOnly?: boolean;
-  /** A switch of the sheet theme; the replay window keeps it in "Aa" (REP-5) and gives none. */
-  theme?: ReactNode; closeRef: Ref<HTMLButtonElement>; onClose: () => void;
+  onSearch?: () => void; onLook?: () => void; onTextOnly?: () => void; textOnly?: boolean;
+  exit?: Exit; closeRef: Ref<HTMLElement>; onClose: () => void;
 }) {
+  const leave = <><KindIcon name="close" /><span>{exit.label}</span></>;
+  const leaveTo = exit.href;
+  // One wrapper for the first row of the window: the quick review and the note stand under the bar, and neither of them
+  // coming or going draws the bar anew.
   return (
-    <header className={styles.top}>
-      <div className={styles.row}>
-        <span className={styles.brand}>
-          <DucturaMark className={styles.mark} />
-          <span>{m.barBrand}<i className={styles.dot}>.</i></span>
-        </span>
-        <h2 className={styles.title}>{m.barTitle}</h2>
-        <div className={styles.tools} role="toolbar" aria-label={m.barTools}>
-          {onCompare && <button type="button" className={`${styles.btn} ${styles.compare}`} aria-label="Usporedi verzije" title="Usporedi verzije"
-            aria-pressed={compare} onClick={onCompare}>
-            <svg {...svg}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></svg>
-            <span className={styles.text}>Usporedi</span>
-          </button>}
-          <button type="button" className={`${styles.btn} ${styles.search}`} aria-label={m.barSearch} onClick={onSearch}>
-            <svg {...svg}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-            <span className={styles.text}>{m.barSearch}</span>
-            <kbd aria-hidden="true">/</kbd>
-          </button>
-          <button type="button" className={`${styles.btn} ${styles.icon} ${styles.type}`} aria-label={m.barLook} onClick={onLook}>
-            <span aria-hidden="true">Aa</span>
-          </button>
-          <button type="button" className={`${styles.btn} ${styles.icon}`} aria-label={m.barHelp} onClick={onHelp}>
-            <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01" /></svg>
-          </button>
-          <button type="button" className={styles.btn} aria-pressed={textOnly} aria-label={textOnly ? dm.textOnlyOff : m.barTextOnly} onClick={onTextOnly}>
-            <svg {...svg}><path d="M4 7h16M4 12h16M4 17h10" /></svg>
-            <span className={styles.text}>{textOnly ? dm.textOnlyOff : m.barTextOnly}</span>
-          </button>
-          {theme !== undefined && <span className={styles.theme}>{theme}</span>}
-          <button ref={closeRef} type="button" className={`${styles.btn} ${styles.close}`} onClick={onClose} aria-label={m.popClose} title={m.popClose}>
-            <svg {...svg}><path d="M5 5l14 14M19 5 5 19" /></svg>
-            <span>{m.popClose}</span>
-          </button>
+    <div className="vrh">
+      <header className="top">
+        <div className="brand">
+          <DucturaMark />
+          <span>{m.barBrand}</span>
         </div>
-      </div>
+        <div className="naslov">
+          <h2>{m.barTitle}</h2>
+          {work != null && <p data-work>{work}</p>}
+        </div>
+        <nav aria-label={m.barTools}>
+          <button type="button" className="q" aria-label={m.barCompareLabel} aria-pressed={compare} onClick={onCompare}>
+            <KindIcon name="compare" /><span>{m.barCompare}</span>
+          </button>
+          <button type="button" className="q" aria-label={m.barSearch} onClick={onSearch}>
+            <KindIcon name="search" /><span>{m.barSearchShort}</span>
+          </button>
+          <button type="button" className="q" id="sam" aria-pressed={textOnly} aria-label={m.barTextOnly} onClick={onTextOnly}>
+            <KindIcon name="format" /><span>{m.barTextOnly}</span>
+          </button>
+          <button type="button" className="q" aria-label={m.barLook} onClick={onLook}>
+            <KindIcon name="look" /><span>{m.barLook}</span>
+          </button>
+          {leaveTo === undefined
+            ?<button ref={closeRef as Ref<HTMLButtonElement>} type="button" className="q zatvori" aria-label={exit.label} onClick={onClose}>{leave}</button>
+            : <a ref={closeRef as Ref<HTMLAnchorElement>} className="q zatvori" aria-label={exit.label} href={exit.href}>{leave}</a>}
+        </nav>
+      </header>
       {review}
-      {note && <p className={styles.note} role="note">{note}</p>}
-    </header>
+      {note && <p className="napomena" role="note">{note}</p>}
+    </div>
   );
 }

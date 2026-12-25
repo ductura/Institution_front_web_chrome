@@ -4,10 +4,13 @@
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
+import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
+import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
 import {
-  SAFE_LINK, citer, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
+  SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
 } from "./local-model";
 import { localExportText as t } from "./messages.hr";
 
@@ -21,6 +24,8 @@ export type DocxInput = {
   readonly citations: TexCitations;
   readonly titlePage?: TitlePageModel;
   readonly marginsCm?: Margins;
+  /** Where the faculty wants the titles; the usual places without it. */
+  readonly captions?: CaptionPlaces;
   /** Keyed by attachment id. */
   readonly images?: ReadonlyMap<string, LocalImage>;
 };
@@ -44,6 +49,7 @@ class Unsupported extends Error {
 
 type Ctx = {
   readonly labels: Labels;
+  readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
   readonly images: ReadonlyMap<string, LocalImage>;
   readonly footnotes: string[];
@@ -124,7 +130,10 @@ const sequence = (name: string, number: number): string =>
 function caption(name: string, number: number, title: string | undefined, keepNext: boolean): string {
   return styled("Caption", `${run(`${name} `)}${sequence(name, number)}${run(`.${title ? ` ${title}` : ""}`)}`, keepNext ? "<w:keepNext/>" : "");
 }
-const sourceLine = (source: string | undefined): string => (source ? styled("Caption", run(`${t.source} ${source}`)) : "");
+const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
+
+/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
+const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
@@ -141,16 +150,20 @@ function table(node: TableNode, ctx: Ctx): string {
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
-      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}`
+      // A merged heading cell carries the line in the last row it reaches.
+      const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
       c += span;
     }
     return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
+  const borders = line("top") + line("bottom");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
-  return `${caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, true)}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${sourceLine(node.source)}`;
+  const below = ctx.captions.table === "below";
+  const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {
@@ -176,7 +189,9 @@ function image(node: ImageNode, ctx: Ctx): string {
       `<w:keepNext/><w:jc w:val="${node.align}"/>`,
     );
   }
-  return `${picture}${caption(t.figure, number, node.title, false)}${sourceLine(node.source)}`;
+  const above = ctx.captions.figure === "above";
+  const title = caption(t.figure, number, node.title, above);
+  return `${above ? title + picture : picture + title}${sourceOf(node.source)}`;
 }
 
 function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx): string {
@@ -237,8 +252,8 @@ function titleBlocks(model: TitlePageModel): string {
 /** numId 1 is the bullets; every restart of a numbered list is one more number with its own starts. */
 function numberLists(places: readonly ListPlace[]) {
   const starts: number[][] = [];
-  const used = [0, 0, 0];
-  const counts = [0, 0, 0];
+  const used = LIST_LEVELS.map(() => 0);
+  const counts = LIST_LEVELS.map(() => 0);
   const ids = places.map((place) => {
     if (!place) { counts.fill(0); return 0; }
     counts.fill(0, place.level + 1);
@@ -257,14 +272,13 @@ function numberLists(places: readonly ListPlace[]) {
   return { ids, starts };
 }
 
-const LEVELS = [0, 1, 2] as const;
 function numberingXml(starts: readonly number[][]): string {
   const level = (i: number, format: string, text: string) =>
     `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
-  const bullets = LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i]!)).join("");
-  const decimals = level(0, "decimal", "%1.") + level(1, "lowerLetter", "%2)") + level(2, "lowerRoman", "%3.");
+  const bullets = LIST_LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i % 3]!)).join("");
+  const decimals = LIST_LEVELS.map((i) => level(i, ["decimal", "lowerLetter", "lowerRoman"][i % 3]!, `%${i + 1}${i % 3 === 1 ? ")" : "."}`)).join("");
   const nums = starts.map((from, i) =>
-    `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
+    `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LIST_LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
   return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}</w:numbering>`;
 }
 
@@ -302,7 +316,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0,
+    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");
@@ -340,7 +354,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   }
   if (literature.length > 0) {
     turn(false);
-    body += styled("Heading1", run(t.bibliography)) + literature.map((entry) => styled("Bibliography", run(entry))).join("");
+    body += (endsWithLiterature(doc) ? "" : styled("Heading1", run(t.bibliography))) + literature.map((entry) => styled("Bibliography", run(entry))).join("");
   }
 
   const text = new TextEncoder();

@@ -63,6 +63,12 @@ describe("orderedListNumbers with levels (document v5, ED-OGL-POPISI)", () => {
     expect(roman).toEqual(["i.", "ii.", "iii.", "iv.", "v.", "vi.", "vii.", "viii.", "ix."]);
   });
 
+  it("repeats the three marks below the third level, down to the ninth", () => {
+    expect(orderedListNumbers([0, 1, 2, 3, 4, 5, 6, 7, 8].map((level) => at(level)), levels)).toEqual([
+      "1.", "a)", "i.", "1.", "a)", "i.", "1.", "a)", "i.",
+    ]);
+  });
+
   it("a document without levels numbers exactly as v4", () => {
     const flat = [item, item, para, item, { type: "bulletItem" }, item];
     expect(orderedListNumbers(flat, levels)).toEqual(orderedListNumbers(flat));

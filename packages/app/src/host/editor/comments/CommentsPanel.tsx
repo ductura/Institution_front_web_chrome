@@ -4,8 +4,8 @@
 // in two steps, quick replies, one comment on several places, a new comment on selected text and
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
-import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { Button, Dialog, PillTag } from "@ductura/ui";
+import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
@@ -167,6 +167,25 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     };
   });
   // ED-78: "Riješi redom", the open comments one at a time; null while the card shows its list.
+  /** The comment whose place the student was taken to; its next step is "Označi kao riješeno". */
+  const [visited, setVisited] = useState<string | null>(null);
+  /** The card opened here, until its state changes or the cursor comes to another comment in the text. */
+  const [chosen, setChosen] = useState<{ id: string; resolved: boolean } | null>(null);
+  useEffect(() => setChosen(null), [activeId]);
+  // The sheet's foot stands over the end of the card on a phone, so "Pošalji odgovor" is brought above it.
+  useEffect(() => {
+    const send = replyFor === null ? null : listRef.current?.querySelector("[data-reply-actions]");
+    if (send && typeof send.scrollIntoView === "function") send.scrollIntoView({ block: "nearest" });
+  }, [replyFor]);
+  // The opened card moves to the top of the list; the focus goes with it. A step from the foot leaves the focus on its arrow.
+  const focusCard = useRef(false);
+  useEffect(() => {
+    const card = chosen ? [...listRef.current?.querySelectorAll<HTMLElement>("[data-cid]") ?? []].find((el) => el.dataset.cid === chosen.id) : undefined;
+    if (focusCard.current) card?.focus();
+    // By now the card stands at its new place in the list.
+    else if (typeof card?.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+    focusCard.current = false;
+  }, [chosen]);
   const [walk, setWalk] = useState<WalkState | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -315,12 +334,26 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     const next = stepTarget(shown, cursor, by, filter);
     if (!next) return;
     setCursor(next.id);
+    setChosen({ id: next.id, resolved: next.resolved });
     if (!next.place.lost) onJump(next.place);
-    const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
-    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
   };
   stepRef.current = step;
   const focusId = activeId ?? (at >= 0 ? cursor : null);
+  // Uredjivac-paneli: the student sees one comment whole and the rest wait under it. "Uz tekst" keeps every card at its line.
+  const oneByOne = role === "student" && !alongside;
+  const current = !oneByOne ? null : shown.find((c) => c.id === chosen?.id && c.resolved === chosen.resolved) ?? shown.find((c) => c.id === focusId && !c.resolved) ?? shown.find((c) => c.id === replyFor) ?? shown.find((c) => !c.resolved) ?? null;
+  const cards = current ? [current, ...shown.filter((c) => c !== current)] : shown;
+  const viewOf = (c: Comment) => !oneByOne ? undefined : c === current ? "current" as const : c.id === replyFor ? undefined : "waiting" as const;
+  const waiting = current ? cards.find((c) => c !== current && !c.resolved) : undefined;
+  // "Dalje" goes round the open comments in the list's own order.
+  const next = current && !current.resolved ? stepTarget(shown.filter((c) => !c.resolved), current.id, 1) : undefined;
+  const openCard = (c: Comment) => {
+    focusCard.current = true;
+    setChosen({ id: c.id, resolved: c.resolved });
+    setPinned(c.id);
+    setCursor(c.id);
+    if (!c.general && !c.place.lost) onJump(c.place);
+  };
   const mentorWord = role === "teacher" ? "studenta" : "mentora";
 
   // ED-D-PRIJEDLOG: the host places the text and asks the server; the card shows its answer and reads the list again.
@@ -513,51 +546,58 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
         </div>
       )}
       <ul ref={listRef} className={styles.list} hidden={walk !== null}>
-        {walk === null && shown.map((c) => {
+        {walk === null && cards.map((c) => {
           const replayParagraph = replayHref && !submitted && !stale && !c.general && !c.place.lost && !replyFor
             ? paragraphOf?.(c.place) : null;
           const can = abilities(c, role, submitted);
           const topic = replyFor === c.id && can.reply ? studentTopic(c, role) : null;
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
+          const toAccept = c.suggestion?.state === "pending" && !c.general && !c.place.lost && !submitted && !!onSuggestion;
+          const solveNow = oneByOne && can.resolve && visited === c.id && !toAccept;
           return (
-            <ThreadCard key={c.id} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+            <Fragment key={c.id}>
+            {c === waiting && <li className={styles.waiting} data-waiting="">{t.waiting}</li>}
+            <ThreadCard view={viewOf(c)} onOpen={{ label: t.openCard(c.text), run: () => openCard(c) }} id={c.id} number={comments.indexOf(c) + 1} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
               state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
               chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
-              quote={c.general ? null : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
+              quote={c.general ? null : oneByOne && c.suggestion?.state === "pending" ? <><del>{c.place.quote}</del> <ins>{c.suggestion.text}</ins></> : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
               foot={replyFor === c.id && can.reply ? null : (
                 <>
+                  {solveNow && <Button size="dense" data-act="resolve" data-main="" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {oneByOne && !c.general && !c.place.lost && <Button tone="ghost" size="dense" data-act="rework" data-main={toAccept || solveNow ? undefined : ""} onClick={() => { setVisited(c.id); onJump(c.place); }}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
                   {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}><StudentPanelIcon name="reply" size={16} />{t.reply}</Button>}
-                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
+                  {oneByOne || c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}><StudentPanelIcon name="revise" size={16} />{t.rework}</Button>}
+                  {c === current && next && next !== current && <Button tone="ghost" size="dense" data-act="next" onClick={() => openCard(next)}>{t.nextWaiting}</Button>}
                 </>
               )}
               menu={replyFor === c.id && can.reply ? null : (
                 <>
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
+                    <Button key={q} tone="ghost" size="dense" data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Button>
                   ))}
-                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.resolve && !solveNow && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
                   {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
                   {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
-                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
+                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} inMenu />}
                   {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
                 </>
               )}>
               {c.general ? <p className={styles.muted}>{t.generalNote}</p> : null}
               {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
-              <p className={styles.body}>{c.text}</p>
+              <p className={styles.body} data-comment-text="">{c.text}</p>
               {/* ED-D-PRIJEDLOG (prototype app.js): the teacher's proposed text, decided by the student while the work is open. */}
               {c.suggestion && !c.general && (
                 <div className={styles.sugg} data-suggestion={c.suggestion.state}>
-                  <del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins>
+                  {!(oneByOne && c.suggestion.state === "pending") && <><del>{c.place.quote}</del> → <ins>{c.suggestion.text}</ins></>}
                   {c.suggestion.state !== "pending" ? (
                     <div className={`${styles.muted} ${styles.suggNote}`}>{c.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}</div>
                   ) : role === "student" && !submitted && onSuggestion ? (
                     <div className={styles.actions}>
                       {/* A lost place cannot take the text, but the proposal can still be declined. */}
-                      {!c.place.lost && <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
+                      {!c.place.lost && <Button tone="ghost" size="dense" data-main="" busy={busy} onClick={() => void decideSuggestion(c, "accept")}>{t.suggestion.accept}</Button>}
                       <Button tone="ghost" size="dense" busy={busy} onClick={() => void decideSuggestion(c, "reject")}>{t.suggestion.reject}</Button>
                     </div>
                   ) : null}
@@ -644,6 +684,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                 </div>
               )}
             </ThreadCard>
+            </Fragment>
           );
         })}
       </ul>

@@ -27,7 +27,7 @@ import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
 import { citationStyleText } from "../citation-styles/messages.hr";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
-import { IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
+import { Entry, Group, IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
 import { PanelIcon } from "@/components/editor/panels/icons";
 import { OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useChapterScope } from "../comments/chapter-scope";
@@ -148,12 +148,7 @@ export function LiteratureList({ assignmentId, sync }: {
 
     <TitleRow title={t.title}>{editable && <IconButton icon="Plus" label={t.addSource} onClick={() => setOpen({ kind: "new" })} />}</TitleRow>
     {assignmentId !== undefined && <StyleRow assignmentId={assignmentId} />}
-    {/* A work that is only read keeps "Uskladi literaturu": its window also shows the state of the list. */}
-    {(editable || sync) && <Stack>
-      {editable && <button type="button" className={o.primary} onClick={() => setOpen({ kind: "new" })}><PanelIcon name="Plus" />{t.newSource}</button>}
-      {sync && <button type="button" className={o.soft} onClick={() => setOpen({ kind: "sync" })}><PanelIcon name="Library" />{t.syncSources}</button>}
-      {editable && <button type="button" className={o.quiet} onClick={() => setOpen({ kind: "import" })}><PanelIcon name="FileUp" />{t.importSources}</button>}
-    </Stack>}
+    {editable && <Stack><button type="button" className={o.primary} onClick={() => setOpen({ kind: "new" })}><PanelIcon name="Plus" />{t.newSource}</button></Stack>}
     </div>
     <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
       // The work page puts StudentBibliographyHost ("Stanje literature") right under this list (WorkEditorPage literature).
@@ -196,6 +191,12 @@ export function LiteratureList({ assignmentId, sync }: {
       }}
       rowActions={(item) => editable && removeButton(item, () => undefined)} />
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
+    {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
+        also shows the state of the list. */}
+    {(editable || sync) && <div data-ogl=""><Group title={t.manage}>
+      {sync && <Entry icon="Library" title={t.syncSources} onClick={() => setOpen({ kind: "sync" })} />}
+      {editable && <Entry icon="FileUp" title={t.importSources} onClick={() => setOpen({ kind: "import" })} />}
+    </Group></div>}
 
     {sync && <Dialog open={open?.kind === "sync"} sheet title={t.syncSources} onClose={close}>
       <OglScope />

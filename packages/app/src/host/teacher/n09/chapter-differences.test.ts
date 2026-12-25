@@ -3,7 +3,7 @@ import { replayBlocks } from "@/components/replay/replay-view";
 import type { DocumentNodeV3 } from "@/domain/document";
 import { canonicalToTiptapV4 } from "@/editor";
 import { chapterDifferences, START } from "./chapter-differences";
-import { comparePages } from "./comparison";
+import { comparePages } from "../../shared/work-paper/comparison";
 
 const block = (id: string, text: string, type: "paragraph" | "heading" = "paragraph", marks: string[] = []) =>
   ({ id, type, ...(type === "heading" ? { level: 1 } : {}), children: [{ type: "text", text, marks }] }) as unknown as DocumentNodeV3;

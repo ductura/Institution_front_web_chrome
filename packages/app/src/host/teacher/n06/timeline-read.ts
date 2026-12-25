@@ -6,19 +6,27 @@ import { createApi } from "@/client/api";
 import { readRhythm } from "../review/rhythm/read";
 import type { RhythmBurst } from "../review/rhythm/model";
 
-export type TimelineWords = { readonly words: readonly (number | null)[]; readonly insertedAt: readonly string[] };
+/** Whether an earlier version was restored in each session; null when that cannot be known, undefined from a server that does not say. */
+export type SessionRestores = readonly boolean[] | null | undefined;
+export type TimelineWords = { readonly words: readonly (number | null)[]; readonly insertedAt: readonly string[]; readonly restores?: SessionRestores };
+
+type Span = { readonly from: string; readonly to: string };
+/** One entry per session in the same order: two sessions may share a span, so only the order tells them apart. */
+const ofSessions = (given: readonly Span[], items: readonly Span[]) => given.length === items.length && given.every((g, i) => g.from === items[i]!.from && g.to === items[i]!.to);
 
 /**
  * The words added per session (process-summary/details `sessionWords`) in the order of `items`, and the minutes of the
- * imports and transfers. Null when they cannot be read or do not belong to these sessions.
+ * imports and transfers. Null when they cannot be read or do not belong to these sessions. VR-2c: the restores
+ * (`sessionRestores`) that do not belong to these sessions count as not known, never as none.
  */
-export async function readTimelineWords(documentId: string, items: readonly { readonly from: string; readonly to: string }[]): Promise<TimelineWords | null> {
+export async function readTimelineWords(documentId: string, items: readonly Span[]): Promise<TimelineWords | null> {
   try {
     const answer = await createApi()("projection.process-summary-details.post", { params: undefined, query: undefined, body: { documentId } });
     if (!answer.ok || answer.body.sessionWords === undefined) return null;
-    const { sessionWords, keyEvents } = answer.body;
-    if (sessionWords.length !== items.length || sessionWords.some((w, i) => w.from !== items[i]!.from || w.to !== items[i]!.to)) return null;
-    return { words: sessionWords.map((w) => w.wordsAdded ?? null), insertedAt: keyEvents.map((e) => e.at.from) };
+    const { sessionWords, keyEvents, sessionRestores } = answer.body;
+    if (!ofSessions(sessionWords, items)) return null;
+    const restores = sessionRestores === undefined ? undefined : sessionRestores !== null && ofSessions(sessionRestores, items) ? sessionRestores.map((r) => r.restored) : null;
+    return { words: sessionWords.map((w) => w.wordsAdded ?? null), insertedAt: keyEvents.map((e) => e.at.from), restores };
   } catch {
     return null;
   }
