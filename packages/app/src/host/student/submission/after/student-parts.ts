@@ -2,7 +2,7 @@
 // "studentski prikaz" on). The functions keep their names and markup; the changes are listed in the README there.
 // Every value from the server goes through kit.esc or a kit function that escapes it.
 import type { Parts, ReaderKit } from "../../../submitted/reader";
-import { counted, placesOf, type Anchor } from "../../../submitted/reader-model";
+import { counted, placesOf, type Anchor, type ReaderComment } from "../../../submitted/reader-model";
 
 export type StudentState = "ceka" | "osvrt" | "dorada";
 export type StudentScreen = {
@@ -81,12 +81,14 @@ export const studentParts = (act: StudentActions) => (kit: ReaderKit): Partial<P
   }
   function osvjezi(id: string) {
     kit.renderSide();
-    if (opened && kit.popup.open && kit.popup.querySelector("[data-kom]")) atBlock(opened);
+    const shown = kit.popup.open ? [...kit.popup.querySelectorAll<HTMLElement>("[data-kom]")].map((x) => x.dataset.kom!) : [];
+    if (opened && shown.length) atBlock(opened, shown);
     const field = (kit.popup.open ? kit.popup : body).querySelector<HTMLTextAreaElement>(`[data-odgovor="${CSS.escape(id)}"]`);
     field?.focus(); field?.setSelectionRange(field.value.length, field.value.length);
   }
-  function atBlock(id: string) {
-    const t = linked(id); if (!t.length) return;
+  function atBlock(id: string, shown: readonly string[] = []) {
+    const open = linked(id), here = (c: ReaderComment) => placesOf(c).some((a) => a.block === id && validAnchor(a));
+    const t = kit.data().comments.filter((c) => open.includes(c) || (shown.includes(c.id) && here(c))); if (!t.length) return;
     opened = id;
     dlg(h(chapterName(id)) + ", komentari", `<div class="fr-stack">${t.map(commentBox).join("")}</div>`, B("dismiss", "Zatvori", "", "soft"));
   }

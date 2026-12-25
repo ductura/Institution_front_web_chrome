@@ -114,6 +114,47 @@ describe("the student's submitted work", () => {
     expect($("#popup h2").textContent).toBe("Metoda, komentari");
   });
 
+  describe("a comment that changes while its window is open", () => {
+    const answered = (resolved: boolean): ReaderData => {
+      const before = data("Tekst"), c = before.comments[0]!;
+      return { ...before, comments: [{ ...c, resolved, replies: [...c.replies, { who: "Ana", text: "Uskladila sam." }] }] };
+    };
+    const reply = async (resolved: boolean) => {
+      act.reply.mockImplementationOnce(async () => { reader!.update(answered(resolved)); return null; });
+      start(screenOf("Tekst"));
+      $("[data-act='at:p1']").focus();
+      press("at:p1");
+      press("odgovori:t-1");
+      type("Uskladila sam.");
+      press("salji:t-1");
+      await vi.waitFor(() => expect($("#notice").textContent).toBe("Odgovor je poslan."));
+    };
+
+    it("shows the sent reply when the teacher has resolved it meanwhile", async () => {
+      await reply(true);
+      expect($("#popup .fr-tag").textContent).toContain("riješeno");
+      expect($("#popup [data-kom]").textContent).toContain("Uskladila sam.");
+      expect(body.querySelector("#popup [data-odgovor]")).toBeNull();
+    });
+
+    it("gives the focus back to the mark, which was redrawn", async () => {
+      const first = () => $("[data-act='at:p1']");
+      await reply(false);
+      press("dismiss");
+      expect(document.activeElement).toBe(first());
+    });
+  });
+
+  it("offers no replay beside a comment without a place", () => {
+    act.replayOf.mockReturnValue("/r");
+    const work = data("Tekst");
+    reader = createReader(root, body, { ...work, comments: [{ ...work.comments[0]!, anchor: null }] }, {}, studentParts({ screen: () => screenOf("Tekst"), ...act }));
+    press("panel:remarks");
+    expect(body.querySelector("[data-kom]")).not.toBeNull();
+    expect(body.querySelector("[data-kom] a")).toBeNull();
+    expect(act.replayOf).not.toHaveBeenCalled();
+  });
+
   it("says that something could not be read instead of showing none", () => {
     start(screenOf("Tekst", { state: "dorada", tasks: [], unread: { text: false, standing: true, history: false, comments: true, tasks: true } }));
     expect($(".fr-sidebody").textContent).toContain("Popis za doradu trenutačno nije moguće učitati");

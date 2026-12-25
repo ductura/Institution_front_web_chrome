@@ -60,7 +60,8 @@ export type Parts = {
   foot: () => string;
   /** The buttons over a selection; none leaves the selection alone. */
   selectionTools: () => string;
-  atBlock: (id: string) => void;
+  /** `shown` are comments to show beside the open ones: a resolved one the reader came for, or one already in the window. */
+  atBlock: (id: string, shown?: readonly string[]) => void;
   /** Among the readings in the menu, and under everything in it. */
   menuFirst: () => string;
   menuOptions: () => string;
@@ -569,7 +570,13 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   };
 
   const off = new AbortController(), on = { signal: off.signal };
-  popup.addEventListener("close", () => { if (!popup.open && returnFocus?.isConnected) (returnFocus as HTMLElement).focus({ preventScroll: true }); }, on);
+  popup.addEventListener("close", () => {
+    if (popup.open || !returnFocus) return;
+    const opener = returnFocus as HTMLElement, at = document.activeElement;
+    if (opener.isConnected) opener.focus({ preventScroll: true });
+    // Redrawn while the window was open: the same control in the new drawing.
+    else if (opener.dataset.act && (!at || at === document.body || popup.contains(at))) focusOn(opener.dataset.act);
+  }, on);
   body.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLElement>("[data-act]");
     if (!button) { const note = (e.target as Element).closest<HTMLElement>("[data-note]"); if (note && getSelection()?.isCollapsed !== false) perform("edit:" + note.dataset.note); return; }

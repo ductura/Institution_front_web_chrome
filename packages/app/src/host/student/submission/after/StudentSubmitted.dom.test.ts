@@ -324,6 +324,81 @@ describe("the student's submitted work", () => {
       expect(popup()).toBeNull();
     });
 
+    const shown = () => [...(popup()?.querySelectorAll("[data-kom]") ?? [])].map((n) => n.getAttribute("data-kom"));
+    const start = async (search: string, work: AfterSubmission) => {
+      window.history.replaceState(null, "", "/rad" + search);
+      await mount(work, PAGE + "?promjena=0&predano=7");
+    };
+    const settled = () => act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+
+    it("marks the comment's passage in the text", async () => {
+      await open(`?odlomak=${FIRST}&nit=nit-1`);
+      expect([...host.querySelectorAll("#material .fr-hit")].map((n) => n.textContent)).toEqual(["Sačuvani"]);
+      expect(host.querySelector(`#material .targeted [data-p="${FIRST}"]`)).not.toBeNull();
+    });
+
+    it("comes back to a resolved comment, beside the open ones of its paragraph", async () => {
+      const work = commented();
+      await start(`?odlomak=${LAST}&nit=nit-2`, { ...work, threads: work.threads.map((t) => (t.id === "nit-2" ? { ...t, state: "resolved" } : t)) });
+      await until(() => popup() !== null);
+      expect(shown()).toEqual(["nit-2", "nit-3"]);
+      expect(document.activeElement).toBe(popup()!.querySelector('[data-kom="nit-2"] a'));
+    });
+
+    it("comes back to a further passage of a comment", async () => {
+      const work = commented(), further = thread("nit-1", LAST, "Sačuvani završni").anchor!;
+      await start(`?odlomak=${LAST}&nit=nit-1`, { ...work, threads: [{ ...work.threads[0]!, also: [further] }] });
+      await until(() => popup() !== null);
+      expect(shown()).toEqual(["nit-1"]);
+      expect(host.querySelector("#material .fr-hit")!.textContent).toBe("Sačuvani završni");
+    });
+
+    it("opens nothing when the passage no longer reads as the comment quotes it", async () => {
+      await start(`?odlomak=${LAST}&nit=nit-1`, { ...workOf(7), threads: [thread("nit-1", LAST, "Nema toga"), thread("nit-2", LAST, "Sačuvani")] });
+      await until(() => text().length === 2);
+      await settled();
+      expect(popup()).toBeNull();
+    });
+
+    it("waits for a text that could not be read at first", async () => {
+      const readable = api.answer;
+      api.answer = { ok: false, status: 503, code: "unavailable" };
+      await start(`?odlomak=${LAST}&nit=nit-3`, commented());
+      await until(() => host.querySelector("#material [role=alert]") !== null);
+      await settled();
+      expect(popup()).toBeNull();
+      api.answer = readable;
+      // The rest of the work stays as it was read.
+      api.rest = { "collaboration.comments.post": new Promise(() => {}) };
+      await retry();
+      await until(() => popup() !== null);
+      expect(shown()).toEqual(["nit-2", "nit-3"]);
+    });
+
+    it("waits for comments that could not be read at first, and opens one only once", async () => {
+      const id = "aaaaaaaa-0000-4000-8000-000000000001";
+      const row = { ...thread(id, LAST, "Sačuvani"), threadId: id, commentId: "bbbbbbbb-0000-4000-8000-000000000001", position: 1, authorRole: "teacher", isOwn: false, body: "Primjedba", createdWindow: "2026-11-09T10:00:00.000Z", deletedWindow: null };
+      const again = () => act(async () => { host.querySelector<HTMLButtonElement>('#rail [data-act="osvjezi"]')!.click(); });
+      await start(`?odlomak=${LAST}&nit=${id}`, { ...workOf(7), unread: ["history", "comments"] });
+      await until(() => text().length === 2);
+      await settled();
+      expect(popup()).toBeNull();
+      // The history still fails, so the screen keeps offering another read.
+      api.rest = { ...READ, "student.submission-history.get": { ok: false, status: 503, code: "unavailable" }, "collaboration.comments.post": ok({ comments: [row] }) };
+      await again();
+      await until(() => popup() !== null);
+      expect(shown()).toEqual([id]);
+
+      act(() => popup()!.querySelector<HTMLButtonElement>('[data-act="dismiss"]')!.click());
+      const before = host.querySelector("#rail");
+      api.rest["student.work-conclusion.get"] = ok({ text: "Dobro.", publishedAt: "2026-12-01T10:00:00.000Z" });
+      await again();
+      await until(() => host.querySelector(".st-vrh b")?.textContent === "Osvrt je stigao");
+      await settled();
+      expect(host.querySelector("#rail")).not.toBe(before);
+      expect(popup()).toBeNull();
+    });
+
     it("has no link when there is no replay", async () => {
       await open(`?odlomak=${LAST}&nit=nit-3`, null);
       expect(popup()!.querySelector('[data-kom="nit-3"]')).not.toBeNull();

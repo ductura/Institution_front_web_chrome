@@ -219,14 +219,16 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       const anchor = comment && placesOf(comment).find((a) => a.block === block && kit.validAnchor(a));
       if (!anchor) return;
       kit.locateAnchor(anchor);
-      mine.atBlock?.(block);
+      mine.atBlock?.(block, [thread]);
       kit.popup.querySelector<HTMLElement>(`[data-kom="${CSS.escape(thread)}"] a`)?.focus();
     };
     return mine;
   };
   const cameBack = useRef(false);
+  // Without the text or the comments there is nothing to open yet; another read may bring them.
+  const unread = screen.unread.text || screen.unread.comments;
   useEffect(() => {
-    if (viewKey === null || cameBack.current) return;
+    if (viewKey === null || unread || cameBack.current) return;
     // After this commit: the frame can start twice in it (StrictMode), and the first one closes its dialog when it goes.
     const timer = setTimeout(() => {
       cameBack.current = true;
@@ -234,7 +236,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       if (note) comeBack.current?.(note.thread, note.paragraph);
     });
     return () => clearTimeout(timer);
-  }, [viewKey]);
+  }, [viewKey, unread]);
 
   return (
     <>
