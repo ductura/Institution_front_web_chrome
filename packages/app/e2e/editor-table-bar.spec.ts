@@ -150,9 +150,11 @@ for (const width of [1440, 390]) {
         lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
         upright: [grid, ...block.querySelectorAll("th, td")].flatMap((cell) => [css(cell).borderLeftStyle, css(cell).borderRightStyle]).filter((style) => style !== "none"),
         between: [...block.querySelectorAll("td")].flatMap((cell) => [css(cell).borderTopStyle, css(cell).borderBottomStyle]).filter((style) => style !== "none"),
+        // The faint lines of the screen: every cell draws them in its background, so no row grows by them.
+        faint: [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient")),
       };
     });
-    expect(look).toEqual({ wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
+    expect(look).toEqual({ faint: true, wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
   });
 }
 

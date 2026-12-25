@@ -4,6 +4,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { v4ViewMessages as text } from "../submissions/v4-view/messages.hr";
+import "../../editor/table/table-sheet.css";
 import styles from "./RichSheet.module.css";
 
 const Formula = lazy(async () => ({ default: (await import("../submissions/v4-view/V4Blocks")).Formula }));
