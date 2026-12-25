@@ -132,7 +132,7 @@ for (const width of [390, 1440]) {
     expect(Math.max(...heights)).toBeGreaterThan(100);
     expect(Math.min(...heights)).toBeLessThan(60);
     const origin = window.getByRole("region", { name: "Odakle je tekst" });
-    await expect(origin.getByRole("link")).toHaveCount(6);
+    await expect(origin.locator("li > a")).toHaveCount(6);
     await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
     const talk = window.getByRole("region", { name: "Za razgovor" });
     await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 24. 10.", "Zalijepljeno 900 znakovaSesija 4, 2. 11.", "Tekst iz AI pomoćnikaSesija 6, 9. 11.", "Zalijepljeno 900 znakovaSesija 9, 22. 11.", /U uvodu su bilješke s predavanja/]);

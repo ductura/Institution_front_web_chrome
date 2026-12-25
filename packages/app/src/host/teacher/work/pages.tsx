@@ -47,7 +47,7 @@ import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
-import type { ChangeAt } from "../work-overview/change-at";
+import type { RecordPlaces } from "../work-overview/change-at";
 import WorkOverview from "../work-overview/WorkOverview";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
@@ -208,17 +208,17 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
-  const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  const [places, setPlaces] = useState<RecordPlaces | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   // The chapters and the map in "Svi podaci" draw the same text: one read for both.
   const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
+    header={<WorkOverview onRecord={setPlaces} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
     below={(read) => <div className={originStyles.pair}>
-      <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
-      <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
+      <TextOrigin paragraphAt={places?.paragraph} documentId={documentId} call={text} replayHref={replayHref} />
+      <Talk changeAt={places?.event} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
     </div>}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
     after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;

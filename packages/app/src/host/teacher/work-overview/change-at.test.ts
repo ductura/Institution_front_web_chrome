@@ -2,17 +2,19 @@
 import { expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry, ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
-import { changeFinder } from "./change-at";
+import { recordPlaces } from "./change-at";
 
 /** The sources of the fourth format of the record come through the player as they are, though its type does not name them. */
 type Source = ReplayPlayerChange["source"] | "import" | "ai-transfer";
 const at = (n: number) => ({ from: `2026-11-0${n}T10:00:00.000Z`, to: `2026-11-0${n}T10:05:00.000Z` });
 /** Every change as [segment, source, inserted]. */
-function find(changes: readonly (readonly [number, Source, string])[]) {
+function places(changes: readonly (readonly [number, Source, string])[]) {
   const history = changes.map(([, source, inserted], i): ParagraphHistoryEntry => ({ entry: "change", index: i + 1, kind: "insert", source: source as ReplayPlayerChange["source"], before: "", after: inserted, removed: "", inserted }));
   const entries = changes.map(([segment, source], i): ReplayPlayerEntry => ({ entry: "change", change: { index: i + 1, kind: "insert", source: source as ReplayPlayerChange["source"], evidenceKind: "observed", blockIds: ["a"], segment } }));
-  return changeFinder({ entries, paragraphHistory: () => history }, [at(2), at(3)]);
+  return recordPlaces({ entries, paragraphHistory: () => history }, [at(2), at(3)]);
 }
+
+const find = (changes: Parameters<typeof places>[0]) => places(changes).event;
 
 it("finds the paste of the given length in its own segment, counted in code points", () => {
   const look = find([[0, "paste", "riba"], [1, "editor", "more"], [1, "paste", "😀more"], [1, "drop", "školjka"]]);
@@ -33,4 +35,10 @@ it("tells an import from the assistant's text, and typing is neither", () => {
 
 it("finds nothing for minutes the record does not have", () => {
   expect(find([[0, "paste", "riba"]])({ kind: "paste", from: at(2).from, to: at(3).to, characters: 4 })).toBeNull();
+});
+
+it("leads a part of a paragraph to the first change that put its text in that way", () => {
+  const { paragraph } = places([[0, "editor", ""], [0, "keyless-input", "more"], [0, "paste", "riba"], [1, "drop", "školjka"], [1, "unattributed", "val"], [1, "import", "sidro"]]);
+  expect((["type", "paste", "other", "import", "none"] as const).map((way) => paragraph("a", way))).toEqual([2, 3, 5, 6, 2]);
+  expect(paragraph("a", "assistant")).toBeNull();
 });

@@ -3,7 +3,7 @@
 // NASTANAK-PREGLED (Daniel 24. 12. 2026.): "Kako je rad nastao", one picture instead of the curve, the strip of sessions and
 // the panel of one session. The teacher's "Sažetak procesa" and the student's own page mount this same component (PRODUCT §5
 // rule 5). With the rhythm off, neither pauses, rhythm nor speed are shown.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { workFrameMessages as text } from "../n06/messages.hr";
@@ -14,7 +14,7 @@ import { KindIcon } from "../n09/KindIcon";
 import { duration, sessionsCount } from "../n10/model";
 import { groupOf, groupSessions } from "../../shared/session-groups/groups";
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
-import type { ChangeAt } from "./change-at";
+import type { RecordPlaces } from "./change-at";
 import { columnsOf, periodColumns } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
 import PeriodWindow from "./PeriodWindow";
@@ -33,13 +33,13 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
   plain?: boolean;
   /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
   brief?: boolean;
-  /** A setter of state: told how to find the change of an event once the record is read, and null before that. */
-  onRecord?: Dispatch<SetStateAction<ChangeAt | null>>;
+  /** Told how to find an exact change once the record is read, and null before that; the same function on every render. */
+  onRecord?: (places: RecordPlaces | null) => void;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
-  const { mixes, changeAt } = useSessionMixes(documentId, rows);
-  // The record is read once on the page; the list of "Za razgovor" beside it gets its exact places from here.
-  useEffect(() => { onRecord?.(() => changeAt); }, [onRecord, changeAt]);
+  const { mixes, places } = useSessionMixes(documentId, rows);
+  // The record is read once on the page; the two cards below get their exact places from here.
+  useEffect(() => { onRecord?.(places); }, [onRecord, places]);
   const sent = useSent(documentId, rows.length > 0);
   const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
   const most = useMostColumns();

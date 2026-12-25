@@ -1,7 +1,7 @@
 // A record of eleven sessions over a month: typing, changes, pastes, an import, a transfer from the assistant, an accepted
 // suggestion and a restored version. Every word is invented filler; nothing of a real work or person.
 import { createHash } from "node:crypto";
-import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit, type V4RecordedEdit } from "../../../../src/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, v4Start, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit, type V4RecordedEdit } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import type { Page } from "@playwright/test";
 import type { ReplayFixture } from "./replay-annotations";
 
@@ -132,6 +132,8 @@ export async function serveOverviewReplay(page: Page, plans = PLANS) {
 
 type Way = "typed" | "pasted_unknown" | "imported_file" | "assistant_inserted";
 /** The chapters of the invented work: the words of each paragraph and, when it was not typed, how it came in. */
+/** The one paragraph of the text that the record knows too. */
+const RECORDED = v4Start.firstChild!.attrs.nodeId as string;
 const CHAPTERS: readonly (readonly [string, readonly (number | readonly [number, Way])[]])[] = [
   ["1. Uvod", [70, 95, 60]], ["2. Teorijski okvir", [110, 95, [90, "pasted_unknown"], 105, 85]],
   ["3. Metodologija", [[60, "imported_file"], [50, "imported_file"], 120, 55]],
@@ -151,7 +153,7 @@ export function overviewText() {
     { type: "heading", id: id(), level: 1, children: [text(title)] },
     ...paragraphs.map((entry) => {
       const [words, kind] = typeof entry === "number" ? [entry, "typed" as const] : entry;
-      const value = `${filler(words)}.`, blockId = id();
+      const value = `${filler(words)}.`, blockId = kind === "pasted_unknown" && title.startsWith("2.") ? RECORDED : id();
       segments.push({ blockId, start: 0, end: value.length, kind, segmentRef: null });
       return { type: "paragraph", id: blockId, children: [text(value), ...(cited < 12 ? [{ type: "citation", sourceId: sources[cited++]!.id }] : [])] };
     }),

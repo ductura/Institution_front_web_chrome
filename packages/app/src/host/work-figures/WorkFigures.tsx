@@ -9,7 +9,7 @@ import { createApi } from "@/client/api";
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/client/process-summary.ts";
 
 import WorkDigest from "../teacher/work-digest/WorkDigest";
-import type { ChangeAt } from "../teacher/work-overview/change-at";
+import type { RecordPlaces } from "../teacher/work-overview/change-at";
 import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
 import type { N10Note, SummaryDetails } from "../teacher/n10/model";
@@ -53,7 +53,7 @@ type Work = { documentId: string; assignmentId: string | null; replayHref: strin
 /** What stands on the teacher's page, in its order: the five figures, the sessions, where the text is from, what to talk about. */
 function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin }: Work & { summary: SummaryOutcome | null }) {
   const [read, setRead] = useState<{ id: string; details: SummaryDetails | null; notes: readonly N10Note[] | null } | null>(null);
-  const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
+  const [places, setPlaces] = useState<RecordPlaces | null>(null);
   useEffect(() => {
     let live = true;
     // Kept by the assignment, so a returned work has them too, as on the teacher's page.
@@ -65,10 +65,10 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin }
   const known = summary?.kind === "ok" && read?.id === documentId ? { summary: summary.summary, ...read } : null;
   return <>
     {known !== null && <div className={styles.figures}><WorkDigest plain port={port} documentId={documentId} summary={known.summary} details={known.details} /></div>}
-    <div className={styles.figures}><WorkOverview onRecord={setChangeAt} plain brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
+    <div className={styles.figures}><WorkOverview onRecord={setPlaces} plain brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
     <div className={`${styles.figures} ${styles.pair}`}>
-      <TextOrigin plain documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
-      {known !== null && <Talk plain changeAt={changeAt} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />}
+      <TextOrigin paragraphAt={places?.paragraph} plain documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
+      {known !== null && <Talk plain changeAt={places?.event} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />}
     </div>
     <div className={styles.figures}><RhythmSection plain documentId={documentId} /></div>
   </>;

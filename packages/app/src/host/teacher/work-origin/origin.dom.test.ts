@@ -26,11 +26,34 @@ const origin = (call: () => Promise<TextRead>, replayHref: string | null = "/r")
 
 it("opens the replay at the first paragraph of a chapter and names what came in without typing", async () => {
   await origin(async () => TEXT);
-  const rows = [...host.querySelectorAll("a")];
+  const rows = [...host.querySelectorAll("li > a")];
   expect(rows.map((a) => a.getAttribute("href"))).toEqual(["/r?iz=summary&odlomak=p1", "/r?iz=summary&odlomak=p2"]);
-  expect(rows[0]!.textContent).toBe("1. Uvod2 riječi");
-  expect(rows[1]!.textContent).toBe("2. Metoda2 riječi, Zalijepljeno u 1 odlomku");
+  expect(rows[0]!.textContent).toBe("1. Uvod 2 riječi");
+  expect(rows[1]!.textContent).toBe("2. Metoda 2 riječi, Zalijepljeno u 1 odlomku");
   expect([...host.querySelectorAll("header li")].map((li) => li.textContent)).toEqual(["Upisano", "Zalijepljeno 1"]);
+});
+
+it("opens a part where its text came in, and at its paragraph until the record is read", async () => {
+  await origin(async () => TEXT);
+  const part = () => host.querySelector<HTMLAnchorElement>('[aria-label="Odlomci, 2. Metoda"] a')!;
+  expect(part().getAttribute("aria-label")).toBe("1. odlomak, Zalijepljeno");
+  expect(part().getAttribute("href")).toBe("/r?iz=summary&odlomak=p2");
+  await act(async () => { root.render(h(TextOrigin, { documentId: "d", call: async () => TEXT, replayHref: "/r", paragraphAt: (id, way) => (id === "p2" && way === "paste" ? 7 : null) })); });
+  expect(part().getAttribute("href")).toBe("/r?iz=summary&promjena=7");
+});
+
+it("goes along a bar with the arrows from one stop of the Tab key", async () => {
+  const long: TextRead = { kind: "text", text: placeRanges(1, ["a", "b", "c"].map((id) => ({ id, heading: false as const, text: "Vlastiti tekst." })), ["a", "b", "c"].map((blockId) => ({ blockId, start: 0, end: 15, kind: "typed" as const, segmentRef: null }))) };
+  await origin(async () => long);
+  const parts = [...host.querySelectorAll<HTMLAnchorElement>('[role="group"] a')];
+  const press = (key: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+  act(() => parts[0]!.focus());
+  await press("ArrowRight");
+  expect(document.activeElement).toBe(parts[1]);
+  await press("End");
+  await press("ArrowRight");
+  expect(document.activeElement).toBe(parts[2]);
+  expect(parts.map((a) => a.tabIndex)).toEqual([-1, -1, 0]);
 });
 
 it("draws the chapters without links where there is no replay", async () => {
@@ -46,7 +69,7 @@ it("says why there is no text, and reads again after a failure", async () => {
   await origin(call);
   expect(host.textContent).toContain(m.unavailable);
   await act(async () => { host.querySelector("button")!.click(); });
-  expect(host.querySelectorAll("a")).toHaveLength(2);
+  expect(host.querySelectorAll("li > a")).toHaveLength(2);
 });
 
 const NOTHING: Unlisted = { details: false, notes: false, smaller: null };

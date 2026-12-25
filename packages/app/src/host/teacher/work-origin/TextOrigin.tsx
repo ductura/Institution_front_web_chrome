@@ -1,28 +1,25 @@
 "use client";
 
 // "Odakle je tekst" (Daniel 24. 12. 2026.): a bar for each chapter, a part for each paragraph, in the colours of "Tijek pisanja".
-// A row opens the replay at the chapter's first paragraph. How the text came in, never who thought of it (D-317).
+// A row opens the replay at the chapter's first paragraph,
+// a part where its own text came in. How the text came in, never who thought of it (D-317).
 import { useEffect, useMemo, useState } from "react";
 
 import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import type { TextCall, TextState } from "../../shared/provenance/text-read";
-import { KindIcon } from "../n09/KindIcon";
-import { EventIcon } from "../work-overview/EventIcon";
+import type { ParagraphAt } from "../work-overview/change-at";
 import kinds from "../work-overview/kinds.module.css";
-import { chaptersOf, COUNTED, paragraphsBy, type Way } from "./chapters";
+import Bar from "./Bar";
+import { chaptersOf, COUNTED, paragraphsBy } from "./chapters";
 import { originMessages as m } from "./messages.hr";
+import WayIcon from "./WayIcon";
 import styles from "./origin.module.css";
 
-function WayIcon({ way, size }: { way: Way; size?: number }) {
-  if (way === "none") return null;
-  if (way === "type") return <KindIcon name="type" size={size} />;
-  return way === "other" ? <KindIcon name="add" size={size} /> : <EventIcon kind={way} />;
-}
-
-export default function TextOrigin({ documentId, call, replayHref, replayOrigin = "summary", plain = false }: {
+export default function TextOrigin({ documentId, call, replayHref, replayOrigin = "summary", plain = false, paragraphAt }: {
   documentId: string; call: TextCall; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
+  paragraphAt?: ParagraphAt;
 }) {
   const [state, setState] = useState<TextState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -50,22 +47,17 @@ export default function TextOrigin({ documentId, call, replayHref, replayOrigin 
       {state.kind === "text" && chapters.length > 0 ? <>
         <ul className={styles.chapters}>{chapters.map((chapter) => {
           const own = paragraphsBy([chapter]);
-          const row = <>
-            <span className={styles.name}>{chapter.title ?? (chapters.length === 1 ? m.whole : m.start)}</span>
-            <span className={styles.bar} aria-hidden="true">
-              <span style={{ width: `${(chapter.size / longest) * 100}%` }}>{chapter.paragraphs.map((p) => (
-                <span key={p.id} className={styles.paragraph} style={{ flexGrow: p.size }}>
-                  {p.pieces.map((piece, i) => <i key={i} data-kind={piece.way} style={{ flexGrow: piece.size }}>{piece.way !== "type" && <WayIcon way={piece.way} size={16} />}</i>)}
-                </span>
-              ))}</span>
-            </span>
-            <span className={styles.words}>{chapter.words}<span className="visually-hidden">{m.words(chapter.words)}{COUNTED.filter((way) => own.has(way)).map((way) => `, ${m.in(m.way[way], own.get(way)!)}`)}</span></span>
-          </>;
+          const title = chapter.title ?? (chapters.length === 1 ? m.whole : m.start);
           const first = chapter.paragraphs[0]!.id;
-          return <li key={first}>{replayHref === null ? <div className={styles.row}>{row}</div>
-            : <a className={styles.row} href={replayLink(replayHref, replayOrigin, { kind: "paragraph", id: first })}>{row}</a>}</li>;
+          const said = <span className="visually-hidden"> {chapter.words}{m.words(chapter.words)}{COUNTED.filter((way) => own.has(way)).map((way) => `, ${m.in(m.way[way], own.get(way)!)}`)}</span>;
+          return <li key={first} className={styles.row}>
+            {replayHref === null ? <span className={styles.name}>{title}{said}</span>
+              : <a className={styles.name} href={replayLink(replayHref, replayOrigin, { kind: "paragraph", id: first })}>{title}{said}</a>}
+            <Bar chapter={chapter} width={(chapter.size / longest) * 100} replayHref={replayHref} from={replayOrigin} paragraphAt={paragraphAt} />
+            <span className={styles.words} aria-hidden="true">{chapter.words}</span>
+          </li>;
         })}</ul>
-        <p className={styles.quiet}>{m.hint}</p>
+        <p className={styles.quiet}>{replayHref === null ? m.hint : m.hintOpen}</p>
       </> : (
         <p className={styles.quiet} role="status">{state.kind === "loading" ? m.loading : state.kind === "notSubmitted" ? m.notSubmitted : state.kind === "noRanges" || state.kind === "text" ? m.noRanges : m.unavailable}</p>
       )}

@@ -12,16 +12,24 @@
 .quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
 
 .chapters, .moments { display: grid; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.row { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 48px; align-items: center; gap: 4px 14px; min-height: 35px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink-2); font-size: 14px; line-height: 1.4; text-decoration: none; }
-:is(a.row, a.moment):hover { background: var(--hover); }
-:is(a.row, a.moment):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 48px; align-items: center; gap: 4px 14px; min-height: 35px; padding: 0 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
+/* The name's link covers the whole row; the parts of the bar stand above it with links of their own. */
+a.name { color: inherit; text-decoration: none; }
+a.name::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+:is(.row:has(a), a.moment):hover { background: var(--hover); }
+a.moment:focus-visible, a.name:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+a.name:focus-visible { outline: none; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-a.row:hover .name { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+a.name:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .words { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .bar { display: block; min-width: 0; }
 .bar > span { display: flex; gap: 2px; min-width: 4px; }
 .paragraph { display: flex; flex: 1 1 0; min-width: 2px; height: 22px; overflow: hidden; border-radius: 3px; }
-.paragraph i { container-type: inline-size; display: grid; place-items: center; flex: 1 1 0; min-width: 0; background: var(--k); }
+.paragraph > * { display: flex; flex: 1 1 0; min-width: 0; }
+.paragraph > a { position: relative; z-index: 1; }
+.paragraph > a:hover { filter: brightness(1.15); }
+.paragraph > a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.paragraph i { container-type: inline-size; display: grid; place-items: center; flex: 1; background: var(--k); }
 .paragraph svg { display: none; color: var(--card); }
 @container (min-width: 20px) { .paragraph svg { display: block; } }
 :is(.paragraph, .legend) i[data-kind="none"], .legend [data-kind="none"] i { background: repeating-linear-gradient(135deg, var(--rule) 0 2px, transparent 2px 6px); }
