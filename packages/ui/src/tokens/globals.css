@@ -1288,7 +1288,7 @@ main:focus {
   text-align: left;
 }
 
-.editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"])) {
+.editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) {
   margin-bottom: 6pt;
 }
 
@@ -1308,7 +1308,7 @@ main:focus {
   color: var(--ink-2);
 }
 
-.editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"], + :where(.ductura-page-gap) + p[data-block="quote"])) {
+.editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) {
   margin-bottom: 6pt;
   padding-bottom: 0;
 }

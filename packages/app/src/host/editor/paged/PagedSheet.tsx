@@ -211,7 +211,8 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
         timer = undefined;
         // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
         const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
-        newFont = false;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
         const stay = port ? widthAnchor(view, port) : undefined;
         measure();
         stay?.();
