@@ -53214,6 +53214,18 @@
                         }
                       ]
                     },
+                    "tableLines": {
+                      "anyOf": [
+                        {
+                          "const": "grid",
+                          "type": "string"
+                        },
+                        {
+                          "const": "three",
+                          "type": "string"
+                        }
+                      ]
+                    },
                     "rules": {
                       "maxItems": 200,
                       "type": "array",
@@ -147575,6 +147587,18 @@
                         },
                         {
                           "type": "null"
+                        }
+                      ]
+                    },
+                    "tableLines": {
+                      "anyOf": [
+                        {
+                          "const": "grid",
+                          "type": "string"
+                        },
+                        {
+                          "const": "three",
+                          "type": "string"
                         }
                       ]
                     },
