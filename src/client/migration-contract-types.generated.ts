@@ -126,6 +126,7 @@
 // ARH-E5: student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server 7ea4402d7 (API 1.443.0).
 // D-338: work.input-rhythm-setting.get, teacher.input-rhythm.get, teacher.input-rhythm.put, teacher.input-rhythm.delete, teacher.course-input-rhythm.get, teacher.course-input-rhythm.put (offByFaculty) from Institution_server 910f264f (API 1.445.0).
 // D-338: institution.admin-rhythm-units.get, institution.admin-rhythm-unit.put from Institution_server 52a67936 (API 1.445.0).
+// FAK-3-SRV: student.work-rules.get (inForce, mayChoose, submitted, all optional until the server sends them) from Institution_server 6004efb6 (API 1.454.0).
 // DAN-1684: printVersion of student.assignment-format-rules-third.get, teacher.work-citation-style-second.get, student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2020, before it is in main.
 export type MigrationOperations = {
   "institution.admin-courses.post": {
@@ -5144,7 +5145,7 @@ export type MigrationOperations = {
     params: { "assignmentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "mode": "unit" | "other" | "free"; "profileId": string | null }; headers: { "cache-control"?: string } };
+    success: { status: 200; body: { "mode": "unit" | "other" | "free"; "profileId": string | null; "inForce"?: { "profileId": string | null; "source": "student" | "institution" | "faculty" | "none"; "reason": "free" | "unavailable" | "university" | "no_unit" | "no_profile" | "offered" | "study" | null; "confirmed": boolean | null; "offered": string[] }; "mayChoose"?: boolean; "submitted"?: { "source": "student" | "institution" | "faculty" | "none" | null; "reason": "free" | "unavailable" | "university" | "no_unit" | "no_profile" | "offered" | "study" | "not_computed" | null } | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
   "student.work-rules.put": {

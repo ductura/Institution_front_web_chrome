@@ -396,36 +396,6 @@ function anyActionCode(schema: Schema): Schema {
   return { ...schema, properties: { ...fields, entries: { ...fields?.entries, items } } };
 }
 
-// FAK-3-SRV, part 3 (1.453.0): where the rules of a work come from, or why there are none. Remove when the generated
-// extract includes them. Kept closed: a reason this client has no words for is a contract break, not "no rules".
-const profileIdSchema: Schema = { type: "string", minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" };
-const words = (...known: readonly string[]): Schema => ({ anyOf: known.map((word) => ({ const: word })) });
-const rulesSource = words("student", "institution", "faculty", "none");
-const rulesReasons = ["free", "unavailable", "university", "no_unit", "no_profile", "offered", "study"];
-const workRulesFields: Record<string, Schema> = {
-  inForce: {
-    type: "object", additionalProperties: false, required: ["profileId", "source", "reason", "confirmed", "offered"],
-    properties: {
-      profileId: { anyOf: [profileIdSchema, { type: "null" }] },
-      source: rulesSource,
-      reason: { anyOf: [words(...rulesReasons), { type: "null" }] },
-      confirmed: { anyOf: [{ type: "boolean" }, { type: "null" }] },
-      offered: { type: "array", maxItems: 200, items: profileIdSchema },
-    },
-  },
-  mayChoose: { type: "boolean" },
-  submitted: { anyOf: [
-    { type: "null" },
-    {
-      type: "object", additionalProperties: false, required: ["source", "reason"],
-      properties: {
-        source: { anyOf: [rulesSource, { type: "null" }] },
-        reason: { anyOf: [words(...rulesReasons, "not_computed"), { type: "null" }] },
-      },
-    },
-  ] },
-};
-
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 // SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
@@ -434,7 +404,6 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
   if (ACTION_LOG_READS.has(id)) return anyActionCode(schema);
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
-  if (id === "student.work-rules.get") return { ...schema, properties: { ...workRulesFields, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
   const { roles } = schema.properties as Record<string, Schema>;
   return {
