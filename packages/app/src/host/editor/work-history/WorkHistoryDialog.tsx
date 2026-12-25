@@ -190,8 +190,8 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     </ul>
   );
   const viewed = shown?.row ?? compared?.row ?? null;
-  // An answer already read in the view goes with it; one that comes after leaving stands on the list.
-  const leave = () => { setShown(null); setCompared(null); if (restore?.busy !== true) restore?.dismiss(); };
+  // An answer already read in the view goes with it; one that comes after leaving, or about another version, stands on the list.
+  const leave = () => { setShown(null); setCompared(null); if (restore?.busy !== true && restore?.refusal?.from === viewed?.revision) restore?.dismiss(); };
   // Only an earlier version can be restored; the newest one is already the text of the work.
   const restorable = restore !== undefined && viewed !== null && list !== null && typeof list !== "string"
     && restorableVersions(list.versions).some((version) => version.revision === viewed.revision);

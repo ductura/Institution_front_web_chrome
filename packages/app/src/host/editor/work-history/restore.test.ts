@@ -213,6 +213,19 @@ describe("one restore at a time (PIL-D7-OBNOVA)", () => {
     expect(document.querySelector("dialog [role=alert]")).toBeNull();
   });
 
+  it("an answer that comes while another version is open is not lost: it stands on the list, by the name of its own version", async () => {
+    const { finish } = slowPort();
+    await open();
+    await restore(1);
+    await press(button(t.back));
+    await press(row(2));
+    await finish({ kind: "unavailable" });
+    // The open version was not refused, so its bar does not say that it was.
+    expect(document.querySelector("dialog")!.textContent).not.toContain(text.refusal.unavailable);
+    await press(button(text.cancel));
+    expect(document.querySelector("dialog [role=alert]")?.textContent).toBe(text.notRestored("Verzija 1", text.refusal.unavailable));
+  });
+
   it("a stale answer reads the list again and the next try starts from the new head", async () => {
     const call = vi.fn<RestorePort["restore"]>().mockResolvedValueOnce({ kind: "stale", currentRevision: 4 }).mockResolvedValue({ kind: "saved" });
     page.port = { restore: call };
