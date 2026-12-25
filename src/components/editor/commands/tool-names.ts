@@ -65,7 +65,7 @@ const NAMES: Readonly<Record<string, string>> = {
   prevChange: "track changes, previous change",
   // The check runs by itself, so its name leads to the next mistake; the other entry switches it off.
   spellingNext: "provjera pravopisa, spelling, spell check, next error",
-  spellingToggle: "automatska provjera, check spelling as you type",
+  spellingToggle: "automatska provjera pravopisa, check spelling as you type",
   stats: "brojanje riječi, brojenje riječi, broj riječi, broj znakova, word count",
   "sample:readAloud": "read aloud, text to speech",
   "sample:mode:read": "način rada za čitanje, read mode",
