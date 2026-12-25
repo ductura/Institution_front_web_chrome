@@ -16,7 +16,7 @@ export function WorkPaper({ work, ...rest }: { work: Pick<MergedVersions, "nodes
   return (
     <div className={manuscript.frame}>
       <div className={paper.wrap} data-work-scroll="">
-        <PaperSheet {...rest} nodes={work.nodes} highlights={work.marks} gone={work.gone} notesAtFoot />
+        <PaperSheet {...rest} nodes={work.nodes} highlights={work.marks} atoms={work.atoms} blocks={work.blocks} gone={work.gone} notesAtFoot />
       </div>
     </div>
   );

@@ -130,7 +130,7 @@ export function measureBlocks(doms: readonly HTMLElement[], body: HTMLElement, k
     const heading = HEADING.test(dom.tagName);
     let lines: readonly Line[] | undefined;
     return {
-      pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak",
+      pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak" && dom.dataset.diffBlock !== "removed",
       intro: heading && dom.tagName !== "H3" && isIntro(dom.textContent),
       ...(dom.matches("p:not([data-list-item])") && dom.parentElement === body && { lines: () => (lines ??= linesFrom(dom, box, i * SPAN)) }),
     };

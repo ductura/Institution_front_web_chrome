@@ -50,7 +50,7 @@ function Grid({ node }: { node: TableNode }) {
 
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[]) {
   switch (node.type) {
-    case "image": return <Suspense fallback={<span>{text.imageLabel} {figure}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
+    case "image": return <Suspense fallback={<span>{text.imageLabel}{figure > 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
     case "formula": return <Equation tex={node.tex} display />;
     case "table": return <Grid node={node} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;

@@ -5,6 +5,7 @@
 import { Fragment, useMemo, useRef } from "react";
 
 import type { Highlight } from "./comparison";
+import type { MergedVersions } from "./merge-versions";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
@@ -31,7 +32,7 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_EDITS: ReadonlyMap<string, ParagraphEdit> = new Map();
 const NO_ORIGINS: ReadonlyMap<string, null> = new Map();
 
-export function PaperSheet({ label, look, gone, caption, hidden, highlights, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
+export function PaperSheet({ label, look, gone, caption, hidden, highlights, atoms, blocks, onChange, nodes, touched = NONE, edits = NO_EDITS, origins = NO_ORIGINS, pasteNow = false, sources = [], notesAtFoot = false, onOpenParagraph, openHint, omitted, format = DEFAULT_FORMAT, whole = false, zoom = 1, playing = false, onPaged }: {
   /** How a screen reader names the sheet. */
   label: string;
   look?: SheetLook;
@@ -52,6 +53,8 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, onC
   /** What a screen reader is told about the two pages; not drawn. */
   hidden?: string;
   highlights?: ReadonlyMap<string, Highlight[]> | undefined;
+  /** The changes that are not in the words, as `mergeVersions` answers them. */
+  atoms?: MergedVersions["atoms"] | undefined; blocks?: MergedVersions["blocks"] | undefined;
   /** A difference shows the number of its change; the number moves the replay to it. */
   onChange?: (change: number) => void;
   onOpenParagraph?: (id: string) => void; openHint?: (id: string) => string;
@@ -67,8 +70,10 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, onC
   const notes: { number: number; text: string; block: string }[] = [];
   if (notesAtFoot) {
     for (const node of nodes) {
+      // A note the work no longer has takes no number: its words stand in the text, struck through.
+      if (gone?.has(node.id)) continue;
       node.children.forEach((child, i) => {
-        if (child.type !== "footnote") return;
+        if (child.type !== "footnote" || atoms?.get(node.id)?.get(i) === "removed") return;
         const number = notes.length + 1;
         notes.push({ number, text: child.text, block: node.id });
         numbers.set(node.id, (numbers.get(node.id) ?? new Map<number, number>()).set(i, number));
@@ -84,13 +89,13 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, onC
   // The same numbers the editor draws before the headings (its `numberedHeadings`), from the one chapter projection.
   const chapters = useMemo(() => new Map(deriveChapters({ schemaVersion: 1, nodes: standing } as unknown as VersionedDocument).chapters.map((c) => [String(c.blockId), c.number])), [standing]);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights], onPaged });
+  const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
   let figure = 0;
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
-    const figureNumber = replayRichBlock(node)?.type === "image" ? ++figure : 0;
+    const figureNumber = replayRichBlock(node)?.type === "image" && !gone?.has(node.id) ? ++figure : 0;
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
-    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />;

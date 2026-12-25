@@ -155,6 +155,30 @@
   text-decoration: line-through;
 }
 
+/* A block whose change is not in its words (a table, an image, a formula) has an edge and says what happened to it. What it says has a line of its own above the block, so it covers no title. */
+.text [data-diff-block] {
+  --wash: var(--rp-replace);
+  --ink: var(--rp-replace-ink);
+  position: relative;
+  padding-block-start: 26px;
+  outline: 2px dashed color-mix(in srgb, var(--wash) 45%, var(--ink));
+  outline-offset: 4px;
+}
+.text [data-diff-block="added"] { --wash: var(--rp-type); --ink: var(--rp-type-ink); outline-style: solid; }
+.text [data-diff-block="removed"] { --wash: var(--rp-del); --ink: var(--rp-del-ink); outline-style: solid; }
+.text [data-diff-block]::after {
+  content: attr(data-diff-label) / "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 2px 8px;
+  border-radius: 0 0 0 4px;
+  background: var(--wash);
+  color: var(--ink);
+  font: 500 12px/1.4 var(--ff-ui, system-ui);
+  text-indent: 0;
+}
+
 /* A new word right after the struck out one: a gap to see, not a character of the work. */
 /* The gap is the margin of the first line only: a cloned margin would indent every line the word runs on to. */
 .text [data-apart] { margin-inline-start: 0.28em; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
