@@ -1,6 +1,6 @@
 "use client";
 
-// PIL-D7-OBNOVA: restoring a version from "Povijest rada". The state lives beside the window, not in it:
+// PIL-D7-OBNOVA: restoring a version in the "Povijest rada" window. The state lives beside the window, not in it:
 // a restore that still waits for its receipt goes on, and says so, after the window is closed and opened again.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 

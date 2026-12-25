@@ -305,7 +305,13 @@ describe("what else belongs to the history", () => {
     const read = vi.fn(async () => ({ kind: "ready" as const, imports: FAKE_IMPORTS }));
     await open({ importsPort: { read } });
     expect(document.querySelector(`section[aria-label="${documentHistoryMessages.importsTitle}"]`)).not.toBeNull();
-    expect(document.querySelectorAll("[data-import]")).toHaveLength(FAKE_IMPORTS.length);
+    const imports = [...document.querySelectorAll<HTMLElement>("[data-import]")];
+    expect(imports.map((row) => row.textContent)).toEqual(["primjer-izvor.pdfPDF, 12. 11. 2026. 15:05", "primjer-seminar.docxWord, 10. 11. 2026. 10:30"]);
+    // A file that says nothing more has nothing to open.
+    expect(imports[0]!.querySelector("button")).toBeNull();
+    await press(imports[1]!.querySelector("button")!);
+    expect(imports[1]!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
+    expect(imports[1]!.textContent).toContain(`${documentHistoryMessages.creator}: Ogledna Osoba`);
     expect(read.mock.calls).toEqual([["rad-1"]]);
     await act(async () => { announceImportConfirmed("rad-2"); });
     expect(read).toHaveBeenCalledTimes(1);

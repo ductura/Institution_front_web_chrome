@@ -4,6 +4,7 @@
 // When the server holds older versions than the page lists, the place is unknown, so a submission
 // is named by its revision too.
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
+import { DEFAULT_REGION, type Region } from "../../settings/region/region";
 import { orderVersions, type Version } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
 
@@ -12,7 +13,7 @@ export type HistoryRow = { readonly kind: Version["kind"]; readonly revision: nu
 export type NamedVersion = Omit<Version, "savedMinute"> & { readonly savedMinute: string | null; readonly name?: string };
 
 /** The rows of the list, newest first. */
-export function historyRows(versions: readonly NamedVersion[], more = false): readonly HistoryRow[] {
+export function historyRows(versions: readonly NamedVersion[], more = false, region: Region = DEFAULT_REGION): readonly HistoryRow[] {
   const ordered = orderVersions(versions);
   const own = new Map(versions.map((v) => [v.revision, v.name] as const));
   const submissions = ordered.filter((v) => v.kind === "submission").map((v) => v.revision).reverse();
@@ -23,7 +24,7 @@ export function historyRows(versions: readonly NamedVersion[], more = false): re
       revision: v.revision,
       name: given !== undefined && given.length > 0 ? given
         : v.kind === "submission" && !more ? t.submission(submissions.indexOf(v.revision) + 1) : t.checkpoint(v.revision),
-      day: v.savedMinute === null ? HIDDEN_TIME : t.day(v.savedMinute),
+      day: v.savedMinute === null ? HIDDEN_TIME : t.day(v.savedMinute, region),
       ...(v.kind === "checkpoint" && v.restoredFromRevision !== undefined ? { restoredFrom: v.restoredFromRevision } : {}),
     };
   });

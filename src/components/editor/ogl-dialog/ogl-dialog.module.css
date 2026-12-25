@@ -79,11 +79,12 @@
 
 /* .entry and .commands */
 :global([data-editor-look]) .entry {
-  width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px; cursor: pointer;
+  width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px;
   background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--sub); font: inherit; font-weight: 500; line-height: 1.38;
   /* A dialog opened from the panel sits inside its aside, whose buttons are 32px high (Prototip.module.css); the sample's row grows with its text. */
   height: auto; min-height: 0;
 }
+:global([data-editor-look]) button.entry { cursor: pointer; }
 :global([data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 :global([data-editor-look]) .entry b { color: var(--text); font-size: 15.04px; font-weight: 540; }
 :global([data-editor-look]) .entry:hover:enabled b, :global([data-editor-look]) .entry:hover:enabled svg { color: var(--gold); }

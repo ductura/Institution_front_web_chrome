@@ -42,14 +42,15 @@
 .link { text-decoration: none; }
 
 /* The sample's placeholder is muted, the app's default is full ink. */
-:global([data-editor-look]) .section input::placeholder { color: var(--muted); opacity: 0.75; }
+:global([data-editor-look]) .copy input::placeholder { color: var(--muted); opacity: 0.75; }
 
-.saveNote { margin: 10px 0 0; font-size: 13.68px; line-height: 1.52; }
+.saveNote { margin: 0 0 8px; font-size: 13.68px; line-height: 1.52; }
 
-.section { display: block; margin: 0; }
+/* The name of a new copy: as far from the first row under it as a heading is. */
+.copy { margin: 0 0 8px; }
 
-/* The package's modal h3: plain, medium weight, 15px above and 8px below. */
-.section h3 {
+/* The package's modal h3 over every list of the window: plain, medium weight, 15px above and 8px below. */
+.history section > h3 {
   margin: 15px 0 8px;
   font-family: inherit;
   font-size: 16.48px;

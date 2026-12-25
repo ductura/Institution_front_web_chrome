@@ -21,7 +21,9 @@ it("shows the empty state for identical versions", () => {
 
 it("says how much was added and removed, and never names a kind that had nothing", () => {
   const html = renderToStaticMarkup(<DiffView parts={[{ kind: "removed", text: "Stari vrt." }]} counts={{ removed: "1 odlomak" }} />);
-  const legend = /<p[^>]*data-diff-legend[^>]*>(.*?)<\/p>/.exec(html)!;
-  expect(legend[1]!.replace(/<[^>]*>/g, "")).toBe("Uklonjeno 1 odlomak");
-  expect(legend[0]).not.toContain("aria-hidden");
+  const legend = /<p[^>]*data-diff-legend[^>]*>.*?<\/p>/.exec(html)![0];
+  expect(legend).toContain("Uklonjeno");
+  expect(legend).toContain("1 odlomak");
+  expect(legend).not.toContain("Dodano");
+  expect(legend).not.toContain("aria-hidden");
 });

@@ -13,6 +13,7 @@ import { restorableVersions } from "../../student/document-history/restore/model
 import { changedParagraphs } from "../../student/document-history/restore/restore-diff";
 import type { Restoring } from "../../student/document-history/restore/use-restore";
 import { versionText, type TimeMachinePort, type Version, type VersionText } from "../../student/time-machine/model";
+import { useRegion } from "../../settings/region/use-region";
 import { historyReplayLink } from "../../shared/replay-entry/entry";
 import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import { workHistoryHr as t } from "./messages.hr";
@@ -21,7 +22,7 @@ import { historyRows, type HistoryRow } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 
-type List = { readonly rows: readonly HistoryRow[]; readonly versions: readonly Version[]; readonly more: boolean } | "failed" | "signedOut" | null;
+type List = { readonly versions: readonly Version[]; readonly more: boolean } | "failed" | "signedOut" | null;
 type Text = VersionText | "loading" | "failed" | "signedOut";
 type Shown = { readonly row: HistoryRow; readonly text: Text };
 
@@ -51,6 +52,7 @@ export type WorkHistoryDialogProps = {
 type Compared = { readonly row: HistoryRow; readonly result: "loading" | "failed" | "signedOut" | "unreadable" | CurrentComparison };
 
 export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, restore, children }: WorkHistoryDialogProps) {
+  const { region } = useRegion("hr");
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -62,7 +64,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   const readList = useCallback(async (): Promise<Exclude<List, null>> => {
     try {
       const read = await port.versions(documentId);
-      return read.kind === "ready" ? { rows: historyRows(read.versions, read.more === true), versions: read.versions, more: read.more === true }
+      return read.kind === "ready" ? { versions: read.versions, more: read.more === true }
         : read.kind === "signedOut" ? "signedOut" : "failed";
     } catch {
       return "failed";
@@ -108,7 +110,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         let listed = false;
         if (typeof read !== "string") {
           setList(read);
-          listed = read.rows.some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
+          listed = historyRows(read.versions, read.more).some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
         }
         note = done.kind === "alreadySaved" ? { text: t.alreadySaved, ok: true }
           : listed ? { text: t.saved(name.slice(0, 80)), ok: true } : { text: t.savedHidden, ok: true };
@@ -169,7 +171,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     const href = historyReplayLink(replayHref, row.revision);
     return href === null ? null : <a className={`${o.soft} ${styles.link}`} href={href}><OglIcon name="CirclePlay" />{t.replayVersion}</a>;
   };
-  const rows = list !== null && typeof list !== "string" ? list.rows : [];
+  const rows = list !== null && typeof list !== "string" ? historyRows(list.versions, list.more, region) : [];
   const sent = rows.filter((row) => row.kind === "submission");
   const copies = rows.filter((row) => row.kind === "checkpoint");
   const rowList = (shownRows: readonly HistoryRow[]) => (
@@ -206,7 +208,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         }} />
       ) : undefined}>
       <OglScope />
-      <div data-work-history>
+      <div className={styles.history} data-work-history>
         {viewed === null ? restored : null}
         {list === null ? <p role="status" className={o.empty}>{t.loading}</p>
           : list === "failed" ? (
@@ -247,17 +249,17 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 {replay}
               </div>
               {/* The sample's `showVersionHistory`: the sent versions, then the copies: name, save, their list and one note. */}
-              <section className={styles.section} aria-labelledby="work-history-list">
+              <section aria-labelledby="work-history-list">
                 <h3 id="work-history-list">{t.listTitle}</h3>
                 {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
                 {/* With an older page unread nobody here knows that none was sent; the note above says what is shown. */}
                 {sent.length > 0 ? rowList(sent) : list.more ? null : <div role="status" className={o.empty}>{t.empty}</div>}
               </section>
               {canSave || copies.length > 0 ? (
-                <section className={styles.section} aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>
+                <section aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>
                   <h3 id="work-history-copies">{t.copiesTitle}</h3>
                   {canSave ? (
-                    <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
+                    <form className={styles.copy} onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
                       <label className={o.field}>
                         <span>{t.copyLabel}</span>
                         <input type="text" placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}

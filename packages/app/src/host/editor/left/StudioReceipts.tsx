@@ -58,7 +58,7 @@ export function StudioReceipts({ documentId }: { documentId: string }) {
   const stamp = stamps.find(x => x.blockId === choice) ?? stamps[0];
   if (!editor || signedOut || !stamp) return null;
   return <section aria-label="Uvozi iz Studija">
-    <h3 className={o.group}>Iz Studija</h3>
+    <h3>Iz Studija</h3>
     <div className={o.field}><select aria-label="Blok iz Studija" value={stamp.blockId} onChange={event => setChoice(event.target.value)}>
       {stamps.map((item, i) => <option key={item.blockId} value={item.blockId}>Blok {i + 1} · {item.blockId.slice(-8)}</option>)}
     </select></div>

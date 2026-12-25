@@ -1,5 +1,5 @@
 // ED-16 (NF2-P14): texts of "Povijest i usporedba", as in the prototype (docs/prototip/editor/nf2.js, nf2hist).
-const formatDay = new Intl.DateTimeFormat("hr-HR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Zagreb" });
+import { historyDay } from "../../shared/document-history/day";
 
 export const workHistoryHr = {
   open: "Povijest",
@@ -59,5 +59,5 @@ export const workHistoryHr = {
   blank: "Ova verzija nema teksta.",
   submission: (n: number) => `Predaja ${n}`,
   checkpoint: (revision: number) => `Verzija ${revision}`,
-  day: (minute: string) => formatDay.format(new Date(minute)),
+  day: historyDay,
 } as const;
