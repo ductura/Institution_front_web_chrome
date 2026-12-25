@@ -16,7 +16,12 @@
 .page:global(.sheet) {
   display: flex;
   flex-direction: column;
-  box-shadow: none;
+  box-shadow: var(--sheet-lift, none);
+}
+
+/* Between a phone and an A4 page the editor's sheet is lifted off the ground. */
+@media (min-width: 641px) {
+  .page[data-pages="paper"] { --sheet-lift: var(--lift); }
 }
 
 /* One long sheet, in the comparison: half a window wide, with the page's type and a narrow margin. */
@@ -52,8 +57,9 @@
 .page[data-pages="paper"] > .text { padding-top: var(--pg-mt); }
 
 .body { overflow-wrap: anywhere; }
-/* Two spaces stay two, as in the editor: on a phone they may end a line, on the A4 page they go on to the next. */
-.page:not([data-paged]) .body { white-space: pre-wrap; }
+/* Two spaces stay two, as in the editor: on a phone they may end a line, on the A4 page they go on to the next.
+   A browser breaks the lines of a text one can write in only after a space (`-webkit-line-break`), so the read sheet must too. */
+.page:not([data-paged]) .body { white-space: pre-wrap; -webkit-line-break: after-white-space; }
 
 /* The space parts the text from the notes. */
 .body:has(+ .footNotes) { margin-bottom: 2em; }
@@ -105,8 +111,10 @@
   font-size: calc(15.5px * var(--tz, 1));
 }
 
+/* A sheet that is not an A4 page never splits a word, however wide it is; in the comparison only a phone's does not. */
+.page:not([data-paged]) .body > p { hyphens: manual; }
 @media (max-width: 640px) {
-  .body > p { hyphens: manual; }
+  .page[data-paged]:not([data-pages]) .body > p { hyphens: manual; }
   .body [data-table-source] { text-align: left; hyphens: manual; }
 }
 

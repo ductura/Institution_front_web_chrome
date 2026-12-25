@@ -64,9 +64,9 @@ async function sheetOf(page: Page, article: string, body: string) {
   }, [article, body] as const);
 }
 
-for (const paper of ["light", "dark"] as const) for (const width of [370, 390, 768, 1024, 1440]) {
+for (const paper of ["light", "dark"] as const) for (const width of [360, 370, 375, 390, 412, 430, 700, 768, 1024, 1440]) {
   test(`the same work has the same pages in the editor and in the replay, ${paper} sheet, ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width < 400 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
     await page.addInitScript((sheet) => localStorage.setItem("ductus.sheetTheme", sheet), paper);
     const work = await longWork({ tables: true });
 
@@ -100,6 +100,34 @@ for (const paper of ["light", "dark"] as const) for (const width of [370, 390, 7
       const { band, ground } = await bandOn(page, "[data-rp-window] article.sheet");
       expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
     }
+  });
+}
+
+// A gap drawn for the old width stands in the middle of a line of the new one; measured with it, the pages were cut there.
+for (const side of ["editor", "replay"] as const) {
+  test(`a turned phone comes back to the same pages, ${side}`, async ({ page }) => {
+    const turn = async (width: number, height: number) => {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      await page.waitForTimeout(800);
+    };
+    await page.setViewportSize({ width: 390, height: 700 });
+    const work = await longWork({ tables: true });
+    const pages = async () => (await (side === "editor" ? sheetOf(page, "main > .sheet", ".ProseMirror")
+      : sheetOf(page, "[data-rp-window] article.sheet", '[class*="writing"]'))).pages;
+    if (side === "editor") await openInEditor(page, work.document);
+    else {
+      const { path } = await serveReplay(page, "student", work.replay);
+      await page.goto(path + "?promjena=1");
+      await page.locator("[data-rp-window]").getByLabel("Položaj u zapisu").press("End");
+    }
+    await turn(390, 700);
+    const before = await pages();
+    expect(before.length).toBeGreaterThan(3);
+    await turn(700, 390);
+    expect(await pages()).not.toEqual(before);
+    await turn(390, 700);
+    expect(await pages()).toEqual(before);
   });
 }
 
