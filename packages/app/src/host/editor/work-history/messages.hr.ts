@@ -55,6 +55,12 @@ export const workHistoryHr = {
   compareCurrentOnlyShape: "Riječi su iste. Razlikuju se samo raspored ili oblikovanje.",
   added: "Dodano",
   removed: "Uklonjeno",
+  changed: "Promijenjeno",
+  /** Counts with a table, an image or a formula among them, which are no paragraphs. */
+  parts: (n: number): string => {
+    const ten = n % 10, teen = n % 100 >= 11 && n % 100 <= 14;
+    return `${n} ${ten === 1 && !teen ? "dio" : ten >= 2 && ten <= 4 && !teen ? "dijela" : "dijelova"}`;
+  },
   loadingText: "Učitavam tekst verzije…",
   textFailed: "Tekst ove verzije nije se učitao.",
   unreadable: "Tekst ove verzije ne može se ovdje prikazati.",

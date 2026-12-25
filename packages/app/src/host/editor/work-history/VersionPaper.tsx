@@ -21,7 +21,7 @@ const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 function useFirstChange(stage: RefObject<HTMLElement | null>, drawn: unknown): void {
   useEffect(() => {
     const el = stage.current;
-    const show = () => el?.querySelector("[data-diff]")?.scrollIntoView?.({ block: "center" });
+    const show = () => el?.querySelector("[data-diff], [data-diff-block]")?.scrollIntoView?.({ block: "center" });
     show();
     if (el === null || typeof ResizeObserver === "undefined") return undefined;
     const resize = new ResizeObserver(show);
@@ -40,8 +40,9 @@ export function ChangePaper({ change, name, revision, format, tools }: { change:
   const [onlyChanged, setOnlyChanged] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   useFirstChange(stage, change);
-  const { work, sources, added, removed, unchanged, onlyShape } = change;
-  if (added + removed === 0) {
+  const many = change.other ? t.parts : paragraphs;
+  const { work, sources, added, removed, changed, unchanged, onlyShape } = change;
+  if (added + removed + changed === 0) {
     return (
       <div data-current-comparison={revision}>
         {tools}
@@ -54,8 +55,9 @@ export function ChangePaper({ change, name, revision, format, tools }: { change:
       <div className={styles.head}>
         {tools}
         <p data-diff-legend="">
-          {added > 0 ? <span data-diff-kind="added"><span>{t.added}</span> {paragraphs(added)}</span> : null}
-          {removed > 0 ? <span data-diff-kind="removed"><span>{t.removed}</span> {paragraphs(removed)}</span> : null}
+          {added > 0 ? <span data-diff-kind="added"><span>{t.added}</span> {many(added)}</span> : null}
+          {removed > 0 ? <span data-diff-kind="removed"><span>{t.removed}</span> {many(removed)}</span> : null}
+          {changed > 0 ? <span data-diff-kind="changed"><span>{t.changed}</span> {t.parts(changed)}</span> : null}
         </p>
         {unchanged.size > 0
           ? <Checkbox label={comparisonHr.onlyChanges} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} /> : null}

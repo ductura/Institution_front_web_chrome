@@ -25,9 +25,10 @@
   .head > :first-child { flex-basis: 100%; }
 }
 .head > p { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
-.head [data-diff-kind] > span { padding: 2px 6px; border-radius: 5px; }
+.head [data-diff-kind] > span { margin-inline-end: 3px; padding: 2px 6px; border-radius: 5px; }
 .head [data-diff-kind="added"] > span { background: #66bd844d; }
 .head [data-diff-kind="removed"] > span { background: #da806b4d; text-decoration: line-through; }
+.head [data-diff-kind="changed"] > span { outline: 1px dashed currentcolor; }
 .left { margin: 0; color: var(--muted); font-size: 13.68px; }
 
 /* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */

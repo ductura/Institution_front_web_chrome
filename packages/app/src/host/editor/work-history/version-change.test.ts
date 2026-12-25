@@ -4,10 +4,14 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { replayBlockWith } from "@/components/replay/replay-view";
+import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
+
 import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { fakeBlock, fakeDocument, fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import { workHistoryHr as t } from "./messages.hr";
 import { versionChange } from "./version-change";
+import { ChangePaper } from "./VersionPaper";
 import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,6 +27,14 @@ afterEach(() => {
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 /** A work by its paragraphs; the same number is the same paragraph in both. */
 const work = (blocks: Record<number, string>): WorkBlocks => savedWork(fakeDocument(Object.entries(blocks).map(([n, text]) => fakeBlock(Number(n), text))))!;
+
+const text = (value: string) => ({ type: "text", text: value, marks: [] });
+/** A block of the newest schema: the richer copy beside the plain one. */
+const rich = (node: Record<string, unknown>, children: unknown[] = []) =>
+  replayBlockWith({ id: node.id, type: "paragraph", children } as unknown as DocumentNodeV3, children as DocumentNodeV3["children"], node as unknown as DocumentNodeV4);
+const table = (cell: string) => rich({ id: "t", type: "table", header: true, rows: [["Kvart"], [cell]] });
+const said = (id: string, ...children: object[]) => ({ id, type: "paragraph", children }) as unknown as DocumentNodeV3;
+const blocks = (...nodes: DocumentNodeV3[]): WorkBlocks => ({ nodes, sources: [] });
 
 /** Each paragraph of the sheet, with what came as +[…] and what went as -[…]. */
 function lines({ work: { nodes, marks } }: ReturnType<typeof versionChange>): string[] {
@@ -70,10 +82,31 @@ describe("versionChange", () => {
       .toEqual(["+[Zaključak dolazi zadnji.]", "-[Mreža ima tri razine.]", "-[Uzorak je malen.]"]);
   });
 
-  it("does not call works equal when only the order or a heading's level is another", () => {
+  it("does not call works equal when only the order is another, and marks a heading of another level", () => {
     const [a, b] = [fakeBlock(1, "Prvi."), fakeBlock(2, "Drugi.")];
     expect(versionChange(savedWork(fakeDocument([a, b]))!, savedWork(fakeDocument([b, a]))!).onlyShape).toBe(true);
-    expect(versionChange(savedWork(fakeDocument([fakeBlock(1, "Uvod", 1)]))!, savedWork(fakeDocument([fakeBlock(1, "Uvod", 2)]))!).onlyShape).toBe(true);
+    const level = versionChange(savedWork(fakeDocument([fakeBlock(1, "Uvod", 1)]))!, savedWork(fakeDocument([fakeBlock(1, "Uvod", 2)]))!);
+    expect([level.changed, level.unchanged.size, level.onlyShape]).toEqual([1, 0, false]);
+  });
+});
+
+describe("versionChange, what is not in the words", () => {
+  const kept = said("a", text("Ostaje isto."));
+  const counts = (from: WorkBlocks, to: WorkBlocks) => {
+    const { added, removed, changed, other, unchanged, onlyShape } = versionChange(from, to);
+    return { added, removed, changed, other, unchanged: [...unchanged], onlyShape };
+  };
+
+  it("counts an added, a removed and a changed table, and never calls it unchanged or a matter of shape", () => {
+    expect(counts(blocks(kept), blocks(kept, table("Centar")))).toEqual({ added: 1, removed: 0, changed: 0, other: true, unchanged: ["a"], onlyShape: false });
+    expect(counts(blocks(kept, table("Centar")), blocks(kept))).toEqual({ added: 0, removed: 1, changed: 0, other: true, unchanged: ["a"], onlyShape: false });
+    expect(counts(blocks(kept, table("Centar")), blocks(kept, table("Sjever")))).toEqual({ added: 0, removed: 0, changed: 1, other: false, unchanged: ["a"], onlyShape: false });
+  });
+
+  it("counts a paragraph that lost only a note", () => {
+    const note = { type: "footnote", text: "Vidi prilog." };
+    expect(counts(blocks(kept, said("b", text("Tvrdnja."), note)), blocks(kept, said("b", text("Tvrdnja.")))))
+      .toEqual({ added: 0, removed: 1, changed: 0, other: false, unchanged: ["a"], onlyShape: false });
   });
 });
 
@@ -118,11 +151,26 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
   });
 
+  it("opens at a changed table and says so when not a word is another", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolled.push(this); });
+    const el = document.createElement("div");
+    document.body.append(el);
+    const root = createRoot(el);
+    roots.push(root);
+    await act(async () => {
+      root.render(createElement(ChangePaper, { change: versionChange(blocks(table("Centar")), blocks(table("Sjever"))), name: "Verzija 1", revision: 1, format: undefined, tools: null }));
+    });
+    expect(el.querySelector("[data-diff-legend]")?.textContent).toBe(`${t.changed} 1 dio`);
+    expect(el.querySelector("table")?.textContent).toContain("Sjever");
+    expect(scrolled[0]).toBe(el.querySelector("[data-diff-block='changed']"));
+  });
+
   it("says when the version equals the current text, and when only its shape is another", async () => {
     const el = await mount(now("Ogledni odlomak verzije 3."));
     await openVersion3(el);
     expect(el.textContent).toContain(t.compareCurrentNoChanges);
-    const other = await mount(() => savedWork(fakeDocument([fakeBlock(1, "Uvod", 2), fakeBlock(2, "Ogledni odlomak verzije 3.")]))!);
+    const other = await mount(() => savedWork(fakeDocument([fakeBlock(2, "Ogledni odlomak verzije 3."), fakeBlock(1, "Uvod", 1)]))!);
     await openVersion3(other);
     expect(other.textContent).toContain(t.compareCurrentOnlyShape);
     expect(other.textContent).not.toContain(t.compareCurrentNoChanges);
