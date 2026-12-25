@@ -6,10 +6,7 @@
   box-shadow: 0 0 0 7px var(--rp-here);
 }
 
-.stage :global(.sheet[data-sheet-theme="dark"]) [data-focus="on"] { --rp-here: color-mix(in srgb, currentColor 8%, #30312e); }
-
-/* An empty paragraph the change stands in keeps the height of a line. */
-.stage :global(.sheet) [data-focus="on"]:empty { min-height: 1lh; }
+.stage :global(.sheet[data-sheet-theme="dark"]) [data-focus="on"] { --rp-here: color-mix(in srgb, currentColor 8%, var(--work-paper)); }
 
 .folio {
   display: flex;
@@ -31,6 +28,8 @@
 .folioTitle { font-family: var(--rp-serif); font-size: 0.95rem; }
 
 .pagewrap {
+  /* The band between two pages is a piece of the window's own ground. */
+  --ground: var(--rp-bg);
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);

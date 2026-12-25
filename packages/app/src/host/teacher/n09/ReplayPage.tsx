@@ -17,7 +17,7 @@ import { shownRecord } from "./shown-record";
 import { lookKinds, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
-import type { PaperFormat } from "./paper-format";
+import type { PageFormat } from "@/components/editor/pages/page-format";
 import { SessionBar, SessionRows, type Loop } from "./SessionBar";
 import { MoreDialog, SettingsDialog } from "./Settings";
 import { Legend } from "./Legend";
@@ -44,7 +44,7 @@ import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
-import { comparePages, comparisonBeat } from "./comparison";
+import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
@@ -134,7 +134,7 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, paper = null, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
@@ -144,8 +144,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   work?: string | null;
   /** The place the replay was opened from: its name, and its address when it is another page. */
   exit?: Exit | undefined;
-  /** The font, size and line spacing of the assignment's format rules, when the page read them. */
-  paper?: PaperFormat | null;
+  /** The page of the assignment's format rules, when the page read them; else the editor's default. */
+  format?: PageFormat;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
   // From here on every number is a shown change; only the link, the place kept for this tab and what opened the page name the
@@ -573,10 +573,11 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   }, [nodes === null]);
   // "Samo tekst" has no panel to open a drawer from.
   useEffect(() => { if (textOnly) setDrawerOpen(false); }, [textOnly]);
-  useEffect(() => {
-    if (!popOpen) return;
+  // Run after a step and again once the pages of the sheet are cut, which moves the text the step stands in.
+  const followRef = useRef(() => {});
+  followRef.current = () => {
     const stage = stageRef.current;
-    if (stage === null) return;
+    if (!popOpen || stage === null) return;
     if (!follow || toDifference.current) return;
     const caret = stage.querySelector<HTMLElement>(`.${styles.caret}`);
     const paragraph = stage.querySelector<HTMLElement>('[data-focus="on"]');
@@ -598,7 +599,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     const place = whole.getBoundingClientRect();
     if (place.top >= box.top + 30 && place.bottom <= box.bottom - 30) return;
     stage.scrollTo({ top: stage.scrollTop + place.top - box.top - box.height * 0.3, behavior: reducedMotion() ? "auto" : "smooth" });
-  }, [popOpen, n, playing, follow, compare]);
+  };
+  const followShown = useCallback(() => followRef.current(), []);
+  useEffect(followShown, [popOpen, n, playing, follow, compare]);
 
   // Align by block identity rather than by a percentage of two different page lengths.
   useEffect(() => {
@@ -1072,7 +1075,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   };
   const currentGroup = held || n < 1 ? undefined : groups[groupIndexAt(groups, n)];
   const hereGroup = currentGroup === undefined ? null : { from: currentGroup.first, to: currentGroup.last };
-  const sheetStyle = { "--tz": zoom, ...(paper === null ? {} : { "--rp-paper-font": paper.font, "--rp-paper-size": paper.size, "--rp-paper-line": paper.line }) } as CSSProperties;
+  const sheetStyle = { "--tz": zoom } as CSSProperties;
+  const pageFormat = format === undefined ? {} : { format };
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
           <p className={styles.keys}>
@@ -1330,14 +1334,14 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         gap={gaps.some((g) => g.beforeIndex > Math.min(referenceAt, comparedAt) && g.beforeIndex <= Math.max(referenceAt, comparedAt))} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <Stage stageRef={beforeRef} style={sheetStyle}>
-          {referenceNodes ? <Text omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
+          {referenceNodes ? <Text whole zoom={zoom} {...pageFormat} omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
             sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
             : <p role="status">{t.unavailable}</p>}
         </Stage>
       </section>}
       <div className={compare ? display.version : display.single}>
       <Stage stageRef={stageRef} style={sheetStyle}>
-          <Text omitted={omitted} {...(compare ? { caption: peeking ? "Prije promjene " + n : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+          <Text whole={compare} zoom={zoom} {...pageFormat} playing={playing} onPaged={followShown} omitted={omitted} {...(compare ? { caption: peeking ? "Prije promjene " + n : pinned?.session != null && comparedSession !== null ? compareMessages.sessionState(comparedSession) : "Sada, promjena " + n } : {})} highlights={differences?.right} onChange={jumpFromPanel} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}

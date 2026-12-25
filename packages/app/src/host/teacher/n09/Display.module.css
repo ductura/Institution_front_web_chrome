@@ -1,26 +1,6 @@
 /* Display tools of the replay window: the night sheet, the "Prati promjenu" button and the
    drawer for "Tijek pisanja". Colours come from the custom properties of the window; no coloured bar at any edge. */
 
-/* The night sheet ("Tamni"): the paper, its ink, and the washes of each kind, on the replay's own sheet only. */
-:global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) {
-  background: #30312e;
-  color: #f7f4ed;
-}
-
-/* The inner manuscript defines its own default washes, so the night overrides belong there too. */
-:global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
-  --rp-type: #33452a;
-  --rp-type-ink: #d8efc9;
-  --rp-replace: #26405f;
-  --rp-replace-ink: #d3e6ff;
-  --rp-suggest: #1d4a48;
-  --rp-suggest-ink: #c9f3f0;
-  --rp-paste: #4b2f55;
-  --rp-paste-ink: #f1d5fa;
-  --rp-del: #532d2d;
-  --rp-del-ink: #ffcbc3;
-}
-
 :global([data-text-only="on"]) .aside { display: none; }
 
 .follow:focus-visible {
@@ -131,8 +111,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.pair .version :global(.sheet) { padding: clamp(14px, 2.4vw, 38px); }
-
 @media (max-width: 730px) and (orientation: portrait) {
   .pair {
     grid-template-columns: minmax(0, 1fr);
@@ -142,7 +120,7 @@
 }
 
 /* Let the shorter reference page scroll far enough to align the final paragraph. */
-.pair > section.version :global(.sheet) { padding-block-end: 35%; }
+.pair > section.version { --sheet-tail: 35%; }
 
 /* What the window says back for a moment: the link was copied. */
 .toast {
@@ -173,7 +151,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--rp-mid);
+  color: var(--work-muted);
   font: 600 11px/24px var(--rp-ui);
   font-variant-numeric: tabular-nums;
   vertical-align: 0.32em;
@@ -181,5 +159,5 @@
 }
 
 .changeNo::after { content: attr(data-n); }
-.changeNo:hover { color: var(--rp-ink); text-decoration: underline; text-underline-offset: 2px; }
+.changeNo:hover { color: var(--work-ink); text-decoration: underline; text-underline-offset: 2px; }
 .changeNo:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }

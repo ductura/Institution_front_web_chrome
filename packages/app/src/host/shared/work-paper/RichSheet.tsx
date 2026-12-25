@@ -2,11 +2,11 @@
 
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
-import { v4ViewMessages as text } from "../submissions/v4-view/messages.hr";
+import { v4ViewMessages as text } from "./messages.hr";
 import styles from "./RichSheet.module.css";
 
-const Formula = lazy(async () => ({ default: (await import("../submissions/v4-view/V4Blocks")).Formula }));
-const ImageBlock = lazy(() => import("../submissions/v4-view/V4Image"));
+const Formula = lazy(async () => ({ default: (await import("./Formula")).Formula }));
+const ImageBlock = lazy(() => import("./V4Image"));
 
 export function Equation({ tex, display = false }: { tex: string; display?: boolean }) {
   return <Suspense fallback={<code>{tex}</code>}><Formula tex={tex} display={display} /></Suspense>;

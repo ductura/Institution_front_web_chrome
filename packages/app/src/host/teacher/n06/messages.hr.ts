@@ -126,6 +126,12 @@ export const workFrameMessages = {
   sWords: "Dodano riječi",
   sSpeed: "Brzina",
   speedInserted: "ne računa se zbog umetka",
+  // VR-2c: a restored version is a fact of the session; its words were written earlier.
+  speedNone: "–",
+  sRestoredSpeed: "Uključuje vraćenu raniju verziju, zato brzina nije izračunata.",
+  /** Where no speed is spoken of, or an insertion already took it away. */
+  sRestored: "Uključuje vraćenu raniju verziju.",
+  totalRestored: "Dodane riječi uključuju i tekst vraćenih verzija.",
   sPastes: "Umetci u sesiji",
   sReplay: "Otvori reprodukciju",
   shareTitle: "Udio rada",

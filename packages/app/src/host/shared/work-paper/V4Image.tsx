@@ -8,7 +8,7 @@ import { sha256Hex } from "@/components/editor/rich/table-image/attachment";
 import { NO_CROP } from "@/components/editor/rich/table-image/image-ops";
 import type { ImageNode } from "@/domain/document/schema";
 
-import { imageHostHr as t } from "../../../editor/image/messages.hr";
+import { imageHostHr as t } from "../../editor/image/messages.hr";
 import styles from "./V4Image.module.css";
 import { v4ViewMessages } from "./messages.hr";
 
