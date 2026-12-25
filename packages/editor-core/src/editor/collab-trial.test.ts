@@ -68,26 +68,45 @@ class TrialServer {
 
 /** One member's editor, with their changes the server has not confirmed yet. */
 class TrialWriter {
-  readonly editor: Editor;
-  readonly unsent: UnsentChanges;
+  editor!: Editor;
+  unsent!: UnsentChanges;
   readonly returned: ReturnedText[] = [];
+  /** Letters that stood on this sheet twice: a paragraph moved while another writer deleted it stands in both places (IP-9). */
+  readonly twice = new Set<string>();
   private sent = 0;
 
   constructor(readonly name: string, private readonly version: TrialVersion, private readonly server: TrialServer, private readonly counts: TrialCounts, private readonly now: () => number) {
+    this.open((version === 5 ? canonicalToTiptapV5(revisionZeroDocumentV5()) : canonicalToTiptapV4(revisionZeroDocumentV4())) as object, 0, { predecessorSegmentHash: null, sequenceFrom: 1 });
+  }
+  private open(content: object, revision: number, head: UnsentChanges["base"]["head"]) {
+    const { name, version } = this;
     const v5 = version === 5;
     this.editor = new Editor({
       element: null,
       extensions: v5 ? createEditorExtensionsV5() : createEditorExtensionsV4(),
       enableCoreExtensions: V4_CORE_EXTENSIONS,
-      content: (v5 ? canonicalToTiptapV5(revisionZeroDocumentV5()) : canonicalToTiptapV4(revisionZeroDocumentV4())) as object,
+      content,
     });
     const plugins = simultaneousPlugins(this.editor.extensionManager.plugins, name);
     this.editor.view.updateState(this.editor.state.reconfigure({ plugins }));
-    this.unsent = new UnsentChanges(this.editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
+    this.unsent = new UnsentChanges(this.editor, version, revision, head,
       { documentId: "rad-izmisljeni", sessionId: `sesija-${name}`, evidenceProfileId: "profil-izmisljeni" }, () => `${name}-${this.sent += 1}`);
     this.editor.on("transaction", ({ transaction, appendedTransactions }) => {
       if (!isForeign(transaction)) this.unsent.note([transaction, ...appendedTransactions], { source: this.source, at: this.now(), alone: this.imported, ...(this.imported && { studioImport: IMPORT }) });
     });
+  }
+
+  /** The tab closes, and another one opens on what it kept: only values that a journal can hold come along. */
+  reopen() {
+    const { revision, head, document } = this.unsent.base;
+    const kept = structuredClone(this.unsent.kept());
+    const text = wordsOf(this.state.doc);
+    this.editor.destroy();
+    const saved = (this.version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(document.toJSON());
+    if (!saved.ok) throw new Error("the base is no valid document");
+    this.open((this.version === 5 ? canonicalToTiptapV5 : canonicalToTiptapV4)(JSON.parse(JSON.stringify(saved.doc)) as never) as object, revision, head);
+    this.unsent.restore(kept);
+    if (wordsOf(this.state.doc) !== text) throw new Error("the reopened sheet is another one");
   }
 
   private source: EvidenceSource = "editor";
@@ -109,6 +128,8 @@ class TrialWriter {
     const before = this.removed();
     if ((await this.unsent.receive(this.server.segments)) === "refused") throw new Error("the sheet did not take the segments");
     this.counts.sweptChars += Math.max(0, this.removed() - before);
+    const seen = new Set<string>();
+    for (const letter of wordsOf(this.state.doc).match(LETTER) ?? []) (seen.has(letter) ? this.twice : seen).add(letter);
     this.keep();
   }
   private keep() {
@@ -442,7 +463,7 @@ describe("writing together (IP-1 trial)", () => {
     }, 3_600_000);
 
     // The queue must always empty, whatever the sheet is changed with: one change that cannot go never holds the rest back.
-    it(`random mixed edits on schema v${version}: imports, moved and deleted blocks, tables, undo and redo; the queue empties, nothing is lost or handed back twice`, async () => {
+    it(`random mixed edits on schema v${version}: imports, moved and deleted blocks, tables, undo and redo, tabs closed and opened; the queue empties, nothing is lost or handed back twice`, async () => {
       const wrong: string[] = [];
       const sums = { typed: 0, returned: 0, imports: 0 };
       for (let i = 0; i < COLLISIONS; i++) {
@@ -468,7 +489,9 @@ describe("writing together (IP-1 trial)", () => {
               for (const letter of before) if (!after.has(letter)) taken.add(letter);
             }
             for (const writer of writers) {
+              if (pick(3) === 0) writer.reopen();
               await writer.push(pick(3) === 0);
+              if (pick(3) === 0) writer.reopen();
               if (pick(2) === 0) await writer.pull();
             }
           }
@@ -481,7 +504,7 @@ describe("writing together (IP-1 trial)", () => {
           }
           for (const [letter, writer] of held) {
             const back = writer.returned.reduce((sum, { text }) => sum + text.split(letter).length - 1, 0);
-            if (back > 1) throw new Error(`${letter} is handed back ${back} times`);
+            if (back > (writer.twice.has(letter) ? 2 : 1)) throw new Error(`${letter} is handed back ${back} times`);
             if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
             sums.returned += back;
           }

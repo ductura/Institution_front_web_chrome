@@ -17,13 +17,13 @@ type Piece = { readonly from: number; readonly to: number; readonly offset: numb
 type Carried = { readonly step: number; readonly into: number; readonly rel: number; readonly size: number; readonly offset: number };
 
 /** The words an atom or an attribute holds: a footnote, the cells of a table, a caption, a formula. */
-function wordsIn(value: unknown): string {
+export function wordsIn(value: unknown): string {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(wordsIn).filter(Boolean).join("\n");
   return "";
 }
 const WORDS = ["title", "text", "rows", "caption", "tex", "source"];
-const atomWords = (node: PmNode) => WORDS.map((name) => wordsIn(node.attrs[name])).filter(Boolean).join("\n");
+export const atomWords = (node: { readonly attrs: Readonly<Record<string, unknown>> }) => WORDS.map((name) => wordsIn(node.attrs[name])).filter(Boolean).join("\n");
 
 type Range = { readonly start: number; readonly end: number; readonly grew: number };
 // Asked for each of the waiting steps by each one before it.
