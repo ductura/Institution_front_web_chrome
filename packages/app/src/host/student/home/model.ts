@@ -1,4 +1,5 @@
 import type { MyAssignment, MyCourse } from "../read/assignments";
+import type { WorkWords } from "../read/progress";
 import type { WorkState } from "../read/works";
 import { deadlineTagOf, extensionText, nearTag, practiceOf, submittedLine, type DeadlineTag, type ExtensionNote, type Submitted } from "../courses/model";
 import { cleanCode } from "../../shared/enrol-code";
@@ -32,6 +33,8 @@ export type TaskRow = {
    * known. Such a row is never "not started", never late and never counted as submitted. Absent when known.
    */
   readonly unknown?: true;
+  /** IDE-T8: the words of a started work; absent until (and unless) the read answers with a count. */
+  readonly words?: number;
 };
 
 /** The extra reads of the home, by assignment id. */
@@ -53,13 +56,15 @@ export function kindOf(assignment: MyAssignment, states: States): RowKind {
 }
 
 /** The flat list of every visible assignment, courses in the read's order, each with its course. */
-export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras): TaskRow[] {
+export function flatRows(courses: readonly MyCourse[], states: States, extras?: Extras, words: WorkWords | null = null): TaskRow[] {
   return courses.flatMap((course) =>
     course.assignments.map((assignment): TaskRow => {
       const extended = typeof assignment.extendedDueAt === "string" && assignment.extendedDueAt !== "";
       const kind = kindOf(assignment, states);
+      const written = kind === "rad" ? words?.get(assignment.id) : undefined;
       return {
         ...(states === null && kind === "zadatak" ? { unknown: true as const } : {}),
+        ...(written === undefined ? {} : { words: written }),
         id: assignment.id, title: assignment.title, course: course.name, kind,
         dueAt: extended ? (assignment.extendedDueAt as string) : assignment.dueAt, extended, originalDueAt: assignment.dueAt,
         typeLabel: assignment.workType === undefined ? t.taskFallback : t.workTypes[assignment.workType],
