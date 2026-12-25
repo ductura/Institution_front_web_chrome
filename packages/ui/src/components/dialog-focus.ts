@@ -22,9 +22,17 @@ export function availableIn(dialog: HTMLDialogElement, el: HTMLElement): boolean
   return true;
 }
 
+/** One stop for a group of radio buttons, as the browser has it: the one in use, else the chosen one, else the first. The arrows move inside it. */
+function standsForGroup(el: HTMLElement, stops: readonly HTMLElement[]): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== "radio" || el.name === "") return true;
+  const group = stops.filter((other): other is HTMLInputElement => other instanceof HTMLInputElement && other.type === "radio" && other.name === el.name && other.form === el.form);
+  return el === (group.find((one) => one === document.activeElement) ?? group.find((one) => one.checked) ?? group[0]);
+}
+
 export function dialogStops(dialog: HTMLDialogElement) {
-  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
+  const stops = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
     .filter(el => (!el.hasAttribute("tabindex") || el.tabIndex >= 0) && availableIn(dialog, el));
+  return stops.filter((el) => standsForGroup(el, stops));
 }
 
 /**
