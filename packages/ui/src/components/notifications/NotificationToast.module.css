@@ -1,0 +1,153 @@
+/* The short card of a new notification. Phone: at the bottom. Computer: in the rail's empty part (toast-place.ts sets --nt-*). */
+.toast {
+  --nt-blue: var(--rail-badge-blue, oklch(0.76 0.075 255));
+  position: fixed;
+  z-index: 45;
+  left: var(--nt-left, 10px);
+  bottom: var(--nt-bottom, calc(10px + env(safe-area-inset-bottom, 0px)));
+  /* It lives on the body, outside the zoomed shell: the shell puts its scale on the root (DIZ-TECNA-LJESTVICA). */
+  zoom: var(--page-scale, 1);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: var(--nt-width, min(400px, calc(100vw - 20px)));
+  padding: 6px 4px 6px 12px;
+  border-radius: 20px;
+  background: var(--glass-fill), var(--glass-bar);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--nt-blue) 45%, transparent), var(--glass-float);
+  color: var(--ink);
+  touch-action: none;
+  user-select: none;
+  transform: translateY(var(--nt-pull, 0));
+  transition: opacity 0.1s linear;
+}
+
+:global(:root[data-theme="light"]) .toast {
+  --nt-blue: var(--rail-badge-blue, oklch(0.42 0.1 255));
+}
+
+.toast[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+  }
+}
+
+.entry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.text,
+.about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text {
+  min-width: 0;
+  font: 500 14px / 1.3 var(--ff-ui);
+}
+
+/* A line that stands alone may use the second row; with a name under it, both stay on one row. */
+.text:not(:has(.about)) {
+  white-space: normal;
+}
+
+.about {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.entry:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.closeIcon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The rail is narrow: the whole short line must fit beside the 44 px close button. */
+.toast[data-place="rail"] {
+  gap: 0;
+  padding: 6px 0 6px 10px;
+
+  & .entry {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640.98px) {
+  .toast {
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-editor-look], [data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .toast {
+    transition: opacity 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    &[data-pull] {
+      transition: none;
+    }
+
+    &[data-leaving] {
+      transform: translateY(calc(var(--nt-pull, 0px) + 6px));
+      transition: opacity 0.15s cubic-bezier(0.4, 0, 1, 1), transform 0.15s cubic-bezier(0.4, 0, 1, 1);
+    }
+
+    @starting-style {
+      transform: translateY(10px);
+    }
+  }
+}

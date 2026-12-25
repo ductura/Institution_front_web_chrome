@@ -7,7 +7,7 @@ import * as entry from "./index";
 const PUBLIC_NAMES = [
     // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
     "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "OrderedItemV5", "ParagraphV5",
-    "SchemaV5Marker", "Strike", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "isEditorV5",
+    "SchemaV5Marker", "Strike", "TableV5", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
     "listItemBackspaceV5", "listItemEnterV5", "pastedListLevel", "shiftListLevel", "tiptapToCanonicalV5",
     "ArrowCollapse", "BULLET_ITEM", "BULLET_ITEM_HTML_ATTRIBUTE", "BULLET_ITEM_HTML_VALUE", "BULLET_MARKER",
     "BulletItem", "CITATION", "CITATION_HTML_ATTRIBUTE",
@@ -25,7 +25,7 @@ const PUBLIC_NAMES = [
     "createStorableInputPlugin", "currentHeading", "defaultIdFactory", "emptyHeadingBackspace",
     "headingOutline", "inlineToTiptap", "markerToBulletItem", "markerToQuote", "mintMissingIds",
     "nodeIdFixesOf", "numberedHeadings", "projectInline", "projectTiptapBlocks", "quoteBackspace",
-    "quoteEnter", "recordWithSource", "removedSliceSha256", "repeatedNodeIds", "replaceAllTransaction",
+    "quoteEnter", "recordWithSource", "changeOrigin", "removedSliceSha256", "repeatedNodeIds", "replaceAllTransaction",
     "replaceMatchTransaction", "replaceWithStoredDocument", "searchDocument", "sourceOfChange",
     "startFreshHistory", "storableDocument", "storableSlice", "storableText", "textBlockBackspace",
     "textBlockEnter", "tiptapToCanonical", "tiptapToCanonicalV2", "unmarkCitations", "withoutNodeIds",
@@ -52,6 +52,9 @@ const PUBLIC_NAMES = [
     "isFindReplaceTransaction",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
+    // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)
+    "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins", "takeBackOwnSteps",
+    "unconfirmedAfter",
 ];
 
 describe("editor-core entry @/editor", () => {

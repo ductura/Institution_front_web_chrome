@@ -1,183 +1,115 @@
-/* Values from the three supplied replay prototypes. The palette belongs to this
-   player, including its dialogs; it never changes the surrounding application. */
-.palette[data-palette] {
-  --rp-bg: #222321;
-  --rp-bar: #252624;
-  --rp-surface: #2b2c29;
-  --rp-raised: #333430;
-  --rp-hover: #383935;
-  --rp-border: #ffffff20;
-  --rp-weak: #ffffff13;
-  --rp-dim: #bcbcb4;
-  --rp-ink: #f8f7f1;
-  --rp-mid: #e1e0da;
-  --rp-accent: #d9b979;
-  --rp-line: #5e6059;
-  --rp-paper: #fcfbf7;
-  --rp-paper-ink: #252623;
-  --rp-high: #f3e2b9;
-  --rp-blue: #94bbe6;
-  --rp-teal: #9bcbbf;
-  --rp-play1: #eacd90;
-  --rp-play2: #ccac6e;
-  --rp-playInk: #252620;
+/* The colours of the replay (REPRODUKCIJA-IZGLED-2), after the approved prototype. The frame follows the app's own theme, so
+   there is one place to choose it ("Postavke izgleda"); the paper stays paper in both. Every part of the player reads these. */
+.palette.palette {
+  color-scheme: dark;
+  --rp-bg: #191a1a;
+  --rp-bar: #222323;
+  --rp-surface: #222323;
+  --rp-raised: #343532;
+  --rp-field: #1f201f;
+  --rp-hover: #343532;
+  --rp-border: #393a38;
+  --rp-weak: #393a38;
+  --rp-line: #6d6e69;
+  --rp-ink: #f6f5f0;
+  --rp-mid: #c4c5c0;
+  --rp-dim: #a9aaa5;
+  --rp-accent: #e4c185;
+  --rp-ring: #efc888;
+  --rp-play1: #e8c88e;
+  --rp-play2: #e8c88e;
+  --rp-play-hover: #f2d6a2;
+  --rp-playInk: #282218;
+  --rp-add: #89c7ac;
+  --rp-cut: #f1a794;
+  --rp-shadow: 0 18px 50px #0007;
+  --rp-s0: #4d6156;
+  --rp-s1: #665b4e;
+  --rp-s2: #525c6b;
+  --rp-k-type: #a5cf8c;
+  --rp-k-replace: #93bbee;
+  --rp-k-delete: #f1a794;
+  --rp-k-paste: #dba9e8;
+  --rp-k-suggestion: #6fd0cc;
+  --rp-k-other: #c4c5c0;
+  --rp-blue: var(--rp-k-delete);
+  --rp-teal: var(--rp-k-replace);
+  --rp-paste-line: var(--rp-k-paste);
+  --rp-del-line: var(--rp-k-delete);
+  --rp-del-mark: var(--rp-k-delete);
   --rp-ground: var(--rp-bg);
+  --rp-paper: #fcfbf7;
+  --rp-paper-ink: #25251f;
+  --rp-high: #f3e2b9;
+  --history-bg: transparent;
+  --history-edge: var(--rp-border);
+  --history-ink: var(--rp-ink);
+  --history-muted: var(--rp-mid);
+  --history-gold: var(--rp-accent);
   --rp-d-surface: var(--rp-surface);
-  --rp-d-bg: var(--rp-bg);
+  --rp-d-bg: var(--rp-field);
   --rp-d-border: var(--rp-border);
-  --rp-d-weak: var(--rp-weak);
+  --rp-d-weak: var(--rp-border);
   --rp-d-hover: var(--rp-hover);
   --rp-d-ink: var(--rp-ink);
-  --rp-d-dim: var(--rp-dim);
-  --rp-d-accent: var(--rp-accent);
-  --rp-d-blue: var(--rp-blue);
+  --rp-d-dim: var(--rp-mid);
+  --rp-d-accent: var(--rp-ring);
+  --rp-d-blue: var(--rp-k-delete);
   --rp-d-line: var(--rp-line);
   --rp-d-high: var(--rp-high);
   --rp-d-text: var(--rp-paper-ink);
 }
 
-.palette[data-palette="studio"] {
-  --rp-bg: #132638;
-  --rp-bar: #14283b;
-  --rp-surface: #1e3347;
-  --rp-raised: #273d51;
-  --rp-hover: #30485e;
-  --rp-accent: #ffab85;
-  --rp-play1: #ffbf9d;
-  --rp-play2: #f28c65;
+:global(html[data-theme="light"]) .palette.palette {
+  color-scheme: light;
+  --rp-bg: #eeede8;
+  --rp-bar: #faf9f6;
+  --rp-surface: #faf9f6;
+  --rp-raised: #e6e4db;
+  --rp-field: #f4f3ef;
+  --rp-hover: #e6e4db;
+  --rp-border: #d6d4cb;
+  --rp-weak: #d6d4cb;
+  --rp-line: #8f8d82;
+  --rp-ink: #22231f;
+  --rp-mid: #4c4e47;
+  --rp-dim: #5f6057;
+  --rp-accent: #805b20;
+  --rp-ring: #996222;
+  --rp-play1: #866523;
+  --rp-play2: #866523;
+  --rp-play-hover: #765218;
+  --rp-playInk: #fff;
+  --rp-add: #2d7153;
+  --rp-cut: #94452e;
+  --rp-shadow: 0 18px 44px #4431112e;
+  --rp-s0: #a3b8ab;
+  --rp-s1: #c4b5a2;
+  --rp-s2: #a9b5c6;
+  --rp-k-type: #3c6a29;
+  --rp-k-replace: #28599a;
+  --rp-k-delete: #9c3b25;
+  --rp-k-paste: #84359a;
+  --rp-k-suggestion: #0c6768;
+  --rp-k-other: #4c4e47;
 }
 
-.palette[data-palette="studio-ii"] {
-  --rp-bg: #142e2b;
-  --rp-bar: #102824;
-  --rp-surface: #203d38;
-  --rp-raised: #2c4943;
-  --rp-hover: #38564f;
-  --rp-dim: #b0c3bc;
-  --rp-ink: #fffaf0;
-  --rp-mid: #dce8df;
-  --rp-accent: #f3c881;
-  --rp-line: #53756a;
-  --rp-paper: #fffcf5;
-  --rp-paper-ink: #212f29;
-  --rp-high: #ffe3a3;
-  --rp-blue: #b9d1e1;
-  --rp-teal: #9adebc;
-  --rp-play1: #ffe0a6;
-  --rp-play2: #ecb867;
-  --rp-playInk: #1b2e26;
-}
-
-/* Each source prototype offers this same light frame; paper remains a separate choice. */
-.palette[data-palette][data-frame="light"] {
-  --rp-bg: #eeede7;
-  --rp-bar: #f8f7f2;
-  --rp-surface: #fffefa;
-  --rp-raised: var(--rp-paper);
-  --rp-hover: #e6e5df;
-  --rp-border: #27282427;
-  --rp-weak: #2728241a;
-  --rp-dim: #605d55;
-  --rp-ink: #242422;
-  --rp-mid: #464843;
-  --rp-accent: #775814;
-  --rp-line: #b7b6ac;
-  --rp-blue: #346599;
-  --rp-teal: #2b7061;
-  --rp-play1: #8b6a2c;
-  --rp-play2: #6f5218;
-  --rp-playInk: #fffefa;
-}
-
-/* Older replay cards use the application token names. Bind those names to this frame only;
-   the surrounding page and the paper's own ink tokens retain their independent themes. */
-.palette[data-palette][data-rp-window] {
+/* Older parts of the player use the application's token names. Bind those names to the window only;
+   the surrounding page and the paper's own ink tokens keep their own themes. */
+.palette.palette[data-rp-window] {
   --ink: var(--rp-ink);
   --ink-2: var(--rp-mid);
   --ink-3: var(--rp-dim);
   --rule: var(--rp-border);
-  --card: var(--rp-surface);
+  --card: transparent;
   --well: var(--rp-raised);
   --accent: var(--rp-accent);
 }
 
-.palette[data-palette] :global(.sheet[data-sheet-theme="light"]) {
-  background: var(--rp-paper);
-  color: var(--rp-paper-ink);
-}
-
-.palette[data-palette="studio-ii"] :global(.sheet[data-sheet-theme="light"]) :global([role="document"]) {
-  --rp-paste: #ffe3a3;
-}
-
-.palette[data-palette="plum"][data-frame="dark"] {
-  --rp-bg: #241e27;
-  --rp-bar: #2d2431;
-  --rp-surface: #382d3b;
-  --rp-raised: #45374a;
-  --rp-hover: #514055;
-  --rp-accent: #f2b698;
-  --rp-play1: #f6c3a9;
-  --rp-play2: #e5a27e;
-  --rp-paper: #fff9f4;
-}
-
-.palette[data-palette="plum"][data-frame="light"] {
-  --rp-bg: #f5ebef;
-  --rp-bar: #fbf3f6;
-  --rp-surface: #fffbfc;
-  --rp-raised: #f5e5ea;
-  --rp-hover: #efdce4;
-  --rp-accent: #873f53;
-  --rp-play1: #92485e;
-  --rp-play2: #743246;
-  --rp-paper: #fff9f4;
-}
-
-.palette[data-palette="ice"][data-frame="dark"] {
-  --rp-bg: #0c1a2a;
-  --rp-bar: #112137;
-  --rp-surface: #182d44;
-  --rp-raised: #243c57;
-  --rp-hover: #2d4d69;
-  --rp-accent: #94ddff;
-  --rp-play1: #aae9ff;
-  --rp-play2: #76c7f7;
-  --rp-paper: #f6fbff;
-}
-
-.palette[data-palette="ice"][data-frame="light"] {
-  --rp-bg: #e7f2fa;
-  --rp-bar: #f0f7ff;
-  --rp-surface: #f9fcff;
-  --rp-raised: #e0edf8;
-  --rp-hover: #cddfed;
-  --rp-accent: #135f8d;
-  --rp-play1: #126a96;
-  --rp-play2: #114d74;
-  --rp-paper: #f6fbff;
-}
-
-.palette[data-palette="linen"][data-frame="dark"] {
-  --rp-bg: #24281f;
-  --rp-bar: #2b3024;
-  --rp-surface: #353b2f;
-  --rp-raised: #414836;
-  --rp-hover: #505943;
-  --rp-accent: #d2dfa1;
-  --rp-play1: #dbe9b3;
-  --rp-play2: #bbcf82;
-  --rp-paper: #fffbee;
-}
-
-.palette[data-palette="linen"][data-frame="light"] {
-  --rp-bg: #f1efdf;
-  --rp-bar: #faf7e9;
-  --rp-surface: #fffdf5;
-  --rp-raised: #eae8d6;
-  --rp-hover: #e0e1c9;
-  --rp-accent: #505e25;
-  --rp-play1: #58672a;
-  --rp-play2: #42501a;
-  --rp-paper: #fffbee;
-}
+/* The colour of a kind, for whatever carries `data-tone`: always with its icon or its word beside it. */
+.palette.palette [data-tone] { --tone: var(--rp-k-other); }
+.palette.palette [data-tone="type"] { --tone: var(--rp-k-type); }
+.palette.palette [data-tone="replace"] { --tone: var(--rp-k-replace); }
+.palette.palette [data-tone="delete"] { --tone: var(--rp-k-delete); }
+.palette.palette [data-tone="paste"] { --tone: var(--rp-k-paste); }
+.palette.palette [data-tone="suggestion"] { --tone: var(--rp-k-suggestion); }

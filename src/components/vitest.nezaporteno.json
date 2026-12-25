@@ -6,15 +6,12 @@
    "auth/sign-in-link.test.ts",
    "editor/CommentPanel.version.test.ts",
    "editor/sources.test.ts",
-   "shell/dev-indicator.test.ts",
    "shell/shell-role.test.ts",
    "student/SubmissionView.test.ts",
    "teacher/SummaryCard.test.ts",
    "teacher/teacher-access.test.ts"
   ],
   "Test čita datoteke po rasporedu repoa Ductus (app/, src/components/ od korijena) — do WEB PR-a koji ga prilagodi": [
-   "admin/not-found-title.test.ts",
-   "auth/sign-in-tokens.test.ts",
    "editor/LogoutDialog.test.ts",
    "editor/comment-version.test.ts",
    "editor/document-saver.test.ts",
@@ -28,7 +25,6 @@
    "shell/session-mark-coverage.test.ts",
    "shell/shell-scope-coverage.test.ts",
    "shell/text-size.test.ts",
-   "shell/theme.test.ts",
    "shell/tokens.test.ts",
    "student/submission-session-key.test.ts"
   ],

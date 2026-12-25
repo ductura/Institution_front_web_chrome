@@ -13,7 +13,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 /** ED-94: "/fraza" opens the toolbar's Fraze dialog. */
 /** "/tablica" and "/slika" open the same dialogs as Umetni (toolbar2.js hooks.cmds), whenever Umetni would. */
 export type SlashCommand = "fusnota" | "ref" | "fraza" | "tablica" | "slika";
-export type SlashCommands = Partial<Record<SlashCommand, () => void>>;
+export type SlashCommands = Partial<Record<SlashCommand, () => void>> & {
+  /** ED-POB-126: "@tablica" writes a cross-reference to the chosen place. */
+  refer?: (targetId: string) => void;
+};
 
 const NONE: SlashCommands = Object.freeze({});
 const offered = new WeakMap<object, SlashCommands>();
@@ -53,11 +56,14 @@ export function useSlashCommands(editor: object | null): SlashCommands {
 export function useOfferSlashCommands(editor: object | null, commands: SlashCommands): void {
   const latest = useRef(commands);
   latest.current = commands;
-  const keys = (Object.keys(commands) as SlashCommand[]).filter((k) => commands[k]).sort().join(",");
+  const keys = (Object.keys(commands) as (keyof SlashCommands)[]).filter((k) => commands[k]).sort().join(",");
   useEffect(() => {
     if (!editor || !keys) return;
     const stable: SlashCommands = {};
-    for (const key of keys.split(",") as SlashCommand[]) stable[key] = () => latest.current[key]?.();
+    for (const key of keys.split(",") as (keyof SlashCommands)[]) {
+      if (key === "refer") stable.refer = (targetId) => latest.current.refer?.(targetId);
+      else stable[key] = () => latest.current[key]?.();
+    }
     return offerSlashCommands(editor, stable);
   }, [editor, keys]);
 }

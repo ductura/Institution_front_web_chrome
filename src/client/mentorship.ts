@@ -18,7 +18,7 @@
  * validates every answer against the contract.
  */
 
-import { createApi, type ApiOptions } from "./api";
+import { createApi, type ApiOptions, type Input } from "./api";
 
 type Failure = { ok: false; status: number; code: string };
 export type StudentMentorshipCall = (
@@ -28,10 +28,8 @@ export type StudentMentorshipCall = (
 
 /** The student's transport: the four contract routes through createApi. */
 export function studentMentorshipCall(options: ApiOptions = {}): StudentMentorshipCall {
-  const api = createApi(options) as unknown as (
-    id: string, input: { params: unknown; query: undefined; body: unknown },
-  ) => Promise<{ ok: true; status: number; body: unknown } | Failure>;
-  return (id, input) => api(id, { params: input.params, query: undefined, body: input.body });
+  const api = createApi(options);
+  return (id, input) => api(id, { params: input.params, query: undefined, body: input.body } as Input<typeof id>);
 }
 
 /** The work types the contract lets a student ask for (a seminar paper has no mentor). */

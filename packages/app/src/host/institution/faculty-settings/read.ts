@@ -1,7 +1,7 @@
 import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 import { createApi, type ApiOptions } from "@/client/api";
 
-import { offeredKinds, readThresholds, type OriginThreshold } from "../origin-thresholds/contract";
+import { THRESHOLD_KINDS, readThresholds, type OriginThreshold } from "../origin-thresholds/contract";
 import { currentOf, readRules, type RuleRow, type RuleVersion } from "../institution-config/rules";
 
 export const WORK_TYPES = ["short_paper", "essay", "seminar_paper", "bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;
@@ -34,7 +34,7 @@ export function summariseRules(rows: readonly RuleRow[]): RulesSummary {
 }
 
 export const summariseThresholds = (rows: readonly OriginThreshold[]) => ({
-  set: new Set(rows.map((row) => row.origin)).size, total: offeredKinds(rows).length,
+  set: new Set(rows.map((row) => row.origin)).size, total: THRESHOLD_KINDS.length,
 });
 
 /** Classes with a decided period; "never deleted" counts as decided, a null period does not. */

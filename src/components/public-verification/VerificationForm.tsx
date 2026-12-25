@@ -1,15 +1,14 @@
 "use client";
 
 import { Button, Card, PageFrame, TextField } from "@ductura/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatDateTimeHr } from "../../lib/i18n/hr";
 
 import LoadAlert from "../shell/LoadAlert";
 
-import { parseVerificationCode, readVerificationFields, type VerificationCode } from "./code";
+import type { VerificationCode } from "./code";
 import { publicVerificationHr as t } from "./messages.hr";
-import { verifyReceipt, type VerificationResult } from "./verify-receipt";
+import type { VerificationResult } from "./verify-receipt";
 import styles from "./verification.module.css";
 
 export type VerificationState = VerificationResult | { kind: "idle" | "invalid" | "pending" };
@@ -48,57 +47,6 @@ export function VerificationFeedback({ state }: { state: VerificationState }) {
         </div>
       )}
     </div>
-  );
-}
-
-export function PublicVerification() {
-  const [code, setCode] = useState(emptyCode);
-  const [state, setState] = useState<VerificationState>({ kind: "idle" });
-  const request = useRef(0);
-  const lastFragment = useRef("");
-
-  const check = useCallback(async (parsed: VerificationCode | null) => {
-    const current = ++request.current;
-    if (parsed === null) {
-      setState({ kind: "invalid" });
-      return;
-    }
-    setState({ kind: "pending" });
-    const result = await verifyReceipt(parsed);
-    if (current === request.current) setState(result);
-  }, []);
-
-  useEffect(() => {
-    function readQr() {
-      const fragment = globalThis.location.hash;
-      if (fragment === lastFragment.current) return;
-      lastFragment.current = fragment;
-      if (!fragment || fragment === "#sadrzaj") return;
-      const parsed = parseVerificationCode(fragment);
-      setCode(parsed ?? emptyCode);
-      void check(parsed);
-    }
-    readQr();
-    globalThis.addEventListener("hashchange", readQr);
-    return () => globalThis.removeEventListener("hashchange", readQr);
-  }, [check]);
-
-  return (
-    <main id="sadrzaj" tabIndex={-1} className={styles.page}>
-      <VerificationForm
-        code={code}
-        state={state}
-        onChange={(nextCode) => {
-          setCode(nextCode);
-          setState({ kind: "idle" });
-        }}
-        onVerify={() => {
-          void check(code.fingerprint.trim() === ""
-            ? parseVerificationCode(code.receiptId)
-            : readVerificationFields(code));
-        }}
-      />
-    </main>
   );
 }
 

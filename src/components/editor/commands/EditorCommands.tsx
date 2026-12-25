@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
+import { canGoBack, canGoForward, goBack, goForward } from "../crossref/jump-trail";
 import { FocusModeState, toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -20,6 +21,7 @@ import { useReplayCommand } from "./replay-command";
 import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
+import { useStudentToast } from "../../../../packages/app/src/host/student/toast/StudentToasts";
 import { ariaKeyshortcuts, shellShortcutKeys } from "../../../../packages/app/src/host/shell/shortcuts/shell-shortcuts";
 import { useShortcutSettings } from "../../../../packages/app/src/host/shell/shortcuts/use-shortcut-settings";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
@@ -40,6 +42,7 @@ export default function EditorCommands({ children, omit = NONE }: {
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [finding, setFinding] = useState(false);
   const focusOn = useContext(FocusModeState);
+  const toast = useStudentToast();
   const toolbar = useRef<HTMLDivElement>(null);
   // Loads the person's shortcut settings and draws again when they change; the key listener reads them on each press.
   const { settings } = useShortcutSettings();
@@ -84,6 +87,15 @@ export default function EditorCommands({ children, omit = NONE }: {
         else { requestPanel("comments"); askComment(""); }
         return;
       }
+      // Only once there has been a jump; then always, so that one press too many does not leave the page (the browser's own Alt+arrow).
+      if (action === "jumpBack" || action === "jumpForward") {
+        if (dialog !== null || !(canGoBack(editor) || canGoForward(editor))) return;
+        event.preventDefault();
+        // An open window covers the text: what is typed in it stays, and the caret does not move behind it.
+        if (target?.closest?.('[role="dialog"], dialog')) return;
+        (action === "jumpBack" ? goBack : goForward)(editor);
+        return;
+      }
       if (action === "find") {
         if (dialog !== null) return;
         event.preventDefault();
@@ -113,7 +125,7 @@ export default function EditorCommands({ children, omit = NONE }: {
   // ED-SVI-ALATI: the bar's "⋯" opens this window, so what the bar has beyond its buttons stands here too, each in the
   // sample's group and once (bar-entries.ts). It runs after the window has closed and given the focus back.
   const actions = editor && dialog === "palette"
-    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
+    ? withBarEntries([...paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true), focusOn, toast), ...replay.commands], moreEntries(), t.palette).filter((action) => !omit.has(action.id))
     : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };

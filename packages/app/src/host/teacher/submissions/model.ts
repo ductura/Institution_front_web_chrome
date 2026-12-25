@@ -2,9 +2,8 @@
 // plan M7.2). The "after the deadline" tag is the server's `late` flag as it is: nothing here
 // compares a time with a deadline. This module makes no network call; the page that mounts the
 // screen passes the port (src/client/teacher-submissions.ts).
-import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time.ts";
 import type { SubmissionsRead, SubmittedRow, VersionRead } from "../../../../../../src/client/teacher-submissions.ts";
-import { deriveBibliography, deriveFootnoteNotes, formatCitation } from "../../../../../editor-core/src/document/citation/index.ts";
+import { deriveBibliography, deriveFootnoteNotes } from "../../../../../editor-core/src/document/citation/index.ts";
 import { validateVersionedDocument } from "../../../../../editor-core/src/document/document/validate.ts";
 import {
   isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type InlineNode,
@@ -12,7 +11,7 @@ import {
 import { validateDocumentV4, validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { submissionsMessages as text } from "./messages.hr";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "./work-style";
-import { v4ViewMessages } from "./v4-view/messages.hr";
+import { citationTexts } from "./v4-view/references";
 
 export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletItem" | "quote"; readonly text: string; readonly runs?: readonly InlineNode[] };
 export type DocumentView =
@@ -81,12 +80,11 @@ function citedBlocks(parsed: Record<string, unknown>, { style, footnotes }: Refe
   const doc: CanonicalDocumentV2 = outcome.doc;
   const bibliography = deriveBibliography(doc, style);
   let note = 0;
-  const blocks = doc.nodes.map((node) => legacyBlock(node.type, node.children.map((child): InlineNode =>
-    child.type === "citation"
-      ? footnotes
-        ? { type: "text", text: ` [${++note}]`, marks: [] }
-        : { type: "text", text: formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan, marks: [] }
-      : child)));
+  const blocks = doc.nodes.map((node) => {
+    const texts = citationTexts(node.children, bibliography, style);
+    return legacyBlock(node.type, node.children.map((child): InlineNode =>
+      child.type === "citation" ? { type: "text", text: footnotes ? ` [${++note}]` : texts.get(child)!, marks: [] } : child));
+  });
   const literature = bibliography.entries.map((entry) => entry.text);
   if (!footnotes) return { kind: "ready", blocks, literature };
   const notes = deriveFootnoteNotes(doc as unknown as CanonicalDocumentV3, style).map((entry) => entry.text);
@@ -97,9 +95,14 @@ const MINUTE_FORMAT = new Intl.DateTimeFormat("hr-HR", {
   timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
 
-/** The submission time in Zagreb time, or the words that stand for it while names are hidden (ARH-S8c). */
-export function submittedAt(row: SubmittedRow): string {
-  return row.requestedMinute === null ? HIDDEN_TIME : MINUTE_FORMAT.format(new Date(row.requestedMinute));
+/** The submission time in Zagreb time. */
+export function submittedAt(minute: string): string {
+  return MINUTE_FORMAT.format(new Date(minute));
+}
+
+/** The card's line about the submission time; the time is not shown while names are hidden (ARH-S8c). */
+export function timeLine(row: SubmittedRow): string {
+  return row.requestedMinute === null ? text.timeHidden : `${text.time}: ${submittedAt(row.requestedMinute)}`;
 }
 
 /** The tag of a row: only the recorded `late` flag decides it. */

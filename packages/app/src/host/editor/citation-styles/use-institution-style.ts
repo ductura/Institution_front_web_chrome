@@ -11,7 +11,9 @@ import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
-import { citationStyleOf, DEFAULT_STYLE_ID, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
+import { citationStyleOf, DEFAULT_STYLE_ID, footnoteStyle, FOOTNOTE_STYLE_ID, isStyleId, type StyleId } from "./catalog";
+import type { ApiCall } from "../../shared/api-call.ts";
+import { useRulesVersion } from "../rules/work-rules/rules-changed";
 
 export type InstitutionStyle =
   | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle }
@@ -21,17 +23,14 @@ export type InstitutionStyle =
 
 export type InstitutionStyleRead = { readonly kind: "loading" } | InstitutionStyle;
 
-type StyleCall = (
-  id: "student.text-check-config.get",
-  input: { readonly params: { readonly assignmentId: string }; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+export type StyleCall = ApiCall<"student.text-check-config.get">;
 
 const fallback = (): InstitutionStyle => ({ kind: "fallback", id: DEFAULT_STYLE_ID, style: citationStyleOf(DEFAULT_STYLE_ID)! });
 
 /** What a style id sent by the server is shown as. */
 export function institutionStyleOf(id: unknown): InstitutionStyle {
   if (isStyleId(id)) return { kind: "style", id, style: citationStyleOf(id)! };
-  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: citationStyleOf(DEFAULT_STYLE_ID)! };
+  if (id === FOOTNOTE_STYLE_ID) return { kind: "footnote", style: footnoteStyle() };
   return fallback();
 }
 
@@ -49,14 +48,15 @@ export async function readInstitutionStyle(call: StyleCall, assignmentId: string
 }
 
 export const liveInstitutionStyle = (assignmentId: string) =>
-  readInstitutionStyle(createApi() as unknown as StyleCall, assignmentId);
+  readInstitutionStyle(createApi(), assignmentId);
 
 export function useInstitutionStyle(assignmentId: string): InstitutionStyleRead {
   const [state, setState] = useState<{ for: string; read: InstitutionStyle } | null>(null);
+  const version = useRulesVersion();
   useEffect(() => {
     let live = true;
     void liveInstitutionStyle(assignmentId).then((read) => { if (live) setState({ for: assignmentId, read }); });
     return () => { live = false; };
-  }, [assignmentId]);
+  }, [assignmentId, version]);
   return state !== null && state.for === assignmentId ? state.read : { kind: "loading" };
 }

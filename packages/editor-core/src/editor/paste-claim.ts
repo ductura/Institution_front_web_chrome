@@ -37,6 +37,27 @@ export function pasteClaimOf(data: ClipboardRead | null | undefined): PasteClaim
   return { kind: "external", external: html === "" ? "other" : WORD_TRACE.test(html) ? "word" : "web" };
 }
 
+/** A field outside the sheet whose text becomes the work's own: a caption, a footnote, an equation (ED-CELIJA-PODRIJETLO). */
+export const WORK_TEXT_FIELD = "data-work-text";
+
+/**
+ * Writes the chosen letters of such a field into the clipboard in place of the browser, so that `markDucturaCopy` can
+ * add the work's id. The id is a claim: letters that never reached the document are not found in it by the server.
+ */
+export function copyWorkField(event: ClipboardEvent): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !field.hasAttribute(WORK_TEXT_FIELD)) return;
+  const text = field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0);
+  if (event.defaultPrevented || text === "" || !event.clipboardData) return;
+  if (event.type === "cut") {
+    if (field.readOnly || field.disabled) return;
+    // The browser's own deletion keeps the field's undo and tells React; where it is refused, the browser cuts as before.
+    if (!field.ownerDocument.execCommand("delete")) return;
+  }
+  event.preventDefault();
+  event.clipboardData.setData("text/plain", text);
+}
+
 /**
  * Adds the editor's record to a copy or cut that the editor itself wrote into
  * the clipboard (`defaultPrevented`); a copy the browser did on its own is

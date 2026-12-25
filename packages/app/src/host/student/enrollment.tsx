@@ -1,8 +1,8 @@
 "use client";
 
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
-// host (E-5, WEB-11, F-7), read only through src/client. The screens are the
-// ones of the copied pages (src/app/upis/), with the host's base on every link.
+// host (E-5, WEB-11, F-7), read only through src/client, with the host's base
+// on every link.
 import { Button, Card, PageFrame, PageState } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";

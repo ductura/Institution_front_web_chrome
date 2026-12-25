@@ -4,6 +4,7 @@
 // "Pošalji doradu", "Vrati na doradu" and the version comparison of the work
 // page (ED-RAD-POPIS: rows of the ogledni rad, the comparison one row that opens the shared dialog), composed from the built components. Reads only through src/client.
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { fetchTextCheckConfig } from "../../../../../../../src/client/text-check-config.ts";
@@ -72,7 +73,8 @@ export function RevisionActionsHost({ documentId, assignmentId, role, today, rep
     return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
   }, [canSend]);
   const close = () => setDialog(null);
-  const client = useMemo(() => ((...args: Parameters<ComparisonApi>) => createApi()(...args)) as unknown as ComparisonApi, []);
+  // Built at the call, not here: this renders on the server too, where createApi() has no address.
+  const client = useMemo((): ComparisonApi => (id, input) => createApi()(id, input), []);
   const [changes, setChanges] = useState<MyChangesRead | null>(null);
   useEffect(() => {
     let live = true;
@@ -98,9 +100,10 @@ export function RevisionActionsHost({ documentId, assignmentId, role, today, rep
         : unavailable("Undo2", t.returnOpen, t.returnUnavailable))}
       <WorkRow icon="Columns2" title={t.compareOpen} meta={meta} onClick={() => setDialog("compare")} />
       {done && <p role="status" className={styles.status}>{done}</p>}
-      {port.send && <SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
+      {/* Also asked for from outside this card (requestRevisionAction), which can be hidden then: the window goes to the body. */}
+      {port.send && typeof document !== "undefined" && createPortal(<SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
         summary={{ textChanged: true, resolved: 0, stillOpen: view.kind === "student-turn" ? view.open : 0 }}
-        post={port.send} onSent={() => { close(); setDone(t.sent); }} />}
+        post={port.send} onSent={() => { close(); setDone(t.sent); }} />, document.body)}
       {role === "teacher" && target?.documentId === documentId && port.returnForRevision &&
         <ReturnForRevisionDialog key={target.expectedSubmissionId} documentId={documentId} today={today} open={dialog === "return"} onClose={close}
         post={async (body) => target.expectedSubmissionId === submissionId && port.returnForRevision

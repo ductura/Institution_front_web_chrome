@@ -10,7 +10,7 @@ export function sessionRow(span: SessionSpan, pieces: readonly SessionPiece[], l
   const sizes = new Map<number, number>();
   for (const piece of pieces) {
     if (piece.kind === "gap") {
-      clips.push({ start: piece.first, end: piece.first, label: "Prekid zapisa", kind: "gap" });
+      clips.push({ start: piece.first, end: piece.first, label: "Praznina u zapisu", kind: "gap" });
       continue;
     }
     let offset = 0;

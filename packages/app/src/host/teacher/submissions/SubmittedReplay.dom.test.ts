@@ -145,6 +145,14 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     expect(reads.player.mock.calls.every(([props]) => props.pasteAbove !== 999)).toBe(true);
   });
 
+  it("gives the player the number of the opened submission, so its end is marked as that version", async () => {
+    mount(); await open();
+    expect(reads.player).toHaveBeenCalled();
+    expect(reads.player.mock.calls.every(([props]) => props.submitted === target.revision)).toBe(true);
+    mount({ ...target, documentId: "another-invented-work", revision: 7 }); await open();
+    expect(reads.player.mock.lastCall![0].submitted).toBe(7);
+  });
+
   it("keeps the verified player usable when the optional summary is unavailable", async () => {
     reads.summary.mockResolvedValue({ kind: "unavailable" });
     mount(); await open();

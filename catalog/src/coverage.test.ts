@@ -13,7 +13,6 @@ import { ENTRIES, SCREEN_ENTRIES } from "./entries";
 // New component files still need a public export and catalogue entry.
 const PENDING_SCREEN_ENTRIES = new Set([
   "auth/AccessCard.tsx",
-  "auth/SignInScreen.tsx",
   "editor/CommentPanel.tsx",
   "editor/EarlierDraft.tsx",
   "editor/EditorPage.tsx",
@@ -42,6 +41,8 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/citations/ReviewPlaces.tsx",
   "editor/commands/EditorCommands.tsx",
   "editor/crossref/CrossReferenceDialog.tsx",
+  "editor/crossref/PickTargetOnSheet.tsx", // ED-POB-126: waits for a click on a live editor's sheet; its ToastRegion is catalogued in @ductura/ui.
+  "editor/crossref/FormulaDrawing.tsx", // ED-POB-126: a formula beside its number in the lists above.
   "editor/footnotes/FootnoteDialog.tsx",
   "editor/footnotes/useV3EditorDialogs.tsx",
   "editor/help/EditorHelp.tsx",
@@ -77,38 +78,22 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/triggers/browser/fixture.tsx",
   "how-it-works/HowItWorks.tsx",
   "replay/ReplayView.tsx",
-  "shell/AppHeader.tsx",
-  "shell/NoRoleCard.tsx",
-  "shell/RoleShell.tsx",
   "shell/SessionObserver.tsx",
   "shell/SheetFrame.tsx",
-  "shell/ShellRail.tsx",
-  "shell/ShellSignOut.tsx",
-  "shell/ThemeRestore.tsx",
-  "shell/WorkspaceShell.tsx",
   "status/StatusBoard.tsx",
   "student/AccessLogView.tsx",
   "student/AssignmentNotice.tsx",
   "student/NoticeCourse.tsx",
   "student/Submission.tsx",
-  "student/TeacherViewSheet.tsx",
-  "student/WorkDocumentProvider.tsx",
-  "student/radovi/MyWorks.tsx",
-  "student/upis/EnrollForm.tsx",
   "summary/ProcessSummaryView.tsx",
   "teacher/AssignmentVersionForm.tsx",
-  "teacher/FastPath.tsx",
   "teacher/LiveText.tsx",
   "teacher/LiveWorkView.tsx",
   "teacher/RecordLimits.tsx",
   "teacher/SummaryCard.tsx",
   "teacher/TeacherComments.tsx",
-  "teacher/TeacherSetup.tsx",
   "teacher/WorkLanguageCard.tsx",
   "teacher/WorkLanguageExceptionCard.tsx",
-  "teacher/kolegiji/CourseCodes.tsx",
-  "teacher/shell/TeacherShell.tsx",
-  "teacher/shell/TeacherShellFrame.tsx",
   "editor/diff/ComparisonResult.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/diff/SubmissionComparisonDialogs.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/diff/VersionComparison.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
@@ -116,11 +101,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/revision/SendRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/spelling/SpellingPopover.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/suggestions/SuggestionCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/ConsultationDetail.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/ConsultationRecords.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/consultation-records/NewConsultation.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/deadline-extensions/DeadlineExtensions.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/merlin-export/MerlinExport.tsx", // WEB-1114: page of N-18; catalogue entry follows with the host mount.
   "teacher/revision/ReturnForRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/assistant/coming-soon/AssistantComingSoonCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/mentor/consultation-slots/ConsultationSlots.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.

@@ -1,33 +1,26 @@
 "use client";
 
-// How the replay is shown (REP-5): a prototype palette, the dark or light frame, the text size and "Samo tekst". These
-// preferences stay in this browser; they never reach the server and hold no work data.
-// The sheet's paper (Papir / Tamni) stays in the sheet-theme store the editor shares.
-import { useCallback, useState } from "react";
+// How the replay is shown (REP-5): the text size, the kind colours on the paper and "Samo tekst". These preferences stay in
+// this browser; they never reach the server and hold no work data. The frame follows the app's own theme
+// (REPRODUKCIJA-IZGLED-2), and the sheet's paper (Svijetli / Tamni) stays in the sheet-theme store the editor shares.
+import { useCallback, useSyncExternalStore, useState } from "react";
 
-export type Frame = "dark" | "light";
-export const PALETTES = ["graphite", "studio", "studio-ii", "plum", "ice", "linen"] as const;
-export type Palette = (typeof PALETTES)[number];
 export const ZOOMS = [0.9, 1, 1.15, 1.3] as const;
 export type Zoom = (typeof ZOOMS)[number];
 export const DISPLAY_KEY = "ductura.replay.display";
-export type Display = { frame: Frame; zoom: Zoom; palette: Palette; tint?: boolean };
-export const DISPLAY_DEFAULT: Display = { frame: "dark", zoom: 1, palette: "graphite" };
+/** `tint: false` is kept only when the reader turned the colour of typed text off. */
+export type Display = { zoom: Zoom; tint?: false };
+export const DISPLAY_DEFAULT: Display = { zoom: 1 };
 
-/** Anything unknown is the default, so a stale or hand-edited value never breaks the window. */
+/** Anything unknown is the default, so a stale or hand-edited value (an old frame or palette) never breaks the window. */
 export function parseDisplay(raw: unknown): Display {
   let value: unknown = raw;
   if (typeof raw === "string") {
     try { value = JSON.parse(raw); } catch { return DISPLAY_DEFAULT; }
   }
   if (typeof value !== "object" || value === null) return DISPLAY_DEFAULT;
-  const { frame, zoom, palette } = value as { frame?: unknown; zoom?: unknown; palette?: unknown };
-  return {
-    ...("tint" in value && value.tint === true ? { tint: true } : {}),
-    frame: frame === "light" ? "light" : "dark",
-    zoom: ZOOMS.find((z) => z === zoom) ?? 1,
-    palette: PALETTES.find((p) => p === palette) ?? "graphite",
-  };
+  const { zoom, tint } = value as { zoom?: unknown; tint?: unknown };
+  return { ...(tint === false ? { tint } : {}), zoom: ZOOMS.find((z) => z === zoom) ?? 1 };
 }
 
 function storage(): Storage | undefined {
@@ -46,14 +39,29 @@ export function writeDisplay(display: Display): void {
 export function useReplayDisplay() {
   const [display, setDisplay] = useState<Display>(readDisplay);
   const [textOnly, setTextOnly] = useState(false);
-  const change = useCallback((patch: Partial<Display>) => {
-    setDisplay((prev) => { const next = { ...prev, ...patch }; writeDisplay(next); return next; });
+  const change = useCallback((next: (prev: Display) => Display) => {
+    setDisplay((prev) => { const value = next(prev); writeDisplay(value); return value; });
   }, []);
   const toggleTextOnly = useCallback(() => setTextOnly((v) => !v), []);
-  return { tint: !!display.tint, setTint: (tint: boolean) => change({ tint }), frame: display.frame, zoom: display.zoom, palette: display.palette,
-    setFrame: (frame: Frame) => change({ frame }), setZoom: (zoom: Zoom) => change({ zoom }), setPalette: (palette: Palette) => change({ palette }),
-    textOnly, setTextOnly, toggleTextOnly };
+  return {
+    tint: display.tint !== false, setTint: (on: boolean) => change(({ zoom }) => (on ? { zoom } : { zoom, tint: false })),
+    zoom: display.zoom, setZoom: (zoom: Zoom) => change((prev) => ({ ...prev, zoom })),
+    textOnly, setTextOnly, toggleTextOnly,
+  };
 }
+
+/** The app's own panel "Postavke izgleda" (settings/display/Appearance) opens on this event; the replay builds no second one. */
+export const openAppearance = (): void => { window.dispatchEvent(new Event("ductura:appearance")); };
+export const appearanceOpen = (): boolean => typeof document !== "undefined" && document.documentElement.dataset.appearanceOpen === "true";
+
+function watchAppearance(changed: () => void): () => void {
+  if (typeof MutationObserver === "undefined") return () => undefined;
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-appearance-open"] });
+  return () => observer.disconnect();
+}
+/** While that panel is open it lies over the replay window, so the window is not the modal one. */
+export const useAppearanceOpen = (): boolean => useSyncExternalStore(watchAppearance, appearanceOpen, () => false);
 
 /** What kind of change a change is, said in words: a replacement takes text out and puts text in at once. */
 export type ChangeKind = "replace" | "insert" | "paste" | "remove";

@@ -48,6 +48,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   // The numbered item and the link mark are in the v4 document only.
   { id: "bulletList", group: "writing", label: "Popis", keys: "Mod+Shift+8", writes: true },
   { id: "numberedList", group: "writing", label: "Numerirani popis", keys: "Mod+Shift+7", writes: true, v4: true },
+  { id: "quote", group: "writing", label: "Blok-citat", keys: "Mod+Shift+9", writes: true },
   { id: "link", group: "writing", label: "Poveznica na označeni tekst", keys: "Mod+Shift+K", writes: true, v4: true },
   { id: "pageBreak", group: "writing", label: "Prijelom stranice", keys: "Mod+Enter", writes: true, v4: true },
   // The prototype order (toolbar2.js KEYS); Odlomak and Naslov 1 to 3 are app shortcuts the prototype does not list.
@@ -58,6 +59,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true, app: true },
   { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
+  // ED-POB-128: after a jump from a reference or from the list of mentions (crossref/jump-trail.ts).
+  { id: "jumpBack", group: "moving", label: "Natrag na mjesto prije skoka", keys: "Alt+←", macKeys: "Ctrl+-", app: true },
+  { id: "jumpForward", group: "moving", label: "Naprijed na mjesto skoka", keys: "Alt+→", macKeys: "Ctrl+Shift+-", app: true },
   { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
   { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+. ili Alt+F", macKeys: "Cmd+.", app: true },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).

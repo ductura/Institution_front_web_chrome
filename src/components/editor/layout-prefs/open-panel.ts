@@ -38,3 +38,10 @@ export function requestedPanel(event: Event): PanelGroup | null {
   const detail = (event as CustomEvent<unknown>).detail;
   return GROUPS.find((group) => group === detail) ?? null;
 }
+
+export const CLOSE_DRAWER_EVENT = "ductura:close-drawer";
+
+/** On a narrow screen a column is a modal drawer that keeps the text inert; whatever leads to the text closes it first. */
+export function closeDrawer(target: EventTarget | null = typeof document === "undefined" ? null : document): void {
+  target?.dispatchEvent(new CustomEvent(CLOSE_DRAWER_EVENT));
+}

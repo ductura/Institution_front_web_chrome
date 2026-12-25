@@ -2,6 +2,7 @@
 // the home page continues the nearest started work and lists by deadline, and a student
 // with several courses and no task sees all of them. Invented people, courses and ids.
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -40,7 +41,6 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`P-4: continues the nearest started work and lists by deadline (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [
         task(FAR, "Esej o dalekom roku", FAR_DUE), task(NEAR, "Sažetak o bliskom roku", NEAR_DUE),
         task(LATER, "Završni ogledni rad", LATER_DUE), task(DONE, "Predani ogledni rad", NEAR_DUE),
@@ -48,11 +48,18 @@ for (const width of [390, 1280]) {
         { assignmentId: FAR, workState: "in_progress" }, { assignmentId: NEAR, workState: "in_progress" },
         { assignmentId: DONE, workState: "submitted" },
       ]);
+      // IDE-T8: the server counts the words of two works; the third it cannot count, the submitted one says its receipt.
+      await page.route("**/api/v1/student/assignment-progress", (route) => route.fulfill({ json: { assignments: [
+        [NEAR, 1240], [FAR, null], [DONE, 900],
+      ].map(([assignmentId, wordCount]) => ({ assignmentId, wordCount, lastEditedAt: null, hasFeedback: false, feedbackUnread: false })) } }));
       await page.goto("/aplikacija/student/moji-zadaci");
       const tasks = page.getByRole("region", { name: "Popis zadataka" });
       await expect(page.getByRole("region", { name: "Sažetak o bliskom roku" })).toHaveCount(0);
       const next = tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" });
       await expect(next).toHaveCount(1);
+      await expect(next).toContainText("1.240 riječi");
+      await expect(tasks.getByRole("listitem").filter({ hasText: "Esej o dalekom roku" })).not.toContainText("riječ");
+      await expect(tasks.getByRole("listitem").filter({ hasText: "Predani ogledni rad" })).not.toContainText("riječ");
       await expect(next.getByRole("link", { name: /Nastavi/ })).toBeVisible();
       // The config starts a student who has closed the guide, so it does not cover the list here (see below).
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -74,6 +81,7 @@ for (const width of [390, 1280]) {
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
       await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
+      await setTheme(page, colorScheme);
       await axe(page);
     });
   }

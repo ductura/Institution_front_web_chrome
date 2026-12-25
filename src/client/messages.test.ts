@@ -59,6 +59,11 @@ describe("readMessages", () => {
     const answer = vector("messages.conversation-messages.get", "newest-first");
     expect(await readMessages(answering(answer).call, C1)).toEqual({ kind: "ok", page: answer.body });
   });
+  it("refuses an answer for another conversation; the case of the letters does not matter", async () => {
+    const answer = vector("messages.conversation-messages.get", "newest-first");
+    expect(await readMessages(answering(answer).call, OTHER)).toEqual({ kind: "unavailable" });
+    expect((await readMessages(answering(answer).call, C1.toUpperCase())).kind).toBe("ok");
+  });
   it("someone else's conversation is the same 404 as an unknown one: not found, not empty", async () => {
     expect(await readMessages(answering(vector("messages.conversation-messages.get", "not-a-member")).call, C1)).toEqual({ kind: "notFound" });
     expect(await readMessages(answering(vector("messages.conversation-messages.get", "not-found")).call, C1)).toEqual({ kind: "notFound" });
@@ -142,10 +147,13 @@ describe("text checks", () => {
     expect(textProblem("😀".repeat(MAX_TEXT + 1))).toBe("tooLong");
     expect(textProblem("Prvi red.\nDrugi red.")).toBeNull();
     expect(textProblem("\u202emaskirano")).toBe("badCharacter");
+    expect(textProblem("a\uD800b")).toBe("badCharacter");
   });
   it("a title takes no line break", () => {
     expect(titleProblem("Grupa A")).toBeNull();
     expect(titleProblem("Grupa\nA")).toBe("badCharacter");
+    expect(titleProblem("Grupa\uD800")).toBe("badCharacter");
+    expect(titleProblem("Grupa 😀")).toBeNull();
   });
   it("normalizes line endings of another system", () => {
     expect(normalizeText("a\r\nb\rc")).toBe("a\nb\nc");

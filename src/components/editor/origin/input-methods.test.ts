@@ -4,7 +4,7 @@ import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OriginSegment } from "@/client/origin-segments";
-import { createEditorExtensions, NODE_ID_ATTRIBUTE, SourceObserver, sourceOfChange, tiptapToCanonical } from "@/editor";
+import { asDictation, createEditorExtensions, NODE_ID_ATTRIBUTE, SourceObserver, sourceOfChange, tiptapToCanonical } from "@/editor";
 
 import { CompositionWatch } from "./composition-watch";
 import { canonicalTextBlocks, originOfChange, OriginTracker } from "./origin-tracker";
@@ -22,6 +22,12 @@ const START = "Ogledni uvod ";
 
 type Fake = Record<string, unknown> & { isTrusted: boolean };
 
+const blocksOf = (state: EditorState) => {
+  const canonical = tiptapToCanonical(state.doc.toJSON() as Parameters<typeof tiptapToCanonical>[0]);
+  if (!canonical.ok) throw new Error("test document is not canonical");
+  return canonicalTextBlocks(canonical.doc);
+};
+
 function writing(withWatch = true) {
   const editor = new Editor({
     element: null,
@@ -33,13 +39,14 @@ function writing(withWatch = true) {
   const watch = new CompositionWatch();
   const tracker = new OriginTracker();
   const kinds: (string | null)[] = [];
+  const sources: (string | null)[] = [];
 
   /** One DOM event to both plugins, the observer first (its priority), as ProseMirror asks them. */
   const fire = (type: string, init: Fake): void => {
     const event = { type, preventDefault: vi.fn(), ...init };
     for (const plugin of [observer.plugin, watch.plugin]) {
-      const props = plugin.props as { handleKeyDown?: (v: null, e: unknown) => boolean; handleDOMEvents?: Record<string, (v: null, e: unknown) => boolean> };
-      const handler = type === "keydown" ? props.handleKeyDown : props.handleDOMEvents?.[type];
+      const props = plugin.props as { handleKeyDown?: (v: null, e: unknown) => boolean; handlePaste?: (v: null, e: unknown) => boolean; handleDOMEvents?: Record<string, (v: null, e: unknown) => boolean> };
+      const handler = type === "keydown" ? props.handleKeyDown : type === "paste" ? props.handlePaste : props.handleDOMEvents?.[type];
       if (handler) expect(handler.call(plugin, null, event)).toBe(false);
     }
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -54,6 +61,7 @@ function writing(withWatch = true) {
     const source = sourceOfChange(all, seen);
     const kind = originOfChange(all, source, withWatch ? watch.composed(seen) : seen.composing);
     kinds.push(kind);
+    sources.push(source);
     tracker.apply(all, kind, undoDepth(state));
   };
 
@@ -107,7 +115,7 @@ function writing(withWatch = true) {
     });
   };
 
-  return { fire, apply, append, typeKey, keyless, compose, endTask, text, runs, kinds, watch };
+  return { fire, apply, append, typeKey, keyless, compose, endTask, text, runs, kinds, sources, state: () => state, watch };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -227,5 +235,82 @@ describe("origin of a completed change, by way of input (WEB-PODRIJETLO-UNOSA)",
     expect(kept.length).toBeGreaterThan(0);
     for (const [, value] of kept) expect(typeof value).toBe("boolean");
     expect(JSON.stringify(kept)).not.toContain("tajna");
+  });
+});
+
+describe("dictation in Ductura (D-343, plan Ductus#2095)", () => {
+  /** What `insertDictatedPhrase` does: the application's own transaction, with no DOM event. */
+  const dictate = (w: ReturnType<typeof writing>, phrase: string) => {
+    w.apply((current) => asDictation(current.tr.insertText(phrase, current.doc.firstChild!.nodeSize - 1)));
+    w.endTask();
+  };
+
+  it("a dictated phrase is typed; a paste between two phrases stays a paste, counted in code points", () => {
+    const w = writing();
+    dictate(w, "Čaša 😊 ");
+    w.fire("paste", { isTrusted: true, clipboardData: null });
+    w.apply((current) => current.tr.insertText("zalijepljeno ", current.doc.firstChild!.nodeSize - 1).setMeta("uiEvent", "paste").setMeta("paste", true));
+    w.endTask();
+    dictate(w, "đak ");
+    expect(w.runs()).toEqual([["Čaša 😊 ", "typed"], ["zalijepljeno ", "pasted_unknown"], ["đak ", "typed"]]);
+  });
+
+  it("the device's own dictation, and a script that sets any meta or sends its event, stay unknown_input", () => {
+    const device = writing();
+    device.fire("beforeinput", { isTrusted: true, inputType: "insertFromDictation", data: "s uređaja" });
+    device.append("s uređaja");
+    expect(device.runs()).toEqual([["s uređaja", "unknown_input"]]);
+
+    const script = writing();
+    script.apply((current) => current.tr.insertText("skripta", current.doc.firstChild!.nodeSize - 1).setMeta("dictation", true).setMeta("asDictation", true));
+    script.endTask();
+    script.fire("beforeinput", { isTrusted: false, inputType: "insertFromDictation", data: " lažno" });
+    script.append(" lažno");
+    expect(script.runs()).toEqual([["skripta lažno", "unknown_input"]]);
+  });
+
+  // ED-POB-102: a click between two blocks. With no letter there is nothing to mark, and what is typed there is typed.
+  it("an empty line opened by a click has no kind of origin", () => {
+    const tracker = new OriginTracker();
+    const start = writing().state();
+    const before = tracker.segmentsFor(blocksOf(start)).length;
+    const line = start.tr.insert(start.doc.content.size, start.schema.nodes.paragraph!.create({ [NODE_ID_ATTRIBUTE]: "22222222-2222-4222-8222-222222222222" }));
+    const source = sourceOfChange([line], new SourceObserver().take([line]));
+    expect(source).toBe("unattributed");
+    tracker.apply([line], originOfChange([line], source), 1);
+    const opened = start.apply(line);
+    expect(tracker.segmentsFor(blocksOf(opened))).toHaveLength(before);
+    const letters = opened.tr.insertText("riječ", opened.doc.content.size - 1);
+    tracker.apply([letters], originOfChange([letters], "editor"), 2);
+    expect(tracker.segmentsFor(blocksOf(opened.apply(letters))).map((s) => s.kind).slice(before)).toEqual(["typed"]);
+  });
+
+  it("of two transactions in one change only the dictated one is typed, in either order", () => {
+    for (const phraseFirst of [true, false]) {
+      const w = writing();
+      const tracker = new OriginTracker();
+      const start = w.state();
+      const add = (state: EditorState, text: string) => state.tr.insertText(text, state.doc.firstChild!.nodeSize - 1);
+      const one = phraseFirst ? asDictation(add(start, "fraza ")) : add(start, "tuđe ");
+      const between = start.apply(one);
+      const two = phraseFirst ? add(between, "tuđe ") : asDictation(add(between, "fraza "));
+      const all = [one, two];
+      const source = sourceOfChange(all, new SourceObserver().take(all));
+      expect(source).toBe("keyless-input");
+      for (const composed of [false, true]) expect(originOfChange(all, source, composed)).toBe("unknown_input");
+      tracker.apply(all, originOfChange(all, source), 1);
+      const canonical = tiptapToCanonical(two.doc.toJSON() as Parameters<typeof tiptapToCanonical>[0]);
+      if (!canonical.ok) throw new Error("test document is not canonical");
+      expect(tracker.segmentsFor(canonicalTextBlocks(canonical.doc)).map((s) => s.kind)).toEqual(phraseFirst ? ["typed", "unknown_input"] : ["unknown_input", "typed"]);
+    }
+  });
+
+  it("a completed composition on a phone gives the same pair of marks, so the pair names no dictation", () => {
+    const phone = writing();
+    phone.compose(["r", "ri", "riječ"]);
+    const spoken = writing();
+    dictate(spoken, "riječ");
+    expect(phone.runs()).toEqual(spoken.runs());
+    expect(phone.sources.at(-1)).toBe(spoken.sources.at(-1));
   });
 });

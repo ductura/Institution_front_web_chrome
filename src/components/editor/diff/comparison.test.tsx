@@ -76,3 +76,29 @@ it("reads versions and comparisons from a fake server and renders its diff and c
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+it("lists the versions without submission times while names are hidden", async () => {
+  const asked: string[] = [];
+  const answers: Record<string, unknown> = {
+    "work.versions.get": { ok: false, status: 503 },
+    "work.versions-second.get": { ok: true, status: 200, body: { versions: [
+      { kind: "submission", revision: 3, savedMinute: null }, { kind: "submission", revision: 7, savedMinute: null },
+    ] } },
+  };
+  const client = (async (id: string) => { asked.push(id); return answers[id]; }) as unknown as ComparisonApi;
+
+  const versions = await readSubmittedVersions(client, "demo-work");
+  expect(asked).toEqual(["work.versions.get", "work.versions-second.get"]);
+  expect(versions).toMatchObject({ kind: "ready", value: [{ revision: 7, savedMinute: null }, { revision: 3, savedMinute: null }] });
+
+  answers["work.versions-second.get"] = { ok: false, status: 503 };
+  await expect(readSubmittedVersions(client, "demo-work")).resolves.toEqual({ kind: "error" });
+});
+
+it("asks the second versions route only after a 503", async () => {
+  const asked: string[] = [];
+  const client = (async (id: string) => { asked.push(id); return { ok: false, status: 404 }; }) as unknown as ComparisonApi;
+
+  await expect(readSubmittedVersions(client, "demo-work")).resolves.toEqual({ kind: "not-found" });
+  expect(asked).toEqual(["work.versions.get"]);
+});

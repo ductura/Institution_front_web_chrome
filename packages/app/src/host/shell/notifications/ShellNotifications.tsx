@@ -22,6 +22,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
 import { lastIsWithdrawal } from "../../student/submission/history/model";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
+import { useQuietHours } from "./quiet-hours";
 import { bellLabels } from "./text";
 import { MESSAGES_PATH } from "../../poruke/path";
 
@@ -73,6 +74,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 function OwnerNotifications({ base, transport, owner, historyCall, role }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const region = useRegion("hr");
+  const { active: hushed } = useQuietHours();
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
@@ -168,7 +170,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
     if (!wantsDeadlines || asked.current || transport !== undefined) return;
     return whenVisible(() => {
       asked.current = true;
-      void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
+      void readMyAssignments(createApi()).then((read) => {
         if (read.kind !== "ready" || !alive.current) return;
         setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
           a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
@@ -184,7 +186,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
   useEffect(() => {
     if (recordedKey === "" || (transport !== undefined && historyCall === undefined)) return;
     let live = true;
-    const call = historyCall ?? (() => createApi() as unknown as HistoryCall);
+    const call = historyCall ?? (() => createApi());
     const cancel = whenVisible(() => {
       void Promise.all(recordedKey.split(",").map(async (id) => {
         const read = await readStudentHistory(call(), id);
@@ -288,6 +290,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
       unmutable={UNMUTABLE_KINDS}
+      hushed={hushed}
       // PORUKE-WEB: the conversations are reached from the bell; a new conversation starts there too.
       place={{ href: appHref(base, MESSAGES_PATH), label: bellLabels.messagesPlace ?? "" }}
       settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}

@@ -4,7 +4,7 @@ import { Button, LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { StateBlock, WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
+import { StateBlock, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import type { ElementsRead } from "../text-elements/reader";
 import { readSubmittedVersion } from "./read";
 import { useRegion } from "../../settings/region/use-region";

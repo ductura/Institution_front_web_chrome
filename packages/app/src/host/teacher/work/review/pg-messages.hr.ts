@@ -1,7 +1,7 @@
 // NF-5 PG-3, PG-5, PG-7 and PG-9 of "Pregled rada": interface text as in Ductura_nastavnik.html, screen `pregled`
 // (data-nf5="PG-3" … "PG-9"). The assistant is named only "Asistent" (Q-10). No text draws a conclusion about
 // authorship; every share carries "nije dokaz autorstva" (Ustav v1.6 C-6). The input rhythm stays out (NF5-Q4).
-import type { OriginKind } from "../../provenance/origin";
+import type { OriginKind } from "../../../shared/provenance/origin";
 
 export const pgMessages = {
   // PG-3: the three notions next to the shares.
@@ -26,12 +26,13 @@ export const pgMessages = {
   ],
   unknownNotice: "Nepoznato podrijetlo traži objašnjenje, ne sankciju.",
   means: {
-    typed: "Tekst je tipkan u uređivaču Ducture.",
+    typed: "Tekst je upisan u uređivaču Ducture.",
     assistant_inserted: "Tekst je prenesen iz razgovora s Asistentom u rad. Student je prijenos učinio u Ducturi.",
     assistant_match: "Osam ili više riječi zaredom jednako je odgovoru koji je student dobio od Asistenta u Ducturi.",
     imported_file: "Tekst je uvezen iz datoteke u Ducturu.",
     pasted_known: "Tekst je zalijepljen, a Ductura zna odakle: iz drugog mjesta u radu ili iz Asistenta.",
     pasted_unknown: "Tekst je zalijepljen, a Ductura ne zna odakle dolazi.",
+    unknown_input: "Tekst je ušao bez pritiska tipke, na primjer zaslonskom tipkovnicom ili diktiranjem koje nudi uređaj, a Ductura izvor nije opazila.",
   } satisfies Record<OriginKind, string>,
   notMeans: {
     typed: "Ne znači da je baš ta osoba tipkala; Ductura vidi unos, ne tko sjedi za tipkovnicom.",
@@ -40,6 +41,7 @@ export const pgMessages = {
     imported_file: "Ne znači da je tekst tuđ; student ga je mogao sam napisati drugdje.",
     pasted_known: "Ne znači da je lijepljenje neprimjereno.",
     pasted_unknown: "Ne znači prekršaj. Mogući su bilješke, drugi program ili izvor koji Ductura ne vidi.",
+    unknown_input: "Ne znači da je tekst zalijepljen ni da je tuđ; Ductura samo ne vidi kako je unesen.",
   } satisfies Record<OriginKind, string>,
 
   // PG-5: important places of the replay; times identify a session, not a unique change.

@@ -3,7 +3,7 @@
 import { Button, DataTable, Skeleton, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useMemo, useState } from "react";
 
-import { WorkPanel } from "../../n07/WorkPage";
+import { WorkPanel } from "../../../shared/work-page/WorkPage";
 import { eventLogMessages as t } from "./messages.hr";
 import { useRegion } from "../../../settings/region/use-region";
 import { checkEventLog, visibleRows, type EventLog, type EventLogState, type EventRow, type Note } from "./model";

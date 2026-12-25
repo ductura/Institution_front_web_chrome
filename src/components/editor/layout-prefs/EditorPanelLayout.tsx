@@ -2,6 +2,7 @@
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -23,9 +24,9 @@ import {
 import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
-import { PanelSettings } from "./PanelSettings";
+import { PanelSettingsDialog, PanelSettingsOpener } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
-import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
+import { CLOSE_DRAWER_EVENT, OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, RIGHT_GROUPS, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
@@ -105,6 +106,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const pickedGroup = picked && !allowed.includes(picked) ? undefined : picked;
   const contextView = context && !allowed.includes(context) ? null : context;
   const [focus, setFocus] = useState(false);
+  const [settingsSide, setSettingsSide] = useState<Side | null>(null);
   const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
   const exit = useRef<HTMLButtonElement>(null);
@@ -228,6 +230,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
   }, [panelQuery, allowed]);
 
+  useEffect(() => {
+    // At once: the caller puts the cursor in the text right after, and closing gives the focus back to the drawer's opener.
+    const closeNow = () => flushSync(() => setDrawer(null));
+    document.addEventListener(CLOSE_DRAWER_EVENT, closeNow);
+    return () => document.removeEventListener(CLOSE_DRAWER_EVENT, closeNow);
+  }, []);
+
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
   const leftShown = useRef(true);
@@ -289,8 +298,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const withDensity = (side: Side, node: ReactNode) => <div className={styles.density} data-density={prefs[side].dense ? "dense" : "airy"}>{node}</div>;
   const left = withDensity("left", <LeftPanel layout={leftLayout} sections={leftSections} onJump={close} row={rowShows(prefs.left)} parts={prefs.left}
     onLayout={(layout) => setSide("left", { ...prefs.left, layout })}
-    settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
-      width={sizes.rail} onWidth={pickWidth("rail")} />} />);
+    settings={<PanelSettingsOpener side="left" onOpen={() => setSettingsSide("left")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder = WORK_PANEL_ORDER;
@@ -313,8 +321,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups} allowed={allowed}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
-    settings={<PanelSettings side="right" allowed={allowed} teacher={sections?.mentorTab === false} value={prefs.right} onChange={(value) => setSide("right", value)}
-      width={sizes.panel} onWidth={pickWidth("panel")} />} />);
+    settings={<PanelSettingsOpener side="right" onOpen={() => setSettingsSide("right")} />} />);
 
   // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
   const dockActive: DockPart | null = drawer === "left" ? "contents"
@@ -416,6 +423,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} newComment={sections?.newComment} inSheet />}
       </Drawer>
     </div>}
+    {/* After the drawers and outside both panels: a hidden panel, tab or menu must not hide its own settings. */}
+    <PanelSettingsDialog side="left" open={settingsSide === "left"} onOpenChange={(open) => setSettingsSide(open ? "left" : null)}
+      value={prefs.left} onChange={(value) => setSide("left", value)} width={sizes.rail} onWidth={pickWidth("rail")} />
+    <PanelSettingsDialog side="right" open={settingsSide === "right"} onOpenChange={(open) => setSettingsSide(open ? "right" : null)}
+      allowed={allowed} teacher={sections?.mentorTab === false} value={prefs.right} onChange={(value) => setSide("right", value)}
+      width={sizes.panel} onWidth={pickWidth("panel")} />
     </>}>
     <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header

@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
+import { setTheme } from "./a11y/check";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -275,8 +276,8 @@ for (const width of [320, 390, 1280]) {
       await expect(nav.getByRole("button")).toHaveCount(0);
       await expect(nav.getByRole("link")).toHaveCount(0);
       await expect(nav).toHaveCSS("list-style-type", "decimal");
-      for (const theme of ["light", "dark"]) {
-        await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
         await expect.poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
         expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(width);
         const { violations } = await new AxeBuilder({ page }).include('ol[aria-label="Koraci analize"]')

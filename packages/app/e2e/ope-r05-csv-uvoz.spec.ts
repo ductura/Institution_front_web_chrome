@@ -4,7 +4,7 @@
 // WEB-NF7-UVOZ (OA-10): the export is read in the browser (roster-format.ts); only the three columns are sent.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { me } from "./fixtures/me";
 
@@ -93,7 +93,6 @@ for (const width of [390, 1280]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`OA-10: a chosen ISVU file is previewed with its own lines and sends no other column (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
       const fake: Fake = { previews: [], confirms: [], preview: { status: 200, body: PREVIEW } };
       await fakeServer(page, fake);
       await page.goto("/aplikacija/ustanova/isvu");
@@ -109,6 +108,7 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Enter");
       const table = panel.getByRole("table", { name: "Retci CSV popisa" });
       await expect(table.getByRole("row")).toHaveCount(3);
+      await setTheme(page, colorScheme);
       await expect(table.getByRole("row").nth(1).getByRole("cell").first()).toHaveText("3"); // the file's line, not the server's 2
       expect(fake.previews).toEqual([{ source: "isvu", csv: SENT }]);
       expect(fake.confirms).toHaveLength(0);

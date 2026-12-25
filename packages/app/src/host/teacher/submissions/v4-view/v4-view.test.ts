@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -27,7 +28,8 @@ describe("teacher's read-only view of a v4 document", () => {
     expect(out).toContain("Prosjek");
     expect(out).toContain('data-box="theorem"');
     expect(out).toContain("Svaki konačan skup je ograničen.");
-    expect(out).toContain("<table>");
+    // The one look of a table on every sheet (table-sheet.css).
+    expect(out).toContain('<div data-rich="table"><table>');
     expect(out).toContain("Sintetični Grad");
     expect(out).toContain('data-image="true"');
     expect(out).toContain("Kompostište u dvorištu");
@@ -51,10 +53,16 @@ describe("teacher's read-only view of a v4 document", () => {
     expect(out).not.toContain('role="math"');
   });
 
-  it("loads the KaTeX stylesheet from a local copy whose fonts all exist, with no external URL", () => {
-    const dir = join(import.meta.dirname, "katex");
-    const css = readFileSync(join(dir, "katex.css"), "utf8");
-    expect(readFileSync(join(import.meta.dirname, "V4Blocks.tsx"), "utf8")).toContain('import "./katex/katex.css"');
+  it("draws with the same KaTeX stylesheet as the editor, whose fonts all exist, with no external URL", () => {
+    const file = createRequire(import.meta.url).resolve("katex/dist/katex.min.css");
+    const dir = dirname(file);
+    const css = readFileSync(file, "utf8");
+    // Loaded where every formula is painted; the view has no copy of its own, which would fall behind the package.
+    const paint = readFileSync(join(import.meta.dirname, "../../../editor/formula/paint.ts"), "utf8");
+    expect(paint).toContain('import "katex/dist/katex.min.css"');
+    expect(paint).toContain('import "./formula.css"');
+    expect(readFileSync(join(import.meta.dirname, "V4Blocks.tsx"), "utf8")).not.toMatch(/import "[^"]*katex[^"]*"/);
+    expect(existsSync(join(import.meta.dirname, "katex"))).toBe(false);
     expect(css).toContain(".katex-html");
     expect(css).not.toMatch(/https?:|\/\//);
     const fonts = [...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!);

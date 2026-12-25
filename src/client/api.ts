@@ -1024,7 +1024,7 @@ export function leaveIfFollowRefused(
 // WEB-02 (Ductus#2028 c.7008147932): the Next.js app passes every /api/v1/*
 // request on to Institution_server, and its server-side pages read through
 // createApi with the request's cookies. Both live here, the one file that may
-// call the API; src/client/server.ts and src/app/api/v1/[...path] only wire
+// call the API; src/client/server.ts and packages/app/app/api/v1/[...path] only wire
 // them up. The web never reaches the database.
 
 /** The path prefix the institution server owns; nothing else is passed on. */

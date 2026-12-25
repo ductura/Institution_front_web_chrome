@@ -21,8 +21,11 @@
    globals.css), so the paper stays like Word's and in the faculty's format. Lines (--rule, --rule-2) keep 3:1. */
 :root[data-editor-look]:not([data-theme="light"]) {
   --ground: #191a1a;
+  /* CRNI-DIJALOZI (Daniel, 25 Dec 2026): every window, menu and small plate of the editor is near black, like the tools
+     row, with gold details. One value, --menu-ground (@ductura/ui tokens.css); --raised (popovers, plain dialogs, cards over
+     the sheet) is the same ground. */
+  --raised: var(--menu-ground);
   --chrome: #222323;
-  --raised: #2c2d2c;
   --card: #292a29;
   --hover: #343532;
   --selected: #3a352c;
@@ -47,6 +50,10 @@
   --glass-rim: var(--line);
   --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
+/* The panels that open over the sheet (phone, narrow window): their heads and feet stand on the same black. */
+:root[data-editor-look]:not([data-theme="light"]) dialog[data-drawer-side] { --chrome: var(--menu-ground); }
+/* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
+:root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
 :root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
@@ -368,7 +375,8 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
 /* A keyboard entry cue in the margin leaves the paper and the selection untouched.
    Returning the caret from a dialog, toolbar or citation must not frame the document. */
-:root[data-editor-look] .editor-surface .ProseMirror.manuscript:focus { outline: none; }
+/* The text and a table cell show where one writes by the caret, as Word does. */
+:root[data-editor-look] .editor-surface :is(.ProseMirror.manuscript, .ProseMirror :is(td, th)[data-row]):focus { outline: none; }
 :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-manuscript-entry="keyboard"]:focus {
   box-shadow: -3px 0 currentColor;
 }
@@ -378,7 +386,7 @@
   }
 }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
    (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
    sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
@@ -396,7 +404,8 @@
   color: var(--ink-3); font-weight: 400; font-style: normal;
 }
 /* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
-[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { margin: 0 0 0.2em 1.3em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { --list-base: 1.3em; margin-block: 0 0.2em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not([data-level]) { margin-inline-start: 1.3em; }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
 /* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
@@ -435,7 +444,9 @@
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
-:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 var(--pg-after); }
+/* A deeper list level is one Word step in, 360 twips, as in the exported file (lists/ordered-item.ts draws it). */
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * 0.635 / 21); }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
   font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0;
 }
@@ -582,10 +593,9 @@
 /* The words against the range stay in view at the column's foot (`.rfoot`). The rail (and the left drawer) is a column: what
    scrolls is `[data-rail-scroll]` (padded 14 / 10 px), the foot is the column's last row and reaches its edges. It does not lie
    over the scrolling controls, so a button foot never obscures the lowest of them (axe target-size at 1280 x 720). */
-:root[data-editor-look] :is(aside, dialog[data-drawer-side="left"] > :last-child):has(> div > [data-rail-scroll]) {
-  display: flex; flex-direction: column; overflow: hidden; padding: 0;
-}
-:root[data-editor-look] dialog[data-drawer-side="left"] > :last-child:has(> div > [data-rail-scroll]) { padding: 0; overflow: hidden; }
+:root[data-editor-look] :is(aside, dialog[data-drawer-side="left"] > :last-child):has(> div > [data-rail-scroll]) { overflow: hidden; padding: 0; }
+/* The rail's own display stands in Layout.module.css (`.rail`): said here it would win over the focus mode, which hides the rail. */
+:root[data-editor-look] dialog[data-drawer-side="left"] > :last-child:has(> div > [data-rail-scroll]) { display: flex; flex-direction: column; }
 :root[data-editor-look] [data-rail-scroll] { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; padding: 14px 10px 8px; }
 :root[data-editor-look] [data-rail-foot] {
   position: sticky; bottom: 0; z-index: 1; display: block; flex: none; inline-size: 100%; margin: 0; padding: 9px 14px; box-sizing: border-box;
@@ -898,7 +908,7 @@
 }
 
 /* Keep keyboard focus visible on all other controls, including on scaled sheets. */
-:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript) {
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript, td[data-row], th[data-row]) {
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }
@@ -999,6 +1009,7 @@
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="2"] { --paragraph-step: 2; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="3"] { --paragraph-step: 3; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="4"] { --paragraph-step: 4; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="5"] { --paragraph-step: 5; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-indent] {
   margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step)));
 }

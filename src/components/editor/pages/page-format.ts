@@ -26,6 +26,8 @@ export type PageFormat = {
   readonly coverRules: readonly string[];
   readonly label: string;
   readonly unit: string;
+  /** Where the faculty's confirmed rules put the titles; absent without such rules. */
+  readonly captions?: { readonly table: "above" | "below"; readonly figure: "above" | "below" };
 };
 
 export const DEFAULT_MARGIN_CM = 2.5;

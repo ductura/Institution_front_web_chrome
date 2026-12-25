@@ -49,7 +49,16 @@ describe("rhythm setting for the student", () => {
     expect(byTestId(el, "rhythm-setting-state")).toBe(t.off);
     expect(byTestId(el, "rhythm-setting-level")).toBe("Postavka predmeta. Zadnja promjena: nastavnik Iva Ogledna, 23. 11. 2026.");
     expect(el.querySelector('input[type="checkbox"]')).toBeNull();
-    expect(el.textContent).toContain(t.teacherOnly);
+    expect(el.textContent).toContain(t.whoDecides);
+  });
+
+  it("says that the faculty switched the recording off, and names no teacher (D-338)", async () => {
+    const p = port({ kind: "ready", state: { enabled: false, level: null, changedBy: null, changedAt: "2026-12-01T09:30:00.000Z", offByFaculty: true } });
+    const el = await render(<RhythmSetting port={p} documentId="doc-1" />);
+    expect(byTestId(el, "rhythm-setting-state")).toBe(t.off);
+    expect(byTestId(el, "rhythm-setting-level")).toBe("Bilježenje ritma isključio je fakultet.");
+    expect(el.textContent).not.toContain(t.levels.unknown);
+    expect(el.textContent).toContain("Ritam unosa može isključiti nastavnik ili fakultet.");
   });
 
   it("is on by default and says so, with the level of the default", async () => {

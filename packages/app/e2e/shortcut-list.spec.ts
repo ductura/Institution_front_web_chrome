@@ -42,7 +42,8 @@ async function server(page: Page) {
 
 // ED-T2: the numbered item and the link mark exist in the v4 document only, so their rows are pressed in a v4 work:
 // the generated server answers the student's work, and evidence/open the shared v4 fixture, as in editor-table-bar.spec.ts.
-const V4_ROWS = new Set(SHORTCUTS.filter((row) => row.v4).map(({ id }) => id));
+// The jump rows start from that work's table (ED-POB-128).
+const V4_ROWS = new Set(SHORTCUTS.filter((row) => row.v4 || row.id.startsWith("jump")).map(({ id }) => id));
 const V4_PATH = `/aplikacija${SCREENS.find(({ name }) => name === "student: rad")!.path}`;
 const manuscript = structuredClone(FIXTURE_V4);
 for (const node of manuscript.nodes) {
@@ -137,6 +138,11 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+Shift+7");
     await expect(page.locator('.ProseMirror [data-block="ordered-item"]', { hasText: "Sintetični korak" })).toBeVisible();
   },
+  quote: async (page) => {
+    await page.keyboard.type("Ogledni citat");
+    await page.keyboard.press("Control+Shift+9");
+    await expect(page.locator('.ProseMirror [data-block="quote"]', { hasText: "Ogledni citat" })).toBeVisible();
+  },
   link: async (page) => {
     await page.keyboard.type("Sintetična poveznica");
     await page.keyboard.press("Shift+Home");
@@ -173,6 +179,18 @@ const PROBES: Record<string, Probe> = {
     await expect(tabStop).toBeVisible();
     await page.keyboard.press("Alt+F10");
     await expect(tabStop).toBeFocused();
+  },
+  jumpBack: async (page) => {
+    await jumpFromTable(page);
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(page.locator('.ProseMirror [data-atom="table"].ProseMirror-selectednode')).toHaveCount(1);
+  },
+  jumpForward: async (page) => {
+    await jumpFromTable(page);
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(page.locator('.ProseMirror [data-atom="table"].ProseMirror-selectednode')).toHaveCount(1);
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator('.ProseMirror [data-atom="table"].ProseMirror-selectednode')).toHaveCount(0);
   },
   focus: async (page) => {
     await page.keyboard.press("Control+.");
@@ -311,6 +329,14 @@ const PROBES: Record<string, Probe> = {
     await expect(list(page)).toHaveCount(0);
   },
 };
+
+/** ED-POB-128: from the table's caption to the sentence that mentions it. */
+async function jumpFromTable(page: Page) {
+  await page.keyboard.type("Podatke daje tablica 1.");
+  await page.locator('.ProseMirror [data-atom="table"] caption').first().click();
+  await page.locator("[data-caption-mentions] button").first().click();
+  await expect(page.locator("[data-caption-mentions]")).toHaveCount(0);
+}
 
 async function heading(page: Page, level: 1 | 2 | 3) {
   const text = `Naslov razine ${level}`;

@@ -9,17 +9,25 @@
  *   - Arrow up / down: the cell above / below; arrow left / right: the neighbour, only at the edge of the text.
  *   - Enter: commit and move down; Escape: drop the edit of this cell.
  *   - Ctrl+Alt+Arrow down / right: add a row / column after the current cell.
+ *   - Shift+Arrow, a mouse drag or Shift+click: several cells (`table-range.ts`); Delete or Backspace empties them.
+ *   - Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): the work's own undo and redo, as everywhere else in the text.
  *   - Ctrl+Alt+Backspace: delete the row; Ctrl+Alt+Shift+Backspace: delete the column.
  * Row and column edits are not done here: the view only announces them (`TABLE_ACTION_EVENT`), because the shared
  * table operations (merges, fills) live with the host. A refused text edit puts the old text back and announces
  * `TABLE_REFUSED_EVENT`.
  */
+import { closeHistory, redo, undo } from "@tiptap/pm/history";
 import type { DOMOutputSpec, Node as PmNode } from "@tiptap/pm/model";
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
+import { asRangeEmptied, registerTable } from "./cell-source";
+import { createTableRange, type TableRect } from "./table-range";
+
 export const TABLE_ACTION_EVENT = "ductura-table-action";
 export const TABLE_REFUSED_EVENT = "ductura-table-refused";
+/** Several cells were emptied with one key; `detail` is their number. */
+export const TABLE_EMPTIED_EVENT = "ductura-table-emptied";
 
 export type TableViewAction = "rowAdd" | "rowDelete" | "columnAdd" | "columnDelete";
 export type TableActionDetail = { action: TableViewAction; row: number; column: number };
@@ -39,8 +47,9 @@ const GRID_LABEL = "Tablica";
 
 const cellsOf = (dom: HTMLElement) => Array.from(dom.querySelectorAll<HTMLElement>("td[data-row], th[data-row]"));
 const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")), column: Number(el.getAttribute("data-col")) });
+/** A drag of chosen letters starts on the text itself; ProseMirror would write its own, empty selection over it. */
 const cellFrom = (target: EventTarget | null): HTMLElement | null =>
-  target instanceof Element ? target.closest<HTMLElement>("td[data-row], th[data-row]") : null;
+  (target instanceof Text ? target.parentElement : target instanceof Element ? target : null)?.closest<HTMLElement>("td[data-row], th[data-row]") ?? null;
 
 /** Everything of the drawn table except the cell texts: when it changes the grid is drawn again. */
 function shapeKey(fields: Record<string, unknown>): string {
@@ -59,6 +68,7 @@ export function createTableView(deps: TableViewDeps) {
     // The attributes other extensions put on every block (the node id) are the ones the static rendering has.
     for (const [name, value] of Object.entries(HTMLAttributes ?? {})) if (value !== null && value !== undefined && value !== false) dom.setAttribute(name, String(value));
     dom.setAttribute("data-atom", "table");
+    registerTable(dom, () => node);
 
     const fields = () => deps.fieldsOf(node.attrs);
     const rows = () => (fields().rows ?? []) as string[][];
@@ -71,10 +81,12 @@ export function createTableView(deps: TableViewDeps) {
       // Read-only (a preview, a submitted work) it stays a plain table; only the editable one is a grid.
       if (live) {
         table.setAttribute("role", "grid");
+        table.setAttribute("aria-multiselectable", "true");
         table.setAttribute("aria-label", typeof fields().title === "string" && fields().title !== "" ? String(fields().title) : GRID_LABEL);
       } else {
         table.removeAttribute("role");
         table.removeAttribute("aria-label");
+        table.removeAttribute("aria-multiselectable");
       }
       cellsOf(dom).forEach((cell, index) => {
         if (live) {
@@ -85,7 +97,9 @@ export function createTableView(deps: TableViewDeps) {
           for (const name of ["role", "tabindex", "contenteditable"]) cell.removeAttribute(name);
         }
       });
+      range.redrawn();
     }
+    const range = createTableRange(dom, { editable, cellFrom, neighbour, focusCell, atEdge, empty });
     // The work can become read-only (or editable) while the table stays: the cells follow.
     let wasEditable = editable();
     const onTransaction = () => { if (editable() !== wasEditable) { wasEditable = editable(); decorate(); } };
@@ -93,7 +107,13 @@ export function createTableView(deps: TableViewDeps) {
     editor.on("transaction", onTransaction);
     editor.on("update", onTransaction);
 
+    // The browser reports the focused cell as left when it is taken out: its old text must not be written into the new grid.
+    let drawing = false;
     function draw(): void {
+      drawing = true;
+      try { drawGrid(); } finally { drawing = false; }
+    }
+    function drawGrid(): void {
       const f = fields();
       dom.setAttribute("data-fields", JSON.stringify(f));
       dom.replaceChildren(DOMSerializer.renderSpec(document, deps.draw(f)).dom);
@@ -139,6 +159,22 @@ export function createTableView(deps: TableViewDeps) {
       return true;
     }
 
+    /** Every cell of the rectangle loses its text in one change, so one undo brings all of it back. */
+    function empty(rect: TableRect): void {
+      let emptied = 0;
+      const next = rows().map((line, r) => line.map((text, c) => {
+        const inside = r >= rect.row && r < rect.row + rect.rowSpan && c >= rect.column && c < rect.column + rect.columnSpan;
+        if (!inside || text === "") return text;
+        emptied += 1;
+        return "";
+      }));
+      const attrs = emptied ? deps.withRows(node.attrs, next) : null;
+      const pos = getPos();
+      if (!attrs || pos === undefined) return;
+      view.dispatch(asRangeEmptied(closeHistory(view.state.tr.setNodeMarkup(pos, undefined, attrs))));
+      dom.dispatchEvent(new CustomEvent<number>(TABLE_EMPTIED_EVENT, { bubbles: true, detail: emptied }));
+    }
+
     const announce = (action: TableViewAction, cell: HTMLElement) =>
       dom.dispatchEvent(new CustomEvent<TableActionDetail>(TABLE_ACTION_EVENT, { bubbles: true, detail: { action, ...gridOf(cell) } }));
 
@@ -176,6 +212,16 @@ export function createTableView(deps: TableViewDeps) {
     const caretAtStart = (cell: HTMLElement) => caretOffset(cell) === 0;
     const caretAtEnd = (cell: HTMLElement) => caretOffset(cell) === (cell.textContent ?? "").length;
 
+    /** The moving end of the selection, also when letters are selected, against one edge of the cell's text. */
+    function atEdge(cell: HTMLElement, end: boolean): boolean {
+      const s = cell.ownerDocument.getSelection();
+      if (!s?.focusNode || !cell.contains(s.focusNode)) return true;
+      const before = cell.ownerDocument.createRange();
+      before.setStart(cell, 0);
+      before.setEnd(s.focusNode, s.focusOffset);
+      return before.toString().length === (end ? (cell.textContent ?? "").length : 0);
+    }
+
     /** Tab on the last cell: the host adds the row (it keeps merges and fills), and the caret goes to its first cell. */
     function rowAfter(cell: HTMLElement, event: KeyboardEvent): void {
       const height = rows().length;
@@ -188,6 +234,26 @@ export function createTableView(deps: TableViewDeps) {
     function onKeyDown(event: KeyboardEvent): void {
       const cell = cellFrom(event.target);
       if (!cell || !editable()) return;
+      // The browser would undo only the letters of this one cell, not what was done to several cells or with the bar.
+      const letter = (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing ? event.key.toLowerCase() : "";
+      if (letter === "z" || (letter === "y" && !event.shiftKey)) {
+        event.preventDefault();
+        // Text the document has not taken (it refused it) goes first: undo must not reach past it to an older change.
+        const { row, column } = gridOf(cell);
+        const stored = rows()[row]?.[column] ?? "";
+        if (deps.tidy(cell.textContent ?? "") !== stored) {
+          if (letter === "y" || event.shiftKey) return;
+          cell.textContent = stored;
+          cell.removeAttribute("aria-invalid");
+          focusCell(cell);
+          return;
+        }
+        (letter === "y" || event.shiftKey ? redo : undo)(view.state, view.dispatch);
+        const active = cellFrom(dom.ownerDocument.activeElement);
+        if (active && dom.contains(active)) focusCell(active);
+        return;
+      }
+      if (range.onKey(event, cell)) return;
       const go = (to: HTMLElement | null, atEnd = true): void => {
         if (!to) return;
         event.preventDefault();
@@ -220,7 +286,7 @@ export function createTableView(deps: TableViewDeps) {
 
     function onFocusOut(event: FocusEvent): void {
       const cell = cellFrom(event.target);
-      if (cell && editable() && dom.contains(cell)) commit(cell);
+      if (!drawing && cell && editable() && dom.contains(cell)) commit(cell);
     }
 
     // Every change of the text goes into the document at once, so the autosave sees it without waiting for the blur.
@@ -250,8 +316,31 @@ export function createTableView(deps: TableViewDeps) {
       range.collapse(true);
       selection.removeAllRanges();
       selection.addRange(range);
+      // One undo takes back exactly what was pasted: neither the letters written before it nor those after it.
+      view.dispatch(closeHistory(view.state.tr));
+      commit(cell, true);
+      view.dispatch(closeHistory(view.state.tr));
     }
 
+    // Letters of one cell: written here and not by the browser, so that the host can say which work they come from.
+    // Chosen cells are already in the clipboard (`table-range.ts`).
+    function onCopy(event: ClipboardEvent): void {
+      const cell = cellFrom(event.target);
+      const selection = cell?.ownerDocument.getSelection();
+      if (event.defaultPrevented || !cell || !editable() || !event.clipboardData || !selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      const letters = selection.getRangeAt(0);
+      if (!cell.contains(letters.commonAncestorContainer)) return;
+      event.preventDefault();
+      event.clipboardData.setData("text/plain", letters.toString().replace(/\u00a0/gu, " "));
+      if (event.type !== "cut") return;
+      letters.deleteContents();
+      view.dispatch(closeHistory(view.state.tr));
+      commit(cell, true);
+      view.dispatch(closeHistory(view.state.tr));
+    }
+
+    dom.addEventListener("copy", onCopy);
+    dom.addEventListener("cut", onCopy);
     dom.addEventListener("keydown", onKeyDown);
     dom.addEventListener("focusout", onFocusOut);
     dom.addEventListener("focusin", onFocusIn);
@@ -263,9 +352,9 @@ export function createTableView(deps: TableViewDeps) {
       dom,
       update(next: PmNode): boolean {
         if (next.type !== node.type) return false;
-        const before = shapeKey(fields());
+        const before = { shape: shapeKey(fields()), rows: rows() };
         node = next;
-        if (before !== shapeKey(fields())) {
+        if (before.shape !== shapeKey(fields())) {
           // The grid changed shape (row or column added or removed, merge, header): drawn again, focus kept on the
           // same grid position (or the nearest one that still exists).
           const active = cellFrom(dom.ownerDocument.activeElement);
@@ -281,9 +370,10 @@ export function createTableView(deps: TableViewDeps) {
         dom.setAttribute("data-fields", JSON.stringify(fields()));
         const active = cellFrom(dom.ownerDocument.activeElement);
         for (const cell of cellsOf(dom)) {
-          if (cell === active) continue;
           const { row, column } = gridOf(cell);
           const text = rows()[row]?.[column] ?? "";
+          // The cell being written in keeps what is typed; a change made elsewhere (cells emptied, undo) shows in it too.
+          if (cell === active && (before.rows[row]?.[column] === text || deps.tidy(cell.textContent ?? "") === text)) continue;
           if (cell.textContent !== text) cell.textContent = text;
         }
         return true;
@@ -295,8 +385,11 @@ export function createTableView(deps: TableViewDeps) {
         return true;
       },
       destroy(): void {
+        range.destroy();
         editor.off("transaction", onTransaction);
         editor.off("update", onTransaction);
+        dom.removeEventListener("copy", onCopy);
+        dom.removeEventListener("cut", onCopy);
         dom.removeEventListener("input", onInput);
         dom.removeEventListener("keydown", onKeyDown);
         dom.removeEventListener("focusout", onFocusOut);

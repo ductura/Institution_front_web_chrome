@@ -7,7 +7,9 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Button, Dialog, Popover } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { jumpTo } from "@/components/editor/crossref/jump-trail";
 import { useEscLayer } from "@/components/editor/esc-layers";
+import { figureMentions, type FigureMention } from "@/editor/figure-mentions";
 import { fitsBesideText } from "../marks/beside-text";
 import marks from "../marks/Marks.module.css";
 import { Foot } from "../shell/sample-parts";
@@ -18,6 +20,7 @@ import {
 } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 import "./caption.css";
+import "../table/table-sheet.css";
 
 type Open = { readonly pos: number; readonly node: PmNode; readonly field: CaptionField; readonly left: number | null };
 
@@ -72,10 +75,13 @@ function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; 
   const fields = <CaptionFields kind={kind} node={open.node} at={open.field} first={first} values={values} refused={refused}
     className={beside ? undefined : sheet.field}
     onChange={(field, value) => { setValues((old) => ({ ...old, [field]: value })); setRefused(false); }} onEnter={() => save(leave)} />;
+  const mentions = <Mentions editor={editor} pos={open.pos} kind={kind} className={beside ? marks.note : "caption-mentions"}
+    onGo={(to) => save(() => { onClose(); jumpTo(editor, to, open.pos); })} />;
   if (!beside) {
     return (
       <Dialog open sheet title={t.names[kind]} onClose={leave} initialFocus={first} error={refused ? t.refused : undefined}>
         {fields}
+        {mentions}
         <Foot cancel={t.cancel} onCancel={leave} label={t.keep} icon="Check" onPrimary={() => save(leave)} />
       </Dialog>
     );
@@ -88,12 +94,34 @@ function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; 
           {fields}
           {refused && <p role="alert">{t.refused}</p>}
         </div>
+        {mentions}
         <div className={marks.actions}>
           <Button size="small" onClick={() => save(leave)}>{t.keep}</Button>
           <Button size="small" tone="ghost" onClick={leave}>{t.cancel}</Button>
         </div>
       </div>
     </Popover>
+  );
+}
+
+/** ED-POB-128: where the text mentions this table or picture; a click leads there, and "Natrag na mjesto prije skoka" brings the student back. */
+function Mentions({ editor, pos, kind, className, onGo }: { editor: Editor; pos: number; kind: CaptionKind; className: string | undefined; onGo: (pos: number) => void }) {
+  const found = useMemo(() => figureMentions(editor.state.doc, pos), [editor, pos]);
+  if (found === null || kind === "codeBlock") return null;
+  if (found.length === 0) return <div className={className} data-caption-mentions=""><p>{t.unmentioned[kind]}</p></div>;
+  const chapterOf = ({ chapter }: FigureMention) => (chapter ? `${chapter.number} ${chapter.title}`.trim() : t.beforeChapters);
+  const names = found.map(chapterOf);
+  return (
+    <div className={className} data-caption-mentions="">
+      <p id="caption-mentions">{t.mentions}</p>
+      <ul aria-labelledby="caption-mentions">
+        {found.map((mention, index) => (
+          <li key={mention.from}><button type="button" className={marks.lnk} onClick={() => onGo(mention.from)}>
+            {t.place(names[index]!, names.slice(0, index + 1).filter((name) => name === names[index]).length)}
+          </button></li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -113,7 +141,7 @@ function CaptionFields({ kind, node, at, first, values, refused, className, onCh
   return <>
     {captionFields(node).map((field) => (
       <label key={field} className={className}><span>{label(field)}</span>
-        <input ref={field === at ? first : undefined} type="text" size={40} value={values[field] ?? ""} maxLength={captionLimit(field)} autoComplete="off"
+        <input ref={field === at ? first : undefined} data-work-text="" type="text" size={40} value={values[field] ?? ""} maxLength={captionLimit(field)} autoComplete="off"
           placeholder={field === "source" ? t.sourceHint : undefined} aria-invalid={refused || undefined}
           onChange={(event) => onChange(field, event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onEnter(); } }} /></label>

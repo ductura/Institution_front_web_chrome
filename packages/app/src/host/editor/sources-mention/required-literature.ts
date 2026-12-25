@@ -3,6 +3,7 @@
 // course; adding one to the work stays the existing "Dodaj izvor" flow.
 import { createApi } from "../../../../../../src/client/api.ts";
 import { MENTORED_GROUP_ID } from "../../../../../../src/components/student/mentored-assignments.ts";
+import type { ApiCall } from "../../shared/api-call.ts";
 
 export type RequiredSource = { readonly id: string; readonly label: string };
 
@@ -11,10 +12,7 @@ export type LiteratureRead =
   | { readonly kind: "unavailable" }
   | { readonly kind: "ready"; readonly sources: readonly RequiredSource[] };
 
-type LiteratureCall = (
-  id: "student.course-literature.get",
-  input: { readonly params: { readonly courseId: string }; readonly query: undefined; readonly body: undefined },
-) => Promise<{ ok: boolean; status: number; body?: unknown }>;
+type LiteratureCall = ApiCall<"student.course-literature.get">;
 
 type Author = { kind: "person"; family: string; given: string } | { kind: "organization"; name: string };
 
@@ -57,7 +55,7 @@ export async function readRequiredLiterature(call: LiteratureCall, courseId: str
   }
 }
 
-export const liveRequiredLiterature = (courseId: string) => readRequiredLiterature(createApi() as unknown as LiteratureCall, courseId);
+export const liveRequiredLiterature = (courseId: string) => readRequiredLiterature(createApi(), courseId);
 
 /** The course the assignment belongs to, from the answer of student.assignments.get ({ ok, body }); null when it failed or the assignment is in no course. */
 export function courseIdOf(assignments: { readonly ok?: boolean; readonly body?: unknown } | null | undefined, assignmentId: string): string | null {

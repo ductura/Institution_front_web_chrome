@@ -9,13 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Raw } from "../../../editor/export/preparation";
 import type { PdfCall } from "../../../editor/export/pdf";
 import { HostContext, type HostValue } from "../../../context";
-import type { ProvenanceCall } from "../../provenance/read";
+import type { ProvenanceCall } from "../../../shared/provenance/read";
 import { CardTable } from "./CardTable";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
 import { exportFileName } from "./export-model";
 import { exportMessages as x } from "./export-messages.hr";
 import type { ReviewExtras } from "./extras";
-import { forbiddenInReview, NEVER } from "./forbidden";
+import { forbiddenInReview, NEVER } from "../../../shared/work-review/forbidden";
 import type { Outcome } from "./model";
 import type { HeaderRead, ReviewReads } from "./read";
 import ReviewPage from "./ReviewPage";
@@ -136,19 +136,19 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
 
     it("below 760 px every row is a card that names each value with its column header, under the caption", async () => {
       narrow(true);
-      const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Tipkano", share: "86 %" }, { id: "b", kind: "Zalijepljeno", share: "10 %" }])));
+      const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Upisano", share: "86 %" }, { id: "b", kind: "Zalijepljeno", share: "10 %" }])));
       expect(el.querySelector("table")).toBeNull();
       const list = el.querySelector("ul")!;
       expect(document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent).toBe("Ogledni sastav");
       const cards = [...list.querySelectorAll("li")];
       expect(cards).toHaveLength(2);
       expect([...cards[0]!.querySelectorAll("dt")].map((n) => n.textContent)).toEqual(["Način unosa", "Udio"]);
-      expect([...cards[0]!.querySelectorAll("dd")].map((n) => n.textContent)).toEqual(["Tipkano", "86 %"]);
+      expect([...cards[0]!.querySelectorAll("dd")].map((n) => n.textContent)).toEqual(["Upisano", "86 %"]);
     });
 
     it("from 760 px, and without matchMedia, it stays the table with column headers", async () => {
       narrow(false);
-      const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Tipkano", share: "86 %" }])));
+      const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Upisano", share: "86 %" }])));
       expect(el.querySelector("table caption")?.textContent).toBe("Ogledni sastav");
       expect([...el.querySelectorAll('th[scope="col"]')].map((n) => n.textContent)).toEqual(["Način unosa", "Udio"]);
     });

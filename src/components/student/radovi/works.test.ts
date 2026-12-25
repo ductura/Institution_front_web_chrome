@@ -1,15 +1,9 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { messagesHr } from "../../../lib/i18n/messages.hr";
 import type { MyCourse } from "../my-assignments-read";
 
-import MyWorks, { type MyWorksProps } from "./MyWorks";
-import { readMyWorks, type WorksRead } from "./works-read";
+import { readMyWorks } from "./works-read";
 import { filterWorks, paramOf, rowState, worksOf, yearsOf } from "./works-view";
-
-const t = messagesHr.student.works;
 
 // Invented courses and assignments only.
 const A1 = "10000000-0000-4000-8000-000000000001";
@@ -112,56 +106,5 @@ describe("readMyWorks (WEB-10)", () => {
     // Design alignment 27. 11. 2026. (S-04): 403 is no access, not a read error.
     expect(await readMyWorks(fakeCall({ "student.assignments.get": { ok: false, status: 403, code: "forbidden" } }).call))
       .toEqual({ kind: "denied" });
-  });
-});
-
-const HERE = "/student/moji-radovi";
-function render(read: WorksRead, filter = { q: "", year: "" }): string {
-  const props: MyWorksProps = {
-    read, filter, here: HERE,
-    signIn: (returnTo) => `/prijava?returnTo=${encodeURIComponent(returnTo)}`,
-    workHref: (id) => `/student/radni-prostor/${id}`,
-  };
-  return renderToStaticMarkup(createElement(MyWorks, props));
-}
-
-describe("MyWorks (WEB-10)", () => {
-  const ready: WorksRead = { kind: "ready", courses: COURSES, states: STATES };
-
-  it("shows each row with its course, year, state, deadline and link to /rad/<id>", () => {
-    const html = render(ready);
-    // Design alignment 27. 11. 2026. (S-04): course and year as two parts 12 px apart, no dot.
-    expect(html).toContain("<span>Ogledni seminar iz ekologije grada</span><span>2026./2027.</span>");
-    expect(html).not.toContain("·");
-    expect(html).toContain(t.state.notice);
-    expect(html).toContain(t.state.inProgress);
-    expect(html).toContain(t.state.submittedNoTime);
-    expect(html).toContain("Produljeni rok:");
-    expect(html).toContain(`href="/student/radni-prostor/${A2}"`);
-    expect(html).toContain('method="get"');
-    expect(html).toContain('name="godina"');
-    expect(html).toContain('<option value="2025/2026">2025./2026.</option>');
-  });
-
-  it("narrows by the query and offers a reset; a filter matching nothing says so", () => {
-    const html = render(ready, { q: "esej", year: "" });
-    expect(html).toContain("Esej o gradu");
-    expect(html).not.toContain("Kućno kompostiranje");
-    expect(html).toContain(t.reset);
-    expect(render(ready, { q: "nema-takvog", year: "" })).toContain(t.noMatch);
-  });
-
-  it("shows no state line without the states read", () => {
-    const html = render({ kind: "ready", courses: COURSES, states: null });
-    expect(html).not.toContain(t.state.inProgress);
-    expect(html).not.toContain(t.state.notStarted);
-  });
-
-  it("has its own empty, signed-out and unavailable states", () => {
-    expect(render({ kind: "ready", courses: [], states: null })).toContain(t.emptyHeading);
-    expect(render({ kind: "signedOut" })).toContain(`/prijava?returnTo=${encodeURIComponent(HERE)}`);
-    expect(render({ kind: "unavailable" })).toContain('role="alert"');
-    expect(render({ kind: "unavailable" })).toContain(`href="${HERE}"`);
-    expect(render({ kind: "denied" })).toContain("Nemate pristup ovom prikazu");
   });
 });

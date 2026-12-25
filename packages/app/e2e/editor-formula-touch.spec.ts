@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import type { Locator } from "@playwright/test";
@@ -134,9 +134,8 @@ for (const [label, digits, tex] of [
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every drawing in the formula window can be seen (${colorScheme})`, async ({ page }) => {
-    await page.addInitScript((theme) => localStorage.setItem("ductura.theme", theme), colorScheme);
     const editor = await openWork(page);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+    await setTheme(page, colorScheme);
     await editor.locator("p").first().tap();
     await page.locator('[data-student-dock=""]').getByRole("button", { name: "Umetni", exact: true }).tap();
     await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();

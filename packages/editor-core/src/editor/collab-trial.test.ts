@@ -3,26 +3,28 @@
 // Several headless editors write in one work with `prosemirror-collab`; an in-memory server takes
 // only a segment that continues its last state, as the real one does. Invented text and ids only.
 import { Editor } from "@tiptap/core";
+import { redo, undo } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { DocAttrStep, ReplaceStep, Step } from "@tiptap/pm/transform";
-import { collab, receiveTransaction, sendableSteps } from "prosemirror-collab";
+import { Selection, type Transaction } from "@tiptap/pm/state";
+import { ReplaceStep, type Step } from "@tiptap/pm/transform";
+import { sendableSteps } from "prosemirror-collab";
 import { describe, expect, it } from "vitest";
 
-import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
+import { BOX_KINDS } from "../document/document/schema";
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
-import type { DocumentSource } from "../document/document/schema";
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
-import type { EvidenceSegment } from "../document/forensics/evidence-segment-v2";
+import type { EvidenceEventV4, EvidenceSegment, EvidenceSource } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
-import { academicStepFormat, createBrowserAcademicReplayer, mapStepAtoms, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { createBrowserAcademicReplayer, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
-import { CaptureError, EvidenceRecorder, type BuiltSegment, type CapturedChange } from "./capture";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { isForeign, simultaneousPlugins } from "./foreign-steps";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
+import { UnsentChanges, type ReturnedText, type Shipment } from "./unsent-changes";
 
 type TrialVersion = 4 | 5;
+const IMPORT = { importId: "11111111-0000-4000-8000-111111111111", importManifestSha256: "1".repeat(64) };
 const zeroOf = (version: TrialVersion) => (version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4()) as unknown as JcsJsonValue;
 
 /** What the trial counts; none of these is an error by itself. */
@@ -30,89 +32,54 @@ type TrialCounts = {
   stale: number;
   segments: number;
   bytes: number;
-  /** Own changes that changed nothing any more once moved over another writer's. */
-  nothingLeft: number;
-  /** Own changes the record could write only as one replacement of the changed range. */
-  rewritten: number;
-  /** Own changes the record could not write at all; taken back on the writer's sheet. */
-  takenBack: number;
-  /** Characters typed by a writer that never reached the work: the block under them was deleted. */
-  lostChars: number;
+  /** Characters a writer typed that never reached the work and were handed back: what they stood in was deleted. */
+  returnedChars: number;
   /** Characters another writer had already saved that a moved deletion took with it. */
   sweptChars: number;
 };
-const noCounts = (): TrialCounts => ({ stale: 0, segments: 0, bytes: 0, nothingLeft: 0, rewritten: 0, takenBack: 0, lostChars: 0, sweptChars: 0 });
+const noCounts = (): TrialCounts => ({ stale: 0, segments: 0, bytes: 0, returnedChars: 0, sweptChars: 0 });
 
 /** The server's rule of today: a segment is taken only on the exact last state, else `stale_base`. */
 class TrialServer {
-  readonly segments: { segment: EvidenceSegment; sha256: string; author: string }[] = [];
+  readonly segments: { revision: number; segment: Uint8Array; sha256: string; author: string; read: EvidenceSegment }[] = [];
+  private readonly keys = new Map<string, number>();
   private documentHash: string;
-  constructor(version: TrialVersion) {
+  private document: JcsJsonValue;
+  constructor(private readonly version: TrialVersion) {
+    this.document = zeroOf(version);
     this.documentHash = version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256;
   }
   get revision() {
     return this.segments.length;
   }
-  get head() {
+  async commit(author: string, shipment: Shipment): Promise<{ status: "accepted"; revision: number } | { status: "stale_base" }> {
+    const known = this.keys.get(shipment.clientTransactionId);
+    if (known !== undefined) return { status: "accepted", revision: known };
+    if (shipment.baseRevision !== this.revision) return { status: "stale_base" };
+    const read = JSON.parse(new TextDecoder().decode(shipment.segment)) as EvidenceSegment;
     const last = this.segments.at(-1);
-    return { predecessorSegmentHash: last?.sha256 ?? null, sequenceFrom: (last?.segment.sequenceTo ?? 0) + 1 };
-  }
-  commit(author: string, baseRevision: number, built: BuiltSegment): "committed" | "stale_base" {
-    if (baseRevision !== this.revision) return "stale_base";
-    const { segment } = built;
-    if (segment.predecessorSegmentHash !== this.head.predecessorSegmentHash || segment.sequenceFrom !== this.head.sequenceFrom || segment.initialDocumentHash !== this.documentHash) {
+    if (read.predecessorSegmentHash !== (last?.sha256 ?? null) || read.sequenceFrom !== (last?.read.sequenceTo ?? 0) + 1 || read.initialDocumentHash !== this.documentHash) {
       throw new Error("the segment does not continue the chain");
     }
-    this.segments.push({ segment, sha256: built.sha256, author });
-    this.documentHash = segment.finalDocumentHash;
-    return "committed";
+    // As the server does before it stores a segment: one it refuses would stop this writer's sending for good.
+    const replayed = await replayEvidenceSegmentsV2(this.document, [read], createBrowserAcademicReplayer(this.version));
+    if (!replayed.ok || replayed.documentSha256 !== read.finalDocumentHash) throw new Error(`the server refuses the segment: ${JSON.stringify(replayed)} ${JSON.stringify(read.events.map(({ steps }) => steps)).slice(0, 400)}`);
+    this.document = JSON.parse(replayed.canonicalDocument) as JcsJsonValue;
+    const revision = this.revision + 1;
+    this.segments.push({ revision, segment: shipment.segment, sha256: shipment.segmentHash, author, read });
+    this.keys.set(shipment.clientTransactionId, revision);
+    this.documentHash = read.finalDocumentHash;
+    return { status: "accepted", revision };
   }
 }
 
-const REMOTE = "trialRemote";
-
-/** The editor's own plugins leave alone what came from others: they repair only what is typed here. */
-function deafToRemote(plugin: Plugin): Plugin {
-  const { appendTransaction, filterTransaction } = plugin.spec;
-  if (!appendTransaction && !filterTransaction) return plugin;
-  return new Plugin({
-    ...plugin.spec,
-    ...(appendTransaction && {
-      appendTransaction: (trs: readonly Transaction[], old: EditorState, next: EditorState) =>
-        trs.some((tr) => tr.getMeta(REMOTE)) ? null : appendTransaction.call(plugin, trs, old, next),
-    }),
-    ...(filterTransaction && {
-      filterTransaction: (tr: Transaction, state: EditorState) => Boolean(tr.getMeta(REMOTE)) || filterTransaction.call(plugin, tr, state),
-    }),
-  });
-}
-
-/** One written step of the format as a ProseMirror step on `doc` (sources and the cover are document attributes). */
-function editorStep(doc: PmNode, step: EditStepV4): Step {
-  if (step.stepType === "sourceSet") {
-    const sources = doc.attrs.sources as DocumentSource[];
-    const known = sources.some(({ id }) => id === step.source.id);
-    return new DocAttrStep("sources", known ? sources.map((s) => (s.id === step.source.id ? step.source : s)) : [...sources, step.source]);
-  }
-  if (step.stepType === "sourceRemove") return new DocAttrStep("sources", (doc.attrs.sources as DocumentSource[]).filter(({ id }) => id !== step.sourceId));
-  if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
-  const json: Record<string, unknown> = { ...step };
-  delete json.removedSha256;
-  if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);
-  return Step.fromJSON(doc.type.schema, json);
-}
-
-type Change = { at: number };
-type Pending = { origin: Change; steps: Step[] };
-const insertedChars = (step: Step) => (step instanceof ReplaceStep ? step.slice.content.textBetween(0, step.slice.content.size).length : 0);
-const removedChars = (doc: PmNode, step: Step) => (step instanceof ReplaceStep ? doc.textBetween(step.from, step.to).length : 0);
-
-/** One member's editor: the last confirmed document, and the changes the server has not confirmed yet. */
+/** One member's editor, with their changes the server has not confirmed yet. */
 class TrialWriter {
   readonly editor: Editor;
-  private readonly changes = new WeakMap<Transaction, Change>();
-  private confirmed: PmNode;
-  private revision = 0;
+  readonly unsent: UnsentChanges;
+  readonly returned: ReturnedText[] = [];
+  /** Letters that stood on this sheet twice: a paragraph moved while another writer deleted it stands in both places (IP-9). */
+  readonly twice = new Set<string>();
   private sent = 0;
 
   constructor(readonly name: string, private readonly version: TrialVersion, private readonly server: TrialServer, private readonly counts: TrialCounts, private readonly now: () => number) {
@@ -123,164 +90,62 @@ class TrialWriter {
       enableCoreExtensions: V4_CORE_EXTENSIONS,
       content: (v5 ? canonicalToTiptapV5(revisionZeroDocumentV5()) : canonicalToTiptapV4(revisionZeroDocumentV4())) as object,
     });
-    const plugins = [...this.editor.extensionManager.plugins.map(deafToRemote), collab({ clientID: name })];
+    const plugins = simultaneousPlugins(this.editor.extensionManager.plugins, name);
     this.editor.view.updateState(this.editor.state.reconfigure({ plugins }));
-    this.confirmed = this.editor.state.doc;
+    this.unsent = new UnsentChanges(this.editor, version, 0, { predecessorSegmentHash: null, sequenceFrom: 1 },
+      { documentId: "rad-izmisljeni", sessionId: `sesija-${name}`, evidenceProfileId: "profil-izmisljeni" }, () => `${name}-${this.sent += 1}`);
     this.editor.on("transaction", ({ transaction, appendedTransactions }) => {
-      if (transaction.getMeta(REMOTE)) return;
-      const change = { at: this.now() };
-      for (const tr of [transaction, ...appendedTransactions]) this.changes.set(tr, change);
+      if (!isForeign(transaction)) this.unsent.note([transaction, ...appendedTransactions], { source: this.source, at: this.now(), alone: this.imported, ...(this.imported && { studioImport: IMPORT }) });
     });
   }
 
+  private source: EvidenceSource = "editor";
+  private imported = false;
   get state() {
     return this.editor.state;
   }
-  dispatch(tr: Transaction) {
+  dispatch(tr: Transaction, source: EvidenceSource = "editor", imported = false) {
+    this.source = source;
+    this.imported = imported;
     this.editor.view.dispatch(tr);
   }
-
-  /** The unconfirmed changes, each with all its steps (the ids the editor gave the new blocks among them). */
-  private pending(): Pending[] {
-    const sendable = sendableSteps(this.state);
-    const out: Pending[] = [];
-    sendable?.steps.forEach((step, i) => {
-      const origin = this.changes.get(sendable.origins[i]!)!;
-      const last = out.at(-1);
-      if (last?.origin === origin) last.steps.push(step);
-      else out.push({ origin, steps: [step] });
-    });
-    return out;
-  }
   get waiting() {
-    return sendableSteps(this.state) !== null;
-  }
-
-  /** Steps the server (or, with this writer's name, this writer) put into the work before our own unconfirmed ones. */
-  private receive(steps: readonly Step[], from: string) {
-    this.dispatch(receiveTransaction(this.state, steps, steps.map(() => from), { mapSelectionBackward: true }).setMeta(REMOTE, true).setMeta("addToHistory", false));
+    return this.unsent.waiting;
   }
 
   /** Puts others' segments into the sheet and moves our own changes over them. */
-  pull(): void {
-    const news = this.server.segments.slice(this.revision);
-    if (news.length === 0) return;
-    const steps: Step[] = [];
-    let doc = this.confirmed;
-    for (const { segment } of news) {
-      for (const event of segment.events) {
-        const parsed = parseEditSteps(academicStepFormat[this.version], event.steps);
-        if (!parsed.ok) throw new Error(`unreadable segment: ${parsed.code}`);
-        for (const written of parsed.steps as EditStepV4[]) {
-          const step = editorStep(doc, written);
-          doc = unmarkInlineAtoms(step.apply(doc).doc!);
-          steps.push(step);
-        }
-      }
-    }
-    const before = this.measure(this.confirmed);
-    this.receive(steps, "others");
-    this.confirmed = doc;
-    this.revision = this.server.revision;
-    const after = this.measure(doc);
-    this.counts.lostChars += Math.max(0, before.inserted - after.inserted);
-    this.counts.sweptChars += Math.max(0, after.removed - before.removed);
+  async pull(): Promise<void> {
+    const before = this.removed();
+    if ((await this.unsent.receive(this.server.segments)) === "refused") throw new Error("the sheet did not take the segments");
+    this.counts.sweptChars += Math.max(0, this.removed() - before);
+    const seen = new Set<string>();
+    for (const letter of wordsOf(this.state.doc).match(LETTER) ?? []) (seen.has(letter) ? this.twice : seen).add(letter);
+    this.keep();
   }
-  private measure(from: PmNode) {
-    let doc = from;
-    let inserted = 0;
-    let removed = 0;
-    for (const step of this.pending().flatMap((change) => change.steps)) {
-      inserted += insertedChars(step);
-      removed += removedChars(doc, step);
-      doc = step.apply(doc).doc!;
-    }
-    return { inserted, removed };
+  private keep() {
+    const back = this.unsent.takeReturned();
+    this.returned.push(...back);
+    this.counts.returnedChars += back.reduce((sum, { text }) => sum + text.length, 0);
+  }
+  /** The characters our waiting changes take away: the library keeps the inverse of each beside it, and that one brings them back. */
+  private removed(): number {
+    const kept = this.state.plugins.map((plugin) => plugin.getState(this.state) as { unconfirmed?: { inverted: Step }[] } | undefined).find((value) => value?.unconfirmed);
+    return (kept?.unconfirmed ?? []).reduce((sum, { inverted }) => sum + (inverted instanceof ReplaceStep ? inverted.slice.content.textBetween(0, inverted.slice.content.size).length : 0), 0);
   }
 
-  private captured({ origin, steps }: Pending, from: PmNode): CapturedChange {
-    const docs: PmNode[] = [];
-    let after = from;
-    for (const step of steps) {
-      docs.push(after);
-      after = step.apply(after).doc!;
+  /** Offers the next shipment; `lost`: the server got it and its answer never came. */
+  async push(lost = false): Promise<void> {
+    const shipment = await this.unsent.next();
+    this.keep();
+    if (shipment === null) return;
+    const answer = await this.server.commit(this.name, shipment);
+    if (lost) return this.unsent.answered(shipment.clientTransactionId, { status: "transport_error" });
+    this.unsent.answered(shipment.clientTransactionId, answer);
+    if (answer.status === "stale_base") this.counts.stale += 1;
+    else {
+      this.counts.segments += 1;
+      this.counts.bytes += shipment.segment.byteLength;
     }
-    return { steps, docs, after, source: "editor", at: origin.at };
-  }
-  /** The same change as one replacement of the range that differs. */
-  private asOneReplace(change: CapturedChange): CapturedChange {
-    const before = change.docs[0]!;
-    const start = before.content.findDiffStart(change.after.content)!;
-    let { a, b } = before.content.findDiffEnd(change.after.content)!;
-    const overlap = start - Math.min(a, b);
-    if (overlap > 0) { a += overlap; b += overlap; }
-    return { ...change, steps: [new ReplaceStep(start, a, change.after.slice(start, b))], docs: [before] };
-  }
-  private build(changes: readonly CapturedChange[]): Promise<BuiltSegment | null> {
-    const recorder = new EvidenceRecorder(undefined, this.version);
-    for (const change of changes) recorder.record(change);
-    recorder.close();
-    this.sent += 1;
-    return recorder.takeSegment({
-      documentId: "rad-izmisljeni", sessionId: `sesija-${this.name}`, segmentId: `${this.name}-${this.sent}`, evidenceProfileId: "profil-izmisljeni", ...this.server.head,
-    });
-  }
-
-  /**
-   * Closes a segment over the confirmed document and offers it. False once nothing waits.
-   * A change that cannot be written is written as one replacement, and only then taken back.
-   */
-  async push(): Promise<boolean> {
-    const pending = this.pending();
-    if (pending.length === 0) return false;
-    let doc = this.confirmed;
-    const changes = pending.map((change) => {
-      const captured = this.captured(change, doc);
-      doc = captured.after;
-      return captured;
-    });
-    const base = this.revision;
-    let count = changes.length;
-    let built: BuiltSegment | null = null;
-    try {
-      built = await this.build(changes);
-    } catch (error) {
-      if (!(error instanceof CaptureError)) throw error;
-      count = 1;
-      try {
-        built = await this.build(changes.slice(0, 1));
-      } catch {
-        try {
-          built = await this.build([this.asOneReplace(changes[0]!)]);
-          this.counts.rewritten += 1;
-        } catch {
-          this.counts.takenBack += 1;
-          const { steps, docs, after } = changes[0]!;
-          const undo = steps.map((step, i) => step.invert(docs[i]!)).reverse();
-          this.receive(steps, this.name);
-          this.receive(undo, "others");
-          if (undo.reduce((held, step) => step.apply(held).doc!, after).eq(this.confirmed)) return true;
-          throw new Error("a change taken back left something behind");
-        }
-      }
-    }
-    const steps = pending.slice(0, count).flatMap((change) => change.steps);
-    if (built === null) {
-      this.counts.nothingLeft += 1;
-      this.receive(steps, this.name);
-      return true;
-    }
-    // One segment holds at most 30 s; the trial never waits that long.
-    if (this.server.commit(this.name, base, built) === "stale_base") {
-      this.counts.stale += 1;
-      return true;
-    }
-    this.counts.segments += 1;
-    this.counts.bytes += built.bytes.byteLength;
-    this.receive(steps, this.name);
-    this.confirmed = unmarkInlineAtoms(changes[count - 1]!.after);
-    this.revision = this.server.revision;
-    return true;
   }
 
   /** The exact document this editor holds, in the form the record hashes. */
@@ -296,9 +161,10 @@ async function settle(writers: readonly TrialWriter[], server: TrialServer): Pro
   for (let round = 0; round < 200; round++) {
     for (const writer of writers) {
       await writer.push();
-      writer.pull();
+      await writer.pull();
     }
-    if (writers.every((writer) => !writer.waiting) && writers.every((writer) => { writer.pull(); return true; })) return;
+    for (const writer of writers) await writer.pull();
+    if (writers.every((writer) => !writer.waiting)) return;
   }
   throw new Error(`still waiting after 200 rounds at revision ${server.revision}`);
 }
@@ -307,7 +173,7 @@ async function settle(writers: readonly TrialWriter[], server: TrialServer): Pro
 async function agreement(writers: readonly TrialWriter[], server: TrialServer, version: TrialVersion): Promise<"same" | "editors_differ" | "replay_differs"> {
   const held = await Promise.all(writers.map((writer) => writer.digest()));
   if (new Set(held).size !== 1) return "editors_differ";
-  const replayed = await replayEvidenceSegmentsV2(zeroOf(version), server.segments.map(({ segment }) => segment), createBrowserAcademicReplayer(version));
+  const replayed = await replayEvidenceSegmentsV2(zeroOf(version), server.segments.map(({ read }) => read), createBrowserAcademicReplayer(version));
   return replayed.ok && replayed.documentSha256 === held[0] ? "same" : "replay_differs";
 }
 
@@ -346,7 +212,11 @@ async function opening(version: TrialVersion, people: number, now?: () => number
 }
 
 type Edit = (writer: TrialWriter, pick: (below: number) => number) => void;
-const place = (writer: TrialWriter, pick: (below: number) => number) => TextSelection.near(writer.state.doc.resolve(pick(writer.state.doc.content.size + 1))).from;
+const place = (writer: TrialWriter, pick: (below: number) => number) => {
+  const $at = writer.state.doc.resolve(pick(writer.state.doc.content.size + 1));
+  // Always in text, never a selected table.
+  return (Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true))!.from;
+};
 const range = (writer: TrialWriter, pick: (below: number) => number) => {
   const a = place(writer, pick);
   const b = place(writer, pick);
@@ -373,6 +243,90 @@ const EDITS: Edit[] = [
 ];
 
 const TABLE = { rows: [["a", "b"], ["c", "d"]], header: true, stripes: false, landscape: false, title: null, source: null, headerFill: null, cellFills: null, merges: null, nodeId: null };
+
+/** Every word on the sheet, those in tables too. */
+const wordsOf = (doc: PmNode) => JSON.stringify(doc.toJSON());
+const LETTER = /[\uac00-\ud7a3]/gu;
+type Mixed = (writer: TrialWriter, pick: (below: number) => number, words: () => string) => void;
+/** The edits of a real sheet, mixed: whole blocks come in, move and go, tables change, and any of it is undone and redone. */
+const MIXED: Mixed[] = [
+  (writer, pick, words) => writer.dispatch(writer.state.tr.insertText(words(), place(writer, pick))),
+  (writer, pick, words) => writer.dispatch(writer.state.tr.insertText(words(), place(writer, pick)), "paste"),
+  // An import, as the product puts it in: whole blocks between two others, or into a paragraph it splits.
+  (writer, pick, words) => {
+    const { paragraph, table } = writer.state.schema.nodes;
+    const block = () => paragraph!.create(null, writer.state.schema.text(words()));
+    const blocks = [block(), ...(pick(2) === 0 ? [table!.create({ ...TABLE, rows: [[words(), "b"]] }), block()] : [])];
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    const { tr } = writer.state;
+    if (pick(2) === 0 && $at.depth === 1) tr.split($at.pos).insert($at.pos + 1, blocks);
+    else tr.insert($at.before(1), blocks);
+    writer.dispatch(tr, "paste", true);
+  },
+  (writer, pick) => {
+    const { doc, tr } = writer.state;
+    const $at = doc.resolve(place(writer, pick));
+    const [from, node] = [$at.before(1), $at.node(1)];
+    tr.delete(from, from + node.nodeSize);
+    const to = pick(tr.doc.childCount + 1);
+    writer.dispatch(tr.insert(tr.doc.children.slice(0, to).reduce((pos, child) => pos + child.nodeSize, 0), node));
+  },
+  (writer, pick) => {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    if (writer.state.doc.childCount > 1) writer.dispatch(writer.state.tr.delete($at.before(1), $at.after(1)));
+  },
+  (writer, pick, words) => {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    writer.dispatch(writer.state.tr.insert($at.before(1), writer.state.schema.nodes.table!.create({ ...TABLE, rows: [[words(), words()]] })));
+  },
+  (writer, pick, words) => {
+    const tables: number[] = [];
+    writer.state.doc.descendants((node, pos) => { if (node.type.name === "table") tables.push(pos); });
+    if (tables.length === 0) return;
+    const pos = tables[pick(tables.length)]!;
+    const node = writer.state.doc.nodeAt(pos)!;
+    const { tr } = writer.state;
+    if (pick(3) === 0) writer.dispatch(tr.setNodeAttribute(pos, "title", words()));
+    else {
+      const rows = (node.attrs.rows as string[][]).map((row, i) => (i === 0 ? [words(), ...row.slice(1)] : row));
+      writer.dispatch(pick(2) === 0 ? tr.setNodeAttribute(pos, "rows", rows) : tr.setNodeMarkup(pos, undefined, { ...node.attrs, rows }));
+    }
+  },
+  // A box round one paragraph, and out of it again.
+  function boxed(writer, pick) {
+    const $at = writer.state.doc.resolve(place(writer, pick));
+    const inside = $at.blockRange()!;
+    const { box, paragraph } = writer.state.schema.nodes;
+    if ($at.depth === 2) writer.dispatch(writer.state.tr.lift(inside, 0));
+    else if ($at.parent.type === paragraph) writer.dispatch(writer.state.tr.wrap(inside, [{ type: box!, attrs: { kind: BOX_KINDS[0] } }]));
+  },
+  (writer) => { undo(writer.state, (tr) => { writer.dispatch(tr); }); },
+  (writer) => { redo(writer.state, (tr) => { writer.dispatch(tr); }); },
+  ...EDITS.slice(2),
+];
+
+/** Flows that once went wrong: a refused step after an undone heading, and a selected table with no block at its mapped place. */
+const KNOWN = [
+  { seed: 977_064, edits: MIXED.filter(({ name }) => name !== "boxed") },
+  { seed: 977_024, edits: MIXED },
+];
+
+/** Which characters a writer typed, each used once in a whole trial, and where each came from. */
+type Typed = Map<string, { writer: TrialWriter; source: EvidenceSource; at: number }>;
+/** One edit that also writes down every new character, and those the writer took away again themselves. */
+function tracked(writer: TrialWriter, pick: (below: number) => number, typed: Typed, taken: Set<string>, at: number): void {
+  const held = new Set(writer.state.doc.textContent);
+  if (pick(2) === 0) {
+    const source: EvidenceSource = pick(3) === 0 ? "paste" : "editor";
+    const letters = Array.from({ length: 1 + pick(5) }, (_, i) => String.fromCodePoint(0xac00 + typed.size + i));
+    for (const letter of letters) typed.set(letter, { writer, source, at });
+    const [from, to] = pick(4) === 0 ? range(writer, pick) : [place(writer, pick)];
+    writer.dispatch(writer.state.tr.insertText(letters.join(""), from, Math.min(to ?? from, from + 5)), source);
+  } else EDITS[2 + pick(4)]!(writer, pick);
+  const left = new Set(writer.state.doc.textContent);
+  for (const letter of held) if (!left.has(letter)) taken.add(letter);
+}
+
 const source = (id: string, title: string) => ({
   id, type: "book", title, year: 2021, authors: [{ kind: "person", family: "Sintetična", given: "Ana" }], place: "Zagreb", publisher: "Sintetična naklada",
 });
@@ -387,12 +341,12 @@ describe("writing together (IP-1 trial)", () => {
     expect(ana.state.doc.textContent).toContain("vrlo ");
     expect(ana.state.doc.childCount).toBe(4);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
-    expect(trial.counts).toMatchObject({ lostChars: 0, sweptChars: 0, takenBack: 0 });
+    expect(trial.counts).toMatchObject({ returnedChars: 0, sweptChars: 0 });
   });
 
-  // What the plan names as open (§3, items 6 and 7; §4). The editors agree and the replay is exact, but text is lost:
+  // What the plan names as open (§3, items 6 and 7; §4). The editors agree and the replay is exact, but not all of it stays:
   // each of these is turned round by its own task, IP-8 and IP-9.
-  it("known limit, IP-8: text typed into a paragraph another writer deleted is gone from the work", async () => {
+  it("known limit, IP-8: text typed into a paragraph another writer deleted is handed back, but no page shows it yet", async () => {
     const trial = await opening(5, 2);
     const [ana, ivo] = trial.writers as [TrialWriter, TrialWriter];
     const second = ana.state.doc.child(0).nodeSize;
@@ -401,7 +355,7 @@ describe("writing together (IP-1 trial)", () => {
     await ana.push();
     await settle(trial.writers, trial.server);
     expect(ivo.state.doc.textContent).not.toContain("važno");
-    expect(trial.counts.lostChars).toBe(5);
+    expect(ivo.returned.map(({ text }) => text)).toEqual(["važno"]);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
@@ -428,15 +382,16 @@ describe("writing together (IP-1 trial)", () => {
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
-  it("known limit, IP-3: Enter at the start of a paragraph whose kind another writer changes is taken back", async () => {
+  it("Enter at the start of a paragraph whose kind another writer changes keeps the empty line, with its own id", async () => {
     const trial = await opening(5, 2);
     const [ana, ivo] = trial.writers as [TrialWriter, TrialWriter];
     ivo.dispatch(ivo.state.tr.split(1));
     ana.dispatch(ana.state.tr.setBlockType(1, 1, ana.state.schema.nodes.heading!, { level: 1 }));
     await ana.push();
     await settle(trial.writers, trial.server);
-    expect(trial.counts.takenBack).toBe(1);
-    expect(ivo.state.doc.childCount).toBe(3);
+    expect(trial.counts.returnedChars).toBe(0);
+    expect(ivo.state.doc.childCount).toBe(4);
+    expect(new Set(ivo.state.doc.children.map((block) => block.attrs.nodeId as string)).size).toBe(4);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
@@ -469,13 +424,13 @@ describe("writing together (IP-1 trial)", () => {
             const a = performance.now();
             await writer.push();
             const b = performance.now();
-            writer.pull();
+            await writer.pull();
             push.push(b - a);
             pull.push(performance.now() - b);
           }
         }
       }
-      for (const writer of writers) writer.pull();
+      for (const writer of writers) await writer.pull();
       expect(await agreement(writers, server, 5)).toBe("same");
       const at = (values: number[], share: number) => Math.round([...values].sort((a, b) => a - b)[Math.floor(values.length * share)]! * 10) / 10;
       const segments = server.revision - opened;
@@ -508,6 +463,118 @@ describe("writing together (IP-1 trial)", () => {
         for (const writer of writers) writer.editor.destroy();
       }
       console.info(`v${version}: ${COLLISIONS} collisions, ${wrong.length} wrong`, JSON.stringify(total));
+      expect(wrong).toEqual([]);
+    }, 3_600_000);
+
+    // The queue must always empty, whatever the sheet is changed with: one change that cannot go never holds the rest back.
+    it(`random mixed edits on schema v${version}: imports, moved and deleted blocks, tables, undo and redo; the queue empties, nothing is lost or handed back twice`, async () => {
+      const wrong: string[] = [];
+      const sums = { typed: 0, returned: 0, imports: 0 };
+      const flows = [...Array.from({ length: COLLISIONS }, (_, i) => ({ seed: SEED + 900_000 + i, edits: MIXED })), ...KNOWN];
+      for (const { seed, edits } of flows) {
+        const pick = random(seed);
+        const { server, writers } = await opening(version, 2 + pick(2));
+        const held = new Map<string, TrialWriter>();
+        const taken = new Set<string>();
+        try {
+          for (let turn = 0; turn < 3; turn++) {
+            for (const writer of writers) for (let n = 1 + pick(4); n > 0; n--) {
+              const before = new Set(wordsOf(writer.state.doc).match(LETTER));
+              const fresh: string[] = [];
+              const words = () => {
+                const letters = Array.from({ length: 1 + pick(3) }, (_, k) => String.fromCodePoint(0xac00 + held.size + fresh.length + k));
+                fresh.push(...letters);
+                return letters.join("");
+              };
+              // With no text left on the sheet there is no place to write in: only undo still has something to do.
+              if (Selection.findFrom(writer.state.doc.resolve(0), 1, true)) edits[pick(edits.length)]!(writer, pick, words);
+              else undo(writer.state, (tr) => { writer.dispatch(tr); });
+              const after = new Set(wordsOf(writer.state.doc).match(LETTER));
+              for (const letter of fresh) if (after.has(letter)) held.set(letter, writer);
+              for (const letter of before) if (!after.has(letter)) taken.add(letter);
+            }
+            for (const writer of writers) {
+              await writer.push(pick(3) === 0);
+              if (pick(2) === 0) await writer.pull();
+            }
+          }
+          await settle(writers, server);
+          if ((await agreement(writers, server, version)) !== "same") throw new Error("not one text");
+          const recorded = new Set<string>();
+          for (const { read } of server.segments) for (const event of read.events as EvidenceEventV4[]) {
+            if (event.source === "import") sums.imports += 1;
+            for (const letter of JSON.stringify(event.steps).match(LETTER) ?? []) recorded.add(letter);
+          }
+          for (const [letter, writer] of held) {
+            const back = writer.returned.reduce((sum, { text }) => sum + text.split(letter).length - 1, 0);
+            if (back > (writer.twice.has(letter) ? 2 : 1)) throw new Error(`${letter} is handed back ${back} times`);
+            if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
+            sums.returned += back;
+          }
+          sums.typed += held.size;
+        } catch (error) {
+          wrong.push(`${seed}: ${(error as Error).message}`);
+        }
+        for (const writer of writers) writer.editor.destroy();
+      }
+      console.info(`v${version}: ${COLLISIONS} mixed, ${wrong.length} wrong`, JSON.stringify(sums));
+      expect(wrong).toEqual([]);
+      expect(sums.imports).toBeGreaterThan(0);
+    }, 3_600_000);
+
+    // IP-4, attack 15: with lost answers, pastes and a clock that goes back.
+    it(`random collisions on schema v${version}: every character typed is recorded with its source and time, handed back, or taken away by its writer`, async () => {
+      const wrong: string[] = [];
+      const sums = { typed: 0, recorded: 0, returned: 0, lostAnswers: 0 };
+      for (let i = 0; i < COLLISIONS; i++) {
+        const pick = random(SEED + 500_000 + i);
+        let clock = 1_800_000_000_000;
+        const { server, writers } = await opening(version, 2 + pick(3), () => clock);
+        const typed: Typed = new Map();
+        const taken = new Set<string>();
+        try {
+          for (let turn = 0; turn < 4; turn++) {
+            for (const writer of writers) for (let n = 1 + pick(4); n > 0; n--) {
+              // Only forward for what is compared below: a clock that goes back is held at the last time, tested by itself (attack 11).
+              clock += pick(2_000);
+              tracked(writer, pick, typed, taken, clock);
+            }
+            for (const writer of writers) {
+              const lost = pick(3) === 0;
+              if (lost) sums.lostAnswers += 1;
+              await writer.push(lost);
+              if (pick(2) === 0) await writer.pull();
+            }
+          }
+          await settle(writers, server);
+          if ((await agreement(writers, server, version)) !== "same") throw new Error("not one text");
+          const recorded = new Set<string>();
+          for (const { read } of server.segments) for (const event of read.events as EvidenceEventV4[]) {
+            const whose = read.sessionId.slice("sesija-".length);
+            for (const letter of JSON.stringify(event.steps.filter((step) => "slice" in step)).match(/[\uac00-\ud7a3]/gu) ?? []) {
+              const origin = typed.get(letter)!;
+              if (recorded.has(letter)) continue;
+              recorded.add(letter);
+              if (origin.writer.name !== whose || origin.source !== event.source) throw new Error(`${letter} is recorded as ${whose}, ${event.source}`);
+              const minute = new Date(Math.floor(origin.at / 60_000) * 60_000).toISOString();
+              if (minute < read.observedStartedAt || minute > read.observedEndedAt) throw new Error(`${letter} is recorded in another minute`);
+            }
+          }
+          const text = writers[0]!.state.doc.textContent;
+          for (const [letter, { writer }] of typed) {
+            const back = writer.returned.filter((item) => item.text.includes(letter)).length;
+            if (back > 1 || (back === 1 && text.includes(letter))) throw new Error(`${letter} is handed back and in the work`);
+            if (!recorded.has(letter) && back === 0 && !taken.has(letter)) throw new Error(`${letter} is gone`);
+            sums.returned += back;
+          }
+          sums.typed += typed.size;
+          sums.recorded += recorded.size;
+        } catch (error) {
+          wrong.push(`${SEED + 500_000 + i}: ${(error as Error).message}`);
+        }
+        for (const writer of writers) writer.editor.destroy();
+      }
+      console.info(`v${version}: ${COLLISIONS} collisions by character, ${wrong.length} wrong`, JSON.stringify(sums));
       expect(wrong).toEqual([]);
     }, 3_600_000);
   }

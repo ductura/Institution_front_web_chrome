@@ -1,5 +1,6 @@
 import { anchorFingerprintForXml, type ElementKind } from '../analysis/element-structure.ts';
 import type { DocxXmlParts, FixerOutput } from './fixers.ts';
+import { captionStyleInfo, headingStyleInfo } from './xml-patch.ts';
 
 export interface ElementCaptionFixElement {
   id: string;
@@ -111,19 +112,19 @@ function captionStyleXml(): string {
 }
 
 function ensureCaptionStyle(stylesXml: string): { xml: string; changed: boolean } {
-  if (/<w:style\b[^>]*w:styleId="Caption"/i.test(stylesXml)) return { xml: stylesXml, changed: false };
+  if (captionStyleInfo(stylesXml).exists) return { xml: stylesXml, changed: false };
   const xml = stylesXml.trim() || `<w:styles ${XML_NS}></w:styles>`;
   const close = xml.lastIndexOf('</w:styles>');
   return close < 0 ? { xml: stylesXml, changed: false } : { xml: `${xml.slice(0, close)}${captionStyleXml()}${xml.slice(close)}`, changed: true };
 }
 
-function fieldXml(label: string, ordinal: number, bookmark: string, description: string, numbering: 'document' | 'chapter' = 'document', style?: ElementCaptionFixParams['captionStyle']): string {
+function fieldXml(label: string, ordinal: number, bookmark: string, description: string, numbering: 'document' | 'chapter' = 'document', style?: ElementCaptionFixParams['captionStyle'], look: { styleId: string; keepColor: boolean } = { styleId: 'Caption', keepColor: false }): string {
   const safeLabel = escapeXml(label);
   const safeBookmark = escapeXml(bookmark);
   const suffix = description.trim() ? ` ${escapeXml(description.trim())}` : '';
-  const pPr = `<w:pPr><w:pStyle w:val="Caption"/>${style?.align ? `<w:jc w:val="${style.align}"/>` : ''}</w:pPr>`;
+  const pPr = `<w:pPr><w:pStyle w:val="${escapeXml(look.styleId)}"/>${style?.align ? `<w:jc w:val="${style.align}"/>` : ''}</w:pPr>`;
   // Poredak CT_RPr: rFonts, b, i, ..., sz. `w:sz` ispred `w:b` krsi xsd:sequence (ooxml-child-order.ts).
-  const rPr = `${style?.font ? `<w:rFonts w:ascii="${escapeXml(style.font)}" w:hAnsi="${escapeXml(style.font)}"/>` : ''}${style?.bold === false ? '' : '<w:b/>'}${style?.italic === true ? '<w:i/>' : ''}${style?.sizePt != null ? `<w:sz w:val="${Math.round(style.sizePt * 2)}"/>` : ''}`;
+  const rPr = `${style?.font ? `<w:rFonts w:ascii="${escapeXml(style.font)}" w:hAnsi="${escapeXml(style.font)}"/>` : ''}${style?.bold === false ? '' : '<w:b/>'}${style?.italic === true ? '<w:i/>' : ''}${look.keepColor ? '<w:color w:val="auto"/>' : ''}${style?.sizePt != null ? `<w:sz w:val="${Math.round(style.sizePt * 2)}"/>` : ''}`;
   // RE-57: razmak izmedju oznake i broja MORA biti u <w:t xml:space="preserve">. Bez njega ga XML
   // normalizacija odbaci kao rubni razmak, pa Word prikaze "Tablica1." umjesto "Tablica 1."
   // (izmjereno otvaranjem izlaza fixera pravim Wordom; opis iza tocke to je vec imao).
@@ -149,16 +150,16 @@ function sourceXml(source: string): string {
   return `<w:p><w:pPr><w:pStyle w:val="Source"/></w:pPr><w:r><w:t xml:space="preserve">Izvor: ${escapeXml(source.trim())}</w:t></w:r></w:p>`;
 }
 
-function listXml(label: string, title: string): string {
+function listXml(label: string, title: string, headingStyleId: string): string {
   const safe = escapeXml(label);
-  return `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>${escapeXml(title)}</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\h \\z \\c "${safe}"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t xml:space="preserve">Popis se azurira u Wordu.</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+  return `<w:p><w:pPr><w:pStyle w:val="${escapeXml(headingStyleId)}"/></w:pPr><w:r><w:t>${escapeXml(title)}</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\h \\z \\c "${safe}"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t xml:space="preserve">Popis se ažurira u Wordu.</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
 }
 
 function replaceBookmarkIds(xml: string, id: number): string {
   return xml.replace(/BOOKMARK_ID/g, String(id));
 }
 
-function insertLists(documentXml: string, lists: ElementCaptionFixParams['lists'], labels: Record<ElementKind, string>): { xml: string; changed: boolean } {
+function insertLists(documentXml: string, lists: ElementCaptionFixParams['lists'], labels: Record<ElementKind, string>, headingStyleId: string): { xml: string; changed: boolean } {
   if (!lists?.length) return { xml: documentXml, changed: false };
   let xml = documentXml;
   let changed = false;
@@ -169,10 +170,10 @@ function insertLists(documentXml: string, lists: ElementCaptionFixParams['lists'
     if (!body) continue;
     const index = entry.placement === 'before-intro'
       ? body.children.findIndex((child) => child.tag === 'p' && /^(?:\s*\d+[.)]?\s*)?(?:uvod|introduction)\b/i.test(paragraphText(child.xml)))
-      : body.children.findIndex((child) => child.tag === 'p' && /^(?:sadrzaj|contents|table of contents)\b/i.test(paragraphText(child.xml)));
+      : body.children.findIndex((child) => child.tag === 'p' && /^(?:sadr[zž]aj|contents|table of contents)\b/i.test(paragraphText(child.xml)));
     if (index < 0) continue;
     const insertAt = entry.placement === 'before-intro' ? index : index + 1;
-    const insertion = listXml(label, entry.title);
+    const insertion = listXml(label, entry.title, headingStyleId);
     const offset = body.children[insertAt]?.start ?? body.children[index].end;
     const absolute = body.before.length + offset;
     xml = xml.slice(0, absolute) + insertion + xml.slice(absolute);
@@ -266,6 +267,19 @@ function validate(params: ElementCaptionFixParams): boolean {
   return true;
 }
 
+/**
+ * Postojeci odlomak "Izvor: ..." uz element: iza elementa (natpis iznad) ili iza natpisa (natpis ispod).
+ * Dok se gledalo samo mjesto iza natpisa, uz natpis IZNAD tablice to je bila sama tablica, pa je autorov
+ * izvor ostajao, a ispod se upisivao jos jedan, i to pri svakom prolazu.
+ */
+function sourceIndexFor(children: readonly BodyChild[], index: number, captionIndex: number): number {
+  const isSource = (i: number) => children[i]?.tag === 'p' && /^(?:izvor|source)\s*:/i.test(paragraphText(children[i].xml));
+  return [captionIndex >= 0 ? captionIndex + 1 : -1, index + 1].find((i) => i >= 0 && isSource(i)) ?? -1;
+}
+
+const sameSource = (child: BodyChild | undefined, source: string) =>
+  !!child && paragraphText(child.xml).replace(/^(?:izvor|source)\s*:\s*/i, '') === source.replace(/\s+/g, ' ').trim();
+
 export function elementCaptionFixer(parts: DocxXmlParts, params: ElementCaptionFixParams): FixerOutput {
   if (!validate(params)) return noOp(parts, 'invalid-params');
   const body = bodyChildren(parts.documentXml);
@@ -290,23 +304,27 @@ export function elementCaptionFixer(parts: DocxXmlParts, params: ElementCaptionF
   const before = new Map<number, string>();
   const after = new Map<number, string>();
   let bookmarkId = nextBookmarkId(parts.documentXml);
+  const captionLook = captionStyleInfo(parts.stylesXml);
   for (const [ordinalIndex, locatedTarget] of located.sort((a, b) => a.index - b.index).entries()) {
     const { target, index } = locatedTarget;
     const above = body.children[index - 1];
     const below = body.children[index + 1];
     const captionIndex = above && captionKind(paragraphText(above.xml)) === target.kind ? index - 1 : below && captionKind(paragraphText(below.xml)) === target.kind ? index + 1 : -1;
+    const sourceIndex = sourceIndexFor(body.children, index, captionIndex);
     if (captionIndex >= 0 && isGeneratedCaption(body.children[captionIndex].xml)) {
       const current = paragraphText(body.children[captionIndex].xml).replace(/^\s*(?:Tablica|Tabela|Table|Slika|Figure|Grafikon|Chart)\s+\d+(?:\.\d+)*\.?\s*/i, '').trim();
       const expected = target.description.trim();
-      if (current === expected && (!target.source || body.children[captionIndex + 1]?.xml.includes(escapeXml(target.source.trim())))) continue;
+      if (current === expected && (!target.source?.trim() || sameSource(body.children[sourceIndex], target.source))) continue;
     }
     if (captionIndex >= 0 && !target.replaceManualCaption && !isGeneratedCaption(body.children[captionIndex].xml)) continue;
     const bookmark = bookmarkName(target.id);
-    const caption = replaceBookmarkIds(fieldXml(target.label || labels[target.kind], ordinalIndex + 1, bookmark, target.description, params.numbering, params.captionStyle), bookmarkId++);
+    // Rucni natpis bez stila i boje ostaje crn i kad stil natpisa ima svoju boju (Wordov zadani je plav).
+    const keepColor = captionLook.colored && captionIndex >= 0 && !/<w:(?:pStyle|color)\b/.test(body.children[captionIndex].xml);
+    const caption = replaceBookmarkIds(fieldXml(target.label || labels[target.kind], ordinalIndex + 1, bookmark, target.description, params.numbering, params.captionStyle, { styleId: captionLook.styleId, keepColor }), bookmarkId++);
     if (captionIndex >= 0) remove.add(captionIndex);
     if (target.position === 'above') before.set(index, caption); else after.set(index, caption);
-    if (target.source?.trim()) {
-      const sourceIndex = (captionIndex >= 0 && body.children[captionIndex + 1]?.tag === 'p' && /^(?:izvor|source)\s*:/i.test(paragraphText(body.children[captionIndex + 1].xml))) ? captionIndex + 1 : -1;
+    // Isti izvor ostaje autorov odlomak, s njegovim oblikovanjem i poveznicama.
+    if (target.source?.trim() && !sameSource(body.children[sourceIndex], target.source)) {
       if (sourceIndex >= 0) remove.add(sourceIndex);
       after.set(index, `${after.get(index) ?? ''}${sourceXml(target.source)}`);
     }
@@ -314,7 +332,7 @@ export function elementCaptionFixer(parts: DocxXmlParts, params: ElementCaptionF
   let documentXml = body.before + body.children.map((child, index) => `${remove.has(index) ? '' : `${before.get(index) ?? ''}${child.xml}${after.get(index) ?? ''}`}`).join('') + body.after;
   const refs = replaceReferences(documentXml, params.references, params.elements);
   documentXml = refs.xml;
-  const lists = insertLists(documentXml, params.lists, labels);
+  const lists = insertLists(documentXml, params.lists, labels, headingStyleInfo(parts.stylesXml, 1).styleId);
   documentXml = lists.xml;
   const changed = documentXml !== parts.documentXml || refs.changed || lists.changed;
   if (!changed) return noOp(parts, 'already-ok');

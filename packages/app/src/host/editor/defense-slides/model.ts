@@ -7,8 +7,7 @@ import {
   MAX_SLIDES, SLIDES_DOCUMENT_KIND, SLIDES_SCHEMA_VERSION, validateSlidesDocument, type Slide, type SlideBlock, type SlideLayout,
   type SlidesDocument,
 } from "../../../../../editor-core/src/slides/index.ts";
-import { aliasesOf } from "../lekta-core/sections";
-import { normalize, normalizedWithoutLeadingNumber } from "../lekta-core/text";
+import { aliasesOf, normalize, normalizedWithoutLeadingNumber } from "../../../../../lekta/ductura/jezgra.mjs";
 import { defenseInputOf, opening, type DefenseNode } from "../mentor/defense-model";
 
 import { defenseSlidesHr as t } from "./messages.hr";

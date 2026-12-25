@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, LinkArrow, PageFrame, PageState } from "@ductura/ui";
 
-import { comparisonFrom, pinReplay } from "../n09/entry";
+import { comparisonFrom, pinReplay } from "../../shared/replay-entry/entry";
 import { ComparisonReader } from "./ComparisonReader";
 import { goToSignIn } from "../../../../../../src/client/api";
 import {
@@ -11,7 +11,7 @@ import {
   type N11Compare, type N11Port, type N11Version, type N11Versions,
 } from "./model";
 import { n11Messages as text } from "./messages.hr";
-import { Kv, workPageStyles as styles } from "../n07/WorkPage";
+import { Kv, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useRegion } from "../../settings/region/use-region";
 import { useTaskCrumb } from "../n06/task-context";

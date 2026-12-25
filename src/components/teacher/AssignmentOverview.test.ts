@@ -83,8 +83,6 @@ describe("AssignmentOverview (N-17)", () => {
   it("keeps the page's choice of assignment out of the client module, so the server page can call it", () => {
     const source = readFileSync(new URL("./assignment-overview-choice.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/^\s*["']use client["']/m);
-    expect(readFileSync(new URL("../../app/nastavnik/zbirni/page.tsx", import.meta.url), "utf8"))
-      .not.toMatch(/import[^;]*chooseAssignment[^;]*from "[^"]*\/AssignmentOverview"/);
   });
 
   it("chooses the asked assignment only when it is the teacher's, else the first", () => {

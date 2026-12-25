@@ -19,7 +19,6 @@ vi.mock("../sources-mention/CitationLabels", () => ({ CitationLabels: () => null
 vi.mock("../sources-mention/CiteDialog", () => ({ CiteDialog: () => null }));
 vi.mock("@/components/editor/triggers/TriggerPopover", () => ({ TriggerPopover: () => null, requestCiteAtCaret: () => false }));
 vi.mock("../import-text/ImportTextHost", () => ({ ImportTextHost: () => null }));
-vi.mock("../praznine/HolesBanner", () => ({ HolesBanner: () => null }));
 vi.mock("../slash-commands", () => ({ useSlashCommands: () => [] }));
 const { SourcesMention } = await import("../sources-mention/SourcesMention");
 const { SelectionBubble } = await import("../selection-bubble/SelectionBubbleHost");

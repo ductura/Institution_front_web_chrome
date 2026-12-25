@@ -121,19 +121,19 @@ export const summaryText = {
     sharesTitle: "Sastav teksta",
     marksTitle: "Oznake u tekstu",
     none: "Još nema oznaka podrijetla.",
-    share: "{kind}: {percent} %",
+    share: "{kind}: {percent}",
     mark: "{kind}: {n}",
     notice: "Ovaj prikaz nije dokaz autorstva. Ne ulazi u ocjenu i ne zaustavlja predaju.",
     kinds: {
-      typed: "Tipkano",
+      typed: "Upisano u Ducturi",
       assistant_inserted: "Preneseno iz Asistenta",
       assistant_match: "Podudara se s odgovorom Asistenta",
       imported_file: "Uvezeno iz datoteke",
       pasted_known: "Zalijepljeno, izvor poznat",
       pasted_unknown: "Zalijepljeno, izvor nepoznat",
+      /** Text entered without a key, e.g. dictated. */
+      unknown_input: "Uneseno bez tipkanja",
     },
-    /** A range entered without a key (`unknownInput`), e.g. dictated text. */
-    unknownInput: "Uneseno bez tipkanja",
   },
 } as const;
 

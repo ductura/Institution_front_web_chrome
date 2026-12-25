@@ -25,20 +25,25 @@ for (const role of ["student", "teacher"] as const) {
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path + "?promjena=1");
     const player = page.locator("[data-rp-window]");
-    const slider = player.getByLabel("Pomak kroz cijeli rad");
+    const slider = player.getByLabel("Položaj u zapisu");
     const sheet = player.getByRole("document");
     await expect(slider).toHaveValue("1");
     for (const [i, [selector]] of changes.entries()) {
       await slider.press("ArrowRight");
-      if (i >= 3) await slider.press("ArrowRight");
-      await expect(slider).toHaveValue(String(i + 2 + Math.max(0, i - 2)));
+      // A new block and the step that writes its identifier are one change of the replay.
+      await expect(slider).toHaveValue(String(i + 2));
       await expect(sheet.locator(selector).first()).toBeAttached();
     }
     await expect(sheet).toContainText("Četvrti");
     await expect(sheet).toContainText("Ogledni prikaz");
     expect(await player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
-    for (const [i, [selector]] of [...changes].reverse().entries()) {
-      if (i < 4) await slider.press("ArrowLeft");
+    // The table of every sheet: three strong lines, and faint ones around each cell.
+    expect(await sheet.locator('[data-rich="table"]').evaluate((block) => {
+      const css = (element: Element) => getComputedStyle(element);
+      return [css(block.querySelector("table")!).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle,
+        [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient") && css(cell).textAlign === "start")];
+    })).toEqual(["solid", "solid", true]);
+    for (const [selector] of [...changes].reverse()) {
       await slider.press("ArrowLeft");
       await expect(sheet.locator(selector)).toHaveCount(0);
     }

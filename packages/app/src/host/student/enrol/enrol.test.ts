@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { codeFromQuery, editorPath, enrolError, enrolErrorPlace } from "./model";
 import { enrolText, noticeText } from "./messages.hr";
 import { homeText } from "../home/messages.hr";
+import { studentHostHr } from "../i18n/messages.hr";
 
 describe("WEB-2104 upis i obavijest", () => {
   it("reads the code of ?kod as R-10 stores it", () => {
@@ -22,7 +23,10 @@ describe("WEB-2104 upis i obavijest", () => {
     expect(enrolText.alreadyEnrolled).toBe("Već ste upisani u ovaj kolegij.");
     expect(enrolText.openAssignment).toBe("Otvori zadatak");
     expect(enrolText.another).toBe("Upiši drugi kolegij");
-    expect(noticeText.facultyRule).toBe("Pravilo fakulteta (FPZG čl. 8)");
+  });
+
+  it("names no faculty and quotes no faculty's rule about AI (FAK-10, D-340)", () => {
+    expect(JSON.stringify([noticeText, studentHostHr])).not.toMatch(/FPZG|čl\. ?\d|članak \d|stavak \d/);
   });
 
   it("reads the field's example from the texts, the same as the home page's code form (STU-UPIS-GRESKE)", () => {

@@ -4,12 +4,12 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { readOfParts } from "../../../student/work/origin/model";
+import { readOfParts } from "../../../shared/provenance/composition-parts";
 import type { ReviewExtras } from "./extras";
 import { Composition, Given, Notes, Places } from "./PgSections";
 import type { Outcome } from "./model";
 import type { ReviewReads } from "./read";
-import { forbiddenInReview } from "./forbidden";
+import { forbiddenInReview } from "../../../shared/work-review/forbidden";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -58,6 +58,16 @@ describe("NF-5 sections of Pregled rada", () => {
     expect(el.querySelector("[data-unknown-notice]")?.textContent).toContain("ne sankciju");
     const spoken = [...el.querySelectorAll("p, th, td, summary, h3")].map((n) => n.textContent ?? "").join(" ");
     expect(forbiddenInReview(spoken)).toEqual([]);
+  });
+
+  it("D-343, D-345: the shares of typed text and of text entered without typing stay shown, without a label of the faculty", async () => {
+    const el = await mount(h(Composition, { documentId: DOC, extras: extras({
+      composition: async () => readOfParts([{ kind: "typed", percent: 91 }, { kind: "unknown_input", percent: 9 }]) }) }));
+    const rows = [...el.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(/Upisano u Ducturi.*91\s%/);
+    expect(rows[1]).toMatch(/9\s%/);
+    expect(rows.join(" ")).not.toMatch(/u skladu|za pregled|prekoračeno/);
   });
 
   it("PG-3: an unavailable composition says so and reads again on retry", async () => {

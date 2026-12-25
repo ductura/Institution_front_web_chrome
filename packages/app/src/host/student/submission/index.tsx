@@ -1,8 +1,7 @@
 "use client";
 
 // HOST-S2 (graditelj, 21. 11. 2026.): the five steps of the submission in the
-// host (WEB-24..27), read only through src/client, as the copied pages
-// src/app/rad/[assignmentId]/predaja/** do on the server: the assignment is
+// host (WEB-24..27), read only through src/client: the assignment is
 // checked on every step with student.assignments.get and
 // student.assignment-work.get. Signed out → AAI@EduHr sign-in, back to the
 // step; a notice not yet acknowledged → the notice; anyone else's or an

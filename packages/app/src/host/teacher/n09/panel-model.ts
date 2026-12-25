@@ -4,9 +4,9 @@
  * invents a name: a group is named by its kind, its paragraph and its change numbers.
  */
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { annotationLabel, characters } from "@/components/replay/replay-view";
+import { annotationLabel } from "@/components/replay/replay-view";
 
-import { pasted, type Histories, type SessionPiece } from "./video";
+import { pasted, type Histories } from "./video";
 import type { SessionSpan } from "./model";
 
 export type PinKind = "studio" | "type" | "paste" | "delete" | "replace" | "format";
@@ -17,6 +17,8 @@ export type ChangeGroup = {
   last: number;
   kind: PinKind;
   annotation?: string;
+  /** Text was added, but the record does not say that it was typed. */
+  untyped?: true;
   /** The paragraph the group is in (the first one the change touched), or null for a change that names none. */
   blockId: string | null;
   session: number | null;
@@ -58,10 +60,11 @@ const mergeable = (kind: PinKind): boolean => kind === "type" || kind === "delet
 
 /**
  * The changes as the list shows them: neighbouring typing, neighbouring deletions and neighbouring formatting in one paragraph
- * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone.
+ * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone,
+ * and so does each change in `alone`. An entry ends with each change in `ends`, so a submitted version has its own place in the list.
  */
 export function groupChanges(
-  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
+  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "studio" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[], alone?: ReadonlySet<number>, ends?: ReadonlyMap<number, unknown>,
 ): ChangeGroup[] {
   const groups: ChangeGroup[] = [];
   let s = 0;
@@ -71,6 +74,7 @@ export function groupChanges(
     const session = span !== undefined && c.index >= span.first ? span.number : null;
     const text = texts.get(c.index);
     const kind = pinKindOf(c, text);
+    const untyped = kind === "type" && c.source !== "editor" ? true : undefined;
     const blockId = c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
     // Never merge an attributed event into neighbouring keystrokes, even when only one letter changed.
@@ -80,12 +84,12 @@ export function groupChanges(
       before.inserted += text?.inserted ?? "";
       continue;
     }
-    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1) {
+    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.untyped === untyped && before.blockId === blockId && before.session === session && before.last === c.index - 1 && !alone?.has(c.index) && !alone?.has(before.last) && !ends?.has(before.last)) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";
     } else {
-      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
+      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), ...(untyped && { untyped }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
     }
   }
   return groups;
@@ -106,62 +110,39 @@ export function groupIndexAt(groups: readonly ChangeGroup[], n: number | null): 
   return -1;
 }
 
-/** The last `max` characters of a text, with a leading ellipsis when something was cut (the prototype shows 62). */
-export function lastChars(text: string, max: number): string {
-  const chars = Array.from(text.trim());
-  return chars.length > max ? `…${chars.slice(-max).join("")}` : chars.join("");
-}
-
 /** The first `max` characters, with a trailing ellipsis when something was cut: a long paste is not set whole in the list. */
 export function excerpt(text: string, max: number): string {
   const chars = Array.from(text.trim());
   return chars.length > max ? `${chars.slice(0, max).join("")}…` : chars.join("");
 }
 
-/** What a typed group has put in up to change `n`, so the card grows as the replay writes. */
-export function insertedUpTo(group: ChangeGroup, n: number, texts: ReadonlyMap<number, Text>): string {
-  if (group.first === group.last) return group.inserted;
-  let out = "";
-  for (let i = group.first; i <= Math.min(n, group.last); i++) out += texts.get(i)?.inserted ?? "";
-  return out;
+/** As `excerpt`, but cut between two words, for a line that is read as a sentence. */
+export function brief(text: string, max: number): string {
+  const chars = Array.from(text.trim());
+  return chars.length > max ? `${chars.slice(0, max).join("").replace(/\s\S*$/, "")} …` : chars.join("");
 }
 
 export type WordKind = "studio" | "text" | "paste" | "delete";
-export type WordItem = { text: string; kind: WordKind; first: number; last: number };
-/** The words of one session (or of the whole work), a row for each paragraph the words run through. */
-export type WordRows = { session: number | null; rows: WordItem[][]; total: number };
-
-/**
- * The words of session pieces, each with the changes that wrote it: a click on a word goes to `last`. A piece's `ends` say where
- * in its text each change stopped, so a word belongs to the change that wrote its first and its last character.
- */
-export function wordsOf(session: number | null, pieces: readonly SessionPiece[]): WordRows {
-  const rows: WordItem[][] = [];
-  let row: WordItem[] | null = null;
-  let total = 0;
-  for (const piece of pieces) {
-    if (piece.kind === "gap") continue;
-    if (row === null || piece.apart) { row = []; rows.push(row); }
-    const at = (offset: number): number => piece.ends.find(([, end]) => end > offset)?.[0] ?? piece.last;
-    for (const match of piece.text.matchAll(/\S+/gu)) {
-      const start = match.index ?? 0;
-      row.push({ text: match[0], kind: piece.kind, first: at(start), last: at(start + match[0].length - 1) });
-      total++;
-    }
-  }
-  return { session, rows: rows.filter((r) => r.length > 0), total };
-}
+export type WordItem = { text: string; kind: WordKind; first: number; last: number; /** The same word as before, which only grew on: shown, not counted again. */ again?: true };
+/** The words of one session (or of the whole work), a row for each paragraph they run through: `total` are shown, `count` counted. */
+export type WordRows = { session: number | null; rows: WordItem[][]; total: number; count: number };
 
 /** Whether a word is where the replay stands: the change it was written by has been reached and not left. */
 export const wordHere = (word: WordItem, n: number): boolean => n >= word.first && n <= word.last;
 
+/** Which word, counted through the whole list, change `n` stands in; for a change without words, the last one written before it. */
+export function wordPlace(sessions: readonly WordRows[], n: number): number {
+  let at = 0;
+  let nearest = 0;
+  let last = 0;
+  for (const s of sessions) for (const row of s.rows) for (const word of row) {
+    if (wordHere(word, n)) return at;
+    if (word.last < n && word.last > last) { last = word.last; nearest = at; }
+    at++;
+  }
+  return nearest;
+}
+
 /** A sorted set of bookmarked change numbers; adding twice or removing a missing one changes nothing. */
 export const withBookmark = (list: readonly number[], n: number): number[] => (list.includes(n) || n < 1 ? [...list] : [...list, n].sort((a, b) => a - b));
 export const withoutBookmark = (list: readonly number[], n: number): number[] => list.filter((b) => b !== n);
-
-/** A short phrase of what a change did, for a bookmark row. */
-export function changeWords(text: Text | undefined, max = 60): string {
-  if (text === undefined) return "";
-  const said = text.inserted.trim() !== "" ? text.inserted : text.removed;
-  return characters(said) > max ? `${excerpt(said, max)}` : said.trim();
-}

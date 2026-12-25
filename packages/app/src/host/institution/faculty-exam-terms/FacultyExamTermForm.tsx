@@ -97,10 +97,10 @@ export function FacultyExamTermForm({ call = realCall, dialog = false }: { call?
           </ConfirmAction>
         </>
       ) : (
-        <>
+        <div className={styles.fields}>
           {fields}
           <Button busy={busy} onClick={() => void submit()}>{t.add}</Button>
-        </>
+        </div>
       )}
       <ConfirmAction actions={actions} open={leaving !== null} title={t.withdrawTitle} confirmLabel={t.withdrawConfirm} cancelLabel={t.withdrawCancel} onConfirm={withdraw} onClose={() => setLeaving(null)}>
         <p>{leaving === null ? "" : t.withdrawBody(leaving.name)}</p>

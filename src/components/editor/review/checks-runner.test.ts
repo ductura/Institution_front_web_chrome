@@ -144,7 +144,8 @@ it("the checks import nothing of the editor at run time, so the worker stays sma
   // WEB-LEKTA-SAVJETI: Lekta's advice is the one import from outside, and it brings only Lekta's own checks.
   const lektaCore = join(__dirname, "../../../../packages/app/src/host/editor/lekta-core");
   const importsOf = (file: string) => [...readFileSync(join(lektaCore, file), "utf8").matchAll(/^(?:import|export) (?!type )[^;]*from "([^"]+)"/gm)].map((m) => m[1]);
-  expect(importsOf("advice.ts")).toEqual(["./lekta-advice.mjs"]);
+  expect(importsOf("advice.ts")).toEqual(["./lekta-advice.mjs", "./references-heading"]);
+  expect(importsOf("references-heading.ts")).toEqual([]);
   expect(importsOf("lekta-advice.mjs").every((from) => from!.startsWith("../../../../../lekta/src/audits/"))).toBe(true);
 });
 const ADVICE = "../../../../packages/app/src/host/editor/lekta-core/advice";
