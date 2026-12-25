@@ -21,7 +21,7 @@ import { budgetedPause, type MainThreadPause } from "./main-thread-pause";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 import { NO_OBSERVATION, asAiTransfer, changeOrigin, recordWithSource, type ChangeOrigin, type SourceObservation } from "./source";
 import { RepairRuns } from "./storable-input";
-import type { StoredChange } from "./stored-change";
+import type { StoredChange } from "./stored-words";
 import { UnsentChanges, type KeptChanges, type Shipment } from "./unsent-changes";
 
 const ID = (letter: string) => `${letter.repeat(8)}-0000-4000-8000-${letter.repeat(12)}`;

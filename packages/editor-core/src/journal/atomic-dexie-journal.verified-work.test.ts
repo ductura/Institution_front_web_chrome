@@ -201,7 +201,7 @@ describe("PIL-K-V3-BEZ-MREZE: the upgrade to version 5 loses nothing", () => {
     const journal = kit.open(scope);
     expect(await journal.readEvidence("stari-v1")).toMatchObject({ meta: v1Meta, pending: [] });
     const db = raw(journal);
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect({
       snapshots: await db.table("snapshots").toArray(), meta: await db.table("meta").toArray(),
       salvage: await db.table("salvage").toArray(), timings: await db.table("timings").toArray(),

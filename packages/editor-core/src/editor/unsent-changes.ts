@@ -21,7 +21,8 @@ import { noPause, type MainThreadPause } from "./main-thread-pause";
 import { goneText } from "./returned-text";
 import type { ChangeOrigin } from "./source";
 import { RepairRuns } from "./storable-input";
-import { stepsOf, storedStep, wordsOfStored, type StoredChange } from "./stored-change";
+import { stepsOf, storedStep } from "./stored-change";
+import { wordsOfStored, type StoredChange } from "./stored-words";
 
 /**
  * Everything one send carries, frozen: until the server answers, exactly this is sent again. Plain values and bytes only,
@@ -141,6 +142,7 @@ export class UnsentChanges {
   private busy = false;
   private stale = false;
   private refusal: string | null = null;
+  private moves = 0;
 
   /** `editor` runs with `simultaneousPlugins` and holds exactly the document of `revision`. */
   constructor(
@@ -186,6 +188,11 @@ export class UnsentChanges {
     return this.returned.splice(0);
   }
 
+  /** Grows when the changes that wait are no longer the same ones with more after them: what is kept of them is kept anew. */
+  get moved(): number {
+    return this.moves;
+  }
+
   /** What the waiting changes stand on: the last document known to be in the work. */
   get base(): { readonly revision: number; readonly head: Head; readonly document: PmNode } {
     return { revision: this.revision, head: this.head, document: this.confirmed };
@@ -212,6 +219,7 @@ export class UnsentChanges {
     const origins = readable.map(() => this.editor.state.tr);
     kept.changes.slice(0, readable.length).forEach(({ origin, part, whole }, i) => { this.noted.set(origins[i]!, { ...origin, part, whole }); });
     const fit = putOwnStepsBack(this.editor, readable, origins);
+    if (fit < kept.changes.length) this.moves += 1;
     this.returned.push(...kept.returned);
     this.part = kept.part;
     this.lastAt = kept.changes.at(-1)?.origin.at ?? 0;
@@ -309,6 +317,7 @@ export class UnsentChanges {
     if (built === null) return this.takeBack(whole[0]!) ? "again" : null;
     if (built === "nothing") {
       confirmOwnSteps(this.editor, countSteps(whole.slice(0, count)));
+      this.moves += 1;
       return "again";
     }
     const sent = whole.slice(0, built.changeCount);
@@ -377,6 +386,7 @@ export class UnsentChanges {
   private settle(): void {
     const { shipment, after: doc } = this.frozen!;
     confirmOwnSteps(this.editor, shipment.steps);
+    this.moves += 1;
     this.frozen = null;
     this.refusal = null;
     this.advance(doc, 1, { predecessorSegmentHash: shipment.segmentHash, sequenceFrom: shipment.sequenceTo + 1 });
@@ -448,6 +458,7 @@ export class UnsentChanges {
     } finally {
       this.editor.off("transaction", seen);
     }
+    if (moved === true || moved === "received") this.moves += 1;
     if ((moved === true || moved === "received") && own && made && foreignPart(made)) this.keepText(made, own.steps, own.origins as Transaction[]);
     return moved;
   }
