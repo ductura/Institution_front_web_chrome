@@ -17,32 +17,34 @@ import type { ToolKey } from "./profiles";
 import { RequirementsCheck } from "./requirements-check/RequirementsCheck";
 import { valueText } from "./rule-values";
 import { More, Muted, Rows, ValueRow } from "./RuleRows";
+import styles from "./Rules.module.css";
 import { toolsText } from "./rules-model";
 import type { WorkRulesRead } from "./work-rules/port";
 
 export function RulesView({ head, work, real, format, tools, onAgain, onLeave }: {
-  /** The faculty, why its rules hold and the choice; null until the server names them. */
-  head: ReactNode; work: WorkRulesRead | null; real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null;
+  /** The faculty, why its rules hold and the choice, with the notice that the rules did not come; null until the server names them. */
+  head: ((notice: ReactNode) => ReactNode) | null; work: WorkRulesRead | null; real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null;
   onAgain: () => void; onLeave: () => void;
 }) {
   const outline = useDialogOffered("oglViews"), page = useDialogOffered("pageFormat");
   if (work === null || format === null) return <p data-rules="loading" role="status">{t.facultyRules.loading}</p>;
   const facultyView = facultyViewOf(format);
-  const ready = facultyView?.kind === "ready" ? facultyView : null;
   // Rules that hold without their values are as unavailable as an answer that did not come; general rules have no package.
   const inForce = work.kind === "ready" ? work.rules.inForce : null;
-  const missing = format.kind !== "ready" || !inForce || (inForce.profileId !== null && !ready);
+  const missing = format.kind !== "ready" || !inForce || (inForce.profileId !== null && facultyView?.kind !== "ready");
+  // Values without the rules they belong to are not shown as the rules of this work.
+  const ready = !missing && facultyView?.kind === "ready" ? facultyView : null;
+  const notice = missing ? (
+    <div className={styles.notice} data-rules-unavailable="">
+      <p role="alert">{t.facultyRules.unavailable}</p>
+      <OglButton kind="soft" onClick={onAgain}>{t.facultyRules.again}</OglButton>
+    </div>
+  ) : null;
   return (
     <div data-rules="ready">
-      {head}
-      {missing ? (
-        <div data-rules-unavailable="">
-          <p role="alert">{t.facultyRules.unavailable}</p>
-          <OglButton kind="soft" onClick={onAgain}>{t.facultyRules.again}</OglButton>
-        </div>
-      ) : null}
+      {head ? head(notice) : notice}
       {ready ? <FacultyRulesSection view={ready} /> : null}
-      {real || format.kind === "ready" ? <ScopeSection real={real} format={format} tools={tools} /> : null}
+      {real || format.kind === "ready" ? <ScopeSection real={real} format={format} tools={tools} onlyKnown={missing} /> : null}
       {ready ? <RequirementsCheck format={format} /> : null}
       <section aria-label={t.before.title}>
         <h3>{t.before.title}</h3>
@@ -60,22 +62,28 @@ export function RulesView({ head, work, real, format, tools, onAgain, onLeave }:
   );
 }
 
-function ScopeSection({ real, format, tools }: { real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null }) {
+function ScopeSection({ real, format, tools, onlyKnown }: {
+  real: RealRules | null; format: RulesRead | null; tools: readonly ToolKey[] | null;
+  /** While the rules are not available, a field no read gave is left out: the window has said so once. */
+  onlyKnown: boolean;
+}) {
   const l = t.lines;
   const rules = format?.kind === "ready" ? format.rules : null;
   const range = real?.wordRange ?? (rules && (rules.wordMin !== null || rules.wordMax !== null) ? { min: rules.wordMin, max: rules.wordMax } : null);
   // A field no read gave is "nedostupno"; a field that was read and holds nothing is "nije zadano".
   const missing = rules ? l.notSet : l.unavailable;
+  const rows = [
+    { label: l.words, value: range ? valueText(range, "word-count") : missing },
+    { label: l.references, value: rules?.minSources ? valueText(rules.minSources, "reference-count") : missing },
+    { label: l.parts, value: rules && rules.requiredSections.length > 0 ? rules.requiredSections.join(", ") : missing },
+    { label: l.checks, value: real && real.enabledChecks !== null ? String(real.enabledChecks) : l.unavailable },
+    { label: l.tools, value: tools ? toolsText(tools) : l.unavailable },
+  ].filter((row) => !onlyKnown || row.value !== l.unavailable);
+  if (rows.length === 0) return null;
   return (
     <section aria-label={l.scope} data-real-rules="">
       <h3>{l.scope}</h3>
-      <Rows>
-        <ValueRow label={l.words} value={range ? valueText(range, "word-count") : missing} />
-        <ValueRow label={l.references} value={rules?.minSources ? valueText(rules.minSources, "reference-count") : missing} />
-        <ValueRow label={l.parts} value={rules && rules.requiredSections.length > 0 ? rules.requiredSections.join(", ") : missing} />
-        <ValueRow label={l.checks} value={real && real.enabledChecks !== null ? String(real.enabledChecks) : l.unavailable} />
-        <ValueRow label={l.tools} value={tools ? toolsText(tools) : l.unavailable} />
-      </Rows>
+      <Rows>{rows.map((row) => <ValueRow key={row.label} {...row} />)}</Rows>
     </section>
   );
 }

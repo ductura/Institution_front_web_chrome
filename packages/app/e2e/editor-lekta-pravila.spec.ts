@@ -81,6 +81,8 @@ for (const width of [390, 1280]) {
 
     test("says so on a failed read, offers to ask again and then shows the rules", async ({ page }) => {
       const dialog = await open(page, { status: 503 });
+      await expect(dialog).not.toContainText("Pravila potvrđena");
+      await expect(dialog).not.toContainText("Nedostupno");
       await expect(dialog.locator("[data-rules-unavailable] [role=alert]")).toHaveText("Pravila trenutačno nisu dostupna.");
       await expect(dialog).not.toContainText("Primjer");
       for (const theme of ["light", "dark"] as const) {
@@ -108,6 +110,8 @@ for (const width of [390, 1280]) {
         await setTheme(page, theme);
         await axe(page, test.info(), `pravila-rada-${width}-${theme}`);
       }
+      // Once the rules are taken, the server sends their values too.
+      await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) => route.fulfill({ json: { ...BASE, facultyRules: { ...FACULTY, profileId: offered[0] } } }));
       await work.getByRole("button", { name: "Seminarski rad" }).click();
       await expect(work).toContainText("Pravila koja ste sami odabrali");
       await expect(work).toContainText("EFFECTUS");

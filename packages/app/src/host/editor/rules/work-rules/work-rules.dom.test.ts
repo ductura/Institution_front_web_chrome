@@ -78,8 +78,13 @@ describe("Zahtjevi rada of a real work", () => {
       const rules = workRulesOf(body);
       return rules ? { kind: "ready", rules } : { kind: "unavailable" };
     });
+    // The server sends the values of the rules that hold, and none for general rules.
+    const holds = () => {
+      const id = workRulesOf(body)?.inForce?.profileId;
+      return id ? { profileId: id, packageVersion: "1.2.0", citationStyle: "apa" as const, rules: [] } : null;
+    };
     const saveWork = vi.fn(async () => { if (outcome === "saved") body = then; return outcome; });
-    const readFormat = vi.fn(async (): Promise<RulesRead> => ({ kind: "ready", rules: BASE, faculty: null }));
+    const readFormat = vi.fn(async (): Promise<RulesRead> => ({ kind: "ready", rules: BASE, faculty: holds() }));
     await act(async () => {
       root?.render(h(RulesHost, { assignmentId: "a-1", readFormat, readReal: async () => null, readTools: async () => ({ ok: false, reason: "unavailable" }) as const, readWork, saveWork, ...props }));
     });
@@ -164,6 +169,25 @@ describe("Zahtjevi rada of a real work", () => {
     expect(document.querySelector("[data-rules-unavailable] [role=alert]")!.textContent).toBe("Pravila trenutačno nisu dostupna.");
     expect(document.querySelector("[data-rule-line]")).toBeNull();
     expect(shown()).not.toMatch(SAMPLE);
+  });
+  it("does not call the rules confirmed while their values are not available, and shows only what is known", async () => {
+    await open(answer(FACULTY), undefined, "saved", { readFormat: async () => ({ kind: "unavailable" }), readReal: async () => ({ wordRange: { min: 100, max: 3000 }, enabledChecks: null }) });
+    const parts = [...section()!.children].map((el) => el.textContent);
+    expect(parts[0]).toContain("Fakultet strojarstva i brodogradnje");
+    expect(parts[1]).toContain("Pravila trenutačno nisu dostupna.");
+    expect(parts[1]).toContain("Pokušaj ponovno");
+    expect(parts[2]).toContain(t.free);
+    expect(parts[2]).toContain(t.other);
+    expect(shown()).not.toContain(t.confirmed);
+    expect(shown()).not.toContain(t.source.faculty);
+    expect(shown()).not.toContain(rulesHr.lines.unavailable);
+    expect([...document.querySelectorAll("[data-real-rules] li")].map((row) => row.textContent)).toEqual([expect.stringContaining("3000")]);
+    expect(shown()).toContain(rulesHr.before.title);
+  });
+  it("names no faculty when the rules did not come and their faculty is not known", async () => {
+    await open(answer({ ...FACULTY, profileId: "nepoznat-profil" }), undefined, "saved", { readFormat: async () => ({ kind: "unavailable" }) });
+    expect(shown()).not.toContain("nepoznat-profil");
+    expect(document.querySelector("[data-rules-unavailable]")).not.toBeNull();
   });
   it("asks again on 'Pokušaj ponovno' and then shows the rules", async () => {
     let fails = true;
