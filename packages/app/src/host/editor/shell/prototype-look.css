@@ -62,6 +62,10 @@
 
 /* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
    beside the sheet; touch screens and drawers keep the 44 px targets. */
+@media (pointer: fine) {
+  /* Narrower than a finger needs, so the whole bar fits beside both panels. */
+  :root[data-editor-look] [data-editor-chrome] { --tool-min: 28px; }
+}
 @media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] { --target: var(--target-dense); }
   /* `.btn` in the prototype is medium weight; the 600 of @ductura/ui reads as a call to action. */
@@ -114,7 +118,7 @@
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup]) {
   font-size: 0;
   gap: 0;
-  min-inline-size: 28px;
+  min-inline-size: var(--tool-min, 34px);
   justify-content: center;
   padding-inline: 5px;
   border-width: 0;
