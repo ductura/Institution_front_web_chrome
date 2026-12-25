@@ -30,7 +30,7 @@
       "razlog": "zaslon stoji unutar aplikacije, pa korijen nije body, a #reading nije main jer ga ljuska već ima"
     },
     {
-      "selektor": "[class*=RouteLoading], [class*=EntryScreen], [class*=Forms-module]",
+      "selektor": "[aria-busy=true], [data-ulaz]",
       "svojstvo": "pokret",
       "razlog": "učitavanje aplikacije prije nego što se rad otvori"
     },

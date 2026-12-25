@@ -23,6 +23,14 @@
   "kljuc": "predaja",
   "vrijeme": "2026-12-24T10:00:00.000Z",
   "probniPodaci": false,
+  "ocekivaniOdgovori": [
+    {
+      "metoda": "GET",
+      "putanja": "/api/v1/works/izmisljeni-rad-predaje-0001/conclusion",
+      "status": 404,
+      "razlog": "nastavnikov osvrt još nije objavljen; po ugovoru je to 404, a zaslon to ne može znati bez upita"
+    }
+  ],
   "odstupanja": [
     {
       "selektor": "body",
@@ -30,7 +38,7 @@
       "razlog": "zaslon stoji unutar aplikacije, pa korijen nije body, a #reading nije main jer ga ljuska već ima"
     },
     {
-      "selektor": "[class*=RouteLoading], [class*=EntryScreen], [class*=Forms-module]",
+      "selektor": "[aria-busy=true], [data-ulaz]",
       "svojstvo": "pokret",
       "razlog": "učitavanje aplikacije prije nego što se rad otvori"
     },
