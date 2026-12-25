@@ -10,7 +10,7 @@
     "priprema": "packages/app/e2e/uzori/predani-rad/uzor.mjs"
   },
   "nas": {
-    "adresa": "http://localhost:5231/aplikacija/student/radni-prostor/00000000-0000-4000-8000-0000000000a1",
+    "adresa": "/aplikacija/student/radni-prostor/00000000-0000-4000-8000-0000000000a1",
     "cekaj": "[data-predani-rad] #material [data-p]",
     "priprema": "packages/app/e2e/uzori/predani-rad/osvrt.mjs"
   },
