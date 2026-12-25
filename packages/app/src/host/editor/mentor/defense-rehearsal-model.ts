@@ -10,7 +10,8 @@ export type RehearsalStore = Readonly<Record<string, RehearsalEntry>>;
 
 export const EMPTY_REHEARSAL: RehearsalStore = {};
 export const EMPTY_ENTRY: RehearsalEntry = { answer: "", assumption: "", whatIf: "" };
-export const REHEARSAL_MINUTES = [1, 2, 3] as const;
+/** Short answers, then the lengths faculties set for the talk (10, 15, 20 or 30 minutes; sources in the PR of R-15). */
+export const REHEARSAL_MINUTES = [1, 2, 3, 10, 15, 20, 30] as const;
 
 const MAX_QUESTIONS = 100;
 /** The longest question key kept; the writing side refuses a longer one so that read and write agree. */

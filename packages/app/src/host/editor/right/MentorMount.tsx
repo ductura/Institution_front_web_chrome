@@ -254,7 +254,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
         howText={howText} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}
         prepPanel={<PrepPanel port={prep} words={allWords} editable={!submitted} onCopy={copyText} />}
-        defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText}
+        defense={<DefensePanel workId={assignmentId ?? documentId} onCopy={copyText} record={replayHref === "" ? undefined : { documentId, replayPage: replayHref.split("?")[0]! }}
           doc={() => (editor ? editor.state.doc as unknown as DefenseNode : null)} />}
         consult={<ConsultPanel documentId={documentId} role="student" revision={1} slotsCall={slotsCall} criteriaCall={null} studentCriteriaCall={studentCriteriaCall} byRubric={byRubric} submitted={submitted} />} />
       {/* WEB-NF6-RUNDA (MK-9): only in the student's own editor, only before submission. */}

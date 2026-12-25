@@ -16,3 +16,7 @@
 .clock {
   font-variant-numeric: tabular-nums;
 }
+
+/* R-15: one moment is one row, with its actions under it. */
+.moments { display: grid; margin: 0; padding: 0; list-style: none; }
+.moments > li { display: grid; gap: 4px; padding-block: 8px; border-block-end: 1px solid var(--line); }

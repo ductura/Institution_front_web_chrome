@@ -15,16 +15,21 @@ import {
   clock, EMPTY_ENTRY, EMPTY_REHEARSAL, MAX_QUESTION, MAX_TEXT, parseRehearsal, REHEARSAL_MINUTES, rehearsalOptions, rehearsalQuestions,
   type RehearsalEntry,
 } from "./defense-rehearsal-model";
+import { DefenseMoments } from "./DefenseMoments";
 import styles from "./DefensePanel.module.css";
 import { mentorCardHr } from "./messages.hr";
 
 const t = mentorCardHr.defense;
 
 type Note = "copied" | "copyFailed" | null;
+/** A question sent to the rehearsal; `n` tells the same question asked again. */
+type Asked = { readonly question: string; readonly n: number } | null;
 
-export function DefensePanel({ workId, doc, onCopy }: {
+export function DefensePanel({ workId, record, doc, onCopy }: {
   /** The key of the left panel's thread (the assignment), so the question is the one the student wrote. */
   workId: string;
+  /** The work whose record gives the moments to rehearse, and its replay page. */
+  record?: { documentId: string; replayPage: string };
   /** The open document at the moment of composing; null while the editor is not ready. */
   doc: () => DefenseNode | null;
   onCopy?: (text: string) => Promise<boolean>;
@@ -33,6 +38,7 @@ export function DefensePanel({ workId, doc, onCopy }: {
   const [saved, save] = useDeviceValue("defense", workId, parseDefense, null);
   const [unsaved, setUnsaved] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  const [asked, setAsked] = useState<Asked>(null);
 
   const keep = (text: string) => { setUnsaved(!save(text)); };
   const make = () => {
@@ -60,7 +66,8 @@ export function DefensePanel({ workId, doc, onCopy }: {
       {note === "copied" && <p role="status">{t.copied}</p>}
       {note === "copyFailed" && <p role="alert">{t.copyFailed}</p>}
       <DefenseSlides key={workId} workId={workId} doc={doc} onCopy={onCopy} />
-      <Rehearsal workId={workId} question={thread.question} doc={doc} />
+      {record && <DefenseMoments key={`moments:${record.documentId}`} workId={workId} {...record} onPractise={(question) => setAsked((now) => ({ question, n: (now?.n ?? 0) + 1 }))} />}
+      <Rehearsal workId={workId} question={thread.question} doc={doc} asked={asked} />
     </div>
   );
 }
@@ -69,7 +76,7 @@ const r = t.rehearsal;
 const CUSTOM = "\u0000custom";
 
 /** STUDIO-01 (21, 22): pick a question, time the answer, write it down; then a changed assumption and its answer. */
-function Rehearsal({ workId, question, doc }: { workId: string; question: string; doc: () => DefenseNode | null }) {
+function Rehearsal({ workId, question, doc, asked }: { workId: string; question: string; doc: () => DefenseNode | null; asked: Asked }) {
   const [store, saveStore] = useDeviceValue("defense-rehearsal", workId, parseRehearsal, EMPTY_REHEARSAL);
   const [running, setRunning] = useState(false);
   // Derived again when the work's question changes, when the timer starts or stops and when an answer is saved
@@ -80,7 +87,7 @@ function Rehearsal({ workId, question, doc }: { workId: string; question: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question, running, store]);
   // Questions the student wrote and saved earlier stay pickable after a reload.
-  const questions = useMemo(() => rehearsalOptions(derived, store), [derived, store]);
+  const questions = useMemo(() => rehearsalOptions(asked === null ? derived : [...derived, asked.question], store), [derived, store, asked]);
   const [pickedRaw, setPicked] = useState(questions[0] ?? CUSTOM);
   const picked = pickedRaw === CUSTOM || questions.includes(pickedRaw) ? pickedRaw : (questions[0] ?? CUSTOM);
   const [custom, setCustom] = useState("");
@@ -105,6 +112,17 @@ function Rehearsal({ workId, question, doc }: { workId: string; question: string
     if (running && left === 0) { setRunning(false); setEnded(true); }
   }, [running, left]);
 
+  const section = useRef<HTMLElement>(null);
+  // A moment sent from the list: its question is picked and the timer waits at its full length.
+  useEffect(() => {
+    if (asked === null) return;
+    setPicked(asked.question);
+    reset(minutes);
+    section.current?.scrollIntoView?.({ block: "nearest" });
+    section.current?.querySelector("select")?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+
   const reset = (m: number) => { setRunning(false); setEnded(false); setLeft(m * 60); };
   const current = (picked === CUSTOM ? custom : picked).trim();
   const entry: RehearsalEntry = (current === "" ? undefined : store[current]) ?? EMPTY_ENTRY;
@@ -119,7 +137,7 @@ function Rehearsal({ workId, question, doc }: { workId: string; question: string
   );
 
   return (
-    <section className={styles.rehearsal} data-defense-rehearsal="" aria-label={r.title}>
+    <section ref={section} className={styles.rehearsal} data-defense-rehearsal="" aria-label={r.title}>
       <h3>{r.title}</h3>
       <p>{r.intro}</p>
       <Select label={r.question} value={picked} onChange={(e) => setPicked(e.currentTarget.value)}
