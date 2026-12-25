@@ -1,42 +1,39 @@
 // A new line without a letter, as the record holds it. The editor opens one on a click between two blocks that take no
 // text (block-gap.ts), so no key and no paste stands behind it and its source is `unattributed`. The steps alone say that
 // nothing was written: this reads them and changes nothing in the record.
-const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const LINES: readonly unknown[] = ["paragraph", "codeBlock"];
+type Fields = Record<string, unknown>;
+const record = (value: unknown): value is Fields => value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** The blocks an insertion puts in, when each is a line of text with nothing in it; else null. */
-function blankBlocks(step: Record<string, unknown>): readonly Record<string, unknown>[] | null {
-  const { slice } = step;
-  if (step.from !== step.to || typeof step.from !== "number" || !record(slice) || !Array.isArray(slice.content)) return null;
-  const blocks: unknown[] = slice.content;
-  if (!blocks.every((block): block is Record<string, unknown> => record(block) && LINES.includes(block.type) && block.content === undefined)) return null;
-  const open = slice.openStart === 1 && slice.openEnd === 1;
-  // A paragraph divided in two is not a new line: the text behind the caret moved. The empty code block in front is how
-  // the format writes a paragraph where no text block stands before it (`insertBlocks` in capture-rewrite.ts).
-  return open ? (blocks[0]?.type === "codeBlock" ? blocks : null) : slice.openStart || slice.openEnd ? null : blocks;
+/** The step, when it puts in blocks and takes nothing out: `open` in the middle of a text block, or closed between blocks. */
+function insertion(step: Fields | undefined): { at: number; open: boolean; blocks: readonly Fields[] } | null {
+  if (step === undefined || typeof step.from !== "number" || step.from !== step.to || !record(step.slice)) return null;
+  const { content, openStart, openEnd } = step.slice;
+  const open = openStart === 1 && openEnd === 1;
+  if ((!open && (openStart || openEnd)) || !Array.isArray(content) || !content.every(record)) return null;
+  return { at: step.from, open, blocks: content };
 }
+/** Whether these are blocks of these types, each with nothing in it. */
+const empty = (blocks: readonly Fields[], ...types: readonly string[]): boolean =>
+  blocks.length === types.length && blocks.every((block, i) => block.type === types[i] && block.content === undefined);
+const removesFront = (step: Fields | undefined, at: number): boolean => step !== undefined && step.slice === undefined && step.from === at && step.to === at + 2;
 
 /**
- * Whether the steps of one event put in an empty paragraph and nothing else. A removal counts as nothing only when it takes
- * the empty block the same event had just left in front; anything not known is not a blank line.
+ * Whether the steps of one event put in one empty paragraph and nothing else. Only the forms `insertBlocks` in
+ * capture-rewrite.ts writes where the steps alone prove it; anything else is not a blank line. A paragraph open at its end
+ * takes the text behind the place, so behind a code block that was there before (a new line, or a joined paragraph that
+ * Undo parts from it) the steps do not tell whether the line is empty.
  */
 export function isBlankLine(steps: unknown): boolean {
-  if (!Array.isArray(steps)) return false;
-  let paragraphs = 0;
-  let front: number | null = null;
-  for (const step of steps as unknown[]) {
-    if (!record(step)) return false;
-    if (step.stepType === "attr" && step.attr === "nodeId") continue;
-    if (step.stepType !== "replace") return false;
-    if (step.slice === undefined) {
-      if (front === null || step.from !== front || step.to !== front + 2) return false;
-      front = null;
-      continue;
-    }
-    const blocks = blankBlocks(step);
-    if (blocks === null) return false;
-    paragraphs += blocks.filter((block) => block.type === "paragraph").length;
-    front = record(step.slice) && step.slice.openStart === 1 ? (step.from as number) - 1 : null;
-  }
-  return paragraphs > 0;
+  if (!Array.isArray(steps) || !steps.every(record)) return false;
+  const own = steps.filter((step) => !(step.stepType === "attr" && step.attr === "nodeId"));
+  if (!own.every((step) => step.stepType === "replace")) return false;
+  const first = insertion(own[0]);
+  if (first === null) return false;
+  if (own.length === 1) return !first.open && empty(first.blocks, "paragraph");
+  // In front of a code block: its text goes on in the last block, and the emptied front is removed.
+  if (own.length === 2) return first.open && empty(first.blocks, "codeBlock", "paragraph", "codeBlock") && removesFront(own[1], first.at - 1);
+  // Between two blocks without text: behind an empty code block that this same event puts in and removes.
+  const second = insertion(own[1]);
+  return own.length === 3 && !first.open && empty(first.blocks, "codeBlock") && second !== null && second.open && second.at === first.at + 1
+    && empty(second.blocks, "codeBlock", "paragraph") && removesFront(own[2], first.at);
 }
