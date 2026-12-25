@@ -212,7 +212,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       </div>
       {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
-      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
+      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" page sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>
   );

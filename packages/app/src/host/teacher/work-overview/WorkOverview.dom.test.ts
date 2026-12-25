@@ -103,7 +103,8 @@ it("draws one column for each session, named in words, and opens and closes its 
   act(() => columns()[1]!.click());
   expect(columns().map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
   expect(host.querySelector("#odabrana-sesija")!.textContent).toBe(text.sessionOf(2, 2));
-  expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/w/reprodukcija?iz=summary", "/w/reprodukcija?iz=summary&sesija=2026-10-28T08%3A30%3A00.000Z"]);
+  // The record is not read here, so no link pretends to know where the session is; e2e/work-overview.spec.ts opens the one it does know.
+  expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/w/reprodukcija?iz=summary"]);
   act(() => columns()[1]!.click());
   expect(host.querySelector("#odabrana-sesija")).toBeNull();
 });

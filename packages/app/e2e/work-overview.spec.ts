@@ -8,30 +8,17 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme, settle } from "./a11y/check";
 import { ASSIGNMENT_ID, serveReplay } from "./fixtures/replay-annotations";
 import { expect, test, type Page } from "./fixtures/test";
-import { overviewReplay, overviewText } from "./fixtures/work-overview";
+import { overviewReplay, overviewSummary, overviewText } from "./fixtures/work-overview";
 
 const VECTORS = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as { route: string; name: string; response: { body: Record<string, unknown> } }[];
 const vector = (route: string, name: string) => VECTORS.find((v) => v.route === route && v.name === name)!.response.body;
 const COMPOSED = vector("work.origin-composition-second.get", "composed");
 
 async function open(page: Page) {
-  const { fixture, plans } = await overviewReplay();
-  const { path, sessions } = await serveReplay(page, "teacher", fixture);
-  const spans = sessions.map((s) => ({ from: s.startedAt, to: s.endedAt }));
-  const put = (i: number) => ({ from: spans[i]!.to, to: spans[i]!.to });
-  const summary = {
-    summaryFormat: "ductus-process-summary-v1",
-    sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: spans.length, items: spans },
-    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [3, 8].map((i) => ({ at: put(i), characters: 900, origin: "not_observed" })) },
-    gaps: { evidenceKind: "observed", items: [] }, recordState: "complete",
-  };
+  const { path } = await serveReplay(page, "teacher", (await overviewReplay()).fixture);
+  const { summary, details } = await overviewSummary();
   await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
-  await page.route("**/api/v1/process-summary/details", (r) => r.fulfill({ json: {
-    summary, activeEditingMinutes: plans.reduce((n, p) => n + p.minutes, 0),
-    keyEvents: [{ kind: "import", at: put(2) }, { kind: "ai-transfer", at: put(5) }],
-    sessionWords: spans.map((s, i) => ({ ...s, wordsAdded: plans[i]!.type + 1 + (plans[i]!.put?.[1] ?? 0) + (i > 0 ? plans[i]!.over ?? 0 : 0), wordsDeleted: i > 0 ? (plans[i]!.over ?? 0) + (plans[i]!.out ?? 0) : 0 })),
-    sessionRestores: spans.map((s, i) => ({ ...s, restored: i === 9 })),
-  } }));
+  await page.route("**/api/v1/process-summary/details", (r) => r.fulfill({ json: details }));
   await page.route("**/api/v1/works/*/origin-composition/v2", (r) => r.fulfill({ json: COMPOSED }));
   const { document: text, segments } = overviewText();
   const body = canonicalizeJcs(text);
@@ -79,7 +66,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(columns.nth(3)).toHaveAttribute("aria-pressed", "true");
     await expect(region.getByRole("heading", { name: "Sesija 4 od 11" })).toBeVisible();
     await expect(region.locator('[data-kind="paste"]').filter({ hasText: "+" })).toHaveText("Zalijepljeno+90");
-    await expect(region.getByRole("link", { name: "Pokreni ovu sesiju" })).toHaveAttribute("href", /reprodukcija\?iz=summary&sesija=2026-11-02T18%3A00%3A00\.000Z$/);
+    await expect(region.getByRole("link", { name: "Pokreni ovu sesiju" })).toHaveAttribute("href", /reprodukcija\?iz=summary&promjena=[1-9]\d*&odsesije=2026-11-02T18%3A00%3A00\.000Z$/);
     // A chosen session names only the kinds it has; the rest of its figures stand behind one line.
     await expect(region.getByText("+0")).toHaveCount(0);
     await expect(region.getByRole("listitem").filter({ hasText: "Vraćena verzija" })).toHaveCount(0);
@@ -99,5 +86,10 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(page.getByText("Umetnuto iz pomoćnika, 20", { exact: false })).toBeVisible();
     await axe(page, info, `pregled-${width}-udio`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // The replay opens at the first change of that session, though its own sessions are openings of the work, and leads back to it.
+    const link = await region.getByRole("link", { name: "Pokreni ovu sesiju" }).getAttribute("href");
+    await page.goto(link!);
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(/promjena=(\d+)/.exec(link!)![1]!);
+    await expect(page.locator('a[href$="/sazetak?sesija=2026-11-02T18%3A00%3A00.000Z#odabrana-sesija"]').last()).toBeAttached();
   });
 }

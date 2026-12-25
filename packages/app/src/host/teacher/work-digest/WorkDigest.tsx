@@ -16,8 +16,10 @@ import { workDigestMessages as t } from "./messages.hr";
 
 type Copy = "idle" | "copied" | "failed";
 
-export default function WorkDigest({ port, documentId, summary, details }: {
+export default function WorkDigest({ port, documentId, summary, details, plain = false }: {
   port: WorkDigestPort; documentId: string; summary: ProcessSummaryV1; details: SummaryDetails | null;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
 }) {
   const [doc, setDoc] = useState<DocumentRead | null>(null);
   const [context, setContext] = useState<ContextRead | null>(null);
@@ -48,7 +50,7 @@ export default function WorkDigest({ port, documentId, summary, details }: {
   };
 
   return (
-    <section className={`panel ${styles.card}`} aria-labelledby="sazetak-rada-h" data-work-digest="" data-state={loading ? "loading" : "ready"}>
+    <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="sazetak-rada-h" data-work-digest="" data-state={loading ? "loading" : "ready"}>
       <h2 id="sazetak-rada-h" className="visually-hidden">{t.heading}</h2>
       {read === null || rows === null ? <p className="meta" role="status">{t.loading}</p> : <>
         <GlanceRow glance={read.glance} time={details === null ? null : duration(details.activeEditingMinutes)} sessions={sessionsCount(summary.sessions.count)} />

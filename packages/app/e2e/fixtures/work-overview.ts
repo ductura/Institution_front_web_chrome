@@ -1,6 +1,7 @@
 // A record of eleven sessions over a month: typing, changes, pastes, an import, a transfer from the assistant, an accepted
 // suggestion and a restored version. Every word is invented filler; nothing of a real work or person.
 import { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS, type V4Edit, type V4RecordedEdit } from "../../../../src/client/replay-record/replay-record-v4.fixture";
+import type { Page } from "@playwright/test";
 import type { ReplayFixture } from "./replay-annotations";
 
 /** Day, start, minutes, words: typed, put in otherwise (and how), written over, taken out. */
@@ -30,21 +31,55 @@ const tail = (n: number, words: number): V4RecordedEdit => (state) => {
   return words === 0 ? state.tr.delete(from, end) : state.tr.insertText(` ${filler(words)}`, from, end);
 };
 
-export async function overviewReplay() {
+export async function overviewReplay(workId = V4_DOCUMENT_ID) {
   next = 0;
   const built = await buildRecordV4(PLANS.flatMap((p, i): V4RecordedEdit[][] => {
     // The words taken out are of the session before, so they count as gone and not as never written.
     const first: V4RecordedEdit[] = [...(i > 0 && p.out ? [tail(p.out, 0)] : []), ...(p.over && i > 0 ? [tail(p.over, p.over)] : []), typed(p.type)];
     return [first, [typed(1), ...(p.put ? [{ source: p.put[0], edit: typed(p.put[1]) }] : [])]];
-  }), { startsAt: PLANS.flatMap((p) => { const from = Date.parse(`${p.at}:00.000Z`); return [from, from + p.minutes * 60_000].map((t) => new Date(t).toISOString()); }) });
+  }), { startsAt: PLANS.flatMap((p) => { const from = Date.parse(`${p.at}:00.000Z`); return [from, from + p.minutes * 60_000].map((t) => new Date(t).toISOString()); }), documentId: workId });
   const suggested = built.hashes[15]!, restored = built.hashes[19]!;
-  const fixture: ReplayFixture = { workId: V4_DOCUMENT_ID, total: 0, sessions: PLANS.map(() => 2), record: {
+  const fixture: ReplayFixture = { workId, total: 0,
+    // One opening of the work over the whole month: the columns go by the sessions of the summary, not by the replay's.
+    sessions: [PLANS.length * 2], record: {
     startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
     suggestions: { [suggested]: { kind: "accepted_suggestion", suggestionId: "11111111-2222-4333-8444-555555555555", authorRole: "teacher", beforeRevision: 5,
       anchor: { nodeId: "22222222-2222-4222-8222-222222222222", quote: "izmisljena1", prefix: "", suffix: "", startHint: 0, endHint: 11 } } },
     restores: { [restored]: { kind: "restore", revision: 20, restoredFromRevision: 2 } },
   } };
   return { fixture, plans: PLANS };
+}
+
+/** The summary and its details as the server makes them from that record: two segments a session, the sessions from their minutes. */
+export async function overviewSummary() {
+  const { fixture, plans } = await overviewReplay();
+  const minutes = fixture.record.segments.map((text) => JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string });
+  const spans = plans.map((_, i) => ({ from: minutes[2 * i]!.observedStartedAt, to: minutes[2 * i + 1]!.observedEndedAt }));
+  const put = (i: number) => ({ from: spans[i]!.to, to: spans[i]!.to });
+  const summary = {
+    summaryFormat: "ductus-process-summary-v1",
+    sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: spans.length, items: spans },
+    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [3, 8].map((i) => ({ at: put(i), characters: 900, origin: "not_observed" })) },
+    gaps: { evidenceKind: "observed", items: [] }, recordState: "complete",
+  };
+  return { summary, details: {
+    summary, activeEditingMinutes: plans.reduce((n, p) => n + p.minutes, 0),
+    keyEvents: [{ kind: "import", at: put(2) }, { kind: "ai-transfer", at: put(5) }],
+    sessionWords: spans.map((s, i) => ({ ...s, wordsAdded: plans[i]!.type + 1 + (plans[i]!.put?.[1] ?? 0) + (i > 0 ? plans[i]!.over ?? 0 : 0), wordsDeleted: i > 0 ? (plans[i]!.over ?? 0) + (plans[i]!.out ?? 0) : 0 })),
+    sessionRestores: spans.map((s, i) => ({ ...s, restored: i === 9 })),
+  } };
+}
+
+/** The whole record on one page of the replay, for the work that asks. */
+export async function serveOverviewReplay(page: Page) {
+  await page.route("**/api/v1/evidence/replay", async (r) => {
+    const { documentId } = r.request().postDataJSON() as { documentId: string };
+    const { record } = (await overviewReplay(documentId)).fixture;
+    const last = record.segments.length - 1;
+    return r.fulfill({ json: { replayFormat: "ductus-evidence-replay-v1", segmentCount: record.segments.length, head: record.head, from: 0, next: null, startDocument: record.startDocument,
+      segments: record.segments, resumeDocuments: {}, restores: record.restores, resolutions: {}, suggestions: record.suggestions,
+      sessions: [{ number: 1, firstIndex: 0, lastIndex: last, startedAt: "2026-10-19T10:00:00.000Z", endedAt: "2026-11-26T09:40:00.000Z" }] } });
+  });
 }
 
 type Way = "typed" | "pasted_unknown" | "imported_file" | "assistant_inserted";

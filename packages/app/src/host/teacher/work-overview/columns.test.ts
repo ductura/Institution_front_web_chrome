@@ -10,7 +10,7 @@ import type { SessionMix } from "./session-mix";
 const span = (from: string, to: string) => ({ from: `2026-11-${from}:00.000Z`, to: `2026-11-${to}:00.000Z` });
 const items = [span("02T10:00", "02T11:00"), span("03T10:00", "03T10:30"), span("04T10:00", "04T10:10")];
 const rows = (words: readonly (number | null)[] | null) => sessionRows(items, [{ at: span("03T10:05", "03T10:05"), characters: 640, origin: "not_observed" }], words, [], [false, false, true]);
-const mix = (added: Partial<SessionMix["added"]>, removed = 0): SessionMix => ({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0, ...added }, removed });
+const mix = (added: Partial<SessionMix["added"]>, removed = 0): SessionMix => ({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0, ...added }, removed, first: 0 });
 
 it("draws the words by kind, and what the paragraphs do not hold as other input", () => {
   const { columns, by } = columnsOf(rows([100, 50, 10]), new Map([
@@ -49,14 +49,13 @@ it("puts what else happened in a session above its column", () => {
   expect(columns.map((c) => c.events)).toEqual([[], ["import", "paste"], ["assistant", "restore"]]);
 });
 
-it("marks the session a version was sent from, the newest one of a submitted work as submitted", () => {
+it("marks the session a version was sent from, the newest one as submitted", () => {
   const versions = [
     { kind: "submission", revision: 9, savedMinute: "2026-11-05T08:00:00.000Z" }, { kind: "checkpoint", revision: 5, savedMinute: items[1]!.to },
     { kind: "submission", revision: 4, savedMinute: items[0]!.to }, { kind: "submission", revision: 6, savedMinute: null },
   ] as const;
-  const events = (submitted: boolean) => columnsOf(rows(null), null, [], [], sentMarks(versions, submitted)).columns.map((c) => c.events);
-  expect(events(true)).toEqual([["review"], ["paste"], ["restore", "submitted"]]);
-  expect(events(false)).toEqual([["review"], ["paste"], ["restore", "review"]]);
+  const { columns } = columnsOf(rows(null), null, [], [], sentMarks(versions));
+  expect(columns.map((c) => c.events)).toEqual([["review"], ["paste"], ["restore", "submitted"]]);
   // Sent before any recorded writing: no session to mark.
   expect(columnsOf(rows(null), null, [], [], [{ kind: "review", at: "2026-11-01T08:00:00.000Z" }]).columns.flatMap((c) => c.events)).toEqual(["paste", "restore"]);
 });

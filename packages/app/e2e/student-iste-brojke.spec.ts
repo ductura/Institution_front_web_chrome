@@ -1,13 +1,14 @@
 // RIT-1 (D-334, PRODUCT §5 rule 5): the student sees the figures the teacher sees about how the work came about: speed,
 // pauses and rhythm, while the work is written (window "Što se bilježi") and after it is submitted ("Uz predaju").
 // The server is the VIZ "puno" scenario; the sessions and the rhythm are answered here. Everything is invented.
+import { createHash } from "node:crypto";
 import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import type { Locator } from "@playwright/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { overviewText } from "./fixtures/work-overview";
+import { overviewSummary, overviewText, serveOverviewReplay } from "./fixtures/work-overview";
 
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -74,6 +75,7 @@ for (const width of [390, 1280]) {
     await expect(figures.getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(figures.getByText("Ritam tipkanja: 1 niz, srednji razmak među tipkama 210 ms")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
+    await window.getByRole("heading", { name: "Ritam unosa" }).click();
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);
@@ -107,24 +109,25 @@ test("with the rhythm switched off the student sees neither speed, pauses nor rh
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
 });
 
-// PRODUCT §5 rule 5: the chapters, the places to talk about and the versions sent stand for the student as for the teacher.
-for (const width of [390, 1280]) {
-  test(`the submitted work shows its student where the text came from and what to talk about (${width} px)`, async ({ page }, info) => {
+// PRODUCT §5 rule 5: the student's window holds what the teacher's page holds, from the same record.
+for (const width of [390, 1440]) {
+  test(`the submitted work shows its student everything the teacher sees about it (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
-    const span = (day: number, minutes: number) => ({ from: `2026-10-${day}T16:00:00.000Z`, to: `2026-10-${day}T16:${minutes}:00.000Z` });
-    const items = [span(12, 40), span(13, 55), span(15, 25), span(16, 50), span(18, 35), span(20, 30)];
-    const put = (i: number) => ({ from: items[i]!.to, to: items[i]!.to });
-    const summary = { ...SUMMARY, sessions: { ...SUMMARY.sessions, count: 6, items }, pastes: { ...SUMMARY.pastes, smallerCount: 2, listed: [{ at: put(3), characters: 640, origin: "not_observed" }] } };
-    await student(page, true, { summary, activeEditingMinutes: 210, keyEvents: [{ kind: "import", at: put(2) }], sessionWords: items.map((s, i) => ({ ...s, wordsAdded: [310, 420, 180, 390, 240, 90][i], wordsDeleted: [0, 25, 5, 40, 60, 12][i] })) });
+    const { summary, details } = await overviewSummary();
+    await student(page, true, details);
     await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
+    await serveOverviewReplay(page);
     const { document: text, segments } = overviewText();
+    const body = canonicalizeJcs(text);
+    await page.route("**/api/v1/live/*", (r) => r.fulfill({ contentType: "application/json", body, headers: { etag: `"${createHash("sha256").update(body).digest("hex")}"` } }));
     await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));
-    await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: canonicalizeJcs(text) } }));
-    await page.route("**/api/v1/student/assignments/*/submission-notes", (r) => r.fulfill({ json: { notes: [{ id: "6b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", text: "U uvodu su bilješke s predavanja.", createdAt: "2026-10-20T17:15:00.000Z" }] } }));
+    await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: body } }));
+    await page.route("**/api/v1/student/assignments/*/submission-notes", (r) => r.fulfill({ json: { notes: [{ id: "6b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", text: "U uvodu su bilješke s predavanja.", createdAt: "2026-11-26T09:15:00.000Z" }] } }));
     const window = await openSubmitted(page);
+    await expect(window.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([/^2\.030riječi/, /^12 h 45 minpisanja, 11 sesija$/, /^12 od 14/, /oblik rada, Lekta$/, /^Cjelovit/]);
     // The editor's own style of buttons must not press the columns flat: the tallest fills the chart, the others are shorter.
     const shown = window.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
-    await expect(shown.first()).toHaveAccessibleName(/310 riječi/);
+    await expect(shown.nth(3)).toHaveAccessibleName(/^Sesija 4 od 11, .*Upisano 261, Izmijenjeno 30, Zalijepljeno 90, Obrisano 52$/);
     const heights = await shown.evaluateAll((columns) => columns.map((c) => c.querySelector("i")!.parentElement!.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeGreaterThan(100);
     expect(Math.min(...heights)).toBeLessThan(60);
@@ -132,14 +135,19 @@ for (const width of [390, 1280]) {
     await expect(origin.getByRole("link")).toHaveCount(6);
     await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
     const talk = window.getByRole("region", { name: "Za razgovor" });
-    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 15. 10.", "Zalijepljeno 640 znakovaSesija 4, 16. 10.", /U uvodu su bilješke s predavanja/]);
-    await expect(talk.getByText("Umetaka kraćih od 200 znakova: 2, bez popisa.")).toBeVisible();
+    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 24. 10.", "Zalijepljeno 900 znakovaSesija 4, 2. 11.", "Tekst iz AI pomoćnikaSesija 6, 9. 11.", "Zalijepljeno 900 znakovaSesija 9, 22. 11.", /U uvodu su bilješke s predavanja/]);
+    // The rhythm is one line until it is asked for.
+    await expect(window.getByText("Razmaci pri tipkanju, zapis bez ocjene.")).toBeVisible();
+    await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeHidden();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
-    // Tall enough for the picture to hold the three parts at once.
-    await page.setViewportSize({ width, height: 1900 });
+    // The picture holds the figures from the first to the last, with the window's own space above them.
+    await page.setViewportSize({ width, height: width === 390 ? 2700 : 1500 });
+    await window.getByRole("list", { name: "Pokazatelji rada" }).evaluate((list) => {
+      list.scrollIntoView({ block: "start" });
+      for (let el = list.parentElement; el !== null; el = el.parentElement) if (el.scrollTop > 0) { el.scrollTop -= 48; break; }
+    });
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
-      await window.getByRole("region", { name: "Kako je rad nastao" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
       await settle(page);
       await page.screenshot({ path: info.outputPath(`student-${width}-${theme}.png`) });
       await axe(page, info, `student-odakle-${width}-${theme}`);

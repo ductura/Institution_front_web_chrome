@@ -4,7 +4,7 @@ import type { SessionRow } from "../n06/timeline-model";
 import { MIX_KINDS, sessionKeys, type MixKind, type SessionMix } from "./session-mix";
 
 export type EventKind = "paste" | "import" | "assistant" | "restore" | "review" | "submitted";
-/** A version the student sent: the newest one of a submitted work was submitted, every other one went for review. */
+/** A version the student sent: the newest one was submitted, every other one went for review. */
 export type SentMark = { readonly kind: "review" | "submitted"; readonly at: string };
 export type KeyMinute = { readonly kind: "import" | "ai-transfer"; readonly at: string };
 export type Column = {
@@ -13,6 +13,8 @@ export type Column = {
   /** The parts from the bottom up; null while the record is not read or cannot be: the column then has one plain part. */
   readonly parts: readonly { readonly kind: MixKind; readonly words: number }[] | null;
   readonly removed: number;
+  /** Where the replay finds the session; null while the record is not read. */
+  readonly first: number | null;
   /** Percent of the tallest column. */
   readonly height: number;
   /** Percent of the largest removal; 0 for none. */
@@ -48,7 +50,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
   const names = sessionKeys(rows.map((row) => row.from));
   const mixed = rows.map((row, i) => {
     const mix = mixes?.get(names[i]!) ?? null;
-    if (mix === null) return { parts: null, removed: removed[i] ?? 0, words: row.words };
+    if (mix === null) return { parts: null, first: null, removed: removed[i] ?? 0, words: row.words };
     const sum = MIX_KINDS.reduce((n, kind) => n + mix.added[kind], 0);
     // What the server counts and the paragraphs do not hold (a footnote, a table) is no typing: it goes with the other input.
     const rest = Math.max(0, (row.words ?? 0) - sum);
@@ -56,7 +58,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
       const words = mix.added[kind] + (kind === "other" ? rest : 0);
       return words > 0 ? [{ kind, words }] : [];
     });
-    return { parts: row.words === null ? parts : fitted(parts, row.words), removed: removed[i] ?? mix.removed, words: row.words ?? sum };
+    return { parts: row.words === null ? parts : fitted(parts, row.words), first: mix.first, removed: removed[i] ?? mix.removed, words: row.words ?? sum };
   });
   const by = mixed.every((m) => m.words !== null) ? "words" : "minutes";
   const sizes = mixed.map((m, i) => (by === "words" ? m.words! : rows[i]!.minutes));
@@ -71,7 +73,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
       if (keys.some((k) => k.kind === "ai-transfer" && within(row, k.at))) events.push("assistant");
       if (row.restored) events.push("restore");
       for (const kind of ["review", "submitted"] as const) if (from.some((x) => x.kind === kind && x.row === i)) events.push(kind);
-      return { row, events, parts: mixed[i]!.parts, removed: mixed[i]!.removed, height: (sizes[i]! / top) * 100, depth: (mixed[i]!.removed / deep) * 100 };
+      return { row, events, parts: mixed[i]!.parts, first: mixed[i]!.first, removed: mixed[i]!.removed, height: (sizes[i]! / top) * 100, depth: (mixed[i]!.removed / deep) * 100 };
     }),
   };
 }

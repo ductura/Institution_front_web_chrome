@@ -1,5 +1,8 @@
 /* Five figures side by side, parted by rules only; on a phone two in a row. */
 .card { min-width: 0; padding: 0; overflow: hidden; }
+/* In a window the figures stand on its own surface and go by its width, not by the screen's. */
+.plain { container: glance / inline-size; min-width: 0; margin-inline: -16px; }
+.plain .more { padding-inline: 16px; }
 .glance { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .glance li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-width: 0; padding: 16px 20px 14px; border-left: 1px solid var(--rule-2); font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 .glance li:first-child { border-left: 0; }
@@ -22,6 +25,14 @@
 .more > summary { width: fit-content; padding: 10px 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); cursor: pointer; }
 .more > div { display: grid; gap: 12px; padding-bottom: 16px; }
 @media (max-width: 900px) {
+  .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .glance li { padding: 14px 16px 12px; border-top: 1px solid var(--rule-2); }
+  .glance li:nth-child(odd) { border-left: 0; }
+  .glance li:first-child { grid-column: 1 / -1; border-top: 0; }
+  .glance li:nth-child(even) { border-left: 0; }
+  .glance li:nth-child(odd):not(:first-child) { border-left: 1px solid var(--rule-2); }
+}
+@container glance (max-width: 700px) {
   .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .glance li { padding: 14px 16px 12px; border-top: 1px solid var(--rule-2); }
   .glance li:nth-child(odd) { border-left: 0; }

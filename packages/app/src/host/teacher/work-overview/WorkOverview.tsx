@@ -13,7 +13,7 @@ import { useTimeline } from "../n06/useTimeline";
 import WorkShare from "../n06/WorkShare";
 import { KindIcon } from "../n09/KindIcon";
 import { at, characters, duration, sessionsCount } from "../n10/model";
-import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
+import { replayLink, sessionLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import { columnsOf } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
 import SessionColumns from "./SessionColumns";
@@ -23,18 +23,16 @@ import styles from "./overview.module.css";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, draft = false }: {
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
   brief?: boolean;
-  /** While the student still writes: every version sent so far went for review. */
-  draft?: boolean;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
-  const mixes = useSessionMixes(documentId, rows.length > 0);
-  const sent = useSent(documentId, rows.length > 0, !draft);
+  const mixes = useSessionMixes(documentId, rows);
+  const sent = useSent(documentId, rows.length > 0);
   const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
   const [chosen, setChosen] = useState<number | null>(null);
   // A return from replay reselects the same session even if newer sessions have arrived.
@@ -54,6 +52,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
 
   const sum = totals(rows);
   const open = chosen === null ? null : rows[chosen] ?? null;
+  const first = open === null ? null : columns[open.index]?.first ?? null;
   const part = open === null ? null : sessionShare(rows, open.index);
   const rhythm = open === null || bursts === null ? null : rhythmOf(rows, bursts)[open.index] ?? null;
   const speed = open === null || bursts === null ? null : open.inserted ? text.speedInserted : open.restored ? null : open.perMinute === null ? null : text.perMinute(open.perMinute);
@@ -80,7 +79,8 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
                 <span>{duration(open.minutes)}</span>
                 {open.words !== null && <span>{m.words(open.words)}</span>}
               </div>
-              {replayHref !== null && <a className="btn secondary" href={replayLink(replayHref, replayOrigin, { kind: "session", at: open.from })}><KindIcon name="play" size={14} />{m.replayOne}</a>}
+              {/* Offered only when the record says where the session is, so it never opens another one. */}
+              {replayHref !== null && first !== null && <a className="btn secondary" href={sessionLink(replayHref, replayOrigin, open.from, first)}><KindIcon name="play" size={14} />{m.replayOne}</a>}
               {/* Its own element for each session, so another session starts closed. */}
               <details key={open.index} className={styles.more}>
                 <summary>{m.more}</summary>

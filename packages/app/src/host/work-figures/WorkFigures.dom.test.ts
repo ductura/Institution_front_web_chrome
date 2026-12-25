@@ -5,13 +5,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const summaryRead = vi.hoisted(() => vi.fn());
+const notesRead = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (operation: string, input: { body?: { documentId?: string } }) =>
-    operation === "projection.process-summary.post" ? summaryRead(input.body?.documentId) : { ok: false, status: 404, code: "not_found" },
+  createApi: () => async (operation: string, input: { params?: { assignmentId?: string }; body?: { documentId?: string } }) =>
+    operation === "projection.process-summary.post" ? summaryRead(input.body?.documentId)
+      : operation === "student.submission-notes.get" && notesRead.getMockImplementation() ? notesRead(input.params?.assignmentId) : { ok: false, status: 404, code: "not_found" },
 }));
 
-import { SubmittedFigures } from "./WorkFigures";
+import { originMessages } from "../teacher/work-origin/messages.hr";
+import { DraftFigures, SubmittedFigures } from "./WorkFigures";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,5 +56,33 @@ describe("how the submitted work came about", () => {
     await show("rad-1");
     await show("rad-2");
     expect(host.textContent).not.toContain("431");
+  });
+});
+
+describe("the work while it is written", () => {
+  const draft = (assignmentId: string | null) => act(async () => root.render(createElement(DraftFigures, { documentId: "rad-1", assignmentId, replayHref: "/reprodukcija" })));
+  const talk = () => host.querySelector('section[aria-labelledby="za-razgovor"]')!.textContent;
+
+  it("shows the student's notes of a returned work, as the teacher sees them", async () => {
+    summaryRead.mockResolvedValue(summary(431));
+    notesRead.mockImplementation(async () => ({ ok: true, status: 200, body: { notes: [{ id: "n1", text: "Ogledna napomena.", createdAt: "2026-12-11T09:00:00.000Z" }] } }));
+    await draft("zadatak-1");
+    expect(notesRead.mock.calls).toEqual([["zadatak-1"]]);
+    expect(talk()).toContain("Ogledna napomena.");
+  });
+
+  it("never says there are no notes when they were not read", async () => {
+    summaryRead.mockResolvedValue({ ...summary(0), body: { ...summary(0).body, pastes: { listedAboveCharacters: 200, listed: [], smallerCount: 0 } } });
+    await draft(null);
+    expect(talk()).not.toContain("Nema zabilježenih");
+    expect(talk()).toContain(originMessages.notesUnread);
+  });
+
+  it("offers no replay of a session while the record does not say where it is", async () => {
+    const one = summary(431);
+    summaryRead.mockResolvedValue({ ...one, body: { ...one.body, sessions: { count: 1, items: [{ from: "2026-12-10T09:30:00.000Z", to: "2026-12-10T10:10:00.000Z" }] } } });
+    await draft(null);
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="group"] button')!.click());
+    expect(host.querySelector('section[aria-labelledby="kako-je-nastao"]')!.textContent).not.toContain("Pokreni ovu sesiju");
   });
 });

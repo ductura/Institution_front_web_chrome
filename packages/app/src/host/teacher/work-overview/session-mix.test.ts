@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry, ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 
-import { ownersAfter, segmentWords, sessionMixes } from "./session-mix";
+import { ownersAfter, segmentSpans, segmentWords, sessionMixes } from "./session-mix";
 
 type Entry = Extract<ParagraphHistoryEntry, { entry: "change" }>;
 const edit = (index: number, before: string | null, after: string | null, removed: string, inserted: string, more: Partial<Entry> = {}): Entry =>
@@ -53,25 +53,31 @@ describe("sessionMixes", () => {
       ...(e.suggestion && { suggestion: e.suggestion }), ...(e.restore && { restore: e.restore }) };
     return { entry: "change", change };
   });
-  const sessions = [
-    { number: 1, firstIndex: 0, lastIndex: 0, startedAt: "2026-11-02T10:00:00.000Z", endedAt: "2026-11-02T10:30:00.000Z" },
-    { number: 2, firstIndex: 1, lastIndex: 1, startedAt: "2026-11-03T10:00:00.000Z", endedAt: "2026-11-03T10:30:00.000Z" },
-    { number: 3, firstIndex: 2, lastIndex: 2, startedAt: "2026-11-04T10:00:00.000Z", endedAt: "2026-11-04T10:30:00.000Z" },
-  ];
-  const mixes = sessionMixes({ entries, paragraphHistory: (id) => history.get(id) ?? [] }, sessions);
+  const day = (n: number, from: string, to: string) => ({ from: `2026-11-0${n}T${from}:00.000Z`, to: `2026-11-0${n}T${to}:00.000Z` });
+  const segments = [day(2, "10:00", "10:30"), day(3, "10:00", "10:30"), day(4, "10:00", "10:30")];
+  const player = { entries, paragraphHistory: (id: string) => history.get(id) ?? [] };
+  const mixes = sessionMixes(player, segments, segments);
+  const first = { added: { type: 2, replace: 0, suggestion: 0, paste: 1, other: 0 }, removed: 0, first: 1 };
+  const last = { added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0 }, removed: 1, first: 4 };
 
   it("gives each session its words by the replay's kinds, and leaves out one with no change", () => {
-    expect([...mixes.keys()]).toEqual([`${sessions[0]!.startedAt}#0`, `${sessions[2]!.startedAt}#0`]);
-    expect(mixes.get(`${sessions[0]!.startedAt}#0`)).toEqual({ added: { type: 2, replace: 0, suggestion: 0, paste: 1, other: 0 }, removed: 0 });
+    expect([...mixes]).toEqual([[`${segments[0]!.from}#0`, first], [`${segments[2]!.from}#0`, last]]);
   });
 
   it("counts what came and went in one segment as neither, whatever kind took it out", () => {
-    expect(mixes.get(`${sessions[2]!.startedAt}#0`)).toEqual({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0 }, removed: 1 });
+    expect(mixes.get(`${segments[2]!.from}#0`)).toEqual(last);
   });
 
-  it("tells two sessions of the same minute apart, also when the first holds no change", () => {
-    const same = sessions.map((s) => ({ ...s, startedAt: sessions[0]!.startedAt }));
-    const read = sessionMixes({ entries, paragraphHistory: (id) => history.get(id) ?? [] }, same);
-    expect([...read.keys()]).toEqual([`${same[0]!.startedAt}#0`, `${same[0]!.startedAt}#2`]);
+  it("goes by the minutes of the segments: a session may begin before the first change, and hold several segments", () => {
+    const wide = [day(2, "09:50", "11:00"), { from: segments[1]!.from, to: segments[2]!.to }];
+    expect([...sessionMixes(player, segments, wide)]).toEqual([[`${wide[0]!.from}#0`, first], [`${wide[1]!.from}#0`, last]]);
+  });
+
+  it("gives a segment written after the summary was read to no session", () => {
+    expect([...sessionMixes(player, segments, segments.slice(0, 2)).keys()]).toEqual([`${segments[0]!.from}#0`]);
+  });
+
+  it("reads the minutes of a segment from its verified text", () => {
+    expect(segmentSpans([JSON.stringify({ observedStartedAt: segments[0]!.from, observedEndedAt: segments[0]!.to })])).toEqual([segments[0]]);
   });
 });

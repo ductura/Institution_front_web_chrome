@@ -1,18 +1,17 @@
 // NASTANAK-PREGLED (Daniel 24. 12. 2026.): how many words each session put in and took out, by the kind of change the replay
 // shows. Read from the same verified record and the same kinds as "Tijek pisanja", so the columns and the replay can never
 // name one change differently. Counts of recorded changes only (D-317): nothing here is a share, a rank or a verdict.
-import type { ReplaySession } from "@/client/replay";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
 import { lookKinds, type LookKind } from "../n09/kinds";
-import { sessionSpans } from "../n09/model";
 import { changeTexts } from "../n09/panel-model";
 import { historiesOf, type Histories } from "../n09/video";
 
 /** The parts of a column, from the bottom up. `other` is what came in by none of the four: an import, the assistant, a restored version. */
 export const MIX_KINDS = ["type", "replace", "suggestion", "paste", "other"] as const;
 export type MixKind = (typeof MIX_KINDS)[number];
-export type SessionMix = { readonly added: Readonly<Record<MixKind, number>>; readonly removed: number };
+/** `first`: the index of the session's first change in the replay, so the replay opens at it. */
+export type SessionMix = { readonly added: Readonly<Record<MixKind, number>>; readonly removed: number; readonly first: number };
 
 const MIX_OF: Partial<Record<LookKind, MixKind>> = { type: "type", replace: "replace", suggestion: "suggestion", paste: "paste" };
 
@@ -96,22 +95,36 @@ export function sessionKeys(starts: readonly string[]): readonly string[] {
   });
 }
 
-/** The mix of every session that holds a change, by its key (`sessionKeys`), so the process summary finds it. */
-export function sessionMixes(player: Pick<Extract<ReplayPlayer, { ok: true }>, "entries" | "paragraphHistory">, sessions: readonly ReplaySession[]): ReadonlyMap<string, SessionMix> {
+export type Span = { readonly from: string; readonly to: string };
+
+/** The minutes of every segment of a verified record, in its order: the same ones the server makes the sessions of the summary from. */
+export const segmentSpans = (segments: readonly string[]): readonly Span[] => segments.map((text) => {
+  const { observedStartedAt, observedEndedAt } = JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string };
+  return { from: observedStartedAt, to: observedEndedAt };
+});
+
+/** The session a segment was written in, by its minutes; -1 for one written after the summary was read. */
+const sessionOfSegment = (sessions: readonly Span[], segment: Span): number =>
+  sessions.findIndex((s) => Date.parse(s.from) <= Date.parse(segment.from) && Date.parse(segment.to) <= Date.parse(s.to));
+
+/**
+ * The mix of every session of the summary that holds a change, by its key (`sessionKeys`). The replay's own sessions are not
+ * used: they are openings of the work, and one opening may hold several sessions of the summary or a part of one.
+ */
+export function sessionMixes(player: Pick<Extract<ReplayPlayer, { ok: true }>, "entries" | "paragraphHistory">, segments: readonly Span[], sessions: readonly Span[]): ReadonlyMap<string, SessionMix> {
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
   const histories = historiesOf(changes, player.paragraphHistory);
-  const kinds = lookKinds(changes, changeTexts(histories));
-  const segments = wordsBySegment(histories, new Map(changes.map((c) => [c.index, c.segment])), kinds);
-  const keys = sessionKeys(sessions.map((s) => s.startedAt));
-  return new Map(sessionSpans(sessions, changes).map((span) => {
-    const session = sessions.find((s) => s.number === span.number)!;
-    const sum = none();
-    for (let segment = session.firstIndex; segment <= session.lastIndex; segment += 1) {
-      const words = segments.get(segment);
-      if (words === undefined) continue;
-      for (const kind of MIX_KINDS) sum.added[kind] += words.added[kind];
-      sum.removed += words.removed;
-    }
-    return [keys[sessions.indexOf(session)]!, sum] as const;
-  }));
+  const words = wordsBySegment(histories, new Map(changes.map((c) => [c.index, c.segment])), lookKinds(changes, changeTexts(histories)));
+  const keys = sessionKeys(sessions.map((s) => s.from));
+  const mixes = new Map<string, Tally & { first: number }>();
+  for (const { segment, index } of changes.filter((c, i) => c.segment !== changes[i - 1]?.segment)) {
+    const key = keys[sessionOfSegment(sessions, segments[segment]!)];
+    if (key === undefined) continue;
+    const sum = mixes.get(key) ?? { ...none(), first: index }, tally = words.get(segment);
+    mixes.set(key, sum);
+    if (tally === undefined) continue;
+    for (const kind of MIX_KINDS) sum.added[kind] += tally.added[kind];
+    sum.removed += tally.removed;
+  }
+  return mixes;
 }

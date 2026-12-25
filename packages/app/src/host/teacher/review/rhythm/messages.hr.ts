@@ -3,6 +3,7 @@
 // milliseconds. No verdict, no measure derived from the gaps, nothing about the student (PRODUCT §5 rules 4 and 13).
 export const rhythmMessages = {
   title: "Ritam unosa",
+  lead: "Razmaci pri tipkanju, zapis bez ocjene.",
   intro:
     "Sirovi zapis: kada je zabilježen svaki niz unosa, koliko razmaka ima i koliko je milisekundi trajao svaki razmak. To je zapis, ne ocjena.",
   notProof: "Ritam je zapis o unosu, ne o autorstvu. To nije dokaz autorstva.",

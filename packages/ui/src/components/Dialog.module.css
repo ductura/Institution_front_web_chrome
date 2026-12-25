@@ -289,6 +289,9 @@
 :global(:root[data-editor-look]) .dialog.sheet.wide[aria-modal="true"] {
   width: min(690px, calc(100vw - 28px));
 }
+:global(:root[data-editor-look]) .dialog.sheet.page[aria-modal="true"] {
+  width: min(1120px, calc(100vw - 28px));
+}
 
 :global(:root[data-editor-look][data-theme="dark"]) .dialog.sheet[aria-modal="true"] {
   --pk-edge: #474844;
