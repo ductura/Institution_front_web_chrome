@@ -100,13 +100,25 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
   };
 }
 
+/** What stands closest to the middle of the port. The middle itself can be the bare sheet between two parts, which holds nothing. */
+function nearMiddle(text: Element, port: HTMLElement, box: DOMRect): Element | null {
+  const middle = (box.top + box.bottom) / 2;
+  for (let away = 0; middle + away < box.bottom; away += 8) {
+    for (const y of away === 0 ? [middle] : [middle - away, middle + away]) {
+      const at = port.ownerDocument.elementFromPoint?.((box.left + box.right) / 2, y);
+      if (at && port.contains(at) && !at.contains(text)) return at;
+    }
+  }
+  return null;
+}
+
 /** A new width (a turned phone) draws the pages again a moment later. Whatever the reader has in front of them must stay
  * there, or a tap on the notes under the text lands on an empty page. The caret and the text go first; what stands
  * outside the text (the notes, the literature, the title page) is held by its own element. */
 export function widthAnchor(view: Editor["view"], port: HTMLElement) {
   const box = port.getBoundingClientRect();
-  const seen = view.hasFocus() || port.scrollTop === 0 ? null : port.ownerDocument.elementFromPoint?.((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-  if (!seen || view.dom.contains(seen) || seen.contains(view.dom) || !port.contains(seen)) return zoomAnchor(view, port);
+  const seen = view.hasFocus() || port.scrollTop === 0 ? null : nearMiddle(view.dom, port, box);
+  if (!seen || view.dom.contains(seen)) return zoomAnchor(view, port);
   const y = seen.getBoundingClientRect().top - box.top;
   return () => {
     if (!seen.isConnected) return;

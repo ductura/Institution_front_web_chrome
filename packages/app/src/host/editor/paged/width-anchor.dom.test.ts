@@ -28,6 +28,15 @@ describe("widthAnchor", () => {
     expect(port.scrollTop).toBe(1455);
   });
 
+  it("holds the closest note when the middle of the screen is the bare sheet", () => {
+    const { port, note, place, capture } = below("note");
+    document.elementFromPoint = (_x, y) => (y < 380 ? note : document.querySelector("article"));
+    const restore = capture();
+    place.note += 1155;
+    restore?.();
+    expect(port.scrollTop).toBe(1455);
+  });
+
   it("leaves the text, the caret and the start of the work to the reading line", () => {
     expect(below("text").capture()).toBeUndefined();
     expect(below("note", true).capture()).toBeUndefined();

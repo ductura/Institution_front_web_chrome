@@ -223,7 +223,8 @@ test.describe("touch return from the sheet footnotes", () => {
     await expect(second).toHaveAttribute("data-text", SECOND_NOTE);
   });
 
-  test("the notes stay under the finger while the pages are drawn again after rotation", async ({ page }) => {
+  // 20 px under the upper edge the middle of the screen is the bare sheet between the notes and the literature.
+  for (const below of [50, 20]) test(`the notes ${below} px from the edge stay under the finger while the pages are drawn again after rotation`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openWork(page);
     await insertNote(page, FIRST_NOTE, editor.locator(":scope > p").first());
@@ -232,16 +233,17 @@ test.describe("touch return from the sheet footnotes", () => {
     await expect(list).toContainText(SECOND_NOTE);
     await list.getByRole("button", { name: "Vrati se na bilješku 1 u tekstu" }).tap();
     // The pages follow the new width 250 ms after the screen has turned; the reader is at the notes before that.
-    await page.evaluate(() => {
+    await page.evaluate((below) => {
       const seen: number[] = [];
       (window as unknown as { seen: number[] }).seen = seen;
       const notes = document.getElementById("fnlist")!;
       const watch = () => { seen.push(notes.getBoundingClientRect().top); if (seen.length < 90) requestAnimationFrame(watch); };
       window.addEventListener("resize", () => setTimeout(() => {
-        notes.scrollIntoView({ block: "center", behavior: "instant" });
+        const port = notes.closest("[data-work-scroll]")!;
+        port.scrollBy({ top: notes.getBoundingClientRect().top - port.getBoundingClientRect().top - below, behavior: "instant" });
         requestAnimationFrame(watch);
       }, 80), { once: true });
-    });
+    }, below);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.locator("main > .sheet[data-paged]")).toHaveCount(1);
     const places = () => page.evaluate(() => (window as unknown as { seen: number[] }).seen);
