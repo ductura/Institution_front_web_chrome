@@ -9,6 +9,9 @@
 //   on to the provider's logout, so the provider's own logout form is aborted
 //   like any other write.
 //
+// Two reads are a POST too: their ids go in the body so that they never land
+// in a URL, and the server only reads (READ_POSTS).
+//
 // Limit: the guard is a Playwright context route, which sees HTTP requests
 // only. It does not see WebSocket frames (that would need routeWebSocket); the
 // pages the smoke opens do not open a WebSocket today. A page that adds one
@@ -22,6 +25,15 @@ const SIGN_IN_PATH = /^\/interaction\/[A-Za-z0-9_-]+\/login$/;
 
 /** The web app's sign-out route (auth.logout.post), the one write on the staging web origin. */
 export const LOGOUT_PATH = '/api/v1/auth/logout';
+
+/**
+ * Reads the server takes as a POST (Institution_server, "a reading, a check or a preview" in
+ * server/contracts/request-key-coverage.ts): exact paths, on the staging web origin only.
+ */
+export const READ_POSTS = Object.freeze([
+  '/api/v1/teacher/assignment-submissions',
+  '/api/v1/teacher/assignment-submissions-v2',
+]);
 
 /**
  * True when the smoke may send this request.
@@ -40,7 +52,7 @@ export function requestAllowed(method, url, webOrigin) {
     return false;
   }
   if (target.protocol !== 'https:' || target.search !== '') return false;
-  if (target.origin === new URL(webOrigin).origin) return target.pathname === LOGOUT_PATH;
+  if (target.origin === new URL(webOrigin).origin) return target.pathname === LOGOUT_PATH || READ_POSTS.includes(target.pathname);
   return SIGN_IN_PATH.test(target.pathname);
 }
 
