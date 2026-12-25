@@ -117,7 +117,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
           return `<${tag}${span}${fill ? ` style="background:${esc(fill)}"` : ""}>${esc(cell)}</${tag}>`;
         }).join("")}</tr>`).join("");
-        const title = captionOf(t.table, node.id, node.title), grid = `<table>${rows}</table>`;
+        const widths = node.columnWidths ? `<colgroup>${node.columnWidths.map((w) => `<col style="width:${w / node.columnWidths!.length}%">`).join("")}</colgroup>` : "";
+        const title = captionOf(t.table, node.id, node.title), grid = `<table>${widths}${rows}</table>`;
         return `${captions.table === "below" ? grid + title : title + grid}${sourceOf(node.source)}`;
       }
       case "image": {

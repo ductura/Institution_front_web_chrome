@@ -19,7 +19,7 @@ import { Shape, TableMenus } from "./TableMenus";
 import menuStyles from "./TableMenus.module.css";
 import { tableHr as t } from "./messages.hr.ts";
 import {
-  canMergeRect, cellOfTarget, clampCell, gridTarget, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, writeTable,
+  canMergeRect, cellOfTarget, clampCell, gridTarget, holdsWidths, rectFill, rectOf, selectedTableState, tableAfter, tableTarget, trackTableFocus, wholeLine, withHeaderFill, withRectFill, writeTable,
 } from "./table-edit.ts";
 import { tableAvailability } from "./table-commands.ts";
 import { rememberFill } from "./table-fills.ts";
@@ -160,6 +160,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
       <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
+        onEqual={holdsWidths(target) ? () => { const { columnWidths: _gone, ...equal } = table; apply(equal); } : undefined}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}
         onCaption={() => askForCaption(editor.view.dom, { pos: target.pos })}
@@ -175,6 +176,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
       <p role="status" data-heard="" data-table-announce="">{announce}</p>
       {refused && <p role="alert" data-says="">{t.barRefused}</p>}
     </ObjectPlate>
-    {preview && <ColumnPreview table={preview} close={() => setPreview(null)} />}
+    {preview && <ColumnPreview table={preview} close={() => setPreview(null)}
+      {...(holdsWidths(target) ? { save: (columnWidths: number[]) => apply({ ...table, columnWidths }) } : {})} />}
   </>;
 }

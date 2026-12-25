@@ -134,6 +134,26 @@ describe("LM-E1-WEB local .docx", () => {
       ["<w:tbl>", "Podaci", "Izvor: zbirka", "Prikaz", "<w:drawing>", "Izvor: zbirka"], ["<table>", "Podaci", "Izvor: zbirka", "Prikaz", "<img ", "Izvor: zbirka"]]);
   });
 
+  it("writes the widths of the columns of a v5 table, and equal ones without them", async () => {
+    const table = { type: "table", id: id(3), rows: [["A", "B", "C"], ["spojeno", "", "D"]], header: true, stripes: false, landscape: false, merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }] };
+    const measures = async (node: object) => {
+      const { body } = await docxOf([node]);
+      const print = await exportLocalPrint(await requestOf([node]));
+      if (!print.ok) throw new Error(print.reason);
+      const numbers = (pattern: RegExp) => [...body.matchAll(pattern)].map((m) => Number(m[1]));
+      return { all: numbers(/<w:tblW w:w="(\d+)"/gu)[0]!, grid: numbers(/<w:gridCol w:w="(\d+)"/gu), cells: numbers(/<w:tcW w:w="(\d+)"/gu), cols: [...print.html.matchAll(/<col style="width:([\d.]+)%">/gu)].map((m) => Number(m[1])) };
+    };
+    const own = await measures({ ...table, columnWidths: [150, 50, 100] });
+    expect(own.grid.reduce((a, b) => a + b, 0)).toBe(own.all);
+    expect(own.grid[0]! / own.all).toBeCloseTo(0.5, 2);
+    expect(own.grid[1]! / own.all).toBeCloseTo(1 / 6, 2);
+    expect(own.cells).toEqual([...own.grid, own.grid[0]! + own.grid[1]!, own.grid[2]]);
+    expect(own.cols.map(Math.round)).toEqual([50, 17, 33]);
+    const equal = await measures(table);
+    expect(new Set(equal.grid).size).toBe(1);
+    expect(equal.cols).toEqual([]);
+  });
+
   // Faculty guides draw a table with lines above, under the heading row and below, and none down the sides.
   it("draws a table with three lines and no vertical ones, in the file and on the printed page", async () => {
     const { body } = await docxOf(await work());

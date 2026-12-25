@@ -3,19 +3,17 @@
 import { memo, useRef, useState, type PointerEvent } from "react";
 import { Button, Dialog } from "@ductura/ui";
 import { coveredCells, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops";
+import { equalWidths, moveEdge } from "../../../../../editor-core/src/editor/column-widths.ts";
 import { tableHr as t } from "./messages.hr";
 import styles from "./ColumnPreview.module.css";
 
+/** The narrowest column of the preview, and of a table that keeps its widths. */
+const PREVIEW_MIN = 50, KEPT_MIN = 25;
+
 /** Integer units per column. A resize only borrows from the adjacent column. */
-export function resized(widths: readonly number[], index: number, delta: number): readonly number[] {
-  const a = widths[index], b = widths[index + 1];
-  if (a === undefined || b === undefined || !Number.isFinite(delta)) return widths;
-  const change = Math.min(b - 50, Math.max(50 - a, Math.round(delta)));
-  if (!change) return widths;
-  const next = widths.slice();
-  next[index] = a + change;
-  next[index + 1] = b - change;
-  return next;
+export function resized(widths: readonly number[], index: number, delta: number, min = PREVIEW_MIN): readonly number[] {
+  const next = moveEdge(widths, index, delta, min);
+  return next.every((width, at) => width === widths[at]) ? widths : next;
 }
 
 const Cells = memo(function Cells({ table }: { table: TableState }) {
@@ -34,12 +32,13 @@ const Cells = memo(function Cells({ table }: { table: TableState }) {
 
 type Drag = { id: number; index: number; x: number; full: number; start: readonly number[] };
 
-/** v4 and v5 have no column-width field. Keep the experiment in the dialog. */
-export function ColumnPreview({ table, close }: { table: TableState; close: () => void }) {
+/** ED-POB-65: `save` keeps the widths in the table (document v5); v4 has no field for them, so there they stay a preview. */
+export function ColumnPreview({ table, close, save }: { table: TableState; close: () => void; save?: (widths: number[]) => void }) {
   const count = table.rows[0]!.length;
-  const [widths, setWidths] = useState<readonly number[]>(() => Array<number>(count).fill(100));
+  const [widths, setWidths] = useState<readonly number[]>(() => table.columnWidths ?? equalWidths(count));
   const drag = useRef<Drag | null>(null);
-  const total = 100 * count;
+  const total = 100 * count, min = save ? KEPT_MIN : PREVIEW_MIN;
+  const title = save ? t.widths : t.previewTitle;
   function end(e: PointerEvent<HTMLButtonElement>) {
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
@@ -47,18 +46,18 @@ export function ColumnPreview({ table, close }: { table: TableState; close: () =
     if (e.type !== "pointerup" || d.full !== e.currentTarget.parentElement?.getBoundingClientRect().width) setWidths(d.start);
   }
   let edge = 0;
-  return <Dialog open sheet wide title={t.previewTitle} onClose={close} actions={<>
-    <Button tone="quiet" onClick={() => setWidths(Array<number>(count).fill(100))}>{t.equal}</Button>
-    <Button onClick={close}>{t.previewClose}</Button>
+  return <Dialog open sheet wide title={title} onClose={close} actions={<>
+    <Button tone="quiet" onClick={() => setWidths(equalWidths(count))}>{t.equal}</Button>
+    {save ? <Button onClick={() => { save([...widths]); close(); }}>{t.saveWidths}</Button> : <Button onClick={close}>{t.previewClose}</Button>}
   </>}>
-    <p className={styles.hint}>{t.previewHint}</p>
+    <p className={styles.hint}>{save ? t.widthsHint : t.previewHint}</p>
     <div className={styles.viewport}>
       <div className={styles.ruler} style={{ minWidth: count * 88 }}>
         {widths.slice(0, -1).map((w, index) => {
           edge += w;
-          const maximum = w + widths[index + 1]! - 50;
+          const maximum = w + widths[index + 1]! - Math.min(min, widths[index + 1]!);
           return <button type="button" key={index} role="slider" aria-label={t.columnSize(index + 1)}
-            aria-valuemin={50} aria-valuemax={maximum} aria-valuenow={w} aria-valuetext={t.share(w / count)}
+            aria-valuemin={Math.min(min, w)} aria-valuemax={maximum} aria-valuenow={w} aria-valuetext={t.share(w / count)}
             style={{ left: edge / total * 100 + "%" }}
             onPointerDown={(e) => {
               if (drag.current || e.button !== 0) return;
@@ -69,7 +68,7 @@ export function ColumnPreview({ table, close }: { table: TableState; close: () =
             }}
             onPointerMove={(e) => {
               const d = drag.current;
-              if (d && d.id === e.pointerId) setWidths(resized(d.start, d.index, (e.clientX - d.x) * total / d.full));
+              if (d && d.id === e.pointerId) setWidths(resized(d.start, d.index, (e.clientX - d.x) * total / d.full, min));
             }}
             onPointerCancel={end} onPointerUp={end} onLostPointerCapture={end}
             onKeyDown={(e) => {
@@ -77,11 +76,11 @@ export function ColumnPreview({ table, close }: { table: TableState; close: () =
               const step = e.shiftKey ? 10 : 1;
               const change = e.key === "ArrowRight" || e.key === "ArrowUp" ? step
                 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -step
-                : e.key === "Home" ? 50 - w : e.key === "End" ? maximum - w : null;
-              if (change !== null) { e.preventDefault(); setWidths(resized(widths, index, change)); }
+                : e.key === "Home" ? min - w : e.key === "End" ? maximum - w : null;
+              if (change !== null) { e.preventDefault(); setWidths(resized(widths, index, change, min)); }
             }}>↔</button>;
         })}
-        <table aria-label={t.previewTitle}>
+        <table aria-label={title}>
           <colgroup>{widths.map((w, i) => <col key={i} style={{ width: w / count + "%" }} />)}</colgroup>
           <Cells table={table} />
         </table>

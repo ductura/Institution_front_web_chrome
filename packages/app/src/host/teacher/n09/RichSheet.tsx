@@ -37,6 +37,7 @@ function Grid({ node }: { node: TableNode }) {
   }
   return <><table data-stripes={node.stripes}>
     <caption>{text.tableLabel}{node.title && ", " + node.title}</caption>
+    {node.columnWidths && <colgroup>{node.columnWidths.map((width, c) => <col key={c} style={{ width: `${width / node.columnWidths!.length}%` }} />)}</colgroup>}
     <tbody>{node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
       if (span === null) return null;

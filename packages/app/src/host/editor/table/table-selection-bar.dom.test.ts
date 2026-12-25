@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { tableImageMessages } from "../../../../../../src/components/editor/rich/table-image/messages.hr";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { TableSelectionBar } from "./TableSelectionBar";
 import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
@@ -29,11 +29,11 @@ let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; document.body.innerHTML = ""; });
 
-async function render(version: 3 | 4, rows = [["a", "b"], ["c", "d"]], editable = true) {
+async function render(version: 3 | 4 | 5, rows = [["a", "b"], ["c", "d"]], editable = true) {
   const element = document.createElement("div");
   document.body.append(element);
-  editor = new Editor(version === 4
-    ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content: content(rows), editable }
+  editor = new Editor(version >= 4
+    ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), content: content(rows), editable }
     : { element, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph" }] }, editable });
   mount = document.createElement("div");
   document.body.append(mount);
@@ -189,5 +189,24 @@ describe("ColumnPreview", () => {
     expect(slider.getAttribute("aria-valuenow")).toBe("100");
     await press(tableHr.previewClose);
     expect(editor!.state.doc).toBe(before);
+  });
+
+  it("keeps the widths in a v5 table, set with the keyboard, and makes the columns equal again", async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await render(5);
+    await select();
+    const widths = () => editor!.state.doc.firstChild!.attrs["columnWidths"] as unknown;
+    expect(await barItem(tableHr.previewTitle)).toBeUndefined();
+    expect((await barItem(tableHr.equalColumns))!.getAttribute("aria-disabled")).toBe("true");
+    await press(tableHr.widths);
+    const slider = document.querySelector<HTMLElement>('dialog [role="slider"]')!;
+    act(() => { slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true })); });
+    expect(widths()).toBeNull();
+    await press(tableHr.saveWidths);
+    expect(widths()).toEqual([110, 90]);
+    expect(rowsNow()).toEqual([["a", "b"], ["c", "d"]]);
+    await press(tableHr.equalColumns);
+    expect(widths()).toBeNull();
   });
 });

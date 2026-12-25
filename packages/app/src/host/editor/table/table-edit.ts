@@ -6,6 +6,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { blockAtomFromAttrs } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import { storedWidths } from "../../../../../editor-core/src/editor/column-widths.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import {
   addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, canMergeText, coveredCells, deleteColumn, deleteRow, mergeCells, setCellFill, setHeader, setHeaderFill,
@@ -27,7 +28,7 @@ export function tableTarget(editor: Editor | null): { pos: number; attrs: Record
   return gridTarget(editor, focusedGrid ?? lastGrid.get(editor));
 }
 
-type TableTarget = { pos: number; attrs: Record<string, unknown> };
+export type TableTarget = { pos: number; attrs: Record<string, unknown> };
 
 /** The table block a drawn grid belongs to. */
 export function gridTarget(editor: Editor, grid: HTMLElement | null | undefined): TableTarget | null {
@@ -122,6 +123,7 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(typeof fields.headerFill === "string" ? { headerFill: fields.headerFill } : {}),
     ...(Array.isArray(fields.cellFills) ? { cellFills: fields.cellFills as never } : {}),
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
+    ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
   };
 }
 
@@ -203,6 +205,9 @@ export function rectFill(table: TableState, rect: Rect): string | null {
   return colours.size > 1 ? "mixed" : [...colours][0] ?? null;
 }
 
+/** Only a work in document v5 keeps the widths of its columns. */
+export const holdsWidths = (target: TableTarget): boolean => "columnWidths" in target.attrs;
+
 /** Writes the edited table into the table block in use; false when the document refuses it (nothing changes). */
 export function writeTable(editor: Editor | null, table: TableState, target: TableTarget | null = tableTarget(editor)): boolean {
   if (!editor || !target) return false;
@@ -211,6 +216,7 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
   return editor.chain().command(({ tr }) => { closeHistory(tr); return true; }).updateBlockAtomAt(target.pos, {
     rows: table.rows, header: table.header, stripes: table.stripes, landscape: table.landscape,
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
+    ...(holdsWidths(target) ? { columnWidths: table.columnWidths ? storedWidths(table.columnWidths) : null } : {}),
   }).run();
 }
 

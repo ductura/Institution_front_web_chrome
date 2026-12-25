@@ -6,6 +6,7 @@
  */
 
 import type { TableCellFill, TableMerge } from "@/domain/document/schema";
+import { widthsWithColumn, widthsWithoutColumn } from "../../../../../packages/editor-core/src/editor/column-widths.ts";
 
 export const MAX_TABLE_CELLS = 3000;
 export const MAX_CELL_CODE_POINTS = 1000;
@@ -18,6 +19,8 @@ export type TableState = {
   headerFill?: string;
   cellFills?: TableCellFill[];
   merges?: TableMerge[];
+  /** Document v5 only: one share per column (column-widths.ts). */
+  columnWidths?: number[];
 };
 
 export type Cell = { row: number; column: number };
@@ -76,7 +79,8 @@ function insertAt(t: TableState, axis: Axis, at: number): TableState {
     axis === "row"
       ? [...t.rows.slice(0, at), Array.from({ length: width(t) }, () => ""), ...t.rows.slice(at)]
       : t.rows.map((r) => [...r.slice(0, at), "", ...r.slice(at)]);
-  return tidied({ ...t, rows }, merges, fills);
+  const widths = axis === "column" && t.columnWidths ? { columnWidths: widthsWithColumn(t.columnWidths, at) } : {};
+  return tidied({ ...t, rows, ...widths }, merges, fills);
 }
 
 function removeAt(t: TableState, axis: Axis, at: number): TableState {
@@ -105,7 +109,8 @@ function removeAt(t: TableState, axis: Axis, at: number): TableState {
     .map((f) => (f[axis] > at ? { ...f, [axis]: f[axis] - 1 } : f));
   const next =
     axis === "row" ? rows.filter((_, i) => i !== at) : rows.map((r) => r.filter((_, i) => i !== at));
-  return tidied({ ...t, rows: next }, merges, keptFills);
+  const widths = axis === "column" && t.columnWidths ? { columnWidths: widthsWithoutColumn(t.columnWidths, at) } : {};
+  return tidied({ ...t, rows: next, ...widths }, merges, keptFills);
 }
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));

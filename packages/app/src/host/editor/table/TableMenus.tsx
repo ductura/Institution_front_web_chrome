@@ -74,12 +74,14 @@ function useNarrow(): boolean {
 
 const on = (active: boolean | undefined, label: string) => (active ? `✓ ${label}` : label);
 
-export function TableMenus({ table, cell, canMerge, chosenFill, picking, onAction, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
+export function TableMenus({ table, cell, canMerge, chosenFill, picking, onAction, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview, onEqual }: {
   table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
   onAction: (action: TableAction) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
   onRange: () => void; onCaption: () => void; onConvert: () => void; onPreview: () => void;
+  /** Given only where the document keeps the widths of the columns. */
+  onEqual: (() => void) | undefined;
 }) {
   const merged = (table.merges ?? []).some((m) => cell.row >= m.row && cell.row < m.row + m.rowSpan && cell.column >= m.column && cell.column < m.column + m.columnSpan);
   const covered = chosenFill === undefined && coveredCells(table).has(`${cell.row},${cell.column}`);
@@ -104,15 +106,20 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
     else if (id === "caption") onCaption();
     else if (id === "range") onRange();
     else if (id === "preview") onPreview();
+    else if (id === "equal") onEqual?.();
     else if (id === "convert") onConvert();
     else if (id === "keys") requestShortcutList();
     else onAction(id as TableAction);
   };
   const addRow = canAddRow(table), addColumn = canAddColumn(table), dropRow = canDeleteRow(table), dropColumn = canDeleteColumn(table);
   const narrow = useNarrow();
+  const oneColumn = (table.rows[0]?.length ?? 0) < 2;
+  const widths: MenuEntry[] = oneColumn || !onEqual ? [] : [
+    { kind: "separator" }, { kind: "item", id: "preview", label: t.widths }, { kind: "item", id: "equal", label: t.equalColumns, disabled: !table.columnWidths },
+  ];
   const look: MenuEntry[] = [
     item("header", on(table.header, names.header)), item("stripes", on(table.stripes, names.stripes)), item("landscape", on(table.landscape, names.landscape)),
-    ...((table.rows[0]?.length ?? 0) < 2 ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
+    ...(oneColumn || onEqual ? [] : [{ kind: "item" as const, id: "preview", label: t.previewTitle }]),
   ];
   const recent = recentFills();
   /** The one colour of the whole row or column of the cell, or "mixed". */
@@ -128,7 +135,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
       ]} />
       <BarMenu label={t.columnMenu} icon={<Shape name="column" />} onSelect={run} entries={[
         { kind: "heading", label: t.columnAt(cell.column + 1) },
-        item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge),
+        item("columnBefore", names.columnBefore, addColumn), item("columnAdd", names.columnAdd, addColumn), ...why(!addColumn, names.tooLarge), ...widths,
         { kind: "separator" }, { kind: "heading", label: t.columnFill }, ...colours("columnFill:", lineFill("column"), true),
         { kind: "separator" }, ...why(!dropColumn, names.lastColumn), remove("columnDelete", names.columnDelete, dropColumn),
       ]} />

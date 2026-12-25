@@ -21,6 +21,10 @@
   .ProseMirror [data-atom="table"] [data-empty-caption]::after { content: attr(data-empty-caption); opacity: 0.5; }
   .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty)::after { margin-inline-start: 0.3em; }
 }
+/* ED-POB-65: the line between two columns, under the mouse and while it is dragged. */
+.ProseMirror [data-atom="table"] { position: relative; }
+.ProseMirror [data-atom="table"][data-column-edge] :is(td, th) { cursor: col-resize; }
+.ProseMirror [data-atom="table"] > [data-column-line] { position: absolute; inline-size: 2px; margin-inline-start: -1px; background: var(--accent); pointer-events: none; }
 @media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
 .ProseMirror [data-atom="table"] :is(td, th)[style*="background-color"] { color: #191917; }

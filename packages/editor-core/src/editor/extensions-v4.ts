@@ -52,6 +52,7 @@ import { writeBetweenBlocks } from "./block-gap";
 import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
+import { areColumnWidths } from "../document/document/validate-table-v4";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { sourceLine } from "../document/source-line";
 import {
@@ -545,9 +546,14 @@ export const BlockAtomCommands = Extension.create({
           const target = tr.doc.nodeAt(pos);
           if (!target || !isBlockAtomType(target.type.name)) return false;
           const type = target.type.name as BlockAtomType;
-          const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...fields }));
+          // The widths are a field of v5 only, which the check below does not know.
+          const { columnWidths, ...known } = fields;
+          const node = validBlockAtom(type, tidyFields({ ...blockAtomFromAttrs(type, target.attrs), ...known }));
           if (!node) return false;
-          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node) }));
+          const widths = columnWidths === undefined ? {} : { columnWidths };
+          if (columnWidths !== undefined && !("columnWidths" in target.attrs)) return false;
+          if (columnWidths !== undefined && columnWidths !== null && !(node.type === "table" && areColumnWidths(columnWidths, node.rows[0]!.length))) return false;
+          if (dispatch) tr.setNodeMarkup(pos, undefined, fittingAttrs({ ...target.attrs, ...blockAtomToAttrs(node), ...widths }));
           return true;
         },
     };

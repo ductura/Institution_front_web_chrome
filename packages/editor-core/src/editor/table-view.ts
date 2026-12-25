@@ -22,6 +22,7 @@ import { DOMSerializer } from "@tiptap/pm/model";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import { asRangeEmptied, registerTable } from "./cell-source";
+import { createColumnResize, drawWidths } from "./column-resize";
 import { createTableRange, type TableRect } from "./table-range";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
@@ -75,6 +76,9 @@ export function createTableView(deps: TableViewDeps) {
     const fields = () => deps.fieldsOf(node.attrs);
     const rows = () => (fields().rows ?? []) as string[][];
     const editable = () => editor.isEditable;
+    // Only a v5 table has widths (the attribute exists); they are drawn apart from the grid, so a change keeps the caret.
+    const holdsWidths = () => "columnWidths" in node.attrs;
+    const widths = () => (Array.isArray(node.attrs.columnWidths) ? (node.attrs.columnWidths as number[]) : null);
 
     /** The places of a missing title and source; they are drawn only, the document has neither. */
     function emptyCaptions(live: boolean): void {
@@ -116,7 +120,17 @@ export function createTableView(deps: TableViewDeps) {
         }
       });
       range.redrawn();
+      drawWidths(dom, widths());
+      columns.redrawn();
     }
+    const columns = createColumnResize(dom, {
+      widths: () => (editable() && holdsWidths() ? widths() : undefined),
+      cellFrom,
+      commit(next) {
+        const pos = getPos();
+        if (pos !== undefined) view.dispatch(closeHistory(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, columnWidths: next })));
+      },
+    });
     const range = createTableRange(dom, { editable, cellFrom, neighbour, focusCell, atEdge, empty });
     // The work can become read-only (or editable) while the table stays: the cells follow.
     let wasEditable = editable();
@@ -386,6 +400,7 @@ export function createTableView(deps: TableViewDeps) {
           return true;
         }
         dom.setAttribute("data-fields", JSON.stringify(fields()));
+        drawWidths(dom, widths());
         const active = cellFrom(dom.ownerDocument.activeElement);
         for (const cell of cellsOf(dom)) {
           const { row, column } = gridOf(cell);
@@ -404,6 +419,7 @@ export function createTableView(deps: TableViewDeps) {
       },
       destroy(): void {
         range.destroy();
+        columns.destroy();
         editor.off("transaction", onTransaction);
         editor.off("update", onTransaction);
         dom.removeEventListener("copy", onCopy);
