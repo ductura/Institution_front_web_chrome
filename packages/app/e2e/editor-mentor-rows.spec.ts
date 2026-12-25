@@ -64,6 +64,13 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     await voice.getByRole("button", { name: "Zatvori" }).last().click();
     await expect(voice).toBeHidden();
     await page.locator("#right-tab-work:visible").click();
+    const stop = page.getByRole("button", { name: "Označi dokle sam stao" }).locator("..");
+    await stop.scrollIntoViewIfNeeded();
+    // The buttons of "Dokle sam stao" stand apart, side by side or in two lines.
+    expect(await stop.evaluate((group) => {
+      const all = [...group.children].map((button) => button.getBoundingClientRect());
+      return all.length > 1 && all.slice(1).every((box, i) => box.left - all[i]!.right >= 8 || box.top - all[i]!.bottom >= 8);
+    })).toBe(true);
     const row = page.getByRole("button", { name: /^Portfelj napretka/u });
     await row.scrollIntoViewIfNeeded();
     if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/rad-${width}-${theme}.png`, animations: "disabled", caret: "hide" });

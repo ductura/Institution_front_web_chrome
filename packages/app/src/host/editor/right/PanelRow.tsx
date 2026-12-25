@@ -6,7 +6,7 @@ import { StudentPanelIcon } from "./StudentPanelIcon";
 export function PanelRow({ icon, name, count, title, onClick }: {
   icon: ComponentProps<typeof StudentPanelIcon>["name"]; name: string; count?: number | undefined; title?: string; onClick: () => void;
 }) {
-  return <button type="button" className="mentor-tab__row" aria-haspopup="dialog" title={title} onClick={onClick}>
+  return <button type="button" className="mentor-tab__row" data-row={icon} aria-haspopup="dialog" title={title} onClick={onClick}>
     <StudentPanelIcon name={icon} className="mentor-tab__clip" />
     <span>{name}</span>{count !== undefined && <b>{count}</b>}
     <StudentPanelIcon name="go" size={16} />
