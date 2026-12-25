@@ -7,7 +7,7 @@ import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
-import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
+import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
 import { renderTex } from "../../../editor/formula/render.ts";
 import { v4ViewMessages as text } from "./messages.hr";
@@ -77,9 +77,9 @@ function Block({ node, number, marks }: {
   }
 }
 
-/** A v5 list item's level (1 or 2) as an indent the reader sees; level 0 and every v1 to v4 item stay as they were. */
+/** A v5 list item's level (1 to 8) as an indent the reader sees; level 0 and every v1 to v4 item stay as they were. */
 function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { marginInlineStart: string } } {
-  const level = node.level === 1 || node.level === 2 ? node.level : 0;
+  const level = listLevelOf(node.level);
   return level === 0 ? {} : { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } };
 }
 

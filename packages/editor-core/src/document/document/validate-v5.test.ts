@@ -5,7 +5,7 @@ import { validateDocumentV4, validateDocumentV5 } from "./validate-v4";
 
 // Document v5 (ED-OGL-POPISI): the v4 family with the list level, the
 // paragraph's alignment and indent, the strike mark and the image's
-// alternative text. A default is never written: it is the absent field.
+// alternative text. A default that is written (0, left) is valid and stays.
 // Synthetic data only.
 
 const P = "11111111-1111-4111-8111-111111111111";
@@ -48,31 +48,32 @@ describe("document v5", () => {
     );
   });
 
-  it("takes a list level 1 or 2; level 0 is the absent field", () => {
+  it("takes a list level 0 to 8, and keeps a written 0", () => {
     accepts(
       doc(
         5,
         { type: "bulletItem", id: P, children: [text("a")] },
-        { type: "bulletItem", id: Q, level: 1, children: [text("b")] },
-        { type: "orderedItem", id: R, level: 2, children: [text("c")] },
+        { type: "bulletItem", id: Q, level: 0, children: [text("b")] },
+        { type: "orderedItem", id: R, level: 8, children: [text("c")] },
       ),
     );
-    for (const level of [0, 3, -1, 1.5, "1", null]) {
+    for (const level of [9, -1, -0, 1.5, "1", null]) {
       expect(errorsOf(doc(5, { type: "orderedItem", id: P, level, children: [] }))).toEqual([
         ["$.nodes[0].level", "LIST_LEVEL_INVALID"],
       ]);
     }
   });
 
-  it("takes a paragraph's alignment and indent; left and 0 are the absent fields", () => {
-    accepts(doc(5, { type: "paragraph", id: P, align: "justify", indent: 4, children: [] }));
+  it("takes a paragraph's alignment and indent, and keeps a written left and 0", () => {
+    accepts(doc(5, { type: "paragraph", id: P, align: "justify", indent: 5, children: [] }));
     accepts(doc(5, { type: "paragraph", id: P, align: "center", children: [] }));
-    for (const align of ["left", "middle", 1, null]) {
+    accepts(doc(5, { type: "paragraph", id: P, align: "left", indent: 0, children: [] }));
+    for (const align of ["LEFT", "middle", 1, null]) {
       expect(errorsOf(doc(5, { type: "paragraph", id: P, align, children: [] }))).toEqual([
         ["$.nodes[0].align", "PARAGRAPH_ALIGN_INVALID"],
       ]);
     }
-    for (const indent of [0, 5, 1.5, "1"]) {
+    for (const indent of [6, -1, -0, 1.5, "1", null]) {
       expect(errorsOf(doc(5, { type: "paragraph", id: P, indent, children: [] }))).toEqual([
         ["$.nodes[0].indent", "PARAGRAPH_INDENT_INVALID"],
       ]);

@@ -4,6 +4,7 @@
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
 import {
@@ -237,8 +238,8 @@ function titleBlocks(model: TitlePageModel): string {
 /** numId 1 is the bullets; every restart of a numbered list is one more number with its own starts. */
 function numberLists(places: readonly ListPlace[]) {
   const starts: number[][] = [];
-  const used = [0, 0, 0];
-  const counts = [0, 0, 0];
+  const used = LIST_LEVELS.map(() => 0);
+  const counts = LIST_LEVELS.map(() => 0);
   const ids = places.map((place) => {
     if (!place) { counts.fill(0); return 0; }
     counts.fill(0, place.level + 1);
@@ -257,14 +258,13 @@ function numberLists(places: readonly ListPlace[]) {
   return { ids, starts };
 }
 
-const LEVELS = [0, 1, 2] as const;
 function numberingXml(starts: readonly number[][]): string {
   const level = (i: number, format: string, text: string) =>
     `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
-  const bullets = LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i]!)).join("");
-  const decimals = level(0, "decimal", "%1.") + level(1, "lowerLetter", "%2)") + level(2, "lowerRoman", "%3.");
+  const bullets = LIST_LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i % 3]!)).join("");
+  const decimals = LIST_LEVELS.map((i) => level(i, ["decimal", "lowerLetter", "lowerRoman"][i % 3]!, `%${i + 1}${i % 3 === 1 ? ")" : "."}`)).join("");
   const nums = starts.map((from, i) =>
-    `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
+    `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/>${LIST_LEVELS.map((l) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${from[l]}"/></w:lvlOverride>`).join("")}</w:num>`).join("");
   return `${HEAD}<w:numbering ${NS}><w:abstractNum w:abstractNumId="0">${bullets}</w:abstractNum><w:abstractNum w:abstractNumId="1">${decimals}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums}</w:numbering>`;
 }
 
