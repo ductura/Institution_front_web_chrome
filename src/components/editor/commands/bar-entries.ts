@@ -19,7 +19,7 @@ const onPhone = <T>(entries: Readonly<Record<string, T>>): Record<string, T> =>
 export const SAME: Readonly<Record<string, string>> = {
   undo: "undo", redo: "redo", bold: "bold", italic: "italic", underline: "underline", bulletList: "bulletItem", numberedList: "numberedList",
   quote: "quote", strike: "sample:strike", sub: "sample:sub", sup: "sample:sup", clean: "sample:clean", marker: "sample:highlight",
-  "row:cite": "cite", "row:comment": "comment", "row:hole": "hole", "row:find": "find", "row:focus": "focus", "row:export": "sample:export",
+  "row:cite": "cite", "row:footnote": "footnote", "row:table": "table", "row:char": "specialChar", "row:comment": "comment", "row:hole": "hole", "row:find": "find", "row:focus": "focus", "row:export": "sample:export",
   ...onPhone({ lekta: "sample:lekta", "reading-view": "sample:mode:read", "self-note": "noteSelf" }),
   "reading-settings": "reading", customise: "customise",
 };
@@ -29,7 +29,7 @@ const GROUP: Readonly<Record<string, PaletteGroup>> = {
   undo: "Oblikovanje", redo: "Oblikovanje", bold: "Oblikovanje", italic: "Oblikovanje", underline: "Oblikovanje", strike: "Oblikovanje",
   sub: "Oblikovanje", sup: "Oblikovanje", clean: "Oblikovanje", look: "Oblikovanje", marker: "Oblikovanje", bulletList: "Oblikovanje", numberedList: "Oblikovanje",
   quote: "Oblikovanje", block: "Pisanje", "row:marks": "Pisanje", "row:convert": "Oblikovanje", "row:insert": "Umetanje", "row:cite": "Umetanje",
-  "row:hole": "Umetanje", "row:comment": "Uz tekst", "row:find": "Uz tekst", "row:send": "Rad", "row:export": "Rad",
+  "row:hole": "Umetanje", "row:footnote": "Umetanje", "row:table": "Umetanje", "row:char": "Umetanje", "row:align": "Oblikovanje", "row:comment": "Uz tekst", "row:find": "Uz tekst", "row:send": "Rad", "row:export": "Rad",
   "row:counter:cntHole": "Uz tekst", "row:counter:cntCmt": "Uz tekst", "row:counter:cntSrc": "Uz tekst",
   ...onPhone<PaletteGroup>({ lekta: "Rad", words: "Rad", "self-note": "Uz tekst" }),
 };

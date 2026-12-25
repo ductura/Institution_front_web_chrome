@@ -25,6 +25,10 @@ export const commentsHr = {
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
   show: "Pokaži u tekstu",
   rework: "Doradi",
+  /** The rest of the open comments, under the one shown whole. */
+  waiting: "Čeka Vas još",
+  nextWaiting: "Dalje",
+  openCard: (text: string) => `Otvori komentar: ${text}`,
   cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",

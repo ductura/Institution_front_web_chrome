@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/core";
 
-import { InfoBox, Note } from "../../../../../../src/components/editor/panels/parts";
+import { Group, InfoBox, Note } from "../../../../../../src/components/editor/panels/parts";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 import { instructionsOf, useAssignmentNotice } from "../assistant-rules/assistant-rules";
@@ -21,7 +21,7 @@ import { assistantHeadHr } from "./head.messages.hr";
 
 type RowId = "outline" | "seams" | "terms" | "shape" | "readAloud" | "helpWriting" | "holes" | "notes" | "defense" | "timer";
 
-/** The sample's row order and glyphs (tools.js `cmds`, workspace.js `assistPane`). */
+/** The first five look at the student's own text, the rest help with the writing. The sample's row order and glyphs (tools.js `cmds`, workspace.js `assistPane`). */
 export const GUIDANCE_ROWS: readonly { readonly id: RowId; readonly icon: GuidanceGlyph }[] = [
   { id: "outline", icon: "ScanText" },
   { id: "seams", icon: "Waypoints" },
@@ -59,7 +59,9 @@ export function AssistantGuidance({ editor, assignmentId }: { editor: Editor | n
       {instructions && <InfoBox title={t.instructions}>{instructions}</InfoBox>}
       <Note>{assistantHeadHr.note}</Note>
       <InfoBox title={name ?? t.noChapter}>{promptFor(name)}</InfoBox>
-      {GUIDANCE_ROWS.map((row) => <GuidanceEntry key={row.id} id={row.id} icon={row.icon} title={t[row.id]} onClick={run[row.id]} />)}
+      {([[t.groupText, GUIDANCE_ROWS.slice(0, 5)], [t.groupWriting, GUIDANCE_ROWS.slice(5)]] as const).map(([title, rows]) => <Group key={title} title={title}>
+        {rows.map((row) => <GuidanceEntry key={row.id} id={row.id} icon={row.icon} title={t[row.id]} onClick={run[row.id]} />)}
+      </Group>)}
       {editor && dialog === "voice" && <ReadAloudDialog open editor={editor} onClose={() => setDialog(null)} />}
       {editor && dialog === "defense" && <DefenseDialog editor={editor} onClose={() => setDialog(null)} />}
     </>

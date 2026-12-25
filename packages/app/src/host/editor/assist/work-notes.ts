@@ -19,11 +19,15 @@ export type WorkNotes = {
   readonly targets: Readonly<Record<string, number>>;
   readonly plans: Readonly<Record<string, readonly string[]>>;
   readonly todos: Readonly<Record<string, readonly Todo[]>>;
+  /** Questions for the next consultation, collected beside a chapter while writing ("Priprema za konzultacije" lists them). */
+  readonly questions: Readonly<Record<string, readonly Todo[]>>;
+  /** "Kako pisati": the points of the chapter's guidance the student has ticked, by point id. */
+  readonly covered: Readonly<Record<string, readonly string[]>>;
   readonly lastChapterId: string | null;
   readonly selfNote: string;
 };
 
-export const EMPTY_NOTES: WorkNotes = { thesis: "", roles: {}, targets: {}, plans: {}, todos: {}, lastChapterId: null, selfNote: "" };
+export const EMPTY_NOTES: WorkNotes = { thesis: "", roles: {}, targets: {}, plans: {}, todos: {}, questions: {}, covered: {}, lastChapterId: null, selfNote: "" };
 
 export const notesKey = (workId: string) => `ductura.writing-help.${workId}`;
 
@@ -34,6 +38,16 @@ export const cardsKey = (workId: string) => `${notesKey(workId)}.cards`;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu;
 export const clean = (text: string, max: number) => text.replace(CONTROL, "").slice(0, max);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function itemsOf(value: unknown): Record<string, Todo[]> {
+  const items: Record<string, Todo[]> = {};
+  if (!isRecord(value)) return items;
+  for (const [k, v] of Object.entries(value)) {
+    if (!Array.isArray(v)) continue;
+    items[k] = v.flatMap((x) => (isRecord(x) && typeof x.id === "string" && typeof x.text === "string" && x.text.trim() !== "" ? [{ id: x.id.slice(0, 40), text: clean(x.text, LIMITS.line), done: x.done === true }] : [])).slice(0, LIMITS.todos);
+  }
+  return items;
+}
 
 /** Anything malformed is dropped field by field; a broken store never breaks the editor. */
 export function parseNotes(raw: string | null | undefined): WorkNotes {
@@ -47,16 +61,13 @@ export function parseNotes(raw: string | null | undefined): WorkNotes {
   if (isRecord(value.targets)) for (const [k, v] of Object.entries(value.targets)) if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) targets[k] = v;
   const plans: Record<string, string[]> = {};
   if (isRecord(value.plans)) for (const [k, v] of Object.entries(value.plans)) if (Array.isArray(v)) plans[k] = v.filter((x): x is string => typeof x === "string").map((x) => clean(x, LIMITS.line)).filter((x) => x.trim() !== "").slice(0, LIMITS.plan);
-  const todos: Record<string, Todo[]> = {};
-  if (isRecord(value.todos)) {
-    for (const [k, v] of Object.entries(value.todos)) {
-      if (!Array.isArray(v)) continue;
-      todos[k] = v.flatMap((x) => (isRecord(x) && typeof x.id === "string" && typeof x.text === "string" && x.text.trim() !== "" ? [{ id: x.id.slice(0, 40), text: clean(x.text, LIMITS.line), done: x.done === true }] : [])).slice(0, LIMITS.todos);
-    }
-  }
+  const todos = itemsOf(value.todos);
+  const questions = itemsOf(value.questions);
+  const covered: Record<string, string[]> = {};
+  if (isRecord(value.covered)) for (const [k, v] of Object.entries(value.covered)) if (Array.isArray(v)) covered[k] = v.filter((x): x is string => typeof x === "string").map((x) => clean(x, 40)).slice(0, LIMITS.plan);
   return {
     thesis: typeof value.thesis === "string" ? clean(value.thesis, LIMITS.thesis) : "",
-    roles, targets, plans, todos,
+    roles, targets, plans, todos, questions, covered,
     lastChapterId: typeof value.lastChapterId === "string" ? value.lastChapterId : null,
     selfNote: typeof value.selfNote === "string" ? clean(value.selfNote, LIMITS.note) : "",
   };
@@ -77,7 +88,7 @@ export function saveNotes(storage: NoteStorage | null, workId: string, notes: Wo
 export function pruneNotes(notes: WorkNotes, liveIds: readonly string[]): WorkNotes {
   const live = new Set(liveIds);
   const keep = <T>(record: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(record).filter(([k]) => live.has(k)));
-  return { ...notes, roles: keep(notes.roles) as Roles, targets: keep(notes.targets), plans: keep(notes.plans), todos: keep(notes.todos), lastChapterId: notes.lastChapterId && live.has(notes.lastChapterId) ? notes.lastChapterId : null };
+  return { ...notes, roles: keep(notes.roles) as Roles, targets: keep(notes.targets), plans: keep(notes.plans), todos: keep(notes.todos), questions: keep(notes.questions), covered: keep(notes.covered), lastChapterId: notes.lastChapterId && live.has(notes.lastChapterId) ? notes.lastChapterId : null };
 }
 
 export const withThesis = (n: WorkNotes, text: string): WorkNotes => ({ ...n, thesis: clean(text, LIMITS.thesis) });
@@ -108,6 +119,25 @@ export function withTodoRemoved(n: WorkNotes, id: string, todoId: string): WorkN
   return { ...n, todos: { ...n.todos, [id]: (n.todos[id] ?? []).filter((x) => x.id !== todoId) } };
 }
 
+export function withQuestionAdded(n: WorkNotes, id: string, text: string, newId: string): WorkNotes {
+  const t = clean(text, LIMITS.line).trim();
+  const current = n.questions[id] ?? [];
+  if (t === "" || current.length >= LIMITS.todos) return n;
+  return { ...n, questions: { ...n.questions, [id]: [...current, { id: newId, text: t, done: false }] } };
+}
+
+export function withQuestionRemoved(n: WorkNotes, id: string, questionId: string): WorkNotes {
+  return { ...n, questions: { ...n.questions, [id]: (n.questions[id] ?? []).filter((x) => x.id !== questionId) } };
+}
+
+/** Every collected question in one list, as the preparation for the consultation takes them. */
+export const allQuestions = (n: WorkNotes): string[] => Object.values(n.questions).flatMap((list) => list.map((x) => x.text));
+
+export function withCovered(n: WorkNotes, id: string, point: string, on: boolean): WorkNotes {
+  const rest = (n.covered[id] ?? []).filter((x) => x !== point);
+  return { ...n, covered: { ...n.covered, [id]: on ? [...rest, point] : rest } };
+}
+
 export const openTodos = (n: WorkNotes, id: string) => (n.todos[id] ?? []).filter((x) => !x.done);
 
 /** A plan item counts as "in the text" when half of its stems (>= 5 letters) occur there (plus.js; only from 150 words on). */
@@ -131,4 +161,9 @@ export function saveSelfNote(storage: NoteStorage | null, workId: string, text: 
     storage?.setItem(cardsKey(workId), JSON.stringify({ ...EMPTY_NOTES, lastChapterId: next.lastChapterId, selfNote: next.selfNote, targets: next.targets }));
     return storage != null;
   } catch { return false; }
+}
+
+/** This device's storage, or null where the browser refuses it. */
+export function noteStorage(): NoteStorage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
 }
