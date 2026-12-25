@@ -83,6 +83,8 @@ describe("other programs' names", () => {
   it("leave out words that mean something else there", () => {
     expect(marked("paste")).toBeUndefined();
     expect(marked("open")).toBeUndefined();
+    // A section with its own page setup: we have a new page only.
+    for (const query of ["section break", "prijelom odjeljka"]) expect(marked(query), query).toBeUndefined();
   });
 
   it("mark nothing that cannot run", () => {

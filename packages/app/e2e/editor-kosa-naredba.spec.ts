@@ -143,7 +143,7 @@ for (const width of [1440, 360]) {
     const dialog = page.getByRole("dialog", { name: "Svi alati" });
     const field = dialog.getByRole("combobox");
     const marked = dialog.getByRole("option", { selected: true });
-    await field.fill("section break");
+    await field.fill("insert page break");
     await expect(marked).toHaveAccessibleName(/^Prijelom stranice/u);
     await field.fill("opis");
     await expect(marked).toHaveAccessibleName(/^Tablica/u);
