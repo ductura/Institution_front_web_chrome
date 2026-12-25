@@ -356,3 +356,34 @@ test("a wrapper the original does not have can be named and is then transparent"
   assert.ok((await prema(omotaj)).broj > 0);
   assert.equal((await prema(omotaj, { omotaci: [{ selektor: ".omot", razlog: "r" }] })).broj, 0);
 });
+
+test("the order of declarations in a keyframe is not a difference unless it decides the value", async () => {
+  const kadar = (from) => (t) => t.replace("from{opacity:0}", "from{" + from + "}");
+  const prema2 = (uzor, nas) => prema(zamijeni(uzor, nas), { sirine: [400], teme: ["light"] }, kadar(uzor)(STRANICA));
+  assert.deepEqual((await prema2("transform:translateY(9px);opacity:0", "opacity:0;transform:translateY(9px)")).redci, []);
+  // Prava razlika, i kad je uz nju promijenjen redoslijed.
+  ima(await prema2("transform:translateY(9px);opacity:0", "opacity:0;transform:translateY(8px)"), /@keyframes ulaz/);
+  // Isto svojstvo dvaput, ili pod dva imena: vrijedi zadnje.
+  ima(await prema2("opacity:0;opacity:.5", "opacity:.5;opacity:0"), /@keyframes ulaz/);
+  ima(await prema2("margin-left:1px;margin-inline-start:2px", "margin-inline-start:2px;margin-left:1px"), /@keyframes ulaz/);
+  ima(await prema2("width:10px;inline-size:20px", "inline-size:20px;width:10px"), /@keyframes ulaz/);
+});
+
+test("only the exact expected answer is allowed, and it has to happen", async () => {
+  const x = { metoda: "GET", putanja: "/nema.json?v=1", status: 404, razlog: "podatak još ne postoji" };
+  const uz = (ocekivaniOdgovori, kod = 'fetch("/nema.json?v=1")') => prema(zamijeni("</body>", "<script>" + kod + "</script></body>"), { sirine: [400], teme: ["light"], ocekivaniOdgovori });
+  const isto = await uz([x]);
+  assert.deepEqual(isto.redci, []);
+  assert.match(isto.izuzeca.join("\n"), /očekivani odgovor GET \/nema\.json\?v=1 404: podatak još ne postoji/);
+  ima(await uz([]), /nije učitano \(404\): nema\.json/);
+  for (const drugi of [{ ...x, metoda: "POST" }, { ...x, putanja: "/nema.json" }, { ...x, putanja: "/nema.json?v=2" }, { ...x, status: 403 }]) {
+    const r = await uz([drugi]);
+    ima(r, /nije učitano \(404\)/);
+    ima(r, /očekivani odgovor se nije dogodio/);
+    assert.equal(zakljucak(r).izlaz, 1);
+  }
+  // Uz očekivani odgovor sve drugo u konzoli i dalje je greška.
+  ima(await uz([x], 'fetch("/nema.json?v=1");console.error("puklo")'), /puklo/);
+  ima(await uz([x], 'fetch("/nema.json?v=1");fetch("/drugo.json")'), /nije učitano \(404\): drugo\.json/);
+  jedan(await uz([x], ""), /očekivani odgovor se nije dogodio/);
+});

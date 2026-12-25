@@ -42,12 +42,12 @@ export function SheetThemeSwitch() {
   );
 }
 
-export default function SheetFrame({ children, showThemeSwitch = true }: { children: ReactNode; showThemeSwitch?: boolean }) {
+export default function SheetFrame({ children, showThemeSwitch = true, className }: { children: ReactNode; showThemeSwitch?: boolean; className?: string }) {
   const theme = useSheetTheme();
   return (
     <>
       {showThemeSwitch && <SheetThemeSwitch />}
-      <article className="sheet" data-sheet-theme={theme}>
+      <article className={className ? `sheet ${className}` : "sheet"} data-sheet-theme={theme}>
         {children}
       </article>
     </>
