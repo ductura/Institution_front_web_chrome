@@ -6,6 +6,8 @@ export const profileHr = {
   title: "Postavke profila",
   intro: "Postavke vrijede samo za Vaš račun. Promjena jezika ne traži ponovnu prijavu.",
   open: "Postavke profila",
+  /** The index of the settings: the sections named by no other text here. */
+  index: { person: "Vaš profil", calendar: "Veza za kalendar", secondFactor: "Dvostruka potvrda", all: "Sve postavke" },
   language: {
     heading: "Jezik sučelja",
     label: "Jezik",
@@ -74,8 +76,6 @@ export const profileHr = {
     spacing: { label: "Razmak redaka i slova", options: { standard: "Uobičajen", wide: "Veći" } },
   },
   name: {
-    heading: "Prikaz imena",
-    label: "Ime u sučelju",
     hint: "Ime dolazi iz prijave preko AAI@EduHr. Mijenja se u sustavu Vaše ustanove, ne ovdje.",
     none: "Ime nije poslano pri prijavi.",
   },

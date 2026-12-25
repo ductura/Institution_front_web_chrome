@@ -23,6 +23,8 @@
 :global(article[data-pages]) .gap { display: block; }
 /* ED-PAPIR-WORD: a cut between two lines of one paragraph, a line-wide inline box at the top of its own line. */
 :global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
+/* Out of the text while the pages are measured (block-measure.ts `withoutCuts`). */
+:global(article[data-pages][data-measuring]) .gap[data-inline] { display: none; }
 .gap > span { display: block; }
 .gap > :global(.ductura-page-gap__f) {
   display: flex;

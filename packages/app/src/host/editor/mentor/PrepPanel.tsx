@@ -16,10 +16,12 @@ const t = mentorCardHr.prep;
 type Step = { kind: "empty" } | { kind: "making" } | { kind: "unavailable" } | { kind: "ready"; text: string };
 type Note = { kind: "sent" | "copied" } | { kind: "error"; text: string } | null;
 
-export function PrepPanel({ port, words, editable, onCopy }: {
+export function PrepPanel({ port, words, editable, onCopy, questions }: {
   port: PrepPort; words: number | null;
   /** false after submission or for a reader: the preparation is only composed and copied, never sent. */
   editable: boolean;
+  /** Read when the preparation is composed, so a question just written in the left panel is in it. */
+  questions?: () => readonly string[];
   onCopy?: (text: string) => Promise<boolean>;
 }) {
   const [step, setStep] = useState<Step>({ kind: "empty" });
@@ -29,7 +31,7 @@ export function PrepPanel({ port, words, editable, onCopy }: {
   const make = async () => {
     setStep({ kind: "making" }); setNote(null);
     const input = await port.compose(words).catch(() => null);
-    setStep(input === null ? { kind: "unavailable" } : { kind: "ready", text: prepText(input) });
+    setStep(input === null ? { kind: "unavailable" } : { kind: "ready", text: prepText({ ...input, questions: questions?.() ?? [] }) });
   };
   const send = async (text: string) => {
     if (busy) return;

@@ -18,6 +18,7 @@ import { cssZoomOf } from "@ductura/ui";
 import { HostContext } from "../../context";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { coverFactsOf, withCoverFacts } from "./cover-facts";
+import { withoutCuts } from "./block-measure";
 import { pageBreaks, reflowsOnPhone, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, showPages, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
@@ -155,6 +156,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     const port = editor.view.dom.closest<HTMLElement>("[data-work-scroll]");
     if (port) restore.current = zoomAnchor(editor.view, port) ?? null;
   }, [editor, zoom]);
+  // Before the pages are measured, and in every view of the sheet (table-sheet.css draws it).
+  useLayoutEffect(() => {
+    const sheet = editor && !editor.isDestroyed ? sheetOf(editor.view.dom as HTMLElement) : null;
+    if (!sheet) return;
+    if (format.captions?.table === "below") sheet.dataset.tableTitle = "below";
+    if (format.captions?.figure === "above") sheet.dataset.figureTitle = "above";
+    return () => { delete sheet.dataset.tableTitle; delete sheet.dataset.figureTitle; };
+  }, [editor, format.captions?.table, format.captions?.figure]);
   useEffect(() => {
     if (mode === "continuous" || !editor || editor.isDestroyed) return;
     const view = editor.view;
@@ -201,14 +210,17 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       const firstTop = contents?.nextElementSibling?.getBoundingClientRect().bottom ??
         (mode === "a4" ? host.getBoundingClientRect().bottom : paper.top + margin * scale);
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
-      const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
+      const pages = withoutCuts(sheet, () => pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" }));
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
+    let newFont = false;
     const later = () => {
       if (!disposed && timer === undefined) timer = setTimeout(() => {
         timer = undefined;
-        // Only a new width moves the reader's place; a phone keyboard changes the height alone.
-        const port = !editor.isDestroyed && sheet.clientWidth !== measuredWidth ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Only a new width or a font that arrived moves the reader's place; a phone keyboard changes the height alone.
+        const port = !editor.isDestroyed && (newFont || sheet.clientWidth !== measuredWidth) ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        // Nothing is measured while a letter is being composed; the pass after it still holds the place.
+        newFont &&= view.composing;
         const stay = port ? widthAnchor(view, port) : undefined;
         measure();
         stay?.();
@@ -232,6 +244,9 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
     editor.on("transaction", changed);
     window.addEventListener("resize", later);
     void document.fonts?.ready.then(later);
+    // `ready` answers at once while no font is asked for yet; one that arrives later (the letters with a caron) breaks the lines elsewhere.
+    const fontArrived = () => { newFont = true; later(); };
+    document.fonts?.addEventListener?.("loadingdone", fontArrived);
     return () => {
       disposed = true;
       measureNow.current = undefined;
@@ -244,6 +259,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       clearTimeout(timer);
       editor.off("transaction", changed);
       window.removeEventListener("resize", later);
+      document.fonts?.removeEventListener?.("loadingdone", fontArrived);
       plain();
       host.remove();
       setCover(null);

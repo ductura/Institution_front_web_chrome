@@ -50,13 +50,14 @@ describe("TeamPage in the browser", () => {
   };
   const text = () => host.textContent ?? "";
   const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+  const ownWork = () => host.querySelector(`a[href$="/student/radni-prostor/${A}"]`);
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
 
   it("shows the own team's members by name, a link to the own work and the contribution with its notice", async () => {
     const { call } = apiOf({ "student.work-team.get": () => ok(MEMBER_VIEW), "student.work-team-contribution.get": () => ok(READY) });
     await render(call);
     expect([...host.querySelectorAll("[data-testid=team-member]")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
-    expect(host.querySelector<HTMLAnchorElement>("a.btn")!.getAttribute("href")).toContain(`/student/radni-prostor/${A}`);
+    expect(ownWork()?.textContent).toBe(t.openWork);
     expect(host.querySelector("[data-testid=contribution-notice]")!.textContent).toBe(t.contribution.notice);
     // By name, not by amount: Babić (12) comes before Vukić (9 000).
     expect([...host.querySelectorAll("[data-testid=contribution-member] strong")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
@@ -77,7 +78,7 @@ describe("TeamPage in the browser", () => {
       await render(call);
       expect(text()).toContain("Članovi tima vide sadržaj i promjene zajedničkog rada.");
       expect(text()).not.toContain("Svaki član piše vlastiti dio rada");
-      if (view.state === "member") expect(host.querySelector("a.btn")?.textContent).toBe("Otvori zajednički rad");
+      if (view.state === "member") expect(ownWork()?.textContent).toBe("Otvori zajednički rad");
     }
   });
 

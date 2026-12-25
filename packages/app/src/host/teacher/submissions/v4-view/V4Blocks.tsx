@@ -8,14 +8,15 @@ import type {
   CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { listLevelOf, orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
-import { FormulaHtml } from "../../../editor/formula/FormulaHtml.tsx";
-import { renderTex } from "../../../editor/formula/render.ts";
-import { v4ViewMessages as text } from "./messages.hr";
+import { sourceLine } from "../../../../../../editor-core/src/document/source-line";
+import { Formula } from "../../../shared/work-paper/Formula";
+import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
+import "../../../editor/table/table-sheet.css";
 import { MISSING_SOURCE } from "../../../editor/sources-mention/citation-text";
 import { NO_REFERENCES, referencesOf, type References } from "./references";
 import type { ReferenceStyle } from "../work-style";
 import { FootnoteList, LiteratureList } from "./Notes";
-import V4Image from "./V4Image";
+import V4Image from "../../../shared/work-paper/V4Image";
 
 /**
  * A submitted v4 document for the teacher, read only (WEB-V21-STEM-NASTAVNIK-PRIKAZ): formula (KaTeX,
@@ -81,20 +82,6 @@ function Block({ node, number, marks }: {
 function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { marginInlineStart: string } } {
   const level = listLevelOf(node.level);
   return level === 0 ? {} : { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } };
-}
-
-export function Formula({ tex, display, itemId }: { tex: string; display: boolean; itemId?: string }) {
-  const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
-  const out = renderTex(tex, display);
-  if (out.html === "") return <code {...item}>{tex}</code>;
-  const body = <FormulaHtml html={out.html} />;
-  if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
-  return display ? <div {...item}>{body}</div> : body;
-  return (
-    <span data-invalid="true" {...item}>
-      <code>{tex}</code> <small role="note">{text.formulaInvalid}</small>
-    </span>
-  );
 }
 
 export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
@@ -178,10 +165,10 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const [head, ...rest] = node.rows;
   const body = node.header ? rest : node.rows;
   return (
-    <table>
-      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
+    <div data-rich="table"><table>
+      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${sourceLine(node.source)}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
-    </table>
+    </table></div>
   );
 }

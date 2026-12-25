@@ -41,6 +41,8 @@ import {
   type ValidationError,
 } from "../document/document";
 import { validateSources } from "../document/document/validate-sources";
+import { readable } from "../document/document/validate-table-look";
+import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { isPlainObject } from "../document/json";
 import {
   defaultIdFactory,
@@ -79,12 +81,12 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
 /** v5: the table and the image take their added fields too (schema.ts, ED-OGL-POPISI, ED-POB-64). */
 export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
   ...BLOCK_ATOM_FIELDS,
-  table: [...BLOCK_ATOM_FIELDS.table, "columnWidths"],
+  table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5],
   image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource"],
 };
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
-  "columnWidths", "wrap", "chartSource",
+  "wrap", "chartSource", ...TABLE_ADDED_FIELDS_V5,
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
@@ -159,17 +161,33 @@ export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Rec
 /**
  * The attributes after a change of an atom's other fields: a v5 field the
  * change leaves impossible goes with it, in the same step, or the document
- * would be refused (contract v5 §2.5 and §2.6). Widths fit only their number
- * of columns; text runs beside a picture only at a side of an upright page.
+ * would be refused (contract v5 §2.5 to §2.11). Widths, heights and alignments
+ * fit only their number of columns or rows; text runs beside a picture only at
+ * a side of an upright page.
  */
 export function fittingAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
-  const { columnWidths, rows, wrap } = attrs;
-  const columns = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0].length : 0;
-  return {
-    ...attrs,
-    ...(Array.isArray(columnWidths) && columnWidths.length !== columns ? { columnWidths: null } : {}),
-    ...(wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { wrap: null } : {}),
+  if (Array.isArray(attrs.rows)) return fittingTable(attrs, attrs.rows as readonly (readonly string[])[]);
+  return attrs.wrap === true && (attrs.align === "center" || attrs.landscape === true) ? { ...attrs, wrap: null } : attrs;
+}
+
+function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly string[])[]): Record<string, unknown> {
+  const columns = rows[0]?.length ?? 0;
+  const misfit = (field: string, length: number, absent?: unknown) => {
+    const list = attrs[field];
+    return Array.isArray(list) && (list.length !== length || (absent !== undefined && list.every((own) => own === absent)));
   };
+  const next: Record<string, unknown> = {
+    ...attrs,
+    ...(misfit("columnWidths", columns) ? { columnWidths: null } : {}),
+    ...(misfit("rowHeights", rows.length, 0) ? { rowHeights: null } : {}),
+    ...(misfit("columnAligns", columns, "left") ? { columnAligns: null } : {}),
+  };
+  if (typeof next.widthPercent !== "number") return next;
+  // More columns need a wider table; one as wide as the text has no width of its own and no other place.
+  const widths = Array.isArray(next.columnWidths) ? (next.columnWidths as number[]) : undefined;
+  let width = next.widthPercent;
+  while (width < 100 && !readable(width, columns, widths)) width += 1;
+  return width < 100 ? { ...next, widthPercent: width } : { ...next, widthPercent: null, align: null };
 }
 
 /**

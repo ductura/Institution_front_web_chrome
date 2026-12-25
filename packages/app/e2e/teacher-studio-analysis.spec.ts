@@ -10,7 +10,7 @@ async function openAnalysis(page: Page, empty = false) {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts");
-    frame.src = "/aplikacija/studio60/review.html";
+    frame.src = "/aplikacija/studio60/studio.html";
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
@@ -234,7 +234,7 @@ test("unfinished calculations and chart filters stay with each source", async ({
   await expect(field("min")).toHaveValue("3,71");
   await expect(frame.locator(".sc-bar[aria-pressed=true] .sc-dot")).toBeVisible();
   await expect(frame.locator(".sc-bar[aria-pressed=true]")).toContainText("B");
-  await frame.locator(".d-logo").click();
+  await frame.locator(".su-alati").click();
   const search = frame.getByRole("searchbox");
   await search.fill("34");
   await search.press("Enter");

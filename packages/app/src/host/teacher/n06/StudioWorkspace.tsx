@@ -12,6 +12,7 @@ import type { StudioSource } from "./studio-sources";
 import { useReviewWheel, type ReviewWheel } from "./use-review-wheel";
 import { studioIndex } from "./studio-index";
 import { studioSync } from "./studio-sync";
+import { asStudioView, type StudioView } from "./studio-views";
 import StudioReplay from "./StudioReplay";
 import { StudioRecorder } from "./StudioRecorder";
 import { TeacherAudio } from "../../studio-audio/TeacherAudio";
@@ -37,6 +38,8 @@ type Props = {
   onWheel?: () => void;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
+  /** Name of the student, only when the screen around the Studio shows it as well (never while grading is anonymous). */
+  author?: string;
   version?: number;
   sources?: readonly StudioSource[];
   versions: readonly N11Version[];
@@ -45,6 +48,11 @@ type Props = {
   paper: string;
   onClose: () => void;
   onTools: () => void;
+  /** The views this role has; the Studio home shows only these. */
+  views?: readonly StudioView[];
+  onView?: (view: StudioView) => void;
+  /** Where the Studio opens; anything else is the home. */
+  tool?: "home" | "live";
 };
 
 function manuscriptBlocks({ manuscript, outline }: Props) {
@@ -59,7 +67,7 @@ function snapshot(props: Props) {
   const blocks = manuscriptBlocks(props);
   return {
     type: "studio-init", title, version, paper, theme: document.documentElement.dataset.theme,
-    replayParagraph: props.replayParagraph,
+    replayParagraph: props.replayParagraph, views: props.views ?? [], tool: props.tool,
     selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
     history: versions.filter((item) => item.kind === "submission").map((item) => ({
       version: item.revision, when: item.savedMinute ?? HIDDEN_TIME,
@@ -190,6 +198,8 @@ export default function StudioWorkspace(props: Props) {
     }
     if (!mounted) setMounted(true);
     setSentence(null);
+    // The wheel window is full screen. Taking that size before it opens spares the frame a resize that would close the wheel right after it is drawn.
+    if (wheel.current) modal.setAttribute("data-wheel", "");
     if (!modal.open) modal.showModal();
     const init = () => {
       const target = channel.current;
@@ -201,7 +211,7 @@ export default function StudioWorkspace(props: Props) {
         if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
         if (wheel.current) modal.setAttribute("data-wheel", "");
         reviewed.current = input.blocks;
-        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current });
+        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current, author: props.author });
         setWaitingForText(props.version === undefined && !input.blocks.some(block => !block.level && block.text.trim()));
         frame.current?.focus();
       });
@@ -284,6 +294,11 @@ export default function StudioWorkspace(props: Props) {
         setExample(tool);
       }
       else if (message?.type === "studio-tools") onTools();
+      else if (message?.type === "studio-view") {
+        // Only a view this role has, named exactly; the frame sends no address.
+        const view = asStudioView(message.view);
+        if (view && props.views?.includes(view)) { onClose(); props.onView?.(view); }
+      }
       else if ((message?.type === "studio-jump" || message?.type === "studio-index-jump") &&
         typeof message.id === "string" && manuscript.current) {
         const block = message.type === "studio-index-jump"
@@ -410,7 +425,7 @@ export default function StudioWorkspace(props: Props) {
       <button onClick={onClose}>Na rad</button></div>}
     {mounted && <iframe key={attempt} hidden={!!rehearsal || !!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
-      src={BASE_PATH + "/studio60/review.html"} />}
+      src={BASE_PATH + "/studio60/studio.html?tema=" + (document.documentElement.dataset.theme === "light" ? "light" : "dark")} />}
     </dialog>
   </>;
 }

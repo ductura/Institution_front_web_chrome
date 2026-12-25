@@ -150,6 +150,10 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // `top` (ED-PROTOTIP-USKLADI) stands above the structure in every layout: the prototype's "Sljedeći korak".
   // ED-PROTO-JEDNAKO (L4, L6): `railTools` is "Traži naslov" with its chips, drawn under the head of "Struktura"; the query is the
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
+  /** Panel uređivača: the first of "Što sada" as a gold card over the chapters. */
+  lead?: ReactNode;
+  /** Panel uređivača: the writing help of a chapter, under its own row while the cursor is in it. */
+  coach?: (headingId: string) => ReactNode;
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
   /** STUD-2: the faculty card over the panel. Nothing is drawn without a title. */
@@ -266,6 +270,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   useEffect(() => { setToggled(new Set()); }, [parts.subs]);
   const activeChapter = activeChapterOf(data.headings, data.current);
   const foldedByMode = (heading: NumberedHeading) => foldedBySubs(parts.subs, heading, activeChapter);
+  // The help follows the cursor's chapter; a click on the row of the open one folds it away until another chapter is chosen.
+  const [coachShut, setCoachShut] = useState(false);
+  const coached = sections.coach && editor && !coachShut ? activeChapter : undefined;
   const isFolded = (heading: NumberedHeading) => foldedByMode(heading) !== toggled.has(headingKey(heading));
   const withKids = foldable(data.headings);
   const allFolded = withKids.size > 0 && [...withKids].every(isFolded);
@@ -494,7 +501,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
           // ED-STRUKTURA (sample `data-progress`, `--rowDone`): a chapter with a goal and some words draws a 2 px line along the row's foot.
           const done = row.bar && heading.level === 2 && (target?.min || target?.max) ? barPercent(words ?? 0, target, longest) : 0;
           // ED-PIKSEL (prototype rail.js `railA`): `.car`, `.ram` with `.rnum` and `.rt` (title, "za popraviti"), `.rst` (the state dot), `.rmore`.
-          return <li key={headingKey(heading)} data-level={heading.level} className={`outline__item ra l${heading.level}`}
+          const coach = heading === coached && !searching && heading.id ? sections.coach?.(heading.id) : null;
+          return <li key={headingKey(heading)} data-level={heading.level} className={`outline__item ra l${heading.level}`} data-coached={coach ? "" : undefined}
           data-progress={done > 0 ? "" : undefined} style={done > 0 ? { "--rowDone": `${done}%` } as CSSProperties : undefined}>
           {/* STUD-2 (package): a folded chapter has no caret; the chapter's own row opens it. Only an open one shows "▾" to fold it
               again, and while none is open the rows carry no caret column at all. */}
@@ -503,8 +511,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
             <span aria-hidden="true">▾</span>
           </Button> : anyOpen && <span className="car" aria-hidden="true" />}
           <Button tone="quiet" className="outline__link ram" title={headingLabel(heading)} aria-current={heading === data.current ? "location" : undefined}
-            aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : undefined}
-            onClick={() => { if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
+            aria-expanded={searching ? undefined : sections.coach && heading.level === 2 ? coach !== null : withKids.has(heading) ? !isFolded(heading) : undefined}
+            onClick={() => { if (sections.coach) setCoachShut(coach !== null && heading === data.current); if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
             <span className="rnum">{headingNumber(heading)}</span>
             <span className="rt">{heading.title || messagesHr.outline.untitledHeading}
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
@@ -517,6 +525,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
           {more(heading)}
           {!reader && row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
             goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
+          {coach}
         </li>;
         })}
       </ol>}
@@ -583,6 +592,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
           {groupBody(subPage)}
         </div>
         : <>
+          {sections.lead}
           {outline}
           <div data-rail-sections="">
             {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" first. */}

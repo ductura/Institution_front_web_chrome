@@ -19,10 +19,6 @@
   border-block-start: 1px solid var(--rule-2);
   overflow-wrap: anywhere;
 }
-.section > h2 {
-  margin: 0;
-  font: var(--fw-heading, 500) 1.375rem/1.3 var(--ff-display);
-}
 .section > p, .section > section > h3 { margin: 0; }
 .section > section > ul {
   margin: 0;

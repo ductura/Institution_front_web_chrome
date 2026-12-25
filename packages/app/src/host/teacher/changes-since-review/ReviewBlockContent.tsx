@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import type { ReviewBlock, TableChange } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import styles from "./changes.module.css";
@@ -35,7 +36,7 @@ function ReviewTable({ block }: { block: TableChange }) {
       <table className={styles.table} data-striped={block.stripes} data-landscape={block.landscape}>
         <caption>
           {block.title ?? text.table}
-          {block.source && <>{" "}<small className={styles.source}>{text.source} {block.source}</small></>}
+          {block.source && <>{" "}<small className={styles.source}>{sourceLine(block.source)}</small></>}
         </caption>
         <tbody>
           {block.rows.map((row, rowIndex) => (

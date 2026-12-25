@@ -336,7 +336,7 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
       await page.getByRole("menuitem", { name: "U blok-citat" }).click();
     } else {
       await page.keyboard.press("Control+k");
-      await page.getByRole("combobox").last().fill("U blok-citat");
+      await page.getByRole("dialog").getByRole("combobox").fill("U blok-citat");
       await page.getByRole("option", { name: /^U blok-citat/u }).click();
     }
     const quote = page.locator('.ProseMirror [data-block="quote"]').filter({ hasText: /^Vrt je mali svijet\.$/u });

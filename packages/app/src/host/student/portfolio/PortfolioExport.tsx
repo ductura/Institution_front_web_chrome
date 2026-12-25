@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -9,7 +8,8 @@ import { useHost } from "../../context";
 import PdfExport from "../../editor/export/PdfExport";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
 import { loadPortfolio, submittedDate, type PortfolioPort, type PortfolioView } from "./model";
-import styles from "./Archive.module.css";
+import look from "../look/look.module.css";
+import styles from "./PortfolioExport.module.css";
 import { portfolioText as t } from "./messages.hr";
 
 /**
@@ -34,26 +34,31 @@ export default function PortfolioExport({ port, here }: { port: PortfolioPort; h
   }, [view, base, here]);
 
   return (
-    <section className={styles.archive} aria-labelledby="portfolio-title">
+    <section className={styles.export} aria-labelledby="portfolio-title">
       <h2 id="portfolio-title">{t.title}</h2>
-      <p>{t.lead}</p>
+      <p className={look.quiet}>{t.lead}</p>
       {view === null ? <p role="status">{t.loading}</p> : null}
       {view?.kind === "empty" ? <p>{t.empty}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert">{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <><p role="alert">{t.unavailable}</p><Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></> : null}
+      {view?.kind === "unavailable" ? <><p role="alert">{t.unavailable}</p><button type="button" className={look.btn} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></> : null}
       {view?.kind === "ready" ? (
-        <ul className={styles.works}>
+        <ul>
           {view.entries.map((e) => (
             <li key={e.submissionId}>
-              <Card title={e.title}>
-                <p>{t.submittedOn(submittedDate(e.submittedAt))}</p>
-                {e.courseEnded ? <p>{t.courseEnded}</p> : null}
-                <h3>{t.pdfHeading}</h3>
-                <PdfExport assignmentId={e.assignmentId} version={{ documentId: e.documentId, versionId: e.versionId, title: e.title }} here={here} />
-                <h3>{t.packageHeading}</h3>
-                <p>{t.packageLead}</p>
-                <SubmissionPackage assignmentId={e.assignmentId} submissionId={e.submissionId} kind="package" />
-              </Card>
+              <h3>{e.title}</h3>
+              <p className={look.quiet}>{t.submittedOn(submittedDate(e.submittedAt))}</p>
+              {e.courseEnded ? <p className={look.quiet}>{t.courseEnded}</p> : null}
+              <div className={styles.ways}>
+                <div>
+                  <h4>{t.pdfHeading}</h4>
+                  <PdfExport assignmentId={e.assignmentId} version={{ documentId: e.documentId, versionId: e.versionId, title: e.title }} here={here} />
+                </div>
+                <div>
+                  <h4>{t.packageHeading}</h4>
+                  <p>{t.packageLead}</p>
+                  <SubmissionPackage assignmentId={e.assignmentId} submissionId={e.submissionId} kind="package" />
+                </div>
+              </div>
             </li>
           ))}
         </ul>

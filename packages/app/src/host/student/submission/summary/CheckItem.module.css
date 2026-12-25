@@ -1,65 +1,32 @@
-/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): neutral cards and tiles; only the badge carries the state's colour
-   (Daniel 11. 12.: no coloured cards, no coloured left edge, gold only for actions). Icons are the editor's
-   own drawings, painted in currentColor through a mask, as the editor's toolbar does. */
-.card, .tile {
-  --tone: var(--ink-2);
-  min-width: 0; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--paper, transparent);
-}
-.card[data-state="look"], .tile[data-state="look"] { --tone: #e08a3c; }
-.card[data-state="act"], .tile[data-state="act"] { --tone: #e8604f; }
-.card[data-state="ok"], .tile[data-state="ok"] { --tone: #4fae7b; }
-:global(:root[data-theme="light"]) .card[data-state="look"], :global(:root[data-theme="light"]) .tile[data-state="look"] { --tone: #b35f14; }
-:global(:root[data-theme="light"]) .card[data-state="act"], :global(:root[data-theme="light"]) .tile[data-state="act"] { --tone: #c23a2b; }
-:global(:root[data-theme="light"]) .card[data-state="ok"], :global(:root[data-theme="light"]) .tile[data-state="ok"] { --tone: #2e7d55; }
+/* A check to look at is a row with its mark where a list has its day; a check that is fine is one word of a line.
+   Only the mark carries the state's colour (Daniel 11. 12.: no coloured cards, gold only for actions). */
+.row,.word{--tone:var(--ink-2);min-width:0}
+.row[data-state="look"]{--tone:#e08a3c}.row[data-state="act"]{--tone:#e8604f}.word{--tone:var(--c2)}
+:global(:root[data-theme="light"]) .row[data-state="look"]{--tone:#a85610}
+:global(:root[data-theme="light"]) .row[data-state="act"]{--tone:#c23a2b}
+:is(.row,.word) summary{list-style:none;cursor:pointer}
+:is(.row,.word) summary::-webkit-details-marker{display:none}
+.name{font-weight:600;font-size:14.5px;line-height:1.35}
+.sentence{color:var(--ink-2);font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+.sentence.error{color:var(--color-error)}
 
-.line { list-style: none; cursor: pointer; border-radius: 12px; }
-.line::-webkit-details-marker { display: none; }
-.line:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.row{border-top:1px solid var(--line)}
+.row summary{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:1px 12px;align-items:center;min-height:52px;padding:9px 26px 9px 0}
+.row .mark{grid-row:1/3;text-align:center;color:var(--tone);font:500 24px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.row .sentence{grid-column:2}
+.row:has(.body>*) summary::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.row[open] summary::after{transform:rotate(225deg);margin-top:-2px}
+.body{display:grid;gap:8px;justify-items:start}
+.row .body{padding:0 0 10px 46px}
+.row .body>button{margin-left:-10px}
+.body:empty{display:none}
 
-.card .line {
-  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "icon name badge" "icon sentence sentence";
-  column-gap: 12px; row-gap: 2px; align-items: center; padding: 12px 14px;
-}
-.card .icon { grid-area: icon; align-self: start; }
-.card .name { grid-area: name; font: 600 14.5px/1.35 var(--ff-ui); color: var(--ink); }
-.card .badge { grid-area: badge; }
-.sentence { grid-area: sentence; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); overflow-wrap: anywhere; }
-/* S-08 R8: what could not be read is written in the error colour (token). */
-.sentence.error { color: var(--color-error); }
-
-.tile .line { display: grid; justify-items: center; gap: 6px; padding: 12px 10px 10px; position: relative; text-align: center; }
-.tile .name { font: 500 13px/1.3 var(--ff-ui); color: var(--ink); }
-.tile .badge { position: absolute; top: 8px; right: 8px; }
-.tile[open] { flex-basis: 100%; }
-
-.icon {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink);
-}
-.icon::before {
-  content: ""; width: 18px; height: 18px; background: currentColor;
-  -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat;
-}
-[data-check="places"] .icon { --glyph: url("../../../editor/shell/tool-icons/cite.svg"); }
-[data-check="format"] .icon { --glyph: url("../../../editor/shell/tool-icons/layout.svg"); }
-[data-check="declaration"] .icon { --glyph: url("../../../editor/shell/tool-icons/convert.svg"); }
-[data-check="conversations"] .icon { --glyph: url("../../../editor/shell/tool-icons/comment.svg"); }
-[data-check="pastes"] .icon { --glyph: url("./paste.svg"); }
-
-.badge {
-  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
-  font: 700 12px/1 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
-}
-
-.body { display: grid; gap: 8px; padding: 0 14px 12px; min-width: 0; }
-.card .body { padding-left: 60px; }
-.body:empty { display: none; }
-.full { margin: 0; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); text-align: left; justify-self: stretch; overflow-wrap: anywhere; }
-.full.error { color: var(--color-error); }
-.tile:not([open]) .full {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
-}
-@media (max-width: 420px) { .card .body { padding-left: 14px; } }
-@media print { .card, .tile { break-inside: avoid; } }
+.word summary{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 6px;align-items:center;min-height:44px}
+.word .mark{color:var(--tone);font-weight:600}
+.word .name{font-weight:500;font-size:14px}
+.word summary:hover .name{text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--ink-3)}
+.word[open]{flex-basis:100%}
+.word .sentence{grid-column:2}
+.word:not([open]) .sentence{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.word[open] .body{padding:2px 0 12px 18px}
+@media print{.row,.word{break-inside:avoid}}

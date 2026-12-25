@@ -232,7 +232,7 @@ export type ToolbarBehaviourProps = {
   /** STUD-1: rows that ⋯ shows first on a phone only (the status bar is hidden there): read-only ones have no id. */
   phoneMore?: { id: string; label: string; readOnly?: boolean }[];
   onPhoneMore?: (id: string) => void;
-  /** STUD-3: in the one top bar Komentar, the marker, the counters and Pronađi always sit in Više (the package's row has none of them). */
+  /** STUD-3: in the one top bar the marker, the counters and Pronađi always sit in Više. */
   foldAlways?: boolean;
 };
 
@@ -247,12 +247,11 @@ function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTML
   return [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)].filter((tool) => keys.includes(rowToolKey(tool)));
 }
 
-/** STUD-3 (package toolbar): Komentar, the marker, the counters and Pronađi are not in the package's row; in the one top bar they always live in Više (their shortcuts stay). */
-/** The package's row shows only Navod and Umetni of the row tools; Fokus closes it; everything else lives in Više. */
-export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
+/** The row tools of the one top bar (docs/design/uredjivac-paneli, Daniel 25. 12.); Fokus closes it; everything else lives in Više. */
+export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:align", "row:cite", "row:footnote", "row:table", "row:comment", "row:char", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
 // ED-TRAKA-OGLEDNI: Precrtano, Indeks, Eksponent and Ukloni oblikovanje are not in the sample's row (model.js prefs.toolbar); they live in Više.
-export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList", "strike", "sub", "sup", "clean", "look"];
+export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "strike", "sub", "sup", "clean", "look"];
 /** ED-POB-100: while a look waits for its place, its tool stands on the bar, so the student sees it and can press it again. */
 const alwaysMore = (pressed: readonly string[]) => ALWAYS_MORE_ACTIONS.filter((id) => id !== "look" || !pressed.includes(id));
 

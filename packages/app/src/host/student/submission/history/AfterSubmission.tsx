@@ -10,6 +10,9 @@ import type { WithdrawCall } from "../withdraw/contract";
 import { readStudentHistory, type HistoryCall, type HistoryRead } from "./contract";
 import { lastIsWithdrawal } from "./model";
 import MySubmissions from "./MySubmissions";
+import look from "../../look/look.module.css";
+import { cx } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import styles from "./history.module.css";
 
 const defaultHistory = () => createApi();
@@ -54,12 +57,12 @@ export default function AfterSubmission({ assignmentId, deadline, workHref, rece
   };
   useEffect(() => { onWithdrawnChange?.(context.withdrawn); }, [context.withdrawn, onWithdrawnChange]);
   return (
-    <>
+    <div className={cx(look.mz, flow.twin)}>
       <WithdrawSubmission assignmentId={assignmentId} call={withdrawCall} context={context} workHref={workHref}
         onWithdrawn={refresh} />
       <div className={styles.history} id="povijest-predaja" tabIndex={-1}>
         <MySubmissions read={read} receiptHref={receiptHref} onRetry={refresh} />
       </div>
-    </>
+    </div>
   );
 }

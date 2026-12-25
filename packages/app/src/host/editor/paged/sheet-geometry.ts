@@ -1,4 +1,4 @@
-// The measures of the paper, one place for every sheet drawn as pages: the editor's (PagedSheet) and the replay's (teacher/n09/pages.ts).
+// The measures of the paper, one place for every sheet drawn as pages: the editor's (PagedSheet) and the replay's (shared/work-paper/pages.ts).
 // They are set as `--pg-*` on the sheet (`article[data-pages]`) and the look follows from those (Paged.module.css).
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
 import { cssZoomOf } from "@ductura/ui";

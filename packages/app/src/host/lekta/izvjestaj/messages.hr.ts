@@ -1,7 +1,8 @@
 /** WEB-LEKTA-DOCX: the text of Lekta's whole report of a .docx, computed in this browser. */
 export const izvjestajMessages = {
   title: "Lektin izvještaj o radu",
-  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta. Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj (osim ako sami odaberete „Nastavi pisati u Ducturi”) i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
+  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta.",
+  privacy: "Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj (osim ako sami odaberete „Nastavi pisati u Ducturi”) i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
   back: "Natrag na Lektine alate",
   toolsLink: "Lektin izvještaj o radu (.docx)",
   profile: {
@@ -53,8 +54,9 @@ export const izvjestajMessages = {
     severities: { error: "Greške", warning: "Upozorenja", info: "Napomene" },
     where: "Mjesto: {where}",
     checksHeading: "Sve provjere",
-    checkLine: "{title}: {status}, {earned} od {max}",
-    checkLineUnscored: "{title}: {status}",
+    checkColumns: { title: "Provjera", status: "Stanje", points: "Bodovi" },
+    checkPoints: "{earned} od {max}",
+    checkUnscored: "bez bodova",
     status: { pass: "u redu", warn: "upozorenje", fail: "nije u redu", informational: "informativno", unmeasurable: "nije moguće utvrditi" },
     more: "Prikazano prvih {shown} od {total}.",
   },

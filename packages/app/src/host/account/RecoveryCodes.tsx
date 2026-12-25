@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@ductura/ui";
 
+import pane from "../settings/pane/settings.module.css";
 import { accountSecondFactorMessages as t } from "./messages.hr";
 
 /**
@@ -18,7 +19,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: readonly string[]; onD
     <section aria-labelledby="rezervni-kodovi">
       <h2 id="rezervni-kodovi" ref={heading} tabIndex={-1}>{t.codes.heading}</h2>
       <p>{t.codes.lead}</p>
-      <ol aria-label={t.codes.listLabel} translate="no">
+      <ol className={pane.codes} aria-label={t.codes.listLabel} translate="no">
         {codes.map((code) => <li key={code}><code>{code}</code></li>)}
       </ol>
       <div className="acts"><Button type="button" onClick={onDone}>{t.codes.done}</Button></div>
