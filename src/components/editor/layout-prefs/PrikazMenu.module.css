@@ -5,7 +5,7 @@
    the editor's ink: gold is only for the main action. A menu that borrows the head may give it a colour with --menu-head. */
 .menu {
   position: absolute; inset-block-end: calc(100% + 8px); inset-inline-start: -6px; z-index: 5; display: grid; gap: 0; min-inline-size: 240px;
-  padding: 6px 8px 8px; border: 1px solid var(--rule-2); border-radius: 13px; background: var(--menu-ground); box-shadow: 0 22px 70px #0005;
+  padding: 6px 8px 8px; border: 1px solid var(--rule-2); border-radius: 13px; background: var(--menu-ground, var(--raised)); box-shadow: 0 22px 70px #0005;
   font-family: Instrument, "Segoe UI", sans-serif; font-size: 14.59px; color: var(--ink-2);
 }
 .head { margin: 6px 0 4px; padding: 0 0 0 6px; min-block-size: 28px; display: flex; align-items: center; font-size: 11.52px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--menu-head, var(--ink-3)); }
