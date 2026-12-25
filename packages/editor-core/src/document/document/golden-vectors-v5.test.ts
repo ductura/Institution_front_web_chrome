@@ -29,7 +29,7 @@ const OTHER_REASON: Record<string, [string, string][]> = {
 
 describe("golden vectors of document v5", () => {
   it("is the server's file", () => {
-    expect(sha256(bytes)).toBe("1361aefb984552f26b8408febe7485f495634f943aa6ee9a68ece06ad697fa92");
+    expect(sha256(bytes)).toBe("796a10fbde2d42ecb9c2890c6742bc05d655dc032e97c54e3ef1295dcab00f4c");
     expect([vectors.documentsV5.length, vectors.rejectedDocumentsV5.length, vectors.rejectedAsV4.length]).toEqual([9, 30, 8]);
   });
 
