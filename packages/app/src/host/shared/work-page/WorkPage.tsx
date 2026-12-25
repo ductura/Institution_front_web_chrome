@@ -15,7 +15,7 @@ export function WorkPage({ back, backLabel, crumb, two = false, wide = false, fu
 }) {
   return (
     <div className={styles.wrap}>
-      <header className={styles.bar}>
+      <header className={full ? `${styles.bar} ${styles.card}` : styles.bar}>
         <a className="btn ghost" href={back}>{backLabel}</a>
         {crumb !== undefined && <p className={styles.crumb}>{crumb}</p>}
       </header>

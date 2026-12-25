@@ -61,7 +61,7 @@ export function overviewText() {
   const id = () => `44444444-4444-4444-8444-${String((n += 1)).padStart(12, "0")}`;
   const text = (value: string) => ({ type: "text", text: value, marks: [] });
   const sources = Array.from({ length: 14 }, (_, i) => ({ id: `55555555-5555-4555-8555-${String(i + 1).padStart(12, "0")}`, type: "book",
-    authors: [{ kind: "person", family: `Izmišljeni ${String.fromCharCode(65 + i)}`, given: "Ana" }], year: 2010 + i, title: `Ogledna knjiga ${i + 1}`, place: "Grad", publisher: "Nakladnik" }));
+    authors: [{ kind: "person", family: `Ogledni ${String.fromCharCode(65 + i)}`, given: "Ana" }], year: 2010 + i, title: `Ogledna knjiga ${i + 1}`, place: "Grad", publisher: "Nakladnik" }));
   let cited = 0;
   const segments: { blockId: string; start: number; end: number; kind: Way; segmentRef: null }[] = [];
   const nodes = CHAPTERS.flatMap(([title, paragraphs]) => [

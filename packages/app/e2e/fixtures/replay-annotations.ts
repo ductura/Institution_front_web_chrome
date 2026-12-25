@@ -86,7 +86,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
-  const profile = { ...baseProfile, roles: [role], displayName: "Ogledni student" };
+  const profile = { ...baseProfile, roles: [role], displayName: role === "teacher" ? "Ogledni nastavnik" : "Ogledni student" };
   await page.route("**/api/v1/me", r => r.fulfill({ json: profile }));
   await page.route("**/api/v1/student/assignments", r => r.fulfill({ json: {
     courses: [{ id: COURSE_ID, name: COURSE, assignments: [{ id: ASSIGNMENT_ID, title: TITLE, dueAt: DUE, noticeFirst: false }] }],

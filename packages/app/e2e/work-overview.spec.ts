@@ -56,6 +56,10 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const region = await open(page);
     const columns = region.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
     await expect(columns).toHaveCount(11);
+    // Every column stands whole inside the chart, the last one too.
+    expect(await region.getByRole("group", { name: "Sesije pisanja" }).evaluate((group) => group.scrollWidth - group.clientWidth)).toBe(0);
+    const edges = await columns.last().evaluate((column) => [...column.querySelectorAll("i")].map((i) => i.getBoundingClientRect().right - column.getBoundingClientRect().right));
+    expect(Math.max(...edges)).toBeLessThanOrEqual(0);
     await expect(columns.nth(3)).toHaveAccessibleName(/^Sesija 4 od 11, Zalijepljeno 2\. 11\., 1 h 45 min, Upisano 261, Izmijenjeno 30, Zalijepljeno 90, Obrisano 52$/);
     await expect(columns.nth(2)).toHaveAccessibleName(/Uvezeno 24\. 10\..*Drugi unos 110/);
     await expect(columns.nth(5)).toHaveAccessibleName(/, AI pomoćnik 9\. 11\.,/);

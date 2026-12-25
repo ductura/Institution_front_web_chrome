@@ -2,6 +2,7 @@
 // figure has a warning colour, and one that was not read says so and has no picture.
 import type { ReactNode } from "react";
 
+import { KindIcon } from "../n09/KindIcon";
 import { workDigestMessages as t } from "./messages.hr";
 import { INDICATORS, type Glance, type IndicatorId } from "./model";
 import styles from "./glance.module.css";
@@ -44,7 +45,7 @@ export default function GlanceRow({ glance, time, sessions }: { glance: Glance; 
     sources: { value: sources === null ? null : t.glance.sourcesOf(sources.cited, sources.listed), note: t.glance.sources,
       picture: sources === null ? null : <Dots full={sources.cited} open={sources.listed - sources.cited} /> },
     lekta: { value: deviations === null ? null : deviations === 0 ? t.glance.fine : t.glance.look(deviations), note: t.glance.lekta,
-      picture: deviations === null ? null : <Dots full={0} open={deviations} /> },
+      picture: deviations === null ? null : deviations === 0 ? <KindIcon name="check" size={16} /> : <Dots full={0} open={deviations} /> },
     record: { value: gaps === 0 ? t.glance.whole : t.glance.gaps(gaps), note: t.glance.record,
       picture: <span className={styles.record}>{Array.from({ length: Math.min(gaps, MOST) + 1 }, (_, i) => <i key={i} />)}</span> },
   };

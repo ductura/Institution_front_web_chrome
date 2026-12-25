@@ -4,7 +4,7 @@
 .scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .chart { display: grid; grid-template-columns: repeat(var(--n), minmax(24px, 1fr)); min-width: 0; }
 .column {
-  position: relative; display: grid; grid-template-rows: 190px 26px 26px; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none;
+  position: relative; display: grid; grid-template: 190px 26px 26px / minmax(0, 1fr); container-type: inline-size; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none;
   color: var(--ink-3); font: 400 12.5px/26px var(--ff-ui); cursor: pointer;
 }
 .column:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -20,6 +20,11 @@
 .day { overflow: visible; display: flex; justify-content: center; white-space: nowrap; font-variant-numeric: tabular-nums; visibility: hidden; }
 .day[data-wide] { visibility: visible; }
 .column[aria-pressed="true"] .day { visibility: visible; color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
+/* A date wider than its column runs inwards at both ends of the chart, so the edge never cuts it. */
+@container (max-width: 44px) {
+  .column:first-child .day { justify-content: flex-start; }
+  .column:last-child .day { justify-content: flex-end; }
+}
 
 .mark {
   display: flex; align-items: center; gap: 6px; flex: none; height: 28px; margin: -34px 0 6px; padding: 0 10px 0 8px; border: 1px solid var(--k, var(--k-other));
