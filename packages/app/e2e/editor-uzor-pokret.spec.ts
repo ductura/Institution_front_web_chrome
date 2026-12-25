@@ -74,3 +74,19 @@ for (const [width, controls] of [[1440, [...ROUNDED, ...WIDE]], [390, [...ROUNDE
     await expect.poll(async () => said(await radii(page, controls.map(([, name]) => name)))).toEqual(said(sample));
   });
 }
+
+test("a select in the editor keeps the browser's arrow, as in the sample paper", async ({ page }) => {
+  // Bare selects of both pages: a rule that takes the arrow away, or paints over a drawn one, shows here.
+  const arrow = () => page.evaluate(() => {
+    const select = document.querySelector("select:not([class])") ?? document.body.appendChild(document.createElement("select"));
+    const { appearance, backgroundImage } = getComputedStyle(select);
+    return { appearance, backgroundImage };
+  });
+  await open(page, "sample");
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-act="structure"]')!.click());
+  await page.locator("#modal select").first().waitFor();
+  const sample = await arrow();
+  expect(sample).toEqual({ appearance: "auto", backgroundImage: "none" });
+  await open(page, "editor");
+  expect(await arrow()).toEqual(sample);
+});

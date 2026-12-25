@@ -75,7 +75,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
   const known = added !== null && added.of === items ? added.read : null;
   // Memoised so the curve is drawn again only when the record changes, not when a session is chosen.
   const rows = useMemo(() => (SAMPLE_ON ? sessionRows(sampleSessions, samplePastes, sampleWords)
-    : read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed, known?.words ?? null, known?.insertedAt)), [read, known]);
+    : read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed, known?.words ?? null, known?.insertedAt, known?.restores)), [read, known]);
   // A return from replay reselects the same session even if newer sessions have arrived.
   const restored = useRef<string | null>(null);
   useEffect(() => {
@@ -116,6 +116,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
           {bursts !== null && sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
+        {sum.words !== null && rows.some((r) => r.restored) && <p className={styles.statsNote}>{text.totalRestored}</p>}
         {!SAMPLE_ON && replayHref && <MiniSessions key={documentId} rows={rows} replayHref={replayHref}
           replayOrigin={replayOrigin} selected={chosen ?? 0} />}
         {!compact && curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref === null ? null : replayLink(replayHref, replayOrigin)} /></div>}
@@ -136,7 +137,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                 <dl className={styles.facts}>
                   <div><dt>{text.sLength}</dt><dd>{duration(open.minutes)}</dd></div>
                   <div><dt>{text.sWords}</dt><dd>{dash(open.words, String)}</dd></div>
-                  {bursts !== null && <div><dt>{text.sSpeed}</dt><dd>{open.inserted ? text.speedInserted : dash(open.perMinute, text.perMinute)}</dd></div>}
+                  {bursts !== null && <div><dt>{text.sSpeed}</dt><dd>{open.inserted ? text.speedInserted : open.restored ? text.speedNone : dash(open.perMinute, text.perMinute)}</dd></div>}
                 </dl>
                 {part !== null && (
                   <div className={styles.part}>
@@ -146,6 +147,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                       <rect className={styles.partTrack} x={0} y={0} width={100} height={4} />
                       <rect className={styles.partFill} x={0} y={0} width={Math.max(1, part.percent)} height={4} />
                     </svg>
+                    {open.restored && <p className={styles.partNote}>{bursts === null || open.inserted ? text.sRestored : text.sRestoredSpeed}</p>}
                   </div>
                 )}
                 <ul className={styles.more}>

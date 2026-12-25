@@ -86,8 +86,8 @@ describe("document v5 capture and replay", () => {
       selectIn(editor, 2);
       expect(shiftListLevel(editor, 1)).toBe(true);
       expect(shiftListLevel(editor, 1)).toBe(true);
-      // The cap is level 2: a further Tab changes nothing.
-      expect(shiftListLevel(editor, 1)).toBe(true);
+      // The cap is level 8: a further Tab changes nothing.
+      for (let at = 2; at < 10; at += 1) expect(shiftListLevel(editor, 1)).toBe(true);
       selectIn(editor, 1);
       expect(shiftListLevel(editor, -1)).toBe(true);
       expect(shiftListLevel(editor, 1)).toBe(true);
@@ -97,7 +97,7 @@ describe("document v5 capture and replay", () => {
     expect(await verifyCanonicalEvidencePayloadV2(built.bytes, EDIT_STEP_FORMAT_V5)).toMatchObject({ ok: true });
     expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
     expect(final.ok && final.doc.nodes.map((node) => [node.type, (node as { level?: number }).level])).toEqual([
-      ["orderedItem", undefined], ["orderedItem", 1], ["orderedItem", 2],
+      ["orderedItem", undefined], ["orderedItem", 1], ["orderedItem", 8],
     ]);
     expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.ok && final.doc);
   });
@@ -158,6 +158,22 @@ describe("document v5 capture and replay", () => {
     expect(validateDocumentV5(doc).ok).toBe(true);
   });
 
+  // Contract v5 §9: the server keeps a written `level: 0` or `indent: 0` as a field of the document, so an editor
+  // that wrote one would sign another hash than the server computes, and the whole record would be refused.
+  it.each(["bulletItem", "orderedItem", "paragraph"])("a %s at its default is recorded without a value", async (type) => {
+    const { built, replayed } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes[type === "paragraph" ? "bulletItem" : type]!, { level: 1 }));
+      if (type === "paragraph") record(state().tr.setBlockType(1, 1, state().schema.nodes.paragraph!));
+      else expect(shiftListLevel(editor, -1)).toBe(true);
+    });
+    expect(replayed).toMatchObject({ ok: true });
+    const last = built.segment.events.at(-1)!.steps[0] as { slice: { content: { type: string; attrs: Record<string, unknown> }[] } };
+    const { nodeId: _id, ...attrs } = last.slice.content[0]!.attrs;
+    expect(attrs).toEqual(type === "paragraph" ? { align: null, indent: null, variantGroup: null } : { level: null });
+    expect(JSON.parse(new TextDecoder().decode(built.document)).nodes[0]).not.toHaveProperty(type === "paragraph" ? "indent" : "level");
+  });
+
   it("Tab outside a list and on a table changes no level", () => {
     const editor = editorV5();
     editor.view.dispatch(editor.state.tr.insertText("Odlomak", 1));
@@ -180,11 +196,11 @@ describe("document v5 capture and replay", () => {
       expect(parseEditSteps(EDIT_STEP_FORMAT_V4, [step]).ok).toBe(false);
       expect(parseEditSteps(EDIT_STEP_FORMAT_V5, [step])).toMatchObject({ ok: true });
     }
-    const tooDeep = { ...level, slice: { content: [{ type: "orderedItem", attrs: { level: 3, nodeId: null } }] } };
+    const tooDeep = { ...level, slice: { content: [{ type: "orderedItem", attrs: { level: 9, nodeId: null } }] } };
     expect(parseEditSteps(EDIT_STEP_FORMAT_V5, [tooDeep]).ok).toBe(false);
   });
 
-  it("a pasted nested ul/ol becomes levels in v5 (at most 2) and stays flat in v4", () => {
+  it("a pasted nested ul/ol becomes levels in v5 (at most 8) and stays flat in v4", () => {
     // The node environment has no DOM: a stub with what pastedListLevel reads (tag, parent, data-level).
     type Stub = { tagName: string; parentElement: Stub | null; getAttribute: (name: string) => string | null };
     const el = (tagName: string, parentElement: Stub | null, level: string | null = null): Stub =>
@@ -194,11 +210,11 @@ describe("document v5 capture and replay", () => {
     expect(at(nest(["BODY", "UL", "LI"]))).toBe(0);
     expect(at(nest(["BODY", "OL", "LI", "UL", "LI"]))).toBe(1);
     expect(at(nest(["BODY", "UL", "LI", "OL", "LI", "UL", "LI"]))).toBe(2);
-    expect(at(nest(["BODY", "UL", "LI", "UL", "LI", "UL", "LI", "UL", "LI"]))).toBe(2);
+    expect(at(nest(["BODY", "UL", "LI", "UL", "LI", "UL", "LI", "UL", "LI"]))).toBe(3);
     expect(at(nest(["BODY", "P"]))).toBe(0);
     // Our own copied HTML keeps its level; a level above the cap is cut to it.
     expect(at(el("LI", nest(["BODY", "OL"]), "1"))).toBe(1);
-    expect(at(el("LI", nest(["BODY", "OL"]), "7"))).toBe(2);
+    expect(at(el("LI", nest(["BODY", "OL"]), "12"))).toBe(8);
     // v4 has no level: its list items carry no such attribute, so a paste there stays flat.
     const v4 = getSchema(createEditorExtensionsV4());
     const v5 = getSchema(createEditorExtensionsV5());
