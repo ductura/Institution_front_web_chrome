@@ -91,6 +91,8 @@ const nextConfig: NextConfig = {
   // The build checks the types of what it ships; the tests are left to `pnpm typecheck`. The reason is in that file.
   typescript: { tsconfigPath: "tsconfig.build.json" },
   agentRules: false,
+  // The comparison with the prototype (scripts/css-uzora/aplikacija.mjs) builds beside the build and `next dev` in use.
+  distDir: process.env.DUCTURA_NEXT_DIST_DIR || ".next",
   // No skipTrailingSlashRedirect: with it Next answers "/aplikacija/" with an empty
   // page (no route for the bare base with a slash); "/aplikacija/" now leads to "/aplikacija".
   // LOK-WEB-6: `next dev` serves its own scripts and HMR only to localhost, so a
