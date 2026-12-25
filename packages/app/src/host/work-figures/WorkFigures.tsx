@@ -68,7 +68,7 @@ function Figures({ documentId, assignmentId, summary, replayHref, replayOrigin }
     <div className={styles.figures}><WorkOverview onRecord={setPlaces} plain brief={known !== null} replayOrigin={replayOrigin} documentId={documentId} summary={summary} replayHref={replayHref} /></div>
     <div className={`${styles.figures} ${styles.pair}`}>
       <TextOrigin paragraphAt={places?.paragraph} plain documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} />
-      {known !== null && <Talk plain changeAt={places?.event} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />}
+      {known !== null && <Talk plain own documentId={documentId} changeAt={places?.event} unlisted={unlistedOf(known.summary, known.details, known.notes)} moments={momentsOf(known.summary, known.details, known.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} />}
     </div>
     <div className={styles.figures}><RhythmSection plain documentId={documentId} /></div>
   </>;

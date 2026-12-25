@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Dialog } from "@ductura/ui";
 
+import { Apart, ItemExplanation } from "../../shared/event-notes/Explanation";
+import { useEventNotes, type EventNotes } from "../../shared/event-notes/useEventNotes";
 import { replayLink, type ReplayOrigin, type ReplayTarget } from "../../shared/replay-entry/entry";
 import { KindIcon } from "../n09/KindIcon";
 import type { ChangeAt } from "../work-overview/change-at";
@@ -20,7 +22,7 @@ function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | 
   return index === null ? { kind: "place", at: moment.at } : { kind: "step", index };
 }
 
-function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
+function Item({ moment, notes, replayHref, from, changeAt }: { moment: Moment; notes: EventNotes; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
   const row = <>
     <span className={styles.icon} data-kind={moment.kind}>
       {moment.kind === "note" ? <KindIcon name="replace" size={16} /> : moment.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={moment.kind} />}
@@ -31,19 +33,26 @@ function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHr
   </>;
   // A note belongs to the submission and not to a minute of writing, so it leads nowhere.
   return <li>{moment.kind === "note" || replayHref === null ? <div className={styles.moment}>{row}</div>
-    : <a className={styles.moment} href={replayLink(replayHref, from, target(moment, changeAt))}>{row}</a>}</li>;
+    : <a className={styles.moment} href={replayLink(replayHref, from, target(moment, changeAt))}>{row}</a>}
+    {moment.kind !== "note" && moment.event !== undefined && <ItemExplanation notes={notes} eventId={moment.event}
+      name={`${moment.kind === "paste" ? m.moment.paste(moment.characters) : m.moment[moment.kind]}, ${dayOf(moment.at)}`} />}</li>;
 }
 
-export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null }: {
+export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null, documentId, own = false }: {
   moments: readonly Moment[]; unlisted: Unlisted; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   changeAt?: ChangeAt | null;
+  /** The work whose explanations are read; without it none are asked for. */
+  documentId?: string;
+  /** The student's own work: they may explain an item, everyone else only reads. */
+  own?: boolean;
 }) {
+  const notes = useEventNotes(documentId, own);
   const [all, setAll] = useState(false);
   // One more than the first few is shown at once instead of behind a window.
   const cut = moments.length > FIRST + 1 ? FIRST : moments.length;
-  const list = (items: readonly Moment[]) => <ul className={styles.moments}>{items.map((x, i) => <Item key={`${x.kind}:${x.at}:${i}`} moment={x} replayHref={replayHref} from={replayOrigin} changeAt={changeAt} />)}</ul>;
+  const list = (items: readonly Moment[]) => <ul className={styles.moments}>{items.map((x, i) => <Item key={`${x.kind}:${x.at}:${i}`} notes={notes} moment={x} replayHref={replayHref} from={replayOrigin} changeAt={changeAt} />)}</ul>;
   const whole = !unlisted.details && !unlisted.notes && unlisted.smaller === null;
   return (
     <section className={`${plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="za-razgovor">
@@ -55,6 +64,8 @@ export default function Talk({ moments, unlisted, replayHref, replayOrigin = "su
       {unlisted.smaller !== null && <p className={styles.quiet}>{m.smaller(unlisted.smaller.count, unlisted.smaller.below)}</p>}
       {unlisted.details && <p className={styles.quiet}>{m.detailsUnread}</p>}
       {unlisted.notes && <p className={styles.quiet}>{m.notesUnread}</p>}
+      <Apart notes={notes} listed={moments.flatMap((x) => (x.kind === "note" || x.event === undefined ? [] : [x.event]))} detailsUnread={unlisted.details}
+        nameOf={(e) => `${e.kind === "paste" ? m.moment.paste(e.characters ?? 0) : m.moment[e.kind === "ai-transfer" ? "assistant" : e.kind]}, ${dayOf(e.at)}`} />
     </section>
   );
 }

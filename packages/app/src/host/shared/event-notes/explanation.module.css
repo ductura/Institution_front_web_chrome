@@ -1,0 +1,37 @@
+/* The student's explanation under an item: the item's own column of text, on a quiet ground. */
+.item { display: grid; justify-items: start; gap: 6px; margin-inline-start: 42px; min-width: 0; }
+@media screen { .item { padding-block-end: 8px; } }
+.told { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+@media screen { .told { display: grid; justify-items: start; gap: 2px; } .said { flex-wrap: wrap; } }
+.said { display: flex; align-items: baseline; gap: 2px 10px; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.said b { font-weight: 600; }
+.day { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.words { margin: 0; max-width: 100%; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate; }
+@media screen { .words[data-cut] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; } }
+.quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.error { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--err-ink, var(--error)); }
+.link, .earlier > summary, .apart > summary { width: fit-content; min-height: 28px; padding: 3px 0; border: 0; background: none; font: 400 13px/22px var(--ff-ui); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:hover, .earlier > summary:hover, .apart > summary:hover { color: var(--ink); }
+:is(.earlier, .apart) > ul { display: grid; gap: 10px; margin: 6px 0; padding: 0; list-style: none; }
+.apart { min-width: 0; }
+
+.form { display: grid; gap: 12px; box-sizing: border-box; width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--rule); border-radius: 10px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.choices legend { padding: 0 0 6px; font-size: 13.5px; color: var(--ink); }
+.choices label { position: relative; display: block; cursor: pointer; }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: block; padding: 6px 12px; border: 1px solid var(--rule-2); border-radius: 999px; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.choices input:checked + span { border-color: var(--ink); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink); }
+.choices input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+
+.onPaper { display: none; }
+@media (forced-colors: active) { .choices input:checked + span { text-decoration: underline; } }
+@media print {
+  .onPaper { display: block; }
+  /* One line each, so that a sheet holds them all. */
+  .told { display: flex; align-items: baseline; gap: 10px; }
+  .said { flex: none; }
+  .item { margin-block-start: -6px; padding-block-end: 2px; }
+  .words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+}

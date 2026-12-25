@@ -218,7 +218,7 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
     header={<WorkOverview onRecord={setPlaces} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
     below={(read) => <div className={originStyles.pair}>
       <TextOrigin paragraphAt={places?.paragraph} documentId={documentId} call={text} replayHref={replayHref} />
-      <Talk changeAt={places?.event} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
+      <Talk documentId={documentId} changeAt={places?.event} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
     </div>}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
     after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
