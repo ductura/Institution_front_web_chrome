@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { placeRanges, type OriginRange } from "../../shared/provenance/marked-text";
 import { chaptersOf, paragraphsBy } from "./chapters";
-import { dayOf, momentsOf } from "./moments";
+import { dayOf, momentsOf, unlistedOf } from "./moments";
 
 // Invented text only.
 const head = (id: string, level: number, text: string) => ({ id, heading: true, level, text });
@@ -44,7 +44,8 @@ describe("chaptersOf", () => {
 
 describe("momentsOf", () => {
   const summary = {
-    pastes: { listed: [{ at: { from: "2026-11-11T18:00:00.000Z", to: "2026-11-11T18:00:00.000Z" }, characters: 900 }] },
+    sessions: { items: [{ from: "2026-11-02T09:00:00.000Z", to: "2026-11-02T11:00:00.000Z" }, { from: "2026-11-11T17:00:00.000Z", to: "2026-11-11T19:00:00.000Z" }] },
+    pastes: { smallerCount: 2, listedAboveCharacters: 200, listed: [{ at: { from: "2026-11-11T18:00:00.000Z", to: "2026-11-11T18:00:00.000Z" }, characters: 900 }] },
     gaps: { items: [{ previousEndedAt: "2026-11-12T10:00:00.000Z", nextStartedAt: "2026-11-12T12:00:00.000Z" }] },
   } as unknown as ProcessSummaryV1;
 
@@ -57,6 +58,12 @@ describe("momentsOf", () => {
 
   it("keeps what was read when the details and the notes were not", () => {
     expect(momentsOf(summary, null).map((x) => x.kind)).toEqual(["paste", "gap"]);
+  });
+
+  it("numbers a moment by its session, and says what was not read", () => {
+    expect(momentsOf(summary, null).map((x) => (x.kind === "note" ? "note" : x.session))).toEqual([2, null]);
+    expect(unlistedOf(summary, null, [])).toEqual({ details: true, notes: false, smaller: { count: 2, below: 200 } });
+    expect(unlistedOf(summary, { activeEditingMinutes: 1, keyEvents: [] }, undefined)).toMatchObject({ details: false, notes: true });
   });
 
   it("gives the day in Zagreb time", () => {

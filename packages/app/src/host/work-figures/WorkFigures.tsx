@@ -11,7 +11,7 @@ import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/cli
 import WorkOverview from "../teacher/work-overview/WorkOverview";
 import { readSummaryDetails } from "../teacher/n10/port";
 import type { N10Note, SummaryDetails } from "../teacher/n10/model";
-import { momentsOf } from "../teacher/work-origin/moments";
+import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
 import TextOrigin from "../teacher/work-origin/TextOrigin";
 import type { ReplayOrigin } from "../shared/replay-entry/entry";
@@ -34,13 +34,13 @@ function useSummary(documentId: string): SummaryOutcome | null {
   return read?.id === documentId ? read.outcome : null;
 }
 
-/** The student's own notes at the submission; none while they are read or cannot be. */
-async function ownNotes(assignmentId: string): Promise<readonly N10Note[]> {
+/** The student's own notes at the submission; null when they cannot be read. */
+async function ownNotes(assignmentId: string): Promise<readonly N10Note[] | null> {
   try {
     const answer = await createApi()("student.submission-notes.get", { params: { assignmentId }, query: undefined, body: undefined });
-    return answer.ok ? answer.body.notes.map(({ id, text, createdAt }) => ({ id, text, createdAt })) : [];
+    return answer.ok ? answer.body.notes.map(({ id, text, createdAt }) => ({ id, text, createdAt })) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -48,7 +48,7 @@ async function ownNotes(assignmentId: string): Promise<readonly N10Note[]> {
 function OriginFigures({ documentId, assignmentId, summary, replayHref, replayOrigin }: {
   documentId: string; assignmentId: string | null; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin: ReplayOrigin;
 }) {
-  const [read, setRead] = useState<{ id: string; details: SummaryDetails | null; notes: readonly N10Note[] } | null>(null);
+  const [read, setRead] = useState<{ id: string; details: SummaryDetails | null; notes: readonly N10Note[] | null } | null>(null);
   useEffect(() => {
     let live = true;
     void Promise.all([readSummaryDetails(documentId, ALWAYS), assignmentId === null ? [] : ownNotes(assignmentId)])
@@ -58,7 +58,7 @@ function OriginFigures({ documentId, assignmentId, summary, replayHref, replayOr
   return <>
     <div className={styles.figures}><TextOrigin plain documentId={documentId} call={readMarkedText} replayHref={replayHref} replayOrigin={replayOrigin} /></div>
     {summary?.kind === "ok" && read?.id === documentId && (
-      <div className={styles.figures}><Talk plain moments={momentsOf(summary.summary, read.details, read.notes)} replayHref={replayHref} replayOrigin={replayOrigin} /></div>
+      <div className={styles.figures}><Talk plain unlisted={unlistedOf(summary.summary, read.details, read.notes)} moments={momentsOf(summary.summary, read.details, read.notes ?? [])} replayHref={replayHref} replayOrigin={replayOrigin} /></div>
     )}
   </>;
 }

@@ -68,7 +68,7 @@ import { workDigestPort } from "../work-digest/port";
 import WorkShare from "../n06/WorkShare";
 import TextOrigin from "../work-origin/TextOrigin";
 import Talk from "../work-origin/Talk";
-import { momentsOf } from "../work-origin/moments";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
 import originStyles from "../work-origin/origin.module.css";
 import { readMarkedText } from "../../shared/provenance/text-read";
 import { readOnce } from "../../shared/provenance/text-once";
@@ -216,7 +216,7 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
     header={<WorkOverview documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
     below={(read) => <div className={originStyles.pair}>
       <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
-      <Talk moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
+      <Talk unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
     </div>}
     map={<ProvenanceMap documentId={documentId} textCall={text} />}
     after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { placeRanges } from "../../shared/provenance/marked-text";
 import type { TextRead } from "../../shared/provenance/text-read";
 import { originMessages as m } from "./messages.hr";
-import type { Moment } from "./moments";
+import type { Moment, Unlisted } from "./moments";
 import Talk from "./Talk";
 import TextOrigin from "./TextOrigin";
 
@@ -49,9 +49,10 @@ it("says why there is no text, and reads again after a failure", async () => {
   expect(host.querySelectorAll("a")).toHaveLength(2);
 });
 
+const NOTHING: Unlisted = { details: false, notes: false, smaller: null };
 const paste = (i: number): Moment => ({ kind: "paste", at: `2026-11-${10 + i}T10:00:00.000Z`, characters: 640 });
 it("links a moment to its place in the replay; a note leads nowhere", async () => {
-  await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [paste(1), { kind: "note", at: "2026-11-20T10:00:00.000Z", id: "n", text: "Bilješke." }] })); });
+  await act(async () => { root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", moments: [paste(1), { kind: "note", at: "2026-11-20T10:00:00.000Z", id: "n", text: "Bilješke." }] })); });
   expect(host.querySelectorAll("a")).toHaveLength(1);
   expect(host.querySelector("a")!.getAttribute("href")).toBe("/r?iz=summary&mjesto=2026-11-11T10%3A00%3A00.000Z");
   expect(host.querySelector("a")!.textContent).toBe("Zalijepljeno 640 znakova11. 11.");
@@ -59,7 +60,7 @@ it("links a moment to its place in the replay; a note leads nowhere", async () =
 });
 
 it("keeps the rest of a long list behind one line and never hides a single one", async () => {
-  const show = (n: number) => act(async () => { root.render(h(Talk, { replayHref: "/r", moments: Array.from({ length: n }, (_, i) => paste(i)) })); });
+  const show = (n: number) => act(async () => { root.render(h(Talk, { unlisted: NOTHING, replayHref: "/r", moments: Array.from({ length: n }, (_, i) => paste(i)) })); });
   await show(9);
   expect(host.querySelector("summary")!.textContent).toBe("Još 3");
   expect(host.querySelectorAll("li")).toHaveLength(9);
@@ -67,4 +68,15 @@ it("keeps the rest of a long list behind one line and never hides a single one",
   expect(host.querySelector("details")).toBeNull();
   await show(0);
   expect(host.textContent).toContain(m.talkEmpty);
+});
+
+it("never says there is nothing when a part was not read or the record only counts it", async () => {
+  await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [], unlisted: { details: true, notes: true, smaller: { count: 3, below: 200 } } })); });
+  expect(host.textContent).not.toContain(m.talkEmpty);
+  for (const line of [m.detailsUnread, m.notesUnread, "Umetaka kraćih od 200 znakova: 3, bez popisa."]) expect(host.textContent).toContain(line);
+});
+
+it("names the session of a moment by the number under its column", async () => {
+  await act(async () => { root.render(h(Talk, { replayHref: "/r", moments: [{ kind: "import", at: "2026-11-11T10:00:00.000Z", session: 4 }], unlisted: NOTHING })); });
+  expect(host.querySelector("a")!.textContent).toBe("Uvezena datotekaSesija 4, 11. 11.");
 });

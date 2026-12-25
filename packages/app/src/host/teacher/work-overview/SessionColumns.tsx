@@ -59,6 +59,8 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
                 </span>
               </span>
               <span className={styles.down}>{c.removed > 0 && <i data-kind="removed" style={{ "--h": `${Math.max(12, c.depth)}%` } as CSSProperties} />}</span>
+              {/* The number is drawn by the style sheet: the name of the column already says "Sesija 4 od 11". */}
+              <span className={styles.number} aria-hidden="true" data-number={c.row.index + 1} data-tick={n < 100 || c.row.index % every(14) === 0 || undefined} />
               <span className={styles.day} aria-hidden="true" data-wide={c.row.index % every(14) === 0 || undefined} data-narrow={c.row.index % every(5) === 0 || undefined}>{c.row.day}</span>
             </button>
           ))}

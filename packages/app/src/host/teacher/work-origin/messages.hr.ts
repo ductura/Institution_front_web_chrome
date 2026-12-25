@@ -1,4 +1,5 @@
 import { countHr } from "../../../../../../src/lib/i18n/hr";
+import { charactersGenitive } from "../n10/model";
 import { overviewMessages } from "../work-overview/messages.hr";
 import type { Way } from "./chapters";
 
@@ -20,6 +21,10 @@ export const originMessages = {
   retry: "Pokušaj ponovno",
   talk: "Za razgovor",
   talkEmpty: "Nema zabilježenih umetaka, uvoza, praznina ni napomena.",
+  session: (n: number): string => `Sesija ${n}`,
+  detailsUnread: "Uvoz i tekst iz AI pomoćnika trenutačno nisu dostupni.",
+  notesUnread: "Napomene studenta trenutačno nisu dostupne.",
+  smaller: (n: number, below: number): string => `Umetaka kraćih od ${charactersGenitive(below)}: ${n}, bez popisa.`,
   moment: {
     paste: (n: number): string => `Zalijepljeno ${countHr(n, "znak", "znaka", "znakova")}`,
     import: "Uvezena datoteka",

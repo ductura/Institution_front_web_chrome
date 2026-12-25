@@ -1,11 +1,13 @@
 // RIT-1 (D-334, PRODUCT §5 rule 5): the student sees the figures the teacher sees about how the work came about: speed,
 // pauses and rhythm, while the work is written (window "Što se bilježi") and after it is submitted ("Uz predaju").
 // The server is the VIZ "puno" scenario; the sessions and the rhythm are answered here. Everything is invented.
-import { axe, settle } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import type { Locator } from "@playwright/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { overviewText } from "./fixtures/work-overview";
 
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -104,6 +106,46 @@ test("with the rhythm switched off the student sees neither speed, pauses nor rh
   await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
 });
+
+// PRODUCT §5 rule 5: the chapters, the places to talk about and the versions sent stand for the student as for the teacher.
+for (const width of [390, 1280]) {
+  test(`the submitted work shows its student where the text came from and what to talk about (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const span = (day: number, minutes: number) => ({ from: `2026-10-${day}T16:00:00.000Z`, to: `2026-10-${day}T16:${minutes}:00.000Z` });
+    const items = [span(12, 40), span(13, 55), span(15, 25), span(16, 50), span(18, 35), span(20, 30)];
+    const put = (i: number) => ({ from: items[i]!.to, to: items[i]!.to });
+    const summary = { ...SUMMARY, sessions: { ...SUMMARY.sessions, count: 6, items }, pastes: { ...SUMMARY.pastes, smallerCount: 2, listed: [{ at: put(3), characters: 640, origin: "not_observed" }] } };
+    await student(page, true, { summary, activeEditingMinutes: 210, keyEvents: [{ kind: "import", at: put(2) }], sessionWords: items.map((s, i) => ({ ...s, wordsAdded: [310, 420, 180, 390, 240, 90][i], wordsDeleted: [0, 25, 5, 40, 60, 12][i] })) });
+    await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
+    const { document: text, segments } = overviewText();
+    await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));
+    await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: canonicalizeJcs(text) } }));
+    await page.route("**/api/v1/student/assignments/*/submission-notes", (r) => r.fulfill({ json: { notes: [{ id: "6b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", text: "U uvodu su bilješke s predavanja.", createdAt: "2026-10-20T17:15:00.000Z" }] } }));
+    const window = await openSubmitted(page);
+    // The editor's own style of buttons must not press the columns flat: the tallest fills the chart, the others are shorter.
+    const shown = window.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
+    await expect(shown.first()).toHaveAccessibleName(/310 riječi/);
+    const heights = await shown.evaluateAll((columns) => columns.map((c) => c.querySelector("i")!.parentElement!.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeGreaterThan(100);
+    expect(Math.min(...heights)).toBeLessThan(60);
+    const origin = window.getByRole("region", { name: "Odakle je tekst" });
+    await expect(origin.getByRole("link")).toHaveCount(6);
+    await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
+    const talk = window.getByRole("region", { name: "Za razgovor" });
+    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 15. 10.", "Zalijepljeno 640 znakovaSesija 4, 16. 10.", /U uvodu su bilješke s predavanja/]);
+    await expect(talk.getByText("Umetaka kraćih od 200 znakova: 2, bez popisa.")).toBeVisible();
+    expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    // Tall enough for the picture to hold the three parts at once.
+    await page.setViewportSize({ width, height: 1900 });
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await window.getByRole("region", { name: "Kako je rad nastao" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await settle(page);
+      await page.screenshot({ path: info.outputPath(`student-${width}-${theme}.png`) });
+      await axe(page, info, `student-odakle-${width}-${theme}`);
+    }
+  });
+}
 
 // VR-2c (Ductus#2104): the words of a restored version were written earlier, so the session has no speed.
 for (const width of [360, 1280]) {
