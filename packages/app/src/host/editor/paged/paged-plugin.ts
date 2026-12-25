@@ -4,13 +4,13 @@ import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
-import { cssZoomOf } from "@ductura/ui";
 import { isIntro } from "@/components/editor/pages/page-label";
+import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "./block-measure";
 import type { Block, Break, Line } from "./paged";
 import styles from "./Paged.module.css";
 
 export const PAGED_KEY = new PluginKey<Drawn>("ductura-paged");
-export const GAP_CLASS = "ductura-page-gap";
+export { GAP_CLASS };
 
 export type Drawn = { readonly breaks: readonly Break[]; readonly pages: number; readonly align: "center" | "right";
   readonly endFill?: number; readonly labels?: readonly (string | number | null)[]; readonly toc?: string | number | null;
@@ -138,41 +138,22 @@ export function showPages(view: EditorView, drawn: Drawn, { typed, contents }: {
   view.dispatch(tr);
 }
 
-const LETTER = /\p{L}/u;
-
 /**
  * ED-PAPIR-WORD: the lines of a paragraph, as Word would cut it between pages. Each line is its top from the block's outer
  * top (the gaps already drawn inside it taken out) and the position where it starts. A line that starts inside a word
  * (a hyphenated break) is cut at the start of that word, so no word is split without its hyphen.
  */
-function linesOf(view: EditorView, dom: HTMLElement, marginTop: number, zoom: number): Line[] {
-  const box = dom.getBoundingClientRect();
-  const gaps = [...dom.querySelectorAll<HTMLElement>(`.${GAP_CLASS}`)].map((gap) => gap.getBoundingClientRect());
-  const tops: { top: number; left: number; bottom: number }[] = [];
-  const walker = dom.ownerDocument.createTreeWalker(dom, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => node.parentElement?.closest(`.${GAP_CLASS}`) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
-  });
-  const range = dom.ownerDocument.createRange();
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) {
-      if (!rect.height) continue;
-      const line = tops.find((t) => Math.abs(t.top - rect.top) < 2);
-      if (!line) tops.push({ top: rect.top, left: rect.left, bottom: rect.bottom });
-      else if (rect.left < line.left) line.left = rect.left;
-    }
-  }
-  tops.sort((a, b) => a.top - b.top);
+function linesOf(view: EditorView, dom: HTMLElement, box: BlockBox): Line[] {
+  const topOf = lineTopIn(dom, box);
   const doc = view.state.doc;
   const out: Line[] = [];
-  for (const line of tops) {
+  for (const line of lineBoxes(dom)) {
     const middle = { top: (line.top + line.bottom) / 2, left: line.left + 1 };
     const hit = view.posAtCoords(middle);
     if (!hit) continue;
     let pos = hit.pos;
-    while (pos > 0 && LETTER.test(doc.textBetween(pos - 1, pos)) && LETTER.test(doc.textBetween(pos, Math.min(pos + 1, doc.content.size)))) pos--;
-    const above = gaps.reduce((sum, gap) => gap.top < line.top ? sum + gap.height : sum, 0);
-    const lineTop = (line.top - box.top - above) / zoom + marginTop;
+    while (pos > 0 && insideWord(doc.textBetween(pos - 1, pos), doc.textBetween(pos, Math.min(pos + 1, doc.content.size)))) pos--;
+    const lineTop = topOf(line);
     if (!out.length || (pos > out.at(-1)!.pos && lineTop > out.at(-1)!.top)) out.push({ top: lineTop, pos });
   }
   return out;
@@ -207,19 +188,14 @@ export function measureBlocks(view: EditorView): Block[] {
   view.state.doc.forEach((node, offset, index) => {
     const dom = elements[index];
     if (!(dom instanceof HTMLElement)) return;
-    const style = window.getComputedStyle(dom);
-    // The rect is in screen px; under the editor's zoom (ED-TECNA-LJESTVICA) it is divided back, so the pages break the same at any width.
-    const zoom = cssZoomOf(dom);
-    const marginTop = parseFloat(style.marginTop) || 0;
-    const inner = [...dom.querySelectorAll<HTMLElement>(`.${GAP_CLASS}`)].reduce((sum, gap) => sum + gap.getBoundingClientRect().height, 0);
-    const height = (dom.getBoundingClientRect().height - inner) / zoom + marginTop + (parseFloat(style.marginBottom) || 0);
+    const box = blockBox(dom);
     const heading = node.type.name === "heading";
     // Only plain paragraphs split between pages; a list, a table, a figure or a code block stays whole, as in the export.
     const splits = node.type.name === "paragraph";
     let lines: readonly Line[] | undefined;
-    out.push({ pos: offset, height, heading, manual: node.type.name === "pageBreak",
+    out.push({ pos: offset, height: box.height, heading, manual: node.type.name === "pageBreak",
       intro: heading && Number(node.attrs.level ?? 1) <= 2 && isIntro(node.textContent),
-      ...(splits && { lines: () => (lines ??= linesOf(view, dom, marginTop, zoom)) }) });
+      ...(splits && { lines: () => (lines ??= linesOf(view, dom, box)) }) });
   });
   return out;
 }

@@ -4,21 +4,20 @@
 // only a segment that continues its last state, as the real one does. Invented text and ids only.
 import { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { DocAttrStep, ReplaceStep, Step } from "@tiptap/pm/transform";
-import { collab, receiveTransaction, sendableSteps } from "prosemirror-collab";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import { ReplaceStep, type Step } from "@tiptap/pm/transform";
+import { sendableSteps } from "prosemirror-collab";
 import { describe, expect, it } from "vitest";
 
-import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../document/document/revision-zero";
-import type { DocumentSource } from "../document/document/schema";
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { EvidenceSegment } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
-import { academicStepFormat, createBrowserAcademicReplayer, mapStepAtoms, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { createBrowserAcademicReplayer, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 
 import { CaptureError, EvidenceRecorder, type BuiltSegment, type CapturedChange } from "./capture";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
+import { confirmOwnSteps, isForeign, readForeignSteps, receiveForeignSteps, simultaneousPlugins } from "./foreign-steps";
 import { canonicalToTiptapV4, canonicalToTiptapV5, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
 
@@ -69,39 +68,6 @@ class TrialServer {
   }
 }
 
-const REMOTE = "trialRemote";
-
-/** The editor's own plugins leave alone what came from others: they repair only what is typed here. */
-function deafToRemote(plugin: Plugin): Plugin {
-  const { appendTransaction, filterTransaction } = plugin.spec;
-  if (!appendTransaction && !filterTransaction) return plugin;
-  return new Plugin({
-    ...plugin.spec,
-    ...(appendTransaction && {
-      appendTransaction: (trs: readonly Transaction[], old: EditorState, next: EditorState) =>
-        trs.some((tr) => tr.getMeta(REMOTE)) ? null : appendTransaction.call(plugin, trs, old, next),
-    }),
-    ...(filterTransaction && {
-      filterTransaction: (tr: Transaction, state: EditorState) => Boolean(tr.getMeta(REMOTE)) || filterTransaction.call(plugin, tr, state),
-    }),
-  });
-}
-
-/** One written step of the format as a ProseMirror step on `doc` (sources and the cover are document attributes). */
-function editorStep(doc: PmNode, step: EditStepV4): Step {
-  if (step.stepType === "sourceSet") {
-    const sources = doc.attrs.sources as DocumentSource[];
-    const known = sources.some(({ id }) => id === step.source.id);
-    return new DocAttrStep("sources", known ? sources.map((s) => (s.id === step.source.id ? step.source : s)) : [...sources, step.source]);
-  }
-  if (step.stepType === "sourceRemove") return new DocAttrStep("sources", (doc.attrs.sources as DocumentSource[]).filter(({ id }) => id !== step.sourceId));
-  if (step.stepType === "coverSet") return new DocAttrStep("cover", step.cover ?? null);
-  const json: Record<string, unknown> = { ...step };
-  delete json.removedSha256;
-  if ("slice" in json) json.slice = mapStepAtoms(doc.type.schema, json.slice, true);
-  return Step.fromJSON(doc.type.schema, json);
-}
-
 type Change = { at: number };
 type Pending = { origin: Change; steps: Step[] };
 const insertedChars = (step: Step) => (step instanceof ReplaceStep ? step.slice.content.textBetween(0, step.slice.content.size).length : 0);
@@ -123,11 +89,11 @@ class TrialWriter {
       enableCoreExtensions: V4_CORE_EXTENSIONS,
       content: (v5 ? canonicalToTiptapV5(revisionZeroDocumentV5()) : canonicalToTiptapV4(revisionZeroDocumentV4())) as object,
     });
-    const plugins = [...this.editor.extensionManager.plugins.map(deafToRemote), collab({ clientID: name })];
+    const plugins = simultaneousPlugins(this.editor.extensionManager.plugins, name);
     this.editor.view.updateState(this.editor.state.reconfigure({ plugins }));
     this.confirmed = this.editor.state.doc;
     this.editor.on("transaction", ({ transaction, appendedTransactions }) => {
-      if (transaction.getMeta(REMOTE)) return;
+      if (isForeign(transaction)) return;
       const change = { at: this.now() };
       for (const tr of [transaction, ...appendedTransactions]) this.changes.set(tr, change);
     });
@@ -156,30 +122,19 @@ class TrialWriter {
     return sendableSteps(this.state) !== null;
   }
 
-  /** Steps the server (or, with this writer's name, this writer) put into the work before our own unconfirmed ones. */
-  private receive(steps: readonly Step[], from: string) {
-    this.dispatch(receiveTransaction(this.state, steps, steps.map(() => from), { mapSelectionBackward: true }).setMeta(REMOTE, true).setMeta("addToHistory", false));
+  private receive(steps: readonly Step[]) {
+    if (receiveForeignSteps(this.editor, steps) !== "received") throw new Error("the sheet did not take the steps");
   }
 
   /** Puts others' segments into the sheet and moves our own changes over them. */
   pull(): void {
     const news = this.server.segments.slice(this.revision);
     if (news.length === 0) return;
-    const steps: Step[] = [];
-    let doc = this.confirmed;
-    for (const { segment } of news) {
-      for (const event of segment.events) {
-        const parsed = parseEditSteps(academicStepFormat[this.version], event.steps);
-        if (!parsed.ok) throw new Error(`unreadable segment: ${parsed.code}`);
-        for (const written of parsed.steps as EditStepV4[]) {
-          const step = editorStep(doc, written);
-          doc = unmarkInlineAtoms(step.apply(doc).doc!);
-          steps.push(step);
-        }
-      }
-    }
+    const read = readForeignSteps(this.confirmed, this.version, news.flatMap<{ steps: unknown }>(({ segment }) => segment.events));
+    if (!read.ok) throw new Error("unreadable segment");
+    const { steps, doc } = read;
     const before = this.measure(this.confirmed);
-    this.receive(steps, "others");
+    this.receive(steps);
     this.confirmed = doc;
     this.revision = this.server.revision;
     const after = this.measure(doc);
@@ -257,8 +212,8 @@ class TrialWriter {
           this.counts.takenBack += 1;
           const { steps, docs, after } = changes[0]!;
           const undo = steps.map((step, i) => step.invert(docs[i]!)).reverse();
-          this.receive(steps, this.name);
-          this.receive(undo, "others");
+          confirmOwnSteps(this.editor, steps.length);
+          this.receive(undo);
           if (undo.reduce((held, step) => step.apply(held).doc!, after).eq(this.confirmed)) return true;
           throw new Error("a change taken back left something behind");
         }
@@ -267,7 +222,7 @@ class TrialWriter {
     const steps = pending.slice(0, count).flatMap((change) => change.steps);
     if (built === null) {
       this.counts.nothingLeft += 1;
-      this.receive(steps, this.name);
+      confirmOwnSteps(this.editor, steps.length);
       return true;
     }
     // One segment holds at most 30 s; the trial never waits that long.
@@ -277,7 +232,7 @@ class TrialWriter {
     }
     this.counts.segments += 1;
     this.counts.bytes += built.bytes.byteLength;
-    this.receive(steps, this.name);
+    confirmOwnSteps(this.editor, steps.length);
     this.confirmed = unmarkInlineAtoms(changes[count - 1]!.after);
     this.revision = this.server.revision;
     return true;
@@ -428,15 +383,16 @@ describe("writing together (IP-1 trial)", () => {
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 
-  it("known limit, IP-3: Enter at the start of a paragraph whose kind another writer changes is taken back", async () => {
+  it("Enter at the start of a paragraph whose kind another writer changes keeps the empty line, with its own id", async () => {
     const trial = await opening(5, 2);
     const [ana, ivo] = trial.writers as [TrialWriter, TrialWriter];
     ivo.dispatch(ivo.state.tr.split(1));
     ana.dispatch(ana.state.tr.setBlockType(1, 1, ana.state.schema.nodes.heading!, { level: 1 }));
     await ana.push();
     await settle(trial.writers, trial.server);
-    expect(trial.counts.takenBack).toBe(1);
-    expect(ivo.state.doc.childCount).toBe(3);
+    expect(trial.counts.takenBack).toBe(0);
+    expect(ivo.state.doc.childCount).toBe(4);
+    expect(new Set(ivo.state.doc.children.map((block) => block.attrs.nodeId as string)).size).toBe(4);
     expect(await agreement(trial.writers, trial.server, 5)).toBe("same");
   });
 

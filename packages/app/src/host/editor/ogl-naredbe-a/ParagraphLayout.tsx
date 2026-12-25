@@ -8,19 +8,17 @@ import { OglField, oglStyles } from "../../../../../../src/components/editor/ogl
 import styles from "./StyleGuide.module.css";
 
 const t = sampleAHr.style.layout;
-const alignments = ["left", ...PARAGRAPH_ALIGNMENTS] as const;
 const indents = Array.from({ length: MAX_PARAGRAPH_INDENT + 1 }, (_, step) => step);
-type Alignment = "left" | ParagraphAlign;
 
 function selected(editor: Editor) {
   if (editor.isDestroyed || !isEditorV5(editor)) return null;
   const { doc, selection } = editor.state;
-  const rows: { pos: number; alignment: Alignment; indent: number }[] = [];
+  const rows: { pos: number; alignment: ParagraphAlign; indent: number }[] = [];
   doc.nodesBetween(selection.from, selection.to, (node, pos) => {
     if (node.type.name !== "paragraph") return;
     // Ending exactly at the start of the next paragraph leaves that paragraph alone.
     if (!selection.empty && pos + 1 === selection.to) return false;
-    rows.push({ pos, alignment: node.attrs.align ?? "left", indent: node.attrs.indent });
+    rows.push({ pos, alignment: node.attrs.align ?? "left", indent: node.attrs.indent ?? 0 });
     return false;
   });
   const first = rows[0];
@@ -44,14 +42,14 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
       return;
     }
     const tr = closeHistory(editor.state.tr);
-    const chosen = alignments.find((value) => value === alignment);
+    const chosen = PARAGRAPH_ALIGNMENTS.find((value) => value === alignment);
     const step = indents.find((value) => String(value) === indent);
     for (const row of target.rows) {
       const node = target.doc.nodeAt(row.pos)!;
       const next = chosen ?? row.alignment;
       const depth = step ?? row.indent;
       if (next === row.alignment && depth === row.indent) continue;
-      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs, align: next === "left" ? null : next, indent: depth });
+      tr.setNodeMarkup(row.pos, undefined, { ...node.attrs, align: next === "left" ? null : next, indent: depth || null });
     }
     if (tr.docChanged) {
       if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
@@ -63,7 +61,7 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
     <OglField name={t.alignment}>
       <select value={alignment} onChange={(e) => setAlignment(e.currentTarget.value)}>
         {!target.alignment && <option value="">{t.mixed}</option>}
-        {alignments.map((a) => <option value={a} key={a}>{t[a]}</option>)}
+        {PARAGRAPH_ALIGNMENTS.map((a) => <option value={a} key={a}>{t[a]}</option>)}
       </select>
     </OglField>
     <OglField name={t.indent}>

@@ -24,7 +24,7 @@
 :global(:root[data-editor-look]) .modal h3 { font-size: 1.03rem; margin: 14px 0 9px; font-weight: 600; }
 :global(:root[data-editor-look]) .modal header .ib { border-radius: 8px; }
 :global(:root[data-editor-look]) .modal button { max-width: 100%; }
-:global(:root[data-editor-look]) .modal select { appearance: auto; min-height: revert; }
+:global(:root[data-editor-look]) .modal select { min-height: revert; }
 :global(:root[data-editor-look]) .modal input { accent-color: var(--accent); }
 :global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
 :global(:root[data-editor-look]) .modal textarea,
