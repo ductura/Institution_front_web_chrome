@@ -112,9 +112,16 @@ export async function expectDemoSession(page: Page, role: 'student' | 'teacher' 
   });
 }
 
+/** Chooses the seed's task in the list and follows its one main button; the page itself opens on the nearest task, which other tests may add. */
+async function openChosenDemoTask(page: Page) {
+  const title = /Seminarski rad: kućno kompostiranje/;
+  await page.getByRole('listitem').getByRole('button', { name: title }).first().click();
+  await page.getByRole('link', { name: title }).first().click();
+}
+
 /** Opens the seed's work from the student's home page; returns its path (/aplikacija/student/radni-prostor/<id>). */
 export async function openDemoWork(page: Page) {
-  await page.getByRole('link', { name: /Seminarski rad: kućno kompostiranje/ }).first().click();
+  await openChosenDemoTask(page);
   const workPath = new RegExp(`^${appBase}/student/radni-prostor/[^/]+$`);
   await expect(page).toHaveURL((url) => url.origin === webOrigin && workPath.test(url.pathname));
   return new URL(page.url()).pathname;
@@ -135,7 +142,7 @@ export async function dismissGuide(page: Page) {
  * is submitted (E-6, read only); the receipt is reached from the work.
  */
 export async function openDemoAssignment(page: Page) {
-  await page.getByRole('link', { name: /Seminarski rad: kućno kompostiranje/ }).first().click();
+  await openChosenDemoTask(page);
   const under = new RegExp(`^${appBase}/student/radni-prostor/([^/]+)(?:/|$)`);
   await expect(page).toHaveURL((url) => url.origin === webOrigin && under.test(url.pathname));
   return { assignmentId: new URL(page.url()).pathname.match(under)![1]!, path: new URL(page.url()).pathname };
