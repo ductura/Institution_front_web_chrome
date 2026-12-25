@@ -2,7 +2,7 @@
 import { nodeText, replayBlockWith, replayListWith, replayRichBlock } from "@/components/replay/replay-view";
 import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
-import { atomPlaces, atomsOf, blockChanges, type Atom, type BlockChange } from "./block-changes";
+import { atomPlaces, atomsOf, blockChanges, lookChanged, type Atom, type BlockChange } from "./block-changes";
 import { comparePages, type Highlight } from "./comparison";
 import { WORD } from "./pieces";
 import { joinRewrites } from "./rewrites";
@@ -13,7 +13,7 @@ export type MergedVersions = {
   readonly marks: ReadonlyMap<string, Highlight[]>;
   /** Citations, footnotes, cross references and formulas in the text that were added or removed: by the block's id, by the child's place in `nodes`. */
   readonly atoms: ReadonlyMap<string, ReadonlyMap<number, Highlight["kind"]>>;
-  /** Whole blocks whose change is not in their words: a table, an image, a formula, a page break, or another kind of block. */
+  /** Whole blocks whose change is not in their words: a table, an image, a formula, a page break, another kind of block, or the look of the same words. */
   readonly blocks: ReadonlyMap<string, BlockChange>;
   /** The blocks only the earlier version has. */
   readonly gone: ReadonlySet<string>;
@@ -281,6 +281,7 @@ export function mergeVersions(before: readonly DocumentNodeV3[], after: readonly
     const text = nodeText(node);
     const old = was === undefined ? "" : nodeText(was);
     const { removed: ranges, added: fresh } = joinRewrites(old, left.get(node.id) ?? [], text, right.get(node.id) ?? [], atomPlaces(node));
+    if (was !== undefined && was !== node && !blocks.has(node.id) && lookChanged(was, ranges, node, fresh)) blocks.set(node.id, "formatted");
     const missing = was === undefined ? [] : lost.get(node.id) ?? [];
     const places = ranges.length + missing.length > 0 ? placesIn(old, ranges, text, fresh) : [];
     const whole = wholeWords(ranges.map(({ from, to }) => ({ at: places[from]!, from, text: old.slice(from, to) })), fresh, text);

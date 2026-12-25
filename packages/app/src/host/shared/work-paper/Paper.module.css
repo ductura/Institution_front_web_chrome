@@ -168,6 +168,8 @@
   outline: 2px dashed color-mix(in srgb, var(--wash) 45%, var(--ink));
   outline-offset: 4px;
 }
+/* Only the look of the words changed: a quiet line, no box. */
+.text [data-diff-block="formatted"] { --wash: transparent; --ink: var(--rp-replace-ink); outline: 0; box-shadow: -4px 0 0 var(--work-paper), -6px 0 0 var(--ink); }
 .text [data-diff-block="added"] { --wash: var(--rp-type); --ink: var(--rp-type-ink); outline-style: solid; }
 .text [data-diff-block="removed"] { --wash: var(--rp-del); --ink: var(--rp-del-ink); outline-style: solid; }
 .text [data-diff-block]::after {

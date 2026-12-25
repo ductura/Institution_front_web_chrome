@@ -236,3 +236,19 @@ describe("what changed without a word of the text", () => {
     expect(drawn.length).toBe(nodes[0]!.children.length);
   });
 });
+
+describe("the same words in another look", () => {
+  const bold = (value: string) => ({ type: "text", text: value, marks: ["bold"] });
+  const changes = (before: DocumentNodeV3, after: DocumentNodeV3) => [...mergeVersions([before], [after]).blocks.values()];
+
+  it("says that the look changed, also beside changed words", () => {
+    expect(changes(paragraph("a", text("Vrtovi u gradu.")), paragraph("a", text("Vrtovi u "), bold("gradu"), text(".")))).toEqual(["formatted"]);
+    expect(changes(paragraph("a", text("Vrtovi u gradu rastu.")), paragraph("a", bold("Vrtovi"), text(" u selu rastu.")))).toEqual(["formatted"]);
+  });
+
+  it("is silent when only the runs, a space or the changed words differ", () => {
+    expect(changes(paragraph("a", bold("Vrtovi u gradu.")), paragraph("a", bold("Vrtovi "), bold("u gradu.")))).toEqual([]);
+    expect(changes(paragraph("a", text("Vrtovi u gradu.")), paragraph("a", text("Vrtovi"), bold(" "), text("u gradu.")))).toEqual([]);
+    expect(changes(paragraph("a", text("Vrtovi u gradu.")), paragraph("a", text("Vrtovi u gradu. "), bold("Novo.")))).toEqual([]);
+  });
+});

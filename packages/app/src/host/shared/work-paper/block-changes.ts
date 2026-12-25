@@ -4,7 +4,8 @@ import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
 import type { Highlight } from "./comparison";
 
-export type BlockChange = "added" | "removed" | "changed";
+/** `formatted`: the same words in another look (bold, italic, underlined, a colour). */
+export type BlockChange = "added" | "removed" | "changed" | "formatted";
 /** A citation, a footnote, a cross reference or a formula in the text: the child it is and the character of the block's text it stands before. */
 export type Atom = { readonly index: number; readonly from: number; readonly key: string; readonly child: DocumentNodeV3["children"][number]; readonly rich: object };
 
@@ -27,11 +28,41 @@ function shapeOf(node: DocumentNodeV3): string {
   return keyOf(shape.level === 0 ? { ...shape, level: undefined } : shape);
 }
 
+/** The children of the richer copy, one for each child of the block. */
+function richChildren(node: DocumentNodeV3): readonly object[] | undefined {
+  const block = replayRichBlock(node);
+  return block?.type === "box" ? block.children.flatMap((p) => p.children) : block && "children" in block ? block.children : undefined;
+}
+
+/** The look of each character that stays, a space aside: nobody sees a bold one. The language of a word is not a look. */
+function looksOf(node: DocumentNodeV3, changed: readonly Highlight[]): string[] {
+  const inline = richChildren(node);
+  const out: string[] = [];
+  let at = 0;
+  let next = 0;
+  node.children.forEach((child, i) => {
+    if (child.type !== "text") return;
+    const marks: readonly unknown[] = (inline?.[i] as { marks?: readonly unknown[] } | undefined)?.marks ?? child.marks;
+    const look = marks.filter((mark) => (mark as { type?: string }).type !== "lang").map(keyOf).sort().join();
+    for (const unit of child.text.split("")) {
+      while (changed[next] !== undefined && changed[next]!.to <= at) next++;
+      if ((changed[next]?.from ?? Infinity) > at && unit.trim() !== "") out.push(look);
+      at++;
+    }
+  });
+  return out;
+}
+
+/** Whether the words both versions have look different. Not told of a paragraph whose text went on in another one. */
+export function lookChanged(before: DocumentNodeV3, removed: readonly Highlight[], after: DocumentNodeV3, added: readonly Highlight[]): boolean {
+  const was = looksOf(before, removed);
+  const is = looksOf(after, added);
+  return was.length === is.length && was.some((look, i) => look !== is[i]);
+}
+
 /** Every citation, note, cross reference and formula of a block, in order. */
 export function atomsOf(node: DocumentNodeV3): Atom[] {
-  const block = replayRichBlock(node);
-  const inline: readonly object[] | undefined = block?.type === "box" ? block.children.flatMap((p) => p.children)
-    : block && "children" in block ? block.children : undefined;
+  const inline = richChildren(node);
   const out: Atom[] = [];
   let from = 0;
   node.children.forEach((child, index) => {
@@ -113,5 +144,5 @@ export function blockChanges(before: readonly DocumentNodeV3[], after: readonly 
   }
   for (const { id } of without(goneBlocks, newBlocks)) blocks.set(id, "removed");
   for (const { id } of without(newBlocks, goneBlocks)) blocks.set(id, "added");
-  return { blocks: blocks as ReadonlyMap<string, BlockChange>, lost: byBlock(notMoved(lost, fresh)), fresh: byBlock(notMoved(fresh, lost)) };
+  return { blocks, lost: byBlock(notMoved(lost, fresh)), fresh: byBlock(notMoved(fresh, lost)) };
 }
