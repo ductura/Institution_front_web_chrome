@@ -1,0 +1,6 @@
+/* OC-50: the paragraphs beside a criterion, and the choice of them. */
+.passages { display: grid; gap: 8px; justify-items: start; margin: 8px 0; }
+.passages ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.passages li { display: grid; gap: 2px; padding: 0; overflow-wrap: anywhere; }
+.passages li a { justify-self: start; }
+.choices { max-height: 45vh; overflow: auto; }

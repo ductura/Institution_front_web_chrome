@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { linkedOf, readLinks, saveLinks } from "./criterion-passages";
+import type { Call } from "./port";
+
+const aids = (passages: readonly string[]) => ({ ok: true, status: 200, body: { rubricVersion: 1, criteria: [{ criterionId: "k1", passages, examples: [] }] } });
+const client = (held: readonly string[], put: () => unknown = () => ({ ok: true, status: 200, body: { criterionId: "k1", passages: ["b", "c"], examples: [] } })) =>
+  vi.fn(async (id: string) => (id === "teacher.work-rubric-aids.get" ? aids(held) : put())) as unknown as Call & ReturnType<typeof vi.fn>;
+const puts = (call: ReturnType<typeof vi.fn>) => call.mock.calls.filter(([id]) => id === "teacher.work-rubric-passages.put");
+
+describe("paragraphs beside a criterion (OC-50)", () => {
+  it("lists them in the order of the work, and a paragraph no longer there last, never dropped", () => {
+    const blocks = [{ id: "a", heading: true, text: "Uvod" }, { id: "b", heading: false, text: "Prvi" }, { id: "c", heading: false, text: "Drugi" }];
+    expect(linkedOf(blocks, ["x", "c", "a"])).toEqual([{ id: "a", text: "Uvod", ordinal: 1 }, { id: "c", text: "Drugi", ordinal: 3 }, { id: "x", text: null, ordinal: null }]);
+  });
+
+  it("writes the whole list once, only over the list the teacher started from", async () => {
+    const call = client(["b"]);
+    expect(await saveLinks(call, "d1", "k1", ["b"], ["b", "c"])).toEqual({ kind: "saved", passages: ["b", "c"] });
+    expect(puts(call)).toHaveLength(1);
+    const other = client(["z"]);
+    expect(await saveLinks(other, "d1", "k1", ["b"], ["b", "c"])).toMatchObject({ kind: "changed" });
+    expect(puts(other)).toHaveLength(0);
+  });
+
+  it("does not write again what an earlier lost answer had already written", async () => {
+    const call = client(["c", "b"]);
+    expect(await saveLinks(call, "d1", "k1", [], ["b", "c"])).toMatchObject({ kind: "saved" });
+    expect(puts(call)).toHaveLength(0);
+  });
+
+  it.each([[401, "signedOut"], [404, "gone"], [422, "failed"], [503, "unconfirmed"]])("tells a %i apart as %s", async (status, kind) => {
+    expect(await saveLinks(client([], () => ({ ok: false, status, code: "x" })), "d1", "k1", [], ["b"])).toMatchObject({ kind });
+  });
+
+  it("a read that fails is said to be unavailable and nothing is written over it", async () => {
+    const call = vi.fn(async () => ({ ok: false, status: 503, code: "unavailable" })) as unknown as Call & ReturnType<typeof vi.fn>;
+    expect(await readLinks(call, "d1")).toEqual({ kind: "unavailable" });
+    expect(await saveLinks(call, "d1", "k1", [], ["b"])).toEqual({ kind: "failed" });
+    expect(puts(call)).toHaveLength(0);
+  });
+  it("a criterion of another rubric version is never written to", async () => {
+    const call = client([]);
+    expect(await saveLinks(call, "d1", "k9", [], ["b"])).toEqual({ kind: "gone" });
+    expect(puts(call)).toHaveLength(0);
+  });
+});

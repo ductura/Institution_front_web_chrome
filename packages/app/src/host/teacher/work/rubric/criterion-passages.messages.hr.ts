@@ -1,0 +1,23 @@
+export const criterionPassagesHr = {
+  label: (title: string): string => `Odlomci uz kriterij ${title}`,
+  add: "Dodaj odlomke",
+  edit: "Uredi odlomke",
+  open: (action: string, title: string): string => `${action} uz kriterij ${title}`,
+  replay: "Nastanak odlomka",
+  replayOf: (n: number | null): string => (n === null ? "Nastanak odlomka koji više nije u radu" : `Nastanak odlomka ${n}`),
+  gone: "Odlomak više nije u prikazanom radu.",
+  hint: "Vidite ih samo Vi. Poveznice ne utječu na razinu ni na ocjenu.",
+  search: "Pronađi odlomak",
+  none: "Nema odlomka s tim tekstom.",
+  chosen: (n: number, max: number): string => `Odabrano odlomaka: ${n}, najviše ${max}.`,
+  save: "Spremi",
+  cancel: "Odustani",
+  unavailable: "Odlomci uz kriterije trenutačno nisu dostupni.",
+  failed: {
+    changed: "Odlomci su u međuvremenu promijenjeni u drugoj kartici. Prikazan je novi odabir.",
+    signedOut: "Prijava je istekla. Prijavite se ponovno.",
+    gone: "Kriterij više ne postoji. Učitajte kriterije ponovno.",
+    failed: "Odabir nije zapisan. Pokušajte ponovno.",
+    unconfirmed: "Nije potvrđeno da je odabir zapisan. Pokušajte ponovno.",
+  },
+} as const;
