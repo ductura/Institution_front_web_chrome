@@ -307,6 +307,16 @@ body .rp-uzor:focus{outline:0}
 .rp-uzor .pod, .rp-izvan.pod, .rp-izvan .pod{padding:18px 4px 6px;font-size:15px;font-weight:650}
 .rp-uzor .db .red[aria-selected=true] b, .rp-izvan.db .red[aria-selected=true] b, .rp-izvan .db .red[aria-selected=true] b{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 
+/* The student's note on a session: one field, the phase under it, and the two buttons. */
+.rp-uzor .biljeska, .rp-izvan.biljeska, .rp-izvan .biljeska{display:grid;gap:8px;padding:12px 0}
+.rp-uzor .biljeska label, .rp-izvan.biljeska label, .rp-izvan .biljeska label{font-weight:600}
+.rp-uzor .biljeska textarea, .rp-izvan.biljeska textarea, .rp-izvan .biljeska textarea{width:100%;padding:8px;border:1px solid var(--line2);border-radius:7px;background:var(--field);color:inherit;font:inherit;resize:vertical}
+.rp-uzor .biljeska p, .rp-izvan.biljeska p, .rp-izvan .biljeska p{margin:0;font-family:inherit;color:var(--sub);font-size:14px}
+.rp-uzor .biljeska [role=alert], .rp-izvan.biljeska [role=alert], .rp-izvan .biljeska [role=alert]{color:var(--text)}
+.rp-uzor .biljeska [role=alert]:empty, .rp-izvan.biljeska [role=alert]:empty, .rp-izvan .biljeska [role=alert]:empty{display:none}
+.rp-uzor .biljeska .izb, .rp-izvan.biljeska .izb, .rp-izvan .biljeska .izb{flex-wrap:wrap}
+.rp-uzor .biljeska [data-save], .rp-izvan.biljeska [data-save], .rp-izvan .biljeska [data-save]{background:var(--text);color:var(--panel)}
+
 /* Touch: every target is at least 44 px. With a mouse the sizes are the prototype's. */
 @media(pointer:coarse){.rp-uzor .top .q, .rp-izvan.top .q, .rp-izvan .top .q, .rp-uzor .kon .q, .rp-izvan.kon .q, .rp-izvan .kon .q, .rp-uzor .dh .q, .rp-izvan.dh .q, .rp-izvan .dh .q, .rp-uzor .post .q, .rp-izvan.post .q, .rp-izvan .post .q, .rp-uzor .izb button, .rp-izvan.izb button, .rp-izvan .izb button{min-width:44px;height:44px}.rp-uzor .staza, .rp-izvan.staza, .rp-izvan .staza{height:44px}.rp-uzor .post select, .rp-izvan.post select, .rp-izvan .post select{height:44px}}
 

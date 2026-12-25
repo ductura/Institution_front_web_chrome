@@ -8,7 +8,7 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, typ
 import { KindIcon } from "./KindIcon";
 import { trackMessages as tm } from "./messages.hr";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
 
 export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
   id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;

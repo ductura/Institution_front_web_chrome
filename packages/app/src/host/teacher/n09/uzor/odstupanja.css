@@ -94,6 +94,16 @@ dl,dd{margin:0}
 .pod{padding:18px 4px 6px;font-size:15px;font-weight:650}
 .db .red[aria-selected=true] b{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 
+/* The student's note on a session: one field, the phase under it, and the two buttons. */
+.biljeska{display:grid;gap:8px;padding:12px 0}
+.biljeska label{font-weight:600}
+.biljeska textarea{width:100%;padding:8px;border:1px solid var(--line2);border-radius:7px;background:var(--field);color:inherit;font:inherit;resize:vertical}
+.biljeska p{margin:0;font-family:inherit;color:var(--sub);font-size:14px}
+.biljeska [role=alert]{color:var(--text)}
+.biljeska [role=alert]:empty{display:none}
+.biljeska .izb{flex-wrap:wrap}
+.biljeska [data-save]{background:var(--text);color:var(--panel)}
+
 /* Touch: every target is at least 44 px. With a mouse the sizes are the prototype's. */
 @media(pointer:coarse){.top .q,.kon .q,.dh .q,.post .q,.izb button{min-width:44px;height:44px}.staza{height:44px}.post select{height:44px}}
 

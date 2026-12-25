@@ -133,6 +133,14 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       recordState: fixture.total === 2 ? "has_gaps" : "complete",
     } });
   });
+  // The student's explanations of the work, kept as the server keeps them: only ever added.
+  const explanations: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/works/" + workId + "/event-explanations", r => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { explanations } });
+    const added = { explanationId: `00000000-0000-4000-8000-0000000000e${explanations.length}`, createdAt: "2026-10-20T09:00:00.000Z" };
+    explanations.push({ text: null, supersedes: null, ...(r.request().postDataJSON() as object), ...added });
+    return r.fulfill({ status: 201, json: added });
+  });
   await page.route("**/api/v1/evidence/replay", r => {
     const body = r.request().postDataJSON() as { documentId: string; from: number; head?: unknown };
     expect(body.documentId).toBe(workId);

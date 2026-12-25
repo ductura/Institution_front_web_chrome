@@ -432,6 +432,7 @@
 /* The rows of the sessions and of the marks: number or icon, name, count, and what is said under them. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   border-bottom: 1px solid var(--rp-border);
 }
@@ -453,6 +454,14 @@
 
 .rowLink small { grid-column: 2; }
 .ordinal { font-weight: 650; text-align: center; }
+
+/* What the student says of the session: their own words, apart from what the record counts above them. */
+.said { flex: 1 0 100%; min-width: 0; padding: 0 4px 11px 36px; }
+.said p { margin: 0 0 4px; color: var(--rp-ink); font: 400 0.96875rem/1.45 var(--rp-serif); white-space: pre-line; overflow-wrap: anywhere; }
+.said .by { color: var(--rp-dim); font: 400 0.8125rem/1.45 var(--rp-ui); }
+.said .small { margin-left: -13px; }
+.said p small { color: var(--rp-dim); font: 400 0.8125rem/1.45 var(--rp-ui); }
+.said details { color: var(--rp-dim); font-size: 0.8125rem; }
 
 /* The share of each kind in the session's changes; the same numbers stand in words under it. */
 .mix { display: flex; grid-column: 2 / 4; gap: 2px; height: 5px; margin: 6px 0 3px; }

@@ -10,6 +10,7 @@ import { sessionDate, type SessionSpan } from "./model";
 import { wordHere, wordPlace, type WordKind, type WordRows } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
 import panel from "./Panel.module.css";
+import { SessionNote, SessionNotesState } from "./SessionNotes";
 import type { Bookmarks } from "./bookmarks";
 import type { Submissions } from "./submissions";
 
@@ -101,6 +102,7 @@ export function PanelSessions({ spans, here, onJump, kinds, words = [], sent }: 
   if (spans.length === 0) return <p className={panel.lead}>{pm.sessionsEmpty}</p>;
   return (
     <div ref={box} className={panel.listBox} role="region" aria-label={pm.tabSessions} tabIndex={0}>
+      <SessionNotesState />
       <ul className={panel.entries}>
         {spans.map((s) => {
           return (
@@ -112,6 +114,7 @@ export function PanelSessions({ spans, here, onJump, kinds, words = [], sent }: 
                 <Summary span={s} kinds={kinds} words={words.find((w) => w.session === s.number)}
                   sent={sent} />
               </button>
+              <SessionNote session={s.number} />
             </li>
           );
         })}

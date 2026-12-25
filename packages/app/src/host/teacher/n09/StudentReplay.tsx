@@ -15,6 +15,7 @@ import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
+import { SessionNotes } from "./SessionNotes";
 import { Story } from "./Story";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
 import type { Exit } from "./TopBar";
@@ -40,7 +41,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
   return (
     <>
-      {body}
+      {outcome.kind === "ok" ? <SessionNotes documentId={documentId} sessions={outcome.sessions} own>{body}</SessionNotes> : body}
       <p className="meta">{t.foot}</p>
       {outcome.kind === "ok" && outcome.player.total > 0 && <Story player={outcome.player} sessions={outcome.sessions} work={title} />}
       <RecordLimits />

@@ -13,6 +13,7 @@ import { usePasteThreshold } from "../n09/usePasteThreshold";
 import { readTeacherSubmissions, useSubmissions } from "../n09/submissions";
 import { n09Messages } from "../n09/messages.hr";
 import { useRecordWithheld } from "../n09/useRecordWithheld";
+import { SessionNotes } from "../n09/SessionNotes";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { submissionsMessages as text } from "./messages.hr";
 
@@ -68,9 +69,9 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   if (outcome?.kind === "ok") {
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
     return <><div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
-      <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
+      <SessionNotes documentId={target.documentId} sessions={outcome.sessions}><Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
         player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
-        exit={{ label: n09Messages.back.submitted }} />
+        exit={{ label: n09Messages.back.submitted }} /></SessionNotes>
     </Suspense></div><Suspense fallback={null}><Story player={outcome.player} sessions={outcome.sessions} /></Suspense><RecordLimits /></>;
   }
   return <>
