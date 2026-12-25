@@ -3,7 +3,7 @@
    colour variables read our tokens (--panel = --chrome, --line = --rule, --line2 = --rule-2, --text = --ink, --sub = --ink-2,
    --muted = --ink-3, --gold = --accent, --exercise-field = --field, --exercise-card = --card, --exercise-danger = --error). */
 :global(:root[data-editor-look]) .modal {
-  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--chrome);
+  padding: 0; margin: auto; max-height: calc(90dvh / var(--shell-zoom, 1)); color: var(--ink); background: var(--menu-ground);
   border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, calc(94vw / var(--shell-zoom, 1))); box-shadow: 0 22px 70px #0005;
   font-family: var(--ff-ui);
 }
