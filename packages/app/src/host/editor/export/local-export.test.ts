@@ -242,4 +242,23 @@ describe("LM-E1-WEB print page", () => {
     expect(out.html).toContain("default-src 'none'");
     expect(out.html).not.toMatch(/<script|<link/);
   });
+
+  it("steps in as far as the Word file does, for a paragraph and for every list level", async () => {
+    const nodes = [
+      ...[1, 2, 3, 4, 5].map((indent) => ({ type: "paragraph", id: id(indent), children: [text("Uvučeno.")], indent })),
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((level) => item(20 + level, "orderedItem", level)),
+    ];
+    // 360 twips, a quarter of an inch: the server's step too (server/downloads/export/docx.ts, numbering-v5.ts).
+    const { body, files } = await docxOf(nodes);
+    expect([...body.matchAll(/<w:ind w:left="(\d+)"/g)].map(([, left]) => Number(left))).toEqual([360, 720, 1080, 1440, 1800]);
+    const levels = [...files.get("word/numbering.xml")!.matchAll(/<w:ind w:left="(\d+)" w:hanging="283"/g)].map(([, left]) => Number(left));
+    const steps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((level) => 567 + 360 * level);
+    expect(levels).toEqual([...steps, ...steps]);
+
+    const out = await exportLocalPrint(await requestOf(nodes));
+    if (!out.ok) throw new Error(out.reason);
+    expect([...out.html.matchAll(/margin-left:([\d.]+)cm">Uvu/g)].map(([, cm]) => Math.round((Number(cm) / 2.54) * 1440))).toEqual([360, 720, 1080, 1440, 1800]);
+    expect(out.html).toContain("li ol,li ul{padding-left:0.635cm}");
+    expect(out.html).toContain("}li ol{list-style-type:letters}");
+  });
 });

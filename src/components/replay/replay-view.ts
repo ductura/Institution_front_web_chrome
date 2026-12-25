@@ -9,7 +9,7 @@ import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type In
 import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
-import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4 } from "@/editor";
+import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV5 } from "@/editor";
 import { pluralHr } from "@/lib/i18n/hr";
 import { groupHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -70,11 +70,13 @@ function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
   }
 }
 
-/** Read the schema selected by the editor. V4 includes a cover attribute even
- * when null. Do not retry malformed v4 data with a more permissive reader. */
+/** Read the schema selected by the editor. V4 and v5 include a cover attribute
+ * even when null and are read by the v5 rules: a v4 document reads the same by
+ * them, and the replayer of its version has already refused what v4 does not
+ * have. Do not retry malformed data with the reader of v1 to v3. */
 export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
   if (isObject(json) && isObject(json.attrs) && Object.hasOwn(json.attrs, "cover")) {
-    const result = tiptapToCanonicalV4(json);
+    const result = tiptapToCanonicalV5(json);
     if (!result.ok) return null;
     const nodes = result.doc.nodes.map(block => {
       const node = projectBlock(block);

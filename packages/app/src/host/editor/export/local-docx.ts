@@ -5,6 +5,7 @@ import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
 import { writeZip, type TitleLine, type TitlePageModel } from "./local-lekta.mjs";
 import {
@@ -188,7 +189,7 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
     }
     case "paragraph": {
       const align = node.align ? `<w:jc w:val="${node.align === "justify" ? "both" : node.align}"/>` : "";
-      const indent = node.indent ? `<w:ind w:left="${node.indent * 709}"/>` : "";
+      const indent = node.indent ? `<w:ind w:left="${node.indent * INDENT_STEP_TWIPS}"/>` : "";
       return paragraph(inline(node.children, ctx), `${indent}${align}`);
     }
     case "quote": return styled("Quote", inline(node.children, ctx));
@@ -260,7 +261,7 @@ function numberLists(places: readonly ListPlace[]) {
 
 function numberingXml(starts: readonly number[][]): string {
   const level = (i: number, format: string, text: string) =>
-    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
+    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:pPr><w:ind w:left="${LIST_BASE_TWIPS + INDENT_STEP_TWIPS * i}" w:hanging="${LIST_HANG_TWIPS}"/></w:pPr></w:lvl>`;
   const bullets = LIST_LEVELS.map((i) => level(i, "bullet", ["•", "◦", "▪"][i % 3]!)).join("");
   const decimals = LIST_LEVELS.map((i) => level(i, ["decimal", "lowerLetter", "lowerRoman"][i % 3]!, `%${i + 1}${i % 3 === 1 ? ")" : "."}`)).join("");
   const nums = starts.map((from, i) =>

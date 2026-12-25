@@ -36,7 +36,7 @@ async function sheetOf(page: Page, article: string, body: string) {
       const number = before.content === "none" || el.dataset.chapterNumber === undefined ? "" : el.dataset.chapterNumber;
       const own = el.cloneNode(true) as HTMLElement;
       own.querySelectorAll(`.${GAP}`).forEach((gap) => gap.remove());
-      return { text: own.textContent, number, family: s.fontFamily, size: type(s.fontSize), weight: s.fontWeight, italic: s.fontStyle, line: type(s.lineHeight),
+      return { text: own.textContent, number, mark: s.display === "list-item" ? s.listStyleType : "none", family: s.fontFamily, size: type(s.fontSize), weight: s.fontWeight, italic: s.fontStyle, line: type(s.lineHeight),
         color: s.color, align: s.textAlign.replace("start", "left"), hyphens: s.hyphens, spacing: Math.round((parseFloat(s.letterSpacing) || 0) / parseFloat(s.fontSize) * 1000),
         above: Math.round(parseFloat(s.marginTop)),
         // Under the last block of a page there is only paper.

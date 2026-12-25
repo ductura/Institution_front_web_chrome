@@ -58,7 +58,9 @@
   line-height: var(--pg-lh);
 }
 
-.page[data-paged] .body > p { margin: 0 0 var(--pg-after); }
+/* How far in a paragraph or a list level stands comes with the block (`--in`, SheetBlock.tsx): the editor's step. */
+.text .body > p { margin-inline-start: var(--in, 0); }
+.page[data-paged] .body > p { margin-block: 0 var(--pg-after); }
 
 .page[data-pages="paper"] .body h1 { font-size: calc(29px * var(--tz, 1)); font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 1em; }
 .page[data-paged] .body h1 { font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0; }
@@ -82,10 +84,14 @@
   margin: 0;
   padding: 0;
   border: 0;
-  list-style: none;
 }
 
-.body .list > [data-node-id] { margin: 0 0 0.2em 1.3em; }
+/* The editor's marks, by the level of the item (editor-core lists/ordered-item.ts). */
+.text .body .list { list-style: disc; }
+.body .list > :is([data-level="1"], [data-level="4"], [data-level="7"]) { list-style-type: circle; }
+.body .list > :is([data-level="2"], [data-level="5"], [data-level="8"]) { list-style-type: square; }
+
+.body .list > [data-node-id] { margin: 0 0 0.2em calc(1.3em + var(--in, 0px)); }
 .body .list > [data-node-id]:last-child { margin-bottom: 0.9em; }
 
 .text .body blockquote > p {

@@ -438,7 +438,7 @@
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 var(--pg-after); }
 /* A deeper list level is one Word step in, 360 twips, as in the exported file (lists/ordered-item.ts draws it). */
-:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * 0.635 / 21); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * var(--indent-step-cm) / 21); }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
   font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0;
 }
@@ -1006,7 +1006,7 @@
   margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step)));
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-align][data-indent] {
-  margin-inline-start: calc(var(--pg-w) * 0.635 / 21 * var(--paragraph-step));
+  margin-inline-start: calc(var(--pg-w) * var(--indent-step-cm) / 21 * var(--paragraph-step));
 }
 
 /* Top-level draft paragraphs match the sample's manual hyphenation on screen.
