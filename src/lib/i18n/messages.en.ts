@@ -2556,7 +2556,7 @@ const en = {
     gapBetween: "There is no record between change {a} and change {b}. What happened then is not known.",
     gapBefore: "There is no record before change {b}. What happened then is not known.",
     gapStartsLater: "The record starts later than the work. How the earlier text was written is not known.",
-    gapResumed: "The replay continues from verified text on the server, not from a recorded change.",
+    gapResumed: "The replay continues from verified text, not from a recorded change.",
     gapStopped: "The record breaks after change {a}. What happened next is not known.",
     gapStoppedStart: "The record breaks before the first recorded change. What happened next is not known.",
     gapStoppedNote: "The rest of the record is not replayed: there is no verified text to continue from.",

@@ -2725,7 +2725,7 @@ export const hr = {
     gapBetween: "Između promjene {a} i promjene {b} nema zapisa. Što se tada događalo, nije poznato.",
     gapBefore: "Prije promjene {b} nema zapisa. Što se tada događalo, nije poznato.",
     gapStartsLater: "Zapis počinje kasnije od rada. Kako je nastao raniji tekst, nije poznato.",
-    gapResumed: "Reprodukcija se nastavlja od provjerenog teksta s poslužitelja, a ne od zabilježene promjene.",
+    gapResumed: "Reprodukcija se nastavlja od provjerenog teksta, a ne od zabilježene promjene.",
     gapStopped: "Nakon promjene {a} zapis je prekinut. Što se dalje događalo, nije poznato.",
     gapStoppedStart: "Zapis je prekinut prije prve zabilježene promjene. Što se dalje događalo, nije poznato.",
     gapStoppedNote: "Ostatak zapisa se ne reproducira: nema provjerenog teksta od kojeg bi se nastavilo.",

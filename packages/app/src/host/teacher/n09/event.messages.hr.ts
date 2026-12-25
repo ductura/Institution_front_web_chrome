@@ -1,3 +1,4 @@
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { Place } from "./event-facts";
 
 export const eventMessages = {
@@ -21,8 +22,8 @@ export const eventMessages = {
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
   noReason: "Razlog nije zabilježen.",
-  /** R-61: how the claim is known, as the record itself says it. */
-  level: (kind: string) => `Razina dokaza: ${kind}.`,
+  /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
+  level: (kind: string) => `${messagesHr.summary.evidenceKind}: ${kind}.`,
   sourcesTitle: "Izvori po odlomcima završne verzije",
   sourcesLead: "Izvori su poredani kako se prvi put pojavljuju u radu. Odabir odlomka otvara njegovu zadnju zabilježenu promjenu.",
   sourcesNone: "U odlomcima završne verzije nema navoda izvora.",

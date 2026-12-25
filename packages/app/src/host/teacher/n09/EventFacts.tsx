@@ -43,7 +43,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p><p>{em.level(evidenceKinds[change.evidenceKind])}</p></dd></div>
+        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(evidenceKinds[change.evidenceKind])}</p>}</dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>
