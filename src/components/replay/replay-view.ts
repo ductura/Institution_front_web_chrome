@@ -38,6 +38,18 @@ function v3Sources(json: unknown): unknown[] | null {
 const richBlocks = new WeakMap<DocumentNodeV3, DocumentNodeV4>();
 const covers = new WeakMap<readonly DocumentNodeV3[], CoverV4>();
 export const replayRichBlock = (node: DocumentNodeV3) => richBlocks.get(node);
+/** `node` with other inline children; its rich data goes along, with the children `rich` gives it. */
+export function replayBlockWith(node: DocumentNodeV3, children: DocumentNodeV3["children"], rich?: DocumentNodeV4): DocumentNodeV3 {
+  const next = { ...node, children } as DocumentNodeV3;
+  if (rich) richBlocks.set(next, rich);
+  return next;
+}
+/** The same work in another list of blocks: it keeps its title page. */
+export function replayListWith(from: readonly DocumentNodeV3[], nodes: readonly DocumentNodeV3[]): readonly DocumentNodeV3[] {
+  const cover = covers.get(from);
+  if (cover) covers.set(nodes, cover);
+  return nodes;
+}
 export const replayCover = (nodes: readonly DocumentNodeV3[]) => covers.get(nodes);
 
 function projectText(child: TextNodeV4): InlineNode {

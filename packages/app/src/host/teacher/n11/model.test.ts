@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HIDDEN_TIME } from "../../../../../../src/client/hidden-time";
 import { FAKE_BLOCKS, FAKE_VERSIONS, fakeN11Port } from "./fake-port";
-import { countWords, currentLine, defaultFrom, diffRows, hasChanges, hasSubmission, loadComparison, loadVersions, olderChoices, optionLabel, submittedVersions, wordDiff } from "./model";
+import { countWords, currentLine, defaultFrom, diffRows, hasChanges, hasSubmission, loadComparison, loadVersions, olderChoices, optionLabel, submittedVersions } from "./model";
+import { wordDiff } from "../../shared/text-diff/word-diff";
 
 describe("N-11 model", () => {
   it("offers only submitted versions, newest first, previous by default", () => {

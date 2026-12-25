@@ -2,6 +2,7 @@
 // every width and on either theme of the sheet. Values are read from the drawn pages, so a rule changed on one side alone fails here.
 import type { Page } from "@playwright/test";
 
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { setTheme, settle } from "./a11y/check";
 import { longWork, openInEditor } from "./fixtures/long-work";
 import { serveReplay } from "./fixtures/replay-annotations";
@@ -26,9 +27,9 @@ async function sheetOf(page: Page, article: string, body: string) {
     const style = getComputedStyle(sheet);
     // The type in thousandths of the page's width: the stage can leave the editor's sheet a pixel or two narrower.
     const type = (value: string) => Math.round((parseFloat(value) / sheet.clientWidth) * 1000);
-    const blocks = [...text.querySelectorAll<HTMLElement>("p, h1, h2, h3, li")].filter((el) => !el.closest(`.${GAP}`));
+    const blocks = [...text.querySelectorAll<HTMLElement>("p, h1, h2, h3, li, caption, th, td")].filter((el) => !el.closest(`.${GAP}`));
     // The last block of a page: a gap comes next, before any other block (the replay has bullets and quotes in elements of their own).
-    const inOrder = [...text.querySelectorAll<HTMLElement>(`p, h1, h2, h3, li, .${GAP}`)].filter((el) => !el.parentElement!.closest(`.${GAP}`));
+    const inOrder = [...text.querySelectorAll<HTMLElement>(`p, h1, h2, h3, li, caption, th, td, .${GAP}`)].filter((el) => !el.parentElement!.closest(`.${GAP}`));
     const endsPage = (el: HTMLElement) => inOrder.slice(inOrder.indexOf(el) + 1).find((next) => !el.contains(next))?.classList.contains(GAP) ?? false;
     const look = blocks.map((el) => {
       const s = getComputedStyle(el);
@@ -37,7 +38,9 @@ async function sheetOf(page: Page, article: string, body: string) {
       const own = el.cloneNode(true) as HTMLElement;
       own.querySelectorAll(`.${GAP}`).forEach((gap) => gap.remove());
       return { text: own.textContent, number, mark: s.display === "list-item" ? s.listStyleType : "none", family: s.fontFamily, size: type(s.fontSize), weight: s.fontWeight, italic: s.fontStyle, line: type(s.lineHeight),
-        color: s.color, align: s.textAlign.replace("start", "left"), hyphens: s.hyphens, spacing: Math.round((parseFloat(s.letterSpacing) || 0) / parseFloat(s.fontSize) * 1000),
+        color: s.color, align: s.textAlign.replace("start", "left"), space: s.whiteSpace, hyphens: s.hyphens, spacing: Math.round((parseFloat(s.letterSpacing) || 0) / parseFloat(s.fontSize) * 1000),
+        // A table's cells: the space in them and their lines.
+        cell: el.matches("caption, th, td") ? [type(s.paddingLeft), type(s.paddingTop), s.borderStyle, s.verticalAlign] : null,
         above: Math.round(parseFloat(s.marginTop)),
         // Under the last block of a page there is only paper.
         below: endsPage(el) ? null : Math.round(parseFloat(s.marginBottom)) };
@@ -51,8 +54,9 @@ async function sheetOf(page: Page, article: string, body: string) {
     };
     const gaps = [...text.querySelectorAll<HTMLElement>(`.${GAP}:not([data-end])`)].filter((gap) => gap.checkVisibility());
     const band = sheet.querySelector<HTMLElement>(`.${GAP}:not([data-end]) > .${GAP}__g`);
+    const cells = [...text.querySelectorAll("caption, th, td")].map((el) => (el.getBoundingClientRect().width / sheet.getBoundingClientRect().width) * 100);
     return {
-      paper: { background: style.backgroundColor, ink: style.color, shadow: style.boxShadow, radius: style.borderRadius,
+      cells, paper: { background: style.backgroundColor, ink: style.color, shadow: style.boxShadow, radius: style.borderRadius,
         // In millimetres of an A4 page, for the same reason.
         margins: ["left", "right"].map((side) => Math.round((parseFloat(style.getPropertyValue(`padding-${side}`)) / sheet.clientWidth) * 210)) },
       look, pages: gaps.map(after), numbers: [...gaps, sheet.querySelector(`.${GAP}[data-end]`)!].map((gap) => gap.textContent),
@@ -65,7 +69,7 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
   test(`the same work has the same pages in the editor and in the replay, ${paper} sheet, ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript((sheet) => localStorage.setItem("ductus.sheetTheme", sheet), paper);
-    const work = await longWork();
+    const work = await longWork({ tables: true });
 
     await openInEditor(page, work.document);
     await settle(page);
@@ -86,6 +90,9 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     expect(editor.pages.length).toBeGreaterThan(3);
     expect(shown.paper).toEqual(editor.paper);
     expect(shown.look).toEqual(editor.look);
+    expect(editor.cells).toHaveLength(15);
+    // In hundredths of the page: the stage's zoom rounds a cell by a part of a pixel.
+    shown.cells.forEach((width, i) => expect(Math.abs(width - editor.cells[i]!), `cell ${i}`).toBeLessThan(0.3));
     expect(shown.pages).toEqual(editor.pages);
     expect(shown.numbers).toEqual(editor.numbers);
     expect(shown.band).toBe(editor.band);
@@ -96,6 +103,40 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     }
   });
 }
+
+test("a version opened in Povijest rada has the editor's paper, type and pages, and its change opens in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const work = await longWork();
+  const saved = JSON.parse(work.document.toString()) as { nodes: { children: { text: string }[] }[] };
+  const editorView = await openInEditor(page, work.document);
+  await expect(editorView.locator(".ductura-page-gap").first()).toBeAttached();
+  await page.waitForTimeout(800);
+  const editor = await sheetOf(page, "main > .sheet", ".ProseMirror");
+  // The saved version: the same work with another last paragraph.
+  saved.nodes.at(-1)!.children[0]!.text = "Raniji ogledni završetak.";
+  await page.route(/\/versions(-v2)?(\?.*)?$/u, (route) => route.fulfill({ json: { versions: [
+    { kind: "checkpoint", revision: 2, savedMinute: "2026-11-02T10:00:00.000Z" }, { kind: "checkpoint", revision: 3, savedMinute: "2026-11-03T10:00:00.000Z" }], nextBeforeRevision: null } }));
+  await page.route(/\/versions\/2$/u, (route) => route.fulfill({ json: { revision: 2, document: canonicalizeJcs(saved as never) } }));
+  await page.locator('[data-rail-open="history"]').click();
+  const dialog = page.getByRole("dialog").filter({ has: page.locator("[data-work-history]") });
+  await dialog.getByRole("button", { name: /^Verzija 2/ }).click();
+  // The only change stands pages below, and the two answers under it.
+  await expect(dialog.locator("ins").first()).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Vrati ovu verziju" })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Tekst verzije" }).click();
+  await settle(page);
+  await page.waitForTimeout(500);
+  const shown = await sheetOf(page, "[data-version-text] article.sheet", '[class*="writing"]');
+  expect(shown.paper).toEqual(editor.paper);
+  expect(shown.look.slice(0, -1)).toEqual(editor.look.slice(0, -1));
+  expect(shown.pages).toEqual(editor.pages);
+  expect(shown.band).toBe(editor.band);
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
+    const { band, ground } = await bandOn(page, "[data-version-text] article.sheet");
+    expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
+  }
+});
 
 test("a larger text keeps whole lines in view beside the panel, and cuts a phone's sheet into pages anew", async ({ page }) => {
   const { path } = await serveReplay(page, "student", (await longWork()).replay);

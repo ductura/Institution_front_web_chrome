@@ -4,7 +4,7 @@ import { listComments } from "@/client/comments";
 import { readRevisionDue } from "@/client/revision-due";
 import type { TimeMachineBlock } from "@/client/time-machine";
 import { changedRows } from "@/components/editor/diff/pair-blocks";
-import { wordDiff } from "../../../teacher/n11/model";
+import { wordDiff } from "../../../shared/text-diff/word-diff";
 import type { Plan } from "../../../shared/revision-plan/SharedPlan";
 import s from "./review.module.css";
 

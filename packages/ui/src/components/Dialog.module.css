@@ -274,6 +274,8 @@
   --pk-soft: #fffefa;
   --pk-note: #63645b;
   --pk-focus: #996222;
+  --pk-top: 19px;
+  --pk-side: 24px;
   width: min(528px, calc(100vw - 28px));
   inset: 0 14px;
   margin: auto;
@@ -288,6 +290,12 @@
 
 :global(:root[data-editor-look]) .dialog.sheet.wide[aria-modal="true"] {
   width: min(690px, calc(100vw - 28px));
+}
+
+/* A4 (794 px) with the ground at its sides. The height is a variable, so the sample's own height rule (ogl-dialog) takes it too. */
+:global(:root[data-editor-look]) .dialog.sheet.paper[aria-modal="true"] {
+  width: min(900px, calc((100vw - 28px) / var(--shell-zoom, 1)));
+  --sheet-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
 }
 
 :global(:root[data-editor-look][data-theme="dark"]) .dialog.sheet[aria-modal="true"] {
@@ -343,7 +351,7 @@
 
 :global(:root[data-editor-look]) .dialog.sheet[aria-modal="true"] > .body {
   display: block;
-  padding: 19px 24px 23px;
+  padding: var(--pk-top) var(--pk-side) 23px;
   overflow: auto;
   min-height: 0;
 }

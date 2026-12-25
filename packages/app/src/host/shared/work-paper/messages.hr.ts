@@ -17,4 +17,5 @@ export const v4ViewMessages = {
   chapter: (number: string): string => `poglavlje ${number}`,
   crossReference: "[upućivanje]",
   pageBreak: "Prijelom stranice",
+  blockChange: { added: "Dodano", removed: "Uklonjeno", changed: "Promijenjeno" },
 } as const;

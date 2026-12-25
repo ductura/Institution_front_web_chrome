@@ -148,6 +148,8 @@ export function SheetChapterAction() {
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
 export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer" | "top" | "thesis", ReactNode>> & {
   // `top` (ED-PROTOTIP-USKLADI) stands above the structure in every layout: the prototype's "Sljedeći korak".
+  /** The student's "Povijest rada": one row that opens the window with the versions, the copies and the restore. `history` is a part drawn in the column (the teacher's timeline). */
+  openHistory?: () => void;
   // ED-PROTO-JEDNAKO (L4, L6): `railTools` is "Traži naslov" with its chips, drawn under the head of "Struktura"; the query is the
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
@@ -602,6 +604,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
                   {groups.includes("notes") && <Details summary={leftHr.groups.notes} data-rail-group="notes">{groupBody("notes")}</Details>}
                   {groups.includes("history") && <Details summary={leftHr.groups.history} data-rail-group="history">{groupBody("history")}</Details>}
                 </>}
+            {/* The third of the package's rows holds nothing of its own here: like the sample's, it opens the window. */}
+            {sections.openHistory && <Button tone="quiet" className={rail.row} data-rail-open="history" aria-haspopup="dialog" onClick={sections.openHistory}>
+              <span>{leftHr.groups.history}</span></Button>}
           </div>
         </>}
     </div>

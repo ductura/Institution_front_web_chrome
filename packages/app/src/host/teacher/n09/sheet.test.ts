@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
-import { apartPieces, blockPieces, originsAt, originsBefore, type Origin } from "./sheet";
+import { apartPieces, blockPieces, type Origin } from "../../shared/work-paper/pieces";
+import { originsAt, originsBefore } from "./sheet";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null): ParagraphHistoryEntry =>

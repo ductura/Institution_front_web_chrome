@@ -15,6 +15,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
@@ -41,7 +42,6 @@ import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
-import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
@@ -702,10 +702,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   </>;
 }
 
-type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
+type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread";
 
-/** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
-export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount"> {
+/** The sections, keyed as the left panel expects them; the row "Povijest rada" once the work's document is known. */
+export function leftSectionsFor(workId: string, documentId?: string, dueAt?: string | null, range?: WorkRange | null, courseWork = false): Partial<Record<SectionKey | "top" | "thesis", ReactNode>> & Pick<LeftSections, "railTools" | "stashCount" | "openHistory"> {
   return {
     top: <NextStepTop workId={workId} range={range} />,
     thesis: <RailThesis workId={workId} />,
@@ -714,7 +714,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
-    ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
+    ...(documentId ? { openHistory: () => { requestWorkHistory(); } } : {}),
   };
 }
 

@@ -44,7 +44,7 @@
   :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div {
     flex-flow: row wrap; align-items: center; gap: 6px; padding: 0 17px calc(20px + env(safe-area-inset-bottom));
   }
-  :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > * { width: auto; font-size: 13.6px; padding-inline: 11px; }
+  :global(:root[data-editor-look][data-editor-look][data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > :not(p) { width: auto; font-size: 13.6px; padding-inline: 11px; }
 }
 
 /* .primary, .soft, .quiet and .icon (editor.css) */
@@ -177,8 +177,8 @@
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child:has(> button[data-tone]) { gap: 6px; }
   :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"]:has(> header) form > div:last-child > button:is([data-tone="primary"], [data-tone="secondary"]) { padding-inline: 11px; font-size: 13.6px; }
 }
-/* .modal h3 for a heading that has no style of its own; without this it takes the page's serif. */
-:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) > header + div h3:not([class]) { margin: 14px 0 9px; font-family: inherit; font-size: 1.03rem; font-weight: 600; line-height: inherit; }
+/* .modal h3 for a heading that has no style of its own; without this it takes the page's serif; a heading of the work on the editor's paper (data-node-id) keeps the paper's own. */
+:global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) > header + div h3:not([class], [data-node-id]) { margin: 14px 0 9px; font-family: inherit; font-size: 1.03rem; font-weight: 600; line-height: inherit; }
 /* The build hashes the class names of packages/ui, so its fields are found by their shape: a label[for] followed by the control. */
 :global(:root[data-editor-look]) dialog[aria-modal="true"]:has(> header) label[for]:has(~ :is(input:not([type="checkbox"], [type="radio"]), textarea, select)) {
   font-size: 13.92px; font-weight: 550; color: var(--text);

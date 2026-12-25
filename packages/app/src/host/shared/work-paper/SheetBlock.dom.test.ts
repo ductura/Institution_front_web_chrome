@@ -6,8 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { drawnText, type KnownLines, measureReplayBlocks } from "./pages";
-import styles from "./Replay.module.css";
+import { drawnText, type KnownLines, measureBlocks } from "./pages";
 import { SheetBlock } from "./SheetBlock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,7 +19,7 @@ const paragraph = (text: string) => ({ id: "a", type: "paragraph", children: tex
 function mount(props: Partial<Parameters<typeof SheetBlock>[0]>): HTMLElement {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(SheetBlock, { node: paragraph(""), focus: "on", edit: null, origins: null, pasteNow: false, sources: [], ...props })));
+  act(() => root!.render(h(SheetBlock, { node: paragraph(""), focus: "on", edit: null, origins: null, pasteNow: false, sources: [], look: { caret: "caret", pasted: "pasted" }, ...props })));
   return host.querySelector<HTMLElement>('[data-node-id="a"]')!;
 }
 
@@ -28,7 +27,7 @@ describe("a paragraph of the replay's sheet", () => {
   it("shows the text a change removed when nothing is left in the paragraph, with the caret after it", () => {
     const p = mount({ edit: { start: 0, removed: "Cijela rečenica.", inserted: "" } });
     expect(p.querySelector("del")!.textContent).toBe("Cijela rečenica.");
-    expect(p.querySelector("del + [aria-hidden=true]")!.className).toBe(styles.caret);
+    expect(p.querySelector("del + [aria-hidden=true]")!.className).toBe("caret");
     // Removed words are no text of the work as it stands.
     expect(p.querySelector("[data-replay-text]")).toBeNull();
   });
@@ -40,7 +39,7 @@ describe("a paragraph of the replay's sheet", () => {
   it("marks a paste as inserted text, the same way as every other kind", () => {
     const p = mount({ node: paragraph("Citat."), edit: { start: 0, removed: "", inserted: "Citat." }, origins: Array<"pasted">(6).fill("pasted"), pasteNow: true });
     expect(p.querySelector("ins")!.textContent).toBe("Citat.");
-    expect(p.querySelector("ins")!.className).toBe(styles.pasted);
+    expect(p.querySelector("ins")!.className).toBe("pasted");
   });
 
   it("ends a page between two pieces, so no page number is read as text of the work", () => {
@@ -80,7 +79,7 @@ describe("the blocks the pages are cut between", () => {
   it("cuts only plain paragraphs between their lines, and knows headings, the introduction and a hand-set page break", () => {
     const body = document.body.appendChild(document.createElement("div"));
     body.innerHTML = '<h2>Uvod</h2><h3>Uvod</h3><p>Tekst</p><p data-list-item="">1. stavka</p><blockquote><p>Navod</p></blockquote><div data-rich="pageBreak"></div>';
-    const blocks = measureReplayBlocks([...body.querySelectorAll<HTMLElement>("h2, h3, p, div")], body);
+    const blocks = measureBlocks([...body.querySelectorAll<HTMLElement>("h2, h3, p, div")], body);
     expect(blocks.map((b) => [Boolean(b.heading), Boolean(b.intro), Boolean(b.manual), "lines" in b])).toEqual([
       [true, true, false, false], [true, false, false, false], [false, false, false, true], [false, false, false, false], [false, false, false, false], [false, false, true, false],
     ]);
@@ -98,7 +97,7 @@ describe("the blocks the pages are cut between", () => {
       range.getClientRects = () => { asked.add(range.startContainer.textContent ?? ""); return [] as unknown as DOMRectList; };
       return range;
     });
-    const pass = () => { asked.clear(); for (const block of measureReplayBlocks(doms, body, known)) (block.lines as () => unknown)(); return [...asked]; };
+    const pass = () => { asked.clear(); for (const block of measureBlocks(doms, body, known)) (block.lines as () => unknown)(); return [...asked]; };
     expect([pass(), pass()]).toEqual([["Prvi", "Drugi"], []]);
     doms[1]!.textContent = "Drugi odlomak";
     expect([pass(), pass()]).toEqual([["Drugi odlomak"], []]);
@@ -106,5 +105,15 @@ describe("the blocks the pages are cut between", () => {
     doms[0]!.innerHTML = 'Pr<span class="ductura-page-gap"><b>2</b></span>vi';
     expect(pass()).toEqual([]);
     read.mockRestore();
+  });
+
+  it("marks the words of two versions as removed and inserted text, the new word set apart from the old one", () => {
+    const p = mount({ node: paragraph("Okupljaju susjede stanovnike brzo."), highlights: [{ from: 10, to: 17, kind: "removed" }, { from: 18, to: 28, kind: "added" }] });
+    expect([p.querySelector("del")!.textContent, p.querySelector("ins")!.textContent]).toEqual(["susjede", "stanovnike"]);
+    expect(p.querySelector("ins")!.hasAttribute("data-apart")).toBe(false);
+    act(() => root!.unmount());
+    const q = mount({ node: paragraph("Okupljaju susjedestanovnike brzo."), highlights: [{ from: 10, to: 17, kind: "removed" }, { from: 17, to: 27, kind: "added" }] });
+    expect(q.querySelector("ins")!.hasAttribute("data-apart")).toBe(true);
+    expect(q.textContent).toBe("Okupljaju susjedestanovnike brzo.");
   });
 });

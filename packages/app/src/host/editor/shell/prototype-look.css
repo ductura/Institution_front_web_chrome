@@ -842,7 +842,7 @@
   -webkit-mask: url("./tool-icons/rail-literature.svg") center / 15px no-repeat; mask: url("./tool-icons/rail-literature.svg") center / 15px no-repeat;
 }
 @media (pointer: coarse), (max-width: 640px) {
-  :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) { min-block-size: 44px; }
+  :root[data-editor-look] :is([data-rail-sections] > button:is([data-rail-row="find"], [data-rail-open="history"]), button[data-rail-row="literature"]) { min-block-size: 44px; }
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] > kbd {
   margin-inline-start: auto; padding: 2px 5px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 0.74rem/1.28 var(--ff-ui, inherit); color: var(--ink-3);
@@ -976,7 +976,7 @@
   :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
   :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
   /* The sample's compact rows (max-height 820): "Pronađi alat" 33, the chapter-like "Literatura" 35. */
-  :root[data-editor-look] aside [data-rail-sections] > button[data-rail-row="find"] { min-block-size: 33px; padding-block: 6px; }
+  :root[data-editor-look] aside [data-rail-sections] > button:is([data-rail-row="find"], [data-rail-open="history"]) { min-block-size: 33px; padding-block: 6px; }
   :root[data-editor-look] aside button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: 35px; padding-block: 6px; }
   :root[data-editor-look] aside [data-rail-variant] > details[data-rail-view] > summary { min-block-size: 39px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
