@@ -17,21 +17,25 @@ import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import { columnsOf } from "./columns";
 import { overviewMessages as m } from "./messages.hr";
 import SessionColumns from "./SessionColumns";
+import { useSent } from "./useSent";
 import { useSessionMixes } from "./useSessionMixes";
 import styles from "./overview.module.css";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false }: {
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, draft = false }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
   /** Inside a window: no card of its own. */
   plain?: boolean;
   /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
   brief?: boolean;
+  /** While the student still writes: every version sent so far went for review. */
+  draft?: boolean;
 }) {
   const { rows, bursts, known } = useTimeline(documentId, summary);
   const mixes = useSessionMixes(documentId, rows.length > 0);
-  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : []), [rows, mixes, known]);
+  const sent = useSent(documentId, rows.length > 0, !draft);
+  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
   const [chosen, setChosen] = useState<number | null>(null);
   // A return from replay reselects the same session even if newer sessions have arrived.
   const restored = useRef<string | null>(null);

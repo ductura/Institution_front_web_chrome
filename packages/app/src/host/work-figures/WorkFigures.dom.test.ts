@@ -17,12 +17,12 @@ import { SubmittedFigures } from "./WorkFigures";
 
 const summary = (characters: number) => ({ ok: true, status: 200, body: {
   sessions: { count: 0, items: [] }, gaps: { items: [] }, recordState: "complete",
-  pastes: { listedAboveCharacters: 200, listed: [{ at: { from: "2026-12-10T10:00:00Z", to: "2026-12-10T10:00:00Z" }, characters }], smallerCount: 0 },
+  pastes: { listedAboveCharacters: 200, listed: [{ at: { from: "2026-12-10T10:00:00.000Z", to: "2026-12-10T10:00:00.000Z" }, characters }], smallerCount: 0 },
 } });
 
 let root: Root;
 let host: HTMLDivElement;
-const show = (documentId: string) => act(async () => root.render(createElement(SubmittedFigures, { documentId, submittedAt: "2026-12-11T13:32:00Z", replayHref: "/reprodukcija" })));
+const show = (documentId: string) => act(async () => root.render(createElement(SubmittedFigures, { documentId, assignmentId: "zadatak-1", submittedAt: "2026-12-11T13:32:00Z", replayHref: "/reprodukcija" })));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -37,7 +37,7 @@ describe("how the submitted work came about", () => {
     await show("rad-1");
     expect(summaryRead.mock.calls).toEqual([["rad-1"]]);
     expect(host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent).toContain("431");
-    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija"]);
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/reprodukcija?iz=submitted&mjesto=2026-12-10T10%3A00%3A00.000Z", "/reprodukcija"]);
   });
 
   it("says that the figures are not available instead of showing none", async () => {

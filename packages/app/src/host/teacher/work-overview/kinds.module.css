@@ -6,4 +6,4 @@
 .kinds [data-kind="suggestion"] { --k: var(--k-suggestion); }
 .kinds [data-kind="paste"] { --k: var(--k-paste); }
 .kinds [data-kind="removed"] { --k: var(--k-removed); }
-.kinds :is([data-kind="other"], [data-kind="plain"], [data-kind="import"], [data-kind="assistant"], [data-kind="restore"]) { --k: var(--k-other); }
+.kinds :is([data-kind="other"], [data-kind="plain"], [data-kind="import"], [data-kind="assistant"], [data-kind="restore"], [data-kind="review"], [data-kind="submitted"]) { --k: var(--k-other); }

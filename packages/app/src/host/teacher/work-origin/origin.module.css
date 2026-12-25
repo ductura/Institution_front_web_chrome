@@ -1,8 +1,9 @@
 /* "Odakle je tekst" and "Za razgovor": two cards side by side, one under the other when there is no room. */
 .pair { display: grid; gap: 20px; align-items: stretch; min-width: 0; }
 @media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
-.card { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 20px 24px; }
-.card h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.card, .plain { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.card { padding: 20px 24px; }
+:is(.card, .plain) h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }

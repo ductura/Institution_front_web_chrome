@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 
 import { sessionRows } from "../n06/timeline-model";
 import { columnsOf } from "./columns";
+import { sentMarks } from "./useSent";
 import type { SessionMix } from "./session-mix";
 
 const span = (from: string, to: string) => ({ from: `2026-11-${from}:00.000Z`, to: `2026-11-${to}:00.000Z` });
@@ -46,6 +47,18 @@ it("names no kind before the record is read, and goes by minutes when a session 
 it("puts what else happened in a session above its column", () => {
   const { columns } = columnsOf(rows(null), null, [{ kind: "import", at: items[1]!.from }, { kind: "ai-transfer", at: items[2]!.to }]);
   expect(columns.map((c) => c.events)).toEqual([[], ["import", "paste"], ["assistant", "restore"]]);
+});
+
+it("marks the session a version was sent from, the newest one of a submitted work as submitted", () => {
+  const versions = [
+    { kind: "submission", revision: 9, savedMinute: "2026-11-05T08:00:00.000Z" }, { kind: "checkpoint", revision: 5, savedMinute: items[1]!.to },
+    { kind: "submission", revision: 4, savedMinute: items[0]!.to }, { kind: "submission", revision: 6, savedMinute: null },
+  ] as const;
+  const events = (submitted: boolean) => columnsOf(rows(null), null, [], [], sentMarks(versions, submitted)).columns.map((c) => c.events);
+  expect(events(true)).toEqual([["review"], ["paste"], ["restore", "submitted"]]);
+  expect(events(false)).toEqual([["review"], ["paste"], ["restore", "review"]]);
+  // Sent before any recorded writing: no session to mark.
+  expect(columnsOf(rows(null), null, [], [], [{ kind: "review", at: "2026-11-01T08:00:00.000Z" }]).columns.flatMap((c) => c.events)).toEqual(["paste", "restore"]);
 });
 
 it("uses the replay's own colours in both themes", () => {

@@ -3,3 +3,6 @@
 /* RIT-1: the same figures the teacher sees. */
 .figures { min-width: 0; overflow-wrap: anywhere; }
 .facts.facts > div, .facts.facts > div > section { padding-inline: 0; }
+.figures + .figures { margin-block-start: 22px; }
+.all { min-width: 0; margin-block-start: 12px; }
+.all > summary { width: fit-content; min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 600; line-height: 24px; color: var(--ink); cursor: pointer; }

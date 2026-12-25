@@ -4,7 +4,7 @@
 // A row opens the replay at the chapter's first paragraph. How the text came in, never who thought of it (D-317).
 import { useEffect, useMemo, useState } from "react";
 
-import { replayLink } from "../../shared/replay-entry/entry";
+import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import type { TextCall, TextState } from "../../shared/provenance/text-read";
 import { KindIcon } from "../n09/KindIcon";
 import { EventIcon } from "../work-overview/EventIcon";
@@ -19,7 +19,11 @@ function WayIcon({ way, size }: { way: Way; size?: number }) {
   return way === "other" ? <KindIcon name="add" size={size} /> : <EventIcon kind={way} />;
 }
 
-export default function TextOrigin({ documentId, call, replayHref }: { documentId: string; call: TextCall; replayHref: string | null }) {
+export default function TextOrigin({ documentId, call, replayHref, replayOrigin = "summary", plain = false }: {
+  documentId: string; call: TextCall; replayHref: string | null; replayOrigin?: ReplayOrigin;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
+}) {
   const [state, setState] = useState<TextState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -32,7 +36,7 @@ export default function TextOrigin({ documentId, call, replayHref }: { documentI
   const longest = Math.max(1, ...chapters.map((c) => c.size));
   const count = paragraphsBy(chapters);
   return (
-    <section className={`panel ${styles.card} ${kinds.kinds}`} aria-labelledby="odakle-je-tekst" aria-busy={state.kind === "loading" || undefined}>
+    <section className={`${plain ? styles.plain : `panel ${styles.card}`} ${kinds.kinds}`} aria-labelledby="odakle-je-tekst" aria-busy={state.kind === "loading" || undefined}>
       <header className={styles.head}>
         <h2 id="odakle-je-tekst">{m.title}</h2>
         {chapters.length > 0 && (
@@ -59,7 +63,7 @@ export default function TextOrigin({ documentId, call, replayHref }: { documentI
           </>;
           const first = chapter.paragraphs[0]!.id;
           return <li key={first}>{replayHref === null ? <div className={styles.row}>{row}</div>
-            : <a className={styles.row} href={replayLink(replayHref, "summary", { kind: "paragraph", id: first })}>{row}</a>}</li>;
+            : <a className={styles.row} href={replayLink(replayHref, replayOrigin, { kind: "paragraph", id: first })}>{row}</a>}</li>;
         })}</ul>
         <p className={styles.quiet}>{m.hint}</p>
       </> : (

@@ -3,7 +3,9 @@
 import type { SessionRow } from "../n06/timeline-model";
 import { MIX_KINDS, sessionKeys, type MixKind, type SessionMix } from "./session-mix";
 
-export type EventKind = "paste" | "import" | "assistant" | "restore";
+export type EventKind = "paste" | "import" | "assistant" | "restore" | "review" | "submitted";
+/** A version the student sent: the newest one of a submitted work was submitted, every other one went for review. */
+export type SentMark = { readonly kind: "review" | "submitted"; readonly at: string };
 export type KeyMinute = { readonly kind: "import" | "ai-transfer"; readonly at: string };
 export type Column = {
   readonly row: SessionRow;
@@ -22,6 +24,12 @@ const within = (row: SessionRow, iso: string): boolean => {
   return at >= Date.parse(row.from) && at <= Date.parse(row.to);
 };
 
+/** The session a version was sent from: the last one that had begun by then (the server names the minute, not the second). */
+const sentFrom = (rows: readonly SessionRow[], at: string): number => {
+  const end = Date.parse(at) + 59_999;
+  return rows.reduce((last, row, i) => (Date.parse(row.from) <= end ? i : last), -1);
+};
+
 /** The parts brought down to `total`, each by the same share; what rounding leaves goes to those that lost the most by it. */
 function fitted(parts: readonly { readonly kind: MixKind; readonly words: number }[], total: number) {
   const sum = parts.reduce((n, p) => n + p.words, 0);
@@ -36,7 +44,7 @@ function fitted(parts: readonly { readonly kind: MixKind; readonly words: number
  * The server's count of words is the one the page states, so the parts always add up to it and what was taken out is its own
  * figure (`removed`, by the order of `rows`): the paragraphs of the record hold neither notes nor the breaks of a line.
  */
-export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string, SessionMix> | null, keys: readonly KeyMinute[], removed: readonly (number | null)[] = []): { readonly columns: readonly Column[]; readonly by: "words" | "minutes" } {
+export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string, SessionMix> | null, keys: readonly KeyMinute[], removed: readonly (number | null)[] = [], sent: readonly SentMark[] = []): { readonly columns: readonly Column[]; readonly by: "words" | "minutes" } {
   const names = sessionKeys(rows.map((row) => row.from));
   const mixed = rows.map((row, i) => {
     const mix = mixes?.get(names[i]!) ?? null;
@@ -52,6 +60,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
   });
   const by = mixed.every((m) => m.words !== null) ? "words" : "minutes";
   const sizes = mixed.map((m, i) => (by === "words" ? m.words! : rows[i]!.minutes));
+  const from = sent.map((mark) => ({ kind: mark.kind, row: sentFrom(rows, mark.at) }));
   const top = Math.max(1, ...sizes), deep = Math.max(1, ...mixed.map((m) => m.removed));
   return {
     by,
@@ -61,6 +70,7 @@ export function columnsOf(rows: readonly SessionRow[], mixes: ReadonlyMap<string
       if (row.pastes.length > 0) events.push("paste");
       if (keys.some((k) => k.kind === "ai-transfer" && within(row, k.at))) events.push("assistant");
       if (row.restored) events.push("restore");
+      for (const kind of ["review", "submitted"] as const) if (from.some((x) => x.kind === kind && x.row === i)) events.push(kind);
       return { row, events, parts: mixed[i]!.parts, removed: mixed[i]!.removed, height: (sizes[i]! / top) * 100, depth: (mixed[i]!.removed / deep) * 100 };
     }),
   };

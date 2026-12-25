@@ -36,7 +36,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
   ].join(", ");
   // Marks of sessions side by side have no room for their words; the legend names every icon.
   const marked = (index: number) => (columns[index]?.events.length ?? 0) > 0;
-  const events = (["paste", "import", "assistant", "restore"] as const).filter((e) => !(shown as readonly string[]).includes(e) && columns.some((c) => c.events.includes(e)));
+  const events = (["paste", "import", "assistant", "restore", "review", "submitted"] as const).filter((e) => !(shown as readonly string[]).includes(e) && columns.some((c) => c.events.includes(e)));
   // A date under every column while they fit, then under every few: `wide` on a desktop, `narrow` on a phone.
   const every = (fit: number) => Math.max(1, Math.ceil(n / fit));
   return (
