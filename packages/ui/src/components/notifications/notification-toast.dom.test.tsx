@@ -141,6 +141,29 @@ describe("two tabs", () => {
     expect(Channel.sent).toEqual([{ from: expect.any(Number), ids: ["c"] }]);
   });
 
+  it("does not tell the other tab of a line this one had no place to show", () => {
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    dialog.getBoundingClientRect = () => new DOMRect(0, 100, 300, 200);
+    read([entry("a")]);
+    read([entry("a"), entry("b")]);
+    expect(Channel.sent).toEqual([]);
+    dialog.remove();
+    history.replaceState(null, "", "/student/radni-prostor/c");
+    read([entry("a"), entry("b"), entry("c")]);
+    expect(Channel.sent).toEqual([]);
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    read([entry("a"), entry("b"), entry("c"), entry("d")]);
+    expect(Channel.sent).toEqual([]);
+    hidden.mockRestore();
+    wait(5000);
+    wait(150);
+    act(() => document.querySelector<HTMLElement>("[aria-haspopup=dialog]")!.click());
+    read([entry("a"), entry("b"), entry("c"), entry("d"), entry("e")]);
+    expect(card()).toBeNull();
+    expect(Channel.sent).toEqual([]);
+  });
+
   it("keeps one card when both show it at the same moment", () => {
     read([entry("a")]);
     read([entry("a"), entry("b")]);
@@ -201,6 +224,18 @@ describe("the card", () => {
     wait(150);
     expect(card()).toBeNull();
     expect(opened).not.toHaveBeenCalled();
+  });
+
+  it("opens on the first Enter after a short pull that ended with no click", () => {
+    show();
+    const link = card()!.querySelector("a")!;
+    link.addEventListener("click", (event) => event.preventDefault());
+    pointer("pointerdown", 100);
+    pointer("pointermove", 120);
+    pointer("pointerup", 120);
+    act(() => { link.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    act(() => link.click());
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("opens the line and names its work in the second row", () => {

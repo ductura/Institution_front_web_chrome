@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
-import type { Arrival } from "./arrivals";
+import { arrivalIds, type Arrival } from "./arrivals";
 import { toastSpot } from "./toast-place";
 import styles from "./NotificationToast.module.css";
 
@@ -24,6 +24,8 @@ export type NotificationToastProps = {
   closeLabel: string;
   /** The bell: the card stands near it and the focus goes back to it. */
   bell: RefObject<HTMLElement | null>;
+  /** The card stands on the screen: only now are its lines shown. */
+  onShown: (ids: readonly string[]) => void;
   onOpen: () => void;
   onGone: () => void;
 };
@@ -33,7 +35,7 @@ export type NotificationToastProps = {
  * the pointer, a finger or the focus is on it, and leaves by itself. Everything it says stays in the bell. It draws nothing where it
  * would cover the person's work (toast-place.ts).
  */
-export function NotificationToast({ arrival, icon, many, closeLabel, bell, onOpen, onGone }: NotificationToastProps) {
+export function NotificationToast({ arrival, icon, many, closeLabel, bell, onShown, onOpen, onGone }: NotificationToastProps) {
   const card = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -43,6 +45,9 @@ export function NotificationToast({ arrival, icon, many, closeLabel, bell, onOpe
   const pulled = useRef(false);
   const gone = useRef(onGone);
   gone.current = onGone;
+  const shown = useRef(onShown);
+  shown.current = onShown;
+  const placed = useRef(false);
 
   // Before the first paint, and again when the page around it changes (a confirmation comes up, a window opens, a field takes the focus).
   useLayoutEffect(() => {
@@ -51,6 +56,7 @@ export function NotificationToast({ arrival, icon, many, closeLabel, bell, onOpe
       if (node === null || node.contains(document.activeElement)) return;
       for (const side of SIDES) node.style.removeProperty(`--nt-${side}`);
       const spot = toastSpot(node, bell.current);
+      placed.current = spot !== null;
       if (spot === null) return gone.current();
       const scale = node.currentCSSZoom ?? 1;
       node.dataset.place = spot.place;
@@ -78,6 +84,7 @@ export function NotificationToast({ arrival, icon, many, closeLabel, bell, onOpe
     left.current = STAY_MS;
     card.current?.style.removeProperty("--nt-pull");
     setLeaving(false);
+    if (placed.current && document.visibilityState !== "hidden") shown.current(arrivalIds(arrival));
   }, [arrival]);
 
   const held = over || focused;
@@ -144,6 +151,8 @@ export function NotificationToast({ arrival, icon, many, closeLabel, bell, onOpe
         event.stopPropagation();
       }}
       onKeyDown={(event) => {
+        // A short pull can end with no click after it: it must not swallow a key.
+        pulled.current = false;
         if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
