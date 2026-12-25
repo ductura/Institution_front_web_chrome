@@ -40,6 +40,7 @@ import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
 import { linkArrowEntries } from "./link-arrow";
+import { pickWindowEntries } from "./pick-window";
 import { taskCardEntries } from "./task-card";
 import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
@@ -321,6 +322,7 @@ export const ENTRIES = {
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
   ...linkArrowEntries,
+  ...pickWindowEntries,
   ...taskCardEntries,
   ...themeSwitchEntries,
   ...chartEntries,

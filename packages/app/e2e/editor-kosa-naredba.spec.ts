@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
+import { enterTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -150,7 +152,7 @@ for (const width of [1440, 360]) {
     await field.fill("Umetni fusnotu");
     await expect(marked).toHaveAccessibleName(/^Fusnota/u);
     await expect(marked).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press("Enter");
+    await enterTool(page);
     await expect(page.getByRole("dialog", { name: /fusnot/iu })).toBeVisible();
   });
 }
@@ -225,19 +227,45 @@ for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) te
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-// NAR-2: "Svi alati" says the shortcut under a tool, and for a grey one what has to be done first.
+// NAR-2, SVI-ALATI: every tool says its shortcut or what has to be done first, and beside the list what it does.
 for (const width of [1440, 360]) {
-  test(`every tool of "Svi alati" shows its shortcut or what it waits for at ${width}px`, async ({ page }) => {
+  test(`every tool of "Svi alati" shows its shortcut or what it waits for at ${width}px`, async ({ page }, info) => {
     await newLine(page);
     await page.setViewportSize({ width, height: 800 });
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Svi alati" });
-    const line = (name: string) => dialog.getByRole("option", { name, exact: true }).locator("small");
-    await expect(line("Podebljano")).toHaveText("Ctrl+B");
-    await expect(line("Ukloni oblikovanje")).toHaveText("najprije označi tekst");
-    await expect(line("Uredi tablicu")).toHaveText("stani u tablicu");
-    await expect(dialog.getByRole("option", { name: "Ukloni oblikovanje", exact: true })).toHaveAccessibleDescription(/najprije označi tekst/u);
+    const option = (name: string) => dialog.getByRole("option", { name, exact: true });
+    const run = dialog.locator("[data-pick-run]");
+    await expect(option("Podebljano")).toHaveAccessibleDescription(/Ctrl\+B/u);
+    await expect(option("Ukloni oblikovanje").locator("small")).toHaveText("Prvo označite tekst.");
+    await expect(option("Uredi tablicu").locator("small")).toHaveText("Prvo kliknite u tablicu.");
+    await expect(option("Uredi tablicu")).toHaveAccessibleDescription(/Prvo kliknite u tablicu/u);
     const wide = await dialog.evaluate((el) => [...el.querySelectorAll('[role="option"]')].filter((o) => o.scrollWidth > o.clientWidth).map((o) => o.textContent));
     expect(wide).toEqual([]);
+    // A grey tool says the same beside its button, and nothing runs it.
+    await option("Uredi tablicu").click({ force: true }); // Playwright waits for a greyed option to become enabled.
+    await expect(run).toBeDisabled();
+    await expect(run).toHaveAccessibleDescription("Prvo kliknite u tablicu.");
+    if (width === 360) await dialog.getByRole("button", { name: "Svi alati" }).click();
+    else await expect(dialog.getByRole("combobox")).toBeFocused();
+    // A tab holds only its tools; the arrows open the next one.
+    const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+    await tab("Umetni").click();
+    await expect(option("Fusnota").first()).toBeVisible();
+    await expect(option("Podebljano")).toHaveCount(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(tab("Oblikuj")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("Oblikuj")).toBeFocused();
+    await expect(option("Podebljano").first()).toBeVisible();
+    // The gold line stands under the open tab.
+    await expect.poll(() => dialog.evaluate((el) => {
+      const row = el.querySelector('[role="tablist"]')!;
+      const [open, line] = [row.querySelector('[aria-selected="true"]')!, row.querySelector('span[aria-hidden]')!].map((one) => one.getBoundingClientRect());
+      return Math.round(Math.abs(open!.left - line!.left) + Math.abs(open!.width - line!.width));
+    })).toBeLessThanOrEqual(1);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `svi-alati-${width}-${theme}`);
+    }
   });
 }

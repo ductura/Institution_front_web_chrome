@@ -1,0 +1,91 @@
+/* SVI-ALATI (docs/design/svi-alati): the window's ground and lines are the shared dialog's (--menu-ground, --pk-*). */
+.head { display: flex; flex: none; align-items: center; gap: 14px; height: 76px; padding: 0 24px; }
+/* The caret says where the focus is in the one field of the window, and the lens lights up with it. */
+.lens { flex: none; opacity: .7; color: var(--pk-focus, var(--accent)); }
+.lens:has(+ .input:focus) { opacity: 1; }
+.input {
+  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 400 21px/1.4 var(--ff-ui);
+  appearance: none; caret-color: var(--pk-focus, var(--accent));
+}
+.input::placeholder { color: var(--pk-note, var(--ink-2)); opacity: 1; }
+.input::-webkit-search-cancel-button { display: none; }
+.input:focus-visible { outline: 0; box-shadow: none; }
+.close, .back {
+  flex: none; min-width: 44px; min-height: 44px; margin-inline: -10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--pk-focus, var(--accent)); font: 600 15px/1.4 var(--ff-ui);
+}
+.back { margin-inline-end: auto; }
+.head kbd, .item kbd, .foot kbd {
+  flex: none; padding: 5px 7px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: color-mix(in srgb, var(--pk-note, var(--ink-2)) 85%, var(--ink));
+  font: 500 12px/1 var(--ff-ui); white-space: nowrap;
+}
+.foot kbd { background: rgb(0 0 0 / 13%); color: inherit; }
+
+.tabs { position: relative; display: flex; flex: none; gap: 26px; padding: 0 24px; border-bottom: 1px solid var(--pk-line, var(--rule)); overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; padding: 0 0 13px; border: 0; background: transparent; color: var(--pk-note, var(--ink-2)); font: 400 15px/1.4 var(--ff-ui); }
+.tabs button:hover, .tabs button[aria-selected="true"] { color: var(--ink); }
+/* A shadow of the letters, so the chosen name grows bolder and its neighbours stay where they are. */
+.tabs button[aria-selected="true"] { text-shadow: .3px 0 currentColor, -.3px 0 currentColor; }
+.tabs button:focus-visible, .list:focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: -2px; }
+.line { position: absolute; bottom: 0; height: 2px; background: var(--pk-focus, var(--accent)); }
+
+.main { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
+.main[data-narrow] { grid-template-columns: minmax(0, 1fr); }
+.main[data-ruled] { border-top: 1px solid var(--pk-line, var(--rule)); }
+.list { min-height: 0; padding: 18px 12px 44px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+.list[hidden] { display: none; }
+.list section + section { margin-top: 18px; }
+.list h3 { margin: 0; padding: 0 12px 6px; color: var(--pk-note, var(--ink-2)); font: 500 13px/1.4 var(--ff-ui); letter-spacing: 0; }
+.item { display: flex; align-items: center; gap: 14px; min-height: 38px; padding: 6px 12px; border-radius: 9px; color: var(--ink); font-size: 15px; line-height: 1.4; cursor: pointer; scroll-margin-block: 34px 48px; }
+.item > svg { flex: none; width: 19px; height: 19px; color: var(--pk-note, var(--ink-2)); }
+.name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name b { font-weight: inherit; }
+.name small { display: block; color: var(--pk-note, var(--ink-2)); font-size: 13px; }
+.name mark { background: none; color: var(--pk-focus, var(--accent)); font-weight: 600; }
+.item[aria-disabled="true"] { cursor: default; }
+.item[aria-disabled="true"] :is(b, svg) { color: var(--pk-note, var(--ink-2)); }
+.item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+/* On the tinted row the light theme's gold needs to be a shade darker to be read (4.5 : 1); the dark theme's is bright enough. */
+.item { --row-gold: color-mix(in srgb, var(--pk-focus, var(--accent)) 85%, #000); --row-tint: 9%; }
+:global(:root[data-theme="dark"]) .item { --row-gold: var(--pk-focus, var(--accent)); --row-tint: 12%; }
+.item[aria-selected="true"] { background: color-mix(in srgb, var(--pk-focus, var(--accent)) var(--row-tint), transparent); }
+.item[aria-selected="true"]:not([aria-disabled="true"]) > svg, .item[aria-selected="true"]:not([aria-disabled="true"]) :is(b, mark) { color: var(--row-gold); }
+.item[aria-selected="true"] b { font-weight: 600; }
+/* The chosen name is gold as a whole, so the letters found in it are underlined. */
+.item[aria-selected="true"] mark { text-decoration: underline 1px; text-underline-offset: 4px; }
+.empty { margin: 0; padding: 0 12px; color: var(--pk-note, var(--ink-2)); }
+
+.side { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: 28px 28px 26px; }
+.main:not([data-narrow]) .side { background: color-mix(in srgb, var(--menu-ground) var(--side-ground, 96%), #000); box-shadow: -1px 0 0 var(--pk-line, var(--rule)); }
+:global(:root[data-theme="dark"]) .side { --side-ground: 72%; }
+.detail { flex: 1; min-height: 0; margin: -28px -28px 0; padding: 28px 28px 0; overflow-y: auto; }
+.detail h3 { margin: 0; color: var(--ink); font: 600 21px/1.3 var(--ff-ui); letter-spacing: 0; }
+.detail p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
+.detail .rule { display: flex; gap: 10px; margin-top: 16px; color: var(--pk-note, var(--ink-2)); font-size: 14px; }
+.rule svg { flex: none; margin-top: 2px; color: var(--pk-focus, var(--accent)); }
+/* The paper of the editor, white in both themes. */
+.sheet {
+  height: 236px; margin-bottom: 20px; padding: 26px 30px; overflow: hidden; border-radius: 2px; background: var(--work-paper, #fcfbf8); color: var(--work-ink, #22231f);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 8%), 0 8px 20px rgb(0 0 0 / 22%);
+}
+.foot { flex: none; }
+.foot p { margin: 0 0 10px; color: var(--ink); font-size: 14px; }
+.foot button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 46px; font-size: 15px; }
+
+@media (max-width: 760px) {
+  .head { height: 68px; padding: 0 20px; }
+  .input { font-size: 19px; }
+  .tabs { gap: 8px; justify-content: space-between; padding: 0 20px; }
+  .tabs button { min-height: 44px; padding: 0; font-size: 14.5px; }
+  .item { min-height: 48px; font-size: 16px; }
+  .item kbd { display: none; }
+  .side { padding: 14px 20px calc(26px + env(safe-area-inset-bottom)); }
+  .detail { margin: -14px -20px 0; padding: 14px 20px 0; }
+  .sheet { height: min(290px, 36dvh); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .line { transition: left var(--motion-feedback, 280ms) var(--motion-ease, ease-out), width var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .detail { animation: pickDetail var(--motion-press, 180ms) var(--motion-ease, ease-out); }
+}
+@keyframes pickDetail { from { opacity: .35; transform: translateY(5px); } }

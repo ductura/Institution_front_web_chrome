@@ -28,6 +28,7 @@ import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item"
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
+import { offerToolRules } from "@/components/editor/commands/tool-rules";
 import { crossReferenceMessages } from "@/components/editor/crossref/messages.hr";
 import { useV3EditorDialogs, type FootnoteDialogComponent } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { EditorCitationSettings } from "@/components/editor/parts/EditorCitationSettings";
@@ -657,6 +658,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       docx: documentId ? () => { askWordDownload(); } : undefined,
     });
   }, [editor, writeOk, table, image, documentId]);
+  const facultyRules = formatRules?.kind === "ready" ? formatRules.faculty : null;
+  useEffect(() => (editor && facultyRules ? offerToolRules(editor, facultyRules) : undefined), [editor, facultyRules]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor || personal) return;

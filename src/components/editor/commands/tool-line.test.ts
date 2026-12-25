@@ -30,10 +30,10 @@ describe("the line under a tool", () => {
   });
 
   it("says what to do first", () => {
-    expect(lineOf("toQuote")).toBe("najprije označi tekst");
-    expect(lineOf("comment")).toBe("najprije označi tekst");
-    expect(lineOf("sample:unlink")).toBe("stani u poveznicu");
-    expect(lineOf("sample:strike")).toBe(text.sample.newSchema);
+    expect(lineOf("toQuote")).toBe("Prvo označite tekst.");
+    expect(lineOf("comment")).toBe("Prvo označite tekst.");
+    expect(lineOf("sample:unlink")).toBe("Prvo kliknite u poveznicu.");
+    expect(lineOf("sample:strike")).toBe(text.allTools.older);
     editor.commands.selectAll();
     expect(lineOf("toQuote")).toBeUndefined();
     expect(lineOf("comment")).toBe("Ctrl+Alt+M");
@@ -61,7 +61,7 @@ describe("the line under a tool", () => {
   it("is found by its shortcut, and never by the reason it is grey", () => {
     const find = (query: string) => toolSections([
       { id: "a", label: "Poveznica", group: "Umetanje", keys: "Ctrl+Shift+K" }, { id: "b", label: "Slika", group: "Umetanje", disabled: true, hint: text.sample.notHere },
-    ], query, [], "").flatMap(({ items }) => items.map(({ id }) => id));
+    ], { query, recentTitle: "", bestTitle: "" }).flatMap(({ items }) => items.map(({ id }) => id));
     expect(find("ctrl+shift+k")).toEqual(["a"]);
     expect(find("stranici")).toEqual([]);
   });
