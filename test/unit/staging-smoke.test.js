@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { parseDocument } from 'yaml';
 
-import { LOGOUT_PATH, requestAllowed, safeLocation, stagingOrigin } from '../../e2e/staging-smoke/write-policy.mjs';
+import { LOGOUT_PATH, READ_POSTS, requestAllowed, safeLocation, stagingOrigin } from '../../e2e/staging-smoke/write-policy.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -127,7 +127,16 @@ test('the guard lets reads through and, as writes, only the provider sign-in but
   assert.equal(LOGOUT_PATH, '/api/v1/auth/logout');
   assert.equal(requestAllowed('POST', 'https://oidc.example.test/interaction/Ab3_x-9/login', web), true);
   assert.equal(requestAllowed('POST', `${web}/api/v1/auth/logout`, web), true);
+  assert.deepEqual(READ_POSTS, ['/api/v1/teacher/assignment-submissions', '/api/v1/teacher/assignment-submissions-v2']);
+  for (const path of READ_POSTS) assert.equal(requestAllowed('POST', web + path, web), true, path);
   const refused = [
+    ...READ_POSTS.flatMap((path) => [
+      ['PUT', web + path],
+      ['POST', `${web}${path}/`],
+      ['POST', `${web}${path}?x=1`],
+      ['POST', `https://oidc.example.test${path}`],
+      ['POST', `http://staging.example.test${path}`],
+    ]),
     ['POST', `${web}/api/v1/works`],
     ['POST', `${web}/interaction/abc/login`],
     ['POST', 'https://oidc.example.test/interaction/abc/login?x=1'],
@@ -154,6 +163,15 @@ test('reports carry neither an address nor a query', () => {
   assert.equal(safeLocation(`${web}/api/v1/auth/callback?code=x&state=y`, web), '[staging]/api/v1/auth/callback');
   assert.equal(safeLocation('https://oidc.example.test/interaction/abc?x=1', web), '[drugo podrijetlo]/interaction/abc');
   assert.equal(safeLocation('not a url', web), '(neispravan URL)');
+});
+
+test('a failed request is reported by its path, never by its address', () => {
+  assert.match(read(`${dir}staging.ts`), /safeLocation\(message\.location\(\)\.url, webOrigin\)/);
+});
+
+test('Vercel is asked to leave its toolbar out; no console error is ignored for it', () => {
+  assert.match(configText, /extraHTTPHeaders: \{ 'x-vercel-skip-toolbar': '1' \}/);
+  for (const path of smokeFiles) assert.doesNotMatch(read(path), /vercel\.live|style-src/, path);
 });
 
 test('STAGING_URL must be a bare https staging origin', () => {
