@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// ED-OGL-3 §2.1: the "Svi alati" dialog: filtering without diacritics, keyboard, recent commands and running one.
+// SVI-ALATI: the "Svi alati" window: tabs, search without diacritics, keyboard, last used tools, the small sheet and the phone.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Command } from "@ductura/ui";
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AllToolsDialog } from "./AllTools";
 import { pushRecent, RECENT_KEY, toolSections } from "./all-tools-logic";
+import { toolRule } from "./tool-rules";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -28,6 +29,7 @@ const onClose = vi.fn();
 const render = () => act(() => root!.render(<AllToolsDialog open commands={commands} onRun={onRun} onClose={onClose} />));
 const input = () => document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+const nameOf = (option: HTMLElement) => option.querySelector("b")!.textContent;
 const type = (value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
   input().dispatchEvent(new Event("input", { bubbles: true }));
@@ -40,139 +42,154 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); });
 
+const groups = () => [...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));
+const chosen = () => options().filter((o) => o.getAttribute("aria-selected") === "true").map(nameOf);
+const aside = () => document.querySelector("aside");
+const runButton = () => document.querySelector<HTMLButtonElement>("[data-pick-run]")!;
+
 describe("Svi alati", () => {
-  it("is a labelled dialog with a focused combobox over a listbox, groups in the sample's order", () => {
+  it("is a named dialog with a focused combobox over a listbox, the tools under the headings of the tabs", () => {
     render();
     const dialog = document.querySelector("dialog")!;
     expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe("Svi alati");
     expect(document.activeElement).toBe(input());
     expect(input().getAttribute("aria-controls")).toBe(document.querySelector('[role="listbox"]')!.id);
-    expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rad", "Oblikovanje", "Uz tekst"]);
-    expect(options().map((o) => o.querySelector("b")!.textContent)).toEqual(["Povijest rada", "Podebljano", "Kurziv", "Pronađi"]);
-    // No visible subtitle; the reason stays as a title and a description. Nothing is highlighted until a key or hover.
-    expect(document.querySelector("small")).toBeNull();
-    expect(options()[2]!.getAttribute("title")).toBe("samo uz uređivanje");
-    expect(document.getElementById(options()[2]!.getAttribute("aria-describedby")!)?.textContent).toBe("samo uz uređivanje");
-    expect(options().every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
-    expect(input().getAttribute("aria-activedescendant")).toBeNull();
+    expect(groups()).toEqual(["Oblikuj", "Provjeri", "Verzije rada"]);
+    expect(options().map(nameOf)).toEqual(["Podebljano", "Kurziv", "Pronađi", "Povijest rada"]);
+    expect(options()[0]!.querySelector("kbd")!.textContent).toBe("Ctrl+B");
+    expect(document.getElementById(options()[1]!.getAttribute("aria-describedby")!)!.textContent).toBe("Samo uz uređivanje");
+    // Enter runs what stands beside the list from the start.
+    expect(chosen()).toEqual(["Podebljano"]);
+    expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
+    expect(aside()!.textContent).toContain("Podebljava označene riječi");
+    expect(aside()!.querySelector("strong")!.textContent).toBe("češće prenose izjave");
   });
 
-  it("filters ignoring diacritics, lists chapters and sources for a query only, and says when nothing matches", () => {
+  it("opens a tab by click and by arrow, and shows only its tools", () => {
+    render();
+    const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === name)!;
+    act(() => tab("Provjeri").click());
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
+    act(() => { tab("Provjeri").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+    expect(tab("Izvezi").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("Izvezi"));
+    expect(options().map(nameOf)).toEqual(["Povijest rada"]);
+    // A tool without a drawing has its sentence and no empty sheet.
+    expect(aside()!.querySelector("[aria-hidden] > div")).toBeNull();
+    expect(aside()!.textContent).toContain("Ranije verzije rada");
+  });
+
+  it("searches everything without accents, marks the letters, and lists chapters and sources for a query only", () => {
     render();
     type("pronadi");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(groups()).toEqual(["Najbolje se podudara"]);
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
+    expect(options()[0]!.querySelector("mark")!.textContent).toBe("Pronađi");
     // The label the sample's name replaced is searched too, and not shown.
     type("trazi");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
     type("cuvari");
-    expect(options().map((o) => o.textContent)).toEqual(["Čuvari šuma"]);
+    expect(options().map(nameOf)).toEqual(["Čuvari šuma"]);
+    expect(options()[0]!.querySelector("mark")!.textContent).toBe("Čuvari");
     type("zzz");
     expect(options()).toHaveLength(0);
-    expect(document.body.textContent).toContain("Nema rezultata.");
+    expect(document.querySelector('[role="status"]')!.textContent).toBe("Nema takvog alata. Pokušajte drugom riječi.");
   });
 
   it("finds a tool by Word's name without showing it, and Enter runs it", () => {
     render();
     type("find and replace");
-    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
-    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
-    expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
-    press("Enter");
-    expect(onRun).toHaveBeenCalledWith("find");
-  });
-
-  it("moves with the arrow keys over runnable entries only and runs the active one on Enter", () => {
-    render();
-    press("ArrowDown");
-    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
-    press("ArrowDown");
-    expect(options()[1]!.getAttribute("aria-selected")).toBe("true");
-    press("ArrowDown");
-    expect(options()[3]!.getAttribute("aria-selected")).toBe("true"); // skips the disabled "Kurziv"
-    press("ArrowDown");
-    expect(options()[0]!.getAttribute("aria-selected")).toBe("true"); // wraps
-    press("ArrowUp");
-    expect(options()[3]!.getAttribute("aria-selected")).toBe("true");
+    expect(options().map(nameOf)).toEqual(["Pronađi"]);
     press("Enter");
     expect(onClose).toHaveBeenCalledOnce();
     expect(onRun).toHaveBeenCalledWith("find");
   });
 
-  it("runs the first entry on Enter without any highlight, as the sample does", () => {
+  it("reaches a grey tool with the arrows, says what it waits for, and never runs it", () => {
     render();
+    press("ArrowDown");
+    expect(chosen()).toEqual(["Kurziv"]);
+    expect(runButton().disabled).toBe(true);
+    expect(document.getElementById(runButton().getAttribute("aria-describedby")!)!.textContent).toBe("Samo uz uređivanje");
+    press("Enter");
+    act(() => options()[1]!.click());
+    expect(onRun).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(chosen()).toEqual(["Povijest rada"]); // wraps
     press("Enter");
     expect(onRun).toHaveBeenCalledWith("history");
   });
 
-  it("does not run a disabled entry and closes on Escape", () => {
+  it("closes on Escape", () => {
     render();
-    act(() => options()[2]!.click());
-    expect(onRun).not.toHaveBeenCalled();
     press("Escape");
     expect(onClose).toHaveBeenCalledOnce();
+    expect(onRun).not.toHaveBeenCalled();
   });
 
-  it("runs a clicked command, remembers it, and shows it first under Nedavno next time", () => {
+  it("runs a clicked tool, remembers it on this device, and shows it first next time, once", () => {
     render();
-    act(() => options()[3]!.click());
+    act(() => options()[2]!.click());
     expect(onRun).toHaveBeenCalledWith("find");
     expect(JSON.parse(localStorage.getItem(RECENT_KEY)!)).toEqual(["find"]);
     act(() => root!.render(<AllToolsDialog open={false} commands={commands} onRun={onRun} onClose={onClose} />));
     render();
-    expect(document.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe("Nedavno");
-    expect(options()[0]!.textContent).toBe("Pronađi");
-    expect(options().filter((o) => o.textContent === "Pronađi")).toHaveLength(1);
+    expect(groups()[0]).toBe("Zadnje korišteno");
+    expect(nameOf(options()[0]!)).toBe("Pronađi");
+    expect(options().filter((o) => nameOf(o) === "Pronađi")).toHaveLength(1);
+  });
+
+  it("opens a second step on a phone, with a way back, and runs only from its button", () => {
+    window.matchMedia = ((query: string) => ({ matches: query === "(max-width: 760px)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      render();
+      // The field would bring up the keyboard over the tools.
+      expect(document.activeElement).not.toBe(input());
+      expect(aside()).toBeNull();
+      act(() => options()[0]!.click());
+      expect(onRun).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(runButton());
+      expect(runButton().textContent).toBe("Podebljaj");
+      const back = [...document.querySelectorAll("button")].find((one) => one.textContent!.includes("Svi alati"))!;
+      act(() => back.click());
+      expect(aside()).toBeNull();
+      expect(options()).toHaveLength(4);
+      act(() => options()[0]!.click());
+      act(() => runButton().click());
+      expect(onRun).toHaveBeenCalledWith("bold");
+    } finally { delete (window as { matchMedia?: unknown }).matchMedia; }
   });
 });
 
-describe("Svi alati: the sample's entry markup and phone sheet", () => {
-  it("draws every entry as decorative icon, name and the hidden chevron, in the sample's svg form", () => {
-    render();
-    for (const option of options()) {
-      const svgs = option.querySelectorAll("svg");
-      expect(svgs).toHaveLength(2);
-      for (const svg of svgs) {
-        expect(svg.getAttribute("aria-hidden")).toBe("true");
-        expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
-        expect(svg.getAttribute("stroke-width")).toBe("1.75");
-      }
-      expect(svgs[0]!.getAttribute("width")).toBe("18");
-      expect(svgs[1]!.getAttribute("width")).toBe("15");
-      expect(svgs[0]!.innerHTML).not.toBe("");
-      expect(option.querySelector("b")).not.toBeNull();
-    }
-    // Names are not polluted by the icons.
-    expect(options()[0]!.querySelector("b")!.textContent).toBe("Povijest rada");
-  });
+describe("the faculty's rule beside a tool", () => {
+  const rule = (check: string, value: unknown, status: "verified" | "unverified" = "verified") => ({ ruleId: `ogledni--${check}`, label: check, category: "layout", value, status });
+  const faculty = (...rules: ReturnType<typeof rule>[]) => ({ profileId: "ogledni", packageVersion: "1.0.0", citationStyle: null, rules });
 
-  it("has no sheet marker on a wide screen and becomes the bottom sheet under the phone breakpoint", () => {
-    render();
-    expect(document.querySelector("[data-narrow]")).toBeNull();
-    act(() => root!.unmount());
-    const listeners: (() => void)[] = [];
-    window.matchMedia = ((query: string) => ({
-      matches: query === "(max-width: 760px)", media: query,
-      addEventListener: (_: string, fn: () => void) => listeners.push(fn), removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
-    root = createRoot(host);
-    render();
-    const marker = document.querySelector("[data-narrow]");
-    expect(marker).not.toBeNull();
-    expect(marker!.className).toMatch(/sheet/);
-    expect(document.querySelector("dialog")!.contains(marker)).toBe(true);
-    // Roles stay: combobox over listbox, options.
-    expect(input().getAttribute("role")).toBe("combobox");
-    expect(document.querySelector('[role="listbox"]')).not.toBeNull();
-    delete (window as { matchMedia?: unknown }).matchMedia;
+  it("is one sentence from a confirmed rule", () => {
+    const captions = faculty(rule("element-caption-rules", { captionPosition: { table: "above", figure: "below" }, sourceRequired: true }));
+    expect(toolRule("table", captions)).toBe("Vaš fakultet traži naslov iznad tablice i naveden izvor.");
+    expect(toolRule("image", captions)).toBe("Vaš fakultet traži naslov ispod slike i naveden izvor.");
+    expect(toolRule("footnote", faculty(rule("footnote-size", 10)))).toBe("Vaš fakultet traži bilješke u veličini 10 pt.");
+    expect(toolRule("chapter", faculty(rule("heading-rules", { levels: { 1: { size: 14, bold: true } } })))).toBe("Vaš fakultet traži za ovaj naslov veličinu 14 pt i podebljana slova.");
+  });
+  it("is silent without a rule, with a recommendation, and where two rules disagree", () => {
+    expect(toolRule("footnote", null)).toBeUndefined();
+    expect(toolRule("footnote", faculty())).toBeUndefined();
+    expect(toolRule("footnote", faculty(rule("footnote-size", 10, "unverified")))).toBeUndefined();
+    expect(toolRule("footnote", faculty(rule("footnote-size", 10), rule("footnote-size-2", 9)))).toBeUndefined();
+    expect(toolRule("bold", faculty(rule("footnote-size", 10)))).toBeUndefined();
   });
 });
 
 describe("toolSections", () => {
-  it("puts unknown groups after the sample's and keeps the recent ones out of a typed query", () => {
-    const sections = toolSections(commands, "", ["history"], "Nedavno");
-    expect(sections.map((s) => s.title)).toEqual(["Nedavno", "Oblikovanje", "Uz tekst"]);
-    expect(toolSections(commands, "povijest", ["history"], "Nedavno").map((s) => s.title)).toEqual(["Rad"]);
-    expect(toolSections(commands, "sum", [], "Nedavno").map((s) => s.title)).toEqual(["Izvori"]);
+  const titles = (query: string, recent: string[] = []) => toolSections(commands, { query, recent, recentTitle: "Zadnje", bestTitle: "Najbolje" }).map((section) => section.title);
+  it("puts the last used first and keeps them out of a typed query, chapters and sources last", () => {
+    expect(titles("", ["history"])).toEqual(["Zadnje", "Oblikuj", "Provjeri"]);
+    expect(titles("povijest", ["history"])).toEqual(["Najbolje"]);
+    expect(titles("sum")).toEqual(["Izvori"]);
   });
   it("keeps four recent ids, newest first", () => {
     expect(pushRecent(["a", "b", "c", "d"], "c")).toEqual(["c", "a", "b", "d"]);

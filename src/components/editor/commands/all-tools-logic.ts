@@ -1,85 +1,72 @@
 /**
- * ED-OGL-3 §2.1: what the "Svi alati" dialog lists. The sample shows every command under its group (tools.js
- * `palette`) and hides what the query does not match (`filterPalette`); ours adds the recent ones on top, the
- * disabled entries with their reason, and the searched-only chapters and sources.
+ * SVI-ALATI: what the "Svi alati" window lists. Nothing typed: the open tab, or on "Sve" the last used tools and then every
+ * heading (tool-tabs.ts). Typed: what fits best, then the rest under their headings, and the chapters and sources.
  */
 import { foldSearch, searchMatcher, type Command } from "@ductura/ui";
 
-import { PALETTE_GROUPS } from "./palette-groups";
-import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
-
-/**
- * Place of a command in the sample's own key order (tools.js palette), so each group lists as the sample does: our
- * command that answers the entry, or the entry's own `sample:` id where none of ours does. Ours without a place go last.
- */
-const SAMPLE_ORDER = new Map<string, number>(SAMPLE_COMMANDS.flatMap((entry, index) => [
-  [`${entry.group}|${sampleEntryId(entry)}`, index] as const,
-  ...(entry.ours ? [[`${entry.group}|${entry.ours}`, index] as const] : []),
-]));
-const place = (group: string, id: string) => SAMPLE_ORDER.get(`${group}|${id}`) ?? Number.MAX_SAFE_INTEGER;
+import { toolKey } from "./tool-key";
+import { ALL_TOOLS, placeOf, TOOL_SHELVES, type ToolTab } from "./tool-tabs";
 
 export const RECENT_KEY = "ductura-ck-recent";
 export const MAX_RECENT = 4;
 /** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
 export const MAX_SEARCH_ONLY = 20;
 
-/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. */
-export type ToolCommand = Command & { was?: string; also?: string };
+/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. `keys`: the shortcut shown under it. */
+export type ToolCommand = Command & { was?: string; also?: string; keys?: string };
 
-export type ToolSection = { title: string; items: ToolCommand[]; recent?: true };
+export type ToolSection = { title: string; items: ToolCommand[] };
+export type ToolView = { query: string; tab?: ToolTab; recent?: readonly string[]; recentTitle: string; bestTitle: string };
+export const MAX_BEST = 5;
 
-const rank = (title: string) => {
-  const index = (PALETTE_GROUPS as readonly string[]).indexOf(title);
-  return index < 0 ? PALETTE_GROUPS.length : index;
-};
+/** The place in the whole window, so that of two tools that fit alike the one listed first is the better. */
+const order = (command: ToolCommand) => { const { at, k } = placeOf(command.id, command.group); return at * 1000 + Math.min(k, 999); };
 
-/** Sections for a query: the recent ones first (empty query), then the groups in the sample's order. */
-export function toolSections(commands: readonly ToolCommand[], query: string, recent: readonly string[], recentTitle: string): ToolSection[] {
+/** The commands under their headings, each once; the chapters and sources keep their own heading, after the tools. */
+function shelved(commands: readonly ToolCommand[], tab: ToolTab): ToolSection[] {
+  // The palette may list a tool in two of its groups; here it stands once, as the one that runs.
+  const once = new Map<string, ToolCommand>();
+  for (const command of commands) if (!command.searchOnly && (once.get(toolKey(command.id))?.disabled ?? true)) once.set(toolKey(command.id), command);
+  const tools = [...once.values()].map((command) => ({ command, place: placeOf(command.id, command.group) })).sort((a, b) => a.place.k - b.place.k);
+  const own = TOOL_SHELVES.map((shelf, at) => ({ title: shelf.title, items: shelf.tab === tab || tab === ALL_TOOLS ? tools.filter((tool) => tool.place.at === at).map((tool) => tool.command) : [] }));
+  const found = commands.filter((command) => command.searchOnly);
+  const titles = [...new Set(found.map((command) => command.group))];
+  return [...own, ...titles.map((title) => ({ title, items: found.filter((command) => command.group === title) }))].filter((section) => section.items.length > 0);
+}
+
+export function toolSections(commands: readonly ToolCommand[], { query, tab = ALL_TOOLS, recent = [], recentTitle, bestTitle }: ToolView): ToolSection[] {
   const typed = foldSearch(query).trim() !== "";
   const match = searchMatcher(query);
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
-    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
+    // Why a tool is grey is no name of it: "stranica" must not find all that this page does not offer.
+    if (!match(`${command.label} ${command.disabled ? "" : command.hint ?? ""} ${command.keys ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
-  const byId = new Map(shown.map((command) => [command.id, command]));
-  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is ToolCommand => command !== undefined).slice(0, MAX_RECENT);
-  const taken = new Set(recents.map((command) => command.id));
-  const titles: string[] = [];
-  for (const command of shown) if (!taken.has(command.id) && !titles.includes(command.group)) titles.push(command.group);
-  titles.sort((a, b) => rank(a) - rank(b));
-  const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)).sort((a, b) => place(title, a.id) - place(title, b.id)) }));
-  return recents.length > 0 ? [{ title: recentTitle, items: recents, recent: true }, ...sections] : sections;
+  const top = typed ? bestTools([...shown].sort((a, b) => order(a) - order(b)), query)
+    : tab === ALL_TOOLS ? recent.map((id) => shown.find((command) => command.id === id)).filter((command) => command !== undefined).slice(0, MAX_RECENT) : [];
+  const rest = shelved(shown.filter((command) => !top.includes(command)), typed ? ALL_TOOLS : tab);
+  return top.length > 0 ? [{ title: typed ? bestTitle : recentTitle, items: top }, ...rest] : rest;
 }
 
 /**
- * The entry a typed query marks, and Enter runs: the tool of that very name, else one with a word that starts so, our own
- * names before other programs'; else the first that merely holds the letters. So "opis" marks the table with its caption and
- * not "Popis", and a chapter or a source, whose Enter would write into the text, never stands before a tool found by name.
+ * What a typed query means most likely, the best first: the tool of that very name, then one with a word that starts so, our
+ * own names before other programs'. So "opis" marks the table with its caption and not "Popis", and a chapter or a source,
+ * whose Enter would write into the text, never stands before a tool found by name.
  */
-export function firstTool(items: readonly ToolCommand[], query: string): number {
+export function bestTools(items: readonly ToolCommand[], query: string): ToolCommand[] {
   const words = (value: string) => foldSearch(value).trim().replace(/\s+/g, " ");
   const typed = words(query);
   const own = (command: ToolCommand) => [command.label, command.was ?? ""];
   const other = (command: ToolCommand) => (command.also ?? "").split(",");
   const same = (name: string) => words(name) === typed;
   const starts = (name: string) => ` ${words(name)}`.includes(` ${typed}`);
+  const best = new Set<ToolCommand>();
   for (const [names, fits] of [[own, same], [other, same], [own, starts], [other, starts]] as const) {
-    const at = items.findIndex((command) => !command.disabled && !command.searchOnly && names(command).some(fits));
-    if (at >= 0) return at;
+    for (const command of items) if (!command.disabled && !command.searchOnly && names(command).some(fits)) best.add(command);
   }
-  return items.findIndex((command) => !command.disabled);
-}
-
-/** Arrow keys over the runnable items; wraps; -1 when none can run. */
-export function stepTool(items: readonly Command[], from: number, step: 1 | -1): number {
-  const count = items.length;
-  for (let k = 1; k <= count; k++) {
-    const index = (((from + step * k) % count) + count) % count;
-    if (!items[index]?.disabled) return index;
-  }
-  return -1;
+  return [...best].slice(0, MAX_BEST);
 }
 
 export function pushRecent(recent: readonly string[], id: string): string[] {

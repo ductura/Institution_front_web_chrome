@@ -151,7 +151,7 @@ export default function EditorCommands({ children, omit = NONE }: {
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
       {replay.link}
-      <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
+      <AllToolsDialog editor={editor} open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false, settings)} onClose={close} />
     </>

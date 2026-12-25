@@ -12,7 +12,7 @@ const IN = (group: PaletteGroup, ids: readonly string[]): [string, PaletteGroup]
 
 const OURS: Record<string, PaletteGroup> = Object.fromEntries([
   ...IN("Rad", ["history", "replay", "compare", "rules", "importText", "importFile", "aiDeclaration"]),
-  ...IN("Pogled", ["focus", "reading", "shortcuts", "firstSteps", "customise", "stats", "tab:review", "tab:work", "outline", "spellingToggle", "spellingNext", "role"]),
+  ...IN("Pogled", ["focus", "reading", "shortcuts", "firstSteps", "customise", "stats", "tab:review", "tab:work", "outline", "spellingToggle", "spellingNext"]),
   ...IN("Uz tekst", ["find", "findList", "jumpBack", "jumpForward", "comment", "nextComment", "prevComment", "tab:sources", "tab:comments", "tab:assistant", "notes", "timer", "noteSelf", "writingStart", "writingEnd"]),
   ...IN("Pregled", ["nextChange", "prevChange", "textHelp", "defenceSkeleton"]),
   ...IN("Dokument", ["docx", "print", "copy", "sheetToc"]),
