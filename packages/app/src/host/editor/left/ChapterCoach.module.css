@@ -20,7 +20,7 @@
 .points > li:has(.tick:checked) .point { color: var(--ink-3); }
 .tick { appearance: none; flex: none; box-sizing: border-box; --check-top: calc((max(36px, var(--target, 0px)) - 16px) / 2); border: 1.5px solid var(--ink-3); border-radius: 50%; background: none center / 12px no-repeat; cursor: pointer; transition: background-color .25s, border-color .25s; }
 .tick:hover { border-color: var(--accent); }
-.tick:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1a16' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5L19 7'/%3E%3C/svg%3E"); }
+.tick:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("../shell/tool-icons/check-done.svg"); }
 .how { grid-column: 2; display: grid; gap: 6px; padding-inline: 4px 10px; animation: in .3s cubic-bezier(.22, 1, .36, 1); }
 .question, .link { color: var(--accent); }
 .link { align-self: start; justify-self: start; min-block-size: max(28px, var(--target, 0px)); font-weight: 550; }
