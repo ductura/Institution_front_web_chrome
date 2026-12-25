@@ -14,6 +14,10 @@ export type ContextMenuProps = {
   label: string;
   /** Keep attached to a toolbar button while its enclosing popover scrolls. */
   followAnchor?: boolean;
+  /** Its own rule for where it stands, from its size and the window's (viewport pixels); by default at `anchor`. */
+  place?: (size: { width: number; height: number }, viewport: { width: number; height: number }) => Point;
+  /** "plate": opaque, in the colour of the plate it opens from; glass by default. */
+  ground?: "plate";
   onSelect: (id: string) => void;
   onClose: () => void;
 };
@@ -48,7 +52,7 @@ function ownPx(at: Placed, menu: Element): Placed {
  * over the enabled items (disabled ones are shown but skipped and do nothing), Enter or Space
  * picks, Escape and Tab close it, and the focus goes back to what had it.
  */
-export function ContextMenu({ anchor, entries, label, followAnchor = false, onSelect, onClose }: ContextMenuProps) {
+export function ContextMenu({ anchor, entries, label, followAnchor = false, place, ground, onSelect, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
   const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
@@ -58,8 +62,10 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
   // and stay put while the menu is open: re-running them would run the cleanup, which hands the focus
   // back to where it was, and on a narrow screen that focus scrolls the page and closes the menu (ED-06).
   const close = useRef(onClose);
+  const ownPlace = useRef(place);
   useLayoutEffect(() => {
     close.current = onClose;
+    ownPlace.current = place;
   });
 
   useLayoutEffect(() => {
@@ -73,7 +79,8 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       ? { anchor, rect }
       : null;
     const { width, height } = menu.getBoundingClientRect();
-    setPlaced(ownPx(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }, 8, topInsetOf(menu)), menu));
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    setPlaced(ownPx(ownPlace.current?.({ width, height }, viewport) ?? placeMenu(anchor, { width, height }, viewport, 8, topInsetOf(menu)), menu));
   }, [open, anchor, followAnchor]);
 
   useEffect(() => {
@@ -124,7 +131,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
   const visible = placed !== null;
   useEffect(() => {
     if (!visible) return;
-    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[data-entry]') ?? []);
     // A native overflow popover can scroll when focus enters a fixed submenu.
     // Its scroll would dismiss the submenu before the first action could be used.
     items.find((el) => el.getAttribute("aria-disabled") !== "true")?.focus({ preventScroll: true });
@@ -138,7 +145,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       onClose();
       return;
     }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-entry]'));
     const target = menuFocusTarget(entries, Number(document.activeElement?.getAttribute("data-entry") ?? -1), event.key);
     if (target === null) return;
     event.preventDefault();
@@ -160,6 +167,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       aria-label={label}
       className={styles.menu}
       data-placed={visible || undefined}
+      data-ground={ground}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -175,9 +183,13 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
           <button
             key={entry.id}
             type="button"
-            role="menuitem"
+            role={entry.swatch === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={entry.swatch === undefined ? undefined : entry.checked === true}
             data-entry={index}
-            className={styles.item}
+            className={entry.swatch === undefined ? styles.item : styles.swatch}
+            data-empty={entry.swatch === null || undefined}
+            title={entry.swatch === undefined ? undefined : entry.label}
+            style={entry.swatch ? ({ "--swatch": entry.swatch } as CSSProperties) : undefined}
             aria-disabled={entry.disabled || undefined}
             data-danger={entry.danger || undefined}
             tabIndex={-1}
