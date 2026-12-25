@@ -43,6 +43,12 @@ export function returnToNote(root: HTMLElement, number: number, total: number): 
     }
     const options = { signal: controller.signal, passive: true, capture: true };
     mark.addEventListener("blur", stop, options);
+    // A scroll without a new size is somebody else's (a screen reader, a link, another command): once the mark
+    // has left the screen, the next redraw must not pull the reader back to it.
+    doc.addEventListener("scroll", () => {
+      const at = mark.getBoundingClientRect();
+      if (size === measure() && (at.bottom < 0 || at.top > win.innerHeight)) stop();
+    }, options);
     for (const event of ["pointerdown", "wheel", "keydown"]) doc.addEventListener(event, stop, options);
     activeReturns.set(root, stop);
     observer.observe(doc.documentElement);
