@@ -29,6 +29,13 @@
 .head [data-diff-kind="added"] > span { background: #66bd844d; }
 .head [data-diff-kind="removed"] > span { background: #da806b4d; text-decoration: line-through; }
 .head [data-diff-kind="changed"] > span { outline: 1px dashed currentcolor; }
+/* The last row of the head: what is shown, and the way from change to change. */
+.row { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; min-height: 44px; }
+.steps { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+/* The change the arrows stand on. The head covers the top of the window, so a tall one stops under it. */
+.stage .here { scroll-margin-block-start: 190px; }
+.stage .here[data-diff] { box-shadow: 0 2px 0 currentcolor; }
+.stage .here[data-diff-block] { outline-style: solid; }
 .left { margin: 0; color: var(--muted); font-size: 13.68px; }
 
 /* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */

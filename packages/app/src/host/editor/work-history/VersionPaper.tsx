@@ -1,13 +1,14 @@
 "use client";
 
 // The two white parts of an opened version, on the editor's own paper: what restoring it changes, and its text.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Checkbox } from "@ductura/ui";
 
 import { unchangedParagraphs, comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import { nodeText } from "@/components/replay/replay-view";
 import type { WorkBlocks } from "../../shared/work-paper/saved-work";
+import { OglIconButton } from "@/components/editor/ogl-modal/OglModal";
 import { WorkPaper } from "../../shared/work-paper/WorkPaper";
 import { paragraphs } from "../../student/document-history/restore/restore-diff";
 import { workHistoryHr as t } from "./messages.hr";
@@ -17,14 +18,46 @@ import { oglStyles as o } from "../../../../../../src/components/editor/ogl-dial
 
 const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
-/** Keeps the first change in view until the reader moves: the page breaks and the fonts that arrive later push the text down. */
-function useFirstChange(stage: RefObject<HTMLElement | null>, drawn: unknown): void {
+/** The places of change on the sheet, in order: marks with nothing but space between them are one, and so is a whole block with all that is in it. */
+function changesOn(stage: HTMLElement): Element[][] {
+  const out: Element[][] = [];
+  for (const mark of stage.querySelectorAll("[data-diff], [data-diff-block]")) {
+    const last = out.at(-1)?.at(-1);
+    if (last?.contains(mark)) continue;
+    const between = document.createRange();
+    if (last !== undefined && last.closest("[data-node-id]") === mark.closest("[data-node-id]")) {
+      between.setStartAfter(last);
+      between.setEndBefore(mark);
+      const kept = between.cloneContents();
+      // The end of a page inside a change does not make two of it.
+      for (const gap of kept.querySelectorAll(".ductura-page-gap")) gap.remove();
+      if (kept.textContent!.trim() === "") { out.at(-1)!.push(mark); continue; }
+    }
+    out.push([mark]);
+  }
+  return out;
+}
+
+/** The changes of the sheet one by one. The first stays in view until the reader moves: the page breaks and the fonts that arrive later push the text down. */
+function useChanges(stage: RefObject<HTMLElement | null>, drawn: unknown, onlyChanged: boolean) {
+  const [place, setPlace] = useState({ at: 0, of: 0 });
+  const show = useCallback((at: number) => {
+    if (stage.current === null) return;
+    const changes = changesOn(stage.current);
+    const now = changes[at] ?? [];
+    for (const { classList } of changes.flat()) classList.remove(styles.here!);
+    for (const { classList } of now) classList.add(styles.here!);
+    // What is taller than the window is shown from its start.
+    const tall = (now[0]?.getBoundingClientRect().height ?? 0) > window.innerHeight / 2;
+    now[0]?.scrollIntoView?.({ block: tall ? "start" : "center" });
+    setPlace((was) => (was.at === at && was.of === changes.length ? was : { at, of: changes.length }));
+  }, [stage]);
   useEffect(() => {
     const el = stage.current;
-    const show = () => el?.querySelector("[data-diff], [data-diff-block]")?.scrollIntoView?.({ block: "center" });
-    show();
+    const first = () => show(0);
+    first();
     if (el === null || typeof ResizeObserver === "undefined") return undefined;
-    const resize = new ResizeObserver(show);
+    const resize = new ResizeObserver(first);
     resize.observe(el);
     const release = () => resize.disconnect();
     for (const hand of HANDS) document.addEventListener(hand, release, { capture: true, passive: true, once: true });
@@ -32,14 +65,35 @@ function useFirstChange(stage: RefObject<HTMLElement | null>, drawn: unknown): v
       release();
       for (const hand of HANDS) document.removeEventListener(hand, release, { capture: true });
     };
-  }, [stage, drawn]);
+  }, [stage, show, drawn, onlyChanged]);
+  return { ...place, step: useCallback((by: 1 | -1) => show((place.at + by + place.of) % place.of), [show, place]) };
+}
+
+/** The arrow keys go from change to change wherever the focus is in the window, or nowhere, as after the version was opened; a field keeps its own. */
+function useArrowKeys(stage: RefObject<HTMLElement | null>, step: (by: 1 | -1) => void, on: boolean): void {
+  useEffect(() => {
+    const dialog = stage.current?.closest("dialog");
+    if (!on || !dialog) return undefined;
+    const press = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target as Element;
+      if (target !== document.body && !dialog.contains(target)) return;
+      if (target.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      step(event.key === "ArrowRight" ? 1 : -1);
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, [stage, step, on]);
 }
 
 /** `tools`: the ways out of this view; they stand in one row with what the change comes to. */
 export function ChangePaper({ change, name, revision, format, tools }: { change: VersionChange; name: string; revision: number; format: PageFormat | undefined; tools: ReactNode }) {
   const [onlyChanged, setOnlyChanged] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
-  useFirstChange(stage, change);
+  const { at, of, step } = useChanges(stage, change, onlyChanged);
+  useArrowKeys(stage, step, of > 1);
   const many = change.other ? t.parts : paragraphs;
   const { work, sources, added, removed, changed, unchanged, onlyShape } = change;
   if (added + removed + changed === 0) {
@@ -59,8 +113,17 @@ export function ChangePaper({ change, name, revision, format, tools }: { change:
           {removed > 0 ? <span data-diff-kind="removed"><span>{t.removed}</span> {many(removed)}</span> : null}
           {changed > 0 ? <span data-diff-kind="changed"><span>{t.changed}</span> {t.parts(changed)}</span> : null}
         </p>
-        {unchanged.size > 0
-          ? <Checkbox label={comparisonHr.onlyChanges} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} /> : null}
+        <div className={styles.row}>
+          {unchanged.size > 0
+            ? <Checkbox label={comparisonHr.onlyChanges} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} /> : null}
+          {of > 1 ? (
+            <div className={styles.steps}>
+              <OglIconButton icon="ArrowLeft" label={t.previousChange} aria-keyshortcuts="ArrowLeft" onClick={() => step(-1)} />
+              <span aria-live="polite">{t.changePlace(at + 1, of)}</span>
+              <OglIconButton icon="ArrowRight" label={t.nextChange} aria-keyshortcuts="ArrowRight" onClick={() => step(1)} />
+            </div>
+          ) : null}
+        </div>
       </div>
       {onlyChanged ? <p role="status" className={styles.left}>{unchangedParagraphs(unchanged.size)}</p> : null}
       <div className={styles.stage} ref={stage}>

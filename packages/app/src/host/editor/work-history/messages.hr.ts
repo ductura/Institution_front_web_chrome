@@ -56,6 +56,9 @@ export const workHistoryHr = {
   added: "Dodano",
   removed: "Uklonjeno",
   changed: "Promijenjeno",
+  previousChange: "Prethodna promjena",
+  nextChange: "Sljedeća promjena",
+  changePlace: (n: number, of: number) => `${n} od ${of}`,
   /** Counts with a table, an image or a formula among them, which are no paragraphs. */
   parts: (n: number): string => {
     const ten = n % 10, teen = n % 100 >= 11 && n % 100 <= 14;
