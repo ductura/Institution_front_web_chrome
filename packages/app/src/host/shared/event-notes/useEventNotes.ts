@@ -14,7 +14,7 @@ type Read<T> = { readonly kind: "loading" | "unread" } | { readonly kind: "ready
 export type Writing = { readonly draft: Draft; readonly busy: boolean; readonly error: string | null; readonly saved: boolean; readonly open: boolean };
 export type EventNotes = {
   readonly trails: ReadonlyMap<string, Trail>;
-  /** The supplements and disputes of a description, whose place in the list names no certain event. */
+  /** The supplements and disputes of a description, oldest first; one under an old place in a list names no certain event. */
   readonly amendments: readonly EventDispute[];
   readonly unread: boolean; readonly amendmentsUnread: boolean; readonly retry: () => void;
   readonly canWrite: boolean;

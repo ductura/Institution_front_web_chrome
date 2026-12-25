@@ -156,6 +156,18 @@ it("what belongs to no item stands apart: an old place, a paste no longer listed
   expect(host.textContent).not.toContain("Uz znak.");
 });
 
+it("a supplement that names its event stands under it, and one of a session or an old place stands apart", async () => {
+  const one = (n: number, eventId: string, text: string, kind = "amendment") => ({ disputeId: uuid(n), kind, eventId, text, createdAt: "2026-11-05T09:00:00.000Z" });
+  disputes = [one(8, ID, "Iz mojih skica.", "dispute"), one(9, `session/${AT}/0`.toLowerCase(), "Pisao sam i kasnije."), one(10, "pastes/0", "Staro.")];
+  await show(false);
+  expect(item("Zalijepljeno 900").textContent).toContain(`${t.dispute}5. 11.Iz mojih skica.`);
+  expect(item("Praznina").textContent).not.toContain("Iz mojih skica.");
+  const apart = host.querySelector("details")!;
+  expect(apart.textContent).not.toContain("Iz mojih skica.");
+  expect([...apart.querySelectorAll("li")].map((li) => li.querySelector("p")!.textContent)).toEqual(["Sesija pisanja, 2. 11.", t.oldPlace]);
+  expect(host.textContent).toContain(t.amendedOnPaper(1));
+});
+
 it("says why the explanation of an import stands apart when the details were not read", async () => {
   rows = [row(1, { eventId: `import/${AT}/${AT}/0`.toLowerCase() })];
   await show(false, null);

@@ -3,6 +3,7 @@
 @media screen { .item { padding-block-end: 8px; } }
 .told { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 8px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
 @media screen { .told { padding: 8px 12px; display: grid; justify-items: start; gap: 2px; } .said { flex-wrap: wrap; } }
+.amended { display: grid; gap: 6px; width: 100%; min-width: 0; }
 .said { display: flex; align-items: baseline; gap: 2px 10px; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
 .said b { font-weight: 600; }
 .day { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }

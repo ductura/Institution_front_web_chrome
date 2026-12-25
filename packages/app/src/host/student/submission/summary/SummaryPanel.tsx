@@ -12,10 +12,10 @@ import type { SubmissionNote } from "../../../../../../../src/client/submission.
 import type { NotesRead, SummaryRead } from "../../../../../../../src/components/predaja/BeforeSubmit.tsx";
 import type { NoteAdded } from "../../../../../../../src/components/predaja/NoteDialog.tsx";
 
-import { EventDisputeSlot, EventDisputesProvider } from "../../event-dispute/EventDisputes";
+import { gapIds, namedEvent, pasteIds, sessionIds, type Named } from "../../../../../../../src/client/event-id.ts";
+import { EventDisputeSlot, EventDisputesProvider, useDisputesApart } from "../../event-dispute/EventDisputes";
 import { leafOf } from "../../home/taskCard";
 import { summaryText as t } from "./messages.hr";
-import { summaryEventId, type SummaryEventSection } from "./model";
 import { LOADING_EXTRAS, readDeclarationBlocks, readExtras, type Read, type SummaryExtras } from "./extras";
 import Fold from "./Fold";
 import styles from "./SummaryPanel.module.css";
@@ -110,13 +110,24 @@ function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = fa
  */
 const SLOT = { sessions: 0, pastes: 2, gaps: 4, notes: 5 } as const;
 
-type EventProps = { section: SummaryEventSection; index: number; marked: boolean; slot: number; from: string; title: string; meta?: ReactNode; action?: ReactNode };
+type EventProps = { id: string; marked: boolean; slot: number; from: string; title: string; meta?: ReactNode; action?: ReactNode };
 
 /** One event as a card and, when the panel reads marks, its supplements and disputes under it. */
-function Event({ section, index, marked, from, ...card }: EventProps) {
-  const id = summaryEventId(section, index);
+function Event({ id, marked, from, ...card }: EventProps) {
   return <TaskCard as="li" marks={{ "data-event": id }} leaf={leafOf(from)} {...card}
     foot={marked ? <EventDisputeSlot eventId={id} role="student" /> : undefined} />;
+}
+
+const nameOf = (event: Named): string => `${event.kind === "paste" ? t.apart.paste(event.characters ?? 0) : t.apart[event.kind]}, ${at(event.at)}`;
+
+/** What was written beside an event that is not on these lists, or under an old name that says no event: shown, never put under one by a guess. */
+function Apart({ listed }: { listed: readonly string[] }) {
+  const ids = useDisputesApart(listed);
+  return ids.length === 0 ? null : (
+    <Part title={t.apart.title} tag={declared} state={String(ids.length)}>
+      <ul className="facts">{ids.map((id) => { const event = namedEvent(id); return <li key={id} data-apart={id}>{event === null ? t.apart.old : nameOf(event)}<EventDisputeSlot eventId={id} role="teacher" /></li>; })}</ul>
+    </Part>
+  );
 }
 
 /** WEB-PREDAJA-SAZETO: a section as one line with its state; the details are folded under it. */
@@ -178,6 +189,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
   const { disputes } = props;
   const extras = useExtras(props.assignmentId, disputes?.documentId, props.declarationKey);
   const marked = disputes !== undefined;
+  const ids = { sessions: sessionIds(raw.sessions.items), pastes: pasteIds(raw.pastes.listed), gaps: gapIds(raw.gaps.items) };
   const body = (
     <>
       {s.intro && <p className="note">{s.intro}</p>}
@@ -197,7 +209,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
         {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
-          <Event key={i} section="sessions" index={i} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
+          <Event key={i} id={ids.sessions[i]!} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
         ))}</TaskCardList></StepDetails>}
       </Part>
       <Part title={t.versions.title} tag={observed}>
@@ -209,7 +221,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
           <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
-            <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
+            <Event key={i} id={ids.pastes[i]!} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
               title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
           ))}</TaskCardList>
         )}
@@ -227,10 +239,11 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
         state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
         {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
-          <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
+          <Event key={i} id={ids.gaps[i]!} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
         ))}</TaskCardList>}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
+      {marked && <Apart listed={[...ids.sessions, ...ids.pastes, ...ids.gaps]} />}
       <Part title={t.declaration.title} state={confirmed || submitted ? t.declaration.confirmed : t.declaration.missing}>
         {confirmed || submitted ? <>
           <Extra read={extras?.declaration} fallback={t.declaration.detailsUnavailable}>{(blocks) => blocks === null

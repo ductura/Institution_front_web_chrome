@@ -29,7 +29,8 @@ const SUMMARY: ProcessSummaryV1 = {
   gaps: { evidenceKind: "observed", items: [{ previousEndedAt: "2026-10-20T17:40:00.000Z", nextStartedAt: "2026-11-05T18:00:00.000Z" }] },
   recordState: "has_gaps",
 };
-const MARK = { disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "pastes/1", text: "Ogledno: lijepljenje iz mojih bilješki.", createdAt: "2026-11-21T09:15:00.123Z" };
+const MARK = { disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste/2026-11-05t18:30:00.000z/2026-11-05t18:35:00.000z/320/0", text: "Ogledno: lijepljenje iz mojih bilješki.", createdAt: "2026-11-21T09:15:00.123Z" };
+const FIRST_SESSION = "session/2026-10-20t16:05:00.000z/0";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const ERROR = (code: string, status: number) => ({ error: code, code, messageKey: "errors.x", status, requestId: MARK.disputeId });
 
@@ -67,12 +68,34 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
     expect(gets(fetchImpl)).toHaveLength(1);
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(`${BASE_URL}/api/v1/works/${DOC}/event-disputes`);
-    const pastes = [...host.querySelectorAll('li[data-event^="pastes/"]')];
+    const pastes = [...host.querySelectorAll('li[data-event^="paste/"]')];
     expect(pastes).toHaveLength(2);
     expect(pastes[0]?.textContent).not.toContain(MARK.text);
     expect(pastes[1]?.textContent).toContain(MARK.text);
     // Five events (two sessions, two pastes, one gap), each with its two actions.
     expect([...host.querySelectorAll("button")].filter((b) => b.textContent === "Ospori opis")).toHaveLength(5);
+  });
+
+  it("an old place in a list and an event no longer listed stand apart, under no event", async () => {
+    const old = { ...MARK, eventId: "pastes/1", text: "Ogledno: staro mjesto." };
+    const gone = { ...MARK, disputeId: "00000000-0000-4000-8000-0000000000d3", eventId: MARK.eventId.replace("/320/", "/210/"), text: "Ogledno: kraći umetak." };
+    const { port } = server(() => json(200, { disputes: [old, gone] }));
+    const host = await mount({ ...base, disputes: { port, documentId: DOC } });
+    for (const li of host.querySelectorAll("li[data-event]")) expect(li.textContent).not.toContain("Ogledno:");
+    const apart = [...host.querySelectorAll("li[data-apart]")].map((li) => li.textContent);
+    expect(apart).toHaveLength(2);
+    expect(apart[0]).toMatch(/^Nije zabilježeno uz koji događaj\..*Ogledno: staro mjesto\./);
+    expect(apart[1]).toMatch(/^Zalijepljeno 210 znakova, .*Ogledno: kraći umetak\./);
+    expect(host.textContent).toContain("Dopune bez događaja na popisu");
+  });
+
+  it("a mark stays under its own paste when a lower limit lists more of them before it", async () => {
+    const listed = [{ at: SUMMARY.pastes.listed[0]!.at, characters: 120, origin: "not_observed" as const }, ...SUMMARY.pastes.listed];
+    const { port } = server(() => json(200, { disputes: [MARK] }));
+    const host = await mount({ ...base, summary: { kind: "ready", summary: { ...SUMMARY, pastes: { ...SUMMARY.pastes, listedAboveCharacters: 100, listed } } }, disputes: { port, documentId: DOC } });
+    const marked = [...host.querySelectorAll("li[data-event]")].filter((li) => li.textContent!.includes(MARK.text));
+    expect(marked.map((li) => li.getAttribute("data-event"))).toEqual([MARK.eventId]);
+    expect(host.querySelector("li[data-apart]")).toBeNull();
   });
 
   it("a failed read is said once, and the events read as they do without marks", async () => {
@@ -103,9 +126,9 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
     await write(host, "Ogledno: sesija je bila kraća.");
     expect(posts(fetchImpl)).toHaveLength(1);
-    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Ogledno: sesija je bila kraća.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: FIRST_SESSION, kind: "dispute", text: "Ogledno: sesija je bila kraća.", requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(marks(host)).toEqual(["Ogledno: sesija je bila kraća."]);
-    expect(host.querySelector('li[data-event="sessions/0"]')?.querySelector(MARKS)?.textContent).toContain("Ogledno: sesija je bila kraća.");
+    expect(host.querySelector(`li[data-event="${FIRST_SESSION}"]`)?.querySelector(MARKS)?.textContent).toContain("Ogledno: sesija je bila kraća.");
     expect(gets(fetchImpl)).toHaveLength(1);
   });
 

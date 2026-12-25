@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button, TextArea } from "@ductura/ui";
 
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
+import type { EventDispute } from "../../../../../../src/client/event-disputes";
 import { MAX_EXPLANATION_LENGTH, type EventExplanation } from "../../../../../../src/client/event-explanations";
 import { namedEvent, type Named } from "../../../../../../src/client/event-id";
 import { contextsOf, lengthOf, type Trail } from "./explanations";
@@ -47,6 +48,10 @@ const Told = ({ trail }: { trail: Trail }) => <div className={styles.told} data-
     <ul>{trail.earlier.map((row) => <li key={row.id}><Said row={row} /></li>)}</ul></details>}
 </div>;
 
+const Amended = ({ row }: { row: EventDispute }) => <div className={styles.told}>
+  <p className={styles.said}><b>{row.kind === "dispute" ? t.dispute : t.amendment}</b><span className={styles.day}>{day(row.createdWindow)}</span></p><Words text={row.text} />
+</div>;
+
 function Form({ notes, eventId, writing, name }: { notes: EventNotes; eventId: string; writing: Writing; name: string }) {
   const { draft, busy, error } = writing, group = useId(), root = useRef<HTMLFormElement>(null);
   const contexts = contextsOf(eventId), used = lengthOf(draft.text);
@@ -71,10 +76,12 @@ export function ItemExplanation({ notes, eventId, name }: { notes: EventNotes; e
   const button = useRef<HTMLButtonElement>(null), was = useRef(open), mine = useRef(false);
   // The keyboard goes back to the button that opened the form, only in the list where it was opened.
   useEffect(() => { if (was.current && !open && mine.current) { button.current?.focus(); mine.current = false; } was.current = open; }, [open]);
-  if (trail === undefined && !notes.canWrite) return null;
+  const amended = notes.amendments.filter((a) => a.eventId === eventId);
+  if (trail === undefined && amended.length === 0 && !notes.canWrite) return null;
   return (
     <div className={styles.item}>
       {trail !== undefined && <Told trail={trail} />}
+      {amended.length > 0 && <div className={styles.amended} data-print-hide="">{amended.map((a) => <Amended key={a.id} row={a} />)}</div>}
       {open && <Form notes={notes} eventId={eventId} writing={writing} name={name} />}
       {notes.canWrite && !open && <button ref={button} type="button" className={styles.link} data-print-hide="" aria-label={`${trail === undefined ? t.add : t.change}: ${name}`}
         onClick={() => { mine.current = true; notes.start(eventId); }}>{trail === undefined ? t.add : t.change}</button>}
@@ -87,7 +94,9 @@ export function ItemExplanation({ notes, eventId, name }: { notes: EventNotes; e
 export function Apart({ notes, listed, detailsUnread, nameOf }: { notes: EventNotes; listed: readonly string[]; detailsUnread: boolean; nameOf: (event: Named) => string }) {
   const here = new Set(listed);
   const trails = [...notes.trails].filter(([eventId]) => !here.has(eventId));
-  const count = trails.length + notes.amendments.length;
+  const amendments = notes.amendments.filter((a) => !here.has(a.eventId)), beside = notes.amendments.length - amendments.length;
+  const count = trails.length + amendments.length;
+  const name = (eventId: string) => { const event = namedEvent(eventId); return <p className={styles.quiet}>{event === null ? t.oldPlace : nameOf(event)}</p>; };
   const missing = detailsUnread && trails.some(([eventId]) => /^(?:import|ai-transfer)\//.test(eventId));
   const cut = [...notes.trails.values()].some(({ now }) => (now.text?.length ?? 0) > LINE || now.text?.includes("\n") === true);
   return <>
@@ -96,9 +105,9 @@ export function Apart({ notes, listed, detailsUnread, nameOf }: { notes: EventNo
     {count > 0 && <details className={styles.apart} data-print-hide=""><summary>{t.apart(count)}</summary>
       {missing && <p className={styles.quiet}>{t.apartDetails}</p>}
       <ul>
-        {trails.map(([eventId, trail]) => { const event = namedEvent(eventId); return <li key={eventId}><p className={styles.quiet}>{event === null ? t.oldPlace : nameOf(event)}</p><Told trail={trail} /></li>; })}
-        {notes.amendments.map((a) => <li key={a.id}><p className={styles.quiet}>{t.oldPlace}</p><div className={styles.told}><p className={styles.said}><b>{a.kind === "dispute" ? t.dispute : t.amendment}</b><span className={styles.day}>{day(a.createdWindow)}</span></p><Words text={a.text} /></div></li>)}
+        {trails.map(([eventId, trail]) => <li key={eventId}>{name(eventId)}<Told trail={trail} /></li>)}
+        {amendments.map((a) => <li key={a.id}>{name(a.eventId)}<Amended row={a} /></li>)}
       </ul></details>}
-    {(count > 0 || cut) && <p className={`${styles.quiet} ${styles.onPaper}`}>{[cut && t.cut, count > 0 && t.onPaper(count)].filter(Boolean).join(" ")}</p>}
+    {(count > 0 || beside > 0 || cut) && <p className={`${styles.quiet} ${styles.onPaper}`}>{[cut && t.cut, count > 0 && t.onPaper(count), beside > 0 && t.amendedOnPaper(beside)].filter(Boolean).join(" ")}</p>}
   </>;
 }

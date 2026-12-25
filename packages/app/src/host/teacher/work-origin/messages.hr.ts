@@ -34,6 +34,7 @@ export const originMessages = {
     import: "Uvezena datoteka",
     assistant: "Tekst iz AI pomoćnika",
     gap: "Praznina u zapisu",
+    session: "Sesija pisanja",
   },
   note: "Napomena studenta",
   all: (n: number): string => `Prikaži svih ${n}`,

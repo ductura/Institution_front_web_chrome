@@ -47,6 +47,12 @@ export function EventDisputesProvider({ port, documentId, children }: { port: Ev
   );
 }
 
+/** The names of what stands under none of the listed events, each once: an old place in a list, or an event no longer listed. */
+export function useDisputesApart(listed: readonly string[]): readonly string[] {
+  const load = useContext(Disputes)?.load;
+  return load?.kind === "ready" ? [...new Set(load.disputes.map((d) => d.eventId))].filter((id) => !listed.includes(id)) : [];
+}
+
 /**
  * Under one event: its marks and, for the student, the two actions. The teacher sees the marks
  * and no action. Nothing here changes the event's description.

@@ -21,8 +21,8 @@ async function names(plans?: Parameters<typeof overviewSummary>[0]) {
   return { pastes: pasteIds(summary.pastes.listed), keys: keyEventIds(details.keyEvents as Parameters<typeof keyEventIds>[0]), gaps: gapIds(summary.gaps.items) };
 }
 /** Holds the trail as the server does: a first explanation once, a later one only after the newest. */
-async function serve(page: Page, rows: Row[]) {
-  await page.route("**/api/v1/works/*/event-disputes", (r) => r.fulfill({ json: { disputes: [] } }));
+async function serve(page: Page, rows: Row[], disputes: object[] = []) {
+  await page.route("**/api/v1/works/*/event-disputes", (r) => r.fulfill({ json: { disputes } }));
   await page.route("**/api/v1/works/*/event-explanations", (r) => {
     if (r.request().method() === "GET") return r.fulfill({ json: { explanations: rows } });
     const body = r.request().postDataJSON() as Pick<Row, "eventId" | "context" | "text" | "supersedes">;
@@ -56,6 +56,28 @@ for (const width of [1440, 390]) {
     await talk.getByRole("button", { name: "Cijelo objašnjenje" }).click();
     await talk.getByText("Ranije: 1").click();
     await expect(talk.getByText("Prva verzija.")).toBeVisible();
+  });
+
+  test(`a supplement and a dispute stand under the event they name (${width} px)`, async ({ page }, info) => {
+    const { pastes } = await names(), at = "2026-11-28T09:00:00.000Z";
+    await serve(page, [row(1, pastes[0]!, "own_notes", "Iz bilježnice s predavanja.")], [
+      { disputeId: uuid(50), kind: "dispute", eventId: pastes[0], text: "Dio ovog teksta sam prije toga upisao rukom.", createdAt: at },
+      { disputeId: uuid(51), kind: "amendment", eventId: "pastes/1", text: "Upisano dok je uz stavku stajao samo redni broj.", createdAt: at },
+    ]);
+    await page.setViewportSize({ width, height: 1500 });
+    await openOverview(page);
+    const talk = page.getByRole("region", { name: "Za razgovor" });
+    await expect(talk.getByRole("listitem").filter({ hasText: "Iz bilježnice s predavanja." })).toContainText("Osporavanje opisa28. 11.Dio ovog teksta");
+    await talk.getByText("Bez stavke na popisu: 1").click();
+    await expect(talk.getByText("Nije zabilježeno uz koji događaj.")).toBeVisible();
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await talk.scrollIntoViewIfNeeded();
+      await settle(page);
+      await page.screenshot({ path: info.outputPath(`osporavanje-${width}-${theme}.png`) });
+      await axe(page, info, `osporavanje-${width}-${theme}`);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
   test(`the student explains an item with the keyboard and it is there after a reload (${width} px)`, async ({ page }, info) => {

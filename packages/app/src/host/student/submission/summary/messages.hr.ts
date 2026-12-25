@@ -1,10 +1,18 @@
 // WEB-2108: the process summary panel (PD-1) and the note form (PD-4) on
 // step 3, the texts as the student prototype (summary(), noteForm()) and
 // INVENTAR-student §2 give them. `{n}` is filled in by model.ts.
+import { countHr } from "../../../../../../../src/lib/i18n/hr";
 import { rehearsalMessagesHr as rehearsal } from "../../../../../../../src/components/editor/submission-rehearsal/messages.hr.ts";
 
 export const summaryText = {
   title: "Sažetak procesa",
+  /** Supplements and disputes with no event on the lists. */
+  apart: {
+    title: "Dopune bez događaja na popisu",
+    old: "Nije zabilježeno uz koji događaj.",
+    paste: (n: number): string => `Zalijepljeno ${countHr(n, "znak", "znaka", "znakova")}`,
+    session: "Sesija", gap: "Praznina u zapisu", import: "Uvezena datoteka", "ai-transfer": "Tekst iz AI pomoćnika",
+  },
   observed: "opaženo",
   declared: "izjavljeno",
   beforeSubmit: "Rad još nije predan. Sažetak se dopunjuje dok pišete; nastavnik ga može otvoriti u svakom trenutku.",

@@ -45,5 +45,6 @@ export const eventNotesText = {
   dispute: "Osporavanje opisa",
   oldPlace: "Nije zabilježeno uz koji događaj.",
   onPaper: (n: number): string => `Još u aplikaciji: ${countHr(n, "objašnjenje", "objašnjenja", "objašnjenja")} bez stavke na popisu.`,
+  amendedOnPaper: (n: number): string => `U aplikaciji i ${countHr(n, "dopuna ili osporavanje", "dopune ili osporavanja", "dopuna ili osporavanja")} opisa.`,
   cut: "Dulja objašnjenja ovdje su skraćena, cijela su u aplikaciji.",
 } as const;

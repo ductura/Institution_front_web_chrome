@@ -60,17 +60,6 @@ export async function readStepChecks(assignmentId: string, ports: SummaryPorts):
   return { summary: outcome.kind === "signedOut" ? { kind: "signIn" } : { kind: "error" }, places, words, confirmed };
 }
 
-/** The summary sections whose items are events a student can supplement or dispute (WEB-1305). */
-export type SummaryEventSection = "sessions" | "pastes" | "gaps";
-
-/**
- * The event id the event-disputes route keeps a mark under: the section and the item's place in
- * the server's list, as the contract's examples write it ("pastes/0", "sessions/1").
- */
-export function summaryEventId(section: SummaryEventSection, index: number): string {
-  return `${section}/${index}`;
-}
-
 /** What the shared client answers for one notes route. */
 export type ClientAnswer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code?: string };
 

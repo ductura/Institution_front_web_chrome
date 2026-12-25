@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { momentsOf } from "./moments";
-import { gapIds, keyEventIds, namedEvent, pasteIds } from "../../../../../../src/client/event-id";
+import { gapIds, keyEventIds, namedEvent, pasteIds, sessionIds } from "../../../../../../src/client/event-id";
 
 const min = (h: number, m = 0) => `2026-11-02T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00.000Z`;
 const paste = (h: number, characters: number, m = 0) => ({ at: { from: min(h, m), to: min(h, m) }, characters, origin: "not_observed" as const });
@@ -52,6 +52,17 @@ it("names two gaps of one minute apart, and a gap that ends before it starts", (
   const ids = gapIds([gap(min(10, 1), min(10, 1)), gap(min(10, 1), min(10, 1)), gap(min(10, 5), min(10, 1))]);
   expect(new Set(ids).size).toBe(3);
   expect(ids.map((id) => namedEvent(id)?.at)).toEqual([min(10, 1), min(10, 1), min(10, 5)]);
+});
+
+it("names a session by its start, so the last one keeps its name while it grows, and splitting one never moves a name", () => {
+  const s = (from: string, to: string) => ({ from, to });
+  const [first, second] = sessionIds([s(min(8), min(9)), s(min(10), min(11))]);
+  expect(sessionIds([s(min(8), min(9)), s(min(10), min(12))])).toEqual([first, second]);
+  expect(sessionIds([s(min(8), min(8, 20)), s(min(8, 40), min(9)), s(min(10), min(11))])).toEqual([first, expect.any(String), second]);
+  expect(sessionIds([s(min(8), min(11))])).toEqual([first]);
+  expect(new Set(sessionIds([s(min(8), min(8)), s(min(8), min(8))])).size).toBe(2);
+  expect(second).toMatch(/^[a-z][a-z0-9_.:/-]{0,127}$/u);
+  expect(namedEvent(second!)).toEqual({ kind: "session", at: min(10), characters: null });
 });
 
 it("makes only names the server takes, and reads them back; an old place in a list says no event", () => {
