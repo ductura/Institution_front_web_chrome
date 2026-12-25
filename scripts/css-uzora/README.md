@@ -66,14 +66,25 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 | 0 | `jednako u svemu što je izmjereno` |
 | 1 | ima razlika |
 | 2 | neispravan opis |
-| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata, nijedna kontrola, popis probnih podataka ne postoji, `--svi` bez ijednog opisa). To nije dokaz jednakosti. |
+| 3 | `NIJE POTPUNA`: u izmjerenom nema razlika, ali nešto nije izmjereno (stranica se nije otvorila, kontrola nije dosegnuta, granica istraživanja, premalo elemenata, nijedna kontrola, razvojni način, izgradnja s nespremljenim izmjenama, popis probnih podataka ne postoji, `--svi` bez ijednog opisa). To nije dokaz jednakosti. |
+
+## Gotova izgradnja
+
+Mjerodavna je samo gotova izgradnja (`next build` + `next start`). U razvojnom načinu dio stilova stigne drugim redom ili uopće ne stigne, pa „bez razlika” ondje nije dokaz.
+
+- `nas.adresa` bez poslužitelja, npr. `/aplikacija/student`: alat sam izgradi i pokrene našu aplikaciju, jednom za sve opise, i ugasi je na kraju, i kad se usporedba prekine. Gradi u svoju mapu (`packages/app/.next/usporedba`), pa ne smeta izgradnji ni razvojnom načinu s kojima radiš. Odgovore daje `priprema`; aplikacija ne zove nijedan poslužitelj.
+- Dokaz navodi commit i nespremljene izmjene u trenutku izgradnje. Izgradnja s nespremljenim izmjenama nije izlaz 0.
+- `--bez-izgradnje` pokreće izgradnju iz prethodne usporedbe. Brže je za rad, ali nikad nije izlaz 0.
+- Ako se aplikacija ne izgradi ili ne pokrene, izlaz je 3.
+- Puna adresa: poslužitelj pokreni sam, iz gotove izgradnje. Prepozna li alat razvojni način, to napiše i izlaz ne može biti 0.
+- Imena klasa iz `*.module.css` u gotovoj su izgradnji skraćena, pa opis s našim selektorom `[class*=…]` nije ispravan. Na strani uzora smije ostati. Koristi data-atribut, ulogu ili `aria-*`. Za učitavanje aplikacije prije otvaranja zaslona: `[aria-busy=true], [data-ulaz]`.
 
 ## Opis
 
 ```json
 {
   "uzor": { "adresa": "D:/prototipovi/reprodukcija-izgled/reprodukcija.html" },
-  "nas": { "adresa": "http://127.0.0.1:5191/aplikacija/rad/1", "cekaj": "[data-reprodukcija]", "priprema": "packages/app/e2e/uzori/reprodukcija.priprema.mjs" },
+  "nas": { "adresa": "/aplikacija/rad/1", "cekaj": "[data-reprodukcija]", "priprema": "packages/app/e2e/uzori/reprodukcija.priprema.mjs" },
   "korijeni": [["body", "[data-reprodukcija]"]],
   "kljuc": "rp",
   "probniPodaci": ["Ana Ogledni", { "selektor": ".ime-studenta" }],
@@ -83,7 +94,7 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 
 | Polje | Značenje |
 | --- | --- |
-| `uzor`, `nas` | `adresa`: mrežna, ili putanja datoteke (od korijena repoa ili puna), s upitom ako treba. `{tema}` se zamjenjuje s `dark` ili `light`. `cekaj`: element koji znači da je zaslon spreman. `priprema`: skripta prije otvaranja. `mapa`: najviša mapa koju lokalni uzor čita; zadano je mapa iznad one u kojoj je HTML. |
+| `uzor`, `nas` | `adresa`: mrežna, ili putanja datoteke (od korijena repoa ili puna), s upitom ako treba; `nas` i put u našoj aplikaciji od `/aplikacija`. `{tema}` se zamjenjuje s `dark` ili `light`. `cekaj`: element koji znači da je zaslon spreman. `priprema`: skripta prije otvaranja. `mapa`: najviša mapa koju lokalni uzor čita; zadano je mapa iznad one u kojoj je HTML. |
 | `uzor.izvor` | `{ "repo": "...", "commit": "...", "putanja": "..." }` kad je uzor izvađen iz gita pa mu se commit ne može pročitati. |
 | `nas.verzija` | Adresa koja vraća commit izgrađene aplikacije. Bez nje dokaz piše da verzija nije potvrđena. |
 | `korijeni` | Parovi korijena: `[uzor, naš]`. Zadano `body`. Dijalog izvan korijena navodi se kao drugi par; pojavi li se izvan korijena nešto što nije navedeno, usporedba nije potpuna. |
@@ -98,7 +109,7 @@ Svako pravilo ima kratak razlog u komentaru. Svijetla tema u aplikaciji ima graf
 
 Koraci: `klik`, `dvoklik`, `desni`, `mis`, `makni`, `pritisak` (tipka miša ostaje pritisnuta), `otpusti`, `odustani` (miš se makne pa pusti), `misTocno` i `klikTocno` (točka koja pogađa baš taj element), `fokus` (selektor); `upis` (selektor, tekst); `tipkaj` (tekst); `tipka` (npr. `Control+k`); `odaberi` (selektor, redni broj); `kotac` (selektor, px); `povuci` (selektor, dx, dy); `oznaci` (selektor); `velicina` (širina, visina); `vrijeme` (ms); `cekaj` (selektor); `natrag`. Unutar okvira: `#studioOkvir >>> .gumb`.
 
-Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis), `--izvjestaj <mapa>` (cijeli ispis i do 40 slika „uzor, naše, razlika”), `--preglednik chromium|firefox|webkit`, `--svi` (jedan redak po zaslonu; izlaz nije 0 ako je ijedan različit ili nepotpun). Suženo pokretanje (`--sirine`, `--teme`, `--stanja`) nikad nije izlaz 0.
+Zastavice: `--bez-istrazivanja` (samo izgled i zadana stanja, pola minute, izlaz je najbolje 3), `--sirine`, `--teme`, `--stanja`, `--temeljito` (puno istraživanje na svakoj širini i temi), `--poslova 2` (manje memorije), `--sve` (cijeli ispis), `--izvjestaj <mapa>` (cijeli ispis i do 40 slika „uzor, naše, razlika”), `--preglednik chromium|firefox|webkit`, `--bez-izgradnje`, `--svi` (jedan redak po zaslonu; izlaz nije 0 ako je ijedan različit ili nepotpun). Suženo pokretanje (`--sirine`, `--teme`, `--stanja`) nikad nije izlaz 0.
 
 `priprema` i `datoteka` moraju biti u repou ili uz opis.
 
