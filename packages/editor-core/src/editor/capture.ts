@@ -48,6 +48,7 @@ import { academicStepFormat, mapStepAtoms, unmarkInlineAtoms, type AcademicSchem
 import { blockSteps } from "./capture-blocks";
 import { lastBlockSteps, writtenSteps } from "./capture-rewrite";
 import { nodeIdFixesOf } from "./identity";
+import { stepParts } from "./step-parts";
 import { storableText } from "./storable-text";
 import type { PasteClaim } from "./paste-claim";
 import { computeInThread, replayerFor, type DocumentDigest, type EvidenceCompute } from "./evidence-compute";
@@ -301,7 +302,7 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
     }
   };
   if (byBlocks) await write(byBlocks);
-  const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null);
+  const own = byBlocks ? [] : change.steps.filter((step) => nodeIdFixesOf(step) === null).flatMap(stepParts);
   for (let index = 0; index < own.length; index++) {
     const step = own[index]!;
     let json: Record<string, unknown>;
