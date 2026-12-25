@@ -19,17 +19,6 @@ export function ValueRow({ label, small, value, ...data }: {
   );
 }
 
-export function TickRow({ label, small, checked, disabled, onChange }: { label: string; small?: string; checked: boolean; disabled: boolean; onChange: () => void }) {
-  return (
-    <li>
-      <label className={styles.row}>
-        <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
-        <span>{label}{small ? <small className={styles.small}>{small}</small> : null}</span>
-      </label>
-    </li>
-  );
-}
-
 export const More = ({ summary, open, children }: { summary: string; open?: boolean; children: ReactNode }) => (
   <details className={styles.more} open={open}><summary>{summary}</summary>{children}</details>
 );

@@ -1,6 +1,6 @@
 // pnpm uzor:usporedi <opis.usporedba.json> | --svi
 //   [--sirine 1440,400] [--teme light] [--stanja "ime,ime"] [--bez-istrazivanja] [--temeljito] [--poslova 4]
-//   [--preglednik chromium|firefox|webkit] [--izvjestaj <mapa>] [--sve]
+//   [--preglednik chromium|firefox|webkit] [--izvjestaj <mapa>] [--sve] [--bez-izgradnje]
 // Otvara uzor i naš zaslon, na obje strane radi isto i ispisuje samo razlike.
 // Izlaz: 0 jednako u izmjerenom, 1 ima razlika, 2 neispravan opis, 3 usporedba nije potpuna.
 // Upute i primjer opisa: scripts/css-uzora/README.md
@@ -10,6 +10,7 @@ import { cpus, freemem } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { jeNasa, pokreniAplikaciju } from "./aplikacija.mjs";
 import { GRANICE, Pokrivenost, istrazi, ponovi } from "./istrazi.mjs";
 import { Mapa, ispis, ocisti, porijeklo, sha, verzija } from "./izvjestaj.mjs";
 import { Nedosegnuto, Par, nakonPada, preglednikPao } from "./par.mjs";
@@ -49,6 +50,9 @@ export function provjeriOpis(o, mapaOpisa = REPO) {
   const greske = Object.keys(o).filter((k) => !POLJA.has(k)).map((k) => `nepoznato polje „${k}”`);
   for (const k of ["uzor", "nas"]) if (!o[k]?.adresa) greske.push(`${k}.adresa nedostaje`);
   for (const x of [...(o.odstupanja ?? []), ...(o.omotaci ?? []), ...(o.preskoci ?? [])]) for (const k of ["selektor", "razlog"]) if (!rijec(x?.[k])) greske.push(`nedostaje ${k}: ${JSON.stringify(x)}`);
+  // Gotova izgradnja skraćuje imena klasa iz *.module.css, pa bi takav selektor vrijedio samo u razvojnom načinu.
+  const nasi = [...(o.odstupanja ?? []), ...(o.omotaci ?? []), ...(o.preskoci ?? [])].map((x) => x?.selektor);
+  for (const x of [...nasi, o.nas?.cekaj, ...(Array.isArray(o.korijeni) ? o.korijeni.map((k) => k?.[1]) : []), ...(o.stanja ?? []).flatMap((s) => (s.koraciNas ?? []).map((k) => k?.[1]))]) if (/\[\s*class\s*[*^$|~]?=/.test(x)) greske.push(`selektor preko imena klase ne vrijedi na gotovoj izgradnji; koristi data-atribut, ulogu ili aria: ${x}`);
   for (const x of o.odstupanja ?? []) if (!rijec(x?.svojstvo)) greske.push(`odstupanje treba svojstvo: ${JSON.stringify(x)}`); else if (x.svojstvo.trim() === "*" && rijec(x.selektor) && cijeliKorijen(x.selektor, Array.isArray(o.korijeni) ? o.korijeni : [])) greske.push(`odstupanje „*” na cijelom korijenu prihvatilo bi svaku razliku: ${JSON.stringify(x)}`);
   if (o.probniPodaci !== undefined && o.probniPodaci !== false && !(Array.isArray(o.probniPodaci) && o.probniPodaci.length > 0 && o.probniPodaci.every((x) => (typeof x === "string" ? x.trim().length > 1 : x?.selektor || x?.datoteka)))) greske.push("probniPodaci: popis tekstova, { selektor } ili { datoteka }, ili false kad se provjera namjerno ne radi");
   for (const p of [o.uzor?.priprema, o.nas?.priprema, ...(Array.isArray(o.probniPodaci) ? o.probniPodaci.map((x) => x?.datoteka) : [])]) if (p !== undefined && !(typeof p === "string" && unutra(p, [REPO, mapaOpisa]))) greske.push(`putanja izlazi iz repoa i iz mape opisa: ${p}`);
@@ -125,6 +129,7 @@ async function usporediAdrese(opis, { preglednik, javi = () => {}, poslova = zad
     let par = null;
     try {
       par = await otvori(u);
+      if (par.B.razvojna) nije("naš zaslon je u razvojnom načinu, a to nije dokaz: usporedi gotovu izgradnju (next build + next start)", "sve");
       const koraci = stanje.koraci ?? [];
       const nasi = stanje.koraciNas ?? koraci;
       if (koraci.length !== nasi.length) throw new Nedosegnuto("koraci i koraciNas nemaju isti broj koraka");
@@ -284,7 +289,7 @@ export function nadjiOpise(mapa) {
 /** Jedan izlaz za više zaslona: razlika je važnija od nepotpunog, a prazan popis nije uspjeh. */
 export const skupniIzlaz = (izlazi) => (izlazi.length === 0 ? 3 : izlazi.includes(1) ? 1 : izlazi.includes(2) ? 2 : Math.max(...izlazi));
 
-const ZASTAVICE = { "--sirine": 1, "--teme": 1, "--stanja": 1, "--poslova": 1, "--preglednik": 1, "--izvjestaj": 1, "--bez-istrazivanja": 0, "--temeljito": 0, "--sve": 0, "--svi": 0 };
+const ZASTAVICE = { "--sirine": 1, "--teme": 1, "--stanja": 1, "--poslova": 1, "--preglednik": 1, "--izvjestaj": 1, "--bez-istrazivanja": 0, "--temeljito": 0, "--sve": 0, "--svi": 0, "--bez-izgradnje": 0 };
 
 /** @returns {{ putanje: string[], z: Record<string, string | true>, greske: string[] }} */
 export function procitajNaredbu(ulaz) {
@@ -304,7 +309,7 @@ export function procitajNaredbu(ulaz) {
 }
 
 /** Usporedba po jednom opisu, od čitanja datoteke do gotovog ispisa. */
-async function jedan(putanja, z, { preglednik, mjesto, poslova, javi, mapa: odrediste }) {
+async function jedan(putanja, z, { preglednik, mjesto, poslova, javi, mapa: odrediste, aplikacija }) {
   const pocetak = Date.now();
   const sadrzaj = readFileSync(putanja, "utf8");
   const opis = JSON.parse(sadrzaj);
@@ -315,17 +320,27 @@ async function jedan(putanja, z, { preglednik, mjesto, poslova, javi, mapa: odre
   if (z.teme) opis.teme = popis(z.teme);
   if (z.stanja) opis.stanja = (opis.stanja ?? []).filter((s) => popis(z.stanja).includes(s.ime));
   if (z["bez-istrazivanja"]) opis.istrazi = false;
+  if (jeNasa(opis.nas.adresa)) {
+    const pokrenuto = await aplikacija();
+    opis.nas = { ...opis.nas, adresa: pokrenuto.osnova + opis.nas.adresa, pokrenuto };
+  }
   const mapa = odrediste ? new Mapa(odrediste, preglednik) : null;
   const r = await usporedi(opis, { preglednik, javi, temeljito: z.temeljito === true, poslova, mjesto, mapa });
   // Suženo pokretanje služi za rad, ne za dokaz.
   const suzeno = ["sirine", "teme", "stanja"].filter((k) => z[k]).map((k) => `--${k} ${z[k]}`);
   if (suzeno.length > 0) r.nedosegnuto.push(`ostatak opsega: pokrenuto je samo uz ${suzeno.join(" ")}`);
+  const { pokrenuto } = opis.nas;
+  if (pokrenuto && !pokrenuto.izgradeno) r.nedosegnuto.push("naš zaslon iz ovog commita: uz --bez-izgradnje pokrenuta je ranija izgradnja");
+  else if (pokrenuto && pokrenuto.stablo?.izmjena !== 0) r.nedosegnuto.push("naš zaslon iz čistog commita: izgrađen je s nespremljenim izmjenama");
   const ime = preglednik.browserType().name();
   r.dokaz = { repo: verzija(REPO)?.redak ?? "commit nije poznat (nije git)", uzor: r.porijeklo.uzor, nas: r.porijeklo.nas, opis: `${relative(REPO, putanja).startsWith("..") ? basename(putanja) : relative(REPO, putanja).replaceAll("\\", "/")}, sha256 ${sha(sadrzaj)}`, preglednik: `${ime} ${preglednik.version()}`, nemjereno: NEMJERENO[ime], trajanje: Math.round((Date.now() - pocetak) / 1000) };
   const gotovo = ispis(r, { sve: z.sve === true });
   mapa?.zavrsi(ispis(r, { sve: true }).redci);
   return { ...gotovo, r };
 }
+
+/** Greška u alatu, izgradnji ili poslužitelju nije razlika: usporedba nije potpuna. */
+const uzPrekid = (posao) => posao().catch((e) => ({ izlaz: 3, redci: [ocisti(`usporedba: NIJE POTPUNA. ${String(e.message).trim().split("\n").slice(0, 12).join("\n")}`)] }));
 
 async function naredba(ulaz) {
   const { putanje, z, greske } = procitajNaredbu(ulaz);
@@ -334,12 +349,21 @@ async function naredba(ulaz) {
   if (opisi.length === 0) { console.log("usporedba: u repou nema nijednog *.usporedba.json, pa ništa nije uspoređeno"); return skupniIzlaz([]); }
   // Prekinuta usporedba ne smije ispisati nalaz: Playwright na SIGTERM samo zatvori preglednik, a ostatak bi nastavio.
   process.once("SIGTERM", () => process.exit(143));
+  process.once("SIGINT", () => process.exit(130));
+  process.once("SIGHUP", () => process.exit(129));
   const poslova = z.poslova ? Number(z.poslova) : zadaniBroj();
   const preglednik = await pokreniPreglednik(z.preglednik);
+  // Jedna izgradnja za sve opise, i samo ako je neki od njih traži.
+  let pokrenuta = null;
+  const aplikacija = () => {
+    // Stablo se čita prije izgradnje: do ispisa se može promijeniti.
+    const stablo = verzija(REPO);
+    return (pokrenuta ??= pokreniAplikaciju(REPO, { izgradi: !z["bez-izgradnje"], javi: (t) => console.error(t) }).then((x) => ({ ...x, stablo })));
+  };
   try {
     const mjesto = brana(poslova);
     if (!z.svi) {
-      const { izlaz, redci } = await jedan(opisi[0], z, { preglednik, mjesto, poslova, javi: (t) => console.error(ocisti(t)), mapa: z.izvjestaj && resolve(z.izvjestaj) });
+      const { izlaz, redci } = await uzPrekid(() => jedan(opisi[0], z, { preglednik, mjesto, poslova, javi: (t) => console.error(ocisti(t)), mapa: z.izvjestaj && resolve(z.izvjestaj), aplikacija }));
       console.log(redci.join("\n"));
       return izlaz;
     }
@@ -348,15 +372,14 @@ async function naredba(ulaz) {
     const izlazi = await Promise.all(opisi.map((putanja, i) => red(async () => {
       const ime = relative(REPO, putanja).replaceAll("\\", "/");
       const mapa = z.izvjestaj && join(resolve(z.izvjestaj), `${String(i + 1).padStart(2, "0")}-${basename(putanja, ".usporedba.json")}`);
-      let ishod;
-      try { ishod = await jedan(putanja, z, { preglednik, mjesto, poslova, javi: (t) => console.error(ocisti(`${ime}: ${t}`)), mapa }); } catch (e) { ishod = { izlaz: 3, redci: [ocisti(`usporedba: NIJE POTPUNA. ${String(e.message).split("\n")[0]}`)] }; }
+      const ishod = await uzPrekid(() => jedan(putanja, z, { preglednik, mjesto, poslova, javi: (t) => console.error(ocisti(`${ime}: ${t}`)), mapa, aplikacija }));
       console.log(`${{ 0: "jednako  ", 1: "razlike  ", 2: "opis     ", 3: "nepotpuno" }[ishod.izlaz]} ${ime}: ${ishod.redci.at(-1)}`);
       return ishod.izlaz;
     })));
     const broj = (n) => izlazi.filter((x) => x === n).length;
     console.log(`ukupno ${izlazi.length} zaslona: ${broj(0)} jednako, ${broj(1)} s razlikama, ${broj(2) + broj(3)} nepotpuno ili s neispravnim opisom`);
     return skupniIzlaz(izlazi);
-  } finally { await preglednik.close(); }
+  } finally { await preglednik.close(); (await pokrenuta?.catch(() => null))?.zatvori(); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await naredba(process.argv.slice(2));

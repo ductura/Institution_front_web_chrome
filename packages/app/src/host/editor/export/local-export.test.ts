@@ -6,6 +6,8 @@ import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/
 import { sha256Hex } from "../attachments/model";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { texCitationsOf } from "../stem/latex-export-menu";
+import { readFormatRules } from "../format-check/format-rules-port";
+import { facultyPageFormat } from "../page-format/page-format-of";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
 import { readZip } from "./local-lekta.mjs";
 import { listPlaces } from "./local-model";
@@ -152,6 +154,22 @@ describe("LM-E1-WEB local .docx", () => {
       expect(out.html.includes("th,td{border:1px solid #000}")).toBe(tableLines === "grid");
     });
 
+  // One answer of the server decides for both: the sheet reads its lines from `captions` of the page, and so does the file.
+  it.each([["three", "three"], ["grid", "grid"], [undefined, "grid"]] as const)("the sheet and the file draw the same lines from one answer (%s)", async (sent, lines) => {
+    const answer = {
+      wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+      facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [], ...(sent && { tableLines: sent }) },
+    };
+    const captions = facultyPageFormat(await readFormatRules("a-1", async () => ({ ok: true, body: answer })))?.captions;
+    expect(captions?.tableLines).toBe(lines);
+    const { body } = await docxOf(await work(), { captions });
+    expect(/<w:tblBorders>.*?<w:insideV .*?<\/w:tblBorders>/.test(body)).toBe(lines === "grid");
+    const print = await exportLocalPrint(await requestOf(await work(), { captions }));
+    if (!print.ok) throw new Error(print.reason);
+    expect(print.html.includes("th,td{border:1px solid #000}")).toBe(lines === "grid");
+  });
+
+  // The same rule as in the exports of the server (DAN-1678).
   describe("the title of the list of sources", () => {
     const heading = (n: number, title: string) => ({ type: "heading", id: id(n), level: 1, children: [text(title)] });
     const note = { type: "footnote", text: "Ogledna bilješka" };

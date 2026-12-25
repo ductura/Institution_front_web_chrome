@@ -18,9 +18,7 @@ test("without one, or when two disagree, the titles stay in their usual places",
     faculty({ ...below, ruleId: "drugi--element-caption-rules" }), faculty({ ...below, value: "ispod" })]) expect(captionPlacesOf(read)).toEqual(USUAL_CAPTIONS);
 });
 
-test("a table has a line around every cell unless a confirmed rule asks for three", () => {
-  const three: FacultyRule = { ...rule("element-table-lines", null), value: { tableLines: "three" } };
-  expect(captionPlacesOf(faculty(three))).toEqual({ ...USUAL_CAPTIONS, tableLines: "three" });
-  for (const read of [faculty({ ...three, status: "unverified" }), faculty({ ...three, ruleId: "drugi--element-table-lines" }), faculty({ ...three, value: "three" }),
-    faculty(three, { ...three, ruleId: "ogledni--element-table-lines-2", value: { tableLines: "grid" } })]) expect(captionPlacesOf(read)).toEqual(USUAL_CAPTIONS);
+test("a table has a line around every cell unless the faculty asks for three", () => {
+  expect(captionPlacesOf({ ...faculty(), tableLines: "three" })).toEqual({ ...USUAL_CAPTIONS, tableLines: "three" });
+  expect(captionPlacesOf({ ...faculty(), tableLines: "grid" })).toEqual(USUAL_CAPTIONS);
 });
