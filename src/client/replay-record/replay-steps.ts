@@ -1,10 +1,11 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import type { EvidenceEventV2 } from "@/domain/forensics/evidence-segment-v2";
-import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
+import type { JcsJsonValue } from "@/domain/forensics/jcs";
 import type { ReplayStepReplayer } from "./replay-timeline";
 
 import type { AsyncEvidenceStepReplayerV2 } from "@/domain/forensics/evidence-replay-v2";
+import { blockwiseBytes } from "../../../packages/editor-core/src/document/forensics/replay/block-cache";
 import { createBrowserEditStepsV1Replayer } from "../../../packages/editor-core/src/document/forensics/replay/edit-steps-v1-browser-replayer";
 import { createBrowserAcademicReplayer } from "../../../packages/editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
 
@@ -40,36 +41,6 @@ function stepRange(step: unknown): { from: number; to: number } | null {
 }
 
 /**
- * `canonicalizeJcs(toCanonical(document))`, writing again only the blocks that
- * are not the very same (immutable) nodes as in the document before (ARH-R1).
- * `toCanonical` still checks the whole document every time, and a block's
- * canonical form depends on that block alone, so the text is the same byte for
- * byte. Only the last document's texts are kept.
- */
-export function canonicalTextOf(toCanonical: (document: PmNode) => JcsJsonValue): (document: PmNode) => string {
-  let last = new Map<PmNode, string>();
-  return (document) => {
-    const canonical = toCanonical(document);
-    const nodes = (canonical as { nodes?: unknown }).nodes;
-    // Without one canonical block for each block there is nothing to match them by.
-    if (!Array.isArray(nodes) || nodes.length !== document.childCount) return canonicalizeJcs(canonical);
-    const next = new Map<PmNode, string>();
-    const blocks = nodes.map((node: unknown, i) => {
-      const block = document.child(i);
-      // Written inside two arrays, the depth it has in the document, so the JCS depth limit is the same.
-      const text = last.get(block) ?? canonicalizeJcs([[node]]).slice(2, -2);
-      next.set(block, text);
-      return text;
-    });
-    last = next;
-    const fields = canonical as { [key: string]: JcsJsonValue };
-    const parts = Object.keys(fields).sort().map((key) =>
-      `${JSON.stringify(key)}:${key === "nodes" ? `[${blocks.join(",")}]` : canonicalizeJcs([fields[key]]).slice(1, -1)}`);
-    return `{${parts.join(",")}}`;
-  };
-}
-
-/**
  * The timeline's view of any event replayer: every step of an event runs as
  * an event of one step through `replayer.apply`, so the rules are exactly the
  * replayer's own and nothing here applies a step itself.
@@ -79,7 +50,7 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
     transactionFormat: replayer.transactionFormat,
     load: replayer.load,
     toCanonical: replayer.toCanonical,
-    canonicalText: canonicalTextOf(replayer.toCanonical),
+    canonicalBytes: blockwiseBytes(replayer.toCanonical),
     toView: (document: PmNode) => document.toJSON() as JcsJsonValue,
     async *steps(document: PmNode, event: EvidenceEventV2) {
       let current = document;
