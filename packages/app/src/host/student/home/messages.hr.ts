@@ -19,6 +19,8 @@ export const homeText = {
     sameWeek: "u istom tjednu",
     twoDays: "u dva dana",
     markDue: "{title}, rok {date}",
+    /** How much of a started work is written, after its deadline. */
+    markWords: "napisano {n} od {goal} riječi",
     markSent: "{title}, predano, rok {date}",
     tabs: { open: "Za predaju", sent: "Predano", draft: "Skice" },
     tabsLabel: "Prikaz zadataka",
@@ -208,6 +210,17 @@ export const homeText = {
       cancel: "Odustani",
       close: "Zatvori",
       note: "Termin ne mijenja rok.",
+    },
+    // Days for writing that the server works out from the deadline and the word goal.
+    propose: {
+      heading: "Prijedlog dana za pisanje",
+      left: "{title}: još {left} do {goal}, rok {due}",
+      start: "{title}: cilj je {goal}, rok {due}",
+      day: "do {words}",
+      onDay: "Prijedlog",
+      add: "Dodaj u plan",
+      later: "Ne sada",
+      added: "Dani su dodani u plan zadatka. Plan ne mijenja rok.",
     },
     weekOf: "Tjedan {title}",
     // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.

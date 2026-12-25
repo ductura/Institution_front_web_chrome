@@ -48,6 +48,39 @@ const click = async (el: Element | null | undefined) => { await act(async () => 
 const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
+describe("Prijedlog dana za pisanje", () => {
+  const offer = (id: string, words: number, deadlineDay: string) => server.suggest(id, { status: "planned", wordGoal: words, today: "2026-12-16", deadlineDay, steps: [{ day: deadlineDay, words }] });
+  const strip = (host: HTMLElement) => host.querySelector('section[aria-label="Prijedlog dana za pisanje"]');
+
+  it("shows the days before anything is saved, and adds them to the plan on one press", async () => {
+    offer(B, 900, "2026-12-23");
+    const host = await mount([row(B, "Druga zadaća", "2026-12-23T10:00:00.000Z")]);
+    expect(strip(host)?.textContent).toContain("Druga zadaća: cilj je 900 riječi, rok 23. 12.");
+    expect(day(host, "Nedjelja")?.textContent).toContain("Prijedlogdo 600 riječi");
+    expect(server.steps(B)).toEqual([]);
+    await click(button(host, "Dodaj u plan"));
+    expect(server.steps(B).map((step) => [step.day, step.text])).toEqual([["2026-12-17", "Doći do 300 riječi"], ["2026-12-20", "Doći do 600 riječi"], ["2026-12-22", "Doći do 900 riječi"]]);
+    expect(strip(host)).toBeNull();
+    expect(host.querySelector('p[role="status"]')?.textContent).toContain("Plan ne mijenja rok");
+  });
+
+  it("goes to the next work on Ne sada and is silent without a goal or without a count of a started work", async () => {
+    offer(A, 500, "2026-12-17"); offer(B, 900, "2026-12-23");
+    const host = await mount();
+    expect(strip(host)?.textContent).toContain("Probni esej");
+    await click(button(host, "Ne sada"));
+    expect(strip(host)?.textContent).toContain("Druga zadaća");
+    await click(button(host, "Ne sada"));
+    expect(strip(host)).toBeNull();
+    expect([server.steps(A), server.steps(B)]).toEqual([[], []]);
+  });
+
+  it("does not guess for a started work whose words are not known", async () => {
+    offer(A, 500, "2026-12-17");
+    expect(strip(await mount([row(A, "Probni esej", "2026-12-17T22:59:00.000Z", { kind: "rad" })]))).toBeNull();
+  });
+});
+
 describe("Moj tjedan", () => {
   it("previews a hovered date without changing the selection and ignores a passing touch", async () => {
     const host = await mount();
