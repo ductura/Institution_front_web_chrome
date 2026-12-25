@@ -12,6 +12,7 @@ export {
 export { formatIeeeBibliographyEntry } from "./ieee";
 export { formatNumberedBibliographyEntry } from "./numbered";
 export { deriveFootnoteNotes, FOOTNOTE_LABELS, type FootnoteNote, type FootnoteNoteKind } from "./footnote-notes";
+export { compareInList } from "./order";
 export { CitationStyleError, parseCitationStyle, type CitationStyle } from "./style";
 export * from "./types";
 

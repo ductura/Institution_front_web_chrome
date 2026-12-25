@@ -7,8 +7,9 @@
 :root[data-editor-look] .outline__item { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: 8px; }
 :root[data-editor-look] .outline__item.l3 { padding-inline-start: 11px; } /* link padding 8 + 11 = the sample's .depth1 19px */
 :root[data-editor-look] .outline__item.l3 > .outline__link { font-size: 0.875rem; } /* .depth1 */
-:root[data-editor-look] .outline__item:hover { background: var(--hover); }
-:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: var(--selected); }
+:root[data-editor-look] .outline__item:not([data-coached]):hover { background: var(--hover); }
+/* Panel uređivača: the chapter whose help is open stands on one ground with it. */
+:root[data-editor-look] .outline__item[data-coached] { background: var(--well); margin-block: 4px; border-radius: 11px; }
 :root[data-editor-look] .outline__item > button { border-color: transparent; background: transparent; box-shadow: none; }
 /* ED-PIKSEL (editor.css 336-344): `.ram` holds `.rnum` and `.rt`; a title takes two lines (a chapter four), "za popraviti" under it. */
 :root[data-editor-look] .outline__item > .outline__link {
@@ -50,7 +51,7 @@
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { line-height: 1.28; }
 :root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
 /* Package `--shade`: the gold at 9 % in the panel's ground, softer than the text selection. */
-:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
+:root[data-editor-look] .outline__item:not([data-coached]):has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 570; }
@@ -71,11 +72,11 @@
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] small[data-fix] { color: var(--accent); }
 /* The state dot and "⋯" show on hover and focus, as in the package; they stay in the layout and clickable. */
 @media (hover: hover) {
-  :root[data-editor-look] .outline__item > :is(.rst, .outline__more) { opacity: 0; transition: opacity 0.12s; }
+  :root[data-editor-look] .outline__item:not([data-coached]) > :is(.rst, .outline__more) { opacity: 0; transition: opacity 0.12s; }
   :root[data-editor-look] .outline__item:is(:hover, :focus-within) > :is(.rst, .outline__more) { opacity: 1; }
 }
 /* Sample .chapter[data-progress]::after: a 2 px line along the foot of the row, the done part in the accent, the rest in the rule, at .7. The chapter's bar element (words and goal) stays for screen readers, out of sight. */
-:root[data-editor-look] .outline__item[data-progress]::after {
+:root[data-editor-look] .outline__item[data-progress]:not([data-coached])::after {
   content: ""; position: absolute; inset-inline: 2px; inset-block-end: 0; block-size: 2px; opacity: 0.7; pointer-events: none;
   background: linear-gradient(to right, var(--accent) var(--rowDone), var(--rule-2) var(--rowDone));
 }
@@ -88,7 +89,7 @@
   :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item > .outline__link {
     min-block-size: max(42px, var(--target)); padding: 8px; gap: 10px; align-items: center;
   }
-  :root[data-editor-look] aside .outline__item:has(> [aria-current="location"]) { border-radius: 8px; }
+  :root[data-editor-look] aside .outline__item:not([data-coached]):has(> [aria-current="location"]) { border-radius: 8px; }
   :root[data-editor-look] aside .outline__item > .outline__link[aria-current="location"] { background: transparent; }
   :root[data-editor-look] aside .outline__item > .outline__link > .rt:not(:has([data-chapter-length], [data-fix])) {
     display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -96,7 +97,7 @@
 }
 @media (min-width: 1091px) and (hover: hover) {
   /* At rest the title can use the space under the two hidden actions. The menu's hit area stays at the end of the row. */
-  :root[data-editor-look] aside .outline__item:not(:hover, :focus-within) > :is(.rst, .outline__more) {
+  :root[data-editor-look] aside .outline__item:not(:hover, :focus-within, [data-coached]) > :is(.rst, .outline__more) {
     position: absolute; inset-inline-end: 0; inset-block: 0; margin-block: auto;
   }
 }

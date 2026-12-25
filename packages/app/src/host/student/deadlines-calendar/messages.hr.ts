@@ -3,5 +3,6 @@ export const deadlinesCalendarText = {
   title: "Rokovi u kalendar",
   lead: "Preuzmite rokove nepredanih zadataka kao datoteku za svoj kalendar.",
   week: "Otvori Moj tjedan",
+  inFile: "Rokovi u datoteci",
   back: "Natrag na zadatke",
 } as const;

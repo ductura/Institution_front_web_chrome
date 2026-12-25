@@ -48,21 +48,26 @@ for (const width of [320, 390, 1280]) {
       await page.addInitScript(value => localStorage.setItem("ductura.theme", value), theme);
       await session(page);
       await page.goto("/aplikacija/student/moji-zadaci");
-      const row = page.locator(`li[data-return-row="${T3}"]`);
-      await expect(row.getByRole("link", { name: /Nastavi doradu/ })).toHaveAttribute("href", workspace + T3);
+      const row = page.locator(`#mz-${T3}`);
+      const panel = page.getByRole("region", { name: "Odabrani zadatak" });
+      await expect(panel.getByRole("link", { name: /^Nastavi doradu: / })).toHaveAttribute("href", workspace + T3);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const toggle = row.getByRole("button", { name: /Upute i plan zadatka/ });
-      await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      const panel = row.getByRole("region", { name: /Upute i plan zadatka/ });
-      await expect(panel).toContainText("Rok za doradu");
+      // The returned work is already open, with its instructions beside it.
+      await expect(row).toHaveAttribute("aria-expanded", "true");
+      await expect(panel).toContainText("rok za doradu");
       await panel.getByRole("button", { name: "Pokušaj ponovno", exact: true }).click();
       await expect(panel).toContainText(instructions);
-      await expect(row).toContainText("1500 do 3000");
+      await expect(panel).toContainText("1.500 do 3.000 riječi");
       await fits(page);
-      await page.keyboard.press("Escape");
-      await expect(toggle).toBeFocused();
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      if (width <= 640) {
+        // On a phone the open task closes and opens under its row, and the row keeps the focus.
+        await row.click();
+        await expect(row).toHaveAttribute("aria-expanded", "false");
+        await expect(panel).toHaveCount(0);
+        await row.press("Enter");
+        await expect(panel).toBeVisible();
+        await expect(row).toBeFocused();
+      }
       const menu = page.getByRole("button", { name: "Izbornik", exact: true });
       if (width <= 640) await menu.click();
       const nav = page.getByRole("navigation", { name: "Glavna navigacija" });
@@ -81,7 +86,7 @@ for (const width of [320, 390, 1280]) {
       await fits(page);
       await page.goto("/aplikacija/student/nastavi-pisati");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.locator(`main a[href="${workspace}${T1}"]`).click();
+      await page.locator(`main a[href="${workspace}${T1}"]:not([aria-hidden])`).click();
       await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
       await fits(page);
     });

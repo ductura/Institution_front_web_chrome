@@ -1,0 +1,162 @@
+/* The look of the student's pages, as Daniel approved it on "Moji zadaci" (25. 12. 2026.). One place for the page, its
+   header, lists, the chosen item, the sheet of paper, buttons and facts; a page adds only what is its own. Colours come
+   from the app's tokens; here are only the paper and the courses. */
+.root{--paper:#fcfbf8;--paper-ink:#242422;--paper-2:#6b6962;--paper-rule:#e2e0d9;--line:#ffffff17;--lift:#2a2a28;--picked:#343431;--shade:0 18px 40px -18px #000c,0 2px 6px #0005;
+--main-btn:var(--accent);--main-btn-h:var(--accent-hover);--main-btn-ink:var(--accent-ink);--serif:"Ductura Literata",Georgia,serif;--head:var(--appearance-head,"Ductura Literata",Georgia,serif);
+--mini:#e9e6de;--mini-fold:#c4c0b5;
+--c1:#8d7cf0;--c2:#3fb59b;--c3:#e0a043;--c4:#7ea6e4;--c5:#dc859f;--c6:#a9b660}
+:global(:root[data-theme=light]) .root{--line:#24242218;--lift:#faf9f6;--picked:#fff;--shade:0 18px 36px -20px #3a332455,0 1px 4px #3a33241f;
+--main-btn:var(--cta-fill);--main-btn-h:var(--cta-fill-hover);--main-btn-ink:var(--cta-fill-ink);--mini:#fdfcfa;--mini-fold:#dcd8cd;--c1:#6b5ad6;--c2:#1f8f77;--c3:#b87414;--c4:#4a6fa5;--c5:#b04c6c;--c6:#6d7c28}
+/* The text size the person chose in the settings scales the whole page, as it is drawn in px. */
+:global([data-page="true"]):has(.root){--main-w:1120px;--main-pad-top:22px}
+/* A page with one column of text or a form is narrower. */
+:global([data-page="true"]):has(.root[data-width="narrow"]){--main-w:760px}
+.root{--ff-ui:var(--appearance-ui,var(--font-ui-plain)),ui-sans-serif,system-ui,sans-serif;width:100%;min-width:0;color:var(--ink);font:13.5px/1.5 var(--ff-ui);zoom:var(--appearance-zoom,1)}
+.root *{box-sizing:border-box}
+/* Weaker than any class, so a Button of @ductura/ui keeps its own ink. */
+:where(.root) button{color:inherit;cursor:pointer}
+.root :focus-visible:not([tabindex="-1"],input[type="search"]){outline:2px solid var(--focus-ring);outline-offset:2px}
+
+.mz{min-width:0;width:100%;padding:0 12px}
+/* Weightless defaults: any rule of a part of the page wins over them, whatever the order the files load in. */
+:where(.mz) *{min-width:0}
+:where(.mz) :is(ul,ol){padding:0;list-style:none}
+.mz>header{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.mz>header div{flex:1 1 240px}
+/* The focused skip link stands in the top right corner; the page's controls make room for it (as TeachingDesk does). */
+@media(min-width:641px){:global(body:has(.skip-link:focus)) .mz>header{padding-inline-end:clamp(210px,20vw,300px)}}
+.mz h1{font:500 32px/1.1 var(--head);letter-spacing:-.025em}
+:global([data-theme=light]) :is(.mz h1,.panel h2){font-weight:560}
+.quiet{color:var(--ink-3)}
+.mz>header p{margin-top:4px;font-size:14px}
+.find{flex:0 1 230px;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--lift)}
+.find:focus-within{outline:2px solid var(--focus-ring);outline-offset:1px}
+.find input{flex:1;width:100%;min-width:0;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:14px}
+.find input::placeholder{color:var(--ink-3)}
+.find svg,.btn svg,.step svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:var(--lift);font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.main{border-color:transparent;background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px}
+.btn.main:hover{background:var(--main-btn-h)}
+
+/* Popis i list odabranog zadatka */
+.desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;margin-top:12px;align-items:start}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:44px;padding:0 var(--tab-pad,12px);border:0;background:none;color:var(--ink-3);font-weight:500;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:first-child{padding-left:10px}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+.tabs span{margin-left:5px;color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
+.items>:is(h3,h2:not(.sr)){padding:9px 10px 2px;color:var(--ink-3);font:500 13px/1.5 var(--ff-ui);letter-spacing:0}
+.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,52px);padding:6px 10px;border:0;border-radius:10px;background:none;text-align:left}
+.row:hover{background:var(--lift)}
+.row[aria-expanded=true]{background:var(--picked);box-shadow:0 1px 3px #0002}
+.day{text-align:center;line-height:1.1}
+.day b{display:block;font:500 22px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.day small{font-size:12px;color:var(--ink-3)}
+.row strong{display:block;font-weight:600;font-size:14.5px;line-height:1.3;text-wrap:pretty}
+.course{display:flex;align-items:center;gap:7px;margin-top:2px;color:var(--ink-3);font-size:13px}
+.course::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
+.end{text-align:right;color:var(--ink-3);font-size:13px;white-space:nowrap}
+.end.soon{color:var(--accent);font-weight:600}
+.pips{display:flex;gap:3px;justify-content:flex-end;margin-top:6px}
+.pips i{width:12px;height:4px;border-radius:2px;background:var(--ink);opacity:.2}.pips i.on{opacity:.85}
+.end em{display:block;font-style:normal;color:var(--ink);font-weight:500;margin-top:1px}
+.none{padding:28px 10px;color:var(--ink-3)}
+
+.panel .top{display:flex;justify-content:space-between;gap:18px;align-items:end;margin-bottom:12px}
+.panel h2{font:500 21px/1.2 var(--head);letter-spacing:-.015em;text-wrap:balance}
+.panel .course{margin-top:5px;font-size:13.5px}
+.when{flex:none;text-align:right;color:var(--ink-3);font-size:13px;line-height:1.35}
+.when b{display:block;color:var(--ink);font-weight:600;font-size:16px}
+.paper{position:relative;display:block;width:100%;height:252px;padding:0;overflow:hidden;border:0;border-radius:3px;background:var(--paper);color:var(--paper-ink);text-align:left;box-shadow:var(--shade);font:13.5px/1.72 var(--serif);cursor:pointer}
+.paper .in{position:absolute;inset:auto 0 0;padding:0 56px 44px;hyphens:auto;text-align:justify}
+.paper.from-top .in{inset:0 0 auto;padding:36px 56px 0}
+.paper .in>*{display:block}
+.paper .p{text-indent:1.6em;margin-bottom:2px}
+.paper .h{font-weight:600;font-size:15.5px;margin:12px 0 6px;text-align:left;hyphens:none}
+.paper.fade::before{content:"";position:absolute;inset:0 0 auto;height:46px;z-index:1;background:linear-gradient(var(--paper) 15%,transparent)}
+.paper.cut::after{content:"";position:absolute;inset:auto 0 0;height:52px;z-index:1;background:linear-gradient(transparent,var(--paper) 85%)}
+.caret{display:inline-block;width:2px;height:1.25em;margin:0 0 -.25em 2px;background:#806529;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.paper .cover{position:absolute;inset:30px 48px 26px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;line-height:1.45}
+.paper .cover>span{display:block}.cover .t{font-size:20px;line-height:1.3;font-weight:500;text-wrap:balance}
+.cover small{display:block;font-size:13px;color:var(--paper-2)}
+.paper.noted .in{padding-right:206px}
+.note{position:absolute;z-index:2;right:16px;width:172px;padding:9px 11px;border-radius:6px;background:#f6ecd8;color:#3a3020;font:13px/1.4 var(--ff-ui);text-align:left}
+.note b{display:block;font-weight:600}
+.stamp{position:absolute;z-index:2;right:34px;bottom:30px;padding:8px 16px;border:2px solid #355b81;border-radius:6px;color:#355b81;background:#fcfbf8;font:600 15px/1.3 var(--ff-ui);text-align:center;transform:rotate(-4deg)}
+.stamp small{display:block;font-weight:500;font-size:13px}
+.act{display:flex;align-items:center;gap:20px;margin-top:14px}
+.act>div{flex:1}
+.act p b{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.bar{height:5px;margin:6px 0;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--ink)}
+.act small{display:block;font-size:13px;color:var(--ink-3)}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.more :where(h3){font:600 13.5px/1.5 var(--ff-ui);letter-spacing:0;margin-bottom:4px}
+.step{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:3px 0;border:0;background:none;text-align:left;font-size:13.5px;line-height:1.35}
+.step span{flex:none;display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--ink-3);border-radius:50%;color:transparent}
+.step svg{width:12px;height:12px;stroke-width:3}
+.step:hover span{border-color:var(--ink)}
+.step[aria-checked=true]{color:var(--ink-3)}
+.step[aria-checked=true] span{background:var(--c2);border-color:var(--c2);color:#fff}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:4px 0 0}
+.facts dt{color:var(--ink-3)}.facts dd{margin:0}
+
+/* Uže: zadatak se otvara u popisu, ispod svog retka */
+@media(max-width:899.98px){
+.desk{grid-template-columns:minmax(0,1fr)}
+.list .panel{padding:14px 10px 24px}
+.list .panel h2,.list .panel .top .course{display:none}
+.list .panel .top{margin-bottom:10px}.list .panel .top{justify-content:flex-start;gap:0}.list .panel .when{flex:1;min-width:0;text-align:left}.list .panel .when b{display:inline;margin-right:8px}
+}
+@media(max-width:640.98px){
+.mz{padding:0}
+.mz h1{font-size:29px}
+.mz>header .find{flex:1 1 190px;order:2}.mz>header .btn{order:3}
+.find input{font-size:16px}
+.paper .in,.paper.from-top .in{padding-left:28px;padding-right:28px}
+.paper .cover{inset:26px 24px 22px}
+.paper.noted .in{padding-right:28px;padding-bottom:104px}
+.paper.noted{height:316px}
+.note{right:12px;left:12px;width:auto;top:auto!important;bottom:12px}
+.act{flex-wrap:wrap;gap:12px}.act>div{flex:1 1 100%}.act .btn{width:100%}
+.more{grid-template-columns:minmax(0,1fr);gap:16px}
+.step{min-height:44px;font-size:15px}.step span{width:24px;height:24px}
+}
+@media(prefers-reduced-motion:reduce){.root *,.root *::before{animation:none!important;transition:none!important}}
+
+
+/* What the prototype did not have: real states of a task, its own steps and requests. The same type and spacing. */
+.root [data-slot="0"]{--c:var(--c1)}.root [data-slot="1"]{--c:var(--c2)}.root [data-slot="2"]{--c:var(--c3)}.root [data-slot="3"]{--c:var(--c4)}.root [data-slot="4"]{--c:var(--c5)}.root [data-slot="5"]{--c:var(--c6)}.root [data-slot="draft"]{--c:var(--ink-3)}
+/* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty. */
+:global([data-recovery-offer]:empty)+.root{margin-top:calc(-1*var(--main-gap))}
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.find button{display:grid;place-items:center;width:32px;height:40px;margin-right:-10px;padding:0;border:0;background:none;color:var(--ink-3)}
+a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn-ink)}
+.state{margin-top:22px}
+.root .notice{margin-top:14px}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-bottom:2px;color:var(--ink-3);font-size:13.5px;text-decoration:none}
+.back:hover{color:var(--ink)}
+.back svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.link{min-height:34px;padding:3px 0;border:0;background:none;color:var(--ink-3);font-size:13.5px;text-align:left;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
+.link:hover{color:var(--ink)}
+.under{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
+.paper .over,.paper .over:hover{position:absolute;inset:0;z-index:3;background:none}
+.note p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;overflow-wrap:anywhere}
+.root .told{margin-top:6px;color:var(--ink-3);overflow-wrap:anywhere}
+.root .text{margin-top:8px;font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.text[data-short]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.wide,.wide+div{grid-column:1/-1}
+.more>.wide:first-child>:first-child{margin-top:0;padding-top:0;border-top:0}
+.para{margin-top:8px}
+.pencil{display:inline-block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.row strong,.panel h2{overflow-wrap:anywhere}
+@media(max-width:640.98px){.link{min-height:44px}}
+.paper[data-sheet="notice"] .h{font-size:18px;margin-top:0}
+.paper.noted .note{top:36px}
+.find input::-webkit-search-cancel-button{display:none}
+.desk>.panel .when{margin-left:auto}
+.pin{flex:none;--pin-size:36px;margin:-6px -10px -2px -14px}
+.list .panel .pin{margin-left:auto}
+@media(max-width:640.98px){.pin{--pin-size:44px}}

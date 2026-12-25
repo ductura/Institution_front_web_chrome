@@ -17,6 +17,6 @@ describe("the coding page is mounted", () => {
   });
   it("the list of materials links to it with the material's id", () => {
     const list = readFileSync(join(import.meta.dirname, "../qual-materials/QualMaterialsPage.tsx"), "utf8");
-    expect(list).toContain("/student/kodiranje?gradivo=${m.id}");
+    expect(list).toContain("/student/kodiranje?gradivo=${shown.id}");
   });
 });

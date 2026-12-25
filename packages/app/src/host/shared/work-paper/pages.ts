@@ -9,7 +9,7 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 import { isIntro, pageNumbers } from "@/components/editor/pages/page-label";
 import { cssZoomOf } from "@ductura/ui";
 
-import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "../../editor/paged/block-measure";
+import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, withoutCuts, type BlockBox } from "../../editor/paged/block-measure";
 import { pageBreaks, reflowsOnPhone, type Block, type Line } from "../../editor/paged/paged";
 import { markSheet, setPhoneSides, setSheetGeometry } from "../../editor/paged/sheet-geometry";
 
@@ -155,8 +155,8 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: K
   if (!a4) setPhoneSides(sheet, text);
   const doms = blocksIn(body);
   const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
-  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureBlocks(doms, body, known, budget), geometry.height,
-    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" });
+  const { breaks, pages, endFill = 0, introPage } = withoutCuts(sheet, () => pageBreaks(measureBlocks(doms, body, known, budget), geometry.height,
+    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" }));
   // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
   const { labels } = pageNumbers(pages, introPage, format, true, false);
   const cuts = new Map<string, PageCut[]>();
@@ -256,7 +256,13 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
     reading.observe(document.documentElement, { attributes: true, attributeFilter: READING });
     window.addEventListener("resize", afresh);
     void document.fonts?.ready.then(afresh);
-    return () => { reading.disconnect(); window.removeEventListener("resize", afresh); };
+    // A font asked for later than this breaks the lines elsewhere too.
+    document.fonts?.addEventListener?.("loadingdone", afresh);
+    return () => {
+      reading.disconnect();
+      window.removeEventListener("resize", afresh);
+      document.fonts?.removeEventListener?.("loadingdone", afresh);
+    };
   }, [afresh]);
   const paged = useRef(onPaged);
   paged.current = onPaged;

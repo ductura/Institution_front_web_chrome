@@ -7,6 +7,7 @@ import {
   buildReplayTimeline,
   type ReplayAnnotation,
   type ReplayChangeKind,
+  type ReplayEvidenceKind,
   type ReplayResolution,
   type ReplayStepReplayer,
   type ReplayTimelineFailure,
@@ -49,7 +50,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: as the timeline's change. */
   pasteExternal?: EvidencePasteExternalV4;
-  evidenceKind: "observed";
+  /** R-61: as the timeline's change. */
+  evidenceKind?: ReplayEvidenceKind;
   blockIds: readonly string[];
   /** The index of the segment of the record that holds this change (REPRO-SESIJE-WEB: where a session begins). */
   segment: number;
@@ -161,14 +163,14 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
       kind,
       source,
       ...(pasteExternal && { pasteExternal }),
-      evidenceKind: "observed" as const,
+      ...(evidenceKind && { evidenceKind }),
       blockIds: [...blockIds],
       segment,
       ...(studio && { studio }),

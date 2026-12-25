@@ -1,6 +1,5 @@
 .block { max-width:100%; min-width:0; overflow-x:auto; margin:1em 0; }
-/* A table has the editor's look, which is the browser's own; only one too wide for the page is moved on its own. */
-.table { max-width:100%; min-width:0; overflow-x:auto; }
+/* The look of a table is that of every sheet (host/editor/table/table-sheet.css); here only the stripes. */
 .table table[data-stripes=true] tbody tr:nth-child(even) { background:color-mix(in srgb,currentColor 5%,transparent); }
 .block hr { border:0; border-top:1px dashed currentColor; opacity:.4; }
 .block aside { border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; padding:1em; }

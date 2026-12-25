@@ -35,7 +35,7 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await expect(page.getByLabel(t.titleLabel)).toHaveValue("Bilješke za esej");
 
   await page.goto("/aplikacija/");
-  await page.getByRole("button", { name: t.newWork, exact: true }).click();
+  await page.getByRole("link", { name: t.newWork, exact: true }).click();
   await expect(page).toHaveURL(/\/aplikacija\/student\/skica\/(?!nova)[^/]+$/);
   await expect(text).toHaveText("");
   // ED-OGL-13 (Daniel, 22. 12.): a new work opens at once as the sample paper: its bar, tools, contents, paper, right panel and status bar.
@@ -51,7 +51,8 @@ test("a new skica opens, keeps its text over a reload and is listed on the home 
   await page.keyboard.type("Jako.");
   await expect(text.locator("strong")).toHaveText("Jako.");
   await page.goto("/aplikacija/");
-  await expect(page.getByText("Bilješke za esej")).toBeVisible();
+  await page.getByRole("group", { name: "Prikaz zadataka" }).getByRole("button", { name: /^Skice/ }).click();
+  await expect(page.getByRole("region", { name: "Popis zadataka" }).getByText("Bilješke za esej")).toBeVisible();
   expect(sent).toEqual([]);
 });
 

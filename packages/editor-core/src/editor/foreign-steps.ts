@@ -4,8 +4,8 @@
 // no page may switch it on before IP-12: until then undo takes another writer's text away with this writer's insertion.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { AddMarkStep, DocAttrStep, RemoveMarkStep, Step, type Mappable } from "@tiptap/pm/transform";
+import { Plugin, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { AddMarkStep, DocAttrStep, RemoveMarkStep, ReplaceStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 
 import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step";
@@ -147,6 +147,17 @@ function moved({ step, inverted }: Unconfirmed, mapping: Mappable, doc: PmNode):
   return out.length === 0 ? null : movedNodeIds(out);
 }
 
+/**
+ * Text put right behind the text of the step before it goes right behind it again, wherever that one went: what the
+ * mapping would give, without a walk over every waiting change for each letter typed in a row.
+ */
+function typedAfter(before: Step, step: Step, movedBefore: Step): Step | null {
+  const inserts = (one: Step): one is ReplaceStep => one instanceof ReplaceStep && one.from === one.to && one.slice.openStart + one.slice.openEnd === 0 && one.slice.content.firstChild?.isText === true;
+  if (!inserts(before) || !inserts(step) || !inserts(movedBefore) || step.from !== before.from + before.slice.size) return null;
+  const at = movedBefore.from + movedBefore.slice.size;
+  return new ReplaceStep(at, at, step.slice);
+}
+
 function needsId(doc: PmNode, pos: number, old: unknown): boolean {
   const node = doc.nodeAt(pos);
   if (!node || !("nodeId" in node.attrs) || node.attrs.nodeId !== old) return false;
@@ -157,11 +168,21 @@ function needsId(doc: PmNode, pos: number, old: unknown): boolean {
   return old === null || blocks > 1;
 }
 
+/** A selected table or image goes along with its block; where no block stands at the mapped place, the caret goes near it. */
+function keepSelection(state: EditorState, tr: Transaction): void {
+  try {
+    void tr.selection;
+  } catch {
+    tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(state.selection.from))));
+  }
+}
+
 /**
  * `receiveTransaction` of `prosemirror-collab` for steps of others only, with `moved` for this writer's ids. Null: the
  * others' steps do not fit. A fault in this writer's own steps is thrown, so nobody takes it for a bad batch.
+ * The first `gone` of this writer's steps are not put on again.
  */
-function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Transaction | null {
+function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[], gone = 0): Transaction | null {
   const own = (plugin.getState(state) as { unconfirmed: readonly Unconfirmed[] }).unconfirmed;
   const { tr } = state;
   // The library marks both as internal, and uses them itself in the same way.
@@ -175,10 +196,10 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Tra
   const unconfirmed: Unconfirmed[] = [];
   const again: number[] = [];
   own.forEach((item, i) => {
+    if (i < gone) return;
     const from = own.length - i;
-    const mapping = tr.mapping.slice(from);
     const { doc } = tr;
-    const step = moved(item, mapping, doc);
+    const step = (again.at(-1) === i - 1 ? typedAfter(own[i - 1]!.step, item.step, tr.steps.at(-1)!) : null) ?? moved(item, tr.mapping.slice(from), doc);
     if (!step || tr.maybeStep(step).failed) return;
     inner.mapping.setMirror(from - 1, tr.steps.length - 1);
     unconfirmed.push({ step, inverted: step.invert(doc), origin: item.origin });
@@ -188,7 +209,7 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Tra
     const { anchor, head } = state.selection;
     tr.setSelection(TextSelection.between(tr.doc.resolve(tr.mapping.map(anchor, -1)), tr.doc.resolve(tr.mapping.map(head, -1)), -1));
     inner.updated &= ~1;
-  }
+  } else keepSelection(state, tr);
   asForeign(tr, { from: own.length, to: own.length + steps.length, own: again });
   return tr
     .setMeta("rebased", own.length)
@@ -219,6 +240,18 @@ export function receiveForeignSteps(editor: Editor, steps: readonly Step[]): "re
   if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
   editor.view.dispatch(tr);
   return getVersion(editor.state) === version + steps.length ? "received" : "waiting";
+}
+
+/**
+ * Takes this writer's first `count` unconfirmed steps off the sheet, and with them the later ones that stood on them.
+ * False: the sheet holds all changes back for now (an isolated edit is open), and nothing was taken.
+ */
+export function takeBackOwnSteps(editor: Editor, count: number): boolean {
+  const { state } = editor;
+  const plugin = state.plugins.find((candidate) => collabs.has(candidate));
+  if (!plugin || (sendableSteps(state)?.steps.length ?? 0) < count) throw new Error("More steps taken back than wait");
+  editor.view.dispatch(rebase(state, plugin, [], count)!);
+  return editor.state !== state;
 }
 
 /** The server took this writer's first `count` unconfirmed steps; the text on the sheet does not change. */

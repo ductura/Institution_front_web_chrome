@@ -2,9 +2,11 @@
 
 import { lazy, Suspense, type ReactNode } from "react";
 import type { DocumentNodeV4, TextNodeV4, TableNode } from "@/domain/document/schema";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { captionText } from "../../editor/toc/caption-text";
 import { tocHr } from "../../editor/toc/messages.hr";
 import { v4ViewMessages as text } from "./messages.hr";
+import "../../editor/table/table-sheet.css";
 import styles from "./RichSheet.module.css";
 
 const Formula = lazy(async () => ({ default: (await import("./Formula")).Formula }));
@@ -48,7 +50,7 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
       return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
     })}</tr>)}</tbody>
   </table>
-  {node.source && <p data-table-source="">{node.source}</p>}</>;
+  {node.source && <p data-table-source="">{sourceLine(node.source)}</p>}</>;
 }
 
 export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[]) {

@@ -53,7 +53,8 @@ describe("Povratne informacije", () => {
 
   it("offers sign-in back to this page when signed out", async () => {
     await mount(deps({ history: async () => ({ kind: "session-expired" }) }));
-    expect(host.querySelector("a.btn")?.getAttribute("href")).toContain(encodeURIComponent(`/student/radni-prostor/${A}/povratno`));
+    const signIn = [...host.querySelectorAll("a")].find((a) => a.textContent === t.signIn);
+    expect(signIn?.getAttribute("href")).toContain(encodeURIComponent(`/student/radni-prostor/${A}/povratno`));
   });
 
   it("says a failed read is unavailable and reads again on request", async () => {

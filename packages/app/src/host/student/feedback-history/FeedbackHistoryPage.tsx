@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, PageFrame, PageState } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { browserTransport, createApi, signInHref } from "../../../../../../src/client/api.ts";
@@ -9,6 +8,13 @@ import { readSubmittedWork } from "../../../../../../src/components/editor/mento
 import { useLocale } from "../../../i18n";
 import { DEFAULT_STAMP } from "../../settings/region/region";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LoadAlert } from "../../states/States";
+import { leafDate } from "../home/format";
+import { homeText } from "../home/messages.hr";
+import { LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import type { ExerciseRubricDefaults } from "../../exercise-rubric/publication";
 import { readPublishedAssessment } from "../rubric/assessment";
 import type { RevisionCall } from "../submission/revision/contract";
@@ -17,6 +23,7 @@ import { readReturns } from "./contract";
 import { feedbackHistoryText as t } from "./messages.hr";
 import { isEmpty, type FeedbackItem, type VersionFeedback } from "./model";
 import { readFeedback, type FeedbackDeps, type FeedbackRead } from "./port";
+import styles from "./History.module.css";
 
 export const feedbackPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}/povratno`;
 
@@ -37,7 +44,7 @@ const day = (iso: string) => DEFAULT_STAMP.date(iso);
 
 /**
  * "Povratne informacije" (STE-NOV-3): everything the teacher wrote about one work, per version the student submitted.
- * Logic and plain layout from @ductura/ui only; the design comes from Design Studio.
+ * The versions stand down the page, newest first, and the teacher's words of each on paper beside its date.
  */
 export default function FeedbackHistoryPage({ assignmentId, deps }: { assignmentId: string; deps?: FeedbackDeps }) {
   const { base } = useHost();
@@ -53,55 +60,61 @@ export default function FeedbackHistoryPage({ assignmentId, deps }: { assignment
   }, [own, assignmentId, attempt]);
 
   let body;
-  if (read === null) body = <PageState kind="loading" label={t.loading} />;
+  if (read === null) body = <div className={look.state}><ListSkeleton label={t.loading} /></div>;
   else if (read.kind === "signedOut") {
-    body = <p role="status">{t.signedOut} <a className="btn" href={signInHref(appHref(base, feedbackPath(assignmentId)))}>{t.signIn}</a></p>;
-  } else if (read.kind === "unavailable") body = <><p role="alert">{t.unavailable}</p><Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>;
-  else if (isEmpty(read.history)) body = <p>{t.empty}</p>;
+    body = <p role="status" className={`${look.state} ${sheet.wrap}`}>{t.signedOut} <a className={look.btn} href={signInHref(appHref(base, feedbackPath(assignmentId)))}>{t.signIn}</a></p>;
+  } else if (read.kind === "unavailable") body = <div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} /></div>;
+  else if (isEmpty(read.history)) body = <p className={look.state}>{t.empty}</p>;
   else body = (
-    <>
+    <div className={styles.versions}>
       {read.history.versions.map((v) => <Version key={v.n} version={v} />)}
       {read.history.beforeFirst.length > 0 ? (
-        <Card title={t.beforeFirst}><Items items={read.history.beforeFirst} /></Card>
+        <section className={styles.version}>
+          <h2>{t.beforeFirst}</h2>
+          <Items items={read.history.beforeFirst} />
+        </section>
       ) : null}
-    </>
+    </div>
   );
 
   return (
-    <PageFrame title={t.title} lede={t.intro} back={{ href: appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`), label: t.back }}>
+    <LookPage title={t.title} sub={t.intro} back={{ href: appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`), label: t.back }}>
       {body}
-    </PageFrame>
+    </LookPage>
   );
 }
 
 function Version({ version: v }: { version: VersionFeedback }) {
+  const leaf = leafDate(v.submittedAt);
   return (
-    <Card title={fill(t.version, { n: v.n, date: day(v.submittedAt) })}>
-      <div data-feedback-version={v.n}>
-        {v.afterDeadline ? <p>{t.afterDeadline}</p> : null}
-        {v.withdrawnAt !== null ? <p>{fill(t.withdrawn, { date: day(v.withdrawnAt) })}</p> : null}
-        {v.feedback.length === 0 ? <p>{t.noFeedback}</p> : <Items items={v.feedback} />}
+    <section className={styles.version} data-feedback-version={v.n}>
+      <div>
+        {leaf ? <p className={sheet.big} aria-hidden="true"><b>{leaf.day}</b><span>{homeText.monthsShort[leaf.month - 1]}</span></p> : null}
+        <h2>{fill(t.version, { n: v.n, date: day(v.submittedAt) })}</h2>
+        {v.afterDeadline ? <p className={sheet.warn}>{t.afterDeadline}</p> : null}
+        {v.withdrawnAt !== null ? <p className={look.quiet}>{fill(t.withdrawn, { date: day(v.withdrawnAt) })}</p> : null}
       </div>
-    </Card>
+      {v.feedback.length === 0 ? <p className={look.quiet}>{t.noFeedback}</p> : <Items items={v.feedback} />}
+    </section>
   );
 }
 
 function Items({ items }: { items: readonly FeedbackItem[] }) {
   return (
-    <ol>
+    <ol className={styles.items}>
       {items.map((item) => (
-        <li key={`${item.kind}-${item.at}`} data-feedback-item={item.kind}>
+        <li key={`${item.kind}-${item.at}`} className={sheet.sheet} data-feedback-item={item.kind}>
           {item.kind === "return" ? (
             <>
               <h3>{fill(t.returned, { date: day(item.at) })}</h3>
-              <p>{item.comment}</p>
-              <p>{item.dueAt === null ? t.noDue : fill(t.due, { date: day(item.dueAt) })}</p>
+              <p className={styles.words}>{item.comment}</p>
+              <p className={sheet.over}>{item.dueAt === null ? t.noDue : fill(t.due, { date: day(item.dueAt) })}</p>
             </>
           ) : (
             <>
               <h3>{fill(t.assessment, { date: day(item.at) })}</h3>
-              <p>{item.feedback ?? t.noComment}</p>
-              {item.corrected ? <p>{t.corrected}</p> : null}
+              <p className={styles.words}>{item.feedback ?? t.noComment}</p>
+              {item.corrected ? <p className={sheet.over}>{t.corrected}</p> : null}
             </>
           )}
         </li>

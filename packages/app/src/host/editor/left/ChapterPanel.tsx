@@ -19,13 +19,11 @@ import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInE
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { DUE_DAY_MAX, DUE_DAY_MIN, dueDayHr, validDueDay } from "../draft-panel/draft-model";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
-import { addSubheading, subtreeEnd } from "./chapter-actions";
+import { addSubheading, askAboutChapter, subtreeEnd } from "./chapter-actions";
 import { ChapterHelp } from "../assist/ChapterHelp";
 import { ChapterLength } from "../chapter-length/ChapterLength";
 import { chapterLengthHr as lengthHr } from "../chapter-length/messages.hr";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
-import { askComment } from "../comments/ask-comment";
 import { loadNotes, notesKey, saveNotes, withPlan, withRole, withTodoAdded, withTodoDone, withTodoRemoved, type NoteStorage, type WorkNotes } from "../assist/work-notes";
 import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
 import { useChapterFixes } from "./chapter-fixes";
@@ -34,7 +32,7 @@ import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, E
 import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 import { useChapterDues } from "./use-chapter-dues";
-import { announceDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { onMenuKeyDown } from "./chapter-menu-keys";
 import { Foot, Quiet } from "../shell/sample-parts";
 import styles from "./Left.module.css";
@@ -110,6 +108,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const live = useEditorRead(editor, (i) => i.isEditable, false);
   const helpDoc = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP);
   const [workNotes, setWorkNotes] = useState<WorkNotes>(() => loadNotes(noteStorage(), workId));
+  // The help under the chapter's row (ChapterCoach) writes the same notes: follow it, or this sheet would save an old copy over it.
+  useDeviceChange(notesKey(workId), () => setWorkNotes(loadNotes(noteStorage(), workId)));
   const keepNotes = (next: WorkNotes) => { setWorkNotes(next); if (saveNotes(noteStorage(), workId, next)) announceDeviceChange(notesKey(workId)); };
   // "Prikaži samo ovo poglavlje" lives while this sheet is open; closing it shows the whole work again.
   useEffect(() => {
@@ -177,12 +177,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   };
   // ED-48: the question stands on the chapter's title, as a comment the person writes in Komentari.
   const askMentor = () => {
-    const node = heading();
     setMenu(false);
-    if (!node || pos === null || node.textContent.trim() === "") { setMessage(t.chapter.askMentorUntitled); return; }
-    editor.chain().setTextSelection({ from: pos + 1, to: pos + node.nodeSize - 1 }).scrollIntoView().run();
-    requestPanel("comments");
-    askComment(t.chapter.askMentorDraft(node.textContent.trim()));
+    if (!askAboutChapter(editor, pos)) setMessage(t.chapter.askMentorUntitled);
   };
   const remove = () => {
     const node = heading();

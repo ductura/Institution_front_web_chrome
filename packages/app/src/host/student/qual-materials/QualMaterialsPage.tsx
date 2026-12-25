@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, LinkArrow, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Button, RouteLoading, Select, TextArea, TextField } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
-import fields from "../../shared/form/form-fields.module.css";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import study from "../study/study.module.css";
+import styles from "./QualMaterialsPage.module.css";
 import { qualMaterialsText as t } from "./messages.hr";
 import { checkDraft, countText, KINDS, linesOf, type Draft, type FieldError } from "./model";
 import {
@@ -40,7 +44,10 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
   const [error, setError] = useState<{ field: string; error: FieldError } | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // What stands on the right: a material, or the form for a new one. Until the student chooses, the first material.
+  const [chosen, setChosen] = useState<string | "new" | null>(null);
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const panel = useRef<HTMLElement>(null);
   const [asking, setAsking] = useState<MaterialRow | null>(null);
 
   useEffect(() => {
@@ -65,18 +72,12 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
   }
   const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
-  if (list === null || list.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
-  if (list.kind === "unavailable") {
-    return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>
-        <Card level={2} title={t.listTitle}>
-          <LoadAlert body={t.unavailable} />
-          <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
-        </Card>
-      </PageFrame>
-    );
-  }
+  const page = (children: ReactNode, actions?: ReactNode) => <LookPage title={t.title} sub={t.lead} back={backLink} actions={actions}>{children}</LookPage>;
+
+  if (list === null || list.kind === "signedOut") return page(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
+  if (list.kind === "unavailable") return page(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} /></div>);
   const materials = list.materials;
+  const shown = chosen === "new" ? undefined : materials.find((m) => m.id === chosen) ?? materials.find((m) => !gone.has(m.id));
   const fieldError = (field: string) => (error?.field === field ? t.errors[error.error] : undefined);
 
   async function send(event: FormEvent) {
@@ -87,6 +88,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     if (!checked.ok) { setError({ field: checked.field, error: checked.error }); return; }
     setError(null);
     setBusy(true);
+    setChosen("new");
     const outcome = await addMaterial(call(), checked.value);
     if (outcome.kind === "signedOut") { setBusy(false); goToSignIn(here); return; }
     if (outcome.kind === "saved") {
@@ -97,6 +99,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     }
     // The server may know something the page did not (a conflict, a lost answer): read again either way.
     await reconcile();
+    if (outcome.kind === "saved") setChosen(outcome.material.id);
     setBusy(false);
   }
 
@@ -106,7 +109,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     const outcome = await removeMaterial(call(), row.id);
     if (outcome.kind === "signedOut") { setBusy(false); goToSignIn(here); return; }
     setAsking(null);
-    if (openId === row.id) setOpenId(null);
+    setChosen(null);
     if (outcome.kind === "removed") setNote({ tone: "status", text: t.removed });
     else if (outcome.kind === "notFound") setNote({ tone: "alert", text: t.gone });
     else setNote({ tone: "alert", text: t.removeUnknown });
@@ -114,44 +117,62 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     setBusy(false);
   }
 
-  return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-      <Card level={2} title={t.formTitle}>
-        <form className={fields.fields} onSubmit={(event) => void send(event)} noValidate>
-          {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
-          <TextField label={t.fieldTitle} value={draft.title} busy={busy} error={fieldError("title")} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <Select label={t.fieldKind} disabled={busy} error={fieldError("kind")} value={draft.kind} options={KINDS.map((k) => ({ value: k, label: t.kind[k] }))}
-            onChange={(e) => setDraft({ ...draft, kind: e.target.value })} />
-          <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint} value={draft.text} error={fieldError("text")} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
-          <div className={fields.actions}><Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button></div>
-        </form>
-      </Card>
-      <Card level={2} title={t.listTitle}>
-        {materials.length === 0 ? <><h3>{t.noMaterials.title}</h3><p>{t.noMaterials.body}</p></> : (
-          <ul>
-            {materials.map((m) => (
-              <li key={m.id} data-testid="material">
-                <strong>{m.title}</strong>{" "}
-                <Tag>{t.kind[m.kind]}</Tag>{" "}
-                <Tag>{countText(m.charCount, t.charCount)}</Tag>{" "}
-                <Tag tone={m.segmentCount === 0 ? "neutral" : "accent"}>{m.segmentCount === 0 ? t.noSegments : countText(m.segmentCount, t.segmentCount)}</Tag>{" "}
-                {m.locked && <Tag tone="warn">{t.locked}</Tag>}
-                <br /><span>{t.created.replace("{date}", region.date(m.createdOn))}</span>{m.locked && <>{" "}<span>{t.lockedHint}</span></>}
-                <br />
-                {openId === m.id ? <span>{t.opened}</span> : (
-                  <Button tone="quiet" aria-label={t.openAria.replace("{title}", m.title)} onClick={() => setOpenId(m.id)}>{t.open}</Button>
-                )}{" "}
-                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}<LinkArrow /></a>{" "}
-                <Button tone="quiet" disabled={busy} aria-label={t.removeAria.replace("{title}", m.title)} onClick={() => setAsking(m)}>{t.remove}</Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      {openId !== null && materials.some((m) => m.id === openId) && (
-        <Viewer key={openId} id={openId} call={call} here={here} onClose={() => setOpenId(null)} onGone={() => { setOpenId(null); setNote({ tone: "alert", text: t.gone }); reload(); }} />
-      )}
+  const show = (next: string | "new") => {
+    setNote(null);
+    setChosen(next);
+    setGone(new Set());
+    // On a phone the sheet stands under the list.
+    requestAnimationFrame(() => panel.current?.scrollIntoView?.({ block: "nearest" }));
+  };
+  const writing = shown === undefined;
+  return page(
+    <>
+      {note !== null && (note.tone === "alert" ? <p role="alert" className={look.told}>{note.text}</p> : <p role="status" className={look.told}>{note.text}</p>)}
+      <div className={look.desk}>
+        <section className={look.items} aria-label={t.listTitle}>
+          <h2>{t.listTitle}</h2>
+          {materials.length === 0 ? <div className={styles.none}><p><strong>{t.noMaterials.title}</strong></p><p className={study.fine}>{t.noMaterials.body}</p></div> : (
+            <ul>
+              {materials.map((m) => (
+                <li key={m.id} data-testid="material">
+                  <button type="button" className={`${look.row} ${styles.row}`} aria-expanded={shown?.id === m.id} onClick={() => show(m.id)}>
+                    <Page note={m.kind === "note"} />
+                    <span>
+                      <strong>{m.title}</strong>
+                      <span className={study.fine}>{t.kind[m.kind]}, {countText(m.charCount, t.charCount)}<br />{m.segmentCount === 0 ? t.noSegments : countText(m.segmentCount, t.segmentCount)}{m.locked ? `. ${t.locked}.` : ""}</span>
+                    </span>
+                    <span className={look.end}><time dateTime={m.createdOn} title={t.created.replace("{date}", region.date(m.createdOn))}>{region.date(m.createdOn)}</time></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section ref={panel} className={styles.panel}>
+          {shown === undefined ? (
+            <form className={`${study.sheet} ${styles.sheet}`} onSubmit={(event) => void send(event)} noValidate>
+              <h2>{t.formTitle}</h2>
+              {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
+              <div className={styles.fields}>
+                <TextField label={t.fieldTitle} value={draft.title} busy={busy} error={fieldError("title")} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <Select label={t.fieldKind} disabled={busy} error={fieldError("kind")} value={draft.kind} options={KINDS.map((k) => ({ value: k, label: t.kind[k] }))}
+                  onChange={(e) => setDraft({ ...draft, kind: e.target.value })} />
+              </div>
+              <TextArea label={t.fieldText} rows={14} busy={busy} hint={t.fieldTextHint} value={draft.text} error={fieldError("text")} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+              <div className={study.row}><button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.saving : t.save}</button></div>
+            </form>
+          ) : (
+            <>
+              <div className={styles.top}>
+                <div><h2>{shown.title}</h2>{shown.locked ? <p className={study.fine}>{t.lockedHint}</p> : null}</div>
+                <a className={`${look.btn} ${look.main}`} href={appHref(base, `/student/kodiranje?gradivo=${shown.id}`)} aria-label={t.codeAria.replace("{title}", shown.title)}>{t.code}{ICONS.arrow}</a>
+              </div>
+              <Viewer key={shown.id} id={shown.id} call={call} here={here} onGone={() => { setChosen(null); setGone((ids) => new Set(ids).add(shown.id)); setNote({ tone: "alert", text: t.gone }); reload(); }} />
+              <button type="button" className={`${look.link} ${styles.remove}`} disabled={busy} aria-label={t.removeAria.replace("{title}", shown.title)} onClick={() => setAsking(shown)}>{t.remove}</button>
+            </>
+          )}
+        </section>
+      </div>
       <StudentConfirmation
         open={asking !== null} title={t.confirmTitle} dismissible={!busy} onClose={() => setAsking(null)}
         actions={asking === null ? null : (
@@ -168,11 +189,20 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
           </p>
         )}
       </StudentConfirmation>
-    </PageFrame>
+    </>,
+    writing ? null : <button type="button" className={look.btn} onClick={() => show("new")}>{ICONS.plus}{t.formTitle}</button>,
   );
 }
 
-function Viewer({ id, call, here, onClose, onGone }: { id: string; call: () => Api; here: string; onClose: () => void; onGone: () => void }) {
+/** The first page of a material: a talk between two for an interview, plain lines for a note. */
+const Page = ({ note }: { note: boolean }) => (
+  <svg className={styles.page} viewBox="0 0 24 32" aria-hidden="true">
+    <path d="M.5 0H19L24 5V31.500a.5.5 0 0 1-.5.5H.5a.5.5 0 0 1-.5-.5V.5A.5.5 0 0 1 .5 0Z" />
+    {note ? <path d="M4 10h15M4 14h16M4 18h14M4 22h16M4 26h9" /> : <path d="M4 9.500h7M7 13h13M7 16h9M4 20.500h7M7 24h13M7 27h6" />}
+  </svg>
+);
+
+function Viewer({ id, call, here, onGone }: { id: string; call: () => Api; here: string; onGone: () => void }) {
   const [read, setRead] = useState<OneRead | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -189,24 +219,15 @@ function Viewer({ id, call, here, onClose, onGone }: { id: string; call: () => A
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, id]);
 
-  if (read === null || read.kind === "signedOut" || read.kind === "notFound") return <Card level={2} title={t.viewTitle}><RouteLoading label={t.loadingOne} /></Card>;
-  if (read.kind === "unavailable") {
-    return (
-      <Card level={2} title={t.viewTitle}>
-        <LoadAlert body={t.oneUnavailable} />
-        <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>{" "}<Button tone="quiet" onClick={onClose}>{t.viewClose}</Button></p>
-      </Card>
-    );
-  }
-  const m = read.material;
   return (
-    <Card level={2} title={`${t.viewTitle}: ${m.title}`}>
-      <p><Tag>{t.kind[m.kind]}</Tag>{" "}{m.locked && <Tag tone="warn">{t.locked}</Tag>}</p>
-      <div data-testid="material-text">
-        {linesOf(m.text).map((line, index) => (line === "" ? null : <p key={index} data-line={index} style={{ whiteSpace: "pre-wrap" }}>{line}</p>))}
-      </div>
-      <p><Button tone="quiet" onClick={onClose}>{t.viewClose}</Button></p>
-    </Card>
+    <div className={`${study.sheet} ${styles.sheet}`}>
+      {read === null || read.kind === "signedOut" || read.kind === "notFound" ? <RouteLoading label={t.loadingOne} />
+        : read.kind === "unavailable" ? <LoadAlert body={t.oneUnavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />
+          : (
+            <div data-testid="material-text" className={styles.text}>
+              {linesOf(read.material.text).map((line, index) => (line === "" ? null : <p key={index} data-line={index}>{line}</p>))}
+            </div>
+          )}
+    </div>
   );
 }
-

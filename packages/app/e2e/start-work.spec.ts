@@ -40,11 +40,11 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
   return seen;
 }
 
-/** STU-R07: the home row has one button, "Otvori zadatak"; "Započni rad" is on the task page it opens. */
+/** STU-R07: the home only leads to the work with a link; the button that starts it is on the task page it opens. */
 async function openTask(page: Page) {
   await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("button", { name: s.startFor.replace("{title}", TITLE) })).toHaveCount(0);
-  await page.getByRole("link", { name: /^Otvori zadatak/ }).click();
+  await page.getByRole("link", { name: /^Započni rad: / }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
 }
 
@@ -67,8 +67,7 @@ test("the student starts the work, refreshes, and the work is there; the row the
 
   // INT-31: a started work no longer offers "Započni rad"; its row opens the same work without a new start.
   await page.goto("/aplikacija/student/moji-zadaci");
-  // DIZ-ZADACI-SREDINA: a started work's row says "Nastavi".
-  await page.getByRole("link", { name: /^Nastavi: / }).first().click();
+  await page.getByRole("link", { name: /^Nastavi pisati: / }).first().click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await expect(startButton(page)).toHaveCount(0);
   expect(seen).toEqual({ starts: 1, made: 1 });

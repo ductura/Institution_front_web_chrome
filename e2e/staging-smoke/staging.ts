@@ -38,12 +38,17 @@ export async function guardWrites(context: BrowserContext) {
   };
 }
 
-/** Console errors and uncaught page errors, message text only. */
+/**
+ * Console errors and uncaught page errors, message text only. A failed request also names its path (never the
+ * address or the query), since the browser's message does not say what was asked for.
+ */
 export function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
+    if (message.type() !== 'error') return;
+    const failed = message.text().startsWith('Failed to load resource') ? ` ${safeLocation(message.location().url, webOrigin)}` : '';
+    errors.push(`console.error: ${message.text()}${failed}`);
   });
   return {
     expectNone(where: string) {

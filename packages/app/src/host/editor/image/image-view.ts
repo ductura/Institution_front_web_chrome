@@ -49,7 +49,7 @@ async function draw(canvas: HTMLCanvasElement, bytes: Blob): Promise<boolean> {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view: EditorView, getPos: () => number | undefined): NodeView {
+function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view: EditorView, getPos: () => number | undefined, grips: Set<() => void>): NodeView {
   let node = initial;
   const dom = document.createElement("figure");
   dom.setAttribute("data-image", "");
@@ -102,6 +102,14 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const source = document.createElement("small");
   // As in the sample paper (tools.js putImage): the picture first, its caption under it.
   dom.append(box, caption, status, source);
+  let cancel: (() => void) | undefined;
+  // As in Word: the handle belongs to a picture that is drawn and chosen. It stays while it has the focus or is dragged.
+  const chosen = () => view.state.selection instanceof NodeSelection && view.state.selection.from === getPos();
+  const grip = () => {
+    handle.hidden = !view.editable || picture.hidden || !(chosen() || cancel !== undefined || document.activeElement === handle);
+  };
+  grips.add(grip);
+  handle.addEventListener("blur", () => { queueMicrotask(grip); });
   const align = (): DragAlign => (node.attrs.align === "left" || node.attrs.align === "right" ? node.attrs.align : "center");
   const place = () => {
     box.style.marginLeft = align() === "left" ? "0" : "auto"; // right: auto on the left pushes it to the right edge
@@ -109,7 +117,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     handle.style.right = align() === "right" ? "auto" : "-14px";
     handle.style.left = align() === "right" ? "-14px" : "auto";
     handle.style.cursor = align() === "right" ? "nesw-resize" : "nwse-resize";
-    handle.hidden = !view.editable;
+    grip();
   };
   const display = (width: number) => {
     box.style.width = `${width}%`;
@@ -131,12 +139,14 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       inset: `${(-100 * crop.top) / down}% auto auto ${(-100 * crop.left) / across}%`,
     });
   };
-  const save = (width: number) => {
+  /** `select`: the picture is chosen afterwards even if the gesture took the selection away. */
+  const save = (width: number, select = chosen()) => {
     const at = getPos();
     if (!view.editable || at === undefined || view.state.doc.nodeAt(at) !== node || Number(node.attrs.widthPercent) === width) return;
-    view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width }));
+    const tr = view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, widthPercent: width });
+    // The new width replaces the node, which would drop the selection and the handle with it.
+    view.dispatch(select ? tr.setSelection(NodeSelection.create(tr.doc, at)) : tr);
   };
-  let cancel: (() => void) | undefined;
   handle.addEventListener("keydown", (event) => {
     if (!view.editable || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape" && cancel) { event.preventDefault(); event.stopPropagation(); cancel(); return; }
@@ -153,6 +163,8 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     event.stopPropagation();
     save(clampWidth(next));
   });
+  // A press on the handle would put the caret beside the picture (a mouse at once, a finger with its long press).
+  for (const press of ["mousedown", "touchstart"]) handle.addEventListener(press, (event) => { if (event.cancelable) event.preventDefault(); });
   handle.addEventListener("pointerdown", (event) => {
     const full = dom.clientWidth;
     if (cancel || !view.editable || getPos() === undefined || event.button > 0 || !full) return;
@@ -182,11 +194,12 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       handle.removeEventListener("lostpointercapture", end);
       if (handle.hasPointerCapture?.(id)) handle.releasePointerCapture(id);
       display(Number(node.attrs.widthPercent));
+      grip();
     };
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       reset();
-      if (e.type === "pointerup" && !reflowed()) save(width);
+      if (e.type === "pointerup" && !reflowed()) save(width, true);
     };
     cancel = reset;
     win?.addEventListener("resize", onResize);
@@ -198,7 +211,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
 
   let shown: string | null = null;
   let run = 0;
-  const release = () => { picture.hidden = true; picture.width = 0; picture.height = 0; cut(); };
+  const release = () => { picture.hidden = true; picture.width = 0; picture.height = 0; cut(); grip(); };
   const say = (message: string, alert: boolean) => {
     release();
     status.textContent = message;
@@ -217,6 +230,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
       const drawn = await draw(picture, new Blob([read.bytes as BlobPart], { type: read.mediaType }));
       if (mine !== run) return;
       cut();
+      grip();
       if (drawn) { status.textContent = ""; status.hidden = true; status.removeAttribute("role"); } else say(t.unavailable, true);
     } else if (read.kind === "ready") say(t.unavailable, true);
     else say(t[read.kind], true);
@@ -246,27 +260,20 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   return {
     dom,
     update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
-    stopEvent: (event) => event.target === handle && event.type === "keydown",
+    // The handle's own keys and gestures: ProseMirror would read a press on it as a click beside the picture.
+    stopEvent: (event) => event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type),
     ignoreMutation: () => true,
-    destroy: () => { cancel?.(); run++; release(); },
+    destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },
   };
 }
 
 /** Crta čvorove `image`; `load` se čita pri svakom crtanju. */
 export function imageViewPlugin(load: () => LoadAttachment | undefined): Plugin {
+  const grips = new Set<() => void>();
   return new Plugin({
     key: imageViewKey,
-    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos) } },
-    // A change of `editable` leaves unchanged node views alone, so the handles follow it here.
-    view: (view) => {
-      let editable = view.editable;
-      return {
-        update: (next) => {
-          if (next.editable === editable) return;
-          editable = next.editable;
-          for (const handle of next.dom.querySelectorAll<HTMLElement>("[data-image-resize]")) handle.hidden = !editable;
-        },
-      };
-    },
+    props: { nodeViews: { image: (node, view, getPos) => drawImage(node, load, view, getPos, grips) } },
+    // A change of the selection or of `editable` leaves unchanged node views alone, so the handles follow it here.
+    view: () => ({ update: () => { for (const grip of grips) grip(); } }),
   });
 }

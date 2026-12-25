@@ -34,7 +34,7 @@ async function openTasks(page: Page) {
   await expect(taskRow(page)).toBeVisible();
 }
 
-const taskRow = (page: Page) => page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" }).last();
+const taskRow = (page: Page) => page.locator(`#mz-${SECOND}`);
 
 /** Moves each CSS module's rules to the end in turn; returns how many modules there were and every box that changed. */
 async function reorder(page: Page) {
@@ -95,8 +95,8 @@ for (const width of [390, 1280]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openTasks(page);
     if (width === 1280) {
-      const pin = await taskRow(page).locator("button:has([data-art='pin'])").boundingBox();
-      expect([pin?.width, pin?.height]).toEqual([40, 40]);
+      const pin = await page.getByRole("region", { name: "Odabrani zadatak" }).locator("button:has([data-art='pin'])").boundingBox();
+      expect([pin?.width, pin?.height]).toEqual([36, 36]);
     }
     const result = await reorder(page);
     expect(result.modules).toBeGreaterThan(5);

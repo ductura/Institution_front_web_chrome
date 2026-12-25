@@ -12,7 +12,7 @@ it("keeps the confirmation anchored while Dialog animates translate", () => {
 });
 
 it.each([
-  "./courses/coursePage.module.css", "./courses/WorksPage.module.css",
+  "./courses/WorksPage.module.css",
   "./home/WeekPage.module.css", "./submission/revision-review/review.module.css",
 ])("uses shared feedback timing and respects both system and app motion preferences in %s", path => {
   const rules = parseCss(readFileSync(new URL(path, import.meta.url), "utf8"));

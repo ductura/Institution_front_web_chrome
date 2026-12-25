@@ -87,6 +87,7 @@ test("svijetla tema iz #2914: doslovne vrijednosti jednake su tokenima aplikacij
   assert.ok(/--fw-heading:\s*560/.test(svijetla) && odstupanja.includes("font-weight:560"));
   // Tamna tema ostaje kao u prototipu: sva pravila su samo za svijetlu.
   for (const pravilo of odstupanja.replace(/\/\*[\s\S]*?\*\//g, "").split("}").filter((p) => p.trim())) {
-    assert.ok(pravilo.trim().startsWith(":root[data-theme=light]"), `pravilo nije samo za svijetlu temu: ${pravilo.trim().slice(0, 60)}`);
+    // Izbornik „Više” (.su-glava) je razmještaj, ne tema; sve ostalo je samo za svijetlu temu.
+    assert.ok(/^(:root\[data-theme=light\]|\.d30 \.su-glava )/.test(pravilo.trim()), `pravilo nije samo za svijetlu temu: ${pravilo.trim().slice(0, 60)}`);
   }
 });

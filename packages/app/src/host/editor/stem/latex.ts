@@ -5,6 +5,7 @@ import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
 import { stemHr as m } from "./messages.hr";
 
@@ -142,7 +143,7 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
   });
   const label = `\\label{${labelOf("table", node.id)}}`;
   const caption = node.title ? `\\caption{${texEscape(node.title)}}${label}\n` : `${label}\n`;
-  const source = node.source ? `\n\\\\{\\small Izvor: ${texEscape(node.source)}}` : "";
+  const source = node.source ? `\n\\\\{\\small ${texEscape(sourceLine(node.source))}}` : "";
   return `\\begin{table}[htbp]\n\\centering\n${caption}\\begin{tabular}{|${"l|".repeat(cols)}}\n\\hline\n${rows.join("\n")}\n\\hline\n\\end{tabular}${source}\n\\end{table}`;
 }
 
@@ -171,7 +172,7 @@ function image(node: Extract<DocumentNodeV4, { type: "image" }>, ctx: Ctx): stri
     // adjustbox: trim is left bottom right top, as parts of the picture's own width and height; clip hides the rest.
     picture = `\\adjustbox{trim={${fraction(c.left)}\\width ${fraction(c.bottom)}\\height ${fraction(c.right)}\\width ${fraction(c.top)}\\height},clip,width=${width}\\textwidth}{\\includegraphics{${file.path}}}`;
   }
-  const source = node.source ? `\n{\\small Izvor: ${texEscape(node.source)}}` : "";
+  const source = node.source ? `\n{\\small ${texEscape(sourceLine(node.source))}}` : "";
   return `\\begin{figure}[htbp]\n${ALIGN[node.align]}\n${picture}\n\\caption{${node.title ? texEscape(node.title) : ""}}\\label{${labelOf("image", node.id)}}${source}\n\\end{figure}`;
 }
 

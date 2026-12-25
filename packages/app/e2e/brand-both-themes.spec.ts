@@ -89,7 +89,7 @@ test("the Studio dialog keeps the same name in both themes", async ({ page }) =>
   await studio(page);
   await page.getByRole("button", { name: "Studio", exact: true }).click();
   const frame = page.frameLocator('iframe[title="Ductura Studio"]');
-  await frame.getByRole("button", { name: "Nastavnik", exact: true }).click();
+  await frame.getByRole("button", { name: "Više", exact: true }).click();
   await frame.getByRole("button", { name: "Alati aplikacije" }).click();
   const logo = page.getByRole("dialog", { name: "Studio", exact: true }).locator("header [class*=logo]");
   await setTheme(page, "dark");

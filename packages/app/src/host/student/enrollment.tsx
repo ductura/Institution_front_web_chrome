@@ -3,18 +3,23 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client, with the host's base
 // on every link.
-import { Button, Card, PageFrame, PageState } from "@ductura/ui";
+import { Button, PageState } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../src/components/index.ts";
 import EnrolForm from "./enrol/EnrolForm";
-import styles from "./enrol/EnrolledCourse.module.css";
+import styles from "./enrol/Enrol.module.css";
+import { EnrolDesk } from "./enrol/EnrolDesk";
 import { courseHref, noticeHref, readCourse, type CourseRead } from "./enrol/course-read.ts";
 import { createApi, leaveFor, signInHref } from "../../../../../src/client/api.ts";
 import { studentHostHr as t } from "./i18n/messages.hr.ts";
 import { LoadAlert } from "../states/States";
 import { StudentDenied } from "./read/denied";
+import { courseSlot } from "./home/desk";
+import { coursePageText } from "./courses/messages.hr";
+import { LookPage } from "./look/Look";
+import look from "./look/look.module.css";
 
 import { hostText } from "../../text";
 import { nextPath } from "../../bases";
@@ -36,6 +41,11 @@ function useGo() {
  */
 let justEnrolled: string | null = null;
 
+function Frame({ title = t.student.enroll.title, sub, children }: { title?: string; sub?: string; children: ReactNode }) {
+  const { base } = useHost();
+  return <LookPage title={title} sub={sub} back={{ href: appHref(base, "/student/moji-kolegiji"), label: coursePageText.back }}>{children}</LookPage>;
+}
+
 /** "Upis u kolegij": the code form; after enrolment the next screen is the course's notice (PRODUCT §5 rule 6). */
 export function EnrollPage() {
   const { base } = useHost();
@@ -46,20 +56,13 @@ export function EnrollPage() {
     go(href, replace);
   };
   return (
-    <section className="page">
-      <PageFrame title={t.student.enroll.heading}>
-        <EnrolForm signInHref={signInHref(appHref(base, "/student/upis-u-kolegij"))} navigate={navigate} />
-      </PageFrame>
-    </section>
+    <Frame title={t.student.enroll.heading} sub={enrolText.sub}>
+      <EnrolForm signInHref={signInHref(appHref(base, "/student/upis-u-kolegij"))} navigate={navigate} />
+    </Frame>
   );
 }
 
 const c = t.student.enroll.course;
-
-/** Wave 4: the enrolled-course step in the shared page frame, its title the step's own. */
-function Frame({ children }: { children: ReactNode }) {
-  return <section className="page"><PageFrame title={t.student.enroll.title}>{children}</PageFrame></section>;
-}
 
 /**
  * The step between the enrolment and the notice: straight to the notice of the
@@ -92,21 +95,18 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
     if (read?.kind === "signedOut") leaveFor(signInHref(appHref(base, courseHref(courseId))));
     // go and base are stable for this page; the read is what moves on.
   }, [read]);
-  if (read === null || read.kind === "assignment" || read.kind === "signedOut") return <Frame><PageState kind="loading" label={hostText.loading} /></Frame>;
+  if (read === null || read.kind === "assignment" || read.kind === "signedOut") return <Frame><div className={look.state}><PageState kind="loading" label={hostText.loading} /></div></Frame>;
   // DIZ S-05 (KU4): 403 is not a read error; the heading and the way back, no further text.
-  if (read.kind === "denied") return <div className={`page ${styles.screen}`}><StudentDenied base={base} /></div>;
+  if (read.kind === "denied") return <div className="page"><StudentDenied base={base} /></div>;
   return (
     <Frame>
-      <Card level={2} title={enrolText.cardTitle}>
-        {/* KU3: "unavailable" is a read error, so an alert frame in the error colour; the others are plain statuses. */}
+      <EnrolDesk course={read.kind === "none" ? read.courseName : undefined} slot={read.kind === "none" && read.courseName ? courseSlot(read.courseName) : undefined}>
+        {/* KU3: "unavailable" is a read error, so an alert in the error colour; the others are plain statuses. */}
         {read.kind === "unavailable"
-          ? <LoadAlert body={c.unavailable} />
-          : <p className={styles.status} role="status">{c[read.kind]}</p>}
-        <div className={styles.links}>
-          {read.kind === "unavailable" ? <button type="button" className={styles.retryLink} onClick={() => setAttempt((n) => n + 1)}>{c.retry}</button> : null}
-          <Button tone="secondary" onClick={() => go("/student/upis-u-kolegij")}>{c.another}</Button>
-        </div>
-      </Card>
+          ? <LoadAlert body={c.unavailable} retry={{ label: c.retry, onRetry: () => setAttempt((n) => n + 1) }} />
+          : <p className={styles.say} role="status">{c[read.kind]}</p>}
+        <div className={styles.actions}><Button tone="secondary" onClick={() => go("/student/upis-u-kolegij")}>{c.another}</Button></div>
+      </EnrolDesk>
     </Frame>
   );
 }
