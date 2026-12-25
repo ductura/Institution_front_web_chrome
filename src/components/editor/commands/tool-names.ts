@@ -1,14 +1,18 @@
+import type { ToolCommand } from "./all-tools-logic";
+import { sampleTitle } from "./command-glyphs";
+
 /**
  * ED-POB-104, ED-POB-04: what Word and LibreOffice Writer call a tool, in Croatian and in English, by our command's id.
  * "Svi alati" searches these words and never shows them: the list keeps our own name. The Croatian names are those of
  * Microsoft's Croatian Word help and of LibreOffice's Croatian interface (libreoffice-l10n-hr 24.2), in the form a
- * student types them, with the everyday words beside them ("slova", "crta"). A name stands only where our tool does the same.
+ * student types them, with the everyday words beside them ("slova", "crta"). A name stands only where our tool does the same:
+ * no "copy", "paste" or "open", which mean something else there.
  */
 const NAMES: Readonly<Record<string, string>> = {
   // Umetanje, Reference
   cite: "umetni navod, citat, umetni citat, reference, insert citation, zotero, mendeley",
   newSource: "upravljanje izvorima, dodaj izvor, bibliografski unos, reference, manage sources, add new source",
-  "sample:bibliography": "bibliografija, citirana djela, popis literature, upravitelj izvora, reference, bibliography, works cited, references, source manager",
+  "sample:bibliography": "literatura, bibliografija, citirana djela, popis literature, upravitelj izvora, reference, bibliography, works cited, references, source manager",
   "sample:citationStyle": "stil navođenja, reference, citation style, apa, mla, chicago, harvard",
   "sample:importBib": "bibliografska baza podataka, reference, import references, bibtex, ris, zotero, mendeley",
   footnote: "umetni fusnotu, umetanje fusnote, bilješka ispod crte, reference, insert footnote",
@@ -27,7 +31,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "sample:pageBreak": "umetni prijelom stranice, ručni prijelom, prijelom odjeljka, prijelom sekcije, nova stranica, insert page break, section break, manual break",
   "sample:cover": "naslovna stranica, umetni naslovnicu, insert cover page, title page",
   "sample:bookmark": "knjižna oznaka, zabilješka, insert bookmark",
-  importFile: "tekst iz datoteke, otvori dokument, text from file, open, import",
+  importFile: "tekst iz datoteke, text from file, import",
   phrase: "brzi dijelovi, automatski tekst, quick parts, autotext",
   dictate: "diktiraj, diktat, dictate, voice typing",
   // Polazno
@@ -35,7 +39,7 @@ const NAMES: Readonly<Record<string, string>> = {
   redo: "vraćanje, redo, repeat",
   bold: "masno, debelo, bold",
   italic: "ukošeno, koso, italic",
-  underline: "podvučeno, crta ispod, underline",
+  "sample:underline": "podvučeno, crta ispod, underline",
   "sample:strike": "prekriženo, crta preko, strikethrough",
   "sample:sub": "subscript",
   "sample:sup": "potencija, superscript",
@@ -48,7 +52,7 @@ const NAMES: Readonly<Record<string, string>> = {
   numberedList: "numeriranje, popis brojeva, numbering, numbered list, ordered list",
   quote: "citat, block quote, blockquote",
   "sample:style": "stilovi, primijeni stil, naslov 1, odlomak, poravnaj, prored, styles, apply style, heading, paragraph, align, justify, line spacing",
-  "bar:look": "prenositelj oblikovanja, kopiraj oblikovanje, format painter, clone formatting, paste formatting",
+  "bar:look": "prenositelj oblikovanja, format painter, clone formatting",
   find: "traženje, zamjena, nađi i zamijeni, find and replace, search",
   chapter: "novi naslov, new heading",
   // Pregled, Prikaz, Raspored, Datoteka
@@ -59,7 +63,9 @@ const NAMES: Readonly<Record<string, string>> = {
   "sample:changes": "evidentiranje promjena, praćenje promjena, track changes",
   nextChange: "track changes, next change",
   prevChange: "track changes, previous change",
-  spellingToggle: "provjera pravopisa, automatska provjera pravopisa, spelling, spell check",
+  // The check runs by itself, so its name leads to the next mistake; the other entry switches it off.
+  spellingNext: "provjera pravopisa, spelling, spell check, next error",
+  spellingToggle: "automatska provjera, check spelling as you type",
   stats: "brojanje riječi, brojenje riječi, broj riječi, broj znakova, word count",
   "sample:readAloud": "read aloud, text to speech",
   "sample:mode:read": "način rada za čitanje, read mode",
@@ -70,11 +76,13 @@ const NAMES: Readonly<Record<string, string>> = {
   docx: "spremi kao, izvoz u word, save as, download, export",
   "sample:export": "spremi kao, izvezi, save as, export",
   print: "ispis dokumenta, isprintaj, pregled ispisa, izvoz u pdf, print preview, export as pdf",
-  copy: "kopiraj sve, copy all",
 };
 
 /** Every id with other names, for the test that each is a command of ours. */
 export const NAMED_TOOLS: readonly string[] = Object.keys(NAMES);
 
-/** The other names of a command, or an empty text. */
-export const toolNames = (id: string): string => NAMES[id] ?? "";
+/** The commands as the dialog shows and searches them: the sample's own name, the label it replaced, and the other names. */
+export const withToolNames = (commands: readonly ToolCommand[]): ToolCommand[] => commands.map((command) => ({
+  ...command, label: sampleTitle(command.id, command.label), was: command.label,
+  also: [command.also, NAMES[command.id]].filter(Boolean).join(", "),
+}));

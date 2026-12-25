@@ -1,16 +1,30 @@
+// @vitest-environment jsdom
 // ED-POB-104, ED-POB-04: "Svi alati" finds a tool by the name Word and LibreOffice use, and marks the one the student means.
-import { describe, expect, it } from "vitest";
+// The list is the page's own: the palette's commands with the tool row's, everything on the page offered.
+import { Editor } from "@tiptap/core";
+import { afterAll, describe, expect, it } from "vitest";
 
+import { createEditorExtensionsV4 } from "@/editor";
+import { offerToolbarAction, type ToolbarPaletteRequest } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { firstTool, toolSections, type ToolCommand } from "./all-tools-logic";
-import { commandGlyph } from "./command-glyphs";
-import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
-import { NAMED_TOOLS, toolNames } from "./tool-names";
+import { withBarEntries } from "./bar-entries";
+import { EDITOR_DIALOGS, offerDialog } from "./dialog-request";
+import { paletteActions } from "./palette";
+import { NAMED_TOOLS, withToolNames } from "./tool-names";
+import { offerWorkHistory } from "./work-history-event";
 
-/** Every command the sample lists, under our id where ours answers, and our own structure view, all able to run. */
-const commands: ToolCommand[] = [
-  ...SAMPLE_COMMANDS.map((entry) => ({ id: entry.ours ?? sampleEntryId(entry), label: entry.name, group: entry.group as string })),
-  { id: "outline", label: "Struktura rada", group: "Pregled" },
-].map((command) => ({ ...command, also: toolNames(command.id) }));
+const ON_ROW: ToolbarPaletteRequest[] = ["sheetToc", "dictate", "characters", "citation", "diff", "structure"];
+const withdraw = [...EDITOR_DIALOGS.map((name) => offerDialog(name)), ...ON_ROW.map((name) => offerToolbarAction(name)), offerWorkHistory()];
+const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(), content: {
+  type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2" }, content: [{ type: "text", text: "Ogledni redak." }] }] } });
+const BAR = [{ id: "look", label: "Prenesi oblikovanje", run: () => {} }, { id: "underline", label: "Podcrtano", run: () => {} }];
+/** A chapter and a source of the work, which Enter would jump to or cite. */
+const OWN_TEXT: ToolCommand[] = ["Usporedba obrazovnih sustava", "Pregled hrvatske povijesti", "Način života u gradu", "Opis istraživanja", "Kompost"]
+  .map((label, at) => ({ id: at === 3 ? "heading:1" : `source:${at}`, label, group: at === 3 ? "Poglavlja" : "Izvori", searchOnly: true }));
+const listed = withBarEntries(paletteActions(editor, () => {}, () => {}), BAR, "Naredbe");
+const commands = withToolNames([...listed.map((command) => ({ ...command, disabled: false })), ...OWN_TEXT]);
+afterAll(() => { withdraw.forEach((take) => take()); editor.destroy(); });
+
 const search = (query: string, from = commands) => toolSections(from, query, [], "Nedavno").flatMap((section) => section.items);
 const marked = (query: string, from = commands) => {
   const items = search(query, from);
@@ -18,8 +32,9 @@ const marked = (query: string, from = commands) => {
 };
 
 describe("other programs' names", () => {
-  it("belong to commands of ours only", () => {
-    for (const id of NAMED_TOOLS) expect(commandGlyph(id), id).not.toBe(commandGlyph("unknown-id"));
+  it("belong to commands the palette lists", () => {
+    const ids = new Set(listed.map(({ id }) => id));
+    expect(NAMED_TOOLS.filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it.each([
@@ -30,9 +45,11 @@ describe("other programs' names", () => {
     ["tablica sadrzaja", "sheetToc"], ["Table of Contents", "sheetToc"],
     ["hiperveza", "sample:link"], ["jednadzba", "sample:math"], ["simbol", "specialChar"],
     ["Očisti oblikovanje", "sample:clean"], ["change case", "sample:transform"],
-    ["Bibliografija", "sample:bibliography"], ["word count", "stats"], ["brojenje riječi", "stats"],
+    ["Bibliografija", "sample:bibliography"], ["literatura", "sample:bibliography"],
+    ["word count", "stats"], ["brojenje riječi", "stats"],
     ["margine", "sample:page"], ["Navigation pane", "outline"], ["track changes", "sample:changes"],
     ["bold", "bold"], ["numbering", "numberedList"], ["find and replace", "find"],
+    ["underline", "sample:underline"], ["format painter", "bar:look"],
   ])("%s marks %s", (query, id) => { expect(marked(query)).toBe(id); });
 
   it("lists every tool of Word's Reference tab for that word", () => {
@@ -40,18 +57,37 @@ describe("other programs' names", () => {
     expect(ids).toEqual(expect.arrayContaining(["cite", "newSource", "footnote", "xref", "sheetToc", "sample:bibliography"]));
   });
 
-  it("never push our own names aside", () => {
-    for (const entry of commands) {
-      const label = search(entry.label)[firstTool(search(entry.label), entry.label)]?.label;
-      expect(label?.toLowerCase(), entry.label).toContain(entry.label.toLowerCase());
+  it("never push our own names aside, the replaced ones included", () => {
+    const folded = (value: string) => value.toLocaleLowerCase("hr");
+    for (const command of commands.filter(({ searchOnly }) => !searchOnly)) {
+      const items = search(command.label);
+      expect(folded(items[firstTool(items, command.label)]!.label), command.label).toBe(folded(command.label));
     }
+    expect(marked("komentar")).toBe("comment");
     expect(marked("tablica")).toBe("table");
     expect(marked("popis")).toBe("bulletItem");
   });
 
+  it("stand before the student's own chapters and sources, whose Enter would write into the text", () => {
+    expect(marked("usporedba")).toBe("compare");
+    expect(marked("pregled")).not.toMatch(/^(source|heading):/u);
+    expect(marked("način")).toBe("focus");
+    expect(marked("kompost")).toBe("source:4");
+  });
+
+  it("lead from the spelling check to the next mistake, never to its switch", () => {
+    for (const query of ["provjera", "provjera pravopisa", "spelling", "spell check"]) expect(marked(query), query).not.toBe("spellingToggle");
+    expect(marked("provjera pravopisa")).toBe("spellingNext");
+  });
+
+  it("leave out words that mean something else there", () => {
+    expect(marked("paste")).toBeUndefined();
+    expect(marked("open")).toBeUndefined();
+  });
+
   it("mark nothing that cannot run", () => {
-    const off = commands.map((command) => ({ ...command, disabled: command.id === "footnote" || command.id === "toFootnote" }));
-    expect(marked("umetni fusnotu", off)).toBeUndefined();
-    expect(marked("caption", commands.map((command) => ({ ...command, disabled: command.id === "table" })))).toBe("image");
+    const off = (...ids: string[]) => commands.map((command) => ({ ...command, disabled: ids.includes(command.id) }));
+    expect(marked("umetni fusnotu", off("footnote"))).toBeUndefined();
+    expect(marked("caption", off("table"))).toBe("image");
   });
 });

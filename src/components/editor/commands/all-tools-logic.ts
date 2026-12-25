@@ -23,8 +23,8 @@ export const MAX_RECENT = 4;
 /** Chapters and sources are shown for a typed query only, and no more than this many, so a long work stays one screen. */
 export const MAX_SEARCH_ONLY = 20;
 
-/** `also`: other words a command is found by and never shown, so a student who types a tool's old name still gets it. */
-export type ToolCommand = Command & { also?: string };
+/** Words a command is found by and never shown: `was`, its own label where the sample's name replaced it, and `also`, other names. */
+export type ToolCommand = Command & { was?: string; also?: string };
 
 export type ToolSection = { title: string; items: ToolCommand[]; recent?: true };
 
@@ -40,7 +40,7 @@ export function toolSections(commands: readonly ToolCommand[], query: string, re
   let searchOnly = 0;
   const shown = commands.filter((command) => {
     if (command.searchOnly && !typed) return false;
-    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.also ?? ""}`)) return false;
+    if (!match(`${command.label} ${command.hint ?? ""} ${command.group} ${command.was ?? ""} ${command.also ?? ""}`)) return false;
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const byId = new Map(shown.map((command) => [command.id, command]));
@@ -54,17 +54,22 @@ export function toolSections(commands: readonly ToolCommand[], query: string, re
 }
 
 /**
- * The entry a typed query marks, and Enter runs, among those that can run: one with a word of its own name that starts so,
- * else one with another name that starts so, else the first that merely holds the letters. So "opis" marks the table with
- * its caption and not "Popis", and another program's name never pushes our tool of that very name aside; -1 when none can run.
+ * The entry a typed query marks, and Enter runs: the tool of that very name, else one with a word that starts so, our own
+ * names before other programs'; else the first that merely holds the letters. So "opis" marks the table with its caption and
+ * not "Popis", and a chapter or a source, whose Enter would write into the text, never stands before a tool found by name.
  */
 export function firstTool(items: readonly ToolCommand[], query: string): number {
-  const words = (value: string) => ` ${foldSearch(value).trim().replace(/\s+/g, " ")}`;
+  const words = (value: string) => foldSearch(value).trim().replace(/\s+/g, " ");
   const typed = words(query);
-  const at = (text: (command: ToolCommand) => string) => items.findIndex((command) => !command.disabled && words(text(command)).includes(typed));
-  const own = at((command) => command.label);
-  const other = own < 0 ? at((command) => command.also ?? "") : own;
-  return other < 0 ? items.findIndex((command) => !command.disabled) : other;
+  const own = (command: ToolCommand) => [command.label, command.was ?? ""];
+  const other = (command: ToolCommand) => (command.also ?? "").split(",");
+  const same = (name: string) => words(name) === typed;
+  const starts = (name: string) => ` ${words(name)}`.includes(` ${typed}`);
+  for (const [names, fits] of [[own, same], [other, same], [own, starts], [other, starts]] as const) {
+    const at = items.findIndex((command) => !command.disabled && !command.searchOnly && names(command).some(fits));
+    if (at >= 0) return at;
+  }
+  return items.findIndex((command) => !command.disabled);
 }
 
 /** Arrow keys over the runnable items; wraps; -1 when none can run. */
