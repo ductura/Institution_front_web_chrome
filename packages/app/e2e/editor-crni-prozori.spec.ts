@@ -74,3 +74,21 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
   for (const [name, colour] of seen) console.log(`PROZOR|${name}|${colour}`);
   expect([...new Set(grey)]).toEqual([]);
 });
+
+test("the panels of a phone stand on the same black, their feet too", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWork(page);
+  for (const name of ["Sadržaj", "Izvori", "Mentor", "Provjera"]) {
+    await page.getByRole("button", { name, exact: true }).last().click();
+    const panel = page.locator("dialog[data-drawer-side][open]");
+    await expect(panel, name).toBeVisible();
+    expect((await windows(page)).filter((found) => !found.black), name).toEqual([]);
+    // A head or a foot of the panel: a part as wide as the panel, with its own ground.
+    const own = await panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")]
+      .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > el.getBoundingClientRect().width * 0.95)
+      .map((part) => getComputedStyle(part).backgroundColor).filter((colour) => colour !== "rgba(0, 0, 0, 0)" && colour !== getComputedStyle(el).backgroundColor));
+    expect(own, name).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  }
+});
