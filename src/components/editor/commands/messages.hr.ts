@@ -110,6 +110,14 @@ export const editorCommandsHr = {
     best: "Najbolje se podudara",
     tabs: "Vrste alata",
     exportTab: "Izvezi",
+    // The entries in the window (tool-forms.tsx); the three forms of a number: 1, 2 to 4, 5 and more.
+    size: "Veličina tablice",
+    rows: ["redak", "retka", "redaka"],
+    columns: ["stupac", "stupca", "stupaca"],
+    noteAt: "Broj dolazi na mjesto kursora",
+    noteText: "Tekst fusnote",
+    notePlaceholder: "Upišite objašnjenje",
+    noteInvalid: "Unesite do 2.000 vidljivih znakova.",
     // NAR-2: what a grey tool waits for (tool-line.ts).
     select: "Prvo označite tekst.",
     inLink: "Prvo kliknite u poveznicu.",

@@ -125,6 +125,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
   "editor/commands/replay-command.tsx", // ED-OGL-TRAKA: a hook with the hidden link of "Reprodukcija rada", not a screen. Lowercase file name, see ogl-dialog/parts.tsx.
+  "editor/commands/tool-forms.tsx", // SVI-ALATI: the two short entries inside AllTools, not a screen; seen in its own entry.
   "editor/commands/tool-sheets.tsx", // SVI-ALATI: the small drawings inside AllTools, not a screen; seen in its own entry.
   "editor/ogl-dialog/parts.tsx", // ED-OGL: helper module, not a screen. Its lowercase file name can never match an exported component name, so the scan cannot take it; its pieces show inside the OglModal entry.
   "editor/panels/icons.tsx", // ED-OGL: helper module (icon set), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its icons show inside the WorkHead entry.
