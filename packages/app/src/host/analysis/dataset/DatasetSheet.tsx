@@ -1,6 +1,6 @@
 import type { DataTableColumn } from "@ductura/ui";
 
-import { RuledTable } from "../../student/study/RuledTable";
+import { RuledTable } from "../../shared/ruled-table/RuledTable";
 import study from "../../student/study/study.module.css";
 import look from "../look.module.css";
 import { formatNumber } from "../result/format";
