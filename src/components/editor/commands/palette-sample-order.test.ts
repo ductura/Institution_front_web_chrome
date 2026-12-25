@@ -16,6 +16,7 @@ import { toolSections } from "./all-tools-logic";
 import { commandGlyph, sampleTitle } from "./command-glyphs";
 import { offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
+import { GROUP, SAME } from "./bar-entries";
 import { COMMAND_GROUP } from "./palette-groups";
 import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
 import { TOOL_ABOUT } from "./tool-about";
@@ -48,7 +49,8 @@ describe("Svi alati", () => {
   it("knows the place, the sentence and the button of every tool the palette may ever list", () => {
     const placed = TOOL_SHELVES.flatMap((shelf) => shelf.keys);
     expect(new Set(placed).size).toBe(placed.length);
-    const every = [...Object.keys(COMMAND_GROUP), ...SAMPLE_COMMANDS.map(sampleEntryId), ...sections().actions.filter((a) => !a.searchOnly).map((a) => a.id)].map(toolKey);
+    const every = [...Object.keys(COMMAND_GROUP), ...SAMPLE_COMMANDS.map(sampleEntryId), ...sections().actions.filter((a) => !a.searchOnly).map((a) => a.id),
+      ...Object.keys(GROUP).filter((id) => !(id in SAME)).map((id) => `bar:${id}`)].map(toolKey);
     for (const id of new Set(every)) {
       expect(placed, id).toContain(id);
       expect(TOOL_ABOUT[id]?.[0], id).toMatch(/^\p{Lu}.*\.$/u);

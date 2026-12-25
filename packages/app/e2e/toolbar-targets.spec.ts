@@ -258,7 +258,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   const focus = surface.locator('button[data-tool="focus"]');
   await expect(focus).toBeVisible();
   await expect(bar.locator('button[data-tool-bar="focus"]')).toHaveCount(0);
-  await expect(surface.locator('button[data-tool="comment"]')).toHaveAttribute("data-folded", "");
+  await expect(surface.locator('button[data-tool="hole"]')).toHaveAttribute("data-folded", "");
   // Više belongs to the formatting toolbar in the DOM but sits beside Fokus on the screen.
   const extent = await surface.evaluate((element) => {
     const tools = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
@@ -276,8 +276,9 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
     };
   });
   // ED-OGL-12: the style control is the "block" button. ED-TRAKA-OGLEDNI: as in the sample's row, subscript, superscript
-  // and clear formatting (ED-OGL-17) are in Više, not on the bar.
-  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // and clear formatting (ED-OGL-17) are in Više, not on the bar. Uredjivac-paneli: numbered lists, footnote, table, comment
+  // and special characters stand on it; alignment joins them in a work that stores it (v5).
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "numberedList", "quote", "cite", "footnote", "table", "comment", "char", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;

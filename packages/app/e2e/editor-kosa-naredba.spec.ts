@@ -90,7 +90,7 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await expect(editor.locator("h1", { hasText: "Ogledni naslov" })).toHaveCount(1);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/stranica");
-  await expect(page.getByRole("option", { selected: true })).toContainText("/prijelom");
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("/prijelom");
   await page.keyboard.press("Enter");
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });

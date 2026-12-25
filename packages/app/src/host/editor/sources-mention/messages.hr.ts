@@ -24,6 +24,7 @@ export const sourcesMentionHr = {
   addSource: "Dodaj izvor",
   newSource: "Novi izvor",
   importSources: "Uvezi BibTeX ili RIS",
+  manage: "Uredi izvore",
   syncSources: "Uskladi literaturu",
   added: "Izvor je dodan.",
   scope: "Opseg izvora",

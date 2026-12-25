@@ -26,12 +26,13 @@ async function mount(readOnly = false) {
 const ids = (el: HTMLElement) => [...el.querySelectorAll("[data-command]")].map((b) => b.getAttribute("data-command"));
 
 describe("WorkHead", () => {
-  it("opens with the title row and the name of the work, then the sample's rows in its order", async () => {
+  it("opens with the title row and the name of the work, then every row of the sample in three groups", async () => {
     const el = await mount();
     expect(el.querySelector("h3")?.textContent).toBe("Rad");
     expect(el.textContent).toContain("Pokusni rad");
-    expect(ids(el)).toEqual(["works", "lekta", "facts", "rules", "structure", "planner", "history", "changes", "compare", "origin",
+    expect(ids(el)).toEqual(["facts", "rules", "structure", "planner", "lekta", "works", "history", "changes", "compare", "origin",
       "minutes", "templates", "export", "submit", "visibility"]);
+    expect([...el.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Ovaj rad", "Povijest", "Predaja"]);
   });
 
   it("leaves out the submission on a work that cannot be handed in", async () => {

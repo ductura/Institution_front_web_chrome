@@ -29,6 +29,10 @@ import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
 import { offerToolRules } from "@/components/editor/commands/tool-rules";
+import { sampleAHr } from "@/components/editor/commands/sample-a.messages.hr";
+import { PARAGRAPH_ALIGNMENTS } from "../../../../../editor-core/src/document/document/schema";
+import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
+import { alignmentOf, alignSelection } from "../ogl-naredbe-a/ParagraphLayout";
 import { crossReferenceMessages } from "@/components/editor/crossref/messages.hr";
 import { useV3EditorDialogs, type FootnoteDialogComponent } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { EditorCitationSettings } from "@/components/editor/parts/EditorCitationSettings";
@@ -365,12 +369,13 @@ function Menu({ label, tool, items, onSelect, onOpen }: {
           e.currentTarget.focus({ preventScroll: true });
           if (onOpen) { onOpen(); return; }
           setAnchor({ x: folded ? b.left + b.width / 2 : b.left, y: b.bottom });
-        }}>{label}{onOpen ? null : <span data-menu-caret="" aria-hidden="true"> ▾</span>}</Button>
+        }}>{label}{onOpen || tool === "align" ? null : <span data-menu-caret="" aria-hidden="true"> ▾</span>}</Button>
       {layer ? createPortal(menu, layer) : menu}
     </>
   );
 }
 
+const alignHr = sampleAHr.style.layout;
 const TYPING_EVENTS = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
 
 /** The editor's state, read again on every transaction and kept when nothing changed (the host has no @tiptap/react). */
@@ -383,6 +388,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
+    alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
     citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
   });
   const [state, setState] = useState(snapshot);
@@ -808,12 +814,24 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const ownOnly = (rows: MenuRow[]) => (personal ? rows.filter((row) => !("id" in row) || !ASSIGNMENT_ONLY.has(row.id)) : rows);
   const overflowTools = (
     <>
+      {live(editor) && isEditorV5(editor) && <Menu label={alignHr.alignment} tool="align"
+        items={PARAGRAPH_ALIGNMENTS.map((id) => ({ id, label: `${state.alignment === id ? "✓ " : ""}${alignHr[id]}`, disabled: !writeOk || state.alignment === null }))}
+        onSelect={(id) => {
+          const align = PARAGRAPH_ALIGNMENTS.find((a) => a === id);
+          if (align && writeOk) alignSelection(editor, align);
+        }} />}
       {/* The framed toolbar separates the panel toggle from history and keeps Navod and Umetni together. */}
       <span data-tool-sep={inBar ? "leading" : ""} aria-hidden="true" />
       <Button tone="quiet" data-tool="cite" title={needsAssignment ?? toolbarBehaviourHr.barCiteTip} disabled={!writeOk || personal}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
+      <Button tone="quiet" data-tool="footnote" title={t.toolbar.insertItems.footnote} disabled={!writeOk || !v3.openInsert}
+        onClick={() => v3.openInsert?.("footnote")}>{t.toolbar.insertItems.footnote}</Button>
+      <Button tone="quiet" data-tool="table" title={table.availability.enabled ? t.toolbar.insertItems.table : table.availability.reason} disabled={!writeOk || !table.availability.enabled}
+        onClick={() => table.open()}>{t.toolbar.insertItems.table}</Button>
       {!personal && <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
         onClick={startComment}>{toolbarBehaviourHr.barComment}</Button>}
+      <Button tone="quiet" data-tool="char" title={t.toolbar.specialChar} disabled={!writeOk}
+        onClick={() => setDialog("characters")}>{t.toolbar.specialChar}</Button>
       <Button tone="quiet" data-tool="hole" title={toolbarBehaviourHr.barHoleTip} disabled={!writeOk}
         onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}

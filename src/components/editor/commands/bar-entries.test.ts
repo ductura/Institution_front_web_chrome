@@ -90,7 +90,7 @@ describe("Svi alati with the tool row's entries", () => {
   const ROW_NAME: Record<string, string> = {
     undo: "Poništi", redo: "Ponovi", bold: "Podebljano", italic: "Kurziv", underline: "Podcrtano", bulletList: "Popis", numberedList: "Numerirani popis",
     quote: "Blok-citat", strike: "Precrtano", sub: "Indeks", sup: "Eksponent", clean: "Ukloni oblikovanje", marker: "Marker",
-    "row:cite": "Navod", "row:comment": "Komentar", "row:hole": "Za provjeru", "row:find": "Traži", "row:focus": "Fokus", "row:export": "Izvezi",
+    "row:cite": "Navod", "row:footnote": "Fusnota", "row:table": "Tablica", "row:char": "Posebni znak", "row:comment": "Komentar", "row:hole": "Za provjeru", "row:find": "Traži", "row:focus": "Fokus", "row:export": "Izvezi",
     "reading-settings": "Prikaz i čitanje", customise: "Prilagodi alate",
     ...Object.fromEntries([["lekta", "Lekta"], ["reading-view", "Čitanje"], ["self-note", "Poruka sebi"]].map(([id, name]) => [`phone:${id}`, name])),
   };

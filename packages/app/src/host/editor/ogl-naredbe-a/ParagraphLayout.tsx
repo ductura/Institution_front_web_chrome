@@ -23,16 +23,34 @@ function selected(editor: Editor) {
   });
   const first = rows[0];
   if (!first) return null;
-  return { doc, selection, rows,
-    alignment: rows.every((r) => r.alignment === first.alignment) ? first.alignment : "",
+  const alignment: ParagraphAlign | "" = rows.every((r) => r.alignment === first.alignment) ? first.alignment : "";
+  return { doc, selection, rows, alignment,
     indent: rows.every((r) => r.indent === first.indent) ? String(first.indent) : "",
   };
+}
+
+/** The alignment shared by the selected paragraphs ("" when mixed); null where paragraphs carry none or no paragraph is selected. */
+export const alignmentOf = (editor: Editor | null): ParagraphAlign | "" | null => (editor ? selected(editor)?.alignment ?? null : null);
+
+/** Aligns the selected paragraphs in one undo step; false when none is selected or the work cannot be changed. */
+export function alignSelection(editor: Editor | null, align: ParagraphAlign): boolean {
+  const target = editor?.isEditable ? selected(editor) : null;
+  if (!editor || !target) return false;
+  const tr = closeHistory(editor.state.tr);
+  for (const { pos, alignment } of target.rows) {
+    if (alignment !== align) tr.setNodeMarkup(pos, undefined, { ...target.doc.nodeAt(pos)!.attrs, align: align === "left" ? null : align });
+  }
+  if (tr.docChanged) {
+    if (editor.state.storedMarks) tr.setStoredMarks(editor.state.storedMarks);
+    editor.view.dispatch(tr);
+  }
+  return true;
 }
 
 /** A single undo step. Mixed values are kept until explicitly changed. */
 export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [target] = useState(() => selected(editor));
-  const [alignment, setAlignment] = useState(target?.alignment ?? "");
+  const [alignment, setAlignment] = useState<string>(target?.alignment ?? "");
   const [indent, setIndent] = useState(target?.indent ?? "");
   const [stale, setStale] = useState(false);
   if (!target) return null;
