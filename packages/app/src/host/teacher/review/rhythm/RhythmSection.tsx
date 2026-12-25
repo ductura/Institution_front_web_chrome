@@ -48,6 +48,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
   const [pages, setPages] = useState(1);
   const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts, region) : []), [state, region]);
   const shown = visibleRows(rows, pages);
+  if (state.kind === "off") return null;
   const body = (
       <div data-part="rhythm" data-state={state.kind}>
         <p className="note">{t.intro}</p>
@@ -61,6 +62,7 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
           </>
           : rows.length === 0 ? <p className="note">{t.empty}</p>
           : <>
+            <p>{t.usual}</p>
             <p className="meta">{t.part}</p>
             <DataTable caption={t.caption(shown.length, rows.length)} columns={COLUMNS} rows={shown} rowKey={(row) => row.id} empty={t.empty} />
             {shown.length < rows.length && <Button tone="secondary" onClick={() => setPages((n) => n + 1)}>{t.more}</Button>}

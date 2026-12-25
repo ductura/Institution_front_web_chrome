@@ -8,6 +8,7 @@ import { LinkArrow, reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { duration } from "../n10/model";
+import { rhythmMessages as rhythm } from "../review/rhythm/messages.hr";
 import { workFrameMessages as text } from "./messages.hr";
 import { totals } from "./timeline-model";
 import styles from "./timeline.module.css";
@@ -59,7 +60,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
         {replayHref && <MiniSessions key={documentId} rows={rows} replayHref={replayHref} replayOrigin="work" selected={0} />}
         <WorkShare documentId={documentId} />
         </div>
-        <p className={styles.note}>{text.timelineNote}</p>
+        <p className={styles.note}>{text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${rhythm.usual}`}</p>
       </>}
     </section>
   );

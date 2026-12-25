@@ -98,7 +98,7 @@ export const workFrameMessages = {
   typedIn: "svih zabilježenih unosa u radu upisano u Ducturi",
   typedOf: (part: number, basis: number): string => `${groupHr(part)} od ${groupHr(basis)} ${pluralHr(basis, "znaka", "znaka", "znakova")}`,
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
-  timelineNote: "Brojke su podatak, ne presuda: tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
+  timelineNote: "Brojke su podatak, ne presuda.",
   timelineEmpty: "Još nema zabilježenih sesija.",
   perMinute: (n: number): string => `${n} riječi/min`,
   notGiven: "nije dostupno",

@@ -10,6 +10,7 @@ import { FAKE_SUMMARY } from "../n10/fake-port";
 import WorkOverview from "./WorkOverview";
 import { overviewMessages as m } from "./messages.hr";
 import { workFrameMessages as text } from "../n06/messages.hr";
+import { rhythmMessages } from "../review/rhythm/messages.hr";
 import { readTimelineWords } from "../n06/timeline-read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,6 +60,7 @@ it("says that a version was restored, in the session, at its share and at the to
 it("says nothing of restores when there were none, and shows the speed", async () => {
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
+  expect(shown).toContain(rhythmMessages.usual);
   expect(shown).not.toMatch(/vraćen/i);
 });
 
@@ -73,7 +75,9 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
   const shown = await draw({ sessionRestores: restores(true) }, false);
   expect(shown).toContain(m.restoredWords);
   expect(shown).toContain(text.sRestored);
-  expect(shown).not.toMatch(/brzin|riječi\/min/i);
+  expect(shown).toContain(text.timelineNote);
+  // R-124: no words about pauses or rhythm where neither is shown.
+  expect(shown).not.toMatch(/brzin|riječi\/min|pauz|ritm/i);
 });
 
 it("still says that a version was restored while the words of the sessions are not known", async () => {

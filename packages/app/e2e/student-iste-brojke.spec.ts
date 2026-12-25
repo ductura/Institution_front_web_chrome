@@ -76,6 +76,8 @@ for (const width of [390, 1280]) {
     await expect(figures.getByText("Ritam tipkanja: 1 niz, srednji razmak među tipkama 210 ms")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     await window.getByRole("heading", { name: "Ritam unosa" }).click();
+    // R-124: the same words stand beside the pause and beside the raw gaps.
+    await expect(window.getByText(/Pauze i promjene ritma uobičajene su pri pisanju\./)).toHaveCount(2);
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);
@@ -107,6 +109,8 @@ test("with the rhythm switched off the student sees neither speed, pauses nor rh
   await expect(figures.getByText("Brzina")).toHaveCount(0);
   await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
+  await expect(window.getByText(/uobičajene su pri pisanju/)).toHaveCount(0);
+  await expect(window.getByRole("heading", { name: "Ritam unosa" })).toHaveCount(0);
 });
 
 // PRODUCT §5 rule 5: the student's window holds what the teacher's page holds, from the same record.
