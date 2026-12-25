@@ -48,6 +48,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   // The numbered item and the link mark are in the v4 document only.
   { id: "bulletList", group: "writing", label: "Popis", keys: "Mod+Shift+8", writes: true },
   { id: "numberedList", group: "writing", label: "Numerirani popis", keys: "Mod+Shift+7", writes: true, v4: true },
+  { id: "quote", group: "writing", label: "Blok-citat", keys: "Mod+Shift+9", writes: true },
   { id: "link", group: "writing", label: "Poveznica na označeni tekst", keys: "Mod+Shift+K", writes: true, v4: true },
   { id: "pageBreak", group: "writing", label: "Prijelom stranice", keys: "Mod+Enter", writes: true, v4: true },
   // The prototype order (toolbar2.js KEYS); Odlomak and Naslov 1 to 3 are app shortcuts the prototype does not list.

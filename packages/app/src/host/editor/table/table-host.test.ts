@@ -153,7 +153,7 @@ describe("drawn table", () => {
     editor!.chain().insertTable({ rows: [["a", "b"]], header: false, title: "Prihodi", source: "izrada autora" }).run();
     const html = editor!.getHTML();
     expect(html).toMatch(/<table><caption>Prihodi<\/caption><tbody>/);
-    expect(html).toMatch(/<\/table><p data-table-source="">izrada autora<\/p>/);
+    expect(html).toMatch(/<\/table><p data-table-source="">Izvor: izrada autora<\/p>/);
   });
 });
 

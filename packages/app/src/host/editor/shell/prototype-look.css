@@ -21,8 +21,11 @@
    globals.css), so the paper stays like Word's and in the faculty's format. Lines (--rule, --rule-2) keep 3:1. */
 :root[data-editor-look]:not([data-theme="light"]) {
   --ground: #191a1a;
+  /* CRNI-DIJALOZI (Daniel, 25 Dec 2026): every window, menu and small plate of the editor is near black, like the tools
+     row, with gold details. One value, --menu-ground (@ductura/ui tokens.css); --raised (popovers, plain dialogs, cards over
+     the sheet) is the same ground. */
+  --raised: var(--menu-ground);
   --chrome: #222323;
-  --raised: #2c2d2c;
   --card: #292a29;
   --hover: #343532;
   --selected: #3a352c;
@@ -47,6 +50,10 @@
   --glass-rim: var(--line);
   --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
+/* The panels that open over the sheet (phone, narrow window): their heads and feet stand on the same black. */
+:root[data-editor-look]:not([data-theme="light"]) dialog[data-drawer-side] { --chrome: var(--menu-ground); }
+/* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
+:root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
 :root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
@@ -368,7 +375,8 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
 /* A keyboard entry cue in the margin leaves the paper and the selection untouched.
    Returning the caret from a dialog, toolbar or citation must not frame the document. */
-:root[data-editor-look] .editor-surface .ProseMirror.manuscript:focus { outline: none; }
+/* The text and a table cell show where one writes by the caret, as Word does. */
+:root[data-editor-look] .editor-surface :is(.ProseMirror.manuscript, .ProseMirror :is(td, th)[data-row]):focus { outline: none; }
 :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-manuscript-entry="keyboard"]:focus {
   box-shadow: -3px 0 currentColor;
 }
@@ -900,7 +908,7 @@
 }
 
 /* Keep keyboard focus visible on all other controls, including on scaled sheets. */
-:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript) {
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript, td[data-row], th[data-row]) {
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }
