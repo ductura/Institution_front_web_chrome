@@ -290,3 +290,101 @@ it("22: the work is written by one again: taking the server's version keeps ever
   expect((await journal.readReturned(DOC)).flatMap((copy) => copy.returned.map(({ text }) => text))).toEqual(["prvo ", "drugo "]);
   expect((await peek(journal)).kept).toBe(true);
 });
+
+/** Every one of these is written with a letter no other change has. */
+const random = (seed: number) => {
+  let a = seed * 2654435761;
+  return (below: number) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % below;
+  };
+};
+const FLOWS = Number(process.env.COLLAB_TRIAL ?? 25);
+const SEED = Number(process.env.COLLAB_SEED ?? 1);
+const IMPORT = { importId: "11111111-0000-4000-8000-111111111111", importManifestSha256: "1".repeat(64) };
+
+describe.each([4, 5] as const)("21: random on schema v%i", (version) => {
+  it("tabs die at any write or answer: everyone holds one document, and what was kept is in the work once, returned, or taken away by its writer", async () => {
+    const wrong: string[] = [];
+    const sums = { typed: 0, cuts: 0, returned: 0 };
+    for (let i = 0; i < FLOWS; i++) {
+      const seed = SEED + i;
+      const pick = random(seed);
+      const server = new WorkServer(version);
+      const cut = { in: -1 };
+      const write = async (go: () => Promise<unknown>) => {
+        const now = (cut.in -= 1);
+        if (now === 0) throw new Error("cut");
+        const out = await go();
+        if (now === 1) { cut.in = -1; throw new Error("cut"); }
+        return out;
+      };
+      const people = [];
+      for (let n = 0; n < 2 + pick(2); n++) { const journal = kit.open(); people.push({ journal, tab: await tab(server, journal, { write }) }); }
+      let letters = 0;
+      /** Letters whose change was said to be kept, and those their writers took away again. */
+      const kept = new Map<string, AtomicDexieJournal>();
+      const gone = new Set<string>();
+      try {
+        for (let turn = 0; turn < 14; turn++) {
+          const person = people[pick(people.length)]!;
+          const fresh: string[] = [];
+          const letter = () => { fresh.push(String.fromCodePoint(0xac00 + (letters += 1))); return fresh.at(-1)!; };
+          const { tab: sheet } = person;
+          const all = () => new Set(sheet.canonical().match(/[\uac00-\ud7a3]/gu) ?? []);
+          cut.in = pick(3) === 0 ? 1 + pick(6) : -1;
+          const before = all();
+          try {
+            for (let n = pick(3); n >= 0; n--) {
+              const { doc, schema } = sheet.editor.state;
+              const block = doc.child(pick(doc.childCount));
+              let start = 0;
+              doc.forEach((node, pos) => { if (node === block) start = pos; });
+              const kind = pick(9);
+              if (kind < 5 && block.isTextblock) sheet.type(letter(), start + 1 + pick(block.content.size + 1));
+              else if (kind === 5 && block.isTextblock) sheet.edit((tr) => tr.split(start + 1 + pick(block.content.size + 1)));
+              else if (kind === 6 && doc.childCount > 1) sheet.edit((tr) => tr.delete(start, start + block.nodeSize));
+              else if (kind === 7) sheet.edit((tr) => tr.insert(start, schema.nodes.paragraph!.create(null, schema.text(letter() + letter()))), { source: "paste", alone: true, studioImport: IMPORT });
+              else if (block.isTextblock) sheet.edit((tr) => tr.setNodeMarkup(start, schema.nodes.heading, { ...block.attrs, level: 1 }));
+            }
+            const after = all();
+            for (const one of before) if (!after.has(one)) gone.add(one);
+            await sheet.keep();
+            for (const one of fresh) if (after.has(one)) kept.set(one, person.journal);
+            if (pick(2) === 0) await sheet.send(pick(3) === 0);
+            if (pick(2) === 0) await sheet.pull();
+          } catch (error) {
+            if ((error as Error).message !== "cut") throw error;
+            sums.cuts += 1;
+            sheet.crash();
+            cut.in = -1;
+            person.tab = await tab(server, person.journal, { write });
+          }
+        }
+        cut.in = -1;
+        for (let round = 0; round < 3; round++) for (const { tab: sheet } of people) await sheet.settle();
+        if (new Set(people.map(({ tab: sheet }) => sheet.canonical())).size !== 1) throw new Error("not one text");
+        const { opened } = await server.opening();
+        if (new TextDecoder().decode(opened.document) !== people[0]!.tab.canonical()) throw new Error("the record ends in another text");
+        const recorded = JSON.stringify(server.segments.map(({ events }) => events));
+        for (const { journal } of people) if ((await rows(journal)) > 0) throw new Error("a row is left");
+        for (const [one, journal] of kept) {
+          const back = (await journal.readReturned(DOC)).flatMap((copy) => copy.returned).filter(({ text }) => text.includes(one)).length;
+          sums.returned += back;
+          if (back > 1) throw new Error(`${one} is returned ${back} times`);
+          if (back === 0 && !recorded.includes(one) && !gone.has(one)) throw new Error(`${one} is gone`);
+        }
+        sums.typed += kept.size;
+      } catch (error) {
+        wrong.push(`${seed}: ${(error as Error).message}`);
+      }
+      for (const { tab: sheet } of people) sheet.crash();
+      await kit.cleanup();
+    }
+    console.info(`v${version}: ${FLOWS} flows over the journal, ${wrong.length} wrong`, JSON.stringify(sums));
+    expect(wrong).toEqual([]);
+    expect(sums.cuts).toBeGreaterThan(0);
+  }, 3_600_000);
+});

@@ -1451,23 +1451,23 @@ export class AtomicDexieJournal {
         this.db.pending.where("documentId").equals(documentId).count(), returnedCopies(tx, documentId),
       ]);
       const old = isUnsentWork(kept.work) ? kept.work : null;
-      if (kept.rows.length === 0 && kept.shipment === null && (kept.work === undefined || (old && old.count === 0))) {
-        if (!meta?.evidenceHead || !now || !bytes) throw new JournalError("incomplete_store");
+      const empty = kept.rows.length === 0 && kept.shipment === null && (kept.work === undefined || old?.count === 0);
+      const ours = old?.cover != null && old.cover.localSeq === meta?.localSeq;
+      const wroteOn = old?.cover != null && meta?.evidenceStopped !== undefined && meta.evidenceHead?.segmentHash === old.head.segmentHash;
+      // While this app covers the record, that record's text is the sheet's and not the confirmed document.
+      if (empty && meta && !ours && !wroteOn) {
+        if (!meta.evidenceHead || !now || !bytes) throw new JournalError("incomplete_store");
         const version = now.document.schemaVersion as number;
         if ((version !== 4 && version !== 5) || isSlidesDocument(now.document) || isSheetDocument(now.document)) throw new JournalError("invalid_input");
         if (owed > 0) throw new JournalError("queue_not_empty");
         if (sticky(meta.state)) throw new JournalError("sticky_state");
-        const covered = old?.cover?.localSeq === meta.localSeq;
-        if (meta.evidenceStopped !== undefined && !covered) throw new JournalError("evidence_stopped");
+        if (meta.evidenceStopped !== undefined) throw new JournalError("evidence_stopped");
         if (now.savedAt !== snapshot!.savedAt || now.revision !== snapshot!.revision) throw new JournalError("stale_local_sequence");
-        // Only the returned text was left, and the author let the copy go through the old app.
-        const free = covered && copies.length === 0;
-        const holds = copies.length > 0;
-        const record = free ? settledMeta(meta, meta.evidenceHead) : holds && !covered ? coveredMeta(meta, meta.evidenceHead) : meta;
+        const record = copies.length > 0 ? coveredMeta(meta, meta.evidenceHead) : meta;
         if (record !== meta) await this.db.meta.put(record);
         const work: UnsentWork = {
           documentId, schemaVersion: version, stamp: (old?.stamp ?? 0) + 1, revision: now.revision, head: meta.evidenceHead, sha256: sha256!,
-          count: 0, part: old?.part ?? 0, refused: null, stale: false, cover: holds ? { localSeq: record.localSeq } : null,
+          count: 0, part: old?.part ?? 0, refused: null, stale: false, cover: record !== meta ? { localSeq: record.localSeq } : null,
         };
         await tx.table("unsentWorks").put(work);
         await tx.table("unsentBases").put({ documentId, document: bytes });
@@ -1480,12 +1480,16 @@ export class AtomicDexieJournal {
       const { changes, whole } = changesOf(work, kept.rows);
       const since: UnsentSince = !old || kept.base === null || (kept.shipment !== null && !whole) ? "damaged"
         : meta === undefined ? "discarded"
-        : work.cover?.localSeq === meta.localSeq ? "same"
-        : meta.evidenceStopped !== undefined && meta.evidenceHead?.segmentHash === work.head.segmentHash ? "wrote" : "adopted";
+        : ours ? "same" : wroteOn ? "wrote" : "adopted";
       if (since === "wrote") {
         // Its text is not among these changes and has no evidence: a copy, before this app writes over it.
         await this.db.salvage.add({ documentId, document: now!.document, cause: "EVIDENCE_STOPPED", evidenceStopped: "gap", localSeq: meta!.localSeq, decidedAt: openedAt });
         work.cover = { localSeq: meta!.localSeq };
+        await tx.table("unsentWorks").put(work);
+      } else if (since === "same" && empty && copies.length === 0) {
+        // Only returned text was left, and the author let the copy go through the old app.
+        await this.settleRecord(tx, documentId, work, kept.base!, meta!, openedAt);
+        work.cover = null;
         await tx.table("unsentWorks").put(work);
       }
       return { work, base: kept.base, changes, shipment: kept.shipment, since };
