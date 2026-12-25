@@ -1,0 +1,41 @@
+/* The student's page of the analysis: the steps on one line, the choices on the left, the data or the result on paper. */
+.stepsBox { margin: 14px 0 26px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px 28px; counter-reset: step; list-style: decimal; }
+.steps li { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink-3); font-size: 14.5px; font-weight: 500; counter-increment: step; overflow-wrap: anywhere; }
+.steps li::before { content: counter(step); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1.5px solid var(--ink-3); border-radius: 50%; font: 500 15px/1 var(--serif); font-variant-numeric: lining-nums; }
+.steps li[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.steps li[aria-current="step"]::before { border-color: var(--ink); background: var(--ink); color: var(--picked); }
+.steps li[data-done]::before { border-color: var(--accent); color: var(--accent); }
+
+.desk { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; gap: 32px; }
+.left { display: grid; align-content: start; gap: 28px; min-width: 0; }
+.part > h2, .samples h2 { font: 500 19px/1.25 var(--head); letter-spacing: -.01em; }
+.part > div { display: grid; gap: 14px; }
+.part fieldset { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.part legend { padding: 0; font-size: 13.5px; font-weight: 600; }
+.sample:first-child { margin-top: 10px; }
+.sample { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; min-height: 68px; padding: 12px 0; border-top: 1px solid var(--line); }
+.sample:last-child { border-bottom: 1px solid var(--line); }
+.sample strong { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 18px; }
+.next button:disabled, .part button:disabled { opacity: .45; }
+
+.sheet { min-height: 320px; padding: 34px 32px 36px; }
+.sheet > h2 { font: 500 24px/1.25 var(--serif); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.sheet dl { display: grid; margin: 12px 0; }
+.sheet dl > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; min-height: 38px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sheet dt { color: var(--ink-3); }
+.sheet dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sheet > p { color: var(--ink-3); font-size: 13.5px; line-height: 1.5; }
+.sheet.blank { background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 100% 38px, 25% 100%; }
+.blank > p { display: table; padding: 4px 10px 4px 0; background: var(--paper); }
+.result { margin-top: 18px; }
+@media (max-width: 1099.98px) { .desk { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640.98px) {
+  .sheet { min-height: 0; padding: 24px 18px 28px; }
+  .next > button { flex: 1 1 100%; }
+  .steps { gap: 6px 14px; }
+  .steps li { gap: 6px; font-size: 13px; }
+  .steps li::before { width: 24px; height: 24px; }
+  .toastRoom { padding-bottom: 6rem; }
+}

@@ -63,31 +63,30 @@ async function session(page: Page) {
 test("Stranica kolegija: the list opens the course page with its header, tasks, rules and links", async ({ page }) => {
   await session(page);
   await page.goto("/aplikacija/student/moji-kolegiji");
-  await page.getByRole("link", { name: NAME }).click();
+  await page.getByRole("link", { name: `Otvori kolegij: ${NAME}` }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/moji-kolegiji/${COURSE}$`));
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
-  const facts = page.locator("main summary").filter({ hasText: "Osnovni podaci" });
-  await expect(facts).toBeVisible();
-  await expect(page.getByText("Zimski semestar")).toBeVisible();
-  await expect(page.getByText("5,5", { exact: true })).toBeHidden();
-  await facts.focus();
-  await page.keyboard.press("Enter");
+  await expect(page.getByText("Zimski semestar, 2026./27.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Osnovni podaci" }).getByText("5,5", { exact: true })).toBeVisible();
   for (const s of ["Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
     await expect(page.getByText(s, { exact: false }).first()).toBeVisible();
   }
-  await expect(page.locator(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nastavi pisati: Ogledni esej" })).toBeVisible();
+  // The index beside the content leads to a section and moves the focus there.
+  await page.getByRole("navigation", { name: NAME }).getByRole("link", { name: "Kako se polaže" }).press("Enter");
+  await expect(page.locator("#kolegij-polaganje")).toBeInViewport();
   await expect(page.getByRole("link", { name: "Merlin" })).toHaveAttribute("href", "https://merlin.example.invalid/kolegij");
   await axe(page);
 });
 
-// DIZ-KARTICE-KOLEGIJ-STUDENT: the elements are a list of cards; on a phone each card stays in the page's width.
-test("Stranica kolegija: on a phone the elements are cards within the page and the page passes axe", async ({ page }) => {
+// The elements are the shared table; on a phone its rows fold and stay in the page's width.
+test("Stranica kolegija: on a phone the table of elements stays within the page and the page passes axe", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await session(page);
   await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
-  const elements = page.getByRole("list", { name: "Elementi provjere" });
+  const elements = page.getByRole("table", { name: "Elementi provjere" });
   await expect(elements).toBeVisible();
-  await expect(elements.getByRole("listitem")).toHaveCount(2);
+  await expect(elements.getByRole("rowheader")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await axe(page);
 });

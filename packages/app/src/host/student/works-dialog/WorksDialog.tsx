@@ -21,9 +21,9 @@ export function worksRead(read: CoursesRead): Read {
   return read.kind === "ready" ? { kind: "ready", works: worksOf(read.courses, read.states) } : { kind: "failed" };
 }
 
-/** The line under a work's name: its course, then "Predano" and "Otvoren" as the sample's "· Otvoren". */
+/** The line under a work's name: its course, then "Predano" and "Otvoren". */
 export function workLine(work: WorkItem, currentId: string): string {
-  return [work.courseName, work.state === "submitted" ? t.submitted : "", work.assignmentId === currentId ? t.open : ""].filter(Boolean).join(" · ");
+  return [work.courseName, work.state === "submitted" ? t.submitted : "", work.assignmentId === currentId ? t.open : ""].filter(Boolean).join(", ");
 }
 
 const readOwnCourses = () => readCourses(createApi(), true);

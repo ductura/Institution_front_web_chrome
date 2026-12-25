@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * Daniel 4. 12. (4, 10): what this browser remembers of the home, localStorage "ductura.home.v1": the chosen
- * view and order, and that the first-visit intro was closed. Only a convenience: a blocked or empty store
+ * Daniel 4. 12. (4, 10): what this browser remembers of the home, localStorage "ductura.home.v1": that the
+ * first-visit intro was closed. Only a convenience: a blocked or empty store
  * reads as the defaults, and nothing of it goes to the server.
  */
 export const HOME_KEY = "ductura.home.v1";
@@ -27,22 +27,6 @@ export function write(name: string, value: string): void {
   } catch {
     // A full or blocked store keeps the choice for this visit only.
   }
-}
-
-/**
- * One remembered choice among `allowed`. The first render (and the server's) is `initial`; the saved one is
- * read after mount, so the markup never differs between the two.
- */
-export function useStoredChoice<T extends string>(name: string, initial: T, allowed: readonly T[]): [T, (value: T) => void] {
-  const [value, setValue] = useState<T>(initial);
-  useEffect(() => {
-    const saved = read()[name];
-    if (saved !== undefined && (allowed as readonly string[]).includes(saved)) setValue(saved as T);
-    // `allowed` is a fixed list per caller.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
-  const choose = useCallback((next: T) => { setValue(next); write(name, next); }, [name]);
-  return [value, choose];
 }
 
 /**

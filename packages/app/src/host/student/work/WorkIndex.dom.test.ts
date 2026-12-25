@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// DIZ-KARTICE-RADOVI: "/student/nastavi-pisati" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
+// DIZ-KARTICE-RADOVI: "/student/nastavi-pisati" with several works in progress shows each as its sheet of paper:
 // one named link per work to its editor, the course and the deadline in the meta, no axe violations. Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
@@ -53,18 +53,18 @@ async function mount() {
 }
 
 describe("/student/nastavi-pisati with several works in progress", () => {
-  it("lists each work as a task card with one named link to its editor", async () => {
+  it("shows each work as its sheet with one named link to its editor", async () => {
     const host = await mount();
     const list = host.querySelector<HTMLElement>(`ul[aria-label="${t.inProgress}"]`)!;
     expect(list).not.toBeNull();
     const cards = Array.from(list.querySelectorAll(":scope > li"));
     expect(cards).toHaveLength(2);
-    const links = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
+    const links = Array.from(list.querySelectorAll<HTMLAnchorElement>("a:not([aria-hidden])"));
     expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
       t.openFor.replace("{title}", "Ogledni esej"), t.openFor.replace("{title}", "Ogledni seminar"),
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/student/radni-prostor/${A1}`, `/aplikacija/student/radni-prostor/${A2}`]);
-    // The link is described by the card's meta line: the course and the deadline.
+    // The link is described by the line beside it: the course and the deadline.
     const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
     expect(meta.textContent).toContain("Ogledni kolegij");
     expect(meta.textContent).toContain(t.due);
@@ -74,7 +74,7 @@ describe("/student/nastavi-pisati with several works in progress", () => {
     window.localStorage.setItem(`ductura.resume.${A1}`, JSON.stringify({ blockId: "b-7", offset: 12, leftWords: 100, leftComments: 0, nowWords: 520, nowComments: 2 }));
     try {
       const host = await mount();
-      const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+      const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a:not([aria-hidden])"));
       expect(links[0]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A1}?mjesto=b-7.12`);
       expect(links[1]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A2}`);
       expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)!.textContent).toContain(`${t.sinceLast} +420 riječi, 2 nova komentara`);

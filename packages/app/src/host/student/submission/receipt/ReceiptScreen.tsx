@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  Button, LinkArrow, StepActions, StepDetails, StepLoading, StepMono, StepNav, StepQr, StepSection, StepSub, ToastRegion, useToasts,
-} from "@ductura/ui";
+import { LinkArrow, StepDetails, StepMono, StepQr, ToastRegion, useToasts } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import layout from "./Receipt.module.css";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
@@ -15,12 +12,17 @@ import ReceiptLogCheck from "../../evidence/ReceiptLogCheck";
 import PortfolioExport from "../../portfolio/PortfolioExport";
 import type { PortfolioPort } from "../../portfolio/model";
 import { browserPortfolioPort } from "../../portfolio/port";
+import { ICONS } from "../../look/Look";
+import look from "../../look/look.module.css";
+import { cx, FlowDuo, FlowLoading, FlowNote, FlowPart, FlowStep, useFlowWork } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
 import type { LengthNotice } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
 import { LengthNote } from "../length/LengthNote";
 import { isFingerprint, receiptPath, receiptView, type Row } from "./model";
 import { receiptText as t } from "./messages.hr";
 import { receiptPdf, type PdfOutcome } from "./pdf";
+import styles from "./Receipt.module.css";
 
 export type ReceiptScreenProps = {
   readonly read: ReceiptRead;
@@ -32,7 +34,7 @@ export type ReceiptScreenProps = {
   readonly homeHref: string;
   /** The public check /provjera under the base (WEB-2111); without it the section says the check is not available. */
   readonly checkHref?: string;
-  /** The process summary (PD-1) of the submitted work, a panel with the id `sb-sum-h`; without it the panel says it is unavailable. */
+  /** The process summary (PD-1) of the submitted work, a section with the id `sb-sum-h`; without it the page says it is unavailable. */
   readonly summary?: ReactNode;
   /** NF-3 PR-11: the lines of "Što je predano" (given.ts); without them the block is not shown. */
   readonly given?: readonly string[];
@@ -52,25 +54,25 @@ export type ReceiptScreenProps = {
   readonly length?: readonly LengthNotice[];
 };
 
-function ReceiptSection({ id = "sb-h", title, tag, busy, level = 1, children }: {
-  id?: string; title: string; tag?: ReactNode; busy?: boolean; level?: 1 | 2; children: ReactNode;
-}) {
-  const Heading = level === 1 ? "h1" : "h2";
+const main = cx(look.btn, look.main);
+
+/** The receipt as a document: what it stands for, its facts large and small, and what is under them. */
+function Receipt({ rows, children }: { rows: readonly Row[]; children?: ReactNode }) {
+  const { course, title } = useFlowWork();
   return (
-    <section className={layout.section} aria-labelledby={id} aria-busy={busy || undefined}>
-      <header><Heading id={id}>{title}</Heading>{tag && <span>{tag}</span>}</header>
+    <div className={cx(flow.sheet, styles.receipt)}>
+      <p className={flow.fineprint}>{t.panelTitle}</p>
+      {title !== "" && <h2>{title}</h2>}
+      {course !== "" && <p>{course}</p>}
+      <dl>
+        {rows.map(({ id, label, value }) => (
+          <div key={id} data-field={id}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
       {children}
-    </section>
+    </div>
   );
 }
-
-const kvs = (rows: readonly Row[]) => (
-  <dl className={layout.facts}>
-    {rows.map(({ id, label, value }) => (
-      <div key={id} data-field={id}><dt>{label}</dt><dd>{value}</dd></div>
-    ))}
-  </dl>
-);
 
 function Utc({ rows }: { rows: readonly Row[] }) {
   return (
@@ -99,11 +101,11 @@ function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf:
     try { downloadBlob(outcome.blob, outcome.filename); } catch { setFailed(true); }
   };
   return (
-    <section className={layout.save} id="sb-save">
+    <section className={flow.block} id="sb-save">
       <h2>{t.saveTitle}</h2>
-      <p className="note">{t.saveLead}</p>
-      {failed && <p className="note" role="alert">{t.downloadFailed}</p>}
-      <StepLink href="#potvrda" aria-disabled={busy || undefined} onClick={() => { if (!busy) void run(); }}>{busy ? t.pdfLoading : t.pdf}</StepLink>
+      <p>{t.saveLead}</p>
+      {failed && <p role="alert">{t.downloadFailed}</p>}
+      <StepLink className={main} href="#potvrda" aria-disabled={busy || undefined} onClick={() => { if (!busy) void run(); }}>{busy ? t.pdfLoading : t.pdf}</StepLink>
     </section>
   );
 }
@@ -111,7 +113,7 @@ function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf:
 /** "Izvoz za portfelj" on this page; after sign-in the student comes back to this receipt (`here`). */
 function Portfolio({ make, here }: { make: () => PortfolioPort; here: string }) {
   const [port] = useState(make);
-  return <ReceiptSection id="sb-portfolio" level={2} title={t.portfolioOpen}><PortfolioExport port={port} here={here} /></ReceiptSection>;
+  return <FlowPart id="sb-portfolio" title={t.portfolioOpen}><PortfolioExport port={port} here={here} /></FlowPart>;
 }
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
@@ -131,37 +133,34 @@ export default function ReceiptScreen({
   }, [open]);
   const { toasts, show, dismiss } = useToasts();
   const view = receiptView(read, code, dueAt);
-  const home = <StepActions><LinkButton href={homeHref}>{t.home}</LinkButton></StepActions>;
-  if (view.kind === "loading") return <ReceiptSection title={t.panelTitle} busy><StepLoading message={t.loading} /></ReceiptSection>;
+  const home = <a className={look.link} href={homeHref}>{t.home}</a>;
+  if (view.kind === "loading") return <FlowLoading title={t.panelTitle} message={t.loading} current={5} />;
   if (view.kind === "error") {
     return (
-      <ReceiptSection title={t.panelTitle}>
+      <FlowStep title={t.panelTitle} current={5}><FlowNote>
         {/* S-08 K5: the frame in the error colour, "Pokušaj ponovno" an underlined link under it. */}
         <LoadAlert body={t.error} retry={onRetry ? { label: t.retry, onRetry } : { label: t.retry, href: retryHref }} />
-      </ReceiptSection>
+      </FlowNote></FlowStep>
     );
   }
   if (view.kind === "none") {
     return (
-      <ReceiptSection title={t.panelTitle}>
-        {!withdrawn && <p className="note">{t.empty}</p>}
-        <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
-      </ReceiptSection>
+      <FlowStep title={t.panelTitle}><FlowNote>
+        {!withdrawn && <p>{t.empty}</p>}
+        <StepLink className={main} href={workHref}>{t.toWork}<LinkArrow /></StepLink>
+      </FlowNote></FlowStep>
     );
   }
   if (view.kind === "ceka") {
     return (
-      <>
-        <div><StepNav current={5} /></div>
-        <ReceiptSection title={view.title} tag={kind}>
-          <p className="note" role="status">{view.lead}</p>
-          {kvs(view.rows)}
+      <FlowStep title={view.title} tag={kind} current={5}>
+        <FlowDuo paper={<Receipt rows={view.rows} />}>
+          <p role="status">{view.lead}</p>
           {/* With `onRetry` the link reads again: following it to this same address would read nothing. */}
-          <StepLink href={retryHref} onClick={onRetry}>{t.check}</StepLink>
-          <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
-          {home}
-        </ReceiptSection>
-      </>
+          <StepLink className={main} href={retryHref} onClick={onRetry}>{t.check}</StepLink>
+          <div className={look.under}><StepLink className={look.link} href={workHref}>{t.toWork}</StepLink>{home}</div>
+        </FlowDuo>
+      </FlowStep>
     );
   }
   const submissionId = read.kind === "potvrdeno" ? read.receipt.payload.submissionId : "";
@@ -171,55 +170,66 @@ export default function ReceiptScreen({
     try { await navigator.clipboard.writeText(view.fingerprint); show(t.copiedToast); } catch { show(t.copyFailed); }
   };
   const copyable = isFingerprint(view.fingerprint);
+  const paper = (
+    <Receipt rows={view.rows}>
+      {given !== undefined && (
+        <section id="sb-given">
+          <h3>{t.givenTitle}</h3>
+          <ul>{given.map((line) => <li key={line}>{line}</li>)}</ul>
+        </section>
+      )}
+      {view.gaps && <p>{t.gaps}</p>}
+      <div className={styles.foot}>
+        <StepQr>{t.qrNote}</StepQr>
+        {/* The title of the page already says it in words. */}
+        <div className={look.stamp} aria-hidden="true">{t.stamp}<small>{view.at}{view.afterDeadline ? `, ${t.stampLate}` : ""}</small></div>
+      </div>
+    </Receipt>
+  );
   return (
     <>
-      <div><StepNav current={5} /></div>
-      <ReceiptSection title={view.title} tag={kind}>
-        {length.map((notice) => <LengthNote key={notice.kind} notice={notice} />)}
-        {kvs(view.rows)}
-        <Utc rows={view.utc} />
-        <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
-        {/* S-08 K1, K2: the SHA-256 string is not shown; the note and the button that copies it stay. */}
-        {copyable && (
-          <>
-            <StepSub>{t.fingerprintTitle}</StepSub>
-            <p className="meta">{t.fingerprintNote}</p>
-            <StepActions><Button tone="secondary" onClick={() => { void copy(); }}>{t.copy}</Button></StepActions>
-          </>
-        )}
-        {given !== undefined && (
-          <StepSection id="sb-given" label={t.givenTitle} heading>
-            <ul className="facts">{given.map((line) => <li key={line}>{line}</li>)}</ul>
-          </StepSection>
-        )}
-        {view.gaps && <p className="note">{t.gaps}</p>}
-        <StepLink href="#potvrda" aria-expanded={open} aria-controls="sb-sum-h" onClick={() => setOpen(!open)}>
-          {open ? t.closeSummary : t.openSummary}
-        </StepLink>
-        <p className={open ? "meta" : "visually-hidden"} role="status">{open ? t.summaryOpened : ""}</p>
-        <p className="note">{t.verifyLead}</p>
-        {checkHref === undefined
-          ? <p className="note" role="note">{t.verifyUnavailable}</p>
-          : <StepLink href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyTitle}<LinkArrow /></StepLink>}
-        <StepQr>{t.qrNote}</StepQr>
-        {read.kind === "potvrdeno" && <ReceiptLogCheck receipt={read.receipt} />}
-        <StepLink href="#potvrda" aria-expanded={portfolioOpen} aria-controls="sb-portfolio" onClick={() => setPortfolioOpen(!portfolioOpen)}>
-          {portfolioOpen ? t.portfolioClose : t.portfolioOpen}
-        </StepLink>
-        {home}
+      <FlowStep title={view.title} tag={kind} current={5}>
+        <FlowDuo paper={paper}>
+          {length.map((notice) => <LengthNote key={notice.kind} notice={notice} />)}
+          <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
+          <section className={flow.block}>
+            <h2>{t.verifyTitle}</h2>
+            <p>{t.verifyLead}</p>
+            {checkHref === undefined
+              ? <p role="note">{t.verifyUnavailable}</p>
+              : <StepLink className={look.btn} href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyOpen}{ICONS.arrow}</StepLink>}
+          </section>
+          {/* S-08 K1, K2: the SHA-256 string is not shown; the note and the button that copies it stay. */}
+          {copyable && (
+            <section className={flow.block}>
+              <h2>{t.fingerprintTitle}</h2>
+              <p>{t.fingerprintNote}</p>
+              <button type="button" className={look.btn} onClick={() => { void copy(); }}>{t.copy}</button>
+            </section>
+          )}
+          <div className={flow.block}>
+            <Utc rows={view.utc} />
+            <div className={look.under}>
+              <StepLink className={look.link} href="#potvrda" aria-expanded={open} aria-controls="sb-sum-h" onClick={() => setOpen(!open)}>
+                {open ? t.closeSummary : t.openSummary}
+              </StepLink>
+              <StepLink className={look.link} href="#potvrda" aria-expanded={portfolioOpen} aria-controls="sb-portfolio" onClick={() => setPortfolioOpen(!portfolioOpen)}>
+                {portfolioOpen ? t.portfolioClose : t.portfolioOpen}
+              </StepLink>
+              {home}
+            </div>
+            <p className={open ? "meta" : "visually-hidden"} role="status">{open ? t.summaryOpened : ""}</p>
+          </div>
+        </FlowDuo>
         <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.toastLabel} closeLabel={t.toastClose} />
-      </ReceiptSection>
+      </FlowStep>
       {portfolioOpen && <Portfolio make={portfolioPort} here={here} />}
-      {open && <div className={layout.summary}>{summary ?? (
-        <ReceiptSection id="sb-sum-h" level={2} title={t.summaryOpenedTitle} tag={kind}>
-          <p className="note" role="status">{t.summaryUnavailable}</p>
-        </ReceiptSection>
-      )}</div>}
+      {open && (summary ?? (
+        <FlowPart id="sb-sum-h" title={t.summaryOpenedTitle} tag={kind}>
+          <p role="status">{t.summaryUnavailable}</p>
+        </FlowPart>
+      ))}
+      {read.kind === "potvrdeno" && <div className={cx(flow.twin, flow.checks)}><ReceiptLogCheck receipt={read.receipt} /></div>}
     </>
   );
-}
-
-/** "Na početnu": a secondary button that is a link (the prototype's `data-go="pocetna"`). */
-function LinkButton({ href, children }: { href: string; children: ReactNode }) {
-  return <a className="btn secondary" href={href}>{children}</a>;
 }

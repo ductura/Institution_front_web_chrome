@@ -5,6 +5,7 @@
 import { openAccountMenu } from "./rail-izbornik";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { setTheme } from "./a11y/check";
 import { me } from "./fixtures/me";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -61,10 +62,16 @@ test("switching to English saves it and changes the shell at once, without a new
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   // VIZ-TRAKA-VAL-A: the rail's avatar names the person too, so the page's own mention is read inside main.
   await expect(page.getByRole("main").getByText("Iva Ogledna")).toBeVisible();
+  await axe(page);
+  // The settings are an index and one open section.
+  const index = page.getByRole("navigation", { name: "Postavke profila" });
+  await index.getByRole("link", { name: "Obavijesti u aplikaciji" }).click();
+  await expect(page.getByRole("checkbox", { name: "Novi komentar na radu" })).toBeChecked();
+  await axe(page);
+  await index.getByRole("link", { name: "Jezik i regija" }).click();
   // POST-WEB-REGIJA: the preview shows a fixed deadline in the personal date format.
   await expect(page.getByText("21.11.2026. u 23:59")).toBeVisible();
   await expect(page.getByText("1.234.567,5")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Novi komentar na radu" })).toBeChecked();
   await axe(page);
 
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
@@ -100,6 +107,7 @@ test("the language saved on the server is used on another device", async ({ page
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Profile settings" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/profil$/);
+  await page.getByRole("navigation", { name: "Profile settings" }).getByRole("link", { name: "Language and region" }).click();
   await expect(page.getByLabel("Language", { exact: true })).toHaveValue("en");
   expect(fake.posts).toEqual([]);
 });
@@ -107,7 +115,7 @@ test("the language saved on the server is used on another device", async ({ page
 test("a save the server refuses keeps the language and says so", async ({ page }) => {
   const fake: Fake = { saved: null, posts: [], me: 0, login: 0, failSave: 503 };
   await fakeServer(page, fake);
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-regija");
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Spremi jezik" }).click();
   // PD-7 (#361) keeps an empty role="alert" toast list in the student shell; the page's own alert is the one with text.
@@ -141,7 +149,7 @@ test("the profile leads to Moja prava", async ({ page }) => {
 test("a slow first read does not undo a language saved meanwhile", async ({ page }) => {
   const fake: Fake = { saved: "hr", posts: [], me: 0, login: 0, readDelayMs: 2500 };
   await fakeServer(page, fake);
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-regija");
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Spremi jezik" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile settings");
@@ -162,13 +170,14 @@ test("on a narrow screen the settings link closes the navigation drawer", async 
   await expect(page).toHaveURL(/\/aplikacija\/profil$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");
   await expect(page.locator("main#sadrzaj")).not.toHaveAttribute("inert", /.*/);
+  await page.getByRole("navigation", { name: "Postavke profila" }).getByRole("link", { name: "Jezik i regija" }).click();
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
 });
 
 test("an expired sign-in on save asks to sign in again instead of pretending", async ({ page }) => {
   const fake: Fake = { saved: null, posts: [], me: 0, login: 0, failSave: 401 };
   await fakeServer(page, fake);
-  await page.goto("/aplikacija/profil");
+  await page.goto("/aplikacija/profil#postavke-regija");
   await page.getByLabel("Jezik", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Spremi jezik" }).click();
   await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toContainText("AAI@EduHr");
@@ -196,4 +205,32 @@ test("student retries a failed settings read, then saves without losing another 
   expect(kinds).toEqual(["deadline_reminder", "comment_posted"]);
   await page.reload();
   await expect(comment).not.toBeChecked();
+});
+
+test("every section of the settings opens alone, passes axe in both themes and fits a phone", async ({ page }) => {
+  await fakeServer(page, { saved: null, posts: [], me: 0, login: 0 });
+  await page.goto("/aplikacija/profil");
+  const index = page.getByRole("navigation", { name: "Postavke profila" });
+  await expect(index.getByRole("link", { name: "Dvostruka potvrda" })).toBeVisible();
+  const names = await index.getByRole("link").allTextContents();
+  expect(names).toEqual(["Vaš profil", "Jezik i regija", "Izgled", "Zadani prikazi", "Obavijesti u aplikaciji", "Veza za kalendar", "Prečaci", "Dvostruka potvrda"]);
+  const open = page.getByRole("main").locator("[data-settings-section]:visible");
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
+    for (const name of names) {
+      await index.getByRole("link", { name, exact: true }).click();
+      await expect(open).toHaveCount(1);
+      await expect(open).toBeFocused();
+      await expect(open.getByRole("heading", { level: 2 })).toHaveText(name);
+      await axe(page);
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const name of names) {
+    await page.getByRole("link", { name: "Sve postavke" }).click();
+    await index.getByRole("link", { name, exact: true }).click();
+    await expect(open).toHaveCount(1);
+    await expect(index).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
 });

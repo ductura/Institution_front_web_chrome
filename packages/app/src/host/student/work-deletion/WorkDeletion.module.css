@@ -1,21 +1,26 @@
-/* Plain sections of rows, no cards. The row action is the shared RowAction. */
-.section { margin-block-start: 8px; }
-.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: var(--fw-heading, 500) 1.8rem/1.2 var(--ff-display); letter-spacing: -0.02em; }
-.empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
-.note { margin-block: 24px 0; }
-.name { display: block; font: 550 16px/1.4 var(--ff-ui); letter-spacing: normal; }
-.line { inline-size: 100%; }
-.page li.row.row { padding-inline: 0; border-color: var(--rule-2); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.page li.row.row:hover { background: none; }
-.page .row:last-child { border-block-end: 0; }
-.form { max-inline-size: 640px; padding-block: 16px 8px; }
-.form .formActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-block: 20px 0; }
-@media (max-width: 640px) {
-  .page li.row.row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
-  .page li.row.row button[aria-label] { inline-size: 100%; justify-content: flex-start; }
+/* "Brisanje radova" beside the look (../look): the drafts, the trash they go to beside them, the submitted works below. */
+.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px 44px;align-items:start;padding-top:22px}
+.flow>section:last-child{grid-column:1/-1}
+.flow h2:first-child{padding-bottom:9px}
+.flow h2{border-bottom:1px solid var(--line);font:500 21px/1.2 var(--head);letter-spacing:-.015em}
+.flow h2+p{padding-top:14px}
+.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.row strong{display:block;font-weight:600;font-size:14.5px;line-height:1.3;text-wrap:pretty}
+.row p{font-size:13px;line-height:1.5}
+.row>.action{min-height:44px}
+.action:disabled{opacity:.55;cursor:default}
+.note{padding:10px 14px;border-radius:10px;background:var(--lift)}
+.gap{padding-top:12px}
+.form{grid-column:2/-1;max-width:640px;padding:12px 0 6px}
+.form .formActions{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px}
+@media(max-width:899.98px){.flow{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640.98px){
+.row{align-items:start;grid-template-columns:38px minmax(0,1fr)}
+.row>.action{grid-column:2;justify-self:start}
+.form{grid-column:1/-1}
 }
 /* The form unfolds below its row; "less motion" shows it at once. */
-@media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .form { animation: open 210ms ease-out; }
+@media(prefers-reduced-motion:no-preference){
+:global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .form{animation:open 210ms ease-out}
 }
-@keyframes open { from { opacity: 0; translate: 0 -6px; } }
+@keyframes open{from{opacity:0;translate:0 -6px}}
