@@ -129,7 +129,7 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
                     aria-describedby={described || undefined} title={about}
                     onClick={() => run(command)}>
                     <GlyphSvg markup={commandGlyph(command.id)} />
-                    <span><b>{command.label}</b>{line ? <small id={`${listId}-${index}-l`}>{line}</small> : null}</span>
+                    <span><b>{command.label}</b>{line ? <small id={`${listId}-${index}-l`} aria-hidden="true">{line}</small> : null}</span>
                     {about ? <span id={`${listId}-${index}-d`} hidden>{about}</span> : null}
                     <GlyphSvg markup={CHEVRON_GLYPH} size={15} />
                   </div>

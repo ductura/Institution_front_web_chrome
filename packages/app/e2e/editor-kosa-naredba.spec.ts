@@ -224,3 +224,20 @@ for (const width of [1440, 1250, 1050, 400]) for (const low of [false, true]) te
   await seen(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// NAR-2: "Svi alati" says the shortcut under a tool, and for a grey one what has to be done first.
+for (const width of [1440, 360]) {
+  test(`every tool of "Svi alati" shows its shortcut or what it waits for at ${width}px`, async ({ page }) => {
+    await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    const line = (name: string) => dialog.getByRole("option", { name, exact: true }).locator("small");
+    await expect(line("Podebljano")).toHaveText("Ctrl+B");
+    await expect(line("Ukloni oblikovanje")).toHaveText("najprije označi tekst");
+    await expect(line("Uredi tablicu")).toHaveText("stani u tablicu");
+    await expect(dialog.getByRole("option", { name: "Ukloni oblikovanje", exact: true })).toHaveAccessibleDescription(/najprije označi tekst/u);
+    const wide = await dialog.evaluate((el) => [...el.querySelectorAll('[role="option"]')].filter((o) => o.scrollWidth > o.clientWidth).map((o) => o.textContent));
+    expect(wide).toEqual([]);
+  });
+}

@@ -44,7 +44,9 @@
 .entry small { font-weight: 400; line-height: 1.35; }
 .entry:hover b, .on b { color: var(--pk-focus); }
 .on { border-color: var(--pk-focus); }
-.off { cursor: default; opacity: 0.6; }
+/* NAR-2: what the tool waits for stays readable; only the name and the icon fade. */
+.off { cursor: default; }
+.off b, .off .icon { opacity: 0.6; }
 .off:hover b { color: var(--ink); }
 .empty { margin: 10px 0; color: var(--pk-note); line-height: 1.55; }
 /* The sample's icon (workspace.js svg(): 18px, hover and active in the accent) and chevron (hidden in .commands, editor.css r.210). */
