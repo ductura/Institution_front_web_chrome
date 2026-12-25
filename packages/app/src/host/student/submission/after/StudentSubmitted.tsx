@@ -4,7 +4,7 @@
 // this component gives it the data, the text from our engine and the actions.
 import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "@/client/api";
@@ -13,11 +13,13 @@ import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { saveTheme } from "@/components/shell/theme";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
+import { markEditorLook } from "../../../editor/shell/shell-model";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "../../../editor/ogl-alati/plain-text";
 import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
+import { commentReplayLink, commentReturn, pinReplay } from "../../../shared/replay-entry/entry";
 import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
@@ -51,6 +53,12 @@ export type StudentSubmittedProps = {
   /** Shown in the window "Uz predaju"; read only once it opens. */
   readonly more: ReactNode;
 };
+
+/** The windows here are the editor's sheets (Dialog `sheet`): their frame holds only under its look, so the page has it while one is open. */
+function EditorSheetLook() {
+  useLayoutEffect(() => markEditorLook(document.documentElement), []);
+  return null;
+}
 
 export default function StudentSubmitted(props: StudentSubmittedProps) {
   const { assignmentId, title, byline, replayHref } = props;
@@ -199,10 +207,39 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       if (conclusion) downloadPlainText(`${title}\n${conclusion.at}\n\n${conclusion.body}`, plainTextFileName(`Osvrt ${title}`));
     },
     openEditor: () => now.current.props.onContinue(),
+    replayOf: (thread, block) => {
+      const page = now.current.props.replayHref?.split("?")[0];
+      const link = page ? commentReplayLink(page, block, thread) : null;
+      return link && pinReplay(link, now.current.work.submitted.revision);
+    },
     openMore: () => setMore(true),
     worksHref: props.worksHref,
   });
-  const parts = (kit: ReaderKit) => { say.current = kit.message; return own(kit); };
+  /** Opens a comment again after its replay; the address only names it, the comment itself comes from this read. */
+  const comeBack = useRef<((thread: string, block: string) => void) | null>(null);
+  const parts = (kit: ReaderKit) => {
+    say.current = kit.message;
+    const mine = own(kit);
+    comeBack.current = (thread, block) => {
+      const anchor = kit.data().comments.find((c) => c.id === thread)?.anchor;
+      if (!anchor || anchor.block !== block || !kit.validAnchor(anchor)) return;
+      kit.locateAnchor(anchor);
+      mine.atBlock?.(block);
+      kit.popup.querySelector<HTMLElement>(`[data-kom="${CSS.escape(thread)}"] a`)?.focus();
+    };
+    return mine;
+  };
+  const cameBack = useRef(false);
+  useEffect(() => {
+    if (viewKey === null || cameBack.current) return;
+    // After this commit: the frame can start twice in it (StrictMode), and the first one closes its dialog when it goes.
+    const timer = setTimeout(() => {
+      cameBack.current = true;
+      const note = commentReturn(window.location.search);
+      if (note) comeBack.current?.(note.thread, note.paragraph);
+    });
+    return () => clearTimeout(timer);
+  }, [viewKey]);
 
   return (
     <>
@@ -212,6 +249,8 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       </div>
       {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
+      {/* Before the windows: the look is there when they open. */}
+      {(more || notice !== "") && <EditorSheetLook />}
       <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>

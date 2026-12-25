@@ -8,6 +8,7 @@ import { Button, StepActions, StepPanel } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import ProblemReportHelp from "../../../ProblemReportHelp";
+import { FlowNote, FlowStep } from "../steps/Flow";
 import StepLink from "../steps/StepLink";
 import { submitText as t } from "./messages.hr";
 import { fill, isErrorLine, type Line } from "./model";
@@ -31,9 +32,11 @@ export type OutcomePanelProps = {
   readonly recheck: RecheckState;
   /** PR-8: whether the device still holds text the server has not confirmed. */
   readonly saved: SavedState;
+  /** Step 4 as a page: the outcome stands under the steps' own header. Without it, a panel (the editor's dialog). */
+  readonly page?: boolean;
 };
 
-export default function OutcomePanel({ line, workHref, declarationHref, onBack, onReload, onRetry, onCheck, checking, recheck, saved }: OutcomePanelProps) {
+export default function OutcomePanel({ line, workHref, declarationHref, onBack, onReload, onRetry, onCheck, checking, recheck, saved, page = false }: OutcomePanelProps) {
   const alertAt = line.alertAt ?? line.text.length - 1;
   const lines: ReactNode[] = line.text.map((text, i) => (
     <p key={text} className={isErrorLine(line) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined} tabIndex={i === 0 ? -1 : undefined} role={i === alertAt ? "alert" : undefined}>{text}</p>
@@ -41,8 +44,9 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
   const work = <StepLink href={workHref}>{t.openWorkspace}</StepLink>;
   const gaveUp = line.recheck === true && recheck.gaveUp;
   const reading = line.recheck === true && recheck.reading;
-  return (
-    <StepPanel title={line.title ?? t.panelTitle}>
+  const title = line.title ?? t.panelTitle;
+  const body = (
+    <>
       {lines}
       {line.offer === "retryWhenSaved" && saved === "saved" && <p className="note" role="status">{t.retryReady}</p>}
       {line.recheck === true && !gaveUp && (
@@ -65,6 +69,7 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
       {gaveUp && <p className="meta">{t.reportMeta}</p>}
       {(line.offer === "retryWhenSaved" || line.offer === "reload" || line.offer === "back" || line.offer === "workspace") && work}
       {line.offer === "declaration" && <StepLink href={declarationHref}>{t.openDeclaration}</StepLink>}
-    </StepPanel>
+    </>
   );
+  return page ? <FlowStep title={title} current={4}><FlowNote>{body}</FlowNote></FlowStep> : <StepPanel title={title}>{body}</StepPanel>;
 }

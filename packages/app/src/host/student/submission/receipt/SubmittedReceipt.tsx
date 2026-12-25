@@ -22,7 +22,9 @@ import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
 import { replayLink } from "../../../shared/replay-entry/entry";
-import styles from "../../../submitted/overview.module.css";
+import look from "../../look/look.module.css";
+import { cx } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import SheetSummary from "../sheet/SheetSummary";
 import { historyText } from "../history/messages.hr";
 import { submittedNotices } from "../../../../../../../src/components/editor/submission-rehearsal/word-range";
@@ -107,17 +109,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
   const matches = typeof work.words === "number";
   return (
     <>
-      <SubmittedOverview role="student" revision={revision} submittedAt={screen.read.receipt.payload.requestedAt} replayHref={replay}
-        sessions={matches && summary.kind === "ready" ? summary.summary.sessions.items : undefined}
-        heading={<div className={styles.heading}>
-          <h2>{title || course || "Pregled predaje"}</h2>
-        </div>}>
-        <a href={screen.workHref}>Otvori rad</a>
-        <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
-        <a href="#potvrda-rada">Potvrda predaje</a>
-        <a href="#povijest-predaja">{historyText.title}</a>
-      </SubmittedOverview>
-      <div className={styles.receipt} id="potvrda-rada" tabIndex={-1}>
+      <div className={flow.anchor} id="potvrda-rada" tabIndex={-1}>
         <ReceiptScreen {...screen} given={given} code={code} length={submittedNotices(warningsOf(submissionId))} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
@@ -126,6 +118,17 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
             assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
             onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />
         </>} />
+      </div>
+      {/* The way to the submitted version and how it was written, under the receipt itself. */}
+      <div className={cx(look.mz, flow.part)}>
+        <SubmittedOverview role="student" revision={revision} submittedAt={screen.read.receipt.payload.requestedAt} replayHref={replay}
+          sessions={matches && summary.kind === "ready" ? summary.summary.sessions.items : undefined}
+          heading={<h2>{title || course || "Pregled predaje"}</h2>}>
+          <a href={screen.workHref}>Otvori rad</a>
+          <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
+          <a href="#potvrda-rada">Potvrda predaje</a>
+          <a href="#povijest-predaja">{historyText.title}</a>
+        </SubmittedOverview>
       </div>
     </>
   );

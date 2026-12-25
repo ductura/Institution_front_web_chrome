@@ -40,7 +40,7 @@ test("at 700 px the rail has the bell and Odjava under the avatar, with no drawe
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
 });
 
-test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a row has one button", async ({ page }) => {
+test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a row opens and closes its task", async ({ page }) => {
   await open(page, 390);
   const menu = page.getByRole("button", { name: "Izbornik" });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
@@ -51,19 +51,18 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
   const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" });
+  // The task opens under its own row, with one action, and closes with the same press.
+  const toggle = row.locator("button[id^='mz-']");
+  const task = page.getByRole("region", { name: "Odabrani zadatak" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(row.getByRole("link")).toHaveCount(1);
-  await expect(row.getByRole("button")).toHaveCount(2);
-  const instructions = row.getByRole("button", { name: /^Upute i plan zadatka/ });
-  const title = row.getByText("Ogledni seminar", { exact: true });
-  await title.click();
-  await expect(instructions).toHaveAttribute("aria-expanded", "true");
-  await expect(row.getByLabel("Novi korak")).toBeVisible();
-  await instructions.click();
-  await expect(row.getByLabel("Novi korak")).toHaveCount(0);
-  await instructions.press("Enter");
-  await expect(row.getByLabel("Novi korak")).toBeVisible();
-  await title.click();
-  await expect(instructions).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(task).toHaveCount(0);
+  await toggle.press("Enter");
+  await task.getByRole("button", { name: "Dodaj korake" }).click();
+  await expect(row.getByLabel("Novi korak")).toBeFocused();
+  await task.getByRole("button", { name: "Gotovo", exact: true }).click();
   await expect(row.getByLabel("Novi korak")).toHaveCount(0);
   await menu.click();
   // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
@@ -74,7 +73,7 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
 test("a long plan step leaves the date and remove controls accessible on a small phone", async ({ page }) => {
   await open(page, 320);
   const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" }).first();
-  await row.getByText("Ogledni seminar", { exact: true }).click();
+  await row.getByRole("button", { name: "Dodaj korake" }).click();
   const input = row.getByLabel("Novi korak");
   const task = "Provjeriti sve bilješke i izvore za završni dio seminara";
   await input.fill(task);

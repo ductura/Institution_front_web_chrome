@@ -142,7 +142,7 @@ export function useReturnScroll(ready = true) {
           focused = true;
           at.el.setAttribute("data-returned", "");
           const active = document.activeElement;
-          if (active === null || active === document.body) at.el.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true });
+          if (active === null || active === document.body) at.el.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])')?.focus({ preventScroll: true });
         }
         // A neighbour or the group head takes the left row's height in the window too, so the list does not jump.
         return Math.max(0, window.scrollY + at.el.getBoundingClientRect().top - anchor!.offset);

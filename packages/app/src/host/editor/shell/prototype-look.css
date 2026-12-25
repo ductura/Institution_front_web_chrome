@@ -21,8 +21,11 @@
    globals.css), so the paper stays like Word's and in the faculty's format. Lines (--rule, --rule-2) keep 3:1. */
 :root[data-editor-look]:not([data-theme="light"]) {
   --ground: #191a1a;
-  --chrome: #222323;
-  --raised: #2c2d2c;
+  /* CRNI-DIJALOZI (Daniel, 25 Dec 2026): every window, menu and small plate of the editor is near black, like the tools
+     row, with gold details. One value, --menu-ground (@ductura/ui tokens.css); --raised (popovers, plain dialogs, cards over
+     the sheet) is the same ground. */
+  --raised: var(--menu-ground);
+  --chrome: var(--menu-ground);
   --card: #292a29;
   --hover: #343532;
   --selected: #3a352c;
@@ -47,6 +50,8 @@
   --glass-rim: var(--line);
   --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
+/* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
+:root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
 :root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
@@ -57,6 +62,10 @@
 
 /* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
    beside the sheet; touch screens and drawers keep the 44 px targets. */
+@media (pointer: fine) {
+  /* Narrower than a finger needs, so the whole bar fits beside both panels. */
+  :root[data-editor-look] [data-editor-chrome] { --tool-min: 28px; }
+}
 @media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] { --target: var(--target-dense); }
   /* `.btn` in the prototype is medium weight; the 600 of @ductura/ui reads as a call to action. */
@@ -95,7 +104,7 @@
 /* Toolbar look as the sample paper: `#tools` is exactly 44 px high, border included. Where the bar does
    not fit one row (641 to 1050 px, the panels are drawers) it keeps wrapping, as the accessible reflow. */
 @media (pointer: fine) and (min-width: 641px) {
-  /* Sample paper `.ib.tool`: 34 x 36 px with an 8 px radius, in the 44 px row. */
+  /* Sample paper `.ib.tool`: 36 px tall with an 8 px radius, in the 44 px row. */
   :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup], [role="toolbar"] button) { min-block-size: 36px; }
 }
 @media (pointer: fine) and (min-width: 1051px) {
@@ -109,9 +118,9 @@
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup]) {
   font-size: 0;
   gap: 0;
-  min-inline-size: 34px;
+  min-inline-size: var(--tool-min, 34px);
   justify-content: center;
-  padding-inline: 7px;
+  padding-inline: 5px;
   border-width: 0;
 }
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup])::before {
@@ -123,7 +132,7 @@
   -webkit-mask: center / 18px 18px no-repeat;
   mask: center / 18px 18px no-repeat;
 }
-:root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button)[aria-haspopup="menu"]::after {
+:root[data-editor-look] [data-editor-chrome] :is(button[data-tool]:not([data-tool="align"]), [data-tool] button)[aria-haspopup="menu"]::after {
   content: "▾";
   font-size: 9px;
   opacity: 0.7;
@@ -139,6 +148,9 @@
 
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="insert"], [data-tool="insert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/insert.svg"); mask-image: url("./tool-icons/insert.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="edit"], [data-tool="edit"] button[aria-haspopup], [data-tool="convert"], [data-tool="convert"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/convert.svg"); mask-image: url("./tool-icons/convert.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="align"], [data-tool="align"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/align.svg"); mask-image: url("./tool-icons/align.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="footnote"], [data-tool="footnote"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/footnote.svg"); mask-image: url("./tool-icons/footnote.svg"); }
+:root[data-editor-look] [data-editor-chrome] :is([data-tool="table"], [data-tool="table"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/table.svg"); mask-image: url("./tool-icons/table.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="char"], [data-tool="char"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/char.svg"); mask-image: url("./tool-icons/char.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="find"], [data-tool="find"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/find.svg"); mask-image: url("./tool-icons/find.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="view"], [data-tool="view"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/view.svg"); mask-image: url("./tool-icons/view.svg"); }
@@ -368,7 +380,8 @@
 [data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
 /* A keyboard entry cue in the margin leaves the paper and the selection untouched.
    Returning the caret from a dialog, toolbar or citation must not frame the document. */
-:root[data-editor-look] .editor-surface .ProseMirror.manuscript:focus { outline: none; }
+/* The text and a table cell show where one writes by the caret, as Word does. */
+:root[data-editor-look] .editor-surface :is(.ProseMirror.manuscript, .ProseMirror :is(td, th)[data-row]):focus { outline: none; }
 :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-manuscript-entry="keyboard"]:focus {
   box-shadow: -3px 0 currentColor;
 }
@@ -378,7 +391,7 @@
   }
 }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 0.9em; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { margin-block: 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
    (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
    sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
@@ -398,14 +411,17 @@
 /* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { --list-base: 1.3em; margin-block: 0 0.2em; }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not([data-level]) { margin-inline-start: 1.3em; }
-[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"], + :where(.ductura-page-gap) + p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
+/* A page gap drawn between two items does not end the list: the space of a list's end there would cut the pages elsewhere at every
+   new measure. globals.css (a copy of Ductus's, not changed here) takes the gap for the end, so this rule answers it at the gap only. */
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:has(+ .ductura-page-gap + p[data-block="bullet-item"]) { margin-bottom: 0.2em; }
 /* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
   margin: 0 0 0.9em 1.6em; padding: 0; border-inline-start: 0; font-size: calc(15.5px * var(--tz, 1));
 }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"]:not(:has(+ p[data-block="quote"])) { margin-bottom: 0.9em; padding-bottom: 0; }
 /* Paragraphs are justified and hyphenated on a wide sheet (`#ed p`); the phone block below and the reading preferences override. */
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: justify; hyphens: auto; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { text-align: justify; hyphens: auto; }
 /* The empty sheet's invitation is the prototype's `p.ghost`: italic, quiet, never justified (`#ed p.ghost::before`). */
 [data-editor-look] .editor-surface .ProseMirror p.is-editor-empty:first-child::before { font-style: italic; text-align: left; white-space: pre-wrap; }
 /* ED-CIJELI: `p.ghost` and `p.variant` as the prototype draws them (editor.css 130, 259-260), for blocks that carry them. */
@@ -436,7 +452,7 @@
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
-:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { margin-block: 0 var(--pg-after); }
 /* A deeper list level is one Word step in, 360 twips, as in the exported file (lists/ordered-item.ts draws it). */
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * var(--indent-step-cm) / 21); }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
@@ -455,7 +471,7 @@
 @media (max-width: 640px) {
   [data-editor-look] main > .sheet { padding: 26px 20px 34px; border-radius: 0; }
   [data-editor-look] main > .sheet:not(:focus-visible) { box-shadow: none; }
-  [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { text-align: left; hyphens: manual; }
+  [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"], [data-table-source]) { text-align: left; hyphens: manual; }
 }
 
 /* ED-PROTOTIP-USKLADI (8, detalji): what was left of the rail, the drawers and the header's first button.
@@ -578,8 +594,8 @@
   font-size: 13.5px; font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::-webkit-details-marker { display: none; }
-:root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::after { content: "▸"; }
-:root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section])[open] > summary::after { content: "▾"; }
+:root[data-editor-look] [data-rail-sections] details[data-rail-section] > summary::after { content: "▸"; }
+:root[data-editor-look] [data-rail-sections] details[data-rail-section][open] > summary::after { content: "▾"; }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary:hover { background: var(--hover); }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > div { padding: 8px 0 10px; }
 /* The words against the range stay in view at the column's foot (`.rfoot`). The rail (and the left drawer) is a column: what
@@ -808,7 +824,26 @@
 :root[data-editor-look] [data-rail-sections] details[data-rail-group] > div { padding: 2px 0 6px 14px; }
 /* The package's rows carry no ▸; the open state is told by the parts showing under the row (and `open` for assistive tech). */
 :root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary { justify-content: flex-start; line-height: 1.28; }
-:root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary::after { content: none; }
+/* Panel uređivača: the four rows stand as one bar of icons at the foot of the column, so the open help never pushes them away; an open
+   row shows its parts under the bar. Browsers without ::details-content keep the rows. */
+@supports selector(::details-content) {
+  :root[data-editor-look] [data-rail-sections][data-rail-sections]:has(> [data-rail-group]) {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 0 2px; margin: 12px 0 0; padding: 6px 0;
+  }
+  /* Tall enough window: the bar stays at the foot, an open row rises from it and scrolls on its own, and the chapters keep their place above. */
+  @media (min-height: 700px) {
+    :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) { position: sticky; inset-block-end: -8px; z-index: 1; background: var(--chrome); }
+    :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group][open]) { max-block-size: calc(38vh / var(--editor-scale, 1)); overflow-y: auto; }
+  }
+  :root[data-editor-look] [data-rail-sections] > details[data-rail-group] { display: contents; }
+  :root[data-editor-look] [data-rail-sections] > details[data-rail-group]::details-content { grid-column: 1 / -1; order: 1; min-inline-size: 0; }
+  :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"],
+  :root[data-editor-look] [data-rail-sections] > details[data-rail-group][data-rail-group] > summary {
+    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: 0.8rem; line-height: 1.25; text-align: center;
+  }
+  :root[data-editor-look] [data-rail-sections] > details[data-rail-group][open] > summary { color: var(--accent); }
+  :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"] > kbd { display: none; }
+}
 /* In the left drawer the close button sits over the card's corner; the card's switch makes room for it. */
 :root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-faculty] { padding-inline-end: 48px; }
 :root[data-editor-look] [data-rail-section="history"] { --row-icon: url("./tool-icons/rail-history.svg"); }
@@ -900,7 +935,7 @@
 }
 
 /* Keep keyboard focus visible on all other controls, including on scaled sheets. */
-:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript) {
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript, td[data-row], th[data-row]) {
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }
@@ -946,7 +981,6 @@
     background: color-mix(in srgb, var(--accent) 9%, var(--chrome));
   }
   :root[data-editor-look] aside [data-rail-crest]::before { inline-size: 21px; block-size: 21px; }
-  :root[data-editor-look] aside [data-rail-sections]:has(> [data-rail-group]) { display: flex; flex-direction: column; gap: 3px; }
   :root[data-editor-look] aside button[data-rail-foot] {
     padding-inline: calc(var(--student-rail-pad) + 5px); border: 0; border-top: 1px solid transparent;
     border-radius: 0; background: var(--chrome); box-shadow: none;
@@ -974,9 +1008,7 @@
 @media (min-width: 1091px) and (max-height: 820px) {
   :root[data-editor-look] aside .outline__head { margin-block: 10px 6px; }
   :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
-  :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
   /* The sample's compact rows (max-height 820): "Pronađi alat" 33, the chapter-like "Literatura" 35. */
-  :root[data-editor-look] aside [data-rail-sections] > button[data-rail-row="find"] { min-block-size: 33px; padding-block: 6px; }
   :root[data-editor-look] aside button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: 35px; padding-block: 6px; }
   :root[data-editor-look] aside [data-rail-variant] > details[data-rail-view] > summary { min-block-size: 39px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }

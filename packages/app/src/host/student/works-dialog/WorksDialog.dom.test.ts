@@ -43,7 +43,7 @@ it("lists the works as links after 'Novi rad', marks the open one and the submit
   expect(works.map((a) => a.querySelector("b")?.textContent)).toEqual(["Ogledni esej", "Ogledni seminar"]);
   expect(works[0]!.getAttribute("aria-current")).toBe("page");
   expect(works[1]!.hasAttribute("aria-current")).toBe(false);
-  expect(works.map((a) => a.querySelector("small")?.textContent)).toEqual([`Kolegij A · ${t.open}`, `Kolegij A · ${t.submitted}`]);
+  expect(works.map((a) => a.querySelector("small")?.textContent)).toEqual([`Kolegij A, ${t.open}`, `Kolegij A, ${t.submitted}`]);
   act(() => [...dialog.querySelectorAll("button")].find((b) => b.textContent === t.close)!.click());
   expect(closed).toBe(1);
 });
@@ -62,5 +62,5 @@ it("says so quietly when the works cannot be read, and when there are none", asy
 it("workLine joins the course with 'Predano' and 'Otvoren' only when they hold", () => {
   const work = { assignmentId: "w1", title: "E", courseName: "Kolegij A", academicYear: "", dueAt: "", extendedDueAt: null, noticeFirst: false, state: null };
   expect(workLine(work, "w9")).toBe("Kolegij A");
-  expect(workLine({ ...work, state: "submitted" }, "w1")).toBe(`Kolegij A · ${t.submitted} · ${t.open}`);
+  expect(workLine({ ...work, state: "submitted" }, "w1")).toBe(`Kolegij A, ${t.submitted}, ${t.open}`);
 });

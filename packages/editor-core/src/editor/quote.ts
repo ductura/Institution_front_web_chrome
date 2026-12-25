@@ -7,8 +7,10 @@
  * block quote on screen. Tiptap's `Blockquote` wraps paragraphs, which the
  * canonical model, the edit steps and the replayer do not allow (schema.ts).
  *
- * Keys: Mod-Shift-b turns the block into a quote and back; "> " at the start
- * of a block makes it a quote. Enter and Backspace work as in a bullet item
+ * Keys: Mod-Shift-9 turns the block into a quote and back, beside the lists' 7
+ * and 8 (NAR-1); Mod-Shift-b does too, but Chrome keeps it for its bookmarks
+ * bar, so the shortcut list does not name it. "> " at the start of a block
+ * makes it a quote. Enter and Backspace work as in a bullet item
  * (`text-block.ts`). A quote holds neither a list nor a heading.
  *
  * Pasted HTML: `blockquote`, or each paragraph of it, becomes a quote; an
@@ -52,6 +54,7 @@ export const Quote = Node.create({
 
   addKeyboardShortcuts() {
     return {
+      "Mod-Shift-9": () => this.editor.commands.toggleNode(this.name, "paragraph"),
       "Mod-Shift-b": () => this.editor.commands.toggleNode(this.name, "paragraph"),
       Enter: () => quoteEnter(this.editor),
       Backspace: () => quoteBackspace(this.editor),

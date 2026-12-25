@@ -1,21 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, PageFrame, PageState, RouteLoading, Select, Tag, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Button, RouteLoading, Select, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { actionsHr } from "../../shared/actions/messages.hr";
 import { hostText } from "../../../text";
+import { leafDate, weekdayOf } from "../home/format";
+import { homeText } from "../home/messages.hr";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import study from "../study/study.module.css";
 import styles from "./journal.module.css";
 import { StudentConfirmation } from "../StudentConfirmation";
+import { runningHours } from "./hours";
 import { JournalLeaveGuard } from "./JournalLeaveGuard";
 import { practiceJournalText as t } from "./messages.hr";
 import {
-  MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
+  MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signoffsNewestFirst,
   activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
 } from "../../shared/practice-journal/model";
 import { addEntry, readEntries, readPlacements, type AddOutcome, type NewEntry, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "../../shared/practice-journal/read";
@@ -36,6 +43,7 @@ const defaultCall = (): Api => createApi();
 const OUTCOME_TEXT: Readonly<Record<Exclude<AddOutcome["kind"], "saved" | "signedOut">, string>> = {
   notFound: t.notFound, closed: t.closed, conflict: t.conflict, invalid: t.invalid, unknown: t.unknown,
 };
+const hoursText = (hours: number) => t.hours.replace("{h}", String(hours).replace(".", ","));
 const emptyJournal = (date: string): JournalDraft => ({ initialDate: date, fresh: { date, hours: "1", text: "" } });
 
 /**
@@ -77,62 +85,66 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
 
   const unsaved = new Set([...drafts].filter(([, draft]) => hasChanges(draft)).map(([id]) => id));
   const guard = unsaved.size > 0 ? <JournalLeaveGuard /> : null;
-  if (placements === null || placements.kind === "signedOut") {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<PageState kind="loading" label={t.loading} /></PageFrame>;
-  }
+  const page = (children: ReactNode) => <LookPage title={t.title} sub={t.lead} back={backLink}>{guard}{children}</LookPage>;
+  if (placements === null || placements.kind === "signedOut") return page(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
   if (placements.kind === "unavailable") {
-    return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
-        <Card level={2} title={t.title}>
-          <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />
-        </Card>
-      </PageFrame>
-    );
+    return page(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} /></div>);
   }
   if (placements.placements.length === 0) {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
+    return page(<div className={look.state}><p><strong>{t.noPlacements.title}</strong></p><p className={look.quiet}>{t.noPlacements.body}</p></div>);
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
-  return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
-      <Card level={2} title={t.placementsTitle}>
-        {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
-        <TaskCardList>
-          {list.map((p) => (
-            <TaskCard key={p.placementId} as="li" marks={{ "data-testid": "placement" }} title={p.organisationName}
-              meta={(
-                <>
-                  <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
-                  {unsaved.has(p.placementId) && <Tag tone="warn">{t.unsaved}</Tag>}{" "}
-                  <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
-                  <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
-                    {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}
-                  </Tag>{" "}
-                  <span>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</span>
-                </>
-              )}
-              action={p.placementId === current.placementId ? <span>{t.currentPlacement}</span> : (
-                <Button tone="quiet" disabled={busy} aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</Button>
-              )} />
-          ))}
-        </TaskCardList>
-      </Card>
-      <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload}
-        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? emptyJournal(lastEntryDate(current, today))}
-        remember={next => setDrafts(previous => {
-          const updated = new Map(previous);
-          if (next.correction || hasChanges(next)) updated.set(current.placementId, next);
-          else updated.delete(current.placementId);
-          return updated;
-        })} />
-    </PageFrame>
+  const choice = (
+    <section className={look.items} aria-label={t.placementsTitle}>
+      <h2>{t.placementsTitle}</h2>
+      {!hasActive && <p role="status" data-testid="no-active-placement" className={styles.told}>{t.noActive}</p>}
+      <ul>
+        {list.map((p) => {
+          const open = p.placementId === current.placementId;
+          return (
+            <li key={p.placementId} data-testid="placement" className={`${look.row} ${styles.placement}`} data-open={open || undefined}>
+              <Notebook />
+              <span>
+                <strong>{p.organisationName}</strong>
+                <span className={study.fine}>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</span>
+                <span className={study.fine}>{countText(p.entryCount, t.entryCount)}. {p.signedThrough === null ? `${t.notSigned}.` : t.signedThrough.replace("{date}", region.date(p.signedThrough))}</span>
+                {unsaved.has(p.placementId) && <span className={styles.unsaved}>{t.unsaved}</span>}
+              </span>
+              <span className={look.end}>
+                <span>{t.state[placementState(p, today)]}</span>
+                {open ? <span className={look.sr}>{t.currentPlacement}</span> : (
+                  <button type="button" className={`${look.link} ${styles.open}`} disabled={busy} aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+  return page(
+    <Journal key={current.placementId} choice={choice} placement={current} today={today} call={call} here={here} onChanged={reload}
+      busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? emptyJournal(lastEntryDate(current, today))}
+      remember={next => setDrafts(previous => {
+        const updated = new Map(previous);
+        if (next.correction || hasChanges(next)) updated.set(current.placementId, next);
+        else updated.delete(current.placementId);
+        return updated;
+      })} />,
   );
 }
 
-function Journal({ placement, today, call, here, onChanged, session, remember, busy, setBusy }: {
-  placement: Placement; today: string; call: () => Api; here: string; onChanged: () => void;
+/** The closed notebook of one practice. */
+const Notebook = () => (
+  <svg className={styles.notebook} viewBox="0 0 28 34" aria-hidden="true">
+    <rect x="1" width="26" height="34" rx="2.500" /><path d="M6.500 0V34" /><rect x="11" y="7" width="11.500" height="7" rx="1" />
+  </svg>
+);
+
+function Journal({ choice, placement, today, call, here, onChanged, session, remember, busy, setBusy }: {
+  choice: ReactNode; placement: Placement; today: string; call: () => Api; here: string; onChanged: () => void;
   session: JournalDraft; remember: (next: JournalDraft) => void; busy: boolean; setBusy: (busy: boolean) => void;
 }) {
   const region = useRegion("hr");
@@ -187,7 +199,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
   }, [error]);
   const fieldError = (field: string) => (error?.field === field ? t.errors[error.error] : undefined);
-  // The answer of the server sits inside a card (the form's, or the entries' when the form is not offered).
+  // The answer of the server sits with the form, or with the entries when the form is not offered.
   const noteEl = note === null ? null : note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>;
 
   async function send(event: FormEvent) {
@@ -274,64 +286,73 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     setNote({ tone: "status", text: t.copied });
   }
 
-  let body;
+  let body: ReactNode;
   if (read === null || read.kind === "signedOut") body = <RouteLoading label={t.loadingEntries} />;
-  else if (read.kind === "notFound") body = <Card level={2} title={t.entriesTitle}><LoadAlert body={t.placementGone} /></Card>;
+  else if (read.kind === "notFound") body = <LoadAlert body={t.placementGone} />;
   else if (read.kind === "unavailable") {
-    body = (
-      <Card level={2} title={t.entriesTitle}>
-        <LoadAlert body={t.entriesUnavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />
-      </Card>
-    );
+    body = <LoadAlert body={t.entriesUnavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   } else {
     const corrected = correctedIds(read.entries);
     const signoffs = signoffsNewestFirst(read.signoffs);
-    const through = signedThroughOf(read.signoffs);
+    const sums = runningHours(read.entries);
     body = (
       <>
-        <div className={styles.target} id="praksa-zapisi" tabIndex={-1}><Card level={2} title={t.entriesTitle}>
+        <section className={styles.target} id="praksa-zapisi" tabIndex={-1} aria-label={t.entriesTitle}>
           {!open && noteEl}
-          {read.kind === "ok" && placementState(placement, today) === "ended" && <p role="status">{t.endedNote}</p>}
-          {read.entries.length === 0 ? <p>{t.noEntries}</p> : groupByDate(read.entries).map((day) => (
-            <section key={day.date} aria-label={region.date(day.date)}>
-              <h3>{region.date(day.date)}</h3>
-              <TaskCardList>
-                {day.entries.map((entry) => (
-                  <TaskCard key={entry.entryId} as="li" marks={{ "data-testid": "entry" }}
-                    title={t.hours.replace("{h}", String(entry.hours).replace(".", ","))}
-                    meta={(
-                      <>
-                        <Tag tone={isSigned(entry, read.signoffs) ? "accent" : "neutral"}>{isSigned(entry, read.signoffs) ? t.signedMark : t.unsignedMark}</Tag>{" "}
-                        {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
-                        {entry.correctsEntryId !== null && (
-                          <>{" "}<em>{t.correction.replace("{date}", region.date(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
-                        )}
-                      </>
-                    )}
-                    action={open ? (
-                      <Button tone="quiet" disabled={busy || correcting !== null} aria-label={t.correctAria.replace("{date}", region.date(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
-                    ) : undefined}
-                    foot={<p className={styles.text}>{entry.text}</p>} />
-                ))}
-              </TaskCardList>
-            </section>
-          ))}
-          {through !== null && <p>{t.signedThrough.replace("{date}", region.date(through))}</p>}
-        </Card></div>
-        <div className={styles.target} id="praksa-potpisi" tabIndex={-1}><Card level={2} title={t.signoffsTitle}>
-          {signoffs.length === 0 ? <p>{t.noSignoffs}</p> : (
-            <TaskCardList>
+          {placementState(placement, today) === "ended" && <p role="status" className={study.fine}>{t.endedNote}</p>}
+          {read.entries.length === 0 ? <p className={styles.none}>{t.noEntries}</p> : groupByDate(read.entries).map((day) => {
+            const noon = `${day.date}T12:00:00Z`;
+            return (
+              <section key={day.date} className={styles.day} aria-label={region.date(day.date)}>
+                <h3>
+                  <span className={look.sr}>{region.date(day.date)}</span>
+                  <b aria-hidden="true">{leafDate(noon)?.day}.</b>
+                  <small aria-hidden="true">{homeText.monthsShort[Number(day.date.slice(5, 7)) - 1]}, {weekdayOf(noon)?.short}</small>
+                </h3>
+                <ul>
+                  {day.entries.map((entry) => {
+                    const signed = isSigned(entry, read.signoffs);
+                    return (
+                      <li key={entry.entryId} data-testid="entry" data-corrected={corrected.has(entry.entryId) || undefined}>
+                        <p className={styles.text}>{entry.text}</p>
+                        <b className={styles.hours}>{hoursText(entry.hours)}</b>
+                        <div className={styles.marks}>
+                          <span data-signed={signed || undefined}>{signed ? ICONS.tick : null}{signed ? t.signedMark : t.unsignedMark}</span>
+                          {corrected.has(entry.entryId) && <span>{t.corrected}</span>}
+                          {entry.correctsEntryId !== null && <span>{t.correction.replace("{date}", region.date(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</span>}
+                          {open && (
+                            <button type="button" className={look.link} disabled={busy || correcting !== null} aria-label={t.correctAria.replace("{date}", region.date(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className={styles.sum}>{t.sum} <b>{hoursText(sums.byDay.get(day.date)!)}</b></p>
+              </section>
+            );
+          })}
+        </section>
+        <section className={styles.target} id="praksa-potpisi" tabIndex={-1} aria-label={t.signoffsTitle}>
+          <h3 className={styles.head}>{t.signoffsTitle}</h3>
+          {signoffs.length === 0 ? <p className={styles.none}>{t.noSignoffs}</p> : (
+            <ul>
               {signoffs.map((s) => (
-                <TaskCard key={s.signoffId} as="li" marks={{ "data-testid": "signoff" }}
-                  title={t.signoffLine
-                    .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
-                    .replace("{date}", region.date(s.throughDate)).replace("{signedAt}", region.dateTime(s.signedAt))}
-                  meta={t.signoffCount.replace("{n}", String(s.entryCount))}
-                  foot={s.comment !== null ? <p>{t.signoffComment.replace("{comment}", s.comment)}</p> : undefined} />
+                <li key={s.signoffId} data-testid="signoff" className={styles.signoff}>
+                  <p className={styles.stamp}>
+                    <b>{t.signedThrough.replace("{date}", region.date(s.throughDate))}</b>
+                    <span>{`${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed}</span>
+                    <time dateTime={s.signedAt}>{region.dateTime(s.signedAt)}</time>
+                  </p>
+                  <div>
+                    {s.comment !== null ? <><p className={study.fine}>{t.signoffComment}</p><p className={styles.comment}>{s.comment}</p></> : null}
+                    <p className={study.fine}>{t.signoffCount.replace("{n}", String(s.entryCount))}</p>
+                  </div>
+                </li>
               ))}
-            </TaskCardList>
+            </ul>
           )}
-        </Card></div>
+        </section>
       </>
     );
   }
@@ -343,47 +364,59 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
         <a href="#praksa-zapisi">{t.entriesTitle}</a>
         <a href="#praksa-potpisi">{t.signoffsTitle}</a>
       </nav>}
-      {open && (
-        <div className={styles.target} id="praksa-unos" tabIndex={-1}><Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}>
-          <form className={styles.form} ref={formRef} onSubmit={(event) => void send(event)} noValidate>
-            {error?.field === "form" && <p role="alert" tabIndex={-1}>{t.errors[error.error]}</p>}
-            <div className={styles.fields}>
-            <TextField label={t.fieldDate} type="date" value={draft.date} busy={busy} min={placement.startsOn} max={lastEntryDate(placement, today)}
-              error={fieldError("date")} onChange={(e) => edit({ ...draft, date: e.target.value })} />
-            <Select label={t.fieldHours} disabled={busy} error={fieldError("hours")} value={draft.hours.replace(",", ".")} options={HOUR_STEPS.map((h) => ({ value: String(h), label: String(h).replace(".", ",") }))}
-              onChange={(e) => edit({ ...draft, hours: e.target.value })} />
-            </div>
-            {draft.date && <p className={styles.daily}>{t.selectedDay}: <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
-            <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
-              onChange={(e) => edit({ ...draft, text: e.target.value })} />
-            {noteEl ?? (draft.unconfirmed && <p role="status">{t.unknown}</p>)}
-            <div className={styles.actions}>
-              <Button type="submit" busy={busy}>{draft.unconfirmed ? (busy ? t.checking : t.check) : (busy ? t.saving : t.save)}</Button>{" "}
-              {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
-              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
-            </div>
-          </form>
-          <StudentConfirmation open={duplicate} title={t.matchTitle} onClose={() => setDuplicate(false)}
-            actions={<>
-              <Button onClick={() => setDuplicate(false)}>{t.keep}</Button>
-              <Button tone="quiet" onClick={() => {
-                setDuplicate(false);
-                setNote({ tone: "status", text: t.removed });
-                remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
-              }}>{t.removeDraft}</Button>
-            </>}>
-            <p>{t.matchBody}</p>
-          </StudentConfirmation>
-          <StudentConfirmation open={confirmCopy} title={t.replaceQuestion} onClose={() => setConfirmCopy(false)}
-            actions={<>
-              <Button onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
-              <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
-            </>}>
-            <p>{t.replaceBody}</p>
-          </StudentConfirmation>
-        </Card></div>
-      )}
-      {body}
+      <div className={look.desk}>
+        <div className={styles.left}>
+          {choice}
+          {open && (
+            <section className={styles.target} id="praksa-unos" tabIndex={-1} aria-labelledby="praksa-unos-naslov">
+              <h2 id="praksa-unos-naslov" className={styles.head}>{correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}</h2>
+              <form className={`${study.fields} ${styles.form}`} ref={formRef} onSubmit={(event) => void send(event)} noValidate>
+                {error?.field === "form" && <p role="alert" tabIndex={-1}>{t.errors[error.error]}</p>}
+                <div className={styles.fields}>
+                  <TextField label={t.fieldDate} type="date" value={draft.date} busy={busy} min={placement.startsOn} max={lastEntryDate(placement, today)}
+                    error={fieldError("date")} onChange={(e) => edit({ ...draft, date: e.target.value })} />
+                  <Select label={t.fieldHours} disabled={busy} error={fieldError("hours")} value={draft.hours.replace(",", ".")} options={HOUR_STEPS.map((h) => ({ value: String(h), label: String(h).replace(".", ",") }))}
+                    onChange={(e) => edit({ ...draft, hours: e.target.value })} />
+                </div>
+                {draft.date && <p className={study.fine}>{t.selectedDay}: <b>{hoursText(recordedHours(read.entries, draft.date))}</b></p>}
+                <TextArea label={t.fieldText} rows={5} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
+                  onChange={(e) => edit({ ...draft, text: e.target.value })} />
+                {noteEl ?? (draft.unconfirmed && <p role="status">{t.unknown}</p>)}
+                <div className={study.row}>
+                  <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{draft.unconfirmed ? (busy ? t.checking : t.check) : (busy ? t.saving : t.save)}</button>
+                  {yesterday !== null && <button type="button" className={look.btn} disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</button>}
+                  {correcting !== null && <button type="button" className={look.btn} disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</button>}
+                </div>
+              </form>
+              <StudentConfirmation open={duplicate} title={t.matchTitle} onClose={() => setDuplicate(false)}
+                actions={<>
+                  <Button onClick={() => setDuplicate(false)}>{t.keep}</Button>
+                  <Button tone="quiet" onClick={() => {
+                    setDuplicate(false);
+                    setNote({ tone: "status", text: t.removed });
+                    remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
+                  }}>{t.removeDraft}</Button>
+                </>}>
+                <p>{t.matchBody}</p>
+              </StudentConfirmation>
+              <StudentConfirmation open={confirmCopy} title={t.replaceQuestion} onClose={() => setConfirmCopy(false)}
+                actions={<>
+                  <Button onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
+                  <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
+                </>}>
+                <p>{t.replaceBody}</p>
+              </StudentConfirmation>
+            </section>
+          )}
+        </div>
+        <div className={`${study.sheet} ${styles.sheet}`}>
+          <header>
+            <h2>{placement.organisationName}</h2>
+            {read?.kind === "ok" ? <p><b>{hoursText(runningHours(read.entries).total)}</b><span>{t.total}</span></p> : null}
+          </header>
+          {body}
+        </div>
+      </div>
     </>
   );
 }

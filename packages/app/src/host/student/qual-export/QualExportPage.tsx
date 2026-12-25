@@ -1,13 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Button, Card, DataTable, PageFrame, PageState, Select } from "@ductura/ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Select } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import { RuledTable } from "../study/RuledTable";
+import study from "../study/study.module.css";
+import styles from "./QualExportPage.module.css";
 import { qualExportText as t } from "./messages.hr";
 import { countsByCode, CSV_CODEBOOK_FILE, CSV_SEGMENTS_FILE, JSON_FILE, toCodebookCsv, toJson, toSegmentsCsv, totalSegments } from "./model";
 import { readExport, readMaterialChoices, type ExportRead, type MaterialChoice } from "./read";
@@ -68,17 +74,10 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
-  if (read === null || read.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
-  if (read.kind === "unavailable" || read.kind === "notFound") {
-    return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>
-        <Card level={2} title={t.countsTitle}>
-          <LoadAlert body={t.unavailable} />
-          <p><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
-        </Card>
-      </PageFrame>
-    );
-  }
+  const page = (children: ReactNode) => <LookPage title={t.title} sub={t.lead} back={backLink}>{children}</LookPage>;
+
+  if (read === null || read.kind === "signedOut") return page(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
+  if (read.kind === "unavailable" || read.kind === "notFound") return page(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} /></div>);
 
   const data = read.data;
   const counts = countsByCode(data);
@@ -93,38 +92,57 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
     }
   }
 
-  return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-      {choices.length > 0 && (
-        <Select label={t.scopeLabel} value={scope} options={[{ value: ALL, label: t.scopeAll }, ...choices.map((m) => ({ value: m.id, label: m.title }))]}
-          onChange={(e) => { setNote(null); setScope(e.target.value); }} />
-      )}
-      {empty ? (
-        <PageState kind="empty" text={`${t.empty.title} ${t.empty.body}`} />
-      ) : (
-        <>
-          <Card level={2} title={t.countsTitle}>
-            <p>{t.countsHint}</p>
-            <p>{t.summary.replace("{codes}", String(counts.length)).replace("{segments}", String(totalSegments(data)))}</p>
-            {/* No sortValue: the table never sorts, so the codebook's order stays (V18-8). */}
-            <DataTable caption={t.countsCaption} rows={counts} rowKey={(c) => c.code} empty={t.empty.title}
-              columns={[
-                { id: "code", header: t.colCode, rowHeader: true, cell: (c) => c.name },
-                { id: "description", header: t.colDescription, cell: (c) => (c.description === "" ? t.noDescription : c.description) },
-                { id: "n", header: t.colCount, numeric: true, cell: (c) => String(c.n) },
-              ]} />
-          </Card>
-          <Card level={2} title={t.downloadTitle}>
-            <p>{t.fileNote}</p>
-            <p>
-              <Button onClick={() => offer(() => toJson(data), "application/json;charset=utf-8", JSON_FILE)}>{t.downloadJson}</Button>{" "}
-              <Button tone="quiet" onClick={() => offer(() => toSegmentsCsv(data, t.csvSegmentsHead), "text/csv;charset=utf-8", CSV_SEGMENTS_FILE)}>{t.downloadCsvSegments}</Button>{" "}
-              <Button tone="quiet" onClick={() => offer(() => toCodebookCsv(data, t.csvCodebookHead), "text/csv;charset=utf-8", CSV_CODEBOOK_FILE)}>{t.downloadCsvCodebook}</Button>
-            </p>
-          </Card>
-        </>
-      )}
-    </PageFrame>
+  const files = [
+    { label: t.downloadJson, file: JSON_FILE, kind: "JSON", run: () => offer(() => toJson(data), "application/json;charset=utf-8", JSON_FILE) },
+    { label: t.downloadCsvSegments, file: CSV_SEGMENTS_FILE, kind: "CSV", run: () => offer(() => toSegmentsCsv(data, t.csvSegmentsHead), "text/csv;charset=utf-8", CSV_SEGMENTS_FILE) },
+    { label: t.downloadCsvCodebook, file: CSV_CODEBOOK_FILE, kind: "CSV", run: () => offer(() => toCodebookCsv(data, t.csvCodebookHead), "text/csv;charset=utf-8", CSV_CODEBOOK_FILE) },
+  ];
+  const told = note === null ? null : note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>;
+  const scoped = choices.length > 0 && (
+    <Select label={t.scopeLabel} value={scope} options={[{ value: ALL, label: t.scopeAll }, ...choices.map((m) => ({ value: m.id, label: m.title }))]}
+      onChange={(e) => { setNote(null); setScope(e.target.value); }} />
+  );
+  if (empty) return page(<div className={look.state}>{told}<p><strong>{t.empty.title}</strong></p><p className={look.quiet}>{t.empty.body}</p>{scoped && scope !== ALL ? <div className={study.fields}>{scoped}</div> : null}</div>);
+
+  return page(
+    <div className={look.desk}>
+      <div className={`${study.fields} ${styles.left}`}>
+        {scoped}
+        <section className={look.items} aria-label={t.downloadTitle}>
+          <h2>{t.downloadTitle}</h2>
+          <ul>
+            {files.map(({ label, file, kind, run }) => (
+              <li key={file} className={`${look.row} ${styles.file}`}>
+                <FileMark kind={kind} />
+                <span><button type="button" onClick={run}>{label}</button><span className={study.fine}>{file}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {told}
+        <p className={study.fine}>{t.fileNote}</p>
+      </div>
+      <section className={`${study.sheet} ${styles.sheet}`} aria-label={t.countsTitle}>
+        <h2>{t.countsTitle}</h2>
+        <p className={study.fine}>{t.countsHint}</p>
+        {/* The codebook's order, never by size (V18-8). */}
+        <RuledTable caption={t.countsCaption} hideCaption rows={counts} rowKey={(c) => c.code} empty={t.empty.title}
+          columns={[
+            { id: "code", header: t.colCode, rowHeader: true, cell: (c) => <span className={`${look.course} ${styles.name}`} data-slot={counts.indexOf(c) % 6}>{c.name}</span> },
+            { id: "description", header: t.colDescription, cell: (c) => (c.description === "" ? <span className={study.fine}>{t.noDescription}</span> : c.description) },
+            { id: "n", header: t.colCount, numeric: true, cell: (c) => <b className={styles.count}>{c.n}</b> },
+          ]} />
+        <p className={study.fine}>{t.summary.replace("{codes}", String(counts.length)).replace("{segments}", String(totalSegments(data)))}</p>
+      </section>
+    </div>,
   );
 }
+
+/** A small sheet with the kind of the file on it. */
+const FileMark = ({ kind }: { kind: string }) => (
+  <svg className={styles.mark} viewBox="0 0 30 40" aria-hidden="true">
+    <path d="M.5 0H23L30 7V39.500a.5.5 0 0 1-.5.5H.5a.5.5 0 0 1-.5-.5V.5A.5.5 0 0 1 .5 0Z" />
+    <path d={kind === "CSV" ? "M5 11h20v13H5zM5 15.500h20M5 19.700h20M12 11v13" : "M12 11c-3 0-1 5.500-4 6.500 3 1 1 6.500 4 6.500M18 11c3 0 1 5.500 4 6.500-3 1-1 6.500-4 6.500"} />
+    <text x="15" y="34.500" textAnchor="middle">{kind}</text>
+  </svg>
+);

@@ -1,7 +1,16 @@
 /** WEB-LEKTA-ALATI: the text of Lekta's reading tools (citation generator, bibliography, title page, statement, counter). */
 export const alatiMessages = {
   title: "Lektini alati",
-  lead: "Alati za pisanje rada: citati, literatura, naslovnica, izjava o izvornosti rada i brojač kartica. Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite.",
+  lead: "Alati za pisanje rada: citati, literatura, naslovnica, izjava o izvornosti rada i brojač kartica.",
+  privacy: "Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite.",
+  entriesLabel: "Alati za cijeli rad",
+  entries: {
+    report: "Ocjena usklađenosti i svaki nalaz prema pravilima fakulteta.",
+    repair: "Margine, font, prored i naslovi prema pravilima. Rečenice se ne mijenjaju.",
+    sources: "Doslovna poklapanja bez oznake navoda i brojke kojih u građi nema.",
+    history: "Što se između verzija riješilo i što je mentor napisao u Wordu.",
+  },
+  writingHeading: "Alati za pisanje",
   tabsLabel: "Alati",
   tabs: { citation: "Citat", bibliography: "Literatura", titlePage: "Naslovnica", statement: "Izjava", counter: "Kartice" },
   copy: "Kopiraj navod",

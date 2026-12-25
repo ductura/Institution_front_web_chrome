@@ -4,6 +4,8 @@
 import type {
   DocumentNodeV4, InlineNodeV4, MarkV4, TableNode, ImageNode,
 } from "../../../../../editor-core/src/document/document/index.ts";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
+import { USUAL_CAPTIONS, type CaptionPlaces } from "../page-format/caption-places";
 import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
 import { INDENT_STEP_TWIPS, LIST_BASE_TWIPS, LIST_HANG_TWIPS } from "../../../../../editor-core/src/lists/indent-step.ts";
 import type { TexCitations } from "../stem/latex";
@@ -23,6 +25,8 @@ export type DocxInput = {
   readonly citations: TexCitations;
   readonly titlePage?: TitlePageModel;
   readonly marginsCm?: Margins;
+  /** Where the faculty wants the titles; the usual places without it. */
+  readonly captions?: CaptionPlaces;
   /** Keyed by attachment id. */
   readonly images?: ReadonlyMap<string, LocalImage>;
 };
@@ -46,6 +50,7 @@ class Unsupported extends Error {
 
 type Ctx = {
   readonly labels: Labels;
+  readonly captions: CaptionPlaces;
   readonly cite: ReturnType<typeof citer>;
   readonly images: ReadonlyMap<string, LocalImage>;
   readonly footnotes: string[];
@@ -126,7 +131,10 @@ const sequence = (name: string, number: number): string =>
 function caption(name: string, number: number, title: string | undefined, keepNext: boolean): string {
   return styled("Caption", `${run(`${name} `)}${sequence(name, number)}${run(`.${title ? ` ${title}` : ""}`)}`, keepNext ? "<w:keepNext/>" : "");
 }
-const sourceLine = (source: string | undefined): string => (source ? styled("Caption", run(`${t.source} ${source}`)) : "");
+const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
+
+/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
+const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
@@ -143,16 +151,20 @@ function table(node: TableNode, ctx: Ctx): string {
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
-      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}`
+      // A merged heading cell carries the line in the last row it reaches.
+      const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      cells += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "")}</w:tc>`;
       c += span;
     }
     return `<w:tr>${node.header && r === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`).join("");
+  const borders = line("top") + line("bottom");
   const grid = `<w:gridCol w:w="${width}"/>`.repeat(columns);
-  return `${caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, true)}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${sourceLine(node.source)}`;
+  const below = ctx.captions.table === "below";
+  const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${width * columns}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {
@@ -178,7 +190,9 @@ function image(node: ImageNode, ctx: Ctx): string {
       `<w:keepNext/><w:jc w:val="${node.align}"/>`,
     );
   }
-  return `${picture}${caption(t.figure, number, node.title, false)}${sourceLine(node.source)}`;
+  const above = ctx.captions.figure === "above";
+  const title = caption(t.figure, number, node.title, above);
+  return `${above ? title + picture : picture + title}${sourceOf(node.source)}`;
 }
 
 function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx): string {
@@ -303,7 +317,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0,
+    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");

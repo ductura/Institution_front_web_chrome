@@ -1,7 +1,9 @@
 // WEB-2113: the student host's own copy of src/components/student/AccessLogView.tsx, on the host catalogue.
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
-import { Card, LinkArrow } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
+import { ICONS } from "../look/Look";
+import look from "../look/look.module.css";
+import sheet from "../sheet/sheet.module.css";
 import type { AccessLogDay, AccessLogRow } from "./days";
 import styles from "./AccessLogView.module.css";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
@@ -31,13 +33,21 @@ export function readerLabel(row: AccessLogRow) {
   return <span className={styles.reader}>{readerParts(row).map((part, i) => <span key={i}>{part}</span>)}</span>;
 }
 
+/** The newest opening in one sentence, for the head of the first page: "Posljednji put: Nastavnik B, mentor, 9. studenoga 2026. u 11:00." */
+export function lastOpening(days: readonly AccessLogDay[]): string | null {
+  const day = days[0];
+  const row = day?.entries[0];
+  if (day === undefined || row === undefined) return null;
+  return a.last.replace("{who}", readerParts(row).join(", ")).replace("{date}", `${day.day}. ${MONTHS_GENITIVE_HR[day.month - 1]} ${day.year}.`).replace("{time}", row.from);
+}
+
 // `datetime` is the UTC instant: on the autumn change two windows share a Zagreb wall clock.
 function Row({ row }: { row: AccessLogRow }) {
   return (
-    <li className="access-log__row">
-      <time className="access-log__time" dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
+    <li>
+      <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
       {readerLabel(row)}
-      <span className="access-log__what">{a.surfaces[row.surface]}</span>
+      <span>{a.surfaces[row.surface]}</span>
     </li>
   );
 }
@@ -48,24 +58,30 @@ function Row({ row }: { row: AccessLogRow }) {
  * older openings exist rather than that the log is empty.
  */
 export function AccessLogDays({ days, olderHref, newestHref = null }: { days: AccessLogDay[]; olderHref: string | null; newestHref?: string | null }) {
-  const newest = newestHref === null ? null : <p><a className="access-log__more" href={newestHref}>{a.newest}</a></p>;
+  const newest = newestHref === null ? null : <a className={look.btn} href={newestHref}>{a.newest}</a>;
   if (days.length === 0) {
-    return newest === null ? <p className="access-log__note">{a.empty}</p> : <><p className="access-log__note">{a.noOlder}</p>{newest}</>;
+    return newest === null ? <p className={look.state}>{a.empty}</p> : <><p className={look.state}>{a.noOlder}</p><p className={sheet.gap}>{newest}</p></>;
   }
   return (
     <>
       {days.map((day) => (
-        <Card key={day.key} level={2} title={dayHeading(day)}>
-          <ul className="access-log__rows">
+        <section key={day.key} className={styles.day}>
+          <h2>
+            <span className={look.sr}>{dayHeading(day)}</span>
+            <span className={sheet.big} aria-hidden="true"><b>{day.day}</b><span><strong>{MONTHS_GENITIVE_HR[day.month - 1]} {day.year}.</strong>{a.weekdays[day.weekday]}</span></span>
+          </h2>
+          <ul>
             {day.entries.map((row) => <Row key={row.id} row={row} />)}
           </ul>
-        </Card>
+        </section>
       ))}
-      {olderHref === null ? null : (
-        // A plain link read on the server; it carries the cursor of the oldest row shown.
-        <p><a className="access-log__more" href={olderHref}>{a.older}<LinkArrow /></a></p>
+      {/* Plain links read on the server; the older one carries the cursor of the oldest row shown. */}
+      {(olderHref !== null || newest !== null) && (
+        <p className={`${sheet.wrap} ${styles.more}`}>
+          {olderHref !== null && <a className={look.btn} href={olderHref}>{a.older}{ICONS.arrow}</a>}
+          {newest}
+        </p>
       )}
-      {newest}
     </>
   );
 }

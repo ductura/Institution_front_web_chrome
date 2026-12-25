@@ -24,3 +24,11 @@
 .day[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
 .day:disabled { color: var(--ink-3); cursor: not-allowed; }
 @media (max-width: 640px) { .day { width: 40px; height: 40px; } .input, .button { min-height: 40px; } }
+
+/* CRNI-DIJALOZI: over the dark editor every window is opaque and near black, never grey glass. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .popup {
+  background: var(--menu-ground);
+  box-shadow: var(--menu-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

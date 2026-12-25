@@ -88,7 +88,7 @@ test("a numbered list, the title and a page break come from the slash", async ({
   await expect(editor.locator("h1", { hasText: "Ogledni naslov" })).toHaveCount(1);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/stranica");
-  await expect(page.getByRole("option", { selected: true })).toContainText("/prijelom");
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("/prijelom");
   await page.keyboard.press("Enter");
   await expect(editor.locator('[data-atom="pageBreak"], [data-type="pageBreak"], .page-break')).toHaveCount(breaks + 1);
 });
@@ -133,6 +133,27 @@ test("the lines of a passage from a PDF are joined on the student's click", asyn
   await page.keyboard.type(" Dalje.");
   await expect(joined).toContainText("mjesto. Dalje.");
 });
+
+// ED-POB-104: "Svi alati" knows the names of Word and LibreOffice, also on a phone.
+for (const width of [1440, 360]) {
+  test(`a tool is found by the name another program uses, at ${width}`, async ({ page }) => {
+    await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    const field = dialog.getByRole("combobox");
+    const marked = dialog.getByRole("option", { selected: true });
+    await field.fill("insert page break");
+    await expect(marked).toHaveAccessibleName(/^Prijelom stranice/u);
+    await field.fill("opis");
+    await expect(marked).toHaveAccessibleName(/^Tablica/u);
+    await field.fill("Umetni fusnotu");
+    await expect(marked).toHaveAccessibleName(/^Fusnota/u);
+    await expect(marked).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: /fusnot/iu })).toBeVisible();
+  });
+}
 
 /** The boxes of the offers and of the line with the caret, the top of the sheet, and whether every button can be hit. */
 const placed = (page: Page) => page.evaluate(async () => {

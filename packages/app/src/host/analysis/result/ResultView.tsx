@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Card, DataTable, ToastRegion, useToasts, type DataTableColumn } from "@ductura/ui";
+import { Card, ToastRegion, useToasts, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import type { AnalysisResponse, AnalysisRunState } from "../api/run";
 import { LoadAlert } from "../../states/States";
+import { Act, Part, Table } from "../look";
 import { correlationMatrix, correlationVariables, formatNumber, formatShare, isDigest, type MatrixRow } from "./format";
 import { resultMessages as t } from "./messages.hr";
 
@@ -34,7 +35,7 @@ function FingerprintRow({ label, value, buttonLabel, onCopy, busy }: {
     <div>
       <dt>{label}</dt>
       <dd>
-        <Button tone="secondary" busy={busy} aria-label={buttonLabel} onClick={() => onCopy(value)}>{t.copyFingerprint}</Button>
+        <Act tone="secondary" busy={busy} aria-label={buttonLabel} onClick={() => onCopy(value)}>{t.copyFingerprint}</Act>
       </dd>
     </div>
   );
@@ -93,14 +94,14 @@ function matrixColumns(names: readonly string[]): DataTableColumn<MatrixRow>[] {
 function ResultTables({ result }: { result: Result }) {
   switch (result.kind) {
     case "descriptive":
-      return <DataTable caption={t.descriptive.caption} columns={DESCRIPTIVE} rows={result.columns} rowKey={(r) => r.name} empty={t.emptyBody} />;
+      return <Table caption={t.descriptive.caption} columns={DESCRIPTIVE} rows={result.columns} rowKey={(r) => r.name} empty={t.emptyBody} />;
     case "frequencies":
       return (
         <>
           {result.columns.map((column) => (
             <div key={column.name}>
               <p>{t.frequencies.summary.replace("{n}", formatNumber(column.n)).replace("{missing}", formatNumber(column.missing))}</p>
-              <DataTable
+              <Table
                 caption={t.frequencies.caption.replace("{name}", column.name)} columns={FREQUENCY} rows={frequencyRows(column)}
                 rowKey={(r) => r.key} empty={t.frequencies.none}
               />
@@ -112,9 +113,9 @@ function ResultTables({ result }: { result: Result }) {
       const names = correlationVariables(result.pairs);
       return (
         <>
-          <DataTable caption={t.correlation.listCaption} columns={PAIRS} rows={result.pairs} rowKey={(r) => `${r.a}\u0000${r.b}`} empty={t.emptyBody} />
+          <Table caption={t.correlation.listCaption} columns={PAIRS} rows={result.pairs} rowKey={(r) => `${r.a}\u0000${r.b}`} empty={t.emptyBody} />
           {names.length > 1 && (
-            <DataTable caption={t.correlation.matrixCaption} columns={matrixColumns(names)} rows={correlationMatrix(result.pairs)} rowKey={(r) => r.name} empty={t.emptyBody} />
+            <Table caption={t.correlation.matrixCaption} columns={matrixColumns(names)} rows={correlationMatrix(result.pairs)} rowKey={(r) => r.name} empty={t.emptyBody} />
           )}
         </>
       );
@@ -142,7 +143,7 @@ function ReadyView({ data, onToastOpen }: { data: AnalysisResponse; onToastOpen?
   }
   if (isEmptyResult(data.result)) return <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />;
   return (
-    <Card title={t.analysisNames[data.analysisId]} level={2}>
+    <Part paper title={t.analysisNames[data.analysisId]}>
       <dl>
         <div><dt>{t.analysisVersion}</dt><dd>{data.analysisVersion}</dd></div>
         <div><dt>{t.rowCount}</dt><dd>{formatNumber(data.rowCount)}</dd></div>
@@ -152,7 +153,7 @@ function ReadyView({ data, onToastOpen }: { data: AnalysisResponse; onToastOpen?
       <p>{t.sampleNote}</p>
       <ResultTables result={data.result} />
       <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notifications} closeLabel={t.close} />
-    </Card>
+    </Part>
   );
 }
 

@@ -6,11 +6,14 @@ for (const width of [320, 1280]) {
   test("student can reach a course from a unique search result at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await otvori(page, SCREENS.find(s => s.path === "/student/moji-kolegiji")!, "puno");
-    const search = page.getByRole("combobox", { name: "Traži među kolegijima" });
+    const search = page.getByRole("searchbox", { name: "Traži među kolegijima" });
     await search.fill("Kolegij B");
-    await expect(page.getByRole("option", { name: /Kolegij B/ })).toBeVisible();
-    await search.press("Enter");
-    await expect(page.locator('[id^="kolegij-"]:focus')).toContainText("Kolegij B");
+    // The one hit is the chosen course, with the way into it.
+    const row = page.locator('main li > button[id^="kolegij-"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Kolegij B");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: /^Otvori kolegij: .*Kolegij B/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 

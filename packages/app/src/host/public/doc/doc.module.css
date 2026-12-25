@@ -1,0 +1,86 @@
+/* A page that is read (help, rights, the statement, how Ductura works). The page, its header and colours are the look's. */
+.bare{max-width:1168px;margin:0 auto;padding:44px 24px 72px}
+.bare [data-width=narrow]{max-width:640px;margin:6vh auto 0}
+.bare:focus-visible{outline:none}
+/* The same plain ground as in the signed-in app, with no light fields behind the page. */
+:global(body):has(.bare){--ambient:linear-gradient(transparent,transparent)}
+
+/* One thing to do on the page: its text and its button under the title. */
+.one{display:grid;gap:18px;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.62}
+
+.doc{display:grid;grid-template-columns:216px minmax(0,740px);gap:64px;align-items:start;margin-top:26px}
+.doc>nav{position:sticky;top:24px}
+.doc>nav>p{padding:0 0 6px;font-weight:600;font-size:14.5px}
+.doc>nav a{display:block;padding:7px 0;color:var(--ink-3);font-size:14px;line-height:1.35;text-decoration:none}
+.doc>nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.25em}
+.part{scroll-margin-top:20px;padding:0 0 26px;font-size:15.5px;line-height:1.62;overflow-wrap:anywhere}
+.part+.part{padding-top:22px;border-top:1px solid var(--line)}
+.doc h2{font:500 23px/1.25 var(--head);letter-spacing:-.016em}
+.doc .part h3{margin-top:20px;font:600 15.5px/1.4 var(--ff-ui);letter-spacing:0}
+.doc .part section>:is(p,ul,dl,ol,form,div){margin-top:10px}
+.doc :is(p,li){max-width:70ch}
+.doc a{color:inherit;text-underline-offset:.25em;text-decoration-color:var(--ink-3)}
+.doc footer{padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
+.doc footer>p{margin-bottom:22px}
+.doc footer ul{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:4px}
+.doc footer a{display:inline-flex;align-items:center;min-height:36px;text-decoration:none}
+.doc footer a:hover{color:var(--ink);text-decoration:underline}
+.doc footer a[aria-current]{color:var(--ink);font-weight:600}
+
+/* Facts one under the other. */
+.doc .rows>li{padding:9px 0;border-bottom:1px solid var(--line)}
+.doc .rows>li:last-child{border-bottom:0}
+
+/* The steps of a guide, with their number, and the pages they lead to. */
+.steps{counter-reset:step}
+.doc .steps>li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:5px 0;counter-increment:step}
+.steps>li::before{content:counter(step) ".";color:var(--ink-3);font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;text-align:right}
+.doc .links{display:flex;flex-wrap:wrap;gap:2px 20px;margin:4px 0 6px 32px}
+.links a{display:inline-flex;align-items:center;min-height:34px;font-size:14.5px}
+
+/* A name and what is said of it. */
+.terms>div{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:2px 26px;padding:11px 0;border-top:1px solid var(--line)}
+.terms dt{font-weight:600}
+.terms dd{margin:0}
+
+.faq{margin-top:8px}
+.faq details+details{border-top:1px solid var(--line)}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px;padding:8px 0;font-weight:500;list-style:none;cursor:pointer}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:8px;height:8px;margin-right:5px;border:solid var(--ink-3);border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg)}
+.faq details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding-bottom:16px;color:var(--ink-2)}
+
+/* Who sees what: a real table, with the lines of its rows and columns. */
+.tableWrap{margin-top:14px;overflow-x:auto}
+.table{width:100%;overflow-wrap:normal;border-collapse:collapse;border:1px solid var(--line);font-size:14.5px;line-height:1.4}
+.table :is(th,td){padding:12px 14px;border:1px solid var(--line);text-align:left;vertical-align:middle}
+.table thead th{color:var(--ink-3);font-weight:500;font-size:13.5px}
+.table tbody th{font-weight:600}
+.table td{text-align:center}.table thead th+th{text-align:center}
+.table span{display:inline-flex;align-items:center;gap:7px}
+.table svg,.states svg,.marks svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.table svg{color:var(--c2)}
+.table [data-no]{color:var(--ink-3)}.table [data-no] svg{color:var(--ink-3)}
+
+/* What is kept and what is not; where the text is in each state. */
+.doc .marks>li{display:grid;grid-template-columns:17px minmax(0,1fr);gap:12px;padding:9px 0}
+.marks svg{margin-top:4px;color:var(--c2)}
+.marks[data-no] svg{color:var(--ink-3)}
+.doc .states>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;align-items:center;max-width:none;padding:13px 0}
+.doc .states>li+li{border-top:1px solid var(--line)}
+.states svg{width:30px;height:30px;stroke-width:1.4}
+.doc .meta{color:var(--ink-3);font-size:13.5px}
+
+@media(max-width:899.98px){
+.doc{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:14px}
+.doc>nav{position:static;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.doc>nav ul{display:flex;flex-wrap:wrap;gap:0 20px}
+.doc>nav a{display:inline-flex;align-items:center;min-height:44px}
+}
+@media(max-width:640.98px){
+.bare{padding:58px 16px 48px}
+.terms>div{grid-template-columns:minmax(0,1fr)}
+.table :is(th,td){padding:10px 7px;font-size:13px}.table svg{width:14px;height:14px}.table span{gap:4px}
+.doc footer a,.links a{min-height:44px}
+}

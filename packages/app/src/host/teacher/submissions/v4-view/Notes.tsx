@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReferenceStyle } from "../work-style";
-import { v4ViewMessages as text } from "./messages.hr";
+import { v4ViewMessages as text } from "../../../shared/work-paper/messages.hr";
 
 /** The footnotes of a submitted document, numbered as in its text (ED-PREDAJE-PRIKAZ). */
 export function FootnoteList({ notes }: { notes: readonly string[] }) {

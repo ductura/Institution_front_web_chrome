@@ -94,12 +94,23 @@ export function rowClock(iso: string, now: number): { time: string; day: string 
   return { time, day };
 }
 
-/** DIZ-ZADACI-SREDINA: the day of the next deadline over its big clock: "Danas, 13. prosinca", "Sutra, …", else "Pon, 15. prosinca". */
-export function heroDay(iso: string, now: number): string {
-  const at = Date.parse(iso);
+/** "1.240": a count as Croatian writes it. */
+export function wholeNumber(n: number): string {
+  return n.toLocaleString("hr-HR");
+}
+
+/** A past moment as a person says it, in Zagreb time: "danas u 9:05", "jučer u 21:14", else "27. 10. u 14:02". */
+export function pastDateTime(iso: string, now: number): string {
   const p = shortParts(iso);
-  if (p === null || !Number.isFinite(at)) return "";
-  const days = dayNumber(at) - dayNumber(now);
-  const lead = days === 0 ? "Danas" : days === 1 ? "Sutra" : WEEKDAY_SHORT[new Date(dayNumber(at) * 86_400_000).getUTCDay()] ?? "";
-  return `${lead}, ${p.day}. ${MONTH_GEN[Number(p.month) - 1] ?? ""}`;
+  if (p === null) return "";
+  const days = dayNumber(now) - dayNumber(Date.parse(iso));
+  return days === 0 ? `danas u ${p.hour}:${p.minute}` : days === 1 ? `jučer u ${p.hour}:${p.minute}` : shortDateTime(iso);
+}
+
+/** The weekday of a deadline in Zagreb time, short ("ned") for the list and in full ("nedjelja") for the task. */
+export function weekdayOf(iso: string): { short: string; full: string } | null {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return null;
+  const day = new Date(dayNumber(at) * 86_400_000).getUTCDay();
+  return { short: WEEKDAY_SHORT[day]!.toLowerCase(), full: WEEKDAY_FULL[day]!.toLowerCase() };
 }

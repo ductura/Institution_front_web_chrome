@@ -1,14 +1,15 @@
 "use client";
 
-import { Card, formatDate, PageFrame } from "@ductura/ui";
+import { formatDate } from "@ductura/ui";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useLocale } from "../../../src/i18n";
 import { useHost } from "../../../src/host/context";
+import { BareMain, DocPage } from "../../../src/host/public/doc/DocPage";
+import doc from "../../../src/host/public/doc/doc.module.css";
 import BarrierReport from "./BarrierReport";
 import { COMPLIANCE, ENFORCEMENT_BODY, STATEMENT_PREPARED, statementEn, statementHr } from "./statement";
-import styles from "./statement.module.css";
 
 /**
  * "Izjava o pristupačnosti" (WEB-1805, M11.6, F-03): public, outside the
@@ -23,57 +24,46 @@ export default function AccessibilityStatement() {
   const body = ENFORCEMENT_BODY;
   const [before = "", after = ""] = t.preparation.prepared.split("{date}");
   return (
-    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`} data-page="true">
-      <PageFrame title={t.title} lede={t.intro} back={{ href: appHref(base, "/"), label: t.home }}>
-        <Card title={t.status.heading} level={2}>
-          <p>{t.scope}</p>
-          <p>{t.status[COMPLIANCE]}</p>
-        </Card>
-
-        <Card title={t.checked.heading} level={2}>
-          <ul>{t.checked.items.map((item) => <li key={item}>{item}</li>)}</ul>
-        </Card>
-
-        <Card title={t.inaccessible.heading} level={2}>
-          <p>{t.inaccessible.lead}</p>
-          <h3>{t.inaccessible.nonCompliance.heading}</h3>
-          <ul>{t.inaccessible.nonCompliance.items.map((item) => <li key={item}>{item}</li>)}</ul>
-          <h3>{t.inaccessible.burden.heading}</h3>
-          <p>{t.inaccessible.burden.text}</p>
-          <h3>{t.inaccessible.outOfScope.heading}</h3>
-          <p>{t.inaccessible.outOfScope.text}</p>
-        </Card>
-
-        <Card title={t.preparation.heading} level={2}>
-          <p>
-            {before}
-            <time dateTime={STATEMENT_PREPARED.slice(0, 10)}>{formatDate(STATEMENT_PREPARED, locale)}</time>
-            {after}
-          </p>
-          <p>{t.preparation.method}</p>
-        </Card>
-
-        <Card title={t.feedback.heading} level={2}>
-          <p>{t.feedback.text}</p>
-        </Card>
-
-        <BarrierReport text={t.barrier} />
-
-        <Card title={t.enforcement.heading} level={2}>
-          <p>{t.enforcement.text}</p>
-          <p className={styles.body}>{body.name}</p>
-          <dl className={styles.contact}>
-            <dt>{t.enforcement.address}</dt>
-            <dd>{body.address}</dd>
-            <dt>{t.enforcement.phone}</dt>
-            <dd><a href={`tel:${body.phone.replace(/\s/g, "")}`}>{body.phone}</a></dd>
-            <dt>{t.enforcement.email}</dt>
-            <dd><a href={`mailto:${body.email}`}>{body.email}</a></dd>
-            <dt>{t.enforcement.web}</dt>
-            <dd><a href={body.web}>{body.web.replace(/^https:\/\//, "")}</a></dd>
-          </dl>
-        </Card>
-      </PageFrame>
-    </main>
+    <BareMain>
+      <DocPage title={t.title} sub={t.intro} back={{ href: appHref(base, "/"), label: t.home }} contents={t.title} sections={[
+        { id: "status", title: t.status.heading, content: <><p>{t.scope}</p><p>{t.status[COMPLIANCE]}</p></> },
+        { id: "provjereno", title: t.checked.heading, content: <ul className={doc.rows}>{t.checked.items.map((item) => <li key={item}>{item}</li>)}</ul> },
+        { id: "nepristupacno", title: t.inaccessible.heading, content: (
+          <>
+            <p>{t.inaccessible.lead}</p>
+            <h3>{t.inaccessible.nonCompliance.heading}</h3>
+            <ul className={doc.rows}>{t.inaccessible.nonCompliance.items.map((item) => <li key={item}>{item}</li>)}</ul>
+            <h3>{t.inaccessible.burden.heading}</h3>
+            <p>{t.inaccessible.burden.text}</p>
+            <h3>{t.inaccessible.outOfScope.heading}</h3>
+            <p>{t.inaccessible.outOfScope.text}</p>
+          </>
+        ) },
+        { id: "priprema", title: t.preparation.heading, content: (
+          <>
+            <p>
+              {before}
+              <time dateTime={STATEMENT_PREPARED.slice(0, 10)}>{formatDate(STATEMENT_PREPARED, locale)}</time>
+              {after}
+            </p>
+            <p>{t.preparation.method}</p>
+          </>
+        ) },
+        { id: "kontakt", title: t.feedback.heading, content: <p>{t.feedback.text}</p> },
+        { id: "prepreka", title: t.barrier.heading, content: <BarrierReport text={t.barrier} /> },
+        { id: "nadzor", title: t.enforcement.heading, content: (
+          <>
+            <p>{t.enforcement.text}</p>
+            <h3>{body.name}</h3>
+            <dl className={doc.terms}>
+              <div><dt>{t.enforcement.address}</dt><dd>{body.address}</dd></div>
+              <div><dt>{t.enforcement.phone}</dt><dd><a href={`tel:${body.phone.replace(/\s/g, "")}`}>{body.phone}</a></dd></div>
+              <div><dt>{t.enforcement.email}</dt><dd><a href={`mailto:${body.email}`}>{body.email}</a></dd></div>
+              <div><dt>{t.enforcement.web}</dt><dd><a href={body.web}>{body.web.replace(/^https:\/\//, "")}</a></dd></div>
+            </dl>
+          </>
+        ) },
+      ]} />
+    </BareMain>
   );
 }
