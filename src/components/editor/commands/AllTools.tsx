@@ -14,7 +14,7 @@ import { toolAbout } from "./tool-about";
 import { toolKey } from "./tool-key";
 import { toolLine } from "./tool-line";
 import { withToolNames } from "./tool-names";
-import { toolRule, toolRulesOf } from "./tool-rules";
+import { paperFont, toolRule, toolRulesOf } from "./tool-rules";
 import { toolSheet } from "./tool-sheets";
 import { ALL_TOOLS, placeOf, TOOL_SHELVES, TOOL_TABS, type ToolTab } from "./tool-tabs";
 
@@ -62,7 +62,7 @@ export function AllToolsDialog({ open, editor = null, commands, onRun, onClose }
     .map((one) => (one.id === "predaj" && !handsIn ? { ...one, label: t.exportTab } : one));
   const listed = sections.flatMap((section) => section.items);
   const rules = open ? toolRulesOf(editor) : null;
-  const font = useMemo(() => (open && editor && !editor.isDestroyed ? getComputedStyle(editor.view.dom.querySelector("p") ?? editor.view.dom).fontFamily : undefined), [open, editor]);
+  const font = useMemo(() => (open ? paperFont(editor, rules) : undefined), [open, editor, rules]);
 
   return (
     <PickWindow open={open} title={t.title} labels={LABELS} query={query} onQuery={setQuery} tabs={tabs} tab={tab} onTab={(id) => setTab(id as ToolTab)}

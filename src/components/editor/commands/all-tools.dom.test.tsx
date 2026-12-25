@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AllToolsDialog } from "./AllTools";
 import { pushRecent, RECENT_KEY, toolSections } from "./all-tools-logic";
-import { toolRule } from "./tool-rules";
+import { paperFont, toolRule } from "./tool-rules";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -194,5 +194,23 @@ describe("toolSections", () => {
   it("keeps four recent ids, newest first", () => {
     expect(pushRecent(["a", "b", "c", "d"], "c")).toEqual(["c", "a", "b", "d"]);
     expect(pushRecent(["a", "b", "c", "d"], "e")).toEqual(["e", "a", "b", "c"]);
+  });
+});
+
+describe("the type of the small sheet", () => {
+  const rules = (value: unknown) => ({ rules: [{ ruleId: "izmisljeni--font", label: "font", category: "layout", value, status: "verified" }] }) as unknown as Parameters<typeof paperFont>[1];
+  const editorIn = (html: string) => {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    document.body.append(box);
+    return { isDestroyed: false, view: { dom: box.querySelector(".text") } } as unknown as Parameters<typeof paperFont>[0];
+  };
+  const text = '<div class="text"><p style="font-family: Georgia">Tekst</p></div>';
+
+  it("is the pages' own, and the faculty's where the text is reflowed in the reading type", () => {
+    expect(paperFont(editorIn(`<div data-paged="">${text}</div>`), rules("Arial"))).toBe("Georgia");
+    expect(paperFont(editorIn(`<div>${text}</div>`), rules("Arial"))).toMatch(/^"Arial", /u);
+    expect(paperFont(editorIn(`<div>${text}</div>`), rules(["Arial", "Calibri"]))).toBeUndefined();
+    expect(paperFont(editorIn(`<div>${text}</div>`), null)).toBeUndefined();
   });
 });

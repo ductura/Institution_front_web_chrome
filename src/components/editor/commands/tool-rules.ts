@@ -4,6 +4,7 @@
  */
 import type { Editor } from "@tiptap/react";
 import type { FacultyRules } from "../../../../packages/app/src/host/editor/format-check/format-rules-port";
+import { fontOf } from "../../../../packages/app/src/host/editor/paged/paged";
 import { checkIdOf, valueText, type CheckId } from "../../../../packages/app/src/host/editor/rules/rule-values";
 import { toolKey } from "./tool-key";
 
@@ -26,6 +27,18 @@ function valueOf(rules: FacultyRules, check: CheckId): { value: unknown; text: s
   const texts = new Set(found.map((rule) => valueText(rule.value, rule.ruleId)));
   const text = [...texts][0];
   return found.length > 0 && texts.size === 1 && text ? { value: found[0]!.value, text } : null;
+}
+
+/**
+ * The type of the work on paper: what its pages are set in; where the text has no pages (a phone reflows it in the reading
+ * type), the one the faculty asks for. None leaves the drawing in its own, Times New Roman.
+ */
+export function paperFont(editor: Editor | null, rules: FacultyRules | null): string | undefined {
+  if (!editor || editor.isDestroyed) return undefined;
+  const text = editor.view.dom;
+  if (text.closest("[data-paged]")) return getComputedStyle(text.querySelector("p") ?? text).fontFamily;
+  const asked = rules ? valueOf(rules, "font")?.value : undefined;
+  return typeof asked === "string" ? fontOf(asked).stack : undefined;
 }
 
 const PLACE: Readonly<Record<string, string>> = { above: "iznad", below: "ispod" };
