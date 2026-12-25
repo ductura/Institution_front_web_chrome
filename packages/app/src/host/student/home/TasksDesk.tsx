@@ -241,6 +241,7 @@ export function Row({ row, now, base, lead = false, suggested, mobile = false }:
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
+          {row.words === undefined ? null : <span>{hrCount(row.words, t.wordForms).replace(String(row.words), row.words.toLocaleString("hr-HR"))}</span>}
           {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span>
             : deadline?.kind === "late" ? <span data-tone={lateTone}><span aria-hidden="true">{lateText}</span><span className={styles.sr}>{deadline.text}</span></span>
             : dueText(row.dueAt) === "" ? null
