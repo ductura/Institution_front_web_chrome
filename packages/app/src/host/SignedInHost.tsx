@@ -12,7 +12,7 @@ import { accountsOf, goToSignIn, readSession, type SessionRead } from "../../../
 import type { Base } from "../bases";
 import { barFor, browserRoute, parentOf, placesFor, publicPage, resolve, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
-import { isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
+import { isBroadScreen, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
 import { InstitutionLoading } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
@@ -209,6 +209,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
           narrow={narrow}
+          broad={isBroadScreen(screenRoute)}
           fixedScale={keepsWindowScale(screenRoute)}
         >
           {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}

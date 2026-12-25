@@ -23,6 +23,8 @@ export type DialogProps = {
   modal?: boolean;
   /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
   wide?: boolean;
+  /** As wide as a page of figures (1120px) where there is room, with `sheet`. */
+  page?: boolean;
   /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
   sheet?: boolean;
   /** The close X's accessible name; required wording of the caller when `sheet` is set. */
@@ -38,7 +40,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, sheet = false, closeLabel = "Zatvori", roomy = false,
+  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, page = false, sheet = false, closeLabel = "Zatvori", roomy = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -94,7 +96,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", sheet ? styles.sheet : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", page ? styles.page : "", sheet ? styles.sheet : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
       {sheet ? (

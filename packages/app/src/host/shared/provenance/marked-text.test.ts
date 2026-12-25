@@ -39,7 +39,7 @@ const RANGES = [
 describe("PG-2 marked text: model", () => {
   it("reads the text blocks as the server counts them: text children only, a box walked in place", () => {
     expect(textBlocksOfDocument(DOC)).toEqual([
-      { id: H, heading: true, text: "Uvod" },
+      { id: H, heading: true, level: 1, text: "Uvod" },
       { id: P1, heading: false, text: "Prva rečenica. Druga rečenica čćž." },
       { id: P2, heading: false, text: "U kutiji 🙂 tekst." },
     ]);

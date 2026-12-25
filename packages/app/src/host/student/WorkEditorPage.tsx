@@ -194,7 +194,7 @@ const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 /** RIT-1: what the teacher sees about how the submitted work came about; its place reads it, the page only names the work. */
-function SubmittedOrigin(work: { documentId: string; submittedAt: string; replayHref: string }) {
+function SubmittedOrigin(work: { documentId: string; assignmentId: string; submittedAt: string; replayHref: string }) {
   return useWorkFigures()?.submitted(work) ?? null;
 }
 
@@ -294,7 +294,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <ReadOnlyMentor role="student" submitted documentId={documentId} submittedAt={after.submitted.at} />
             <SharedPlan documentId={documentId} role="student" readOnly />
             <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
-            <SubmittedOrigin documentId={documentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
+            <SubmittedOrigin documentId={documentId} assignmentId={assignmentId} submittedAt={after.submitted.at} replayHref={replayLink(replayPage, "submitted")} />
             <DirectEditSettingHost documentId={documentId} here={here} submitted /></>} /> });
       };
       if (frame.view === "draft" && kind === "text" && !spreadsheet && returned !== null) return showSubmitted(returned);

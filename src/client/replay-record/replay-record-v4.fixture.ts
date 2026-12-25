@@ -29,8 +29,8 @@ const BASE = Date.parse("2026-12-09T10:00:00.000Z");
 /** Where and when a segment was written: the device's own clock and the writing session it belongs to. */
 export type V4Writing = { at: string; sessionId: string };
 
-/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart unless `writing` names their start. */
-export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string; writing?: readonly V4Writing[] } = {}) {
+/** A record of one segment per entry of `plans`: events a second apart, segments a minute apart unless `writing` or `startsAt` names their start. */
+export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string; writing?: readonly V4Writing[]; startsAt?: readonly string[] } = {}) {
   let state = EditorState.create({ schema: v4Schema, doc: v4Start });
   const segments: string[] = [];
   const hashes: string[] = [];
@@ -38,6 +38,8 @@ export async function buildRecordV4(plans: V4RecordedEdit[][], options: { docume
   let sequence = 1;
   let at = BASE;
   for (const [index, events] of plans.entries()) {
+    const start = options.startsAt?.[index];
+    if (start !== undefined) at = Date.parse(start);
     // Each segment from its own recorder, so its events are exactly these.
     const recorder = new EvidenceRecorder(undefined, 4);
     const writing = options.writing?.[index];

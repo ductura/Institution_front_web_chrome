@@ -1,21 +1,25 @@
 "use client";
 
-// NTE-RS-1 "Sažetak rada na jednoj stranici" at the top of the work's summary page (N-10): five rows (words, time,
-// sources, Lekta, record), each with its value, one line of detail and the explanation of what it is and is not.
-// The rows follow the list-row rule (redci, ne kartice); the value is a tag beside the name, never a colour alone.
-import { Button, ListRow, ListRows, SectionPanel, Tag } from "@ductura/ui";
+// NTE-RS-1 "Sažetak rada na jednoj stranici" at the top of the work's summary page (N-10): five figures (words, time,
+// sources, Lekta, record) with a small picture each (Daniel 24. 12. 2026.); what each one is and is not stands behind
+// "Što brojke znače", in full, as before.
+import { Button, ListRow, ListRows, Tag } from "@ductura/ui";
 import { useEffect, useMemo, useState } from "react";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
-import type { SummaryDetails } from "../n10/model";
-import { digestOf, digestText } from "./model";
+import { duration, sessionsCount, type SummaryDetails } from "../n10/model";
+import GlanceRow from "./Glance";
+import styles from "./glance.module.css";
+import { digestOf, digestText, glanceOf } from "./model";
 import type { ContextRead, DocumentRead, WorkDigestPort } from "./port";
 import { workDigestMessages as t } from "./messages.hr";
 
 type Copy = "idle" | "copied" | "failed";
 
-export default function WorkDigest({ port, documentId, summary, details }: {
+export default function WorkDigest({ port, documentId, summary, details, plain = false }: {
   port: WorkDigestPort; documentId: string; summary: ProcessSummaryV1; details: SummaryDetails | null;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
 }) {
   const [doc, setDoc] = useState<DocumentRead | null>(null);
   const [context, setContext] = useState<ContextRead | null>(null);
@@ -31,9 +35,12 @@ export default function WorkDigest({ port, documentId, summary, details }: {
   }, [port, documentId]);
 
   const loading = doc === null || context === null;
-  const rows = useMemo(() => (doc === null || context === null ? null : digestOf({
-    document: doc.kind === "ready" ? doc.document : null, summary, details, range: context.range, receipt: context.receipt,
-  })), [doc, context, summary, details]);
+  const read = useMemo(() => {
+    if (doc === null || context === null) return null;
+    const input = { document: doc.kind === "ready" ? doc.document : null, summary, details, range: context.range, receipt: context.receipt };
+    return { rows: digestOf(input), glance: glanceOf(input) };
+  }, [doc, context, summary, details]);
+  const rows = read?.rows ?? null;
 
   const onCopy = () => {
     if (rows === null) return;
@@ -43,20 +50,23 @@ export default function WorkDigest({ port, documentId, summary, details }: {
   };
 
   return (
-    <div data-work-digest="" data-state={loading ? "loading" : "ready"}>
-      <SectionPanel title={t.heading}>
-        <p className="meta">{t.intro}</p>
-        {rows === null ? <p className="meta" role="status">{t.loading}</p> : (
-          <ListRows label={t.listLabel}>{rows.map((row) => (
-            <ListRow key={row.id} name={t.title[row.id]} status={<Tag>{row.value ?? t.unavailable}</Tag>}
-              meta={row.detail === null ? row.explain : `${row.detail} ${row.explain}`} />
-          ))}</ListRows>
-        )}
-        <div>
-          <Button tone="secondary" size="small" onClick={onCopy} disabled={rows === null}>{t.copy}</Button>
-          <p className="meta" role="status">{copy === "copied" ? t.copied : copy === "failed" ? t.copyFailed : ""}</p>
-        </div>
-      </SectionPanel>
-    </div>
+    <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="sazetak-rada-h" data-work-digest="" data-state={loading ? "loading" : "ready"}>
+      <h2 id="sazetak-rada-h" className="visually-hidden">{t.heading}</h2>
+      {read === null || rows === null ? <p className="meta" role="status">{t.loading}</p> : <>
+        <GlanceRow glance={read.glance} time={details === null ? null : duration(details.activeEditingMinutes)} sessions={sessionsCount(summary.sessions.count)} />
+        <details className={styles.more}>
+          <summary>{t.meaning}</summary>
+          <div>
+            <p className="meta">{t.intro}</p>
+            <ListRows label={t.meaning}>{rows.map((row) => (
+              <ListRow key={row.id} name={t.title[row.id]} status={<Tag>{row.value ?? t.unavailable}</Tag>}
+                meta={row.detail === null ? row.explain : `${row.detail} ${row.explain}`} />
+            ))}</ListRows>
+            <Button tone="secondary" size="small" onClick={onCopy}>{t.copy}</Button>
+            <p className="meta" role="status">{copy === "copied" ? t.copied : copy === "failed" ? t.copyFailed : ""}</p>
+          </div>
+        </details>
+      </>}
+    </section>
   );
 }

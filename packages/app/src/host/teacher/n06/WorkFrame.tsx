@@ -176,7 +176,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
         );
         const timeline = (
           <div id="sazetak-procesa">
-            <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+            <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
               summaryHref={appHref(base, `${workPath}/sazetak`)} />
           </div>
         );

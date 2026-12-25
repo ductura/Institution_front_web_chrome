@@ -4,6 +4,7 @@ import { Transform } from "@tiptap/pm/transform";
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
 import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { expect, type Page } from "./test";
 
 export type ReplayRole = "student" | "teacher";
@@ -30,7 +31,7 @@ const baseProfile = vector("profile.me.get", "teacher-without-name");
 export const SESSION_TAG = baseProfile.sessionTag;
 if (typeof SESSION_TAG !== "string") throw new Error("Missing session tag in contract fixture");
 
-export type ReplayFixture = { workId: string; record: ReplayRecord; total: number };
+export type ReplayFixture = { workId: string; record: ReplayRecord; total: number; /** The segments of each session; one each when not given. */ sessions?: readonly number[] };
 const append = (text: string): V4Edit => state => state.tr.insertText(text, state.doc.content.size - 1);
 
 /** Source is chosen before recording; canonical bytes and hashes are never rewritten. */
@@ -85,7 +86,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
-  const profile = { ...baseProfile, roles: [role], displayName: "Ogledni student" };
+  const profile = { ...baseProfile, roles: [role], displayName: role === "teacher" ? "Ogledni nastavnik" : "Ogledni student" };
   await page.route("**/api/v1/me", r => r.fulfill({ json: profile }));
   await page.route("**/api/v1/student/assignments", r => r.fulfill({ json: {
     courses: [{ id: COURSE_ID, name: COURSE, assignments: [{ id: ASSIGNMENT_ID, title: TITLE, dueAt: DUE, noticeFirst: false }] }],
@@ -109,9 +110,12 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     assignments: [{ id: ASSIGNMENT_ID, title: TITLE, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: DUE, currentVersion: 1, enrolledStudents: 1 }],
   }] } }));
-  const sessions = record.segments.map((text, i) => {
-    const segment = JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string };
-    return { number: i + 1, firstIndex: i, lastIndex: i, startedAt: segment.observedStartedAt, endedAt: segment.observedEndedAt };
+  const spans = record.segments.map(text => JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string });
+  let firstIndex = 0;
+  const sessions = (fixture.sessions ?? spans.map(() => 1)).map((size, i) => {
+    const session = { number: i + 1, firstIndex, lastIndex: firstIndex + size - 1, startedAt: spans[firstIndex]!.observedStartedAt, endedAt: spans[firstIndex + size - 1]!.observedEndedAt };
+    firstIndex += size;
+    return session;
   });
   // The history of submissions, by the ids and the times of this record.
   const events = submitted.map((revision, i) => {
@@ -133,6 +137,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       recordState: fixture.total === 2 ? "has_gaps" : "complete",
     } });
   });
+  const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
   await page.route("**/api/v1/evidence/replay", r => {
     const body = r.request().postDataJSON() as { documentId: string; from: number; head?: unknown };
     expect(body.documentId).toBe(workId);
@@ -143,19 +148,19 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       return r.fulfill({ status: 409, json: { status: "record_changed" } });
     }
     const end = Math.min(body.from + 2, record.segments.length);
-    const marked = body.from === 0 && !restarted;
     const segments = record.segments.slice(body.from, end);
     if (mode === "tampered" && body.from === 0) segments[0] += " ";
+    // As the server does it, a mark comes with the page that holds its segment.
+    const own = <T,>(marks: Record<string, T> = {}) => Object.fromEntries(Object.entries(restarted ? {} : marks).filter(([hash]) => hashes.slice(body.from, end).includes(hash)));
     return r.fulfill({ json: {
       replayFormat: "ductus-evidence-replay-v1", segmentCount: record.segments.length, head: record.head,
       from: body.from, next: end < record.segments.length ? end : null, startDocument: body.from === 0 ? record.startDocument : null,
       segments, resumeDocuments: body.from === 0 ? record.resumeDocuments : {},
       ...(body.from === 0 ? { sessions } : {}),
-      restores: marked ? record.restores ?? {} : {}, resolutions: marked ? record.resolutions ?? {} : {},
-      suggestions: marked && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] }
-        : marked ? record.suggestions ?? {} : {},
+      restores: own(record.restores), resolutions: own(record.resolutions),
+      suggestions: body.from === 0 && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] } : own(record.suggestions),
     } });
   });
   const path = "/aplikacija/" + (role === "student" ? "student/radni-prostor/" + ASSIGNMENT_ID : "nastavnik/rad/" + workId) + "/reprodukcija";
-  return { seen, path };
+  return { seen, path, sessions };
 }

@@ -1,10 +1,14 @@
 // RIT-1 (D-334, PRODUCT §5 rule 5): the student sees the figures the teacher sees about how the work came about: speed,
 // pauses and rhythm, while the work is written (window "Što se bilježi") and after it is submitted ("Uz predaju").
 // The server is the VIZ "puno" scenario; the sessions and the rhythm are answered here. Everything is invented.
-import { axe, settle } from "./a11y/check";
+import { createHash } from "node:crypto";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import type { Locator } from "@playwright/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { overviewSummary, overviewText, serveOverviewReplay } from "./fixtures/work-overview";
 
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -52,16 +56,26 @@ async function openSubmitted(page: Page) {
   return page.getByRole("dialog", { name: "Uz predaju" });
 }
 
+/** The figures of the n-th session, opened by its column with the keyboard, with the ones behind "Više o sesiji". */
+async function choose(window: Locator, n: number) {
+  const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+  await figures.getByRole("button", { name: new RegExp(`^Sesija ${n} od 2,`) }).press("Enter");
+  await expect(figures.getByRole("heading", { name: `Sesija ${n} od 2` })).toBeVisible();
+  await figures.getByText("Više o sesiji", { exact: true }).press("Enter");
+  return figures;
+}
+
 for (const width of [390, 1280]) {
   test(`the submitted work shows its student the pause, the rhythm and the raw gaps (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true);
     const window = await openSubmitted(page);
-    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
-    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    const figures = await choose(window, 2);
+    await expect(figures.getByText("Brzina: 10 riječi/min")).toBeVisible();
     await expect(figures.getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(figures.getByText("Ritam tipkanja: 1 niz, srednji razmak među tipkama 210 ms")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
+    await window.getByRole("heading", { name: "Ritam unosa" }).click();
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);
@@ -73,7 +87,7 @@ for (const width of [390, 1280]) {
     await student(page, true);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     const window = await openRecorded(page);
-    await expect(window.getByRole("region", { name: "Kako je rad nastao" }).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
+    await expect((await choose(window, 2)).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     // D-338: the student does not delete the rhythm; the text says where to ask for one's data to be deleted.
@@ -87,12 +101,59 @@ for (const width of [390, 1280]) {
 test("with the rhythm switched off the student sees neither speed, pauses nor rhythm, as the teacher", async ({ page }) => {
   await student(page, false);
   const window = await openSubmitted(page);
-  const figures = window.getByRole("region", { name: "Kako je rad nastao" });
-  await expect(figures.getByText("Trajanje")).toBeVisible();
+  const figures = await choose(window, 2);
+  await expect(figures.getByText("300 riječi dodano", { exact: true })).toBeVisible();
+  await expect(figures.getByText("riječi/min")).toHaveCount(0);
   await expect(figures.getByText("Brzina")).toHaveCount(0);
   await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
 });
+
+// PRODUCT §5 rule 5: the student's window holds what the teacher's page holds, from the same record.
+for (const width of [390, 1440]) {
+  test(`the submitted work shows its student everything the teacher sees about it (${width} px)`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { summary, details } = await overviewSummary();
+    await student(page, true, details);
+    await page.route("**/api/v1/process-summary", (r) => r.fulfill({ json: summary }));
+    await serveOverviewReplay(page);
+    const { document: text, segments } = overviewText();
+    const body = canonicalizeJcs(text);
+    await page.route("**/api/v1/live/*", (r) => r.fulfill({ contentType: "application/json", body, headers: { etag: `"${createHash("sha256").update(body).digest("hex")}"` } }));
+    await page.route("**/api/v1/works/*/origin-segments*", (r) => r.fulfill({ json: { revision: 22, segments, lektaEdits: [] } }));
+    await page.route("**/api/v1/works/*/versions/22", (r) => r.fulfill({ json: { revision: 22, document: body } }));
+    await page.route("**/api/v1/student/assignments/*/submission-notes", (r) => r.fulfill({ json: { notes: [{ id: "6b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", text: "U uvodu su bilješke s predavanja.", createdAt: "2026-11-26T09:15:00.000Z" }] } }));
+    const window = await openSubmitted(page);
+    await expect(window.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([/^2\.030riječi/, /^12 h 45 minpisanja, 11 sesija$/, /^12 od 14/, /oblik rada, Lekta$/, /^Cjelovit/]);
+    // The editor's own style of buttons must not press the columns flat: the tallest fills the chart, the others are shorter.
+    const shown = window.getByRole("group", { name: "Sesije pisanja" }).getByRole("button");
+    await expect(shown.nth(3)).toHaveAccessibleName(/^Sesija 4 od 11, .*Upisano 261, Izmijenjeno 30, Zalijepljeno 90, Obrisano 52$/);
+    const heights = await shown.evaluateAll((columns) => columns.map((c) => c.querySelector("i")!.parentElement!.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeGreaterThan(100);
+    expect(Math.min(...heights)).toBeLessThan(60);
+    const origin = window.getByRole("region", { name: "Odakle je tekst" });
+    await expect(origin.getByRole("link")).toHaveCount(6);
+    await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
+    const talk = window.getByRole("region", { name: "Za razgovor" });
+    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 24. 10.", "Zalijepljeno 900 znakovaSesija 4, 2. 11.", "Tekst iz AI pomoćnikaSesija 6, 9. 11.", "Zalijepljeno 900 znakovaSesija 9, 22. 11.", /U uvodu su bilješke s predavanja/]);
+    // The rhythm is one line until it is asked for.
+    await expect(window.getByText("Razmaci pri tipkanju, zapis bez ocjene.")).toBeVisible();
+    await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeHidden();
+    expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
+    // The picture holds the figures from the first to the last, with the window's own space above them.
+    await page.setViewportSize({ width, height: width === 390 ? 2700 : 1500 });
+    await window.getByRole("list", { name: "Pokazatelji rada" }).evaluate((list) => {
+      list.scrollIntoView({ block: "start" });
+      for (let el = list.parentElement; el !== null; el = el.parentElement) if (el.scrollTop > 0) { el.scrollTop -= 48; break; }
+    });
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await settle(page);
+      await page.screenshot({ path: info.outputPath(`student-${width}-${theme}.png`) });
+      await axe(page, info, `student-odakle-${width}-${theme}`);
+    }
+  });
+}
 
 // VR-2c (Ductus#2104): the words of a restored version were written earlier, so the session has no speed.
 for (const width of [360, 1280]) {
@@ -100,14 +161,14 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true, { ...DETAILS, sessionRestores: SUMMARY.sessions.items.map((span, i) => ({ ...span, restored: i === 1 })) });
     const window = await openSubmitted(page);
-    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+    const figures = await choose(window, 2);
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
-    await expect(figures.locator("dl > div", { hasText: "Brzina" })).toHaveText("Brzina–");
-    await expect(figures.getByText("Dodane riječi uključuju i tekst vraćenih verzija.")).toBeVisible();
-    await figures.getByRole("button", { name: "Prethodna sesija" }).press("Enter");
-    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    await expect(figures.getByText("Brzina: –", { exact: true })).toBeVisible();
+    await expect(figures.getByRole("listitem").filter({ hasText: "Vraćena verzija, ulazi u dodane riječi" })).toBeVisible();
+    await choose(window, 1);
+    await expect(figures.getByText("Brzina: 10 riječi/min")).toBeVisible();
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toHaveCount(0);
-    await figures.getByRole("button", { name: "Sljedeća sesija" }).press("Enter");
+    await choose(window, 2);
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);

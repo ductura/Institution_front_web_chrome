@@ -7,9 +7,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { FAKE_SUMMARY } from "../n10/fake-port";
-import ProcessTimeline from "./ProcessTimeline";
-import { workFrameMessages as text } from "./messages.hr";
-import { readTimelineWords } from "./timeline-read";
+import WorkOverview from "./WorkOverview";
+import { overviewMessages as m } from "./messages.hr";
+import { workFrameMessages as text } from "../n06/messages.hr";
+import { readTimelineWords } from "../n06/timeline-read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,26 +28,31 @@ function serve(extra: object, rhythm = true) {
   });
 }
 
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+const summary = (listed = false): SummaryOutcome => ({ kind: "ok", summary: listed ? FAKE_SUMMARY : { ...FAKE_SUMMARY, pastes: { ...FAKE_SUMMARY.pastes, listed: [] } } });
+let host: HTMLElement, root: ReturnType<typeof createRoot>;
+async function open(of: SummaryOutcome, replayHref: string | null = null) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root.render(h(WorkOverview, { documentId: "izmisljeni-rad", summary: of, replayHref })); });
+  await settle();
+}
+const columns = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")];
+
+/** The text with the last session chosen; the figures without a paste, so that only the restore can take the speed away. */
 async function draw(extra: object, rhythm = true): Promise<string> {
   serve(extra, rhythm);
-  // The curve measures itself; jsdom has no observer.
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  // The figures without a paste, so that only the restore can take the speed away.
-  const summary: SummaryOutcome = { kind: "ok", summary: { ...FAKE_SUMMARY, pastes: { ...FAKE_SUMMARY.pastes, listed: [] } } };
-  await act(async () => { root.render(h(ProcessTimeline, { documentId: "izmisljeni-rad", summary, replayHref: null })); });
-  await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
-  const shown = host.textContent ?? "";
-  act(() => root.unmount());
-  return shown;
+  await open(summary());
+  act(() => columns().at(-1)!.click());
+  return host.textContent ?? "";
 }
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); history.replaceState(null, "", "/"); vi.unstubAllGlobals(); });
 
 it("says that a version was restored, in the session, at its share and at the total, and gives no speed of it", async () => {
   const shown = await draw({ sessionRestores: restores(true) });
-  for (const line of [text.sRestoredSpeed, text.totalRestored]) expect(shown).toContain(line);
-  expect(shown).toContain(`${text.sSpeed}${text.speedNone}`);
+  for (const line of [text.sRestoredSpeed, m.restoredWords]) expect(shown).toContain(line);
+  expect(shown).toContain(`${text.sSpeed}: ${text.speedNone}`);
   expect(shown).not.toContain(text.speedInserted);
 });
 
@@ -58,14 +64,14 @@ it("says nothing of restores when there were none, and shows the speed", async (
 
 it("shows no speed when the restores could not be read, and does not claim one", async () => {
   const shown = await draw({ sessionRestores: null });
-  expect(shown).toContain(text.sWords);
+  expect(shown).toContain(m.words(900));
   expect(shown).not.toContain(text.statSpeed);
   expect(shown).not.toMatch(/vraćen/i);
 });
 
 it("speaks of no speed at all when the rhythm is off for the work", async () => {
   const shown = await draw({ sessionRestores: restores(true) }, false);
-  expect(shown).toContain(text.totalRestored);
+  expect(shown).toContain(m.restoredWords);
   expect(shown).toContain(text.sRestored);
   expect(shown).not.toMatch(/brzin|riječi\/min/i);
 });
@@ -73,7 +79,7 @@ it("speaks of no speed at all when the rhythm is off for the work", async () => 
 it("still says that a version was restored while the words of the sessions are not known", async () => {
   const shown = await draw({ sessionRestores: restores(true), sessionWords: items.map((s) => ({ from: s.from, to: s.to })) });
   expect(shown).toContain(text.sRestoredSpeed);
-  expect(shown).not.toContain(text.totalRestored);
+  expect(shown).not.toContain(m.restoredWords);
 });
 
 it("takes restores that do not belong to these sessions as not known", async () => {
@@ -83,4 +89,30 @@ it("takes restores that do not belong to these sessions as not known", async () 
   expect(await read([...restores(true)].reverse())).toBeNull();
   expect(await read(null)).toBeNull();
   expect(await read(undefined)).toBeUndefined();
+});
+
+it("draws one column for each session, named in words, and opens and closes its figures", async () => {
+  serve({ keyEvents: [{ kind: "ai-transfer", at: { from: "2026-10-28T09:05:00.000Z", to: "2026-10-28T09:05:00.000Z" } }], sessionRestores: restores(false) });
+  await open(summary(true), "/w/reprodukcija");
+  expect(columns()).toHaveLength(items.length);
+  expect(columns()[0]!.querySelector(".visually-hidden")!.textContent).toContain(m.events.paste);
+  expect(columns()[1]!.querySelector(".visually-hidden")!.textContent).toContain(m.events.assistant);
+  // Until the record is read the kinds are not known, so none is named.
+  expect(host.textContent).not.toContain(m.kind.type);
+  expect(host.textContent).toContain(m.choose);
+  act(() => columns()[1]!.click());
+  expect(columns().map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+  expect(host.querySelector("#odabrana-sesija")!.textContent).toBe(text.sessionOf(2, 2));
+  // The record is not read here, so no link pretends to know where the session is; e2e/work-overview.spec.ts opens the one it does know.
+  expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/w/reprodukcija?iz=summary"]);
+  act(() => columns()[1]!.click());
+  expect(host.querySelector("#odabrana-sesija")).toBeNull();
+});
+
+it("chooses the session a return from the replay names, and moves the focus to it", async () => {
+  history.replaceState(null, "", `/?sesija=${encodeURIComponent(items[0]!.from)}`);
+  serve({});
+  await open(summary());
+  expect(host.querySelector("#odabrana-sesija")!.textContent).toBe(text.sessionOf(1, 2));
+  expect(document.activeElement).toBe(host.querySelector("#odabrana-sesija"));
 });
