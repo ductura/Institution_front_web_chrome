@@ -40,7 +40,7 @@ export async function longWork({ tables = false } = {}) {
       ...[11, 12, 13].map((n) => block("bulletItem", n, filler(9, n))), block("quote", 14, filler(28, 14)),
       ...[15, 16, 17].map((n) => block("paragraph", n, filler(150, n))), ...(tables ? TABLES : []), ...(tables ? [block("paragraph", 32, filler(150, 32))] : [])],
     [(state) => state.tr.insert(state.doc.content.size - 1, v4Schema.nodes.footnote!.create({ text: "Ogledna bilješka." })),
-      block("paragraph", 18, "Završni ogledni odlomak.")],
+      block("paragraph", 18, "Završni ogledni odlomak.  Dva razmaka.")],
   ]);
   const doc = built.ends.at(-1)!;
   const canonical = tiptapToCanonicalV4(doc.toJSON());

@@ -52,6 +52,8 @@
 .page[data-pages="paper"] > .text { padding-top: var(--pg-mt); }
 
 .body { overflow-wrap: anywhere; }
+/* Two spaces stay two, as in the editor: on a phone they may end a line, on the A4 page they go on to the next. */
+.page:not([data-paged]) .body { white-space: pre-wrap; }
 
 /* The space parts the text from the notes. */
 .body:has(+ .footNotes) { margin-bottom: 2em; }
