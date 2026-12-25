@@ -82,6 +82,8 @@ let lastSize: Size | undefined;
 export const LONG_CHAPTER_KEEPS = "longChapterKeeps";
 /** On the element of such a widget: its height is no height of the text. */
 export const LONG_CHAPTER_KEPT_ATTRIBUTE = "data-long-chapter-kept";
+/** On the text while the heights are read: whoever draws such a widget gives it no size then (Paged.module.css). */
+export const LONG_CHAPTER_READING_ATTRIBUTE = "data-long-chapter-reading";
 
 function rememberSize(node: PmNode, dom: HTMLElement): void {
   if (!dom.isConnected) return;
@@ -106,19 +108,23 @@ const remembered = new WeakMap<EditorView, EditorState>();
  * Reads the heights of the real paragraphs once per drawing, before the first of them becomes an empty box. ProseMirror
  * draws most of the boxes anew without asking the old view of the paragraph, so a view cannot remember its own height
  * then; and reading after a box is put in would lay out the sheet again for every paragraph.
- * A page end drawn inside a paragraph is hidden meanwhile: it has a height of its own, and one before a hyphenated word also
- * breaks the line there, so the paragraph would be remembered a line too tall. The text keeps its height, so nothing scrolls.
+ * A page end drawn inside a paragraph has no size meanwhile: it has a height of its own and also breaks the line where it
+ * stands, so the paragraph would be remembered a line too tall. The text keeps its height, so nothing scrolls.
  */
 function rememberSizes(view: EditorView): void {
   if (remembered.get(view) === view.state) return;
   remembered.set(view, view.state);
-  const kept = [...view.dom.querySelectorAll<HTMLElement>(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)].map((el) => ({ el, display: el.style.display }));
+  const kept = view.dom.querySelector(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`) !== null;
   const { minHeight } = view.dom.style;
-  if (kept.length > 0) view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
-  for (const { el } of kept) el.style.display = "none";
+  if (kept) {
+    view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
+    view.dom.setAttribute(LONG_CHAPTER_READING_ATTRIBUTE, "");
+  }
   for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
-  for (const { el, display } of kept) el.style.display = display;
-  if (kept.length > 0) view.dom.style.minHeight = minHeight;
+  if (kept) {
+    view.dom.removeAttribute(LONG_CHAPTER_READING_ATTRIBUTE);
+    view.dom.style.minHeight = minHeight;
+  }
 }
 
 /** What the observer of one editor view keeps: the block elements it watches and the ones on the screen now. */

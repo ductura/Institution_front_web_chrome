@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
-import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
+import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LONG_CHAPTER_READING_ATTRIBUTE, LongChapterWindow, longChapterKey } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
 
@@ -108,10 +108,10 @@ describe("long chapter placeholders", () => {
     end.setAttribute(LONG_CHAPTER_KEPT_ATTRIBUTE, "");
     cut.append(end);
     // With the page end: its own 200 px and one line of 25 px more.
-    vi.spyOn(cut, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 500, end.style.display === "none" ? 100 : 325));
+    vi.spyOn(cut, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 500, editor.view.dom.hasAttribute(LONG_CHAPTER_READING_ATTRIBUTE) ? 100 : 325));
     viewportIs(editor, { lo: 0, hi: 3 });
     expect(topBlock(editor, 150).style.paddingBottom).toBe("100px");
-    expect([end.style.display, editor.view.dom.style.minHeight]).toEqual(["", ""]);
+    expect([editor.view.dom.hasAttribute(LONG_CHAPTER_READING_ATTRIBUTE), editor.view.dom.style.minHeight]).toEqual([false, ""]);
   });
 
   it("draws a page end that falls inside a far paragraph, and takes it away with the page end", () => {
