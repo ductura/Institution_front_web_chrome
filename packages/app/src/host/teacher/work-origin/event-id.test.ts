@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 import { momentsOf } from "./moments";
-import { gapIds, keyEventIds, namedEvent, pasteIds } from "../../shared/event-notes/event-id";
+import { gapIds, keyEventIds, namedEvent, pasteIds } from "../../../../../../src/client/event-id";
 
 const min = (h: number, m = 0) => `2026-11-02T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00.000Z`;
 const paste = (h: number, characters: number, m = 0) => ({ at: { from: min(h, m), to: min(h, m) }, characters, origin: "not_observed" as const });

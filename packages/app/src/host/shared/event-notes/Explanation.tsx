@@ -7,7 +7,7 @@ import { Button, TextArea } from "@ductura/ui";
 
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import { MAX_EXPLANATION_LENGTH, type EventExplanation } from "../../../../../../src/client/event-explanations";
-import { namedEvent, type Named } from "./event-id";
+import { namedEvent, type Named } from "../../../../../../src/client/event-id";
 import { contextsOf, lengthOf, type Trail } from "./explanations";
 import styles from "./explanation.module.css";
 import { eventNotesText as t } from "./messages.hr";

@@ -2,7 +2,7 @@
 // states, without an order of weight.
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
-import { gapIds, keyEventIds, pasteIds } from "../../shared/event-notes/event-id";
+import { gapIds, keyEventIds, pasteIds } from "../../../../../../src/client/event-id";
 import type { N10Note, SummaryDetails } from "../n10/model";
 
 /** `event`: its permanent name, given while the lists still stand as the server sent them. */

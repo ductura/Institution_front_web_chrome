@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
-import { gapIds, keyEventIds, pasteIds } from "../src/host/shared/event-notes/event-id";
+import { gapIds, keyEventIds, pasteIds } from "../../../src/client/event-id";
 import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { manyChapters, manyPlans, overviewSummary, overviewText, serveOverviewReplay } from "./fixtures/work-overview";

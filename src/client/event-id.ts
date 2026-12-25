@@ -1,6 +1,5 @@
 // One permanent name of an event of the record, for everything written beside it (Ductus#2083 c.8053587999). It is made of the event
 // itself: a place in a list ("pastes/0") moves when the institution changes the length from which a paste is listed.
-import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
 
 type Span = { readonly from: string; readonly to: string };
 type KeyEvent = { readonly kind: "import" | "ai-transfer"; readonly at: Span };
@@ -23,7 +22,7 @@ const span = ({ from, to }: Span): string => `${from}/${to}`.toLowerCase();
 export const pasteIds = (pastes: readonly { readonly at: Span; readonly characters: number }[]): readonly string[] =>
   numbered(pastes.map((p) => `paste/${span(p.at)}/${p.characters}`));
 export const keyEventIds = (events: readonly KeyEvent[]): readonly string[] => numbered(events.map((e) => `${e.kind}/${span(e.at)}`));
-export const gapIds = (gaps: ProcessSummaryV1["gaps"]["items"]): readonly string[] =>
+export const gapIds = (gaps: readonly { readonly previousEndedAt: string; readonly nextStartedAt: string }[]): readonly string[] =>
   numbered(gaps.map((g) => `gap/${span({ from: g.previousEndedAt, to: g.nextStartedAt })}`));
 
 /** What a name says about its event, for one the list on screen does not hold; null for a name of another form. */
