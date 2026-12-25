@@ -175,10 +175,12 @@ function flatListTab(editor: Editor): boolean {
 /**
  * Tab before the first letter of a block, as one indents a paragraph, moved the focus to the next button on the sheet,
  * and what was typed next was lost. It is taken only while the author writes (manuscript-entry.ts): who came to the
- * sheet by Tab goes on by Tab, and Shift-Tab always leaves it.
+ * sheet by Tab goes on by Tab, and Shift-Tab always leaves it. An item with a level (v5) keeps its own Tab there too:
+ * a new, still empty item is where it is pressed most.
  */
 function blockStartTab(editor: Editor): boolean {
   const { $from, empty } = editor.state.selection;
+  if ("level" in $from.parent.attrs && $from.parent.type.name !== "heading") return false;
   return editor.isEditable && empty && $from.depth === 1 && $from.parentOffset === 0
     && editor.view.dom.dataset.manuscriptEntry === "writing";
 }

@@ -44,6 +44,7 @@ import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
 import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding } from "./capture";
+import { isForeign } from "./foreign-change";
 
 /*
  * ORIG-REGISTAR-WEB: the marks below are kept by the transaction's identity, like `isStoredLoad`, not
@@ -440,7 +441,10 @@ export class SourceObserver {
    * or composed text that changed, where it reads as that text (F-130, F-131).
    * A change that does not edit the document takes nothing.
    */
-  take(transactions: readonly Transaction[]): SourceObservation {
+  take(all: readonly Transaction[]): SourceObservation {
+    // Another writer's change is not what was seen here: that waits for this writer's own change.
+    const transactions = all.filter((tr) => !isForeign(tr));
+    if (transactions.length === 0 && all.length > 0) return NO_OBSERVATION;
     if (!transactions.some((tr) => tr.docChanged)) return this.observation;
     const seen = this.seen;
     const table = tableChangeOf(transactions);
@@ -659,7 +663,7 @@ export function sourceOfChange(
 /**
  * Records one change with its source. A paste, cut or drop is an event of
  * its own: the open event is closed before it, and it is closed after it.
- * Returns the source, or null when no transaction changed the document.
+ * Returns the source, or null when this writer changed nothing.
  */
 export function recordWithSource(
   recorder: EvidenceRecorder,
@@ -667,7 +671,27 @@ export function recordWithSource(
   observation: SourceObservation,
   at: number,
 ): EvidenceSource | null {
-  if (!transactions.some((tr) => tr.docChanged)) return null;
+  let source: EvidenceSource | null = null;
+  let own: Transaction[] = [];
+  const flush = () => {
+    if (own.some((tr) => tr.docChanged)) source = recordOwn(recorder, own, observation, at);
+    own = [];
+  };
+  // Decided for every transaction, not for the group: an own change can follow another writer's in one dispatch, or lead it.
+  for (const tr of transactions) {
+    if (!isForeign(tr)) {
+      own.push(tr);
+      continue;
+    }
+    flush();
+    // Another writer's change is in their record already.
+    if (tr.docChanged) recorder.continueAfter(tr.before, tr.doc);
+  }
+  flush();
+  return source;
+}
+
+function recordOwn(recorder: EvidenceRecorder, transactions: readonly Transaction[], observation: SourceObservation, at: number): EvidenceSource {
   const source = sourceOfChange(transactions, observation);
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);

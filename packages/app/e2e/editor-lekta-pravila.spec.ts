@@ -20,7 +20,7 @@ const FACULTY = {
   ],
 };
 
-async function open(page: Page, formatRules: { status?: number; json?: unknown }) {
+async function open(page: Page, formatRules: { status?: number; json?: unknown }, works: unknown[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: me({ roles: ["student"], institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG }),
   }));
@@ -32,6 +32,13 @@ async function open(page: Page, formatRules: { status?: number; json?: unknown }
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
   await page.route(`**/api/v1/student/assignments/${ID}/format-rules/v3`, (route) =>
     formatRules.status ? route.fulfill({ status: formatRules.status, json: {} }) : route.fulfill({ json: formatRules.json }));
+  if (works.length > 0) {
+    let at = 0;
+    await page.route(`**/api/v1/student/assignments/${ID}/work-rules`, (route) => {
+      if (route.request().method() === "PUT") { at = Math.min(at + 1, works.length - 1); return route.fulfill({ json: { mode: "other", profileId: "effectus-seminarski" } }); }
+      return route.fulfill({ json: works[at] });
+    });
+  }
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
@@ -74,6 +81,33 @@ for (const width of [390, 1280]) {
     test("says it is not available on a failed read, not that there are no rules", async ({ page }) => {
       const dialog = await open(page, { status: 503 });
       await expect(dialog.locator("[data-faculty-rules='unavailable']")).toBeVisible();
+    });
+
+    // FAK-3 (D-349): an essay has general rules until the student takes the offered ones; nothing invented is shown.
+    test("offers an essay the rules for a seminar paper and shows them once taken", async ({ page }) => {
+      const offered = ["effectus-seminarski"];
+      const dialog = await open(page, { json: BASE }, [
+        { mode: "unit", profileId: null, inForce: { profileId: null, source: "none", reason: "offered", confirmed: null, offered }, mayChoose: true, submitted: null },
+        { mode: "other", profileId: offered[0], inForce: { profileId: offered[0], source: "student", reason: null, confirmed: false, offered }, mayChoose: true, submitted: null },
+      ]);
+      const work = dialog.locator("[data-work-rules]");
+      await expect(work).toContainText("Opća pravila");
+      await expect(work).toContainText("Možete uzeti ponuđena");
+      await expect(dialog).not.toContainText("Primjer");
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await axe(page, test.info(), `pravila-rada-${width}-${theme}`);
+      }
+      await work.getByRole("button", { name: "Seminarski rad" }).click();
+      await expect(work).toContainText("Pravila koja ste sami odabrali");
+      await expect(work).toContainText("EFFECTUS");
+      await expect(dialog.getByRole("status").last()).toContainText("Tekst rada ostaje isti");
+      await work.getByRole("button", { name: "Pravila drugog fakulteta" }).click();
+      const other = page.getByRole("dialog", { name: "Pravila drugog fakulteta" });
+      await other.getByRole("searchbox", { name: "Traži fakultet" }).fill("politickih");
+      await expect(other.getByRole("heading", { name: "Fakultet političkih znanosti" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await hiddenFocus(page)).toEqual([]);
     });
   });
 }

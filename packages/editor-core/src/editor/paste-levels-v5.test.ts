@@ -36,7 +36,7 @@ const items = (doc: unknown) => (doc as { nodes: Item[] }).nodes
   .map((node) => [node.type, node.level ?? 0, node.children!.map((child) => child.text ?? "").join("")]);
 
 describe("pasted nested lists (ED-OGL-POPISI)", () => {
-  it("v5: every nested list is one level deeper, at most level 2", () => {
+  it("v5: every nested list is one level deeper", () => {
     const doc = pasted(5);
     expect(validateDocumentV5(doc).ok).toBe(true);
     expect(items(doc)).toEqual([
@@ -46,7 +46,7 @@ describe("pasted nested lists (ED-OGL-POPISI)", () => {
       ["bulletItem", 1, "treći"],
       ["orderedItem", 2, "četvrti"],
       ["orderedItem", 2, "peti"],
-      ["bulletItem", 2, "šesti"],
+      ["bulletItem", 3, "šesti"],
     ]);
     // No empty item is left behind where an outer item was split by its inner list.
     expect((doc as { nodes: Item[] }).nodes.filter((node) => /Item$/.test(node.type) && (node.children ?? []).length === 0)).toEqual([]);

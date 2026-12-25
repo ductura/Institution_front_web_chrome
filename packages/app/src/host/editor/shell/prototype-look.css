@@ -381,7 +381,7 @@
   }
 }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
+[data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
    (left/chapter-help.ts), each with the prototype's own size, weight and style. The work's name above the text is the
    sheet's `.sheet > h1` (above). The editor's serif is served at 400-600 (packages/ui editor-faces.css). */
@@ -399,7 +399,8 @@
   color: var(--ink-3); font-weight: 400; font-style: normal;
 }
 /* A list item sits 1.3em in, items 0.2em apart, the list 0.9em from what follows (`#ed ul`, `#ed li p`). */
-[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { margin: 0 0 0.2em 1.3em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"] { --list-base: 1.3em; margin-block: 0 0.2em; }
+[data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not([data-level]) { margin-inline-start: 1.3em; }
 [data-editor-look] .editor-surface .ProseMirror p[data-block="bullet-item"]:not(:has(+ p[data-block="bullet-item"])) { margin-bottom: 0.9em; }
 /* A quote is indented 1.6em, 15.5 px, in the quiet ink, without a rule (`#ed blockquote`). */
 [data-editor-look] .editor-surface .ProseMirror p[data-block="quote"] {
@@ -438,7 +439,9 @@
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
-:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin-block: 0 var(--pg-after); }
+/* A deeper list level is one Word step in, 360 twips, as in the exported file (lists/ordered-item.ts draws it). */
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror p[data-level] { --list-step: calc(var(--pg-w) * 0.635 / 21); }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h1 {
   font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; text-align: center; letter-spacing: 0;
 }
@@ -1003,6 +1006,7 @@
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="2"] { --paragraph-step: 2; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="3"] { --paragraph-step: 3; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="4"] { --paragraph-step: 4; }
+:root[data-editor-look] body .editor-surface .ProseMirror p[data-indent="5"] { --paragraph-step: 5; }
 :root[data-editor-look] body .editor-surface .ProseMirror p[data-align][data-indent] {
   margin-inline-start: min(32%, calc(1.5em * var(--paragraph-step)));
 }

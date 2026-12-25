@@ -491,24 +491,25 @@ export type InlineNodeV4 =
 /**
  * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
  * optional fields, so it shares the v4 node types; `validateDocumentV4`
- * refuses each of them and `validateDocumentV5` takes them. A field at its
- * default is always absent, so every document has one canonical form:
- *   - `level` of a list item: 1 or 2 (absent is the top level 0);
- *   - `align` of a paragraph: center, right or justify (absent is left);
- *   - `indent` of a paragraph: 1 to MAX_PARAGRAPH_INDENT steps (absent is 0);
+ * refuses each of them and `validateDocumentV5` takes them. The editor never
+ * writes a field at its default (it leaves the field out), but a default that
+ * is written is valid and stays, with a hash of its own, as on the server:
+ *   - `level` of a list item: 0 to MAX_LIST_LEVEL (absent is the top level 0);
+ *   - `align` of a paragraph: left, center, right or justify (absent is left);
+ *   - `indent` of a paragraph: 0 to MAX_PARAGRAPH_INDENT steps (absent is 0);
  *   - `alt` of an image: a tidy text; `wrap`: only `true`, on a picture at a
  *     side of an upright page; `chartSource`: the table it was drawn from;
  *   - `columnWidths` of a table: one share per column (absent is equal widths);
  *   - the `strike` mark.
  */
 export const DOCUMENT_SCHEMA_VERSION_V5 = 5;
-export const LIST_LEVELS = [1, 2] as const;
+export const LIST_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 export type ListLevel = (typeof LIST_LEVELS)[number];
-/** Deepest list level: three levels, 0 to 2. */
-export const MAX_LIST_LEVEL = 2;
-export const PARAGRAPH_ALIGNMENTS = ["center", "right", "justify"] as const;
+/** Deepest list level: nine levels, 0 to 8. */
+export const MAX_LIST_LEVEL = 8;
+export const PARAGRAPH_ALIGNMENTS = ["left", "center", "right", "justify"] as const;
 export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
-export const MAX_PARAGRAPH_INDENT = 4;
+export const MAX_PARAGRAPH_INDENT = 5;
 export const MAX_IMAGE_ALT_CODE_POINTS = 500;
 /** Column widths (contract v5 §2.5): an equal column is 100, the widths add up to 100 for each column. */
 export const COLUMN_WIDTH_UNIT = 100;
