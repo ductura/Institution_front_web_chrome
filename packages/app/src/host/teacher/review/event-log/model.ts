@@ -51,7 +51,7 @@ export type EventLogState = { readonly kind: "loading" | "signedOut" | "unavaila
 
 /** The step formats a segment may name (evidence-segment-v2.ts); a record of any other is not read here. */
 const FORMATS = [
-  "ductus-edit-steps-v1", "ductus-edit-steps-v2", "ductus-edit-steps-v3", "ductus-edit-steps-v4", "ductus-slide-steps-v1", "ductus-sheet-steps-v1",
+  "ductus-edit-steps-v1", "ductus-edit-steps-v2", "ductus-edit-steps-v3", "ductus-edit-steps-v4", "ductus-edit-steps-v5", "ductus-slide-steps-v1", "ductus-sheet-steps-v1",
 ] as const satisfies readonly EvidenceStepFormat[];
 
 type Segment = {

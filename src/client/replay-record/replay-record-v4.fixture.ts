@@ -1,9 +1,9 @@
 import { getSchema, type PmNode, type Schema, EditorState, type Transaction } from "../../../packages/editor-core/src/editor/replay-state.fixture";
 
-import { REVISION_ZERO_V4_JCS, revisionZeroDocumentV4 } from "../../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_JCS, revisionZeroDocumentV4, revisionZeroDocumentV5 } from "../../../packages/editor-core/src/document/document/revision-zero";
 import { EvidenceRecorder, changeOf } from "../../../packages/editor-core/src/editor/capture";
-import { canonicalToTiptapV4 } from "../../../packages/editor-core/src/editor/interop-v4";
-import { createEditorExtensionsV4 } from "../../../packages/editor-core/src/editor/schema";
+import { canonicalToTiptapV4, canonicalToTiptapV5 } from "../../../packages/editor-core/src/editor/interop-v4";
+import { createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../packages/editor-core/src/editor/schema";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 
@@ -19,6 +19,9 @@ export const V4_DOCUMENT_ID = "rad-izmisljeni-v4";
 export const v4Schema: Schema = getSchema(createEditorExtensionsV4());
 export const v4Start: PmNode = v4Schema.nodeFromJSON(canonicalToTiptapV4(revisionZeroDocumentV4()));
 export const V4_START_JCS = REVISION_ZERO_V4_JCS;
+/** The same record written in a work of document v5 (`version: 5`), from the v5 revision 0. */
+export const v5Schema: Schema = getSchema(createEditorExtensionsV5());
+const v5Start: PmNode = v5Schema.nodeFromJSON(canonicalToTiptapV5(revisionZeroDocumentV5()));
 
 /** One event: the transaction made from the document as it stands. */
 export type V4Edit = (state: EditorState) => Transaction;
@@ -27,8 +30,9 @@ export type V4RecordedEdit = V4Edit | { source: EvidenceSource; edit: V4Edit };
 const BASE = Date.parse("2026-12-09T10:00:00.000Z");
 
 /** A record of one segment per entry of `plans`: events a second apart, segments a minute apart. */
-export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string } = {}) {
-  let state = EditorState.create({ schema: v4Schema, doc: v4Start });
+export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string; version?: 4 | 5 } = {}) {
+  const version = options.version ?? 4;
+  let state = EditorState.create(version === 5 ? { schema: v5Schema, doc: v5Start } : { schema: v4Schema, doc: v4Start });
   const segments: string[] = [];
   const hashes: string[] = [];
   const ends: PmNode[] = [];
@@ -36,7 +40,7 @@ export async function buildRecordV4(plans: V4RecordedEdit[][], options: { docume
   let at = BASE;
   for (const [index, events] of plans.entries()) {
     // Each segment from its own recorder, so its events are exactly these.
-    const recorder = new EvidenceRecorder(undefined, 4);
+    const recorder = new EvidenceRecorder(undefined, version);
     for (const event of events) {
       const { edit, source } = typeof event === "function" ? { edit: event, source: "editor" as const } : event;
       const tr = edit(state);
