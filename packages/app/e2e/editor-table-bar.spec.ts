@@ -131,19 +131,20 @@ test.describe("Mobile column-width preview", () => {
   }
 });
 
-/** The page rules of a faculty that has confirmed one rule about its tables and pictures. */
-const facultyRule = (name: string, value: object) => ({
+/** The server's answer with the rules of a faculty. */
+const facultyRules = (rules: readonly object[], more: object = {}) => ({
   wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
-  facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{ ruleId: `primjer--${name}`, category: "elements", label: "Tablice", status: "verified", value }] },
+  facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules, ...more },
 });
+/** The page rules of a faculty that has confirmed one rule about its tables and pictures. */
+const facultyRule = (name: string, value: object) =>
+  facultyRules([{ ruleId: `primjer--${name}`, category: "elements", label: "Tablice", status: "verified", value }]);
 
 for (const width of [1440, 390]) {
   for (const three of [false, true]) {
     test(`a table stands as wide as the text, its title on one line, ${three ? "with the three lines its faculty asks for" : "with a line around every cell"} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      const editor = await openWork(page);
-      // The mark the sheet gets from the faculty's rules (PagedSheet, caption-places.ts).
-      if (three) await editor.evaluate((sheet) => { sheet.closest("main, body")!.setAttribute("data-table-lines", "three"); });
+      const editor = await openWork(page, three ? facultyRules([], { tableLines: "three" }) : undefined);
       const table = editor.locator('[data-atom="table"]').first();
       await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
       await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
