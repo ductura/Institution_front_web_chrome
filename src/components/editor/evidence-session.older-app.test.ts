@@ -11,7 +11,7 @@ import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-st
 import type { QueuedTransaction } from "@/domain/sync/journal-types";
 import { canonicalToTiptapV4, createEditorExtensionsV4 } from "@/editor";
 import { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
-import { AtomicDexieJournal as OlderJournal } from "@/lib/journal/atomic-dexie-journal.version-6";
+import { AtomicDexieJournal as OlderJournal } from "../../../packages/editor-core/e2e/atomic-dexie-journal.version-6";
 import { openTab, WorkServer, type Tab } from "@/lib/journal/unsent-test-kit";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
@@ -22,13 +22,13 @@ import { EvidenceSession } from "./evidence-session";
 import { sheetCandidate } from "./LocalDocument";
 
 /**
- * IP-5a, attacks 10 and 23 (Ductus#2083, c.8053804397): the app of version 6 on a journal of version 7. The journal is the
- * exact file of main before IP-5 (its hash is checked below) and the session is today's, which IP-5 does not change. Real
- * recorder, editors and drain on fake-indexeddb; every id, key and text is invented.
+ * IP-5a, attacks 10, 23 and 24 (Ductus#2083, c.8053804397): the app of version 6 on a journal of version 7. The journal is
+ * the exact file of main before IP-5, only its imports lead from e2e/ (its hash is checked below), and the session is
+ * today's, which IP-5 does not change. Real recorder, editors and drain on fake-indexeddb; every id, key and text is invented.
  */
 it("the older journal is the file of main before IP-5", () => {
-  const file = readFileSync(new URL("../../../packages/editor-core/src/journal/atomic-dexie-journal.version-6.ts", import.meta.url));
-  expect(createHash("sha256").update(file).digest("hex")).toBe("9eead8569ac38d0db2484523f70200778c5d6238ba05923e3abd43861745d700");
+  const file = readFileSync(new URL("../../../packages/editor-core/e2e/atomic-dexie-journal.version-6.ts", import.meta.url), "utf8");
+  expect(createHash("sha256").update(file.replaceAll('from "../src/', 'from "../')).digest("hex")).toBe("9eead8569ac38d0db2484523f70200778c5d6238ba05923e3abd43861745d700");
 });
 
 const kit = journalKit("6");

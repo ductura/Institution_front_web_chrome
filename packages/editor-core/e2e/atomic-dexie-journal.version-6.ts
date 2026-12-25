@@ -28,28 +28,28 @@
  * opened the database creates it on first use, even right after a logout.
  */
 import Dexie, { type DexieOptions, type Table } from "dexie";
-import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../document/document";
-import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
-import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
-import { isEvidenceProfileIdV2 } from "../document/forensics/evidence-segment-v2";
-import { commitRequestFromTransaction } from "../serverSync/contract";
-import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../document/document/revision-zero";
-import { matchesWorkSchema, verifyWorkOpening, type VerifiedWorkOpening } from "../serverSync/work-opening";
-import { verifySlidesSnapshot } from "../slides/json";
-import { SLIDES_REVISION_ZERO_SHA256 } from "../slides/model";
-import { validateSlidesDocument } from "../slides/validate";
-import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../sheet/steps";
-import { validateSheetDocument } from "../sheet/validate";
+import { validateDocument, validateDocumentV4, validateDocumentV5, validateVersionedDocument, type CanonicalDocument, type DocumentTransaction, type VersionedDocument } from "../src/document/document";
+import { verifyDocumentSnapshot, verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../src/document/document/snapshot";
+import { verifyCanonicalEvidencePayloadV2 } from "../src/document/forensics/evidence-chain-v2";
+import { isEvidenceProfileIdV2 } from "../src/document/forensics/evidence-segment-v2";
+import { commitRequestFromTransaction } from "../src/serverSync/contract";
+import { REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../src/document/document/revision-zero";
+import { matchesWorkSchema, verifyWorkOpening, type VerifiedWorkOpening } from "../src/serverSync/work-opening";
+import { verifySlidesSnapshot } from "../src/slides/json";
+import { SLIDES_REVISION_ZERO_SHA256 } from "../src/slides/model";
+import { validateSlidesDocument } from "../src/slides/validate";
+import { SHEET_REVISION_ZERO_SHA256, verifySheetSnapshot } from "../src/sheet/steps";
+import { validateSheetDocument } from "../src/sheet/validate";
 import type {
   EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
   JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
   RestoreIntent, StoredWorkOpening,
-} from "../sync/journal-types";
+} from "../src/sync/journal-types";
 import {
   ackedRevision, adoptDiscardsNewerRows, awaitingReceiptFor, isDiverged, isEvidenceResolution, nextAwaitingReceipt,
   type AwaitingReceipt, type DrainOutcome, type QueuedRow,
-} from "../sync/drain";
-import { SYNC_STATES, syncReducer, type SyncState } from "../sync/states";
+} from "../src/sync/drain";
+import { SYNC_STATES, syncReducer, type SyncState } from "../src/sync/states";
 
 export type JournalErrorCode =
   | "invalid_input" | "incomplete_store" | "sticky_state"
