@@ -22,20 +22,21 @@ const answer = (inForce: unknown, more: object = {}) => ({ mode: "unit", profile
 
 describe("workRulesOf", () => {
   it("reads the rules of the faculty and every reason why there are none", () => {
-    expect(workRulesOf(answer(FACULTY))).toEqual({ mode: "unit", inForce: FACULTY, mayChoose: true, submittedWithoutRules: false });
+    expect(workRulesOf(answer(FACULTY))).toEqual({ mode: "unit", inForce: FACULTY, mayChoose: true, submitted: null });
     for (const reason of REASONS) expect(workRulesOf(answer(none(reason)))?.inForce?.reason).toBe(reason);
   });
   it("takes a server without the new part as one that does not say", () => {
     expect(workRulesOf({ mode: "free", profileId: null })).toMatchObject({ mode: "free", inForce: null, mayChoose: true });
   });
   it("tells a submission whose rules could not be determined from one that was not recorded", () => {
-    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: "not_computed" } }))?.submittedWithoutRules).toBe(true);
-    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: null } }))?.submittedWithoutRules).toBe(false);
+    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: "not_computed" } }))?.submitted).toEqual({ source: null, reason: "not_computed" });
+    expect(workRulesOf(answer(FACULTY, { submitted: { source: null, reason: null } }))?.submitted).toEqual({ source: null, reason: null });
   });
   it.each([
     ["no object", null], ["an unknown mode", { ...answer(FACULTY), mode: "locked" }],
     ["a profile without a source", answer({ ...FACULTY, source: "none" })], ["an unknown reason", answer(none("because"))],
     ["no word on confirmation", answer({ ...FACULTY, confirmed: null })], ["no offers", answer({ ...FACULTY, offered: null })],
+    ["an unknown origin of a submission", answer(FACULTY, { submitted: { source: "teacher", reason: null } })],
   ])("refuses %s, so it never looks like a work without rules", (_name, body) => {
     expect(workRulesOf(body)).toBeNull();
   });
@@ -188,6 +189,34 @@ describe("Zahtjevi rada of a real work", () => {
     await open(answer({ ...FACULTY, profileId: "nepoznat-profil" }), undefined, "saved", { readFormat: async () => ({ kind: "unavailable" }) });
     expect(shown()).not.toContain("nepoznat-profil");
     expect(document.querySelector("[data-rules-unavailable]")).not.toBeNull();
+  });
+  // D-339: today's rules never stand for those of the submission.
+  const kept = (profileId: string | null) => async (): Promise<RulesRead> =>
+    ({ kind: "ready", rules: BASE, faculty: profileId ? { profileId, packageVersion: "1.0.0", citationStyle: "apa", rules: [] } : null });
+  it.each([
+    ["recorded nothing", { source: null, reason: null }, t.submittedUnrecorded, false],
+    ["followed general rules", { source: "none", reason: "free" }, t.submittedGeneral, true],
+    ["could not determine them", { source: null, reason: "not_computed" }, t.submittedWithoutRules, true],
+  ])("says so for a submission that %s, with nothing to retry and no rules of today", async (_name, submitted, says, general) => {
+    await open(answer(FACULTY, { submitted }), undefined, "saved", { readFormat: kept(null) });
+    expect(section()!.textContent).toContain(says);
+    expect(section()!.textContent!.includes(t.general)).toBe(general);
+    expect(shown()).not.toContain("Fakultet strojarstva");
+    expect(shown()).not.toContain(t.confirmed);
+    expect(document.querySelector("[data-rules-unavailable], [data-rule-line]")).toBeNull();
+    expect(section()!.querySelector("button")).toBeNull();
+  });
+  it("names the faculty a submission recorded, not the one whose rules hold today", async () => {
+    await open(answer(FACULTY, { submitted: { source: "student", reason: null } }), undefined, "saved", { readFormat: kept("effectus-seminarski") });
+    expect(section()!.textContent).toContain("EFFECTUS");
+    expect(section()!.textContent).toContain(t.source.student);
+    expect(shown()).not.toContain("Fakultet strojarstva");
+    expect(document.querySelector("[data-rule-line]")).not.toBeNull();
+  });
+  it("offers to ask again when a submission recorded rules whose values did not come", async () => {
+    await open(answer(FACULTY, { submitted: { source: "faculty", reason: null } }), undefined, "saved", { readFormat: kept(null) });
+    expect(document.querySelector("[data-rules-unavailable]")).not.toBeNull();
+    expect(shown()).not.toContain("Fakultet strojarstva");
   });
   it("asks again on 'Pokušaj ponovno' and then shows the rules", async () => {
     let fails = true;
