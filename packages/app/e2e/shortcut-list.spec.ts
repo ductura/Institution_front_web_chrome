@@ -138,6 +138,11 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+Shift+7");
     await expect(page.locator('.ProseMirror [data-block="ordered-item"]', { hasText: "Sintetični korak" })).toBeVisible();
   },
+  quote: async (page) => {
+    await page.keyboard.type("Ogledni citat");
+    await page.keyboard.press("Control+Shift+9");
+    await expect(page.locator('.ProseMirror [data-block="quote"]', { hasText: "Ogledni citat" })).toBeVisible();
+  },
   link: async (page) => {
     await page.keyboard.type("Sintetična poveznica");
     await page.keyboard.press("Shift+Home");
