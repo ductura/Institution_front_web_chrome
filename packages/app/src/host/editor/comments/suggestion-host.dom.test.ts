@@ -66,7 +66,7 @@ describe("a suggestion on a comment in the student's card", () => {
   it("is shown on its comment and not repeated among the proposals; another proposal still is", async () => {
     const { editor } = fakeEditor();
     const alone = await mount(() => json(204), editor);
-    expect(alone.host.querySelector("[data-suggestion] ins")?.textContent).toBe(PROPOSED);
+    expect(alone.host.querySelector("[data-card-quote] ins")?.textContent).toBe(PROPOSED);
     expect(proposalsSection(alone.host)).toBeNull();
     act(() => root?.unmount());
     const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji ogledni prijedlog")]);

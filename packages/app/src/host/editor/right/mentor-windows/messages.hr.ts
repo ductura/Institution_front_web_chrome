@@ -3,6 +3,13 @@
 export const mentorWindowsHr = {
   /** The sample's empty(...) of the thread list when a filter shows nothing. */
   emptyView: "Nema komentara u ovom prikazu.",
+  /** The open list when every comment is solved. */
+  allSolved: "Sve je riješeno",
+  allSolvedNote: "Mentor vidi što ste promijenili kad pošaljete doradu.",
+  /** The person row while a comment is open. */
+  commentAt: (chapter: string) => `Komentar uz „${chapter}”`,
+  /** The rows under the comments. */
+  withMentor: "Uz mentora",
   consult: {
     /** The heading icon (sample `consult`). */
     title: "Konzultacije",
