@@ -80,14 +80,17 @@ export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "str
 export type ReplayEvidenceKind = "observed" | "imported";
 
 /**
- * How the record knows of a change, by its signed source (D-44, D-198): text from a file is imported, never observed.
+ * The signed sources that are not an observed input (D-44, D-198): text from a file is imported, never observed.
  * `unattributed` is also how an ordinary import of a file is written, and `ai-transfer` is a kind of its own
- * (evidence-segment-v4), so neither says one of the two.
+ * (evidence-segment-v4), so neither says one of the two. Every other source is an observed input, one like another
+ * (D-343); the test goes through all of them, so a new source has to be decided there.
  */
-const EVIDENCE_KINDS: Readonly<Record<EvidenceSourceV4, ReplayEvidenceKind | null>> = {
-  editor: "observed", paste: "observed", cut: "observed", drop: "observed", composition: "observed",
-  "system-replacement": "observed", "keyless-input": "observed", "citation-form": "observed",
-  import: "imported", unattributed: null, "ai-transfer": null,
+const NOT_OBSERVED: Readonly<Partial<Record<EvidenceSourceV4, ReplayEvidenceKind | null>>> = { import: "imported", unattributed: null, "ai-transfer": null };
+
+/** R-61: the kind of evidence a signed source says, or null where the record does not say it. */
+export const evidenceKindOf = (source: EvidenceSourceV4): ReplayEvidenceKind | null => {
+  const kind = NOT_OBSERVED[source];
+  return kind === undefined ? "observed" : kind;
 };
 
 /** Explanatory metadata only. The signed source, steps and hashes never change.
@@ -369,7 +372,7 @@ export async function buildReplayTimeline<TDocument>(
           // A closed paste of blocks is recorded as one replace followed by
           // nodeId assignments. They must not count as separate Studio imports.
           let assigningStudioIds = false;
-          const evidenceKind = EVIDENCE_KINDS[event.source];
+          const evidenceKind = evidenceKindOf(event.source);
           let step = 0;
           for await (const applied of replayer.steps(current as TDocument, event)) {
             const recorded = parsed.steps[step];
