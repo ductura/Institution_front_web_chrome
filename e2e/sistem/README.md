@@ -31,6 +31,8 @@ INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz
 
 INT-15 (isti spis, nakon INT-04) ponovno otvara rad, nađe komentar iz obrasca i traži da nit navodi „uz verziju V1”. Taj zadnji korak je označen kao očekivani pad (`test.fail` tek ispred te provjere, pa koraci prije nje moraju proći): ugovor `collaboration.comments.post` (`create` i `list`) ne nosi reviziju komentara. Kad poslužitelj i panel počnu navoditi reviziju, test će javiti neočekivani prolaz i oznaku treba ukloniti.
 
+Objašnjenje uz stavku „Za razgovor” provjerava `objasnjenja-dogadaja.sistem.ts`: `pnpm test:sistem objasnjenja-dogadaja`. Student dvaput zalijepi tekst iste duljine u istoj minuti, objasni drugi umetak, promijeni objašnjenje, a nakon osvježavanja ono stoji uz isti umetak. Nastavnik ga čita prije predaje, zajedno s ranijim. Lijepi se pravim međuspremnikom i tipkama, jer lijepljenje iz skripte editor bilježi kao neopažen izvor.
+
 Za spremanje su potrebni pohrana evidencije i registrirani razvojni ključ za potpis potvrde. Ako commit vrati `503` u fazi `storage` ili `signing`, u pokretaču INT-01 provjeri te ovisnosti. `pnpm stog:zdravlje` provjerava dostupnost servisa i vezu s bazom.
 
 ## CI: workflow `Sistem` (INT-08, INT-10)
@@ -49,7 +51,7 @@ Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`.
 |---|---|---:|---|
 | 1/3 | `dorada` 42, `editor-val1` 72, `vs1-prijava-spremi-osvjezi` 38, `zlatni-put-1-student` 28, `zlatni-put-2-mentor` 18, `zlatni-put-3-ustanova` 22 | 220 | Tablica i `vs-run.json` |
 | 2/3 | `citiranje-bibliografija` 105, `dvije-kartice-odjava` 14, `k4-puni-tok` 10, `mreza-kaos` 77, `naslovi-navigacija` 4, `prijedlozi-rokova` 4 | 214 | Canonical server responses |
-| 3/3 | `navigacija-odredista` 99, `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 222 | Proračun brzine |
+| 3/3 | `navigacija-odredista` 99, `objasnjenja-dogadaja` 25 (lokalno), `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 247 | Proračun brzine |
 
 Što mora ostati zajedno:
 
