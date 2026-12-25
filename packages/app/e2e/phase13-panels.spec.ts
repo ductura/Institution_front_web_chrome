@@ -51,7 +51,7 @@ test("a student uses both desktop sidebars and returns to the same draft without
     await expect(mentor).toHaveAttribute("data-show", "solved");
     await filters.first().click();
     await expect(mentor).toHaveAttribute("data-show", "open");
-    await mentor.locator(".mentor-tab__plan").click();
+    await mentor.locator(".mentor-tab__row").click();
     await dismiss(page, "Plan dorade");
     await expect(mentor.locator(".mentor-tab__ask")).toBeEnabled();
   });

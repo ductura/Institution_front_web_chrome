@@ -3,6 +3,7 @@ export const commentsHr = {
   title: "Komentari",
   loading: "Učitavanje komentara…",
   empty: "Nema komentara.",
+  emptyAsk: "Još nema komentara. Označi dio teksta i pitaj mentora.",
   // ED-97 (prototype right.js scopeBar, vCmt): the list shows this chapter first.
   scope: "Opseg komentara",
   scopeChapter: "Ovo poglavlje",

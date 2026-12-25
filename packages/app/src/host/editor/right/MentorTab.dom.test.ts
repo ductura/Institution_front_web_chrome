@@ -75,8 +75,8 @@ describe("MentorTab", () => {
     let opened = 0;
     root = createRoot(host);
     act(() => root!.render(h(MentorTab, { onOpenPlan: () => { opened += 1; }, children: h("ul", null, card("a"), card("c", true)) })));
-    expect(q(".mentor-tab__plan").getAttribute("aria-label") ?? q(".mentor-tab__plan").textContent).toContain("Plan dorade");
-    act(() => { q(".mentor-tab__plan").click(); });
+    expect(q(".mentor-tab__row").getAttribute("aria-label") ?? q(".mentor-tab__row").textContent).toContain("Plan dorade");
+    act(() => { q(".mentor-tab__row").click(); });
     expect(opened).toBe(0);
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("Dogovor s mentorom");

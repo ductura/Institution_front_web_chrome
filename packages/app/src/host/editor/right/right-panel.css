@@ -57,25 +57,25 @@
 .mentor-tab { container: mentor / inline-size; display: flex; flex-direction: column; flex: 1 0 auto; min-inline-size: 0; }
 .mentor-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mentor-tab__threads { display: contents; }
-.mentor-tab__threads > :not([data-comments-root]) { order: 8; margin-top: 12px; }
-.mentor-tab__plan { order: -2; }
+.mentor-tab__threads > :not([data-comments-root], .mentor-tab__row) { order: 8; margin-top: 12px; }
+.mentor-tab__row { order: -2; }
 .mentor-tab__filters { order: -1; }
 .mentor-tab__foot { order: 9; }
 
-/* Plan row: between two thin lines, no box (Daniel, 22 Dec 2026). */
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan {
-  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin: 0; padding: 9px 2px;
+/* The rows: between thin lines, no box (Daniel, 22 Dec 2026); neighbours share one line. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row {
+  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin: 0 0 -1px; padding: 9px 2px;
   background: none; border: 0; border-block: 1px solid var(--rule-2); border-radius: 0;
   color: var(--accent); font: 500 .91rem/1.28 var(--ff-ui); text-align: start;
 }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan span { margin-inline-end: auto; }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row span { margin-inline-end: auto; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row b,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
   min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 .775rem var(--ff-ui);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b { font-weight: 600; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row b { font-weight: 600; }
 /* Filters. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; align-items: center; gap: 19px; overflow-x: auto; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
@@ -106,6 +106,11 @@
   margin: auto calc(-1 * var(--mentor-pad)) calc(-1 * var(--mentor-bottom, 24px)); padding: 13px var(--mentor-pad);
   border-block-start: 1px solid var(--rule-2); background: var(--chrome);
 }
+/* No comments yet: "Pitaj mentora" stands under the sentence, with nothing to step through. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot[data-empty] {
+  order: 1; position: static; justify-content: center; margin: 0; padding: 0 0 20px; border: 0; background: none;
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot[data-empty] .mentor-tab__ask { margin: 0; }
 /* Keep the student’s Send and Cancel buttons clear of the sticky navigation. */
 @media (max-width: 920px) {
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads:has([data-reply-editor]) + .mentor-tab__foot {
@@ -215,4 +220,4 @@
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 4px; }
 }
 /* ED-OGL-7: panel density "Zbijeno" (the sample's .compact): tighter lists in the side panels. */
-html[data-reading-density="compact"] .mentor-tab__threads > :not([data-comments-root]) { margin-top: 6px; }
+html[data-reading-density="compact"] .mentor-tab__threads > :not([data-comments-root], .mentor-tab__row) { margin-top: 6px; }

@@ -4,6 +4,7 @@ import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, TextArea, ZAGREB } from "@ductura/ui";
+import { PanelRow } from "../../editor/right/PanelRow";
 import { OglEmpty, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { readExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import { StudentReplayLink } from "../../editor/StudentReplayLink";
@@ -305,11 +306,11 @@ function StudentWork(props: StudentProps) {
   const personal = data.personal.filter(visible);
   const privateFull = data.personal.length >= 100;
   return <>
-    <Button size="dense" tone="secondary" onClick={() => {
+    <PanelRow icon="progress" name="Portfelj napretka" onClick={() => {
       const selected = props.selection();
       setExcerpt(selected?.sameParagraph ? selected.quote.trim() : "");
       setOpen(true);
-    }}>Portfelj napretka</Button>
+    }} />
     <Dialog wide sheet open={open} title="Portfelj napretka" dismissible={!data.busy} onClose={close}>
       <OglScope />
       <div className={`${o.flex} ${o.between} ${o.wrap}`}>

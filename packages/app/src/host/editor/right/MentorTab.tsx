@@ -11,6 +11,7 @@ import { PlanWindow } from "./mentor-windows/PlanWindow";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import { requestCommentMore } from "../comments/comment-more";
+import { PanelRow } from "./PanelRow";
 import { StudentPanelIcon } from "./StudentPanelIcon";
 import "./right-panel.css";
 
@@ -28,7 +29,7 @@ const w = mentorWindowsHr;
 export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
-  const [counts, setCounts] = useState({ open: 0, solved: 0 });
+  const [counts, setCounts] = useState({ open: 0, solved: 0, failed: false });
   const [planOpen, setPlanOpen] = useState(false);
   useDialogRequest("plan", () => setPlanOpen(true), onOpenPlan !== undefined);
   // The consultation windows are the Work tab's: switch there, then ask for the window (consult-request.ts waits for it).
@@ -40,11 +41,12 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
     const read = () => {
       const cards = el.querySelectorAll("[data-cid]");
       const solved = el.querySelectorAll("[data-cid][data-resolved]").length;
-      setCounts((prev) => (prev.open === cards.length - solved && prev.solved === solved ? prev : { open: cards.length - solved, solved }));
+      const failed = el.querySelector("[data-comments-failed]") !== null;
+      setCounts((prev) => (prev.open === cards.length - solved && prev.solved === solved && prev.failed === failed ? prev : { open: cards.length - solved, solved, failed }));
     };
     read();
     const watch = new MutationObserver(read);
-    watch.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-resolved"] });
+    watch.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-resolved", "data-comments-failed"] });
     return () => watch.disconnect();
   }, []);
 
@@ -71,28 +73,26 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
         <StudentPanelIcon name="write" />
       </button>
     </div>
-    {onOpenPlan && <button type="button" className="mentor-tab__plan" aria-haspopup="dialog" onClick={() => setPlanOpen(true)} title={m.planOpen}>
-      <StudentPanelIcon name="plan" className="mentor-tab__clip" />
-      <span>{m.plan}</span><b>{counts.open}</b>
-      <StudentPanelIcon name="go" size={16} />
-    </button>}
-    <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
+    {/* The voice notes and the progress portfolio (comments/CommentsHost) stand right after this row, in the same look. */}
+    {onOpenPlan && <PanelRow icon="plan" name={m.plan} count={counts.failed ? undefined : counts.open} title={m.planOpen} onClick={() => setPlanOpen(true)} />}
+    {/* Comments that could not be read have no counts to show and nothing to step through. */}
+    {!counts.failed && <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
-    </div>
+    </div>}
     {total > 0 && visible === 0 && <p className="rail-empty" role="status">{w.emptyView}</p>}
     <div className="mentor-tab__threads">{children}</div>
-    <div className="mentor-tab__foot">
-      <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
+    {!counts.failed && <div className="mentor-tab__foot" data-empty={total === 0 ? "" : undefined}>
+      {total > 0 && <><button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
         <StudentPanelIcon name="prev" />
       </button>
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.next} onClick={() => requestCommentStep(1)}>
         <StudentPanelIcon name="next" />
       </button>
-      <span>{m.topics(visible)}</span>
+      <span>{m.topics(visible)}</span></>}
       <button type="button" className="mentor-tab__ask" disabled={!canAsk} onClick={() => askComment("")}>
         <StudentPanelIcon name="ask" />{m.ask}
       </button>
-    </div>
+    </div>}
     {onOpenPlan && planOpen && <PlanWindow open onClose={() => setPlanOpen(false)} openCount={counts.open} solvedCount={counts.solved} onOpenWork={onOpenPlan} />}
   </div>;
 }
