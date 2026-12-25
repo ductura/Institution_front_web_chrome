@@ -88,7 +88,8 @@ export class UnsentKeeper {
     const moving = base.document !== this.base;
     this.textBehind ||= fresh;
     const holds = from + kept.changes.length > 0 || returned.length > 0 || shipment !== null;
-    const withText = holds && (work.cover === null || (this.textBehind && (this.wantText || at - this.textAt >= COVER_TEXT_MS)));
+    // Covered with nothing waiting: a returned text the author has not taken still holds the record.
+    const withText = work.cover === null ? holds : this.textBehind && (this.wantText || at - this.textAt >= COVER_TEXT_MS);
     const asked = this.wantText;
     this.wantText = false;
     if (!fresh && !withText && !moving && returned.length === 0 && shipment === this.shipment && kept.refused === work.refused && kept.stale === work.stale && kept.part === work.part) return true;
