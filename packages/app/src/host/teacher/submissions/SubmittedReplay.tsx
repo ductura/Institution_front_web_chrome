@@ -16,6 +16,7 @@ import { useRecordWithheld } from "../n09/useRecordWithheld";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { submissionsMessages as text } from "./messages.hr";
 
+const Story = lazy(async () => ({ default: (await import("../n09/Story")).Story }));
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
 
 /** Mounted only on the opened revision. Loading or dismissing it never reopens the submission. */
@@ -70,7 +71,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
         player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
         exit={{ label: n09Messages.back.submitted }} />
-    </Suspense></div><RecordLimits /></>;
+    </Suspense></div><Suspense fallback={null}><Story player={outcome.player} sessions={outcome.sessions} /></Suspense><RecordLimits /></>;
   }
   return <>
     {outcome !== null && <p role="alert">{text.replayUnavailable}</p>}

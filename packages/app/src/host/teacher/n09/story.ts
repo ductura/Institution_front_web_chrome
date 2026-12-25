@@ -1,0 +1,73 @@
+// R-23 (with IP-21): the whole record as a text and a table, for a screen reader and for paper. It reads the same shown record
+// as the player, so its numbers, kinds and places are the player's own. Nothing here is counted by characters or by source.
+import type { ReplaySession } from "@/client/replay";
+import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { gapWords, replayBlocks } from "@/components/replay/replay-view";
+
+import { placesOf } from "./event-facts";
+import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
+import { sessionDate, sessionSpans } from "./model";
+import { newParagraphs } from "./new-paragraph";
+import { brief, changeTexts, groupChanges } from "./panel-model";
+import { shownRecord } from "./shown-record";
+import { historiesOf } from "./video";
+
+type Player = Extract<ReplayPlayer, { ok: true }>;
+
+export type StoryRow =
+  | { row: "gap"; id: string; text: string }
+  | {
+      row: "change"; id: string; first: number; last: number; kind: LookKind;
+      /** The record's own name of an event (a restored version, an accepted suggestion). */
+      annotation: string | null;
+      /** The paragraph's place in the finished work; null when it is not there, or the record names none. */
+      place: { ordinal: number; chapter: string | null } | null;
+      removed: string; inserted: string;
+    };
+/** One day of the record; `date` is null for changes the record puts in no session. */
+export type StoryDay = { date: string | null; changes: number; kinds: KindCount[]; rows: StoryRow[] };
+
+/** Longer text is cut between two words; the player shows it whole. */
+export const STORY_TEXT = 240;
+
+export function storyOf(record: Player, sessions: readonly ReplaySession[]): StoryDay[] {
+  const { player } = shownRecord(record, sessions);
+  const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
+  const gaps = player.entries.flatMap((e) => (e.entry === "gap" ? [e] : []));
+  const spans = sessionSpans(sessions, changes);
+  const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
+  const paragraphs = newParagraphs(changes, texts, player);
+  const kinds = lookKinds(changes, texts, paragraphs);
+  const places = placesOf(replayBlocks(player.documentAt(player.total)) ?? []);
+  // A break ends a row, so it always stands between the changes it parts.
+  const breaks = new Map(gaps.map((g) => [g.beforeIndex - 1, g]));
+  const dates = new Map(spans.map((s) => [s.number, sessionDate(s.startedAt)]));
+
+  const days: (StoryDay & { from: number; to: number })[] = [];
+  let next = 0;
+  const gapRows = (before: number): StoryRow[] => {
+    const rows: StoryRow[] = [];
+    for (; next < gaps.length && gaps[next]!.beforeIndex <= before; next++) {
+      const { gap, beforeIndex } = gaps[next]!;
+      rows.push({ row: "gap", id: `g${next}`, text: gapWords(gap, beforeIndex).text });
+    }
+    return rows;
+  };
+  for (const g of groupChanges(changes, texts, spans, paragraphs, breaks)) {
+    const date = g.session === null ? null : dates.get(g.session) ?? null;
+    let day = days.at(-1);
+    if (day === undefined || day.date !== date) days.push(day = { date, changes: 0, kinds: [], rows: [], from: g.first, to: g.last });
+    day.to = g.last;
+    day.rows.push(...gapRows(g.first), {
+      row: "change", id: `c${g.first}`, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
+      place: g.blockId === null ? null : places.get(g.blockId) ?? null,
+      removed: brief(g.removed, STORY_TEXT), inserted: brief(g.inserted, STORY_TEXT),
+    });
+  }
+  const rest = gapRows(Number.POSITIVE_INFINITY);
+  if (rest.length > 0) {
+    if (days.length === 0) days.push({ date: null, changes: 0, kinds: [], rows: [], from: 1, to: 0 });
+    days.at(-1)!.rows.push(...rest);
+  }
+  return days.map(({ from, to, date, rows }) => ({ date, rows, changes: to - from + 1, kinds: kindCounts(kinds, { first: from, last: to }) }));
+}
