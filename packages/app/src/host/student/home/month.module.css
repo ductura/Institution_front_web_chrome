@@ -1,34 +1,33 @@
-.month { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; min-width: 0; container-type: inline-size; }
-.month > span { text-align: center; color: var(--ink-2); font: 500 var(--fs-sm)/2 var(--ff-ui); }
-.month button {
-  cursor: pointer; background: none; color: var(--ink); border: 0; border-top: 1px solid var(--rule-2);
-  font: 500 var(--fs-md)/1.4 var(--ff-ui); min-width: 0; min-height: 78px; padding: 8px;
-  display: flex; flex-direction: column; align-items: start; gap: 6px;
+/* The month of Moj tjedan: the grid on the left, the chosen day on the right. */
+.desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 32px; margin-top: 14px; align-items: start; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; touch-action: pan-y pinch-zoom; }
+.name { padding: 0 10px 6px; color: var(--ink-3); font-size: 13px; }
+.pad { border-top: 1px solid var(--line); }
+.month button { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 86px; padding: 9px 10px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.month button:hover { background: var(--lift); }
+.month button[aria-pressed="true"] { background: var(--picked); border-radius: 8px; }
+.month button:focus-visible { outline-offset: -2px; }
+.month b { font: 500 19px/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.month button[aria-current] b { color: var(--accent); font-weight: 600; }
+.marks { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 5px; }
+.marks svg { width: 18px; height: 24px; overflow: visible; fill: none; filter: drop-shadow(0 1px 1px #0004); }
+.sheet { fill: var(--mini); }
+.ribbon { fill: var(--c); }
+.lines { stroke: #242422; stroke-width: 1; opacity: .35; }
+.marks i { width: 10px; height: 10px; border: 1.5px solid var(--ink-3); border-radius: 50%; }
+.marks i[data-done] { background: var(--c2); border-color: var(--c2); }
+.marks em { color: var(--ink-3); font-size: 12px; font-style: normal; line-height: 1; }
+.jumps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin-top: 10px; padding: 0 10px; }
+.jumps [aria-disabled="true"] { cursor: default; text-decoration: none; }
+@media (max-width: 899.98px) {
+  .desk { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
-.month button[aria-current] { color: var(--gold); font-weight: 650; }
-.month button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
-@media (hover: hover) { .month button:hover { background: var(--hover); } }
-.date, .marks { display: flex; align-items: center; }
-.date { gap: 4px; justify-content: space-between; width: 100%; }
-.marks { flex-wrap: wrap; justify-content: center; font: 600 12px/1 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--gold); }
-.month button[aria-pressed=true] { border-radius: 9px; background: color-mix(in srgb,var(--ink) 12%,transparent); }
-.month small { color: var(--gold); width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-align: start; }
-:global(html[data-look=Compact]) .month button { min-height: 48px; }
-@container (max-width: 650px) {
-  .month button { min-height: 48px; padding: 6px 0; align-items: center; }
-  .date { flex-direction: column; }
-  .month small { display: none; }
-  .marks { gap: 2px; font-size: 11px; }
-}
-
-/* Only the month grid handles horizontal touch gestures. */
-.month { touch-action: pan-y pinch-zoom; }
-@media (max-width: 640px) {
-  .month { row-gap: 1px; }
-  .month button { padding-block: 4px; min-height: 46px; }
-  .month button[aria-pressed=true] {
-    background: var(--ink);
-    color: var(--sheet);
-  }
-  .month button[aria-pressed=true] .marks { color: inherit; }
+@media (max-width: 640.98px) {
+  .name { padding: 0 0 4px; text-align: center; }
+  .month button { align-items: center; gap: 4px; min-height: 58px; padding: 6px 0 4px; }
+  .marks { justify-content: center; gap: 3px; }
+  .marks svg { width: 12px; height: 16px; }
+  .marks i { width: 8px; height: 8px; }
+  .marks > :nth-child(n+3):not(em) { display: none; }
+  .jumps { padding: 0; }
 }

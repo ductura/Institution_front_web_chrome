@@ -68,16 +68,22 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
       await page.goto("/aplikacija/student/moji-zadaci");
-      const late = page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
-      await expect(late.getByText("Rok je prošao 10. siječnja 2026.")).toBeVisible();
+      const late = page.locator(`#mz-${LATE}`);
+      const extended = page.locator(`#mz-${EXTENDED}`);
+      const task = page.getByRole("region", { name: "Odabrani zadatak" });
+      await expect(late).toContainText("rok je prošao");
       await setTheme(page, colorScheme);
-      const extended = page.getByRole("listitem").filter({ hasText: "Esej o oglednom gradu" });
-      await expect(extended.getByText("Produljeni rok: 31. prosinca 2099. u 23:59")).toBeVisible();
-      await expect(extended.getByText("Izvorni rok je prošao 12. siječnja 2026.")).toBeVisible();
-      await expect(extended.getByText(/^Rok je prošao/)).toHaveCount(0);
-      // E-2h: the row's link is described by its deadline line, so the tag is read with it.
-      const open = late.getByRole("link", { name: "Otvori zadatak: Sažetak oglednog članka" });
-      await expect(open).toHaveAccessibleDescription(/Rok je prošao 10\. siječnja 2026\./);
+      await expect(extended).not.toContainText("rok je prošao");
+      await expect(page.getByRole("heading", { level: 3, name: "Rok prošao" })).toBeVisible();
+      if (await late.getAttribute("aria-expanded") === "false") await late.click();
+      await expect(task).toContainText("Rok je prošao");
+      await expect(task).toContainText("10. 1.");
+      await expect(task.getByRole("link", { name: "Započni rad: Sažetak oglednog članka" })).toBeVisible();
+      await axe(page);
+      await extended.click();
+      await expect(task).toContainText("produljeni rok, četvrtak, 31. 12.");
+      await expect(task).toContainText("Izvorni rok je prošao 12. siječnja 2026.");
+      await expect(task).not.toContainText("Rok je prošao");
       await axe(page);
     });
   }

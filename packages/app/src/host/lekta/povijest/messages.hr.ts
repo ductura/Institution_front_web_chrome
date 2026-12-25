@@ -1,7 +1,8 @@
 /** WEB-LEKTA-POVIJEST: the text of the progress between versions of a work and of the mentor's Word comments as tasks. */
 export const povijestMessages = {
   title: "Napredak kroz verzije rada",
-  lead: "Učitajte dvije ili više verzija svog rada (.docx) i vidjet ćete kako se mijenja Lektina ocjena usklađenosti i koji su se nalazi riješili, ostali ili pojavili. Ispod možete učitati rad s mentorovim Word komentarima i složiti ih u popis svojih zadataka. Sve se čita samo u ovom pregledniku: datoteke se ne šalju na poslužitelj i ne ostaju zapisane kad zatvorite stranicu. Prikaz je informativan.",
+  lead: "Učitajte dvije ili više verzija svog rada (.docx) i vidjet ćete kako se mijenja Lektina ocjena usklađenosti i koji su se nalazi riješili, ostali ili pojavili. Ispod možete učitati rad s mentorovim Word komentarima i složiti ih u popis svojih zadataka.",
+  privacy: "Sve se čita samo u ovom pregledniku: datoteke se ne šalju na poslužitelj i ne ostaju zapisane kad zatvorite stranicu. Prikaz je informativan.",
   back: "Natrag na Lektine alate",
   toolsLink: "Napredak kroz verzije i mentorovi komentari",
   profile: {
@@ -93,6 +94,7 @@ export const povijestMessages = {
     count: "Pročitano komentara: {count}.",
     listLabel: "Zadaci iz mentorovih komentara",
     author: "Autor komentara: {author}",
+    noText: "Komentar bez teksta",
     noAuthor: "Autor komentara nije naveden",
     anchorFound: "Komentar je vezan uz odlomak teksta.",
     anchorMissing: "Komentar nije vezan uz određeni odlomak.",

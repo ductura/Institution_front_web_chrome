@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// STE-TJE-1: "Dodaj termin pisanja" from an empty day of Moj tjedan.
+// STE-TJE-1: "Dodaj termin pisanja" from a day of Moj tjedan.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { TaskRow } from "./model";
@@ -18,13 +18,10 @@ const row = (id: string, dueAt: string, extra: Partial<TaskRow> = {}): TaskRow =
 } as unknown as TaskRow);
 
 describe("opensSession", () => {
-  const empty = { day: "2026-12-18", deadlines: [], steps: [] };
-  it("opens only on an empty day from today on", () => {
-    expect(opensSession(empty, "2026-12-16")).toBe(true);
-    expect(opensSession(empty, "2026-12-18")).toBe(true);
-    expect(opensSession(empty, "2026-12-19")).toBe(false);
-    expect(opensSession({ ...empty, deadlines: [{ row: row(A, "2026-12-18T10:00:00Z") }] }, "2026-12-16")).toBe(false);
-    expect(opensSession({ ...empty, steps: [{ row: row(A, "2026-12-20T10:00:00Z"), step: { id: "s1", text: "x", done: false } }] }, "2026-12-16")).toBe(false);
+  it("opens on any day from today on, never on a past one", () => {
+    expect(opensSession({ day: "2026-12-18" }, "2026-12-16")).toBe(true);
+    expect(opensSession({ day: "2026-12-18" }, "2026-12-18")).toBe(true);
+    expect(opensSession({ day: "2026-12-18" }, "2026-12-19")).toBe(false);
   });
 });
 

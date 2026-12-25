@@ -1,0 +1,24 @@
+/* The invitation to a talk about the work: the questions with their answers, the time and the notes beside them. */
+.lead.lead{margin-top:14px;max-width:70ch;font-size:14.5px;line-height:1.55}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:28px 52px;align-items:start;margin-top:26px}
+.main,.notes{display:grid;gap:12px;overflow-wrap:anywhere}
+.main{gap:0}
+.main>section+section{margin-top:26px}
+.aside{position:sticky;top:18px;display:grid;gap:24px}
+.main .questions{counter-reset:question;margin-top:6px}
+.questions>li{position:relative;padding:18px 0 24px 52px;border-top:1px solid var(--line);counter-increment:question;list-style:none}
+.questions>li:first-child{border-top:0}
+.questions>li::before{content:counter(question);position:absolute;top:16px;left:0;font:500 34px/1 var(--serif);font-variant-numeric:lining-nums}
+.main .question{margin:2px 0 12px;font:500 19px/1.4 var(--head);letter-spacing:-.01em}
+.answer{display:grid;gap:10px;margin-top:12px}
+.answer>button{justify-self:start}
+.main .given{margin:0 0 12px;padding:18px 24px;white-space:pre-wrap}
+
+@media(max-width:899.98px){
+.desk{grid-template-columns:minmax(0,1fr)}
+.aside{position:static;order:-1}
+}
+@media(max-width:640.98px){
+.questions>li{padding-left:38px}
+.questions>li::before{font-size:28px}
+}

@@ -1,8 +1,11 @@
 "use client";
 
-import { Card, LinkArrow, PageFrame } from "@ductura/ui";
+import { LinkArrow } from "@ductura/ui";
 import type { ReactNode } from "react";
 
+import look from "../../student/look/look.module.css";
+import { BareMain, DocPage } from "../doc/DocPage";
+import styles from "../doc/doc.module.css";
 import { EDGE_LINK } from "../landing/edge";
 import {
   DOWNLOADS_PATH,
@@ -12,7 +15,6 @@ import {
   type InfoPageContent,
   type Rich,
 } from "./content.hr";
-import styles from "./InfoPage.module.css";
 
 const isExternal = (href: string) => /^https?:\/\//.test(href);
 
@@ -35,7 +37,7 @@ function BlockView({ block }: { block: Block }) {
     case "p":
       return <p><RichText text={block.text} /></p>;
     case "list":
-      return <ul>{block.items.map((item, i) => <li key={i}><RichText text={item} /></li>)}</ul>;
+      return <ul className={styles.rows}>{block.items.map((item, i) => <li key={i}><RichText text={item} /></li>)}</ul>;
     case "terms":
       return (
         <dl className={styles.terms}>
@@ -59,47 +61,29 @@ function BlockView({ block }: { block: Block }) {
 }
 
 /**
- * One of the public information pages (D-318): no session is read, no sign-in is asked. The page is the shared
- * PageFrame with one Card per section; each card sits in an anchor of its own (the home page's Windows and macOS
- * buttons lead to those of /preuzimanja).
+ * One of the public information pages (D-318): no session is read, no sign-in is asked. Each section sits in an
+ * anchor of its own (the home page's Windows and macOS buttons lead to those of /preuzimanja).
  */
 export function InfoPage({ page }: { page: InfoPageContent }) {
-  const downloads = page.path === DOWNLOADS_PATH;
   return (
-    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.page}`}>
-      <PageFrame eyebrow={page.eyebrow} title={`${page.heading[0]} ${page.heading[1]}`} lede={page.lead}>
-        {page.sections.length > 3 && (
-          <Card title={infoText.contents} level={2}>
-            <nav aria-label={infoText.contents}>
-              <ul className={styles.contents}>
-                {page.sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}
+    <BareMain>
+      <DocPage title={`${page.heading[0]} ${page.heading[1]}`} sub={page.lead} contents={infoText.contents} name={page.eyebrow}
+        sections={page.sections.map((section) => ({
+          id: section.id, title: section.title, content: section.blocks.map((block, index) => <BlockView key={index} block={block} />),
+        }))}
+        end={
+          <>
+            {page.path === DOWNLOADS_PATH ? <p><a className={look.btn} {...EDGE_LINK}>{infoText.continueInBrowser}</a></p> : null}
+            <nav aria-label={infoText.footer}>
+              <p>{infoText.otherPages}</p>
+              <ul>
+                {FOOTER_LINKS.map((link) => (
+                  <li key={link.href}><a href={link.href} aria-current={page.path === link.href ? "page" : undefined}>{link.label}</a></li>
+                ))}
               </ul>
             </nav>
-          </Card>
-        )}
-
-        {page.sections.map((section) => (
-          <div key={section.id} id={section.id} className={styles.anchor}>
-            <Card title={section.title} level={2}>
-              {section.blocks.map((block, index) => <BlockView key={index} block={block} />)}
-            </Card>
-          </div>
-        ))}
-
-        {downloads && (
-          <p><a {...EDGE_LINK}>{infoText.continueInBrowser}</a></p>
-        )}
-
-        <Card title={infoText.otherPages} level={2}>
-          <nav className={styles.footer} aria-label={infoText.footer}>
-            <ul>
-              {FOOTER_LINKS.map((link) => (
-                <li key={link.href}><a href={link.href} aria-current={page.path === link.href ? "page" : undefined}>{link.label}</a></li>
-              ))}
-            </ul>
-          </nav>
-        </Card>
-      </PageFrame>
-    </main>
+          </>
+        } />
+    </BareMain>
   );
 }

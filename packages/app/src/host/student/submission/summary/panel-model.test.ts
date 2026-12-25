@@ -99,8 +99,8 @@ describe("SummaryPanel", () => {
     expect(render()).toContain(t.notes.none);
     const note = { id: "n-1", text: "Ogledna napomena", createdAt: "2026-11-01T10:00:00.000Z" };
     const listed = render({ notes: { kind: "ready", notes: [note] } });
-    // The note's card: its text as the title, the time it was added under it.
-    expect(listed).toMatch(/>Ogledna napomena<\/span><span[^>]*>1\. 11\. 2026\. u 11:00</);
+    // The note as a line: its text and the time it was added.
+    expect(listed).toMatch(/>Ogledna napomena<\/span><small>1\. 11\. 2026\. u 11:00</);
     expect(listed).toContain(t.declared);
     expect(render({ notes: { kind: "unavailable" } })).toContain(t.notes.unavailable);
   });

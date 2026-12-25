@@ -1,17 +1,17 @@
 "use client";
 
-import { ActionRow, Button, Card, Checkbox, FileInput, Notice, PageFrame, Select, Tag } from "@ductura/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Checkbox } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import look from "../../student/look/look.module.css";
+import { Files, Rules, Run, Sheet, ToolPage, Work, fill, label } from "../tool/Tool";
+import styles from "../tool/tool.module.css";
 import { povijestMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, MAX_VERSIONS, MIN_VERSIONS, SHOWN_TASKS, commentsProblemOf, compare, defaultUnit, groupsOf, orderVersions,
   problemOf, profilesOfUnit, readComments, runVersions, setAddressed, unitsOf,
   type CommentTask, type CommentsOutcome, type Door, type Outcome, type PairView, type Problem, type VersionResult,
 } from "./model";
-
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
-const label = <T extends Record<string, string>>(map: T, key: string): string => (map as Record<string, string>)[key] ?? key;
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -39,24 +39,39 @@ function Pair({ pair, versions, confirmed, onConfirm }: { pair: PairView; versio
   const groups = groupsOf(pair, versions);
   return (
     <section aria-label={fill(r.pairHeading, { from: pair.from + 1, to: pair.to + 1 })}>
-      <h4>{fill(r.pairHeading, { from: pair.from + 1, to: pair.to + 1 })}</h4>
-      <p>{label(r.link, pair.verdict)}</p>
+      <h3>{fill(r.pairHeading, { from: pair.from + 1, to: pair.to + 1 })}</h3>
+      <p className={styles.say}>{label(r.link, pair.verdict)}</p>
       {pair.verdict === "weak" ? <Checkbox label={r.confirm} checked={confirmed} onChange={(e) => onConfirm(e.target.checked)} /> : null}
       {!pair.linked ? <p>{r.unlinked}</p> : null}
-      {pair.delta && !pair.delta.comparable ? <Notice>{fill(r.notComparable, { reason: label(r.reasons, pair.reason ?? "other") })}</Notice> : null}
-      {groups.map((g) => (
-        <div key={g.key}>
-          <h5>{label(r.groups, g.key)} ({g.total})</h5>
-          <p>{label(r.groupHints, g.key)}</p>
-          {g.total === 0 ? <p>{r.none}</p> : (
-            <ul>
-              {g.rows.map((row, i) => <li key={`${row}|${i}`}>{row}</li>)}
-            </ul>
-          )}
-          {g.total > g.rows.length ? <p>{fill(r.more, { shown: g.rows.length, total: g.total })}</p> : null}
-        </div>
-      ))}
+      {pair.delta && !pair.delta.comparable ? <p className={styles.warn}>{fill(r.notComparable, { reason: label(r.reasons, pair.reason ?? "other") })}</p> : null}
+      <div className={styles.groups}>
+        {groups.map((g) => (
+          <div key={g.key}>
+            <h4>{label(r.groups, g.key)} ({g.total})</h4>
+            <p>{label(r.groupHints, g.key)}</p>
+            {g.total === 0 ? <p>{r.none}</p> : (
+              <ul>
+                {g.rows.map((row, i) => <li key={`${row}|${i}`}>{row}</li>)}
+              </ul>
+            )}
+            {g.total > g.rows.length ? <p>{fill(r.more, { shown: g.rows.length, total: g.total })}</p> : null}
+          </div>
+        ))}
+      </div>
     </section>
+  );
+}
+
+/** The measure of each version, from the oldest to the newest, on a scale of 0 to 100. */
+function ScorePath({ scores }: { scores: readonly number[] }) {
+  const x = (i: number) => 40 + (scores.length === 1 ? 0 : (i * 560) / (scores.length - 1));
+  const y = (score: number) => 140 - score * 1.05;
+  return (
+    <svg className={styles.path} viewBox="0 0 640 160" aria-hidden="true">
+      {[0, 50, 100].map((score) => <line key={score} x1="0" x2="640" y1={y(score)} y2={y(score)} />)}
+      <polyline points={scores.map((score, i) => `${x(i)},${y(score)}`).join(" ")} />
+      {scores.map((score, i) => <g key={i}><circle cx={x(i)} cy={y(score)} r="5" /><text x={x(i)} y={y(score) - 13}>{score}</text></g>)}
+    </svg>
   );
 }
 
@@ -66,24 +81,25 @@ function Result({ versions }: { versions: VersionResult[] }) {
   const view = useMemo(() => compare(versions, confirmed), [versions, confirmed]);
   const p = view.progress;
   return (
-    <Card level={2} title={r.heading}>
+    <Sheet title={r.heading}>
       <h3>{r.versionsHeading}</h3>
-      <ol aria-label={t.versions.order}>
+      <ol className={styles.versions} aria-label={t.versions.order}>
         {versions.map((v, i) => <li key={`${v.fileName}|${i}`}>{fill(r.versionLine, { n: i + 1, name: v.fileName, score: scoreText(v) })}</li>)}
       </ol>
       <h3>{r.progressHeading}</h3>
-      {p === null ? <p>{r.noProgress}</p> : (
+      {p === null ? <p className={styles.say}>{r.noProgress}</p> : (
         <>
-          <p>{fill(r.progressLine, { first: p.firstScore, latest: p.latestScore, best: p.bestScore })}</p>
-          <p><Tag tone={p.trend === "down" ? "warn" : "neutral"}>{fill(label(r.trend, p.trend), { delta: Math.abs(p.delta) })}</Tag></p>
+          <ScorePath scores={versions.flatMap((v) => v.score === null ? [] : [v.score])} />
+          <p className={styles.say}>{fill(r.progressLine, { first: p.firstScore, latest: p.latestScore, best: p.bestScore })}</p>
+          <p><strong>{fill(label(r.trend, p.trend), { delta: Math.abs(p.delta) })}</strong></p>
         </>
       )}
       {view.pairs.map((pair) => (
         <Pair key={pair.from} pair={pair} versions={versions} confirmed={confirmed.has(pair.from)}
           onConfirm={(on) => setConfirmed((prev) => { const next = new Set(prev); if (on) next.add(pair.from); else next.delete(pair.from); return next; })} />
       ))}
-      <Notice>{t.note}</Notice>
-    </Card>
+      <p className={styles.end}>{t.note}</p>
+    </Sheet>
   );
 }
 
@@ -99,7 +115,6 @@ function Comments({ door }: { door: Door }) {
   const [outcome, setOutcome] = useState<CommentsOutcome | null>(null);
   const [tasks, setTasks] = useState<CommentTask[]>([]);
   const run = useRef(0);
-  const fileId = useId();
   useEffect(() => () => { run.current += 1; }, []);
 
   const read = async () => {
@@ -118,39 +133,45 @@ function Comments({ door }: { door: Door }) {
     : outcome?.status === "tasks" ? fill(c.count, { count: tasks.length }) : "";
 
   return (
-    <Card level={2} title={c.heading}>
+    <section className={styles.under} aria-label={c.heading}>
+      <h2>{c.heading}</h2>
       <p>{c.lead}</p>
-      <label htmlFor={fileId}>{c.file}</label>
-      <FileInput id={fileId} name="commented" accept=".docx" aria-describedby={`${fileId}-hint`}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => { run.current += 1; setReading(false); setFile(e.currentTarget.files?.[0] ?? null); setProblem(null); setOutcome(null); setTasks([]); }} />
-      <p id={`${fileId}-hint`}>{fill(c.hint, { mb: MAX_FILE_MB })}</p>
-      <ActionRow><Button tone="secondary" disabled={reading} onClick={read}>{c.read}</Button></ActionRow>
-      <p role="status" data-part="comments">{status}</p>
-      {tasks.length > 0 ? (
+      <Work kind="comments" form={
         <>
-          <ul aria-label={c.listLabel}>
-            {tasks.slice(0, SHOWN_TASKS).map((task) => (
-              <li key={task.id}>
-                <p>{task.text || "—"}</p>
-                <p>{task.authorLabel ? fill(c.author, { author: task.authorLabel }) : c.noAuthor}</p>
-                <p>{task.anchorKey ? c.anchorFound : c.anchorMissing}</p>
-                {task.unsupported ? <p>{c.unsupported}</p> : (
-                  <>
-                    <p><Tag tone={task.userStatus === "addressed" ? "neutral" : "open"}>{task.userStatus === "addressed" ? c.addressed : c.open}</Tag></p>
-                    <p>{c.verification}</p>
-                    <Button tone="secondary" onClick={() => setTasks((prev) => setAddressed(prev, task.id, task.userStatus !== "addressed"))}>
-                      {task.userStatus === "addressed" ? c.reopen : c.markAddressed}
-                    </Button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          {tasks.length > SHOWN_TASKS ? <p>{fill(c.more, { shown: SHOWN_TASKS, total: tasks.length })}</p> : null}
-          <Notice>{c.note}</Notice>
+          <Files name="commented" text={c.file} hint={fill(c.hint, { mb: MAX_FILE_MB })}
+            onFiles={(files) => { run.current += 1; setReading(false); setFile(files[0] ?? null); setProblem(null); setOutcome(null); setTasks([]); }} />
+          <div className={styles.run}>
+            <button type="button" className={look.btn} disabled={reading} onClick={() => void read()}>{c.read}</button>
+            <p role="status" data-part="comments">{status}</p>
+          </div>
         </>
-      ) : null}
-    </Card>
+      }>
+        {tasks.length > 0 ? (
+          <>
+            <ul className={styles.tasks} aria-label={c.listLabel}>
+              {tasks.slice(0, SHOWN_TASKS).map((task) => (
+                <li key={task.id}>
+                  <p>{task.text || c.noText}</p>
+                  <small>{task.authorLabel ? fill(c.author, { author: task.authorLabel }) : c.noAuthor}</small>
+                  <small>{task.anchorKey ? c.anchorFound : c.anchorMissing}</small>
+                  <small>{task.unsupported ? c.unsupported : c.verification}</small>
+                  {task.unsupported ? null : (
+                    <div>
+                      <strong>{task.userStatus === "addressed" ? c.addressed : c.open}</strong>
+                      <button type="button" onClick={() => setTasks((prev) => setAddressed(prev, task.id, task.userStatus !== "addressed"))}>
+                        {task.userStatus === "addressed" ? c.reopen : c.markAddressed}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {tasks.length > SHOWN_TASKS ? <p>{fill(c.more, { shown: SHOWN_TASKS, total: tasks.length })}</p> : null}
+            <p className={styles.private}>{c.note}</p>
+          </>
+        ) : null}
+      </Work>
+    </section>
   );
 }
 
@@ -169,7 +190,6 @@ export default function PovijestPage({ title = t.title, toolsHref, door = LEKTA 
   const [files, setFiles] = useState<File[]>([]);
   const [state, setState] = useState<State>({ phase: "idle" });
   const run = useRef(0);
-  const fileId = useId();
 
   // A comparison still being made when the page closes is stopped, so nothing keeps reading the files.
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
@@ -198,30 +218,24 @@ export default function PovijestPage({ title = t.title, toolsHref, door = LEKTA 
     : state.phase === "outcome" && state.outcome.status !== "done" ? fill(t.outcome[state.outcome.status], { name: state.outcome.fileName }) : "";
 
   return (
-    <PageFrame title={title} lede={t.lead} {...(toolsHref ? { back: { href: toolsHref, label: t.back } } : {})}>
-      <Card level={2} title={t.profile.heading}>
-        <Select label={t.profile.unit} name="unit" value={unitId} options={units.map((u) => ({ value: u.id, label: u.name }))}
-          onChange={(e) => { setUnitId(e.target.value); setProfileId(profilesOfUnit(profiles, e.target.value)[0]?.id ?? ""); changed(); }} />
-        <Select label={t.profile.study} name="profile" value={profileId} hint={t.profile.hint}
-          options={studies.map((p) => ({
-            value: p.id,
-            label: `${p.programs.join(", ") || p.unitName}: ${p.workTypes.map((w) => label(t.profile.workTypes, w)).join(", ")} (${label(t.profile.status, p.status)})`,
-          }))}
-          onChange={(e) => { setProfileId(e.target.value); changed(); }} />
-      </Card>
-      <Card level={2} title={t.versions.heading}>
-        <label htmlFor={fileId}>{t.versions.file}</label>
-        <FileInput id={fileId} name="versions" accept=".docx" multiple aria-describedby={`${fileId}-hint`}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => { setFiles(orderVersions([...(e.currentTarget.files ?? [])])); changed(); }} />
-        <p id={`${fileId}-hint`}>{fill(t.versions.hint, { min: MIN_VERSIONS, max: MAX_VERSIONS, mb: MAX_FILE_MB })}</p>
-      </Card>
-      <ActionRow>
-        <Button tone="primary" disabled={state.phase === "running"} onClick={start}>{t.run}</Button>
-        {state.phase === "running" ? <Button tone="secondary" onClick={stop}>{t.stop}</Button> : null}
-      </ActionRow>
-      <p role="status" data-part="versions">{status}</p>
-      {state.phase === "outcome" && state.outcome.status === "done" ? <Result versions={state.outcome.versions} /> : null}
+    <ToolPage title={title} text={t} toolsHref={toolsHref}>
+      <Work kind="history" form={
+        <>
+          <div>
+            <h2>{t.versions.heading}</h2>
+            <Files name="versions" text={t.versions.file} hint={fill(t.versions.hint, { min: MIN_VERSIONS, max: MAX_VERSIONS, mb: MAX_FILE_MB })} multiple
+              onFiles={(chosen) => { setFiles(orderVersions(chosen)); changed(); }} />
+          </div>
+          <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
+            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
+            onProfile={(id) => { setProfileId(id); changed(); }} />
+          <Run text={t.run} busy={state.phase === "running"} onRun={() => void start()} stop={t.stop} onStop={stop} status={status} part="versions" />
+          <p className={styles.private}>{t.privacy}</p>
+        </>
+      }>
+        {state.phase === "outcome" && state.outcome.status === "done" ? <Result versions={state.outcome.versions} /> : null}
+      </Work>
       <Comments door={door} />
-    </PageFrame>
+    </ToolPage>
   );
 }

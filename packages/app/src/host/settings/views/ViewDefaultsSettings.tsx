@@ -1,10 +1,10 @@
 "use client";
 
-import { Card, Checkbox, Select } from "@ductura/ui";
+import { Checkbox, Select } from "@ductura/ui";
 
-import fields from "../../shared/form/form-fields.module.css";
 import { useLocale } from "../../../i18n";
 import type { ShellRole } from "../../../../../../src/components/shell/nav.ts";
+import { Pane, Rows } from "../pane/Pane";
 import type { PersonalStore } from "../personal/store";
 import type { PersonalSettingView } from "../personal/use-personal-setting";
 import { CALENDAR_VIEWS, useViewDefaults, WORKS_SORTS } from "./use-view-defaults";
@@ -52,9 +52,8 @@ export function ViewDefaultsSettings({ role, store }: { role: ShellRole | null; 
   const views = useViewDefaults(role, store);
 
   return (
-    <Card level={2} title={v.heading}>
-      <p>{v.hint}</p>
-      <div className={fields.fields}>
+    <Pane title={v.heading} hint={v.hint}>
+      <Rows>
         {/* A role with only the home to offer has nothing to choose. */}
         {views.startPage.offered.length > 1 ? (
           <ViewChoice label={v.startPage} value={views.startPage.effective} values={views.startPage.offered}
@@ -72,7 +71,7 @@ export function ViewDefaultsSettings({ role, store }: { role: ShellRole | null; 
           error={problemText(views.showCompleted.problem)}
           onChange={(event) => void views.showCompleted.save(event.target.checked)}
         />
-      </div>
-    </Card>
+      </Rows>
+    </Pane>
   );
 }

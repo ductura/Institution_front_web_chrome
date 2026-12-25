@@ -1,18 +1,16 @@
 "use client";
 
-import { ActionRow, Button, Card, FileInput, Notice, PageFrame, Select } from "@ductura/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
-
+import look from "../../student/look/look.module.css";
+import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill } from "../tool/Tool";
+import styles from "../tool/tool.module.css";
 import { popravakMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, repairedName, runPlan, runRepair, unitsOf,
   type Door, type Plan, type PlanOutcome, type Problem, type RepairedView, type RepairOutcome,
 } from "./model";
-
-const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
-const label = (map: Record<string, string>, key: string): string => map[key] ?? key;
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -40,15 +38,15 @@ function failedText(outcome: Extract<State, { phase: "failed" }>["outcome"]): st
 
 /** What Lekta's second check says of the repaired copy: solved, not solved, and anything the repair broke. */
 function Checked({ checked }: { checked: RepairedView["checked"] }) {
-  if (checked === null) return <p>{t.result.notChecked}</p>;
+  if (checked === null) return <p className={styles.say}>{t.result.notChecked}</p>;
   const { resolved, unresolved, broken } = checked;
   const count = resolved.length + unresolved.length;
-  const list = (titles: readonly string[]) => <ul>{titles.map((title) => <li key={title}>{title}</li>)}</ul>;
+  const list = (titles: readonly string[]) => <ul className={styles.plain}>{titles.map((title) => <li key={title}>{title}</li>)}</ul>;
   return (
     <>
-      {broken.length > 0 ? <Notice tone="warn"><p>{t.result.broken}</p>{list(broken)}</Notice> : null}
-      {count > 0 ? <p>{fill(t.result.solved, { solved: resolved.length, count })}</p> : null}
-      {unresolved.length > 0 ? <><p>{t.result.unresolved}</p>{list(unresolved)}</> : null}
+      {broken.length > 0 ? <div className={styles.warn} data-tone="warn"><p>{t.result.broken}</p>{list(broken)}</div> : null}
+      {count > 0 ? <p className={styles.say}>{fill(t.result.solved, { solved: resolved.length, count })}</p> : null}
+      {unresolved.length > 0 ? <><h3>{t.result.unresolved}</h3>{list(unresolved)}</> : null}
     </>
   );
 }
@@ -68,7 +66,6 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
   const [state, setState] = useState<State>({ phase: "idle" });
   const [saved, setSaved] = useState("");
   const run = useRef(0);
-  const fileId = useId();
 
   // A run still going when the page closes is stopped, so nothing keeps reading the file.
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
@@ -117,59 +114,60 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
     : saved;
 
   return (
-    <PageFrame title={title} lede={t.lead} {...(toolsHref ? { back: { href: toolsHref, label: t.back } } : {})}>
-      <Card level={2} title={t.profile.heading}>
-        <Select label={t.profile.unit} name="unit" value={unitId} options={units.map((u) => ({ value: u.id, label: u.name }))}
-          onChange={(e) => { setUnitId(e.target.value); setProfileId(profilesOfUnit(profiles, e.target.value)[0]?.id ?? ""); changed(); }} />
-        <Select label={t.profile.study} name="profile" value={profileId} hint={t.profile.hint}
-          options={studies.map((p) => ({
-            value: p.id,
-            label: `${p.programs.join(", ") || p.unitName}: ${p.workTypes.map((w) => label(t.profile.workTypes, w)).join(", ")} (${label(t.profile.status, p.status)})`,
-          }))}
-          onChange={(e) => { setProfileId(e.target.value); changed(); }} />
-      </Card>
-      <Card level={2} title={t.work.heading}>
-        <label htmlFor={fileId}>{t.work.file}</label>
-        <FileInput id={fileId} name="work" accept=".docx" aria-describedby={`${fileId}-hint`}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => { setFile(e.currentTarget.files?.[0] ?? null); changed(); }} />
-        <p id={`${fileId}-hint`}>{fill(t.work.hint, { mb: MAX_FILE_MB })}</p>
-      </Card>
-      <ActionRow>
-        <Button tone="primary" disabled={busy} onClick={check}>{t.check}</Button>
-        {busy ? <Button tone="secondary" onClick={stop}>{t.stop}</Button> : null}
-      </ActionRow>
-      <p role="status">{status}</p>
-      {state.phase === "failed" && state.outcome.status === "nothing" ? <Notice>{t.result.nothing}</Notice> : null}
-      {(state.phase === "planned" || state.phase === "repairing") ? (
-        <Card level={2} title={t.plan.heading}>
-          <p>{state.plan.score === null ? "" : fill(t.plan.score, { score: state.plan.score })}</p>
-          {state.plan.items.length === 0 ? <p>{t.plan.none}</p> : (
-            <>
-              <p>{fill(t.plan.some, { count: state.plan.items.length })}</p>
-              <ul>{state.plan.items.map((item) => <li key={item.ruleId}>{item.label}</li>)}</ul>
-              <p>{t.plan.note}</p>
-              <ActionRow>
-                <Button tone="primary" disabled={state.phase === "repairing"} onClick={() => void repair(state.plan)}>{t.repair}</Button>
-              </ActionRow>
-            </>
-          )}
-        </Card>
-      ) : null}
-      {state.phase === "repaired" ? (
-        <Card level={2} title={t.result.heading}>
-          <p>{fill(t.result.changed, { count: state.outcome.view.changed.length })}</p>
-          <ul>{state.outcome.view.changed.map((name) => <li key={name}>{name}</li>)}</ul>
-          <p>{state.outcome.view.before !== null && state.outcome.view.after !== null
-            ? fill(t.result.scoreLine, { before: state.outcome.view.before, after: state.outcome.view.after }) : t.result.scoreUnknown}</p>
-          <Checked checked={state.outcome.view.checked} />
-          {state.outcome.view.skipped > 0 ? <p>{fill(t.result.skipped, { count: state.outcome.view.skipped })}</p> : null}
-          <p>{t.result.fields}</p>
-          <ActionRow>
-            <Button tone={state.outcome.view.checked?.broken.length ? "secondary" : "primary"} onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</Button>
-          </ActionRow>
-          <Notice>{t.note}</Notice>
-        </Card>
-      ) : null}
-    </PageFrame>
+    <ToolPage title={title} text={t} toolsHref={toolsHref}>
+      <Work kind="repair" form={
+        <>
+          <div>
+            <h2>{t.work.heading}</h2>
+            <Files name="work" text={t.work.file} hint={fill(t.work.hint, { mb: MAX_FILE_MB })} onFiles={(files) => { setFile(files[0] ?? null); changed(); }} />
+          </div>
+          <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
+            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
+            onProfile={(id) => { setProfileId(id); changed(); }} />
+          <Run text={t.check} busy={busy} onRun={() => void check()} stop={t.stop} onStop={stop} status={status}
+            again={state.phase === "repairing" || state.phase === "repaired" || (state.phase === "planned" && state.plan.items.length > 0)} />
+          <p className={styles.private}>{t.privacy}</p>
+        </>
+      }>
+        {state.phase === "failed" && state.outcome.status === "nothing" ? <div className={styles.sheet}><p>{t.result.nothing}</p></div> : null}
+        {state.phase === "planned" || state.phase === "repairing" ? (
+          <>
+            <Sheet title={t.plan.heading}>
+              {state.plan.score === null ? null : <p>{fill(t.plan.score, { score: state.plan.score })}</p>}
+              {state.plan.items.length === 0 ? <p className={styles.say}>{t.plan.none}</p> : (
+                <>
+                  <h3>{fill(t.plan.some, { count: state.plan.items.length })}</h3>
+                  <ul className={styles.plain}>{state.plan.items.map((item) => <li key={item.ruleId}>{item.label}</li>)}</ul>
+                  <p className={styles.end}>{t.plan.note}</p>
+                </>
+              )}
+            </Sheet>
+            {state.plan.items.length === 0 ? null : (
+              <div className={styles.after}>
+                <button type="button" className={`${look.btn} ${look.main}`} disabled={state.phase === "repairing"} onClick={() => void repair(state.plan)}>{t.repair}</button>
+              </div>
+            )}
+          </>
+        ) : null}
+        {state.phase === "repaired" ? (
+          <>
+            <Sheet title={t.result.heading}>
+              <p>{fill(t.result.changed, { count: state.outcome.view.changed.length })}</p>
+              <p className={styles.turn}>{state.outcome.view.before !== null && state.outcome.view.after !== null
+                ? figures(t.result.scoreLine, { before: state.outcome.view.before, after: state.outcome.view.after }) : t.result.scoreUnknown}</p>
+              <ul className={styles.plain}>{state.outcome.view.changed.map((name) => <li key={name}>{name}</li>)}</ul>
+              <Checked checked={state.outcome.view.checked} />
+              {state.outcome.view.skipped > 0 ? <p className={styles.say}>{fill(t.result.skipped, { count: state.outcome.view.skipped })}</p> : null}
+              <p className={styles.say}>{t.result.fields}</p>
+              <p className={styles.end}>{t.note}</p>
+            </Sheet>
+            <div className={styles.after}>
+              <button type="button" className={state.outcome.view.checked?.broken.length ? look.btn : `${look.btn} ${look.main}`}
+                onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</button>
+            </div>
+          </>
+        ) : null}
+      </Work>
+    </ToolPage>
   );
 }

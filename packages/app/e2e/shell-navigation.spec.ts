@@ -126,7 +126,7 @@ test("clearing an empty result keeps the administrator's status on a narrow phon
   await expect(reset).toHaveCount(0);
 });
 
-test("an unbroken course query fits on a narrow phone and Escape returns focus", async ({ page }) => {
+test("an unbroken course query fits on a narrow phone and Escape clears it", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-kolegiji")!, "puno");
   const field = page.getByLabel("Traži među kolegijima", { exact: true });
@@ -134,11 +134,10 @@ test("an unbroken course query fits on a narrow phone and Escape returns focus",
   const enrol = page.getByRole("button", { name: "Upiši ga kodom" });
   await expect(enrol).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await enrol.focus();
-  await page.keyboard.press("Escape");
+  await field.press("Escape");
   await expect(enrol).toBeHidden();
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue("abc".repeat(60));
+  await expect(field).toHaveValue("");
 });
 
 test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
