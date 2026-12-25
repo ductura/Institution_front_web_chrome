@@ -419,7 +419,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
               <OglViewsHost workId={assignmentId} />
               <ImportHost key={documentId} studentId={scope} documentId={documentId} assignmentId={assignmentId} />
-              <RulesHost role="student" assignmentId={assignmentId} />
+              <RulesHost assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
               <SpellingHost workId={assignmentId} />

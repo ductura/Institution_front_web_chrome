@@ -71,6 +71,11 @@ export function watchMedia(dom: HTMLElement, changed: () => void) {
   return () => { children.disconnect(); resize.disconnect(); };
 }
 
+/** Moves the port by what the text moved, at once: the port scrolls smoothly, and a slow slide would lose the place again. */
+function hold(port: HTMLElement, delta: number) {
+  if (Math.abs(delta) > 0.5) port.scrollBy({ top: delta / (cssZoomOf(port) || 1), behavior: "instant" });
+}
+
 /** Before zoom changes the line wrapping, remember a visible caret or a point in the text
  * being read. Adjust only this scrollport after pagination. Do not move the selection. */
 export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
@@ -91,7 +96,34 @@ export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
   return () => {
     if (view.isDestroyed || view.composing || view.state.doc !== doc || !selection.eq(view.state.selection)) return;
     const delta = view.coordsAtPos(pos).top - port.getBoundingClientRect().top - y;
-    if (Math.abs(delta) > 0.5) port.scrollTop += delta / (cssZoomOf(port) || 1);
+    hold(port, delta);
+  };
+}
+
+/** What stands closest to the middle of the port. The middle itself can be the bare sheet between two parts, which holds nothing. */
+function nearMiddle(text: Element, port: HTMLElement, box: DOMRect): Element | null {
+  const middle = (box.top + box.bottom) / 2;
+  for (let away = 0; middle + away < box.bottom; away += 8) {
+    for (const y of away === 0 ? [middle] : [middle - away, middle + away]) {
+      const at = port.ownerDocument.elementFromPoint?.((box.left + box.right) / 2, y);
+      if (at && port.contains(at) && !at.contains(text)) return at;
+    }
+  }
+  return null;
+}
+
+/** A new width (a turned phone) draws the pages again a moment later. Whatever the reader has in front of them must stay
+ * there, or a tap on the notes under the text lands on an empty page. The caret and the text go first; what stands
+ * outside the text (the notes, the literature, the title page) is held by its own element. */
+export function widthAnchor(view: Editor["view"], port: HTMLElement) {
+  const box = port.getBoundingClientRect();
+  const seen = view.hasFocus() || port.scrollTop === 0 ? null : nearMiddle(view.dom, port, box);
+  if (!seen || view.dom.contains(seen)) return zoomAnchor(view, port);
+  const y = seen.getBoundingClientRect().top - box.top;
+  return () => {
+    if (!seen.isConnected) return;
+    const delta = seen.getBoundingClientRect().top - port.getBoundingClientRect().top - y;
+    hold(port, delta);
   };
 }
 
@@ -181,7 +213,14 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId, titl
       draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
     const later = () => {
-      if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
+      if (!disposed && timer === undefined) timer = setTimeout(() => {
+        timer = undefined;
+        // Only a new width moves the reader's place; a phone keyboard changes the height alone.
+        const port = !editor.isDestroyed && sheet.clientWidth !== measuredWidth ? dom.closest<HTMLElement>("[data-work-scroll]") : null;
+        const stay = port ? widthAnchor(view, port) : undefined;
+        measure();
+        stay?.();
+      }, WAIT_MS);
     };
     const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) { edited = true; later(); } };
     measureNow.current = measure;
