@@ -48,11 +48,18 @@ for (const width of [390, 1280]) {
         { assignmentId: FAR, workState: "in_progress" }, { assignmentId: NEAR, workState: "in_progress" },
         { assignmentId: DONE, workState: "submitted" },
       ]);
+      // IDE-T8: the server counts the words of two works; the third it cannot count, the submitted one says its receipt.
+      await page.route("**/api/v1/student/assignment-progress", (route) => route.fulfill({ json: { assignments: [
+        [NEAR, 1240], [FAR, null], [DONE, 900],
+      ].map(([assignmentId, wordCount]) => ({ assignmentId, wordCount, lastEditedAt: null, hasFeedback: false, feedbackUnread: false })) } }));
       await page.goto("/aplikacija/student/moji-zadaci");
       const tasks = page.getByRole("region", { name: "Popis zadataka" });
       await expect(page.getByRole("region", { name: "Sažetak o bliskom roku" })).toHaveCount(0);
       const next = tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" });
       await expect(next).toHaveCount(1);
+      await expect(next).toContainText("1.240 riječi");
+      await expect(tasks.getByRole("listitem").filter({ hasText: "Esej o dalekom roku" })).not.toContainText("riječ");
+      await expect(tasks.getByRole("listitem").filter({ hasText: "Predani ogledni rad" })).not.toContainText("riječ");
       await expect(next.getByRole("link", { name: /Nastavi/ })).toBeVisible();
       // The config starts a student who has closed the guide, so it does not cover the list here (see below).
       await expect(page.getByRole("dialog")).toHaveCount(0);
