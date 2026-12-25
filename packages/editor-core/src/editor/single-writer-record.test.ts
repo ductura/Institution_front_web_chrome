@@ -1,5 +1,6 @@
-// IP-3, attack 9: writing together changes nothing in the record of a work with one writer. The hash was computed on the
-// main without IP-3 (8981e464); a change of it means that evidence of today's works is written differently. Invented text only.
+// IP-3, attack 9: writing together changes nothing in the record of a work with one writer. The hashes were computed
+// on the main without IP-3: v4 on 8981e464, v5 on cb9aee79, after #3061 brought the v5 document in line with the server's.
+// A change of one means that evidence of today's works is written differently. Invented text only.
 import { createHash } from "node:crypto";
 
 import { Editor } from "@tiptap/core";
@@ -20,7 +21,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 it.each([
   [4, "0586e7346168825ce084970599c8c237deef79d936705ec8ffd5b9873f504dca"],
-  [5, "3a2053aae1921e2d6e28c77468909ab76b56e4446b30c6db19f2785757b1d8d3"],
+  [5, "c309879c8c8c817822e1441c45525a8cb49d3cf7b305c5364573e238f8bb54f7"],
 ] as const)("one writer's record is byte for byte the one written before (v%i)", async (version, expected) => {
   let made = 0;
   vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(() => `${String(made += 1).padStart(8, "0")}-0000-4000-8000-000000000000`);
