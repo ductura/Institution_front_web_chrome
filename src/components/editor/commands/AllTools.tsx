@@ -4,8 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { Dialog, type Command } from "@ductura/ui";
 
 import { editorCommandsHr as t } from "./messages.hr";
-import { pushRecent, readRecent, saveRecent, stepTool, toolSections, type ToolCommand } from "./all-tools-logic";
+import { firstTool, pushRecent, readRecent, saveRecent, stepTool, toolSections, type ToolCommand } from "./all-tools-logic";
 import { CHEVRON_GLYPH, commandGlyph, sampleTitle } from "./command-glyphs";
+import { toolNames } from "./tool-names";
 import styles from "./AllTools.module.css";
 
 type Props = {
@@ -59,12 +60,16 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
   }, [open]);
 
   const narrow = useNarrow(open);
-  // The sample's own names where the command is the sample's; ours keep their label. A replaced label is still searched.
-  const named = useMemo(() => commands.map((command) => ({ ...command, label: sampleTitle(command.id, command.label), also: `${command.label} ${command.also ?? ""}` })), [commands]);
+  // The sample's own names where the command is the sample's; ours keep their label.
+  // A replaced label is still searched, and so are the names Word and LibreOffice use (ED-POB-104).
+  const named = useMemo(() => commands.map((command) => ({
+    ...command, label: sampleTitle(command.id, command.label),
+    also: `${command.label} ${command.also ?? ""} ${toolNames(command.id)}`,
+  })), [commands]);
   const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const found = flat.findIndex((command) => command.id === chosen && !command.disabled);
-  const first = flat.findIndex((command) => !command.disabled);
+  const first = firstTool(flat, query);
   // The sample opens with nothing highlighted (hover and arrow keys only); a typed query marks its first match, which Enter runs.
   const active = found >= 0 ? found : query.trim() !== "" ? first : -1;
 

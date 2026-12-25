@@ -26,7 +26,7 @@ export const MAX_SEARCH_ONLY = 20;
 /** `also`: other words a command is found by and never shown, so a student who types a tool's old name still gets it. */
 export type ToolCommand = Command & { also?: string };
 
-export type ToolSection = { title: string; items: Command[]; recent?: true };
+export type ToolSection = { title: string; items: ToolCommand[]; recent?: true };
 
 const rank = (title: string) => {
   const index = (PALETTE_GROUPS as readonly string[]).indexOf(title);
@@ -44,13 +44,27 @@ export function toolSections(commands: readonly ToolCommand[], query: string, re
     return !command.searchOnly || ++searchOnly <= MAX_SEARCH_ONLY;
   });
   const byId = new Map(shown.map((command) => [command.id, command]));
-  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is Command => command !== undefined).slice(0, MAX_RECENT);
+  const recents = typed ? [] : recent.map((id) => byId.get(id)).filter((command): command is ToolCommand => command !== undefined).slice(0, MAX_RECENT);
   const taken = new Set(recents.map((command) => command.id));
   const titles: string[] = [];
   for (const command of shown) if (!taken.has(command.id) && !titles.includes(command.group)) titles.push(command.group);
   titles.sort((a, b) => rank(a) - rank(b));
   const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)).sort((a, b) => place(title, a.id) - place(title, b.id)) }));
   return recents.length > 0 ? [{ title: recentTitle, items: recents, recent: true }, ...sections] : sections;
+}
+
+/**
+ * The entry a typed query marks, and Enter runs, among those that can run: one with a word of its own name that starts so,
+ * else one with another name that starts so, else the first that merely holds the letters. So "opis" marks the table with
+ * its caption and not "Popis", and another program's name never pushes our tool of that very name aside; -1 when none can run.
+ */
+export function firstTool(items: readonly ToolCommand[], query: string): number {
+  const words = (value: string) => ` ${foldSearch(value).trim().replace(/\s+/g, " ")}`;
+  const typed = words(query);
+  const at = (text: (command: ToolCommand) => string) => items.findIndex((command) => !command.disabled && words(text(command)).includes(typed));
+  const own = at((command) => command.label);
+  const other = own < 0 ? at((command) => command.also ?? "") : own;
+  return other < 0 ? items.findIndex((command) => !command.disabled) : other;
 }
 
 /** Arrow keys over the runnable items; wraps; -1 when none can run. */
