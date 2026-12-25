@@ -4,6 +4,8 @@ import { matchesSchema, type Schema } from "./schema-check";
 
 export type RestoreMark = { kind: "restore"; revision: number; restoredFromRevision: number };
 export type ReplayResolution = { kind: "keep_local"; conflictBaseRevision: number };
+/** R-132: when the server accepted the segment, a whole UTC minute, and whether that was later than a live connection sends it. */
+export type ArrivalMark = { receivedAt: string; late: boolean };
 export type SuggestionMark = {
   kind: "accepted_suggestion"; suggestionId: string; authorRole: "teacher"; beforeRevision: number;
   anchor: { nodeId: string; quote: string; prefix: string; suffix: string; startHint: number; endHint: number };
@@ -26,6 +28,7 @@ export function replayResolutions(value: unknown, count: number): Record<string,
 }
 
 export const replayMarkSchemas = {
+  arrivals: byHash(closed({ receivedAt: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$" }, late: { type: "boolean" } })),
   restores: byHash(closed({ kind: { const: "restore" }, revision: positive, restoredFromRevision: positive })),
   suggestions: byHash(closed({
     kind: { const: "accepted_suggestion" }, authorRole: { const: "teacher" },
@@ -40,8 +43,15 @@ export const replayMarkSchemas = {
 export function replayMarks(page: Record<string, unknown>, count: number) {
   const restores = Object.hasOwn(page, "restores") ? page.restores : {};
   const suggestions = Object.hasOwn(page, "suggestions") ? page.suggestions : {};
+  const arrivals = Object.hasOwn(page, "arrivals") ? page.arrivals : {};
+  if (!matchesSchema(replayMarkSchemas.arrivals, arrivals)) return null;
   if (!matchesSchema(replayMarkSchemas.restores, restores) || !matchesSchema(replayMarkSchemas.suggestions, suggestions)) return null;
-  const checked = { restores: restores as Record<string, RestoreMark>, suggestions: suggestions as Record<string, SuggestionMark> };
+  const checked = {
+    restores: restores as Record<string, RestoreMark>, suggestions: suggestions as Record<string, SuggestionMark>,
+    arrivals: arrivals as Record<string, ArrivalMark>,
+  };
+  const received = Object.values(checked.arrivals);
+  if (received.length > count || received.some((mark) => Number.isNaN(Date.parse(mark.receivedAt)))) return null;
   if (Object.keys(checked.restores).length > count || Object.keys(checked.suggestions).length > count) return null;
   if (Object.values(checked.restores).some((mark) => mark.restoredFromRevision >= mark.revision)) return null;
   const suggestionIds = new Set<string>();

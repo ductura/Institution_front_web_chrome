@@ -39,11 +39,58 @@ function pageOf(value: ReplayRecord, from = 0, size = value.segments.length) {
     startDocument: from === 0 ? value.startDocument : null, segments, resumeDocuments: value.resumeDocuments,
     ...("restores" in value ? { restores: value.restores } : {}),
     ...("suggestions" in value ? { suggestions: value.suggestions } : {}),
+    ...("arrivals" in value ? { arrivals: value.arrivals } : {}),
     ...("resolutions" in value ? { resolutions: value.resolutions } : {}) };
 }
 const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
   vi.fn<typeof fetch>().mockResolvedValue(Response.json(pageOf(value))));
 const play = (value: ReplayRecord) => buildReplayPlayer(value, createBrowserReplayStepsV4());
+
+describe("a late change keeps both its times (R-132, R-169)", () => {
+  const RECEIVED = "2026-12-24T18:30:00.000Z";
+  const changesOf = (player: Awaited<ReturnType<typeof play>>) => {
+    if (!player.ok) throw new Error(player.reason);
+    return player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+  };
+  const arrivals = () => Object.fromEntries(built.hashes.map((hash, i) => [hash, { receivedAt: RECEIVED, late: i === 1 }]));
+
+  it("marks every change of the late segment and no other, and changes nothing else", async () => {
+    const outcome = await load({ ...record, arrivals: arrivals() });
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    const changes = changesOf(outcome.player);
+    const recorded = (JSON.parse(built.segments[1]!) as { observedEndedAt: string }).observedEndedAt;
+    expect(changes.filter(change => change.late)).toEqual(changes.filter(change => change.segment === 1));
+    expect(changes.filter(change => change.segment === 1).length).toBeGreaterThan(0);
+    for (const change of changes.filter(c => c.late)) expect(change.late).toEqual({ recorded, received: RECEIVED });
+    // The order and everything said of the changes are those of the record without the times.
+    expect(changes.map(({ late: _late, ...rest }) => rest)).toEqual(changesOf(await play(record)));
+  });
+
+  it("collects the marks over the pages and leaves out those past an earlier head", async () => {
+    const all = { ...record, arrivals: arrivals() };
+    const page = (from: number, size: number) => {
+      const of = pageOf(all, from, size);
+      const on = built.hashes.slice(from, from + size);
+      const only = (marks: object | undefined) => Object.fromEntries(Object.entries(marks ?? {}).filter(([hash]) => on.includes(hash)));
+      return Response.json({ ...of, arrivals: only(all.arrivals), restores: only(all.restores), suggestions: only(all.suggestions) });
+    };
+    const pages = () => vi.fn<typeof fetch>().mockResolvedValueOnce(page(0, 1)).mockResolvedValueOnce(page(1, 2));
+    const whole = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages());
+    expect(whole.kind === "ok" && whole.record.arrivals).toEqual(all.arrivals);
+    const earlier = await fetchReplayRecord(V4_DOCUMENT_ID, () => true, pages(), undefined, undefined, built.hashes[1]);
+    expect(earlier.kind === "ok" && Object.keys(earlier.record.arrivals ?? {}).sort()).toEqual(built.hashes.slice(0, 2).sort());
+  });
+
+  it("refuses a mark of another shape, of no real minute or of a segment that is not there", async () => {
+    const good = { receivedAt: RECEIVED, late: true };
+    for (const mark of [null, { ...good, delayMinutes: 5 }, { late: true }, { ...good, late: "true" }, { ...good, receivedAt: "2026-12-24T18:30:07.000Z" },
+      { ...good, receivedAt: "2026-13-24T18:30:00.000Z" }]) {
+      expect((await load({ ...record, arrivals: { [built.hashes[0]!]: mark } } as unknown as ReplayRecord)).kind).toBe("unavailable");
+    }
+    expect((await load({ ...record, arrivals: { ["f".repeat(64)]: good } })).kind).toBe("unavailable");
+    expect(await play({ ...record, arrivals: { ["f".repeat(64)]: good } })).toMatchObject({ ok: false, reason: "invalid_segment" });
+  });
+});
 
 describe("server annotations explain verified events without replacing their source", () => {
   it("keeps an accepted suggestion on every event and step of its bound segment", async () => {

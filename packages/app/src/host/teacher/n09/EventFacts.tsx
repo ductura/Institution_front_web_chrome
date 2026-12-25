@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./event-facts";
 import { eventMessages as em } from "./event.messages.hr";
@@ -35,7 +36,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
       <summary>{em.title}</summary>
       <dl>
         <div><dt>{em.what}</dt><dd>{what}. {em.characters(added, removed)}</dd></div>
-        <div><dt>{em.when}</dt><dd>{em.moment(session, change.index)}</dd></div>
+        <div><dt>{em.when}</dt><dd><p>{em.moment(session, change.index)}</p>{change.late && <p>{em.late(formatDateTimeHr(change.late.recorded), formatDateTimeHr(change.late.received))}</p>}</dd></div>
         <div><dt>{em.where}</dt><dd>
           {kept.slice(0, shown).map((place) => <p key={place.ordinal}>{em.place(place)}</p>)}
           {kept.length > shown && <p>{em.more(kept.length - shown)}</p>}

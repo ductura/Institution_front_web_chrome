@@ -1,4 +1,4 @@
-import type { RestoreMark, SuggestionMark } from "../replay-marks";
+import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -102,6 +102,7 @@ export type ReplayPlayer =
 export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
@@ -161,7 +162,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, blockIds, segment, studio, restore, suggestion, late }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -174,6 +175,7 @@ export async function buildReplayPlayer<TDocument>(
       ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
+      ...(late && { late }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
