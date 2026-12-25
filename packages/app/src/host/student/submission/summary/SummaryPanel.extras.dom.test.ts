@@ -68,3 +68,24 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
     expect(urls.length - before).toBe(1);
   });
 });
+
+describe("what kind of statement stands beside each part of the summary (R-27)", () => {
+  it("never calls a worked-out figure recorded, and never marks the student's words as Ductura's", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({})));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => { root.render(h(SummaryPanel, {
+      ...base, notes: { kind: "ready", notes: [{ id: "n-1", text: "Pisano na papiru.", createdAt: "2026-10-26T20:45:00.000Z" }] as never },
+    })); });
+    const figure = (label: string) => [...host.querySelectorAll("dl dt")].find((dt) => dt.textContent?.startsWith(label))?.textContent;
+    expect(figure("Aktivno vrijeme uređivanja")).toBe("Aktivno vrijeme uređivanja izračunato");
+    expect(figure("Sesije")).toBe("Sesije izračunato");
+    expect(figure("Verzije")).toBe("Verzije opaženo");
+    expect(host.querySelector("#sb-notes")?.closest("section, div")?.textContent).toContain("izjavljeno");
+    const legend = [...host.querySelectorAll("details")].find((d) => d.querySelector("summary")?.textContent?.includes("Što znače oznake"));
+    for (const word of ["opaženo", "izračunato", "izjavljeno"]) expect(legend?.textContent).toContain(word);
+    act(() => root.unmount());
+    document.body.innerHTML = "";
+  });
+});

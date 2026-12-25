@@ -82,6 +82,16 @@ function Extra<T>({ read, fallback, children }: { read: Read<T> | undefined; fal
 
 const observed = <Tag>{t.observed}</Tag>;
 const declared = <Tag tone="open">{t.declared}</Tag>;
+const computed = <Tag>{t.computed}</Tag>;
+
+/** R-27: what each mark means, folded; the same three words stand beside every statement of the summary. */
+const Kinds = () => (
+  <StepDetails summary={t.kinds.title}>
+    <p>{observed} {t.kinds.observed}</p>
+    <p>{computed} {t.kinds.computed}</p>
+    <p>{declared} {t.kinds.declared}</p>
+  </StepDetails>
+);
 
 /** Section 9: the notes and, before the submission, the PD-4 form (R-36, R-37). */
 function Notes({ notes, submitted, online, onAddNote, onNoteAdded, noteOpen = false, onNoteOpen = () => undefined }:
@@ -130,13 +140,13 @@ function extraState<T>(read: Read<T> | undefined, of: (value: T) => string): str
 }
 
 /** The three figures on top: editing time, sessions and versions; the note on editing time stays with them. */
-function Figures({ items, note }: { items: readonly { label: string; value: string; meta?: string }[]; note: string }) {
+function Figures({ items, note }: { items: readonly { label: string; value: string; meta?: string; kind: ReactNode }[]; note: string }) {
   return (
     <div className={styles.figures}>
       <dl className={styles.tiles}>
         {items.map((item) => (
           <div key={item.label} className={styles.tile}>
-            <dt>{item.label}</dt>
+            <dt>{item.label} {item.kind}</dt>
             <dd>{item.value}</dd>
             {item.meta && <dd className="meta">{item.meta}</dd>}
           </div>
@@ -182,10 +192,11 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
     <>
       {s.intro && <p className="note">{s.intro}</p>}
       <Figures note={t.editing.note} items={[
-        { label: t.editing.title, value: s.editing.value, meta: s.editing.label },
-        { label: t.sessions.title, value: s.sessions.value },
-        { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
+        { label: t.editing.title, value: s.editing.value, meta: s.editing.label, kind: computed },
+        { label: t.sessions.title, value: s.sessions.value, kind: computed },
+        { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–", kind: observed },
       ]} />
+      <Kinds />
       <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
         replayHref={props.replayHref} />
       <Part title={t.period.title} tag={observed}
@@ -193,7 +204,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
         {s.period.kind === "none" ? <p>{s.period.text}</p> : s.period.rows.map((row) => <StepKv key={row.label} label={row.label}>{row.value}</StepKv>)}
       </Part>
-      <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
+      <Part title={t.sessions.title} tag={computed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
         {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
@@ -215,7 +226,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         )}
         <p className="meta">{s.pastes.meta}</p>
       </Part>
-      <Part title={t.assistant.title} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
+      <Part title={t.assistant.title} tag={extras?.assistant.kind === "ready" ? observed : undefined} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
         <Extra read={extras?.assistant} fallback={t.assistant.unavailable}>{(a) => (
           <>
             <p>{a.enabled ? t.assistant.enabled : t.assistant.disabled}</p>
@@ -236,8 +247,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           <Extra read={extras?.declaration} fallback={t.declaration.detailsUnavailable}>{(blocks) => blocks === null
             ? <p className="note">{t.declaration.detailsUnavailable}</p>
             : <>
-              <StepSection label={t.declaration.recordedTitle} heading>{blocks.recorded.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
-              <StepSection label={t.declaration.studentTitle} heading>{blocks.student.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
+              <StepSection label={t.declaration.recordedTitle} heading tag={observed}>{blocks.recorded.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
+              <StepSection label={t.declaration.studentTitle} heading tag={declared}>{blocks.student.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
             </>}</Extra>
         </> : undefined}
       </Part>
@@ -248,8 +259,8 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
       <Part title={t.provenance.title}>
         <Extra read={extras?.provenance} fallback={t.provenance.unavailable}>{(p) => (
           <>
-            <StepSection label={t.provenance.sharesTitle} heading><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
-            <StepSection label={t.provenance.marksTitle} heading>
+            <StepSection label={t.provenance.sharesTitle} heading tag={computed}><ul className="facts">{p.shares.map((line, i) => <li key={i}>{line}</li>)}</ul></StepSection>
+            <StepSection label={t.provenance.marksTitle} heading tag={p.marks.length > 0 ? observed : undefined}>
               {p.marks.length === 0 ? <p>{t.provenance.none}</p> : <ul className="facts">{p.marks.map((line, i) => <li key={i}>{line}</li>)}</ul>}
             </StepSection>
             <p className="meta">{t.provenance.notice}</p>

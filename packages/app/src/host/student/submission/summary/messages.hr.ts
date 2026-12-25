@@ -7,6 +7,14 @@ export const summaryText = {
   title: "Sažetak procesa",
   observed: "opaženo",
   declared: "izjavljeno",
+  /** R-27: worked out from the record, e.g. sessions and editing time; never shown as something recorded. */
+  computed: "izračunato",
+  kinds: {
+    title: "Što znače oznake",
+    observed: "Ductura je to zabilježila dok je rad nastajao.",
+    computed: "Ductura je to izračunala iz zapisa, prema pravilu koje piše uz brojku.",
+    declared: "To je naveo student.",
+  },
   beforeSubmit: "Rad još nije predan. Sažetak se dopunjuje dok pišete; nastavnik ga može otvoriti u svakom trenutku.",
   loading: "Učitavam sažetak procesa.",
   error: "Sažetak procesa trenutačno nije moguće učitati. Predaja time nije zaustavljena.",
