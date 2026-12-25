@@ -130,6 +130,9 @@ export const serverKindOf: Record<Exclude<NotificationKind, "message">, Exclude<
   questionnaire: "questionnaire_opened", mentorship: "mentorship_opened",
 };
 
+/** The student's kinds whose target is an assignment and whose sentence does not name it. */
+const ABOUT_ASSIGNMENT: ReadonlySet<string> = new Set(["assignment_version", "comment_posted", "submission_recorded"] satisfies AnyInboxKind[]);
+
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
 export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP, role?: DigestRole, hrefOfRoute: (route: string) => string = (route) => route): NotificationEntry[] {
   const digestParts = (n: InboxItem) => {
@@ -140,6 +143,7 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
   return state.items.map((n) => ({
     id: n.id,
     text: textOf(n, deadlines, withdrawn, stamp),
+    about: ABOUT_ASSIGNMENT.has(n.kind) ? deadlines?.get(n.targetId)?.title : undefined,
     when: stamp.dateTime(n.createdAt),
     read: n.readAt !== null,
     href: hrefOf(n),

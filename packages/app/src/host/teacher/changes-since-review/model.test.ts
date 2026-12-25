@@ -107,17 +107,20 @@ describe("changes since the last review (WEB-1704)", () => {
     }
   });
 
-  // Received only: absent means columns of equal width, and the display does not use the field yet.
-  it("reads a table with and without column widths, and refuses widths outside the contract", async () => {
+  // Received only: absent means a table as wide as the text with equal columns, and the display does not use the fields yet.
+  it("reads a table with and without its look, and refuses values outside the contract", async () => {
     const table = { kind: "table", change: "added", header: true, stripes: false, landscape: false, rows: [["Pojam", "Opis"], ["A", "Prvi"]] };
     const answer = (block: object) => ({ ...legacy, fromRevision: 2, toRevision: 5, moves: [], blocks: [block] });
     const seen: string[] = [];
-    for (const block of [table, { ...table, columnWidths: [120, 340] }]) {
+    for (const block of [table, { ...table, columnWidths: [120, 340] }, { ...table, widthPercent: 60, align: "center", rowHeights: [0, 24], columnAligns: ["left", "right"] }]) {
       expect(await detailPort(seen, () => Response.json(answer(block))).read(ID)).toEqual({ kind: "ready", snapshot: answer(block) });
       expect(seen.splice(0)).toEqual([structuredPath]);
     }
-    for (const columnWidths of [[], [9, 340], [120.5, 340], ["120", 340], null]) {
-      expect(await detailPort(seen, () => Response.json(answer({ ...table, columnWidths }))).read(ID)).toEqual({ kind: "unavailable" });
+    for (const bad of [
+      ...[[], [9, 340], [120.5, 340], ["120", 340], null].map((columnWidths) => ({ columnWidths })),
+      { widthPercent: 100 }, { widthPercent: 19 }, { align: "left" }, { rowHeights: [401] }, { rowHeights: [] }, { columnAligns: ["justify"] }, { rowHeight: 24 },
+    ]) {
+      expect(await detailPort(seen, () => Response.json(answer({ ...table, ...bad }))).read(ID), JSON.stringify(bad)).toEqual({ kind: "unavailable" });
       expect(seen.splice(0)).toEqual([structuredPath]);
     }
   });
