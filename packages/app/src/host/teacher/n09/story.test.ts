@@ -56,6 +56,6 @@ describe("storyOf", () => {
     expect(row.inserted.length).toBeLessThanOrEqual(STORY_TEXT + 2);
     expect(row.inserted.endsWith(" …")).toBe(true);
     expect(t.place(row)).toBe("Nije u završnoj verziji");
-    expect(t.place({ place: { ordinal: 3, chapter: "Uvod" } })).toBe("Odlomak 3, Uvod");
+    expect(t.place({ place: { ordinal: 3, chapter: "Uvod" } })).toBe("Odlomak\u00a03, Uvod");
   });
 });

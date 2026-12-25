@@ -261,7 +261,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const days = [...story.querySelectorAll("details")];
     expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
     await toggle(days[0]!);
-    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak 1Dodano: Sintetična rečenica."]);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);
     expect(days[1]!.querySelector("table")).toBeNull();
 
     const print = vi.fn();
