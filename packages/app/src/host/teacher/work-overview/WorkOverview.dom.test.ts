@@ -60,7 +60,8 @@ it("says that a version was restored, in the session, at its share and at the to
 it("says nothing of restores when there were none, and shows the speed", async () => {
   const shown = await draw({ sessionRestores: restores(false) });
   expect(shown).toMatch(/\d+ riječi\/min/);
-  expect(shown).toContain(rhythmMessages.usual);
+  // R-124 stands beside the rhythm itself; this picture keeps its one line.
+  expect(shown).not.toContain(rhythmMessages.usual);
   expect(shown).not.toMatch(/vraćen/i);
 });
 

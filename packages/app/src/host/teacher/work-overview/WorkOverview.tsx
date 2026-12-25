@@ -12,7 +12,6 @@ import { pauseText, rhythmOf, sessionShare, totals } from "../n06/timeline-model
 import { noSessionsText, useTimeline } from "../n06/useTimeline";
 import WorkShare from "../n06/WorkShare";
 import { KindIcon } from "../n09/KindIcon";
-import { rhythmMessages } from "../review/rhythm/messages.hr";
 import { at, characters, duration, sessionsCount } from "../n10/model";
 import { replayLink, sessionLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
 import { columnsOf } from "./columns";
@@ -98,7 +97,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
           )}
         </SessionColumns>
         {!brief && <WorkShare documentId={documentId} folded />}
-        <p className={styles.quiet}>{text.timelineNote}{bursts !== null && ` ${rhythmMessages.usual}`}</p>
+        <p className={styles.quiet}>{text.timelineNote}</p>
       </>}
     </section>
   );
