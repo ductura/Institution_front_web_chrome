@@ -161,12 +161,15 @@ function linesOf(view: EditorView, dom: HTMLElement, box: BlockBox, node: PmNode
     const lineTop = topOf(line);
     if (!out.length || (pos > out.at(-1)!.pos && lineTop > out.at(-1)!.top)) out.push({ top: lineTop, pos });
   }
+  if (out.length) firstLine.set(view, out[0]!.top - box.marginTop);
   measuredLines.set(node, { height: box.height, lines: out.map(({ top, pos }) => ({ top, pos: pos - offset })) });
   return out;
 }
 
 /** The lines of a paragraph as last drawn, with positions from its start; a text node never changes, so they hold for its height. */
 const measuredLines = new WeakMap<PmNode, { readonly height: number; readonly lines: readonly Line[] }>();
+/** How far below the top of its paragraph the letters of a first line stand, as last measured; the lines reckoned below start there too. */
+const firstLine = new WeakMap<EditorView, number>();
 /** The paragraphs of the last measure whose lines were only reckoned. */
 const reckoned = new WeakMap<EditorView, Set<PmNode>>();
 
@@ -182,8 +185,9 @@ function farLines(view: EditorView, dom: HTMLElement, box: BlockBox, node: PmNod
   const line = parseFloat(style.lineHeight);
   const text = box.height - box.marginTop - (parseFloat(style.marginBottom) || 0);
   const count = line > 0 ? Math.round(text / line) : 0;
+  const first = box.marginTop + (firstLine.get(view) ?? 0);
   reckoned.get(view)?.add(node);
-  return Array.from({ length: count }, (_, i) => ({ top: box.marginTop + i * (text / count), pos: offset + 1 + Math.floor(node.content.size * i / count) }));
+  return Array.from({ length: count }, (_, i) => ({ top: first + i * (text / count), pos: offset + 1 + Math.floor(node.content.size * i / count) }));
 }
 
 /** True when a page ends inside a paragraph that is now drawn, at a place that was only reckoned. */

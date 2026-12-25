@@ -88,9 +88,7 @@ function rememberSize(node: PmNode, dom: HTMLElement): void {
   const style = window.getComputedStyle(dom);
   // The rect is in screen px; a zoomed page (the editor's scale above 1440 px) is divided back to CSS px for the placeholder.
   const zoom = (dom as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-  // What the box draws itself is no height of the text.
-  const kept = [...dom.querySelectorAll(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
-  const size = { height: (dom.getBoundingClientRect().height - kept) / (zoom > 0 ? zoom : 1), marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
+  const size = { height: dom.getBoundingClientRect().height / (zoom > 0 ? zoom : 1), marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
   if (!(size.height > 0)) return;
   sizes.set(node, size);
   lastSize = size;
@@ -108,11 +106,19 @@ const remembered = new WeakMap<EditorView, EditorState>();
  * Reads the heights of the real paragraphs once per drawing, before the first of them becomes an empty box. ProseMirror
  * draws most of the boxes anew without asking the old view of the paragraph, so a view cannot remember its own height
  * then; and reading after a box is put in would lay out the sheet again for every paragraph.
+ * A page end drawn inside a paragraph is hidden meanwhile: it has a height of its own, and one before a hyphenated word also
+ * breaks the line there, so the paragraph would be remembered a line too tall. The text keeps its height, so nothing scrolls.
  */
 function rememberSizes(view: EditorView): void {
   if (remembered.get(view) === view.state) return;
   remembered.set(view, view.state);
+  const kept = [...view.dom.querySelectorAll<HTMLElement>(`[${LONG_CHAPTER_KEPT_ATTRIBUTE}]`)].map((el) => ({ el, display: el.style.display }));
+  const { minHeight } = view.dom.style;
+  if (kept.length > 0) view.dom.style.minHeight = `${view.dom.offsetHeight}px`;
+  for (const { el } of kept) el.style.display = "none";
   for (const [el, { drawn }] of controllers.get(view)?.elements ?? []) if (drawn) rememberSize(drawn(), el as HTMLElement);
+  for (const { el, display } of kept) el.style.display = display;
+  if (kept.length > 0) view.dom.style.minHeight = minHeight;
 }
 
 /** What the observer of one editor view keeps: the block elements it watches and the ones on the screen now. */
@@ -167,10 +173,12 @@ function controllerFor(view: EditorView): Controller | null {
   const existing = controllers.get(view);
   if (existing) return existing;
   let pending: ReturnType<typeof setTimeout> | undefined;
+  // From beforeprint to afterprint the whole work stays drawn: the observer reports the newly drawn blocks and would fold it again.
+  let printing = false;
   const c: Controller = {
     elements: new Map(), visible: new Set(), observer: null, resizer: null, width: 0, attempts: 0, start: () => {},
     flush() {
-      if (view.isDestroyed) return;
+      if (view.isDestroyed || printing) return;
       let lo = Infinity;
       let hi = -1;
       for (const el of c.visible) {
@@ -191,8 +199,15 @@ function controllerFor(view: EditorView): Controller | null {
       controllers.delete(view);
     },
   };
-  const onBeforePrint = () => { if (!view.isDestroyed) dispatchViewport(view, { lo: 0, hi: Math.max(0, view.state.doc.childCount - 1) }); };
-  const onAfterPrint = () => c.flush();
+  const onBeforePrint = () => {
+    if (view.isDestroyed) return;
+    printing = true;
+    dispatchViewport(view, { lo: 0, hi: Math.max(0, view.state.doc.childCount - 1) });
+  };
+  const onAfterPrint = () => {
+    printing = false;
+    c.flush();
+  };
   // The observer's root is the scroll container of the text, not the page: an ancestor that scrolls clips what it holds
   // before `rootMargin` is applied, so with the page as the root the margin would not reach the blocks below the scroller's edge.
   // The editor may not be in the page yet when its first block is drawn; the observer starts as soon as it is.

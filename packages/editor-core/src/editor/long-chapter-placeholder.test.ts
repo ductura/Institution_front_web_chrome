@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
-import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
+import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
 
@@ -99,6 +99,19 @@ describe("long chapter placeholders", () => {
       const { paddingBottom, marginBottom } = topBlock(editor, index).style;
       expect([paddingBottom, marginBottom]).toEqual([`${20 + index}px`, "8px"]);
     }
+  });
+
+  it("remembers a paragraph without the page end drawn inside it, which can also break a line", () => {
+    const editor = editorOf(300);
+    const cut = topBlock(editor, 150);
+    const end = document.createElement("span");
+    end.setAttribute(LONG_CHAPTER_KEPT_ATTRIBUTE, "");
+    cut.append(end);
+    // With the page end: its own 200 px and one line of 25 px more.
+    vi.spyOn(cut, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 500, end.style.display === "none" ? 100 : 325));
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(topBlock(editor, 150).style.paddingBottom).toBe("100px");
+    expect([end.style.display, editor.view.dom.style.minHeight]).toEqual(["", ""]);
   });
 
   it("draws a page end that falls inside a far paragraph, and takes it away with the page end", () => {
@@ -216,6 +229,20 @@ describe("long chapter placeholders", () => {
     const plain = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
     viewportIs(plain, { lo: 0, hi: 0 });
     expect(placeholders(plain)).toHaveLength(0);
+  });
+
+  it("keeps the whole work drawn from beforeprint to afterprint, whatever the observer reports in between", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    const observer = FakeObserver.all[FakeObserver.all.length - 1]!;
+    const sees = (index: number) => observer.callback([{ target: topBlock(editor, index), isIntersecting: true } as unknown as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(placeholders(editor)).toHaveLength(0);
+    sees(0);
+    expect(placeholders(editor)).toHaveLength(0);
+    window.dispatchEvent(new Event("afterprint"));
+    expect(longChapterKey.getState(editor.state)!.viewport).toEqual({ lo: 0, hi: 0 });
+    expect(placeholders(editor).length).toBeGreaterThan(LONG_CHAPTER_MIN_BLOCKS / 2);
   });
 
   it("reports the blocks the observer sees as the viewport", () => {

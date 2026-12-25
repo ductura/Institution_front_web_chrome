@@ -111,7 +111,8 @@ test("a click is kept when the sheet is drawn before the browser reports it", as
   await expect(target).toHaveText(/\S/);
   // The browser moves the caret at once and tells the editor in a later task; the drawing here comes between the two.
   await page.evaluate(() => window.addEventListener("mousedown", () => setTimeout(() => window.dispatchEvent(new Event("beforeprint"))), { capture: true, once: true }));
-  await target.click();
+  // On its first line: a click on the space between two pages, which can stand in the middle of it, is no click in the text.
+  await target.click({ position: { x: 60, y: 10 } });
   await expect.poll(() => boxes(page)).toBe(0);
   await page.keyboard.type("Ovdje");
   await expect(target).toContainText("Ovdje");
