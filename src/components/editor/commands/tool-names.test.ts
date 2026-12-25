@@ -41,7 +41,7 @@ describe("other programs' names", () => {
     ["Umetni fusnotu", "footnote"], ["insert footnote", "footnote"],
     ["Unakrsna referenca", "xref"], ["cross-reference", "xref"],
     ["Caption", "table"], ["opis slike", "image"], ["opis", "table"],
-    ["Prijelom odjeljka", "sample:pageBreak"], ["section break", "sample:pageBreak"],
+    ["ručni prijelom", "sample:pageBreak"], ["insert page break", "sample:pageBreak"],
     ["tablica sadrzaja", "sheetToc"], ["Table of Contents", "sheetToc"],
     ["hiperveza", "sample:link"], ["jednadzba", "sample:math"], ["simbol", "specialChar"],
     ["Očisti oblikovanje", "sample:clean"], ["change case", "sample:transform"],
@@ -83,6 +83,8 @@ describe("other programs' names", () => {
   it("leave out words that mean something else there", () => {
     expect(marked("paste")).toBeUndefined();
     expect(marked("open")).toBeUndefined();
+    // A section with its own page setup: we have a new page only.
+    for (const query of ["section break", "prijelom odjeljka"]) expect(marked(query), query).toBeUndefined();
   });
 
   it("mark nothing that cannot run", () => {

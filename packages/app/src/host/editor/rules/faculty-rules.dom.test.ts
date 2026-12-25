@@ -4,7 +4,7 @@
 // Invented profile and rules only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import type { RulesRead } from "../format-check/format-rules-port";
@@ -12,6 +12,7 @@ import { facultyViewOf, formatLinesOf } from "./faculty-rules-model";
 import { rulesHr as t } from "./messages.hr";
 import { RulesHost } from "./RulesHost";
 import { valueText } from "./rule-values";
+import type { WorkRulesRead } from "./work-rules/port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,6 +24,7 @@ const FACULTY = {
     { ruleId: "title-page", label: "Naslovnica", category: "layout", value: { required: true }, status: "unverified" as const },
   ],
 };
+const WORK: WorkRulesRead = { kind: "ready", rules: { mode: "unit", mayChoose: true, submittedWithoutRules: false, inForce: { profileId: "fsb-diplomski", source: "faculty", reason: null, confirmed: true, offered: [] } } };
 const ready = (faculty: RulesRead extends infer R ? (R extends { faculty: infer F } ? F : never) : never): RulesRead => ({ kind: "ready", rules: BASE, faculty });
 
 describe("facultyViewOf", () => {
@@ -79,8 +81,10 @@ describe("RulesHost with the faculty rules", () => {
     root = createRoot(host);
     const readFormat = () => (read === "pending" ? new Promise<RulesRead>(() => undefined) : Promise.resolve(read));
     const readReal = async () => null;
-    await act(async () => { root?.render(h(RulesHost, { role: "student", assignmentId: "a-1", readFormat, readReal })); });
+    await act(async () => { root?.render(h(RulesHost, { assignmentId: "a-1", readFormat, readReal, readWork: async () => WORK, readTools: async () => ({ ok: false, reason: "unavailable" }) as const })); });
     await act(async () => { requestDialog("rules"); });
+    // The head of the window comes in its own chunk.
+    await vi.waitFor(async () => { await act(async () => undefined); expect(document.querySelector(read === "pending" ? "[data-rules=loading]" : "[data-rules=ready]")).not.toBeNull(); });
     return document.body;
   };
 
@@ -100,14 +104,13 @@ describe("RulesHost with the faculty rules", () => {
     expect(recommended.textContent).toContain(t.facultyRules.recommendedNote);
     expect(section.textContent).not.toContain("čeka Poslužitelja");
   });
-  it("says the rules are not available yet when the server gives no package", async () => {
+  it("says the rules are not available when the server gives no package for the rules that hold", async () => {
     const body = await open(ready(null));
-    const note = body.querySelector("[data-faculty-rules='unavailable']")!;
-    expect(note.textContent).toContain(t.facultyRules.unavailable);
+    expect(body.querySelector("[data-rules-unavailable]")!.textContent).toContain(t.facultyRules.unavailable);
     expect(body.querySelector("[data-recommended]")).toBeNull();
   });
   it("says loading, not 'nothing', while the read is pending", async () => {
     const body = await open("pending");
-    expect(body.querySelector("[data-faculty-rules='loading']")?.textContent).toBe(t.facultyRules.loading);
+    expect(body.querySelector("[data-rules='loading']")?.textContent).toBe(t.facultyRules.loading);
   });
 });

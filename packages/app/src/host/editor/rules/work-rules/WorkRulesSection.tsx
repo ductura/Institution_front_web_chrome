@@ -2,7 +2,7 @@
 
 // FAK-3: the head of "Zahtjevi rada" for a real work: the faculty and the kind of work, why these rules hold, what is
 // offered, and the student's choice. Rows, no cards.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { OglButton, OglField, OglFoot, OglIcon, oglStyles } from "../../../../../../../src/components/editor/ogl-modal/OglModal";
 import { OglGlyph } from "../../ogl-naredbe-b/OglRow";
@@ -23,7 +23,9 @@ function ProfileRow({ name, id, chosen, disabled, onClick }: { name: ProfileName
   );
 }
 
-export function WorkRulesSection({ rules, inForce, locked, busy, onChoose, onOther }: {
+export function WorkRulesSection({ notice, rules, inForce, locked, busy, onChoose, onOther }: {
+  /** Says that the rules did not come. It stands right under the faculty, in place of the words that the rules are set. */
+  notice: ReactNode;
   rules: WorkRules; inForce: InForce; locked: boolean; busy: boolean; onChoose: Choose; onOther: () => void;
 }) {
   const name = inForce.profileId ? PROFILE_NAMES.get(inForce.profileId) : undefined;
@@ -32,15 +34,16 @@ export function WorkRulesSection({ rules, inForce, locked, busy, onChoose, onOth
   const offered = inForce.offered.filter((id) => id !== inForce.profileId || inForce.offered.length > 1);
   return (
     <section aria-label={t.title} data-work-rules={inForce.reason ?? inForce.source}>
-      <div className={styles.intro}>
+      {inForce.profileId && !name && notice ? null : <div className={styles.intro}>
         <OglGlyph name="Landmark" size={25} />
         <div>
           <b>{inForce.profileId ? name?.faculty ?? inForce.profileId : t.general}</b>
           {name ? <small className={styles.small}>{name.study ? `${name.kind}, ${name.study}` : name.kind}</small> : null}
         </div>
-      </div>
-      <p>{inForce.source === "none" ? t.reason[inForce.reason] : t.source[inForce.source]}</p>
-      {inForce.source !== "none" ? (
+      </div>}
+      {notice}
+      {inForce.source === "none" ? <p>{t.reason[inForce.reason]}</p> : notice ? null : <p>{t.source[inForce.source]}</p>}
+      {inForce.source !== "none" && !notice ? (
         <div className={`${styles.status} ${inForce.confirmed ? styles.good : ""}`}>
           <OglIcon name={inForce.confirmed ? "Check" : "Info"} size={15} /><span>{inForce.confirmed ? t.confirmed : t.partly}</span>
         </div>
