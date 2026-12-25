@@ -24,8 +24,8 @@ for (const node of manuscript.nodes) {
   }
 }
 
-async function openWork(page: Page, formatRules?: object, version: 4 | 5 = 4) {
-  const jcs = canonicalizeJcs({ ...manuscript, schemaVersion: version });
+async function openWork(page: Page, formatRules?: object, version: 4 | 5 = 4, from: typeof manuscript = manuscript) {
+  const jcs = canonicalizeJcs({ ...from, schemaVersion: version });
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -732,4 +732,54 @@ test("the border between two columns is dragged to change their widths, in a v5 
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await expect(table.locator("col")).toHaveCount(0);
+});
+
+test("with two tables next to each other, the edges change only their own (ED-POB-87)", async ({ page }) => {
+  const two = structuredClone(manuscript);
+  const at = two.nodes.findIndex((node) => node.type === "table");
+  const first = two.nodes[at]!;
+  if (first.type !== "table") throw new Error("fixture");
+  const other = structuredClone(first);
+  // Rows without a merged cell, so every one of them can move.
+  delete first.merges; delete other.merges;
+  other.id = "cccccccc-0000-4000-8000-0000000000ff" as typeof first.id;
+  other.rows = other.rows.map((row) => row.map((_, column) => `Druga ${column}`));
+  two.nodes.splice(at + 1, 0, other);
+  const editor = await openWork(page, undefined, 4, two);
+  const tables = editor.locator('[data-atom="table"]');
+  await expect(tables).toHaveCount(2);
+  const [upper, lower] = [tables.nth(0), tables.nth(1)];
+  const words = (table: typeof upper) => table.locator("tr").evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent)));
+  const [upperWords, lowerWords] = [await words(upper), await words(lower)];
+
+  // Only the table under the mouse shows its edges.
+  for (const [n, table] of [[0, upper], [1, lower]] as const) {
+    await cellOf(page, n, 1, 1).hover();
+    await expect(table.locator('[data-table-move="row"]')).toBeVisible();
+    await expect(editor.locator('[data-table-move="row"]:visible')).toHaveCount(1);
+  }
+
+  // A row of the upper table let go over the lower one stays in its own, on the last place.
+  await cellOf(page, 0, 1, 1).hover();
+  const handle = (await upper.locator('[data-table-move="row"]').boundingBox())!;
+  const below = (await cellOf(page, 1, 1, 0).boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, below.y + below.height / 2, { steps: 8 });
+  await expect(upper.locator('[data-table-drop="row"]')).toBeVisible();
+  await expect(lower.locator("[data-table-drop]")).toBeHidden();
+  await page.mouse.up();
+  const moved = [upperWords[0], upperWords[2], upperWords[1]];
+  await expect.poll(() => words(upper)).toEqual(moved);
+  expect(await words(lower)).toEqual(lowerWords);
+
+  // The "+" between the two tables belongs to the upper one, and the handle over the lower one's column to the lower.
+  await cellOf(page, 0, 2, 1).hover();
+  await upper.locator('[data-table-add="row"]').click();
+  await expect.poll(() => words(upper)).toEqual([...moved, ["", "", ""]]);
+  expect(await words(lower)).toEqual(lowerWords);
+  await cellOf(page, 1, 0, 1).hover();
+  await lower.locator('[data-table-move="column"]').click();
+  await expect(lower.locator("[data-range-cell]")).toHaveCount(lowerWords.length);
+  await expect(upper.locator("[data-range-cell]")).toHaveCount(0);
 });
