@@ -632,3 +632,28 @@ test.describe("Several cells (ED-POB-85)", () => {
     expect(await page.evaluate(() => String(getSelection()))).not.toBe("");
   });
 });
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1440, height: 560 }, { width: 390, height: 844 }]) {
+  test(`the colours never lie over the cells they paint, at ${viewport.width} by ${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openWork(page);
+    const table = page.locator('[data-atom="table"]').first();
+    const cell = cellOf(page, 0, 2, 1);
+    await cell.click();
+    for (const name of ["Boje", "Stupac"]) {
+      await bar(page).getByRole("button", { name, exact: true }).click();
+      const menu = page.getByRole("menu", { name, exact: true });
+      await expect(menu).toBeVisible();
+      await expect.poll(async () => {
+        const [m, c] = [(await menu.boundingBox())!, (await cell.boundingBox())!];
+        return m.x >= c.x + c.width || m.x + m.width <= c.x || m.y >= c.y + c.height || m.y + m.height <= c.y;
+      }).toBe(true);
+      // In sight means more than not under the menu: a point of the cell is the cell's own.
+      expect(await cell.evaluate((el) => { const box = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); })).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+    // The room given at the end of the sheet goes with the menu.
+    expect(await table.evaluate((el) => el.closest<HTMLElement>("[data-work-scroll]")?.style.paddingBlockEnd)).toBe("");
+  });
+}

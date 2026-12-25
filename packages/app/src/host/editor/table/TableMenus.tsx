@@ -1,8 +1,8 @@
 "use client";
 // ED-TRAKA-TABLICE: the commands of the table's plate as one row of menus. Every command keeps the name it has in the
 // "Uredi tablicu" dialog; one that cannot run now stays in its menu, unavailable, with the reason under it.
-import { ContextMenu, Icon, type MenuEntry, type MenuPoint } from "@ductura/ui";
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ContextMenu, Icon, cssZoomOf, type MenuEntry, type MenuPoint } from "@ductura/ui";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -10,7 +10,7 @@ import { requestShortcutList } from "../../../../../../src/components/editor/com
 import { tableImageMessages as names } from "../../../../../../src/components/editor/rich/table-image/messages.hr.ts";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow, coveredCells } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import type { TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
-import { plateMenuPlace } from "../plate/plate-place";
+import { plateMenuPlace, type Box, type Clear } from "../plate/plate-place";
 import { captionHr } from "../caption/messages.hr.ts";
 import { convertHr } from "../convert/messages.hr.ts";
 import { ToolbarMenuLayer } from "../toolbar/ToolbarBehaviour";
@@ -35,12 +35,44 @@ export const Shape = ({ name }: { name: keyof typeof SHAPES }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
 );
 
+/** The drawn table, and the cell its commands act on: a menu leaves them in sight, so that a colour is seen as it is chosen. */
+const ActsOn = createContext<{ grid: HTMLElement; row: number; column: number } | null>(null);
+const stageOf = (grid: HTMLElement) => grid.closest<HTMLElement>("[data-work-scroll]");
+
+function clearOf(at: { grid: HTMLElement; row: number; column: number }): Clear {
+  const object: Box = at.grid.getBoundingClientRect();
+  const range = [...at.grid.querySelectorAll("[data-range-cell]")];
+  const cells = range.length ? range : [...at.grid.querySelectorAll(`[data-row="${at.row}"][data-col="${at.column}"]`)];
+  const boxes = cells.map((cell) => cell.getBoundingClientRect());
+  const chosen = boxes.length === 0 ? object : {
+    top: Math.min(...boxes.map((box) => box.top)), bottom: Math.max(...boxes.map((box) => box.bottom)),
+    left: Math.min(...boxes.map((box) => box.left)), right: Math.max(...boxes.map((box) => box.right)),
+  };
+  return { object, chosen, ceiling: stageOf(at.grid)?.getBoundingClientRect().top ?? 0 };
+}
+
+/** Moves the sheet up by screen pixels; at its end it gets the missing room until the menu closes. */
+function lift(stage: HTMLElement, by: number): void {
+  const zoom = cssZoomOf(stage), goal = stage.scrollTop + by / zoom;
+  const go = () => stage.scrollTo({ top: goal, behavior: "instant" });
+  go();
+  const missing = goal - stage.scrollTop;
+  if (missing < 1) return;
+  stage.style.paddingBlockEnd = `${Math.ceil(Number.parseFloat(getComputedStyle(stage).paddingBlockEnd) + missing)}px`;
+  go();
+}
+
 function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: string; icon: ReactNode; bare?: boolean; entries: MenuEntry[]; onSelect: (id: string) => void }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const tool = useRef<HTMLButtonElement>(null);
   const layer = useContext(ToolbarMenuLayer);
   const close = () => setAnchor(null);
   useEscLayer(anchor !== null, close);
+  const actsOn = useContext(ActsOn), opened = anchor !== null, grid = actsOn?.grid;
+  useEffect(() => {
+    if (!opened || !grid) return undefined;
+    return () => { const stage = stageOf(grid); if (stage) stage.style.paddingBlockEnd = ""; };
+  }, [opened, grid]);
   return <>
     <button ref={tool} type="button" className={styles.tool} aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={label} title={label}
       // With the mouse the focus stays in the cell, and the menu gives it back there: the writer goes on typing.
@@ -54,7 +86,10 @@ function BarMenu({ label, icon, bare = false, entries, onSelect }: { label: stri
     {anchor && createPortal(<ContextMenu anchor={anchor} entries={entries} label={label} onClose={close} onSelect={onSelect} ground="plate"
       place={(size, viewport) => {
         const own = tool.current!, plate = own.closest<HTMLElement>("[data-object-plate]") ?? own;
-        return plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport);
+        const { scroll, ...at } = plateMenuPlace(own.getBoundingClientRect(), plate.getBoundingClientRect(), plate.dataset["place"] === "side", size, viewport, actsOn ? clearOf(actsOn) : undefined);
+        const stage = actsOn && scroll > 0 ? stageOf(actsOn.grid) : null;
+        if (stage) lift(stage, scroll);
+        return at;
       }} />, layer ?? document.body)}
   </>;
 }
@@ -74,8 +109,8 @@ function useNarrow(): boolean {
 
 const on = (active: boolean | undefined, label: string) => (active ? `✓ ${label}` : label);
 
-export function TableMenus({ table, cell, canMerge, chosenFill, picking, onAction, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
-  table: Table; cell: { row: number; column: number }; canMerge: boolean;
+export function TableMenus({ grid, table, cell, canMerge, chosenFill, picking, onAction, onHeaderFill, onCellFill, onRange, onCaption, onConvert, onPreview }: {
+  grid: HTMLElement; table: Table; cell: { row: number; column: number }; canMerge: boolean;
   /** The one colour of the chosen cells, "mixed" or null; undefined while a single cell is chosen. */
   chosenFill: string | null | undefined; picking: boolean;
   onAction: (action: TableAction) => void; onHeaderFill: (color: string | null) => void; onCellFill: (color: string | null, whole?: "row" | "column") => void;
@@ -119,7 +154,7 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
   const lineFill = (line: "row" | "column") => rectFill(table, wholeLine(table, cell, line)) ?? undefined;
   const shownFill = cellFill && cellFill !== "mixed" ? cellFill : undefined;
   return (
-    <div role="toolbar" aria-label={names.tableBar}>
+    <ActsOn value={{ grid, row: cell.row, column: cell.column }}><div role="toolbar" aria-label={names.tableBar}>
       <BarMenu label={t.rowMenu} icon={<Shape name="row" />} onSelect={run} entries={[
         { kind: "heading", label: t.rowAt(cell.row + 1) },
         item("rowBefore", names.rowBefore, addRow), item("rowAdd", names.rowAdd, addRow), ...why(!addRow, names.tooLarge),
@@ -149,6 +184,6 @@ export function TableMenus({ table, cell, canMerge, chosenFill, picking, onActio
         ...(narrow ? [{ kind: "item" as const, id: "caption", label: captionHr.open }, ...look, { kind: "separator" as const }] : []),
         { kind: "item", id: "convert", label: convertHr.tableToText }, { kind: "item", id: "keys", label: t.keysMenu },
       ]} />
-    </div>
+    </div></ActsOn>
   );
 }

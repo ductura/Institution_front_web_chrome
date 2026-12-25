@@ -158,7 +158,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   return <>
     <ObjectPlate {...plate} object={grid} onLeave={toCell} hold={picking || refused} data-table-bar="">
-      <TableMenus table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
+      <TableMenus grid={grid} table={table} cell={cell} canMerge={canMergeRect(table, rect)} chosenFill={chosen ? rectFill(table, chosen) : undefined}
         picking={!!start} onAction={act} onRange={toggleRange} onPreview={() => setPreview(table)}
         onHeaderFill={(color) => { rememberFill(color); apply(withHeaderFill(table, color)); }}
         onCellFill={(color, whole) => { rememberFill(color); apply(withRectFill(table, whole ? wholeLine(table, rect, whole) : rect, color)); }}

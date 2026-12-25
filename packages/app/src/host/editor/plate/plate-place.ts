@@ -48,10 +48,31 @@ export function plateMoveTarget(at: number, count: number, key: string, upright:
   return null;
 }
 
-/** Where a menu of the plate opens: away from the object, beside an upright plate and over a lying one. */
-export function plateMenuPlace(tool: Box, plate: Box, upright: boolean, size: Size, viewport: Size): { x: number; y: number } {
+/** What a menu must leave in sight: the object if it can, or else the chosen part of it, below `ceiling` (the stage's upper edge). */
+export type Clear = { object: Box; chosen: Box; ceiling: number };
+
+/**
+ * Where a menu of the plate opens: away from the object, beside an upright plate and over a lying one. Where it would
+ * lie on the object it goes under or over it, or over the rest of it; `scroll` is how far the sheet must go up first.
+ */
+export function plateMenuPlace(tool: Box, plate: Box, upright: boolean, size: Size, viewport: Size, clear?: Clear): { x: number; y: number; scroll: number } {
   const keep = (at: number, length: number, room: number) => Math.max(EDGE, Math.min(at, room - length - EDGE));
-  if (!upright) return { x: keep(tool.left, size.width, viewport.width), y: Math.max(EDGE, plate.top - EDGE - size.height) };
+  const lowest = viewport.height - EDGE - size.height;
+  /** The object comes above the menu, but the chosen part of it stays under the ceiling. */
+  const lift = (y: number) => (clear ? Math.max(0, Math.min(clear.object.bottom + EDGE - y, clear.chosen.top - EDGE - clear.ceiling)) : 0);
+  if (!upright) {
+    const y = Math.max(EDGE, plate.top - EDGE - size.height);
+    return { x: keep(tool.left, size.width, viewport.width), y, scroll: lift(y) };
+  }
   const left = plate.left - EDGE - size.width;
-  return { x: left >= EDGE ? left : keep(plate.right + EDGE, size.width, viewport.width), y: keep(tool.top, size.height, viewport.height) };
+  if (left >= EDGE) return { x: left, y: keep(tool.top, size.height, viewport.height), scroll: 0 };
+  const x = keep(plate.right + EDGE, size.width, viewport.width);
+  if (!clear) return { x, y: keep(tool.top, size.height, viewport.height), scroll: 0 };
+  for (const box of [clear.object, clear.chosen]) {
+    const under = Math.max(box.bottom, clear.ceiling) + EDGE, over = box.top - EDGE - size.height;
+    if (under <= lowest) return { x, y: under, scroll: 0 };
+    if (over >= clear.ceiling) return { x, y: over, scroll: 0 };
+  }
+  const y = Math.max(EDGE, lowest);
+  return { x, y, scroll: lift(y) };
 }
