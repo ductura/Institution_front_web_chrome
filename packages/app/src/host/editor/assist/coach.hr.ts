@@ -60,6 +60,7 @@ export const coachHr = {
   toTask: "Dodaj u zadatke",
   added: "Dodano u zadatke poglavlja.",
   full: "Popis je pun. Prvo uklonite nešto s njega.",
+  notSaved: "Promjena nije spremljena jer na uređaju nema mjesta ili pohrana nije dostupna.",
   asked: "U uvodu ste pitali",
   look: "Za pogledati",
   advice: "Preporuka Ducture, nije pravilo fakulteta.",

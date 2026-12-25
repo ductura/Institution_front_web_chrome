@@ -511,7 +511,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
             <span aria-hidden="true">▾</span>
           </Button> : anyOpen && <span className="car" aria-hidden="true" />}
           <Button tone="quiet" className="outline__link ram" title={headingLabel(heading)} aria-current={heading === data.current ? "location" : undefined}
-            aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : sections.coach && heading.level === 2 && !searching ? coach !== null : undefined}
+            aria-expanded={searching ? undefined : sections.coach && heading.level === 2 ? coach !== null : withKids.has(heading) ? !isFolded(heading) : undefined}
             onClick={() => { if (sections.coach) setCoachShut(coach !== null && heading === data.current); if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
             <span className="rnum">{headingNumber(heading)}</span>
             <span className="rt">{heading.title || messagesHr.outline.untitledHeading}

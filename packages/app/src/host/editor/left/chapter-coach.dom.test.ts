@@ -8,12 +8,12 @@ import { coachHr as t, coachPoints } from "../assist/coach.hr";
 import { loadNotes } from "../assist/work-notes";
 import { ChapterCoach } from "./ChapterCoach";
 
-const fake = vi.hoisted(() => ({ live: true, set: vi.fn(async () => "saved"), panel: vi.fn(), help: {
+const fake = vi.hoisted(() => ({ live: true, dues: {} as Record<string, string>, set: vi.fn(async () => "saved"), panel: vi.fn(), help: {
   chapters: [
     { id: "u", level: 2, number: "1", title: "Uvod", text: "Koliko ogledni mediji pišu o gradu?", words: 6, cites: 0, parentId: null, empty: false },
     { id: "z", level: 2, number: "2", title: "Zaključak", text: "Malo.", words: 1, cites: 1, parentId: null, empty: false },
   ], sourceLabels: { z: ["Oglednić (2020)"] } } }));
-vi.mock("./use-chapter-dues", () => ({ useChapterDues: () => ({ state: "ready", dues: {}, busy: false, set: fake.set }) }));
+vi.mock("./use-chapter-dues", () => ({ useChapterDues: () => ({ state: "ready", dues: fake.dues, busy: false, set: fake.set }) }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => ({ isDestroyed: false }), useLocalDocumentId: () => "dok-1" }));
 vi.mock("../../../../../../src/components/editor/layout-prefs/open-panel.ts", () => ({ requestPanel: fake.panel }));
 vi.mock("../chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => new Map([["z", { min: 100, max: null }]]) }));
@@ -26,7 +26,7 @@ vi.mock("./use-left", async (original) => ({
 describe("ChapterCoach", () => {
   let root: Root;
   let host: HTMLElement;
-  beforeEach(() => { localStorage.clear(); fake.live = true; fake.set.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+  beforeEach(() => { localStorage.clear(); fake.live = true; fake.dues = {}; fake.set.mockClear(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); host.remove(); });
   const show = (chapterId: string) => act(() => root.render(createElement(ChapterCoach, { workId: "rad-1", chapterId })));
   const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name)!;
@@ -72,6 +72,33 @@ describe("ChapterCoach", () => {
     expect(host.textContent).toContain("Oglednić (2020)");
     act(() => button(t.openSources).click());
     expect(fake.panel).toHaveBeenCalledWith("sources");
+  });
+
+  it("keeps the deadline when the date is left half typed, and removes it only on Ukloni rok", async () => {
+    fake.dues = { z: "2026-12-30" };
+    show("z");
+    act(() => button(t.tabs.plan).click());
+    const day = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    act(() => { day.focus(); day.value = ""; day.blur(); });
+    expect(day.value).toBe("2026-12-30");
+    expect(fake.set).not.toHaveBeenCalled();
+    await act(async () => button("Ukloni rok").click());
+    expect(fake.set).toHaveBeenCalledWith("z", null);
+  });
+
+  it("says so when the device does not save, and keeps the focus after a task is removed", () => {
+    show("u");
+    act(() => button(coachPoints.uvod[1]!.title).click());
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    act(() => button(t.toTask).click());
+    expect(status()).toBe(t.notSaved);
+    full.mockRestore();
+    act(() => button(t.toTask).click());
+    act(() => button(t.tabs.how).dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+    expect(document.activeElement?.textContent).toBe(t.tabs.sources);
+    act(() => button(t.tabs.plan).click());
+    act(() => button(t.remove(coachPoints.uvod[1]!.title)).click());
+    expect(document.activeElement?.getAttribute("role")).toBe("tabpanel");
   });
 
   it("offers no change to a reader", () => {

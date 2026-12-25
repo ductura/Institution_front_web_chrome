@@ -56,8 +56,9 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
     const before = loadNotes(noteStorage(), workId);
     const next = apply(before);
     if (next === before) { setMessage(t.full); return false; }
+    if (!saveNotes(noteStorage(), workId, next)) { setMessage(t.notSaved); return false; }
     setNotes(next);
-    if (saveNotes(noteStorage(), workId, next)) announceDeviceChange(notesKey(workId));
+    announceDeviceChange(notesKey(workId));
     return true;
   };
   const input = { chapters: help.chapters, thesis: thread.question, roles: notes.roles };
@@ -73,6 +74,8 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   const due = dues.dues[chapterId] ?? "";
   const position = () => headingPosition(editor.state, chapterId);
 
+  // A half-typed date reads as "", so an empty field gives the old deadline back; only "Ukloni rok" removes it.
+  const typedDue = (field: HTMLInputElement) => { if (field.value === "") field.value = due; else void saveDue(field.value); };
   const saveDue = async (day: string) => {
     if (day === due) return;
     if (day !== "" && !validDueDay(day)) { setMessage(leftHr.chapter.dueInvalid); return; }
@@ -91,10 +94,11 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
   };
   const ask = () => { if (!askAboutChapter(editor, position())) setMessage(leftHr.chapter.askMentorUntitled); };
   const onTabKey = (event: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
+    const at = TABS.indexOf(tab);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]!;
+    const next = TABS.at(to % TABS.length)!;
     setTab(next);
     tabs.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
@@ -139,8 +143,9 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
         onChange={(e) => setPurposes(withText(purposes, chapterId, e.currentTarget.value))} /></label>
     <label className={styles.field}>{t.due}
       <input type="date" key={due} defaultValue={due} min={DUE_DAY_MIN} max={DUE_DAY_MAX} disabled={dues.state !== "ready" || dues.busy}
-        onBlur={(e) => void saveDue(e.currentTarget.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void saveDue(e.currentTarget.value); } }} /></label>
+        onBlur={(e) => typedDue(e.currentTarget)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); typedDue(e.currentTarget); } }} /></label>
+    {due !== "" && dues.state === "ready" && <button type="button" data-bare="" className={styles.link} disabled={dues.busy} onClick={() => void saveDue("")}>{leftHr.chapter.dueClear}</button>}
     <Items list={tasks} title={t.tasks} live={live} onDone={(id, done) => change((n) => withTodoDone(n, chapterId, id, done))}
       onRemove={(id) => change((n) => withTodoRemoved(n, chapterId, id))} />
     {live && <NewItem label={t.newTask} placeholder={t.newTaskPlaceholder} onAdd={(text) => change((n) => withTodoAdded(n, chapterId, text, newId()))} />}
@@ -160,7 +165,7 @@ export function ChapterCoach({ workId, chapterId }: { workId: string; chapterId:
           {TABS.map((key) => <button key={key} type="button" data-bare="" role="tab" id={`${base}-${key}`} data-tab={key} aria-selected={tab === key} aria-controls={`${base}-body`}
             tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>{t.tabs[key]}</button>)}
         </div>
-        <div key={tab} role="tabpanel" id={`${base}-body`} aria-labelledby={`${base}-${tab}`} className={styles.body}>
+        <div key={tab} role="tabpanel" tabIndex={-1} id={`${base}-body`} aria-labelledby={`${base}-${tab}`} className={styles.body}>
           {tab === "how" ? how : tab === "plan" ? plan : cited}
         </div>
         {live && <div className={styles.actions}>
@@ -188,7 +193,12 @@ function Items({ list, title, live, onDone, onRemove }: {
     {list.map((item) => <li key={item.id}>
       {onDone ? <label><input type="checkbox" className={styles.tick} disabled={!live} checked={item.done} onChange={(e) => onDone(item.id, e.currentTarget.checked)} />
         <span data-done={item.done || undefined}>{item.text}</span></label> : <span>{item.text}</span>}
-      {live && <button type="button" data-bare="" aria-label={t.remove(item.text)} title={t.remove(item.text)} onClick={() => onRemove(item.id)}><Icon name="X" size={15} /></button>}
+      {live && <button type="button" data-bare="" aria-label={t.remove(item.text)} title={t.remove(item.text)} onClick={(e) => {
+        // The button goes with its row, so the focus stays on the open part.
+        const panel = e.currentTarget.closest<HTMLElement>('[role="tabpanel"]');
+        onRemove(item.id);
+        panel?.focus();
+      }}><Icon name="X" size={15} /></button>}
     </li>)}
   </ul></>;
 }
