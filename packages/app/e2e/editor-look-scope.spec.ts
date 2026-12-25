@@ -56,8 +56,10 @@ test("the teacher's submitted work takes nothing from it", async ({ page }) => {
 });
 
 test("sign-in takes nothing from it", async ({ page }) => {
+  // Nobody is signed in: without this answer the page may still move on.
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 401, json: {} }));
   await page.goto("/aplikacija/prijava");
-  await expect(page.locator("main")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Dobro došli");
   await shot(page, "prijava");
   expect(await editorRules(page)).toEqual([]);
 });
@@ -73,4 +75,30 @@ test("the editor keeps its look, and leaving it leaves none behind", async ({ pa
   await expect(page).toHaveURL(/\/student\/moji-radovi/);
   await expect(page.locator(".ProseMirror")).toHaveCount(0);
   await expect.poll(() => editorRules(page)).toEqual([]);
+});
+
+test("back from a submitted work the editor is never drawn without its look", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openInEditor(page, (await longWork()).document);
+  await page.evaluate((to) => (window as unknown as { next: { router: { push(to: string): void } } }).next.router.push(to), `/student/radni-prostor/${T3}`);
+  await expect(page.locator("[data-predani-rad]")).toBeVisible();
+  expect(await editorRules(page)).toEqual([]);
+  // Every frame that has the editor's page, from its opening card on, is asked for the mark.
+  await page.evaluate(() => {
+    const seen = { bare: 0, drawn: 0 };
+    Object.assign(window, { seen });
+    const frame = () => {
+      if (!document.querySelector("[data-predani-rad]") && document.querySelector("[data-work-experience]")) {
+        seen.drawn += 1;
+        if (!document.documentElement.hasAttribute("data-editor-look")) seen.bare += 1;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.goBack();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  const seen = await page.evaluate(() => (window as unknown as { seen: { bare: number; drawn: number } }).seen);
+  expect(seen.drawn).toBeGreaterThan(0);
+  expect(seen.bare).toBe(0);
 });
