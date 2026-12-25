@@ -18,6 +18,7 @@ import type { CountNode } from "../../../editor/ogl-alati/word-count";
 import { engineSheet, type EngineSheet } from "../../../submitted/engine-sheet";
 import type { Ports, ReaderKit } from "../../../submitted/reader";
 import SubmittedView from "../../../submitted/SubmittedView";
+import { commentReplayLink, commentReturn, pinReplay } from "../../../shared/replay-entry/entry";
 import { submissionStyleHr } from "../../../shared/submission-style/messages.hr";
 import { LoadingCard } from "../../work/frame";
 import { receiptPdf } from "../receipt/pdf";
@@ -199,10 +200,39 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       if (conclusion) downloadPlainText(`${title}\n${conclusion.at}\n\n${conclusion.body}`, plainTextFileName(`Osvrt ${title}`));
     },
     openEditor: () => now.current.props.onContinue(),
+    replayOf: (thread, block) => {
+      const page = now.current.props.replayHref?.split("?")[0];
+      const link = page ? commentReplayLink(page, block, thread) : null;
+      return link && pinReplay(link, now.current.work.submitted.revision);
+    },
     openMore: () => setMore(true),
     worksHref: props.worksHref,
   });
-  const parts = (kit: ReaderKit) => { say.current = kit.message; return own(kit); };
+  /** Opens a comment again after its replay; the address only names it, the comment itself comes from this read. */
+  const comeBack = useRef<((thread: string, block: string) => void) | null>(null);
+  const parts = (kit: ReaderKit) => {
+    say.current = kit.message;
+    const mine = own(kit);
+    comeBack.current = (thread, block) => {
+      const anchor = kit.data().comments.find((c) => c.id === thread)?.anchor;
+      if (!anchor || anchor.block !== block || !kit.validAnchor(anchor)) return;
+      kit.locateAnchor(anchor);
+      mine.atBlock?.(block);
+      kit.popup.querySelector<HTMLElement>(`[data-kom="${CSS.escape(thread)}"] a`)?.focus();
+    };
+    return mine;
+  };
+  const cameBack = useRef(false);
+  useEffect(() => {
+    if (viewKey === null || cameBack.current) return;
+    // After this commit: the frame can start twice in it (StrictMode), and the first one closes its dialog when it goes.
+    const timer = setTimeout(() => {
+      cameBack.current = true;
+      const note = commentReturn(window.location.search);
+      if (note) comeBack.current?.(note.thread, note.paragraph);
+    });
+    return () => clearTimeout(timer);
+  }, [viewKey]);
 
   return (
     <>
