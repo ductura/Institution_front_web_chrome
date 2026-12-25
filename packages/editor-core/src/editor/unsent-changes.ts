@@ -93,6 +93,8 @@ const isWhole = ({ noted, steps }: { noted: { whole: string | null }; steps: rea
 
 /** Whether a place stands between the two halves of one letter, where the format allows none. */
 const splitsLetter = ({ nodeBefore, nodeAfter }: ResolvedPos) => /[\ud800-\udbff]$/.test(nodeBefore?.text ?? "") && /^[\udc00-\udfff]/.test(nodeAfter?.text ?? "");
+/** A letter cut in half was changed whole; the difference of two documents never begins or ends inside one. */
+const wholeLetters = (doc: PmNode, from: number, to: number) => ({ from: from - Number(splitsLetter(doc.resolve(from))), to: to + Number(splitsLetter(doc.resolve(to))) });
 /** Whole letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
 const isTyping = ({ steps, docs }: CapturedChange) => steps.every((step, i) => {
   if (!(step instanceof ReplaceStep) || step.slice.openStart + step.slice.openEnd > 0) return false;
@@ -122,7 +124,7 @@ function asOneReplacement(change: Moving): Moving | null {
   const back = (pos: number, side: 1 | -1) => undone.reduce((at, map) => map.map(at, side), pos);
   for (const step of change.steps) {
     const map = step.getMap();
-    const replaced = (start: number, stop: number) => { touched.push({ from: back(start, 1), to: back(stop, -1) }); };
+    const replaced = (start: number, stop: number) => { touched.push(wholeLetters(before, back(start, 1), back(stop, -1))); };
     // A new attribute replaces the block's opening; an atom (a table, an image) is all of it.
     if (step instanceof AttrStep) replaced(step.pos, step.pos + 1);
     map.forEach(replaced);
@@ -131,9 +133,7 @@ function asOneReplacement(change: Moving): Moving | null {
   let covered = from;
   for (const range of touched.sort((a, b) => a.from - b.from)) if (range.from <= covered) covered = Math.max(covered, range.to);
   if (covered < to) return null;
-  // The difference may begin or end between the halves of a letter: then that letter is written whole.
-  const [start, more] = [from - Number(splitsLetter(before.resolve(from))), Number(splitsLetter(before.resolve(to)))];
-  return { ...change, steps: [new ReplaceStep(start, to + more, change.after.slice(start, toAfter + more))], docs: [before] };
+  return { ...change, steps: [new ReplaceStep(from, to, change.after.slice(from, toAfter))], docs: [before] };
 }
 
 export class UnsentChanges {
