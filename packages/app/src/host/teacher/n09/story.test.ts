@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ReplaySession } from "@/client/replay";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { STORY_TEXT, storyOf } from "./story";
 import { storyMessages as t } from "./story.messages.hr";
 
@@ -41,6 +42,7 @@ describe("storyOf", () => {
     expect(days).toHaveLength(1);
     expect(days[0]!.date).toBeNull();
     expect(days[0]!.rows.map((r) => (r.row === "gap" ? "gap" : [r.first, r.last]))).toEqual(["gap", [1, 2], "gap", [3, 3], "gap"]);
+    expect(days[0]!.rows.flatMap((r) => (r.row === "gap" ? [r.note] : []))).toEqual([null, messagesHr.replay.gapResumed, messagesHr.replay.gapStoppedNote]);
   });
 
   it("still shows the break of a record that has no change to show", () => {

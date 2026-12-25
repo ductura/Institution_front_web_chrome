@@ -4,10 +4,13 @@
  */
 export const recordLimitsMessages = {
   title: "Što zapis ne vidi i ne pokazuje",
-  notSeen: "Ne bilježi se",
+  notSeen: "U zapis ne ulazi",
   notSeenItems: [
     "koja je tipka pritisnuta ni koliko je držana",
     "druge kartice, aplikacije i zaslon",
+    "međuspremnik, osim onoga što student zalijepi",
+    "IP adresa i podaci o uređaju",
+    "razgovori s AI pomoćnikom dok ih student ne priloži izjavi",
     "kamera ni mikrofon, osim diktiranja koje student sam uključi",
   ],
   notShown: "Zapis ne pokazuje",

@@ -28,8 +28,12 @@ for (const width of [1440, 360]) {
     }
 
     // On paper there is only the text: every day open, what the record does not see at the end, nothing of the page.
-    await page.evaluate(() => { window.print = () => {}; });
+    await page.evaluate(() => { window.print = () => { document.body.dataset.printed = String(Number(document.body.dataset.printed ?? 0) + 1); }; });
     await story.getByRole("button", { name: "Ispiši" }).click();
+    // A browser that never says the print window closed: pressing again still prints, on one sheet.
+    await story.getByRole("button", { name: "Ispiši" }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-printed", "2");
+    await expect(page.locator("[data-story-paper]")).toHaveCount(1);
     await page.emulateMedia({ media: "print" });
     await settle(page);
     const paper = page.locator("[data-story-paper]");

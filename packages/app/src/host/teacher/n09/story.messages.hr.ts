@@ -16,7 +16,7 @@ export const storyMessages = {
   text: "Tekst",
   range: (first: number, last: number): string => (first === last ? String(first) : `${first} do ${last}`),
   place: ({ place }: Pick<ChangeRow, "place">): string =>
-    place === null ? kindMessages.notInFinal : `Odlomak ${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
+    place === null ? kindMessages.notInFinal : `Odlomak\u00a0${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
   removed: "Izbrisano:",
   inserted: "Dodano:",
   print: "Ispiši",

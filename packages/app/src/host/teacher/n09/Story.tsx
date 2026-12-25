@@ -20,7 +20,7 @@ function DayTable({ day }: { day: StoryDay }) {
   return <div className={css.wrap}><table role="table" className={css.table} aria-label={day.date ?? t.noDate}>
     <thead role="rowgroup"><tr role="row">{[t.change, t.what, t.where, t.text].map((name) => <th key={name} role="columnheader" scope="col">{name}</th>)}</tr></thead>
     <tbody role="rowgroup">{day.rows.map((row) => row.row === "gap"
-      ? <tr key={row.id} role="row"><td role="cell" colSpan={4}>{row.text}</td></tr>
+      ? <tr key={row.id} role="row"><td role="cell" colSpan={4}>{row.text}{row.note !== null && <> {row.note}</>}</td></tr>
       : <tr key={row.id} role="row">
         <th role="rowheader" scope="row">{t.range(row.first, row.last)}</th>
         <td role="cell">{row.annotation ?? kindTitle(row.kind)}</td>
@@ -56,13 +56,14 @@ function Paper({ days, work, onDone }: { days: readonly StoryDay[]; work: string
 
 function Days({ player, sessions, work = null }: Props) {
   const days = useMemo(() => storyOf(player, sessions), [player, sessions]);
-  const [printing, setPrinting] = useState(false);
-  const [done] = useState(() => () => setPrinting(false));
+  // Counted, not switched: where `afterprint` never comes, the next press still prints.
+  const [printing, setPrinting] = useState(0);
+  const [done] = useState(() => () => setPrinting(0));
   return <div className={css.days}>
     <p>{t.lead}</p>
     {days.map((day, i) => <Day key={i} day={day} />)}
-    <div><Button tone="secondary" onClick={() => setPrinting(true)}>{t.print}</Button></div>
-    {printing && <Paper days={days} work={work} onDone={done} />}
+    <div><Button tone="secondary" onClick={() => setPrinting((n) => n + 1)}>{t.print}</Button></div>
+    {printing > 0 && <Paper key={printing} days={days} work={work} onDone={done} />}
   </div>;
 }
 

@@ -15,7 +15,7 @@ import { historiesOf } from "./video";
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
 export type StoryRow =
-  | { row: "gap"; id: string; text: string }
+  | { row: "gap"; id: string; text: string; /** Whether the replay goes on after the break. */ note: string | null }
   | {
       row: "change"; id: string; first: number; last: number; kind: LookKind;
       /** The record's own name of an event (a restored version, an accepted suggestion). */
@@ -49,7 +49,8 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     const rows: StoryRow[] = [];
     for (; next < gaps.length && gaps[next]!.beforeIndex <= before; next++) {
       const { gap, beforeIndex } = gaps[next]!;
-      rows.push({ row: "gap", id: `g${next}`, text: gapWords(gap, beforeIndex).text });
+      const { text, note } = gapWords(gap, beforeIndex);
+      rows.push({ row: "gap", id: `g${next}`, text, note });
     }
     return rows;
   };

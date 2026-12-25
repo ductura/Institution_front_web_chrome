@@ -20,7 +20,7 @@ const Story = lazy(async () => ({ default: (await import("../n09/Story")).Story 
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
 
 /** Mounted only on the opened revision. Loading or dismissing it never reopens the submission. */
-export default function SubmittedReplay({ target }: { target: SubmittedReplayTarget }) {
+export default function SubmittedReplay({ target, work = null }: { target: SubmittedReplayTarget; /** Whose work and which version, for the printed page. */ work?: string | null }) {
   const [session, setSession] = useState<SessionMark | null>(null);
   const [outcome, setOutcome] = useState<ReplayOutcome | "loading" | null>(null);
   const watch = useRef<SessionWatch | null>(null);
@@ -71,7 +71,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
         player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
         exit={{ label: n09Messages.back.submitted }} />
-    </Suspense></div><Suspense fallback={null}><Story player={outcome.player} sessions={outcome.sessions} /></Suspense><RecordLimits /></>;
+    </Suspense></div><Suspense fallback={null}><Story player={outcome.player} sessions={outcome.sessions} work={work} /></Suspense><RecordLimits /></>;
   }
   return <>
     {outcome !== null && <p role="alert">{text.replayUnavailable}</p>}
