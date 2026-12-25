@@ -110,7 +110,7 @@ describe("WorkHistoryHost", () => {
     await act(async () => { copyButton(el)!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
-    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
@@ -122,7 +122,7 @@ describe("WorkHistoryHost", () => {
     const el = await mount(createElement(WorkHistoryDialog, {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r",
       port: fakeTimeMachinePort(), onCompare: () => {},
-      readCurrent: () => ({ kind: "ready" as const, blocks: [] }),
+      readCurrent: () => ({ nodes: [], sources: [] }),
     }));
     await settle();
     const click = async (label: string) => {
@@ -133,11 +133,11 @@ describe("WorkHistoryHost", () => {
     await act(async () => { copyButton(el)!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
-    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.compareCurrentTitle("Verzija 3"));
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.compareCurrentTitle("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.showText);
     expect(el.querySelector("dialog h2")?.textContent).toBe(title3);
-    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
+    expect(el.querySelector("[role=document]")?.getAttribute("aria-label")).toBe(t.readOnly("Verzija 3"));
     expect(el.querySelector("[data-work-history] a")?.getAttribute("href")).toBe("/r?iz=history&verzija=3");
     await click(t.back);
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
@@ -167,7 +167,7 @@ describe("WorkHistoryHost", () => {
     vi.spyOn(port, "version").mockResolvedValue(mismatch);
     const el = await mount(createElement(WorkHistoryDialog, {
       open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r?iz=history", port, onCompare: () => {},
-      ...(mode === "comparison" ? { readCurrent: () => ({ kind: "ready" as const, blocks: [] }) } : {}),
+      ...(mode === "comparison" ? { readCurrent: () => ({ nodes: [], sources: [] }) } : {}),
     }));
     await settle();
     await act(async () => { copyButton(el)!.click(); });

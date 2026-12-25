@@ -2,6 +2,7 @@
 // every width and on either theme of the sheet. Values are read from the drawn pages, so a rule changed on one side alone fails here.
 import type { Page } from "@playwright/test";
 
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { setTheme, settle } from "./a11y/check";
 import { longWork, openInEditor } from "./fixtures/long-work";
 import { serveReplay } from "./fixtures/replay-annotations";
@@ -96,6 +97,40 @@ for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1
     }
   });
 }
+
+test("a version opened in Povijest rada has the editor's paper, type and pages, and its change opens in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const work = await longWork();
+  const saved = JSON.parse(work.document.toString()) as { nodes: { children: { text: string }[] }[] };
+  const editorView = await openInEditor(page, work.document);
+  await expect(editorView.locator(".ductura-page-gap").first()).toBeAttached();
+  await page.waitForTimeout(800);
+  const editor = await sheetOf(page, "main > .sheet", ".ProseMirror");
+  // The saved version: the same work with another last paragraph.
+  saved.nodes.at(-1)!.children[0]!.text = "Raniji ogledni završetak.";
+  await page.route(/\/versions(-v2)?(\?.*)?$/u, (route) => route.fulfill({ json: { versions: [
+    { kind: "checkpoint", revision: 2, savedMinute: "2026-11-02T10:00:00.000Z" }, { kind: "checkpoint", revision: 3, savedMinute: "2026-11-03T10:00:00.000Z" }], nextBeforeRevision: null } }));
+  await page.route(/\/versions\/2$/u, (route) => route.fulfill({ json: { revision: 2, document: canonicalizeJcs(saved as never) } }));
+  await page.locator('[data-rail-open="history"]').click();
+  const dialog = page.getByRole("dialog").filter({ has: page.locator("[data-work-history]") });
+  await dialog.getByRole("button", { name: /^Verzija 2/ }).click();
+  // The only change stands pages below, and the two answers under it.
+  await expect(dialog.locator("ins").first()).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Vrati ovu verziju" })).toBeInViewport();
+  await dialog.getByRole("button", { name: "Tekst verzije" }).click();
+  await settle(page);
+  await page.waitForTimeout(500);
+  const shown = await sheetOf(page, "[data-version-text] article.sheet", '[class*="writing"]');
+  expect(shown.paper).toEqual(editor.paper);
+  expect(shown.look.slice(0, -1)).toEqual(editor.look.slice(0, -1));
+  expect(shown.pages).toEqual(editor.pages);
+  expect(shown.band).toBe(editor.band);
+  for (const theme of ["dark", "light"] as const) {
+    await setTheme(page, theme);
+    const { band, ground } = await bandOn(page, "[data-version-text] article.sheet");
+    expect(band, `the band is the ground of the window, ${theme} theme`).toBe(ground);
+  }
+});
 
 test("a larger text keeps whole lines in view beside the panel, and cuts a phone's sheet into pages anew", async ({ page }) => {
   const { path } = await serveReplay(page, "student", (await longWork()).replay);

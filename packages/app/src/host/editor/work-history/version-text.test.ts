@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
-import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
+import { fakeBlock, fakeDocument, fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { workHistoryHr as t } from "./messages.hr";
 import { WorkHistoryDialog } from "./WorkHistoryDialog";
@@ -35,7 +35,7 @@ describe("a version's text", () => {
   it("is only for reading and stands outside every live region", async () => {
     const el = await mount(fakeTimeMachinePort());
     await click(el, "Predaja 1");
-    const article = el.querySelector("article")!;
+    const article = el.querySelector("[role=document]")!;
     expect(article.textContent).toContain("Ogledni odlomak verzije 2.");
     expect(article.getAttribute("aria-label")).toBe(t.readOnly("Predaja 1"));
     expect(el.querySelectorAll("input, textarea, select, [contenteditable]")).toHaveLength(0);
@@ -52,13 +52,13 @@ describe("a version's text", () => {
     const el = await mount(withVersion(read));
     await click(el, "Verzija 3");
     expect(el.querySelector("[role=alert]")?.textContent).toBe(said);
-    expect(el.querySelector("article")).toBeNull();
+    expect(el.querySelector("article, [role=document], [data-version-text]")).toBeNull();
   });
 
   it("is never replaced by an answer that arrives late for a version opened before it", async () => {
     const waiting = new Map<number, (read: Awaited<ReturnType<TimeMachinePort["version"]>>) => void>();
     const el = await mount(withVersion((_id, revision) => new Promise((resolve) => { waiting.set(revision, resolve); })));
-    const doc = (revision: number) => ({ kind: "ready" as const, revision, document: JSON.stringify({ nodes: [{ type: "paragraph", children: [{ type: "text", text: `Tekst ${revision}` }] }] }) });
+    const doc = (revision: number) => ({ kind: "ready" as const, revision, document: fakeDocument([fakeBlock(1, `Tekst ${revision}`)]) });
     await click(el, "Verzija 3");
     await click(el, t.back);
     await click(el, "Verzija 1");
@@ -69,11 +69,20 @@ describe("a version's text", () => {
     expect(el.textContent).not.toContain("Tekst 3");
   });
 
-  it("keeps the version's headings below the window's: level 1 to 3 are h3 to h5", async () => {
-    const document = JSON.stringify({ nodes: ["Prvi", "Drugi", "Treći"].map((text, i) => ({ type: "heading", level: i + 1, children: [{ type: "text", text }] })) });
+  it("draws the version's headings as the editor does and reads them a level lower, under the title of the window", async () => {
+    const document = fakeDocument(["Prvi", "Drugi", "Treći"].map((text, i) => fakeBlock(i + 1, text, i + 1)));
     const el = await mount(withVersion(async (_id, revision) => ({ kind: "ready", revision, document })));
     await click(el, "Verzija 3");
-    expect([...el.querySelectorAll("article :is(h3, h4, h5)")].map((h) => `${h.tagName}:${h.textContent}`)).toEqual(["H3:Prvi", "H4:Drugi", "H5:Treći"]);
+    expect([...el.querySelectorAll("[role=document] :is(h1, h2, h3, h4, h5)")].map((h) => `${h.tagName}:${h.getAttribute("aria-level")}:${h.textContent}`)).toEqual(["H1:2:Prvi", "H2:3:Drugi", "H3:4:Treći"]);
+  });
+
+  it("stands on the editor's sheet, and a version without text says so instead", async () => {
+    const el = await mount(fakeTimeMachinePort());
+    await click(el, "Verzija 3");
+    expect(el.querySelector("[data-version-text='3'] article.sheet[data-sheet-theme] [data-node-id]")).not.toBeNull();
+    const empty = await mount(withVersion(async (_id, revision) => ({ kind: "ready", revision, document: fakeDocument([fakeBlock(1, "")]) })));
+    await click(empty, "Verzija 3");
+    expect(empty.querySelector("[data-version-text='3']")?.textContent).toBe(t.blank);
   });
 });
 

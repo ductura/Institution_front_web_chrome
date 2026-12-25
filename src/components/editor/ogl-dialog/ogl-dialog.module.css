@@ -101,7 +101,7 @@
 
 /* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
-  font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: calc(90dvh / var(--shell-zoom, 1));
+  font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: var(--sheet-height, calc(90dvh / var(--shell-zoom, 1)));
 }
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
 /* #modal[open] (editor.css): the window rises 7 px and fades in from 0.4 over 0.15 s; mobile.css turns it off under reduced motion. */
@@ -129,11 +129,12 @@
   /* :root:root outweighs Dialog's .dialog.sheet.wide width rule */
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
     width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; inset: auto 0 0 0; border-radius: 20px 20px 0 0;
+    --pk-top: 15px; --pk-side: 17px;
   }
   :global(:is(:root[data-editor-look], :root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
-  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 44px; }
   :global([data-editor-look]) .foot { gap: 6px; }

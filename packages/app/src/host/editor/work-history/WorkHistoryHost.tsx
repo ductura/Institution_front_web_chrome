@@ -14,7 +14,10 @@ import { offerWorkHistory, WORK_COMPARE_EVENT, WORK_HISTORY_EVENT } from "../../
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
-import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import type { TimeMachinePort } from "../../student/time-machine/model";
+import { workBlocks } from "../../shared/work-paper/saved-work";
+import { useActiveProfile } from "../areas/skeleton/active-profile";
+import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { readTeam } from "../../student/work-team/read";
 import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
 import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
@@ -83,12 +86,13 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
     return () => { live = false; };
   }, [reading, assignmentId]);
   const editor = useLocalEditorIfAny();
-  // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.
-  const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
-    : versionText(JSON.stringify({ doc: editor.getJSON() }))), [editor]);
+  // The text now in the editor, as the blocks of its sheet, read when a comparison is asked for.
+  const readCurrent = useCallback(() => (editor === null || editor.isDestroyed ? null : workBlocks(editor.getJSON())), [editor]);
+  // The same page rules as the editor's sheet, read only once the history is open.
+  const { format } = useWorkPageFormat(reading ? assignmentId : undefined, useActiveProfile());
   if (!known) return null;
   const history: WorkHistoryDialogProps = {
-    open: view === "history", onClose: close, onCompare: () => setView("compare"), documentId, port: realPort, replayHref, canSave: mayPoint, readers,
+    open: view === "history", onClose: close, onCompare: () => setView("compare"), documentId, port: realPort, replayHref, canSave: mayPoint, readers, format,
     ...(editor === null ? {} : { readCurrent }), ...(saveCheckpoint === undefined ? {} : { saveCheckpoint }),
   };
   // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S keeps "Ručna kopija" only inside the editor's document (where the tab's unconfirmed

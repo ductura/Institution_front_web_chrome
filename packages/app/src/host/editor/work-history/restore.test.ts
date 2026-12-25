@@ -21,10 +21,11 @@ import { WorkHistoryHost } from "./WorkHistoryHost";
 const page = vi.hoisted(() => ({ submitted: false, port: null as unknown }));
 // The open text: one paragraph more than every version of the fake port has.
 vi.mock("@/components/editor/LocalDocument", async (original) => {
-  const block = (type: string, value: string) => ({ type, content: [{ type: "text", text: value }] });
+  // The blocks of the fake port's versions, by their ids.
+  const block = (type: string, n: number, value: string) => ({ type, attrs: { nodeId: `cccccccc-cccc-4ccc-8ccc-00000000000${n}`, ...(type === "heading" ? { level: 1 } : {}) }, content: [{ type: "text", text: value }] });
   const editor = {
     isDestroyed: false, isEditable: true, on: () => undefined, off: () => undefined, state: { doc: { forEach: () => undefined } },
-    getJSON: () => ({ type: "doc", content: [block("heading", "Uvod"), block("paragraph", "Zadnja napisana misao bez para.")] }),
+    getJSON: () => ({ type: "doc", content: [block("heading", 1, "Uvod"), block("paragraph", 3, "Zadnja napisana misao bez para.")] }),
   };
   return { ...(await original<Record<string, unknown>>()), useLocalEditorIfAny: () => editor, useLocalSubmittedIfAny: () => page.submitted };
 });
@@ -51,8 +52,8 @@ const button = (label: string) => [...document.querySelectorAll("button")].find(
 const row = (revision: number) => [...document.querySelectorAll<HTMLButtonElement>("[data-work-history] li button")]
   .find((b) => b.textContent!.startsWith(revision === 2 ? "Predaja 1" : `Verzija ${revision}`))!;
 const press = async (target: HTMLButtonElement) => { await act(async () => { target.click(); }); await settle(); };
-/** The marked words of one kind, without the word said to a screen reader. */
-const marked = (tag: "ins" | "del") => [...document.querySelectorAll(tag)].map((m) => m.lastChild!.textContent).join(" ");
+/** The marked words of one kind, as they stand on the sheet. */
+const marked = (tag: "ins" | "del") => [...document.querySelectorAll(`[role=document] ${tag}`)].map((m) => m.textContent).join(" ");
 const unmount = () => { act(() => { roots.splice(0).forEach((root) => root.unmount()); }); document.body.replaceChildren(); };
 const labels = () => [...document.querySelectorAll("li[data-restored-from]")].map((li) => [li.getAttribute("data-confirmed"), li.textContent]);
 const said = () => document.querySelector("[data-work-history] > [role=status]")?.textContent;
@@ -168,11 +169,11 @@ describe("one restore at a time (PIL-D7-OBNOVA)", () => {
     expect(confirm.getAttribute("aria-disabled")).toBe("true");
     expect(document.querySelector("dialog")!.textContent).toContain(text.restoring);
     // Leaving the window open on another version does not free the button either.
-    await press(button(text.cancel));
+    await press(button(t.back));
     await press(row(2));
     await press(button(text.action));
     expect(call).toHaveBeenCalledTimes(1);
-    await press(button(text.cancel));
+    await press(button(t.back));
     await finish({ kind: "saved" });
     expect(said()).toBe(text.done(1));
     expect(labels()).toEqual([["true", text.restoredVersion(1)]]);
@@ -191,6 +192,25 @@ describe("one restore at a time (PIL-D7-OBNOVA)", () => {
     expect(document.querySelector("[role=alert]")).toBeNull();
     await finish({ kind: "pending" });
     expect(labels()).toEqual([["false", text.restoredPending(2)]]);
+  });
+
+  it("an answer that comes after the version was left stands on the list, by the version's name; one read in the view does not follow", async () => {
+    const { finish } = slowPort();
+    await open();
+    await restore(1);
+    // A restore already sent is not called off by leaving, so nothing on the bar says "Odustani" meanwhile.
+    expect(button(text.cancel)).toBeUndefined();
+    await press(button(t.back));
+    expect(document.querySelector("dialog [role=alert]")).toBeNull();
+    await finish({ kind: "unavailable" });
+    expect(document.querySelector("dialog [role=alert]")?.textContent).toBe(text.notRestored("Verzija 1", text.refusal.unavailable));
+    await press(row(1));
+    await press(button(text.cancel));
+    expect(document.querySelector("dialog [role=alert]")).toBeNull();
+    await restore(1);
+    await finish({ kind: "unavailable" });
+    await press(button(text.cancel));
+    expect(document.querySelector("dialog [role=alert]")).toBeNull();
   });
 
   it("a stale answer reads the list again and the next try starts from the new head", async () => {

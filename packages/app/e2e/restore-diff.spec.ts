@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { fakeBlock, fakeDocument } from "../src/host/student/time-machine/fake-port";
 import { generatedServer } from "./viz/server";
 
 const VERSIONS = [
@@ -13,10 +14,7 @@ const VERSIONS = [
   { kind: "submission", revision: 4, savedMinute: "2026-11-04T10:00:00.000Z", afterDeadline: false },
 ];
 const PARAGRAPH = "Ogledni odlomak koji se vraća iz ranije verzije.";
-const DOCUMENT = JSON.stringify({ schemaVersion: 2, nodes: [
-  { type: "heading", children: [{ type: "text", text: "Uvod" }] },
-  { type: "paragraph", children: [{ type: "text", text: PARAGRAPH }] },
-] });
+const DOCUMENT = fakeDocument([fakeBlock(1, "Uvod", 1), fakeBlock(2, PARAGRAPH)]);
 
 async function openEditor(page: Page) {
   const restores: string[] = [];
@@ -65,7 +63,7 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
         const dialog = await openHistory(page);
         await dialog.getByRole("button", { name: /^Prije prerade uvoda/ }).click();
         await expect(dialog.getByRole("heading", { level: 2, name: /^Prije prerade uvoda, 0?2\. ?11\. ?2026\./ })).toBeVisible();
-        const change = dialog.getByRole("article");
+        const change = dialog.locator("[data-current-comparison]");
         await expect(change).toContainText(/Dodano \d+ odlom/);
         await expect(change.locator("ins").first()).toBeVisible();
         await expect(dialog.getByText("ništa se ne briše")).toHaveCount(1);

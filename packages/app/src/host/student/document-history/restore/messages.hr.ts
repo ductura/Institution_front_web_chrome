@@ -10,6 +10,8 @@ export const restoreMessages = {
   // RESTORE-ODBIJENO-PORUKA-WEB: the server answered it will never take this restore label.
   refused: "Tekst je vraćen i spremljen na poslužitelju, ali vraćanje nije moguće označiti u povijesti.",
   confirmedLater: (from: number): string => `Poslužitelj je potvrdio spremanje. Verzija ${from} vraćena je kao nova verzija rada.`,
+  /** On the list, when the answer came after the version was left. */
+  notRestored: (name: string, why: string): string => `${name} nije vraćena. ${why}`,
   /** Why no new version was made. */
   refusal: {
     stale: "Rad je u međuvremenu promijenjen. Pokušajte ponovno.",
