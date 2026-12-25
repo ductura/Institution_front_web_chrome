@@ -162,7 +162,7 @@ describe("LM-E1-WEB local .docx", () => {
 
     it("marks no row as whole in a Word file's table with a row that may be taller than a page, so no text is cut off", async () => {
       // Seven narrow columns, where each of these words takes two lines: 20 of them surely fit a page, 28 may not.
-      const row = (count: number) => [Array.from({ length: count }, () => "izmišljenost").join(" "), "", "", "", "", "", ""];
+      const row = (count: number) => [Array.from({ length: count }, () => "zrakoplovac").join(" "), "", "", "", "", "", ""];
       const head = ["A", "", "", "", "", "", ""];
       const count = async (tag: string, extra: object) => (await docxOf([table(extra)])).body.split(`<w:${tag}/>`).length - 1;
       const marked = (extra: object) => count("cantSplit", extra);
