@@ -3,7 +3,7 @@
 // document, so what others saved meanwhile needs no new form of the record.
 // Nothing in the app uses this yet. Until IP-5 keeps the frozen shipment in the journal, it does not outlive the tab.
 import type { Editor } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { AttrStep, ReplaceStep, type Step, type StepMap } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
@@ -91,11 +91,14 @@ const brought = (steps: readonly Step[]): string => {
 const isWhole = ({ noted, steps }: { noted: { whole: string | null }; steps: readonly Step[] }) =>
   noted.whole === null || (noted.whole !== "" && brought(steps) === noted.whole);
 
-/** Letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
+/** Whether a place stands between the two halves of one letter, where the format allows none. */
+const splitsLetter = ({ nodeBefore, nodeAfter }: ResolvedPos) => /[\ud800-\udbff]$/.test(nodeBefore?.text ?? "") && /^[\udc00-\udfff]/.test(nodeAfter?.text ?? "");
+/** Whole letters put in or taken out inside one paragraph: the format has no rule they could break once they are written. */
 const isTyping = ({ steps, docs }: CapturedChange) => steps.every((step, i) => {
   if (!(step instanceof ReplaceStep) || step.slice.openStart + step.slice.openEnd > 0) return false;
   const $from = docs[i]!.resolve(step.from);
-  let text = $from.parent.isTextblock && $from.sameParent(docs[i]!.resolve(step.to));
+  const $to = docs[i]!.resolve(step.to);
+  let text = $from.parent.isTextblock && $from.sameParent($to) && !splitsLetter($from) && !splitsLetter($to);
   step.slice.content.forEach((node) => { text &&= node.isText; });
   return text;
 });
@@ -128,7 +131,9 @@ function asOneReplacement(change: Moving): Moving | null {
   let covered = from;
   for (const range of touched.sort((a, b) => a.from - b.from)) if (range.from <= covered) covered = Math.max(covered, range.to);
   if (covered < to) return null;
-  return { ...change, steps: [new ReplaceStep(from, to, change.after.slice(from, toAfter))], docs: [before] };
+  // The difference may begin or end between the halves of a letter: then that letter is written whole.
+  const [start, more] = [from - Number(splitsLetter(before.resolve(from))), Number(splitsLetter(before.resolve(to)))];
+  return { ...change, steps: [new ReplaceStep(start, to + more, change.after.slice(start, toAfter + more))], docs: [before] };
 }
 
 export class UnsentChanges {

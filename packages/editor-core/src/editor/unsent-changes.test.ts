@@ -890,6 +890,22 @@ describe("the server's own rules", () => {
     await accepts(server, 5);
   });
 
+  // From the middle of one letter to the middle of the next: what is left is whole, so nothing repairs it (QA of #3072).
+  it.each([4, 5] as const)("v%i: a deletion that cuts two letters in half does not stop what follows", async (version) => {
+    const server = new Server();
+    const ana = writer("ana", server, WORK, undefined, undefined, version);
+    const pos = at(ana.doc(), 1);
+    ana.type("a😀😁b", pos);
+    await ana.settle();
+    ana.edit((tr) => tr.delete(pos + 2, pos + 4));
+    ana.type("dalje ", at(ana.doc(), 0));
+    await ana.settle();
+    expect([ana.unsent.refused, ana.unsent.takeReturned(), ana.text()]).toEqual([null, [], "dalje Prvi odlomak.|a😁bDrugi odlomak.|Treći odlomak."]);
+    expect(server.events.map(texts).join("")).toContain("dalje ");
+    await agree(server, ana);
+    await accepts(server, version);
+  });
+
   it("typing is sent without the replay, and any other change after it", async () => {
     let replays = 0;
     const inThread = computeInThread(replayerFor(5));
