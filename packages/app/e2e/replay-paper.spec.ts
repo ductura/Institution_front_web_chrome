@@ -64,9 +64,9 @@ async function sheetOf(page: Page, article: string, body: string) {
   }, [article, body] as const);
 }
 
-for (const paper of ["light", "dark"] as const) for (const width of [390, 768, 1024, 1440]) {
+for (const paper of ["light", "dark"] as const) for (const width of [370, 390, 768, 1024, 1440]) {
   test(`the same work has the same pages in the editor and in the replay, ${paper} sheet, ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: width < 400 ? 844 : 900 });
     await page.addInitScript((sheet) => localStorage.setItem("ductus.sheetTheme", sheet), paper);
     const work = await longWork({ tables: true });
 

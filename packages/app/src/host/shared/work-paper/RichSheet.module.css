@@ -1,5 +1,6 @@
 .block { max-width:100%; min-width:0; overflow-x:auto; margin:1em 0; }
-/* A table has the editor's look, which is the browser's own; only one too wide for the page is moved on its own. */
+/* A table has the editor's look, which is the browser's own; only one too wide for the page is moved on its own.
+   The source stands outside: inside, the space below it would count as the table's height and the pages would break earlier than the editor's. */
 .table { max-width:100%; min-width:0; overflow-x:auto; }
 .table table[data-stripes=true] tbody tr:nth-child(even) { background:color-mix(in srgb,currentColor 5%,transparent); }
 .block hr { border:0; border-top:1px dashed currentColor; opacity:.4; }
