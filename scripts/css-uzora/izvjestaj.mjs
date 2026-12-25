@@ -44,6 +44,7 @@ export function verzija(mapa) {
 export async function porijeklo(strana, otisak) {
   if (/^https?:/.test(strana.adresa)) {
     const nasa = verzija(REPO);
+    if (strana.pokrenuto) return `${ocisti(strana.adresa)}, gotova izgradnja (next build + next start), ${strana.pokrenuto.izgradeno ? `izgrađena za ovu usporedbu iz ${nasa?.head ?? "commita koji nije poznat"}` : "zatečena, verzija NIJE POTVRĐENA"}`;
     if (strana.verzija) {
       try {
         const t = await (await fetch(strana.verzija, { signal: AbortSignal.timeout(10_000) })).text();

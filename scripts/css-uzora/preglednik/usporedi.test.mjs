@@ -387,3 +387,11 @@ test("only the exact expected answer is allowed, and it has to happen", async ()
   ima(await uz([x], 'fetch("/nema.json?v=1");fetch("/drugo.json")'), /nije učitano \(404\): drugo\.json/);
   jedan(await uz([x], ""), /očekivani odgovor se nije dogodio/);
 });
+
+test("a page of a development server is never a proof, even with no difference", async () => {
+  const veza = (put) => (t) => t.replace("<script>", `<script>new WebSocket("ws://127.0.0.1:9${put}").onerror=()=>{};`);
+  const razvojna = await prema(veza("/aplikacija/_next/hmr?id=a"));
+  assert.ok(razvojna.nedosegnuto.some((x) => /razvojnom načinu/.test(x)), razvojna.nedosegnuto.join("\n"));
+  const druga = await prema(veza("/api/v1/veza"));
+  assert.ok(!druga.nedosegnuto.some((x) => /razvojnom načinu/.test(x)));
+});

@@ -8,6 +8,7 @@ import { Zbirka, ostaciUzora, precaci, primijeniOdstupanja, spari, usporediPokre
 import { ocisti, zakljucak } from "./izvjestaj.mjs";
 import { mete } from "./pravila.mjs";
 import { posluzi } from "./posluzitelj.mjs";
+import { jeNasa, jeRazvojna } from "./aplikacija.mjs";
 import { izborPreglednika, nadjiOpise, otporan, procitajNaredbu, provjeriOpis, skupniIzlaz } from "./usporedi.mjs";
 
 let broj = 0;
@@ -233,4 +234,18 @@ test("an expected answer names one exact request and says why", () => {
   assert.match(greske(x, x)[0], /samo jedan unos/);
   assert.match(provjeriOpis({ ...osnova, ocekivaniOdgovori: x })[0], /potreban je popis/);
   assert.equal(greske(null).length, 4);
+});
+
+test("our app is built and started for a path of its own, and a development server is recognised", () => {
+  for (const x of ["/aplikacija", "/aplikacija/student?a=1", "/aplikacija#b"]) assert.ok(jeNasa(x), x);
+  for (const x of ["/aplikacijax", "/home/aplikacija/a.html", "http://127.0.0.1:5191/aplikacija/"]) assert.ok(!jeNasa(x), x);
+  for (const x of ["ws://127.0.0.1:5173/aplikacija/_next/hmr?id=a", "ws://127.0.0.1:5173/_next/webpack-hmr", "http://127.0.0.1:5174/@vite/client"]) assert.ok(jeRazvojna(x), x);
+  for (const x of ["http://127.0.0.1:5191/aplikacija/_next/static/chunks/turbopack-3uvq.js", "wss://a.hr/api/v1/hmr"]) assert.ok(!jeRazvojna(x), x);
+  assert.deepEqual(procitajNaredbu(["a.usporedba.json", "--bez-izgradnje"]), { putanje: ["a.usporedba.json"], z: { "bez-izgradnje": true }, greske: [] });
+});
+
+test("a description may not point at a module's class, whose name a finished build shortens", () => {
+  const opis = (selektor) => ({ uzor: { adresa: "a.html" }, nas: { adresa: "/aplikacija" }, odstupanja: [{ selektor, svojstvo: "pokret", razlog: "r" }] });
+  for (const x of ["[class*=RouteLoading]", ".a, [ class ^= 'Forms-module' ]", "[class~=x]"]) assert.match(provjeriOpis(opis(x))[0] ?? "", /gotovoj izgradnji/, x);
+  assert.deepEqual(provjeriOpis(opis("[aria-busy=true], [data-ulaz], .fr-logo")), []);
 });

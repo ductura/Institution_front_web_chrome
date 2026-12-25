@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { animacije, fokusirani, kontrole, odMisa, pokazivac, pomicni, popisi, postavljena, skripte, smiri, stabla, stilovi, tekstovi, tocka, uvod, vidljiviTekst, zaboraviPrijelaze } from "./popis.mjs";
 import { dirnuti, mete, osjetljivi, pokusaji, pravila, slusaciIzvana } from "./pravila.mjs";
+import { jeRazvojna } from "./aplikacija.mjs";
 import { posluzi } from "./posluzitelj.mjs";
 
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -27,6 +28,8 @@ const poruka = (e) => String(e.message ?? e).split("\n")[0];
 const bezAdrese = (t) => t.replace(/https?:\/\/[^\s"')]+/g, (x) => x.split(/[?#]/)[0].split("/").pop() || "/").split("\n")[0];
 
 export class Strana {
+  /** Stranicu daje razvojni poslužitelj, a ne gotova izgradnja. */
+  razvojna = false;
   #kontekst; #dogadaji = []; #konzola = []; #uTijeku = new Set(); #mis = null; #pocetak = null;
 
   /**
@@ -59,7 +62,8 @@ export class Strana {
         const status = /^Failed to load resource: the server responded with a status of (\d{3})\b/.exec(m.text());
         if (!status || ocekivan(m.location().url, Number(status[1])) < 0) s.#konzola.push(bezAdrese(m.text()));
       });
-      str.on("request", (r) => { if (!["eventsource", "websocket", "media"].includes(r.resourceType())) s.#uTijeku.add(r); });
+      str.on("websocket", (w) => { if (jeRazvojna(w.url())) s.razvojna = true; });
+      str.on("request", (r) => { if (jeRazvojna(r.url())) s.razvojna = true; if (!["eventsource", "websocket", "media"].includes(r.resourceType())) s.#uTijeku.add(r); });
       for (const kraj of ["requestfinished", "requestfailed"]) str.on(kraj, (r) => s.#uTijeku.delete(r));
       str.on("requestfailed", (r) => s.#konzola.push(`nije učitano: ${bezAdrese(r.url())}`));
       str.on("response", (r) => {
