@@ -16,6 +16,7 @@ const css = {
 };
 const GLOBALS = read("../tokens/globals.css");
 const LAYER = read("../tokens/prototype.css");
+const TOKENS = read("../tokens/tokens.css");
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -52,7 +53,6 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     ["drawer", ".drawer", null],
     ["toast", ".toast", "var(--radius-card)"],
     ["popover", ".popover", "var(--radius-card)"],
-    ["menu", ".menu", "var(--radius-card)"],
     ["picker", ".popup", "var(--radius-card)"],
   ] as const;
 
@@ -96,17 +96,33 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
     expect(contrast(rgb(value(root, "--error")), modal)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("floats the drawer, toast, popover and menu on glass-float", () => {
-    for (const [key, selector] of [["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"], ["menu", ".menu"]] as const) {
+  it("floats the drawer, toast and popover on glass-float", () => {
+    for (const [key, selector] of [["drawer", ".drawer"], ["toast", ".toast"], ["popover", ".popover"]] as const) {
       expect(value(decls(css[key], selector), "box-shadow")).toBe("var(--glass-sheen), var(--glass-float)");
     }
   });
 
-  it("keeps the menu glass everywhere but on a plate, where it is opaque in the plate's colour", () => {
-    expect(decls(css.menu, ".menu")).not.toMatch(/--menu-(ground|shadow)/u);
-    const plate = decls(css.menu, '.menu[data-ground="plate"]');
-    expect(value(plate, "background")).toBe("var(--menu-ground)");
-    expect(value(plate, "box-shadow")).toBe("var(--menu-shadow)");
+  // ED-IZBORNIK-IZGLED (Daniel, 25 Dec 2026): the menu is near black like the bar, not grey glass.
+  it("draws the menu opaque in the one colour of every menu and plate, without blur", () => {
+    const menu = decls(css.menu, ".menu");
+    expect(value(menu, "background")).toBe("var(--menu-ground)");
+    expect(value(menu, "box-shadow")).toBe("var(--menu-shadow)");
+    expect(css.menu).not.toMatch(/glass-(fill|raised|blur|sheen|float)|backdrop-filter/u);
+    const dark = decls(TOKENS.slice(TOKENS.indexOf("/* Every menu")), ":root");
+    expect(value(dark, "--menu-ground")).toBe("#191a1a");
+    // The third ink and the gold of the choice that holds, in both themes: the menu is opaque, so nothing shines through.
+    for (const [ink, ground] of [["#c9c5bb", "#191a1a"], ["#5c5a54", "#faf9f6"], [value(decls(GLOBALS, ":root"), "--accent"), "#191a1a"], ["#806529", "#faf9f6"]]) expect(contrast(rgb(ink!), rgb(ground!))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("stands on the same near-black ground in the dark editor, whichever window it is", () => {
+    const editor = ':global(:root[data-editor-look]:not([data-theme="light"]))';
+    for (const [key, selector] of [["drawer", ".drawer:not(.inline)"], ["picker", ".popup"], ["toast", ".toast"]] as const) {
+      expect(value(decls(css[key], `${editor} ${selector}`), "background"), key).toBe("var(--menu-ground)");
+    }
+    expect(css.dialog.match(/background: var\(--menu-ground\);/gu)).toHaveLength(1);
+    const look = read("../../../app/src/host/editor/shell/prototype-look.css");
+    expect(value(decls(look, ':root[data-editor-look]:not([data-theme="light"])'), "--raised")).toBe("var(--menu-ground)");
+    expect(look).not.toMatch(/--menu-ground:/u);
   });
 
   it("blurs the dialog and drawer on an isolated layer, so a fixed popover inside keeps the viewport", () => {
@@ -135,7 +151,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
   });
 
   it("uses no accent as text on glass-raised (3.51 : 1 over the white sheet in the dark theme)", () => {
-    for (const source of Object.values(css)) expect(source).not.toMatch(/(^|[;\s{])color:\s*var\(--accent\)/);
+    for (const [name, source] of Object.entries(css)) if (name !== "menu") expect(source, name).not.toMatch(/(^|[;\s{])color:\s*var\(--accent\)/);
   });
 
   it("keeps ink-3, the error text and field-rule readable on dark glass-raised over the white sheet", () => {

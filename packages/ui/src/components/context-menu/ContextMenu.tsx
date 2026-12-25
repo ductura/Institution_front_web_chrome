@@ -16,8 +16,6 @@ export type ContextMenuProps = {
   followAnchor?: boolean;
   /** Its own rule for where it stands, from its size and the window's (viewport pixels); by default at `anchor`. */
   place?: (size: { width: number; height: number }, viewport: { width: number; height: number }) => Point;
-  /** "plate": opaque, in the colour of the plate it opens from; glass by default. */
-  ground?: "plate";
   onSelect: (id: string) => void;
   onClose: () => void;
 };
@@ -52,7 +50,7 @@ function ownPx(at: Placed, menu: Element): Placed {
  * over the enabled items (disabled ones are shown but skipped and do nothing), Enter or Space
  * picks, Escape and Tab close it, and the focus goes back to what had it.
  */
-export function ContextMenu({ anchor, entries, label, followAnchor = false, place, ground, onSelect, onClose }: ContextMenuProps) {
+export function ContextMenu({ anchor, entries, label, followAnchor = false, place, onSelect, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
   const attached = useRef<{ anchor: Point; rect: DOMRect } | null>(null);
@@ -167,7 +165,6 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, plac
       aria-label={label}
       className={styles.menu}
       data-placed={visible || undefined}
-      data-ground={ground}
       style={menuStyle(placed ?? anchor, placed === null)}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
