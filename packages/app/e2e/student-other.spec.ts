@@ -35,6 +35,27 @@ test("the access log of a work in progress reads as unavailable, never an empty 
   await expect(page.getByText("Dnevnik trenutačno nije moguće učitati.", { exact: false })).toBeVisible();
 });
 
+// OC-84: from the replay of a draft to who opened it, by keyboard, on a narrow screen; nothing is opened or written for it.
+test("a draft's replay leads to who opened the work", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await student(page, "in_progress");
+  await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works: [DRAFT] } }));
+  await page.route("**/api/v1/evidence/replay", route => route.fulfill({ status: 503, json: { code: "unavailable" } }));
+  await page.route(`**/api/v1/works/${DRAFT.workId}/access*`, route => route.fulfill({ json: { days: [{ date: "2026-11-10", entries: [
+    { id: "5b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01", at: "2026-11-10T13:10:00.000Z", role: "mentor", surface: "replay", reader: null },
+  ] }], next: null, continued: false } }));
+  const mutations: string[] = [];
+  page.on("request", r => { if (r.method() !== "GET" && !r.url().endsWith("/evidence/replay")) mutations.push(r.url()); });
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}/reprodukcija`);
+  const link = page.getByRole("link", { name: "Tko je otvorio Vaš rad" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Tko je otvorio Vaš rad" })).toBeVisible();
+  await expect(page.locator(".access-log__row")).toContainText("Mentor");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(mutations.filter(url => !url.includes("/client-errors"))).toEqual([]);
+});
+
 test("the replay of a work not started says so", async ({ page }) => {
   await student(page, "not_started");
   await page.goto(`/aplikacija/student/radni-prostor/${ID}/reprodukcija`);

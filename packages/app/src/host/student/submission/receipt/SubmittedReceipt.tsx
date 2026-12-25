@@ -22,6 +22,7 @@ import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
 import { replayLink } from "../../../shared/replay-entry/entry";
+import { studentHostHr } from "../../i18n/messages.hr.ts";
 import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
 import { historyText } from "../history/messages.hr";
@@ -114,6 +115,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
         </div>}>
         <a href={screen.workHref}>Otvori rad</a>
         <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
+        <a href={screen.workHref + "/dnevnik-pristupa"}>{studentHostHr.accessLog.title}</a>
         <a href="#potvrda-rada">Potvrda predaje</a>
         <a href="#povijest-predaja">{historyText.title}</a>
       </SubmittedOverview>

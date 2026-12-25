@@ -182,6 +182,7 @@ export const studentHostHr = {
       process_summary: "Sažetak procesa",
       fast_path: "Brz put",
       replay: "Reprodukcija",
+      declaration: "Izjava uz rad",
       unknown: "Drugi prikaz rada",
     },
   },

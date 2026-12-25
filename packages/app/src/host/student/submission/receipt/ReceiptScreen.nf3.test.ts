@@ -197,7 +197,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(tools.hidden).toBe(false);
     expect([...tools.querySelectorAll("a")].map(a => a.getAttribute("href"))).toEqual([
-      "/w/reprodukcija?iz=receipt", "/w", "/w/podrijetlo-teksta", "#potvrda-rada", "#povijest-predaja",
+      "/w/reprodukcija?iz=receipt", "/w", "/w/podrijetlo-teksta", "/w/dnevnik-pristupa", "#potvrda-rada", "#povijest-predaja",
     ]);
     const history = link("Moje predaje");
     history.focus();

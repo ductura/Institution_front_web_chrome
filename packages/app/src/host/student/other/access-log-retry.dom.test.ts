@@ -33,7 +33,7 @@ const UP: Record<string, Answer> = {
   "student.assignments.get": ok({ courses: [{ id: "c", name: "Kolegij", assignments: [{ id: A, title: "Esej", dueAt: null, noticeFirst: false }] }] }),
   "student.mentored-assignments.get": ok({ assignments: [] }),
   "student.assignment-work.get": ok({ assignments: [{ assignmentId: A, workState: "submitted" }] }),
-  "student.access-log.get": ok({ entries: [], next: null, continued: false }),
+  "work.access.get": ok({ days: [], next: null, continued: false }),
 };
 
 describe("the retry of the student's access log", () => {
@@ -45,7 +45,7 @@ describe("the retry of the student's access log", () => {
   beforeEach(() => { api.asked = []; host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
-  it.each(["student.assignment-work.get", "student.access-log.get"])("reads again when %s failed, and says so while it does", async (failing) => {
+  it.each(["student.assignment-work.get", "work.access.get"])("reads again when %s failed, and says so while it does", async (failing) => {
     let down = true;
     api.answer = (id) => (down && id === failing ? DOWN : UP[id]);
     await act(async () => { root.render(h(AccessLogPage, { assignmentId: A, cursor: null })); });
@@ -58,19 +58,38 @@ describe("the retry of the student's access log", () => {
     expect(retry()).toBeUndefined();
     await settle();
     expect(reads(failing)).toBe(before + 1);
-    expect(reads("student.access-log.get")).toBeGreaterThan(0);
+    expect(reads("work.access.get")).toBeGreaterThan(0);
     expect(retry()).toBeUndefined();
     expect(host.textContent).not.toContain(t.accessLog.loading);
     expect(host.textContent).toContain(t.accessLog.empty);
   });
 
+  // OC-84: the log of a work being written was never read; the page always said it could not be loaded.
+  it("reads the log of a work in progress, from the student's own list, whatever its notice says now", async () => {
+    const row = { assignmentId: A, workId: "izmisljeni-rad-0001", state: "in_progress", submittedAt: null, noticeChangedSinceSeen: true };
+    const draft = (works: unknown[]): Record<string, unknown> => ({ ...UP,
+      "student.assignment-work.get": ok({ assignments: [{ assignmentId: A, workState: "in_progress" }] }),
+      "student-work.works.get": ok({ works }) });
+    api.answer = (id) => draft([row])[id];
+    await act(async () => { root.render(h(AccessLogPage, { assignmentId: A, cursor: null })); });
+    await settle();
+    expect(reads("work.access.get")).toBe(1);
+    expect(host.textContent).toContain(t.accessLog.empty);
+    act(() => root.unmount()); root = createRoot(host); api.asked = [];
+    api.answer = (id) => draft([row, { ...row, workId: "izmisljeni-rad-0002" }])[id];
+    await act(async () => { root.render(h(AccessLogPage, { assignmentId: A, cursor: null })); });
+    await settle();
+    expect(reads("work.access.get")).toBe(0);
+    expect(retry()).toBeDefined();
+  });
+
   it("stays an honest failure when the second read fails too", async () => {
-    api.answer = (id) => (id === "student.access-log.get" ? DOWN : UP[id]);
+    api.answer = (id) => (id === "work.access.get" ? DOWN : UP[id]);
     await act(async () => { root.render(h(AccessLogPage, { assignmentId: A, cursor: null })); });
     await settle();
     await act(async () => retry()!.click());
     await settle();
-    expect(reads("student.access-log.get")).toBe(2);
+    expect(reads("work.access.get")).toBe(2);
     expect(retry()).toBeDefined();
     expect(host.textContent).not.toContain(t.accessLog.empty);
   });

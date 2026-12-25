@@ -6,7 +6,7 @@ import { zagrebWall } from "../../../../../../src/components/i18n/zagreb.ts";
  * first (PRODUCT §5 rule 17), adapted from Ductus
  * src/domain/privacy/access-log-days.ts (DAN-294). Each stored opening is one
  * row of five minutes; rows are never merged and nothing is counted or timed
- * (D-274 MQ10). The entries are student.access-log.get as createApi() checked
+ * (D-274 MQ10). The entries are work.access.get as createApi() checked
  * them against the contract (id, the five-minute `at`, the enums with
  * `unknown`, the name pair or null), so nothing is checked twice here. The
  * log is read page by page (`next`, `continued`), never merged across pages.
@@ -15,9 +15,9 @@ import { zagrebWall } from "../../../../../../src/components/i18n/zagreb.ts";
 const WINDOW_MS = 5 * 60_000;
 
 export type AccessLogRole = "teacher" | "mentor" | "seminar_teacher" | "unknown";
-export type AccessLogSurface = "live_view" | "process_summary" | "fast_path" | "replay" | "submitted_text" | "unknown";
+export type AccessLogSurface = "live_view" | "process_summary" | "fast_path" | "replay" | "submitted_text" | "declaration" | "unknown";
 
-/** One entry of student.access-log.get. */
+/** One entry of work.access.get. */
 export type AccessLogEntry = {
   id: string;
   /** The window's start, `2026-11-10T13:10:00.000Z`. */

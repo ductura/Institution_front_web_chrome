@@ -5,13 +5,11 @@ import { accessLogDaysOf, type AccessLogDay } from "./days";
 
 /**
  * WEB-13 (S-42 over the v1 contract): the student's own access log, through the
- * contract only. The page knows the assignment; student.access-log.get wants
- * the work (documentId). The contract has no read-only route from one to the
- * other, and evidence.open.post opens the document and has side effects, so
- * it is never used for this (orchestrator, #87 c.7010793472). Until the
- * server adds that route the page shows the log as unavailable without any
- * call; readAccessLogPage is the read it will use. Another student's work,
- * an unknown one and a refusal read the same "not found" (C-23).
+ * contract only. OC-84: read from work.access.get, which also names an opened
+ * declaration; student.access-log.get calls that "unknown". evidence.open.post
+ * opens the document and has side effects, so it is never used for this
+ * (orchestrator, #87 c.7010793472). Another student's work, an unknown one and
+ * a refusal read the same "not found" (C-23).
  */
 
 type Api = ReturnType<typeof createApi>;
@@ -54,7 +52,7 @@ const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expire
 
 /** One page of the log of the work `documentId`; `read` is createApi(). */
 export async function readAccessLogPage(read: Api, documentId: string, cursor: AccessLogCursor | null): Promise<AccessLogRead> {
-  const log = await read("student.access-log.get", {
+  const log = await read("work.access.get", {
     params: { documentId },
     query: cursor === null ? {} : { beforeAt: cursor.beforeAt, beforeId: cursor.beforeId },
     body: undefined,
@@ -64,5 +62,5 @@ export async function readAccessLogPage(read: Api, documentId: string, cursor: A
     if (log.status === 403 || log.status === 404) return { kind: "notFound" };
     return { kind: "unavailable" };
   }
-  return { kind: "ok", days: accessLogDaysOf(log.body.entries), next: log.body.next, continued: log.body.continued };
+  return { kind: "ok", days: accessLogDaysOf(log.body.days.flatMap((day) => day.entries)), next: log.body.next, continued: log.body.continued };
 }

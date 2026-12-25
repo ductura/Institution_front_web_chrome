@@ -252,13 +252,13 @@ test.describe("dnevnik pristupa", () => {
       const result = server.answer("student", req.method(), path, req.postData());
       return result === "hang" ? undefined : route.fulfill(result);
     });
-    await page.route(`**/api/v1/student/works/${DOKUMENT_T1}/access-log*`, (route) => route.fulfill(answer()));
+    await page.route(`**/api/v1/works/${DOKUMENT_T1}/access*`, (route) => route.fulfill(answer()));
   };
 
   test("the student reads who opened the work, when and what", async ({ page }, info) => {
-    await log(page, () => ({ json: { entries: [
-      entry(1, "2026-11-05T13:10:00.000Z", "teacher", "live_view", "Petar"),
-      entry(2, "2026-11-04T08:30:00.000Z", "mentor", "submitted_text", "Jana"),
+    await log(page, () => ({ json: { days: [
+      { date: "2026-11-05", entries: [entry(1, "2026-11-05T13:10:00.000Z", "teacher", "declaration", "Petar")] },
+      { date: "2026-11-04", entries: [entry(2, "2026-11-04T08:30:00.000Z", "mentor", "submitted_text", "Jana")] },
     ], next: null, continued: false } }));
     await page.goto(LOG);
     await expect(page.getByRole("heading", { level: 1, name: "Tko je otvorio Vaš rad" })).toBeVisible();
@@ -267,7 +267,7 @@ test.describe("dnevnik pristupa", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("Petar Ogledni");
     await expect(rows.nth(0)).toContainText("nastavnik kolegija");
-    await expect(rows.nth(0)).toContainText("Rad uživo");
+    await expect(rows.nth(0)).toContainText("Izjava uz rad");
     await expect(rows.nth(0).locator("time")).toHaveText("14:10–14:15");
     await expect(rows.nth(1)).toContainText("Jana Ogledni");
     await expect(rows.nth(1)).toContainText("mentor");
@@ -282,7 +282,7 @@ test.describe("dnevnik pristupa", () => {
 
   test("a log that cannot be read is not an empty log", async ({ page }) => {
     let failing = true;
-    await log(page, () => failing ? UNAVAILABLE : { json: { entries: [], next: null, continued: false } });
+    await log(page, () => failing ? UNAVAILABLE : { json: { days: [], next: null, continued: false } });
     await page.goto(LOG);
     const empty = main(page).getByText("Vaš rad još nitko nije otvorio.", { exact: false });
     await expect(main(page).getByText("Dnevnik trenutačno nije moguće učitati. To ne utječe na upisivanje pristupa.")).toBeVisible();

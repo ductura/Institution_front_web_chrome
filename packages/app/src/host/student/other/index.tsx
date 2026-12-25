@@ -75,7 +75,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
-      if ((page === "reprodukcija" || page === "podrijetlo-teksta") && read.workState === "in_progress") {
+      if (page !== "razgovor-o-radu" && read.workState === "in_progress") {
         const list = await client("student-work.works.get", NONE).catch(() => UNREACHED);
         if (!live) return;
         if (!list.ok) {
@@ -84,7 +84,9 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
         }
         const own = list.body.works.filter(w => w.assignmentId === assignmentId);
         const row = own.length === 1 ? own[0] : undefined;
-        if (!row || row.state !== "in_progress" || row.submittedAt !== null || row.noticeChangedSinceSeen) {
+        if (!row || row.state !== "in_progress" || row.submittedAt !== null
+          // Who opened the work is told whatever the notice says now; the views of the record wait for it.
+          || (row.noticeChangedSinceSeen && page !== "dnevnik-pristupa")) {
           return setShown({ kind: "unavailable" });
         }
         const documentId = publishedDocumentIdOf(assignmentId, own);
@@ -216,8 +218,9 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <StudentReplay assignmentId={work.assignmentId} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
-      submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
+    body = <><StudentReplay assignmentId={work.assignmentId} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
+      submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />
+      <p><a href={appHref(base, workPagePath(work.assignmentId, "dnevnik-pristupa"))}>{t.accessLog.title}</a></p></>;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;
 }
