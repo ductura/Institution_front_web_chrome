@@ -20,6 +20,9 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: stagingOrigin(process.env.STAGING_URL),
     serviceWorkers: 'block',
+    // Vercel adds its toolbar to a preview deployment; the app's CSP blocks it and each page would report that.
+    // With this header Vercel leaves it out (vercel.com/docs/vercel-toolbar/managing-toolbar).
+    extraHTTPHeaders: { 'x-vercel-skip-toolbar': '1' },
     trace: 'off',
     screenshot: 'off',
     video: 'off',
