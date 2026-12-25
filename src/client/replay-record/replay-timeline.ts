@@ -23,6 +23,7 @@ import type {
   EvidencePasteExternalV4,
   EvidenceSegmentV2,
   EvidenceSourceV2,
+  EvidenceSourceV4,
   EvidenceStepFormat,
 } from "@/domain/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
@@ -76,6 +77,22 @@ export interface ReplayStepReplayer<TDocument> {
 
 export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "structure";
 
+export type ReplayEvidenceKind = "observed" | "imported";
+
+/**
+ * The signed sources that are not an observed input (D-44, D-198): text from a file is imported, never observed.
+ * `unattributed` is also how an ordinary import of a file is written, and `ai-transfer` is a kind of its own
+ * (evidence-segment-v4), so neither says one of the two. Every other source is an observed input, one like another
+ * (D-343); the test goes through all of them, so a new source has to be decided there.
+ */
+const NOT_OBSERVED: Readonly<Partial<Record<EvidenceSourceV4, ReplayEvidenceKind | null>>> = { import: "imported", unattributed: null, "ai-transfer": null };
+
+/** R-61: the kind of evidence a signed source says, or null where the record does not say it. */
+export const evidenceKindOf = (source: EvidenceSourceV4): ReplayEvidenceKind | null => {
+  const kind = NOT_OBSERVED[source];
+  return kind === undefined ? "observed" : kind;
+};
+
 /** Explanatory metadata only. The signed source, steps and hashes never change.
  * Never pass a private quote or the suggestion identifier to either player. */
 export type ReplayAnnotation = {
@@ -93,7 +110,8 @@ export type ReplayChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
   pasteExternal?: EvidencePasteExternalV4;
-  evidenceKind: "observed";
+  /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
+  evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
   minute: { from: string; to: string };
   blockIds: readonly string[];
@@ -345,6 +363,7 @@ export async function buildReplayTimeline<TDocument>(
           // A closed paste of blocks is recorded as one replace followed by
           // nodeId assignments. They must not count as separate Studio imports.
           let assigningStudioIds = false;
+          const evidenceKind = evidenceKindOf(event.source);
           let step = 0;
           for await (const applied of replayer.steps(current as TDocument, event)) {
             const recorded = parsed.steps[step];
@@ -371,7 +390,7 @@ export async function buildReplayTimeline<TDocument>(
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
-              evidenceKind: "observed",
+              ...(evidenceKind !== null && { evidenceKind }),
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
               segment: segmentIndex,

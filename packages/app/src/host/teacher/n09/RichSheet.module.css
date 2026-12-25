@@ -1,8 +1,0 @@
-.block { max-width:100%; min-width:0; overflow-x:auto; }
-.block:not([data-rich="table"]) { margin:1em 0; }
-/* The look of a table is that of every sheet (host/editor/table/table-sheet.css). */
-.block td, .block th { white-space:pre-wrap; }
-.block table[data-stripes=true] tbody tr:nth-child(even) { background:color-mix(in srgb,currentColor 5%,transparent); }
-.block hr { border:0; border-top:1px dashed currentColor; opacity:.4; }
-.block aside { border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; padding:1em; }
-.block pre { white-space:pre-wrap; overflow-wrap:anywhere; }

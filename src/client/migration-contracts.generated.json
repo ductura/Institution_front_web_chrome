@@ -75475,6 +75475,74 @@
                               ]
                             }
                           },
+                          "verticalAlign": {
+                            "anyOf": [
+                              {
+                                "const": "center",
+                                "type": "string"
+                              },
+                              {
+                                "const": "bottom",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "cellAligns": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "column",
+                                "row"
+                              ],
+                              "properties": {
+                                "column": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                },
+                                "row": {
+                                  "minimum": 0,
+                                  "maximum": 2999,
+                                  "type": "integer"
+                                },
+                                "horizontal": {
+                                  "anyOf": [
+                                    {
+                                      "const": "left",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "center",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "right",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "vertical": {
+                                  "anyOf": [
+                                    {
+                                      "const": "top",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "center",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "bottom",
+                                      "type": "string"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
                           "cellFills": {
                             "type": "array",
                             "items": {

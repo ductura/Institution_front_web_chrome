@@ -1,7 +1,7 @@
 "use client";
 
-// The replay's sheet cut into pages as the editor's: the same paper (sheet-geometry.ts), the same measures of a block and its lines
-// (block-measure.ts) and the same page breaks (paged.ts). Only what is measured differs: the replay's own paragraphs, not ProseMirror's.
+// A sheet that is only read, cut into pages as the editor's: the same paper (sheet-geometry.ts), the same measures of a block and its lines
+// (block-measure.ts) and the same page breaks (paged.ts). Only what is measured differs: the paragraphs React drew, not ProseMirror's.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { sheetFit, SHEET_TRUE_WIDTH } from "@/components/editor/layout/layout-settings";
@@ -9,7 +9,7 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 import { isIntro, pageNumbers } from "@/components/editor/pages/page-label";
 import { cssZoomOf } from "@ductura/ui";
 
-import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "../../editor/paged/block-measure";
+import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, withoutCuts, type BlockBox } from "../../editor/paged/block-measure";
 import { pageBreaks, reflowsOnPhone, type Block, type Line } from "../../editor/paged/paged";
 import { markSheet, setPhoneSides, setSheetGeometry } from "../../editor/paged/sheet-geometry";
 
@@ -112,7 +112,7 @@ class OutOfTime extends Error {}
 export type KnownLines = WeakMap<HTMLElement, { drawn: string; height: number; lines: readonly Line[] }>;
 
 /** The blocks of the sheet as drawn now, for the editor's `pageBreaks`. Only a plain paragraph is cut between its lines. */
-export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElement, known: KnownLines = new WeakMap(), budget = Infinity): Block[] {
+export function measureBlocks(doms: readonly HTMLElement[], body: HTMLElement, known: KnownLines = new WeakMap(), budget = Infinity): Block[] {
   let until = Infinity;
   const linesFrom = (dom: HTMLElement, box: BlockBox, base: number): Line[] => {
     const drawn = linesKey(dom);
@@ -130,7 +130,7 @@ export function measureReplayBlocks(doms: readonly HTMLElement[], body: HTMLElem
     const heading = HEADING.test(dom.tagName);
     let lines: readonly Line[] | undefined;
     return {
-      pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak",
+      pos: i * SPAN, height: box.height, heading, manual: dom.dataset.rich === "pageBreak" && dom.dataset.diffBlock !== "removed",
       intro: heading && dom.tagName !== "H3" && isIntro(dom.textContent),
       ...(dom.matches("p:not([data-list-item])") && dom.parentElement === body && { lines: () => (lines ??= linesFrom(dom, box, i * SPAN)) }),
     };
@@ -155,8 +155,8 @@ function measure(body: HTMLElement, format: PageFormat, whole: boolean, known: K
   if (!a4) setPhoneSides(sheet, text);
   const doms = blocksIn(body);
   const above = (body.getBoundingClientRect().top - text.getBoundingClientRect().top) / (cssZoomOf(body) || 1) - (parseFloat(getComputedStyle(text).paddingTop) || 0);
-  const { breaks, pages, endFill = 0, introPage } = pageBreaks(measureReplayBlocks(doms, body, known, budget), geometry.height,
-    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" });
+  const { breaks, pages, endFill = 0, introPage } = withoutCuts(sheet, () => pageBreaks(measureBlocks(doms, body, known, budget), geometry.height,
+    { firstUsed: Math.max(0, above), fromIntro: format.numberStart === "intro" }));
   // The editor numbers the title page too; the record has none, but a page keeps the number it has there.
   const { labels } = pageNumbers(pages, introPage, format, true, false);
   const cuts = new Map<string, PageCut[]>();
@@ -256,7 +256,13 @@ export function usePages(body: RefObject<HTMLElement | null>, { format, whole, z
     reading.observe(document.documentElement, { attributes: true, attributeFilter: READING });
     window.addEventListener("resize", afresh);
     void document.fonts?.ready.then(afresh);
-    return () => { reading.disconnect(); window.removeEventListener("resize", afresh); };
+    // A font asked for later than this breaks the lines elsewhere too.
+    document.fonts?.addEventListener?.("loadingdone", afresh);
+    return () => {
+      reading.disconnect();
+      window.removeEventListener("resize", afresh);
+      document.fonts?.removeEventListener?.("loadingdone", afresh);
+    };
   }, [afresh]);
   const paged = useRef(onPaged);
   paged.current = onPaged;

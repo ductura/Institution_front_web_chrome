@@ -779,22 +779,6 @@
   }
 }
 
-/* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair
-   sets its own background and ink, so it reads on either theme of the sheet. */
-.sheet {
-  --rp-type: #dcebcf;
-  --rp-type-ink: #25251f;
-  --rp-replace: #d6e4f6;
-  --rp-replace-ink: #25251f;
-  --rp-suggest: #cdeae7;
-  --rp-suggest-ink: #25251f;
-  --rp-paste: #ecd8f1;
-  --rp-paste-ink: #25251f;
-  --rp-paste-line: #84359a;
-  --rp-del: #f8dfd8;
-  --rp-del-ink: #8b3029;
-}
-
 /* Each kind has its own wash on the paper, the colour of its icon in the list; the caret stands after what the change put in. */
 .typed {
   background: none;
@@ -819,10 +803,6 @@
   background: var(--rp-suggest);
   color: var(--rp-suggest-ink);
 }
-
-/* A new word right after the struck out one: a gap to see, not a character of the work. */
-/* The gap is the margin of the first line only: a cloned margin would indent every line the word runs on to. */
-.pop [data-apart] { margin-inline-start: 0.28em; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 
 .pasted {
   background: var(--rp-paste);
@@ -992,12 +972,6 @@
   white-space: nowrap;
 }
 
-/* Footnotes as on the editor's sheet: a raised number in the text, the note's words at the foot of the page. */
-.noteRef {
-  font-size: 0.7em;
-  line-height: 0;
-}
-
 .popCard .resumePosition {
   display: block;
   min-height: 44px;
@@ -1115,25 +1089,10 @@
 /* In comparison mode removals live on the earlier sheet. */
 .pop[data-compare="on"] .gone { display: none; }
 .pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
-.pop[data-compare="on"] [data-diff] {
-  border-radius: 3px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-/* The two pages use the washes of the kinds, as the single page does; the line under or through the words says which it is. */
-.pop[data-compare="on"] [data-diff="added"] {
-  background: var(--rp-type, #dcebcf);
-  color: var(--rp-type-ink, #25251f);
-  text-decoration: none;
-}
+/* The two pages use the washes of the kinds, as the single page does; plain added and removed are the paper's (Paper.module.css). */
 .pop[data-compare="on"] [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
 .pop[data-compare="on"] [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
 .pop[data-compare="on"] [data-diff="added"][data-by="suggestion"] { background: var(--rp-suggest); color: var(--rp-suggest-ink); }
-.pop[data-compare="on"] [data-diff="removed"] {
-  background: var(--rp-del, #f8dfd8);
-  color: var(--rp-del-ink, #8b3029);
-  text-decoration: line-through;
-}
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
-.pop .sheet .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
+.pop .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
