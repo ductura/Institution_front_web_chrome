@@ -6,6 +6,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
+import { revisionZeroDocumentV4 } from "../../../../../editor-core/src/document/document/revision-zero";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
+import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TEXT_READ_DELAY_MS } from "../left/use-left";
 import { SameElsewhere } from "./SameElsewhere";
 import { expressionOf, nextPlace, samePlaces } from "./same-elsewhere";
@@ -40,6 +44,27 @@ describe("samePlaces", () => {
 });
 
 describe("SameElsewhere", () => {
+  it("counts a footnote and a table as one place each and selects them whole", async () => {
+    const e = (editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV4(revisionZeroDocumentV4()) }));
+    e.view.dispatch(e.state.tr.insertText("Stari mlin.", 1));
+    e.view.dispatch(e.state.tr.insert(12, e.schema.nodes.footnote!.create({ text: "Napomena: mlin, opet mlin." })));
+    e.view.dispatch(e.state.tr.insert(e.state.doc.content.size, e.schema.nodes.table!.create({
+      rows: [["Mlin", "Grad"], ["Stari mlin", ""]], header: true, stripes: false, landscape: false, title: null, source: null,
+      headerFill: null, cellFills: null, merges: null, nodeId: null,
+    })));
+    e.commands.setTextSelection(1);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => root!.render(h(SameElsewhere, { editor: e as never, text: "mlin", onClose: () => {} })));
+    expect(host.textContent).toContain("„mlin” stoji još na 3 mjesta u radu.");
+    const step = async () => {
+      await act(async () => host.querySelector("button")!.click());
+      const { selection } = e.state;
+      return (selection as { node?: { type: { name: string } } }).node?.type.name ?? e.state.doc.textBetween(selection.from, selection.to);
+    };
+    expect([await step(), await step(), await step(), await step()]).toEqual(["mlin", "footnote", "table", "mlin"]);
+  });
+
   it("says how many are left, selects them in turn and goes away with the last one", async () => {
     vi.useFakeTimers();
     try {

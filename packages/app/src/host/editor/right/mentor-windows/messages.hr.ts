@@ -23,7 +23,7 @@ export const mentorWindowsHr = {
     note: "Pitanja vidite samo Vi, na ovom uređaju.",
     remove: (text: string) => `Ukloni pitanje „${text}”`,
     full: "Popis je pun. Prvo uklonite neko pitanje.",
-    notSaved: "Pitanje nije spremljeno na uređaju.",
+    notSaved: "Promjena nije spremljena na uređaju.",
   },
   plan: {
     title: "Plan dorade",

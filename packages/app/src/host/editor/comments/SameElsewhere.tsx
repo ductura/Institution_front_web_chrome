@@ -18,7 +18,8 @@ export function SameElsewhere({ editor, text, onClose }: { editor: Editor; text:
   const show = () => {
     const place = nextPlace(samePlaces(editor.state.doc, text), editor.state.selection.to);
     if (!place) return;
-    editor.chain().setTextSelection({ from: place.from, to: place.to }).scrollIntoView().run();
+    const chain = editor.chain();
+    (place.atom ? chain.setNodeSelection(place.from) : chain.setTextSelection({ from: place.from, to: place.to })).scrollIntoView().run();
     editor.view.focus();
   };
   return <div className={styles.same} data-same-elsewhere="">

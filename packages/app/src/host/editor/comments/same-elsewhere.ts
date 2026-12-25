@@ -13,11 +13,12 @@ export function expressionOf(quote: string, replacement: string): string | null 
   return text.length < MIN || text.length > MAX || replacement.toLowerCase().includes(text.toLowerCase()) ? null : text;
 }
 
-export type SamePlace = Readonly<{ from: number; to: number }>;
+export type SamePlace = Readonly<{ from: number; to: number; atom: boolean }>;
 
-/** Every whole-word place of the expression in the text of the work as it is now. */
+/** Every whole-word place of the expression in the work as it is now. A footnote or a table is selected whole, so it is one place however often it holds the expression. */
 export function samePlaces(doc: Node, text: string): readonly SamePlace[] {
-  return searchDocument(doc, { text, matchCase: false, wholeWord: true })?.matches ?? [];
+  const matches = searchDocument(doc, { text, matchCase: false, wholeWord: true })?.matches ?? [];
+  return matches.filter((m, i) => m.field === undefined || matches[i - 1]?.from !== m.from).map(({ from, to, field }) => ({ from, to, atom: field !== undefined }));
 }
 
 /** The first place after `after`, from the start again past the last one. */

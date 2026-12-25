@@ -111,12 +111,14 @@ describe("a suggestion on a comment in the student's card", () => {
   });
 
   it("says when accepted text is still waiting for its save confirmation", async () => {
-    const view = fakeEditor();
-    const { host } = await mount(() => accepted(), view.editor, [proposal(SID, PROPOSED)], { pending: true });
+    const more = ". Kućno kompostiranje traje.";
+    const view = fakeEditor(more);
+    const { host } = await mount(() => json(200, acceptedSuggestion(`Tema je kućno kompostiranje u gradu${more}`)), view.editor, [proposal(SID, PROPOSED)], { pending: true });
     await act(async () => { button(host, t.suggestion.accept)!.click(); });
     await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.toast.pending); });
-    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu`);
+    expect(view.text()).toBe(`Tema je ${PROPOSED} u gradu${more}`);
     expect(host.textContent).not.toContain(s.toast.accepted);
+    expect(host.querySelector("[data-same-elsewhere]")?.textContent).toContain(t.same.found("kućno kompostiranje", 1));
   });
 
   it("a lost sign-in ends the card: no thread stays on screen", async () => {
