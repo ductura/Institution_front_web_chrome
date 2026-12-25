@@ -1,6 +1,8 @@
 // IP-3: what another writer saved enters the sheet, and what the sheet does with it. One test for each attack of the plan
 // (Ductus#2083, c.8046546240) and each condition of its two reviews. Invented text and ids only.
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { Editor } from "@tiptap/core";
 import { undo, undoDepth } from "@tiptap/pm/history";
@@ -8,6 +10,7 @@ import { Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, ReplaceStep, type Step } from "@tiptap/pm/transform";
 import { getVersion, sendableSteps } from "prosemirror-collab";
+import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
@@ -23,7 +26,7 @@ import { NO_OBSERVATION, recordWithSource, SourceObserver } from "./source";
 
 type Version = 4 | 5;
 const ID = (letter: string) => `${letter.repeat(8)}-0000-4000-8000-${letter.repeat(12)}`;
-const SOURCE = { id: ID("f"), type: "book", title: "Probna", year: 2021, authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], place: "Zagreb", publisher: "Probna naklada" };
+const SOURCE = { id: ID("f"), type: "book", title: "Probna", year: 2021, authors: [{ kind: "person", family: "Probić", given: "Ana" }], place: "Zagreb", publisher: "Probna naklada" };
 const text = (value: string) => ({ type: "text", text: value });
 const paragraph = (letter: string, ...content: object[]) => ({ type: "paragraph", attrs: { nodeId: ID(letter) }, content });
 const WORK = { type: "doc", attrs: { sources: [SOURCE] }, content: [
@@ -98,6 +101,57 @@ function receive(writer: ReturnType<typeof sheet>, events: readonly { steps: unk
 }
 const at = (doc: PmNode, index: number) => { let pos = 0; for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize; return pos; };
 
+// Every source file of the repository, new ones too, so no folder has to be named here. Left out: tests, and docs/ (samples, never built).
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
+const read = (path: string) => readFileSync(`${ROOT}${path}`, "utf8");
+const sourceFiles = () => execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, maxBuffer: 1 << 28 }).toString().split("\0")
+  .filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path) && !path.startsWith("docs/") && existsSync(`${ROOT}${path}`));
+
+// What writing together needs, by name or by module. A file that passes it on under another name has to name it first.
+const TOGETHER = /\b(receiveForeignSteps|simultaneousPlugins|prosemirror-collab)\b|(^|\/)foreign-steps(\.[jt]s)?$/;
+/** The names and texts of the code that switch writing together on; a comment may name them. */
+function writesTogether(path: string, code: string): string[] {
+  if (!/receiveForeignSteps|simultaneousPlugins|prosemirror-collab|foreign-steps/.test(code)) return [];
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && TOGETHER.test(node.text)) found.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(path, code, ts.ScriptTarget.Latest, false, /x$/.test(path) ? ts.ScriptKind.TSX : undefined));
+  return found;
+}
+
+describe("no page writes together before IP-12a: until then undo of an insertion takes the text another put in it away", () => {
+  const EDITOR = "packages/editor-core/src/editor";
+
+  it("nothing in the repository uses it but the file that makes it and the entry that exports it", () => {
+    const users = sourceFiles().filter((path) => path !== `${EDITOR}/foreign-steps.ts`).map((path) => [path, writesTogether(path, read(path))] as const).filter(([, found]) => found.length > 0);
+    expect(users, "IP-12a has to come first").toEqual([[`${EDITOR}/index.ts`, ["./foreign-steps"]]]);
+  });
+
+  it("the files read include every folder with pages and every package", () => {
+    const files = sourceFiles();
+    for (const path of ["packages/app/app/layout.tsx", `${EDITOR}/foreign-steps.ts`, "src/components/editor/LocalDocument.tsx"]) expect(files).toContain(path);
+    expect(files.filter((path) => /\/page\.tsx$/.test(path)).length).toBeGreaterThan(100);
+    for (const folder of ["packages/app/app/", "packages/app/src/", "packages/ui/", "packages/lekta/", "catalog/", "src/"]) expect(files.some((path) => path.startsWith(folder)), folder).toBe(true);
+  });
+
+  it.each([
+    ["a direct import", 'import { receiveForeignSteps } from "@/editor";'],
+    ["a use through the whole entry", 'import * as editor from "@/editor"; editor.simultaneousPlugins([], "ana");'],
+    ["a use by a key", 'const { ["receiveForeignSteps"]: take } = await import("@/editor");'],
+    ["a helper that passes it on under another name", 'export { simultaneousPlugins as sheetPlugins } from "@/editor";'],
+    ["the module itself, whole", 'export * from "../../packages/editor-core/src/editor/foreign-steps";'],
+    ["the library directly", 'import { collab } from "prosemirror-collab";'],
+    ["code after an address or between marks of a comment in a text", 'const a = "https://x"; simultaneousPlugins(); const g = "src/**/*.ts";'],
+    ["a use in the markup of a page", "export default () => <Sheet plugins={simultaneousPlugins([], id)} />;"],
+  ])("finds %s", (_, code) => { expect(writesTogether("packages/app/app/(host)/page.tsx", code)).not.toEqual([]); });
+
+  it("a comment may name it", () => {
+    expect(writesTogether("a.ts", "// receiveForeignSteps\n/* simultaneousPlugins, prosemirror-collab */ const a = 1;")).toEqual([]);
+  });
+});
+
 describe("the editor's own plugins and another writer's change", () => {
   const speaks = (plugin: Plugin) => Boolean(plugin.spec.appendTransaction ?? plugin.spec.filterTransaction);
   const name = (plugin: Plugin) => (plugin as unknown as { key: string }).key.replace(/\$\d*$/, "");
@@ -111,29 +165,13 @@ describe("the editor's own plugins and another writer's change", () => {
   });
 
   it("no plugin outside these files appends or holds back, so a new one cannot pass unnoticed", () => {
-    const root = new URL("../../../../", import.meta.url);
-    const found = ["src", "packages/app/src", "packages/editor-core/src"].flatMap((dir) =>
-      readdirSync(new URL(dir, root), { recursive: true, encoding: "utf8" })
-        .filter((path) => /\.tsx?$/.test(path) && !/\.(test|spec)\./.test(path) && !path.includes("node_modules"))
-        .map((path) => `${dir}/${path.replaceAll("\\", "/")}`)
-        .filter((path) => /\b(appendTransaction|filterTransaction)\b\s*[:(]/.test(readFileSync(new URL(path, root), "utf8"))));
-    expect([...new Set(found)].sort()).toEqual([
+    const found = sourceFiles().filter((path) => /\b(appendTransaction|filterTransaction)\b\s*[:(]/.test(read(path)));
+    expect(found.sort()).toEqual([
       ...["block-marker", "citation", "extensions-v4", "find-replace", "foreign-steps", "identity", "storable-input", "text-block"].map((file) => `packages/editor-core/src/editor/${file}.ts`),
       "packages/editor-core/src/outline/sentence-move.ts",
       // Added while an isolated edit is open, and meant to hold another writer's change back too.
       "src/components/editor/isolated-edit.ts",
     ]);
-  });
-
-  it("no page writes together before IP-12: until then undo of an insertion takes the text another put in it away", () => {
-    const root = new URL("../../../../", import.meta.url);
-    for (const dir of ["src", "packages/app/src"]) {
-      // A comment may name them; a call or an import may not.
-      const users = readdirSync(new URL(dir, root), { recursive: true, encoding: "utf8" })
-        .filter((path) => /\.tsx?$/.test(path) && !path.includes("node_modules"))
-        .filter((path) => !/\.(test|spec)\./.test(path) && /\b(receiveForeignSteps|simultaneousPlugins)\b/.test(readFileSync(new URL(`${dir}/${path}`, root), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")));
-      expect(users, "IP-12 has to come first").toEqual([]);
-    }
   });
 
   it("a plugin that appends and was added later is refused before anything changes", async () => {

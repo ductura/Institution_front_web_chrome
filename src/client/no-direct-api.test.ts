@@ -440,6 +440,9 @@ const BARE_PREFIXES = ["@/", "next/", "@tiptap/", "highlight.js/lib/"];
 const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   // The landing page's hand-drawn SVG (DAN-1520): drawing only, no fetch, XMLHttpRequest or WebSocket in the packages.
   "perfect-freehand", "roughjs", "rough-notation",
+  // IP-3: steps of other writers over one's own (packages/editor-core/src/editor/foreign-steps.ts); computes only,
+  // no fetch, XMLHttpRequest or WebSocket in the package. No other file may import it (foreign-steps.test.ts).
+  "prosemirror-collab",
   // WEB-LEKTA-PAKET (PR #1941): Lekta's XML parser for .docx (packages/lekta/src/docx/xml-dom-install.ts);
   // parsing only, no fetch, XMLHttpRequest or WebSocket in the package.
   "@xmldom/xmldom",

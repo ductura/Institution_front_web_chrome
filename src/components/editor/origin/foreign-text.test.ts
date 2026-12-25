@@ -135,8 +135,8 @@ describe("undo beside another writer", () => {
   });
 
   // The history takes back whole ranges: what another writer put between the student's own letters goes with them. The
-  // scope of undo is IP-12; until then this pins what happens and that the text returns as the other's, not the student's.
-  it("known limit, IP-12: another's text in the middle of the student's insertion goes with it, and returns as the other's", () => {
+  // scope of undo is IP-12a; until then this pins what happens and that the text returns as the other's, not the student's.
+  it("known limit, IP-12a: another's text in the middle of the student's insertion goes with it, and returns as the other's", () => {
     const s = sheet();
     s.put(7, "lijepim", "pasted_unknown");
     s.save();

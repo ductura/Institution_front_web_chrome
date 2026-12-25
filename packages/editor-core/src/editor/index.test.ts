@@ -52,7 +52,7 @@ const PUBLIC_NAMES = [
     "isFindReplaceTransaction",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",
-    // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12, foreign-steps.test.ts)
+    // what another writer saved enters the sheet by its own way (IP-3; no page may use it before IP-12a, foreign-steps.test.ts)
     "confirmOwnSteps", "foreignPart", "isForeign", "movedNodeIds", "readForeignSteps", "receiveForeignSteps", "simultaneousPlugins",
     "unconfirmedAfter",
 ];

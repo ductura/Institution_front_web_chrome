@@ -1,5 +1,5 @@
 // IP-3, attack 9: writing together changes nothing in the record of a work with one writer. The hash was computed on the
-// code before IP-3; a change of it means that evidence of today's works is written differently. Invented text only.
+// main without IP-3 (8981e464); a change of it means that evidence of today's works is written differently. Invented text only.
 import { createHash } from "node:crypto";
 
 import { Editor } from "@tiptap/core";
@@ -14,13 +14,13 @@ import { NO_OBSERVATION, recordWithSource } from "./source";
 
 const ID = (letter: string) => `${letter.repeat(8)}-0000-4000-8000-${letter.repeat(12)}`;
 const paragraph = (letter: string, ...content: object[]) => ({ type: "paragraph", attrs: { nodeId: ID(letter) }, content });
-const source = { id: ID("f"), type: "book", title: "Probna", year: 2021, authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], place: "Zagreb", publisher: "Probna naklada" };
+const source = { id: ID("f"), type: "book", title: "Probna", year: 2021, authors: [{ kind: "person", family: "Probić", given: "Ana" }], place: "Zagreb", publisher: "Probna naklada" };
 
 afterEach(() => { vi.restoreAllMocks(); });
 
 it.each([
-  [4, "260a4511e9e020b85a41ce10ebc260d0c70de6019aab36d43810c82f32ba254d"],
-  [5, "b74b37fa6d8ad3effed95764025a519232504488ba5cffb4a5e8e117ee6b91eb"],
+  [4, "0586e7346168825ce084970599c8c237deef79d936705ec8ffd5b9873f504dca"],
+  [5, "3a2053aae1921e2d6e28c77468909ab76b56e4446b30c6db19f2785757b1d8d3"],
 ] as const)("one writer's record is byte for byte the one written before (v%i)", async (version, expected) => {
   let made = 0;
   vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(() => `${String(made += 1).padStart(8, "0")}-0000-4000-8000-000000000000`);
