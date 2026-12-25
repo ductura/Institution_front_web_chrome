@@ -222,4 +222,50 @@ test.describe("touch return from the sheet footnotes", () => {
     await expect(first).toHaveAttribute("data-text", FIRST_NOTE);
     await expect(second).toHaveAttribute("data-text", SECOND_NOTE);
   });
+
+  // 20 px under the upper edge the middle of the screen is the bare sheet between the notes and the literature.
+  for (const below of [50, 20]) test(`the notes ${below} px from the edge stay under the finger while the pages are drawn again after rotation`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await openWork(page);
+    await insertNote(page, FIRST_NOTE, editor.locator(":scope > p").first());
+    await insertNote(page, SECOND_NOTE);
+    const list = notesList(page);
+    await expect(list).toContainText(SECOND_NOTE);
+    await list.getByRole("button", { name: "Vrati se na bilješku 1 u tekstu" }).tap();
+    // The pages follow the new width 250 ms after the screen has turned; the reader is at the notes before that.
+    await page.evaluate((below) => {
+      const seen: number[] = [];
+      (window as unknown as { seen: number[] }).seen = seen;
+      const notes = document.getElementById("fnlist")!;
+      const watch = () => { seen.push(notes.getBoundingClientRect().top); if (seen.length < 90) requestAnimationFrame(watch); };
+      window.addEventListener("resize", () => setTimeout(() => {
+        const port = notes.closest("[data-work-scroll]")!;
+        port.scrollBy({ top: notes.getBoundingClientRect().top - port.getBoundingClientRect().top - below, behavior: "instant" });
+        requestAnimationFrame(watch);
+      }, 80), { once: true });
+    }, below);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator("main > .sheet[data-paged]")).toHaveCount(1);
+    const places = () => page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+    await expect.poll(async () => (await places()).length).toBe(90);
+    const seen = await places();
+    expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(3);
+  });
+
+  test("a keyboard that shortens the screen leaves the text where it is", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await openWork(page);
+    const paragraph = editor.locator(":scope > p").first();
+    await paragraph.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+    // Inside the scrollport: the bar above it is lower on a short screen.
+    const top = () => paragraph.evaluate((element) =>
+      element.getBoundingClientRect().top - element.closest("[data-work-scroll]")!.getBoundingClientRect().top);
+    const before = await top();
+    for (const height of [500, 844]) {
+      await page.setViewportSize({ width: 390, height });
+      // Longer than the pause after which the pages are measured again.
+      await page.waitForTimeout(600);
+      expect(Math.abs(await top() - before)).toBeLessThan(3);
+    }
+  });
 });
