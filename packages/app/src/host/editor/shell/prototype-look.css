@@ -21,10 +21,11 @@
    globals.css), so the paper stays like Word's and in the faculty's format. Lines (--rule, --rule-2) keep 3:1. */
 :root[data-editor-look]:not([data-theme="light"]) {
   --ground: #191a1a;
-  --menu-ground: var(--ground); /* every menu and small plate over the sheet: the colour of the tools row, opaque */
-  --menu-shadow: 0 3px 12px rgb(0 0 0 / 22%);
+  /* CRNI-DIJALOZI (Daniel, 25 Dec 2026): every window, menu and small plate of the editor is near black, like the tools
+     row, with gold details. One value, --menu-ground (@ductura/ui tokens.css); --raised (popovers, plain dialogs, cards over
+     the sheet) is the same ground. */
+  --raised: var(--menu-ground);
   --chrome: #222323;
-  --raised: #2c2d2c;
   --card: #292a29;
   --hover: #343532;
   --selected: #3a352c;
@@ -49,6 +50,10 @@
   --glass-rim: var(--line);
   --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
+/* The panels that open over the sheet (phone, narrow window): their heads and feet stand on the same black. */
+:root[data-editor-look]:not([data-theme="light"]) dialog[data-drawer-side] { --chrome: var(--menu-ground); }
+/* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
+:root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
 :root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
@@ -700,8 +705,6 @@
   --ogl-green: #2d7153; --ogl-btn: var(--cta-fill, #866523); --ogl-btn-hover: var(--cta-fill-hover, #765218);
   /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
   --chrome: #faf9f6;
-  --menu-ground: var(--chrome);
-  --menu-shadow: 0 3px 12px rgb(0 0 0 / 12%);
   --raised: #fffefa;
   --card: #fffefa;
   --hover: #ebe9e1;
