@@ -64,6 +64,7 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
     await page.waitForTimeout(350);
     await page.waitForLoadState();
     await measure(name);
+    for (const glass of await page.locator("dialog[open] fieldset:not([class])").all()) await expect(glass, name).toHaveCSS("background-image", "none");
     if (process.env.POPIS && (await windows(page)).length > 0) await page.screenshot({ path: `${process.env.POPIS}/${index}.png` });
     const editing = page.locator('.ProseMirror[contenteditable="true"]').first();
     for (let i = 0; i < 3 && (await windows(page)).length > 0; i += 1) await page.keyboard.press("Escape");

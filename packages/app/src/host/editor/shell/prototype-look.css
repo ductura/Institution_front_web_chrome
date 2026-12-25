@@ -50,6 +50,8 @@
   --glass-rim: var(--line);
   --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
+/* A group of fields in a window keeps its thin line on the window's own black, without the grey glass of a page. */
+:root[data-editor-look]:not([data-theme="light"]) dialog fieldset:not([class]) { background: none; box-shadow: none; }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
 :root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
