@@ -34,9 +34,13 @@ export class EarlierSheets<T extends { readonly doc: PmNode }> {
     this.depth = depth;
   }
 
-  /** Another writer changed the sheet: positions no longer say where a text was on the sheets before it. */
-  changedByOthers(): void {
-    this.passed = new Set(this.sheets.filter((sheet) => sheet !== undefined));
+  /**
+   * Another writer changed the sheet: positions no longer say where a text was on the sheets before it, except on
+   * those in `anew`, which are known as they would be had the other's change come first.
+   */
+  changedByOthers(anew: ReadonlyMap<T, T>): void {
+    this.passed = new Set(this.sheets.filter((sheet) => sheet !== undefined && !anew.has(sheet)) as T[]);
+    this.sheets = this.sheets.map((sheet) => (sheet && anew.get(sheet)) ?? sheet);
   }
 
   /** The history has `depth` events after a change that was only another writer's: a rebase may drop some of them. */

@@ -8,7 +8,7 @@ import { Slice, type Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, ReplaceStep, type Step } from "@tiptap/pm/transform";
 import { getVersion, sendableSteps } from "prosemirror-collab";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
@@ -125,14 +125,14 @@ describe("the editor's own plugins and another writer's change", () => {
     ]);
   });
 
-  it("nothing in the app can receive another writer's change yet (before IP-4 it would break the chain)", () => {
+  it("no page writes together before IP-12: until then undo of an insertion takes the text another put in it away", () => {
     const root = new URL("../../../../", import.meta.url);
     for (const dir of ["src", "packages/app/src"]) {
       // A comment may name them; a call or an import may not.
       const users = readdirSync(new URL(dir, root), { recursive: true, encoding: "utf8" })
         .filter((path) => /\.tsx?$/.test(path) && !path.includes("node_modules"))
         .filter((path) => !/\.(test|spec)\./.test(path) && /\b(receiveForeignSteps|simultaneousPlugins)\b/.test(readFileSync(new URL(`${dir}/${path}`, root), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")));
-      expect(users).toEqual([]);
+      expect(users, "IP-12 has to come first").toEqual([]);
     }
   });
 
@@ -332,11 +332,40 @@ it("names which steps of the change are the other writer's when this writer's ow
   const zero = writer.editor.state.doc;
   writer.edit((tr) => tr.insertText("A", at(tr.doc, 2) + 1));
   writer.edit((tr) => tr.insertText("B", at(tr.doc, 1) + 1));
-  let part: { from: number; to: number } | undefined;
+  let part: ReturnType<typeof foreignPart>;
   let steps = 0;
   writer.editor.on("transaction", ({ transaction }) => { part = foreignPart(transaction); steps = transaction.steps.length; });
   receive(writer, events, zero);
-  expect([part, steps]).toEqual([{ from: 2, to: 3 }, 5]);
+  expect([part, steps]).toEqual([{ from: 2, to: 3, own: [0, 1] }, 5]);
+});
+
+it("names the own steps that were put on again when one lost its place", async () => {
+  const { events } = await saved(5, (tr) => tr.delete(at(tr.doc, 1), at(tr.doc, 2)));
+  const writer = sheet();
+  const zero = writer.editor.state.doc;
+  writer.edit((tr) => tr.insertText("B", at(tr.doc, 1) + 2));
+  writer.edit((tr) => tr.insertText("A", at(tr.doc, 2) + 1));
+  let part: ReturnType<typeof foreignPart>;
+  writer.editor.on("transaction", ({ transaction }) => { part = foreignPart(transaction); });
+  receive(writer, events, zero);
+  expect(part).toEqual({ from: 2, to: 3, own: [1] });
+});
+
+it("a fault in this writer's own steps is thrown, never answered as a batch that does not fit", async () => {
+  const { events } = await saved(5, (tr) => tr.insertText("Tuđe. ", 1));
+  const writer = sheet();
+  const zero = writer.editor.state.doc;
+  writer.edit((tr) => tr.insertText("A", at(tr.doc, 2) + 1));
+  const before = writer.editor.state.doc;
+  const map = vi.spyOn(ReplaceStep.prototype, "map").mockImplementation(() => { throw new Error("own step"); });
+  const read = readForeignSteps(zero, 5, events);
+  try {
+    if (!read.ok) throw new Error("the batch is good");
+    expect(() => receiveForeignSteps(writer.editor, read.steps)).toThrow("own step");
+  } finally {
+    map.mockRestore();
+  }
+  expect(writer.editor.state.doc.eq(before)).toBe(true);
 });
 
 /** Plugins of the editor that append to a change or can hold one back. */

@@ -1,6 +1,7 @@
 // IP-3 (ductura/.github, docs/plan/reprodukcija-i-editor/ISTODOBNO-PISANJE.md): what another writer saved
 // enters the sheet by its own way. It gets no new ids here, no repair, and is never recorded as this writer's.
-// Nothing in the app uses this yet: writing together stays behind its switch until IP-19.
+// Nothing in the app uses this yet: writing together stays behind its switch until IP-19, and
+// no page may switch it on before IP-12: until then undo takes another writer's text away with this writer's insertion.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -11,11 +12,11 @@ import { parseEditSteps, type EditStepV4 } from "../document/document/edit-step"
 import type { DocumentSource } from "../document/document/schema";
 import { checkBlockIdentity } from "../document/forensics/replay/edit-steps-v4-rules";
 import { academicStepFormat, mapStepAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
-import { asForeign, isForeign } from "./foreign-change";
+import { asForeign, asWaiting, isForeign } from "./foreign-change";
 import { movedNodeIds, nodeIdFixesOf } from "./identity";
 import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 
-export { foreignPart, isForeign } from "./foreign-change";
+export { foreignPart, isForeign, unconfirmedAfter, type ForeignPart } from "./foreign-change";
 
 const deaf = new WeakSet<Plugin>();
 const collabs = new WeakSet<Plugin>();
@@ -40,7 +41,19 @@ function deafToForeign(plugin: Plugin): Plugin {
 
 /** The plugins of an editor whose work several people write in; `clientId` tells this writer's steps from the others'. */
 export function simultaneousPlugins(plugins: readonly Plugin[], clientId: string): Plugin[] {
-  const own = collab({ clientID: clientId });
+  const { spec } = collab({ clientID: clientId });
+  const field = spec.state!;
+  const own = new Plugin({
+    ...spec,
+    state: {
+      ...field,
+      apply(tr, value, old, next) {
+        const kept = field.apply.call(own, tr, value, old, next) as { unconfirmed: readonly Unconfirmed[] };
+        asWaiting(tr, kept.unconfirmed.length);
+        return kept;
+      },
+    },
+  });
   collabs.add(own);
   return [...plugins.map(deafToForeign), own];
 }
@@ -144,15 +157,23 @@ function needsId(doc: PmNode, pos: number, old: unknown): boolean {
   return old === null || blocks > 1;
 }
 
-/** `receiveTransaction` of `prosemirror-collab` for steps of others only, with `moved` for this writer's ids. */
-function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Transaction {
+/**
+ * `receiveTransaction` of `prosemirror-collab` for steps of others only, with `moved` for this writer's ids. Null: the
+ * others' steps do not fit. A fault in this writer's own steps is thrown, so nobody takes it for a bad batch.
+ */
+function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Transaction | null {
   const own = (plugin.getState(state) as { unconfirmed: readonly Unconfirmed[] }).unconfirmed;
   const { tr } = state;
   // The library marks both as internal, and uses them itself in the same way.
   const inner = tr as unknown as { updated: number; mapping: { setMirror(n: number, m: number): void } };
   for (const { inverted } of [...own].reverse()) tr.step(inverted);
-  for (const step of steps) tr.step(step);
+  try {
+    for (const step of steps) tr.step(step);
+  } catch {
+    return null;
+  }
   const unconfirmed: Unconfirmed[] = [];
+  const again: number[] = [];
   own.forEach((item, i) => {
     const from = own.length - i;
     const mapping = tr.mapping.slice(from);
@@ -161,12 +182,14 @@ function rebase(state: EditorState, plugin: Plugin, steps: readonly Step[]): Tra
     if (!step || tr.maybeStep(step).failed) return;
     inner.mapping.setMirror(from - 1, tr.steps.length - 1);
     unconfirmed.push({ step, inverted: step.invert(doc), origin: item.origin });
+    again.push(i);
   });
   if (state.selection instanceof TextSelection) {
     const { anchor, head } = state.selection;
     tr.setSelection(TextSelection.between(tr.doc.resolve(tr.mapping.map(anchor, -1)), tr.doc.resolve(tr.mapping.map(head, -1)), -1));
     inner.updated &= ~1;
   }
+  asForeign(tr, { from: own.length, to: own.length + steps.length, own: again });
   return tr
     .setMeta("rebased", own.length)
     .setMeta("addToHistory", false)
@@ -190,16 +213,10 @@ export function receiveForeignSteps(editor: Editor, steps: readonly Step[]): "re
   const plugin = state.plugins.find((candidate) => collabs.has(candidate));
   if (!plugin) throw new Error("The editor was not started with simultaneousPlugins");
   const version = getVersion(state);
-  let tr: Transaction;
-  try {
-    tr = rebase(state, plugin, steps);
-  } catch {
-    return "refused";
-  }
+  const tr = rebase(state, plugin, steps);
+  if (tr === null) return "refused";
   // The caret is still this writer's: bold switched on for the next letter stays on.
   if (state.storedMarks) tr.setStoredMarks(state.storedMarks);
-  const unconfirmed = sendableSteps(state)?.steps.length ?? 0;
-  asForeign(tr, { from: unconfirmed, to: unconfirmed + steps.length });
   editor.view.dispatch(tr);
   return getVersion(editor.state) === version + steps.length ? "received" : "waiting";
 }
