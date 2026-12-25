@@ -1,0 +1,79 @@
+// ED-V5-ODLOMAK-WEB: a nested list in a work of document v5. Tab takes an item down to the ninth level and no
+// further, every level has its mark and its own indent, and the deepest one still fits a phone. Synthetic text only.
+import { createHash } from "node:crypto";
+import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
+import { SCREENS } from "./a11y/screens";
+import { skipGuide } from "./fixtures/guide";
+import { expect, test, type Page } from "./fixtures/test";
+import { generatedServer } from "./viz/server";
+
+const work = SCREENS.find(({ name }) => name === "student: rad")!;
+const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
+const paragraph = (n: number, text: string) => ({ type: "paragraph", id: id(n), children: [{ type: "text", text, marks: [] }] });
+
+async function openWork(page: Page) {
+  const jcs = canonicalizeJcs({ schemaVersion: 5, sources: [], nodes: [paragraph(1, "Ogledni popis koraka."), paragraph(2, "Prvi korak")] });
+  const fake = generatedServer("puno");
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/evidence/commit") return;
+    const response = fake.answer("student", request.method(), path, request.postData());
+    if (response === "hang") return;
+    if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    const result = JSON.parse(response.body ?? "{}");
+    delete result.schemaVersion;
+    return route.fulfill({ json: {
+      ...result, workKind: "text", workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256,
+      documentHash: createHash("sha256").update(jcs).digest("hex"),
+      document: Buffer.from(jcs).toString("base64"),
+    } });
+  });
+  await page.goto(`/aplikacija${work.path}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  return editor;
+}
+
+for (const width of [1440, 390]) {
+  test(`Tab nests a list down to the ninth level at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = await openWork(page);
+    await editor.getByText("Prvi korak").click();
+    await page.keyboard.press("ControlOrMeta+Shift+Digit7");
+    for (let level = 1; level <= 8; level += 1) {
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(`Razina ${level + 1}`);
+    }
+    await page.keyboard.press("Tab");
+
+    const items = editor.locator("p.ordered-item");
+    await expect(items).toHaveCount(9);
+    const drawn = await items.evaluateAll((all) => all.map((item) => ({
+      level: item.getAttribute("data-level"), mark: item.getAttribute("data-number"), left: item.getBoundingClientRect().left,
+    })));
+    expect(drawn.map(({ level }) => level)).toEqual([null, "1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(drawn.map(({ mark }) => mark)).toEqual(["1.", "a)", "i.", "1.", "a)", "i.", "1.", "a)", "i."]);
+    for (let at = 1; at < drawn.length; at += 1) expect(drawn[at]!.left).toBeGreaterThan(drawn[at - 1]!.left + 8);
+    // The deepest item keeps its words on one line, inside the sheet.
+    const last = await items.last().evaluate((item) => ({ wide: item.scrollWidth - item.clientWidth, right: item.getBoundingClientRect().right, sheet: item.parentElement!.getBoundingClientRect().right }));
+    expect(last.wide).toBeLessThanOrEqual(1);
+    expect(last.right).toBeLessThanOrEqual(last.sheet + 1);
+
+    // The same item as a bullet keeps its level and is still set in.
+    await page.keyboard.press("ControlOrMeta+Shift+Digit8");
+    const bullet = editor.locator('p[data-block="bullet-item"]');
+    await expect(bullet).toHaveAttribute("data-level", "8");
+    await expect(bullet).toHaveCSS("list-style-type", "square");
+    expect((await bullet.boundingBox())!.x).toBeGreaterThan(drawn[7]!.left);
+    await page.keyboard.press("ControlOrMeta+Shift+Digit7");
+
+    await page.keyboard.press("Shift+Tab");
+    await expect(items.last()).toHaveAttribute("data-level", "7");
+    if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/popis-${width}.png` });
+  });
+}

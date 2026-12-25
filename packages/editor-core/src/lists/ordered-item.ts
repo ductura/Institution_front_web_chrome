@@ -85,12 +85,17 @@ export function orderedItemBackspace(editor: Editor): boolean {
   return editor.commands.setNode("paragraph");
 }
 
-/** Left indent and the number before the text; also printed (the number is in `data-number`). */
+/** Left indent and the number before the text; also printed (the number is in `data-number`). A deeper level (v5) is set
+ * in, and its bullet drawn, only here, for every sheet; a look gives `--list-step` and `--list-base`, never the margin. */
 const NUMBER_STYLE = `
 .ProseMirror p.ordered-item { position: relative; padding-left: 2.25em; margin: 0.15em 0; }
 .ProseMirror p.ordered-item::before { content: attr(data-number); position: absolute; left: 0; width: 2.25em; text-align: right; padding-right: 0.5em; box-sizing: border-box; font-variant-numeric: tabular-nums; }
-.ProseMirror p[data-level="1"] { margin-inline-start: 1.55em; }
-.ProseMirror p[data-level="2"] { margin-inline-start: 3.1em; }
+${[1, 2, 3, 4, 5, 6, 7, 8].map((level) => `.ProseMirror p[data-level="${level}"] { --list-level: ${level}; }`).join("\n")}
+.ProseMirror p[data-level] { --list-in: calc(var(--list-step, min(7%, 1.5em)) * var(--list-level)); }
+.ProseMirror p.ordered-item[data-level] { margin-inline-start: var(--list-in); }
+.editor-surface .ProseMirror p[data-block="bullet-item"][data-level] { margin-inline-start: calc(var(--list-base, 26px) + var(--list-in)); }
+.editor-surface .ProseMirror p[data-block="bullet-item"]:is([data-level="1"], [data-level="4"], [data-level="7"]) { list-style-type: circle; }
+.editor-surface .ProseMirror p[data-block="bullet-item"]:is([data-level="2"], [data-level="5"], [data-level="8"]) { list-style-type: square; }
 .ProseMirror p[data-align="center"] { text-align: center; }
 .ProseMirror p[data-align="right"] { text-align: right; }
 .ProseMirror p[data-align="justify"] { text-align: justify; }
@@ -98,6 +103,7 @@ const NUMBER_STYLE = `
 .ProseMirror p[data-indent="2"] { margin-inline-start: 3.1em; }
 .ProseMirror p[data-indent="3"] { margin-inline-start: 4.65em; }
 .ProseMirror p[data-indent="4"] { margin-inline-start: 6.2em; }
+.ProseMirror p[data-indent="5"] { margin-inline-start: 7.75em; }
 `;
 const adopted = new WeakSet<Document>();
 /**
