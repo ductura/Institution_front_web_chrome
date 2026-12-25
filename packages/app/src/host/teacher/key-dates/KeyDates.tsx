@@ -58,7 +58,7 @@ export default function KeyDates({ mentorshipId, port, title = text.title, named
   // A failed read is never shown as an empty list.
   return (
     <section data-testid="key-dates" data-state={view?.kind ?? "loading"} aria-labelledby={id} aria-busy={view === null || undefined} className={styles.dates}>
-      <h2 id={id}>{named && title.startsWith(text.title) ? <>{text.title}<span className={styles.sr}>{title.slice(text.title.length)}</span></> : title}</h2>
+      <h2 id={id} aria-label={named && title.startsWith(text.title) ? title : undefined}>{named && title.startsWith(text.title) ? <span aria-hidden="true">{text.title}</span> : title}</h2>
       {body}
     </section>
   );
