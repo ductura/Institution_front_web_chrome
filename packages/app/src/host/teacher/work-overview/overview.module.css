@@ -1,0 +1,14 @@
+/* "Kako je rad nastao": the title with the one main button, a quiet line of totals, then the columns. */
+.card { padding: 20px 24px; margin-bottom: 18px; }
+.card, .plain { min-width: 0; display: grid; gap: 12px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.head h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
+.totals { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.session { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.sessionLine { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-width: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sessionLine h3 { margin: 0; font: 600 15px/1.5 var(--ff-ui); color: var(--ink); }
+@media (max-width: 640px) {
+  .card { padding: 16px; }
+  .session > a { flex: 1 1 100%; }
+}

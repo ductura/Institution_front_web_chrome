@@ -47,7 +47,7 @@ import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
-import ProcessTimeline from "../n06/ProcessTimeline";
+import WorkOverview from "../work-overview/WorkOverview";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import { replayLink } from "../../shared/replay-entry/entry";
@@ -203,7 +203,7 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
+    header={<WorkOverview documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 

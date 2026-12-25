@@ -3,6 +3,7 @@
 // The server is the VIZ "puno" scenario; the sessions and the rhythm are answered here. Everything is invented.
 import { axe, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import type { Locator } from "@playwright/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
@@ -52,13 +53,21 @@ async function openSubmitted(page: Page) {
   return page.getByRole("dialog", { name: "Uz predaju" });
 }
 
+/** The figures of the n-th session, opened by its column with the keyboard. */
+async function choose(window: Locator, n: number) {
+  const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+  await figures.getByRole("button", { name: new RegExp(`^Sesija ${n} od 2,`) }).press("Enter");
+  await expect(figures.getByRole("heading", { name: `Sesija ${n} od 2` })).toBeVisible();
+  return figures;
+}
+
 for (const width of [390, 1280]) {
   test(`the submitted work shows its student the pause, the rhythm and the raw gaps (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true);
     const window = await openSubmitted(page);
-    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
-    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    const figures = await choose(window, 2);
+    await expect(figures.getByText("Brzina: 10 riječi/min")).toBeVisible();
     await expect(figures.getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(figures.getByText("Ritam tipkanja: 1 niz, srednji razmak među tipkama 210 ms")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
@@ -73,7 +82,7 @@ for (const width of [390, 1280]) {
     await student(page, true);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     const window = await openRecorded(page);
-    await expect(window.getByRole("region", { name: "Kako je rad nastao" }).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
+    await expect((await choose(window, 2)).getByText("Pauza prije sesije: 1 h 20 min")).toBeVisible();
     await expect(window.getByRole("heading", { name: "Ritam unosa" })).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     // D-338: the student does not delete the rhythm; the text says where to ask for one's data to be deleted.
@@ -87,8 +96,9 @@ for (const width of [390, 1280]) {
 test("with the rhythm switched off the student sees neither speed, pauses nor rhythm, as the teacher", async ({ page }) => {
   await student(page, false);
   const window = await openSubmitted(page);
-  const figures = window.getByRole("region", { name: "Kako je rad nastao" });
-  await expect(figures.getByText("Trajanje")).toBeVisible();
+  const figures = await choose(window, 2);
+  await expect(figures.getByText("300 riječi dodano", { exact: true })).toBeVisible();
+  await expect(figures.getByText("riječi/min")).toHaveCount(0);
   await expect(figures.getByText("Brzina")).toHaveCount(0);
   await expect(figures.getByText("Pauza prije sesije")).toHaveCount(0);
   await expect(figures.getByText("Ritam tipkanja")).toHaveCount(0);
@@ -100,14 +110,14 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await student(page, true, { ...DETAILS, sessionRestores: SUMMARY.sessions.items.map((span, i) => ({ ...span, restored: i === 1 })) });
     const window = await openSubmitted(page);
-    const figures = window.getByRole("region", { name: "Kako je rad nastao" });
+    const figures = await choose(window, 2);
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
-    await expect(figures.locator("dl > div", { hasText: "Brzina" })).toHaveText("Brzina–");
+    await expect(figures.getByText("Brzina: –", { exact: true })).toBeVisible();
     await expect(figures.getByText("Dodane riječi uključuju i tekst vraćenih verzija.")).toBeVisible();
-    await figures.getByRole("button", { name: "Prethodna sesija" }).press("Enter");
-    await expect(figures.getByText("10 riječi/min")).toBeVisible();
+    await choose(window, 1);
+    await expect(figures.getByText("Brzina: 10 riječi/min")).toBeVisible();
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toHaveCount(0);
-    await figures.getByRole("button", { name: "Sljedeća sesija" }).press("Enter");
+    await choose(window, 2);
     await expect(figures.getByText("Uključuje vraćenu raniju verziju, zato brzina nije izračunata.")).toBeVisible();
     expect(await window.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing wider than the window").toBe(true);
     await settle(page);

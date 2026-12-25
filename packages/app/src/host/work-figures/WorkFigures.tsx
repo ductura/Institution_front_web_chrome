@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { fetchProcessSummary, type SummaryOutcome } from "../../../../../src/client/process-summary.ts";
 
-import ProcessTimeline from "../teacher/n06/ProcessTimeline";
+import WorkOverview from "../teacher/work-overview/WorkOverview";
 import WorkFacts from "../teacher/n06/WorkFacts";
 import RhythmSection from "../teacher/review/rhythm/RhythmSection";
 import styles from "./figures.module.css";
@@ -30,7 +30,7 @@ function useSummary(documentId: string): SummaryOutcome | null {
 export function SubmittedFigures({ documentId, submittedAt, replayHref }: { documentId: string; submittedAt: string; replayHref: string }) {
   const summary = useSummary(documentId);
   return <>
-    <div className={styles.figures}><ProcessTimeline plain replayOrigin="submitted" documentId={documentId} summary={summary} replayHref={replayHref} /></div>
+    <div className={styles.figures}><WorkOverview plain replayOrigin="submitted" documentId={documentId} summary={summary} replayHref={replayHref} /></div>
     <div className={styles.figures}><RhythmSection plain documentId={documentId} /></div>
     <section className={styles.facts} aria-label={workFiguresHr.facts}>
       {/* The student has no page that compares versions; the teacher's link to it is left out. */}
@@ -44,7 +44,7 @@ export function SubmittedFigures({ documentId, submittedAt, replayHref }: { docu
 export function DraftFigures({ documentId, replayHref }: { documentId: string; replayHref: string | null }) {
   const summary = useSummary(documentId);
   return <div className={styles.figures}>
-    <ProcessTimeline plain replayOrigin="work" documentId={documentId} summary={summary} replayHref={replayHref} />
+    <WorkOverview plain replayOrigin="work" documentId={documentId} summary={summary} replayHref={replayHref} />
     <RhythmSection plain documentId={documentId} />
   </div>;
 }
