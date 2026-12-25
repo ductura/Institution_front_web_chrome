@@ -34,7 +34,7 @@ function marked(text: string, marks: readonly MarkV4[]): string {
 }
 
 /** Lists stand and are marked as on the sheet: each level one step further in, "1." then "a)" then "i." and again. */
-const LIST_CSS = `@counter-style letters{system:extends lower-alpha;suffix:") "}ol,ul{padding-left:1cm}li ol,li ul{padding-left:${INDENT_STEP_CM}cm}`
+const LIST_CSS = `@counter-style letters{system:symbolic;symbols:${[..."abcdefghijklmnopqrstuvwxyz"].join(" ")};suffix:") "}ol,ul{padding-left:1cm}li ol,li ul{padding-left:${INDENT_STEP_CM}cm}`
   + LIST_LEVELS.map((level) => `${"li ".repeat(level)}ol{list-style-type:${["decimal", "letters", "lower-roman"][level % 3]}}${"li ".repeat(level)}ul{list-style-type:${["disc", "circle", "square"][level % 3]}}`).join("");
 
 const percent = (n: number): string => `${Number(n.toFixed(4))}%`;

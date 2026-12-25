@@ -53,11 +53,9 @@ export function label(position: number, level: number): string {
   return `${position}.`;
 }
 
-/** a, b, ..., z, aa, ab, ... as a spreadsheet column, in lower case. */
+/** a, b, ..., z, aa, bb, ..., zz, aaa, ... as in Word and in the export. */
 function letters(position: number): string {
-  let out = "";
-  for (let n = position; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(97 + ((n - 1) % 26)) + out;
-  return out;
+  return String.fromCharCode(97 + ((position - 1) % 26)).repeat(Math.floor((position - 1) / 26) + 1);
 }
 
 const ROMAN: readonly [number, string][] = [

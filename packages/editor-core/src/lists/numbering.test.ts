@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { orderedListNumbers } from "./numbering";
+import { label, orderedListNumbers } from "./numbering";
 
 const item = { type: "orderedItem" };
 const para = { type: "paragraph" };
@@ -58,7 +58,8 @@ describe("orderedListNumbers with levels (document v5, ED-OGL-POPISI)", () => {
 
   it("counts past z and past iii", () => {
     const deep = orderedListNumbers(Array.from({ length: 28 }, () => at(1)), levels);
-    expect(deep.slice(24)).toEqual(["y)", "z)", "aa)", "ab)"]);
+    expect(deep.slice(24)).toEqual(["y)", "z)", "aa)", "bb)"]);
+    expect([52, 53, 54].map((n) => label(n, 1))).toEqual(["zz)", "aaa)", "bbb)"]);
     const roman = orderedListNumbers(Array.from({ length: 9 }, () => at(2)), levels);
     expect(roman).toEqual(["i.", "ii.", "iii.", "iv.", "v.", "vi.", "vii.", "viii.", "ix."]);
   });

@@ -259,6 +259,8 @@ describe("LM-E1-WEB print page", () => {
     if (!out.ok) throw new Error(out.reason);
     expect([...out.html.matchAll(/margin-left:([\d.]+)cm">Uvu/g)].map(([, cm]) => Math.round((Number(cm) / 2.54) * 1440))).toEqual([360, 720, 1080, 1440, 1800]);
     expect(out.html).toContain("li ol,li ul{padding-left:0.635cm}");
+    // After z the letter is doubled, as in Word: aa, bb.
+    expect(out.html).toContain("system:symbolic;symbols:a b c d");
     expect(out.html).toContain("}li ol{list-style-type:letters}");
   });
 });
