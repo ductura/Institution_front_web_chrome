@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "./inbox";
 import { applyArchive, applyMuted, applyMarked, applyRead, applyReads, entriesOf, INITIAL, kindOf, textOf, unreadOf } from "./notifications-state";
-import { notificationKindText, teacherKindText, teacherSettings } from "./text";
+import { bellLabels, notificationKindText, teacherKindText, teacherSettings } from "./text";
 
 const n = (id: string, readAt: string | null, kind: InboxItem["kind"] = "comment_posted"): InboxItem =>
   ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null });
@@ -48,6 +48,22 @@ describe("P-2 deadline reminder", () => {
   it("shows it in the bell's entries", () => {
     const [e] = entriesOf(applyRead(INITIAL, page([reminder])), () => "/student/zadatak/t1", known);
     expect(e!.text.startsWith("Rok za zadatak Esej o oglednom gradu: ")).toBe(true);
+  });
+});
+
+describe("the short card's words", () => {
+  it("names the assignment in a second row only when it is known and the sentence does not say it", () => {
+    const known = new Map([["t1", { title: "Esej o oglednom gradu", dueAt: "2026-12-15T22:59:00.000Z" }]]);
+    const about = (kind: InboxItem["kind"], names?: typeof known) => entriesOf(applyRead(INITIAL, page([n("1", null, kind)])), () => "/", names)[0]!.about;
+    expect(about("comment_posted", known)).toBe("Esej o oglednom gradu");
+    expect(about("comment_posted")).toBeUndefined();
+    expect(about("deadline_reminder", known)).toBeUndefined();
+  });
+  it("counts in Croatian", () => {
+    expect([2, 4, 5, 11, 12, 14, 21, 22, 25, 112].map(bellLabels.toastMany)).toEqual([
+      "2 nove obavijesti", "4 nove obavijesti", "5 novih obavijesti", "11 novih obavijesti", "12 novih obavijesti", "14 novih obavijesti",
+      "21 nova obavijest", "22 nove obavijesti", "25 novih obavijesti", "112 novih obavijesti",
+    ]);
   });
 });
 

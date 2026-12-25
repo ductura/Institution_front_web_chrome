@@ -387,3 +387,16 @@ test("only the exact expected answer is allowed, and it has to happen", async ()
   ima(await uz([x], 'fetch("/nema.json?v=1");fetch("/drugo.json")'), /nije učitano \(404\): drugo\.json/);
   jedan(await uz([x], ""), /očekivani odgovor se nije dogodio/);
 });
+
+test("a page of a development server is never a proof, even with no difference", async () => {
+  const zove = (put) => prema((t) => t.replace("<script>", `<script>fetch("${put}");`), { ocekivaniOdgovori: [{ metoda: "GET", putanja: put, status: 404, razlog: "zahtjev razvojnog poslužitelja" }] });
+  const razvojna = await zove("/@vite/client");
+  assert.deepEqual([razvojna.broj, zakljucak(razvojna).izlaz], [0, 3], razvojna.redci.join("\n"));
+  ok(razvojna, true);
+  ok(await zove("/api/v1/veza"), false);
+  const veza = await prema((t) => t.replace("<script>", '<script>new WebSocket("ws://127.0.0.1:9/aplikacija/_next/hmr?id=a");'));
+  ok(veza, true);
+  // List koji se učita samo u gotovoj izgradnji: ondje je razlika, a u razvojnom načinu je nema.
+  assert.equal(zakljucak(await prema((t) => t.replace("</style>", "</style><style>.znak b{color:rgb(1,2,3)}</style>"))).izlaz, 1);
+  function ok(r, ocekivano) { assert.equal(r.nedosegnuto.some((x) => /razvojnom načinu/.test(x)), ocekivano, r.nedosegnuto.join("\n")); }
+});

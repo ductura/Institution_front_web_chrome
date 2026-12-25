@@ -22,6 +22,7 @@ import { createApi } from "../../../../../../src/client/api";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
 import { lastIsWithdrawal } from "../../student/submission/history/model";
 import { NotificationSettingsForm } from "./NotificationSettingsForm";
+import { useQuietHours } from "./quiet-hours";
 import { bellLabels } from "./text";
 import { MESSAGES_PATH } from "../../poruke/path";
 
@@ -73,6 +74,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 function OwnerNotifications({ base, transport, owner, historyCall, role }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const region = useRegion("hr");
+  const { active: hushed } = useQuietHours();
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
@@ -288,6 +290,7 @@ function OwnerNotifications({ base, transport, owner, historyCall, role }: Param
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
       unmutable={UNMUTABLE_KINDS}
+      hushed={hushed}
       // PORUKE-WEB: the conversations are reached from the bell; a new conversation starts there too.
       place={{ href: appHref(base, MESSAGES_PATH), label: bellLabels.messagesPlace ?? "" }}
       settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}

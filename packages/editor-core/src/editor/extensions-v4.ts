@@ -53,6 +53,7 @@ import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
+import { sourceLine } from "../document/source-line";
 import {
   BLOCK_ATOM_FIELDS,
   blockAtomFromAttrs,
@@ -423,7 +424,7 @@ function drawTable(fields: Record<string, unknown>): DOMOutputSpec {
   const caption = typeof fields.title === "string" && fields.title !== "" ? [["caption", {}, fields.title]] : [];
   const table = ["table", {}, ...caption, ["tbody", {}, ...body]];
   if (typeof fields.source !== "string" || fields.source === "") return table as unknown as DOMOutputSpec;
-  return ["div", {}, table, ["p", { "data-table-source": "" }, fields.source]] as unknown as DOMOutputSpec;
+  return ["div", {}, table, ["p", { "data-table-source": "" }, sourceLine(fields.source)]] as unknown as DOMOutputSpec;
 }
 
 const DRAW: Readonly<Record<BlockAtomType, (fields: Record<string, unknown>) => DOMOutputSpec>> = {

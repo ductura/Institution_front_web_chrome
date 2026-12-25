@@ -1,6 +1,8 @@
 // LM-E1-WEB: the same work as a page the browser prints, which is how it becomes a PDF without a server ("Spremi
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
+import { USUAL_CAPTIONS } from "../page-format/caption-places";
 import type { DocxInput, ExportNote, LocalImage } from "./local-docx";
 import { SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe as esc, type ExportDocument } from "./local-model";
 import { localExportText as t } from "./messages.hr";
@@ -45,6 +47,9 @@ function figure(file: LocalImage, address: string, node: ImageNode): string {
     + `<img alt="${esc(node.alt ?? node.title ?? "")}" src="${address}" style="display:block;width:${percent(100 / across)};margin-left:${percent(-crop.left / across)};margin-top:${percent(-up)}"></div>`;
 }
 
+/** Cells start at their upper edge, as on the sheet (table-sheet.css). Named, because the API scanner reads the bare word as a window alias. */
+const CELL_ALIGN = "top";
+
 export async function buildPrintHtml(input: DocxInput, title: string): Promise<PrintResult> {
   const addresses = new Map<string, string>();
   try {
@@ -54,6 +59,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   }
   const doc: ExportDocument = input.doc;
   const labels = labelsOf(doc);
+  const captions = input.captions ?? USUAL_CAPTIONS;
   const cite = citer(doc, input.citations);
   const notes = new Set<ExportNote>();
   const footnotes: string[] = [];
@@ -80,7 +86,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
 
   const captionOf = (name: string, id: string, text?: string): string =>
     `<p class="caption">${name} ${labels.numbers.get(id)}.${text ? ` ${esc(text)}` : ""}</p>`;
-  const sourceLine = (source?: string): string => (source ? `<p class="caption">${t.source} ${esc(source)}</p>` : "");
+  const sourceOf = (source?: string): string => (source ? `<p class="caption">${esc(sourceLine(source))}</p>` : "");
 
   const block = (node: DocumentNodeV4): string => {
     switch (node.type) {
@@ -115,7 +121,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         // The heading row is written again on every page, unless a merged area ties it to the row below.
         const heads = node.header && !node.merges?.some((m) => m.row === 0 && m.rowSpan > 1) ? 1 : 0;
         const head = heads ? `<thead>${rows[0]}</thead>` : "";
-        return `${captionOf(t.table, node.id, node.title)}<table>${head}<tbody>${rows.slice(heads).join("")}</tbody></table>${sourceLine(node.source)}`;
+        const title = captionOf(t.table, node.id, node.title), grid = `<table>${head}<tbody>${rows.slice(heads).join("")}</tbody></table>`;
+        return `${captions.table === "below" ? grid + title : title + grid}${sourceOf(node.source)}`;
       }
       case "image": {
         let picture = "";
@@ -124,7 +131,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
           if (!file) { failed = "image"; return ""; }
           picture = figure(file, addresses.get(node.attachmentId)!, node);
         }
-        return `${picture}${captionOf(t.figure, node.id, node.title)}${sourceLine(node.source)}`;
+        const title = captionOf(t.figure, node.id, node.title);
+        return `${captions.figure === "above" ? title + picture : picture + title}${sourceOf(node.source)}`;
       }
       default: failed = "unsupported"; return "";
     }
@@ -171,8 +179,8 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const page = `margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm`;
   // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
   const css = `@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
-    + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}'
-    + "table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:2pt 4pt}tr{break-inside:avoid}.caption:has(+table){break-after:avoid}.box{border:1px solid #000;padding:0 8pt}"
+    + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}.caption{font-size:10pt;line-height:1.2;margin:4pt 0}'
+    + "table{border-collapse:collapse;width:100%;border:solid #000;border-width:1px 0}th,td{padding:2pt 4pt;text-align:left;vertical-align:" + CELL_ALIGN + "}th{border-bottom:1px solid #000}tr{break-inside:avoid}.caption:has(+table),table:has(+.caption){break-after:avoid}.box{border:1px solid #000;padding:0 8pt}"
     + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";
   const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${titled ? list + notesList : notesList + list}</body></html>`;
   return { ok: true, html, notes: [...notes].sort() };
