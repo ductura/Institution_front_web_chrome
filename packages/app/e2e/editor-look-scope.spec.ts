@@ -44,6 +44,36 @@ for (const width of [1440, 390]) {
     await expect(page.locator("[data-predani-rad]")).toBeVisible();
     await shot(page, `predani-${width}`);
     expect(await editorRules(page)).toEqual([]);
+
+    // The window "Uz predaju" is the editor's sheet: its frame, its head that stays while the text moves, and the page behind it unmoved.
+    const behind = () => page.locator("[data-predani-rad]").evaluate((work) => [...work.querySelectorAll("*")].map((part) => {
+      const box = part.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].map(Math.round).join();
+    }).join(" "));
+    const before = await behind();
+    await page.locator("#mast").getByRole("button", { name: "Ductura, izbornik" }).click();
+    await page.getByRole("button", { name: /^Uz predaju/u }).click();
+    const sheet = page.getByRole("dialog", { name: "Uz predaju" });
+    await expect(sheet).toBeVisible();
+    await shot(page, `uz-predaju-${width}`);
+    // 690 px; on a phone from edge to edge.
+    await expect.poll(() => sheet.evaluate((box) => Math.round(box.getBoundingClientRect().width))).toBe(width === 1440 ? 690 : 390);
+    const close = sheet.getByRole("button", { name: "Zatvori", exact: true }).first();
+    const at = (await close.boundingBox())!.y;
+    await sheet.locator(":scope > div").evaluate((body) => {
+      const long = document.createElement("div");
+      long.style.height = "3000px";
+      body.append(long);
+      body.scrollTop = 1500;
+      body.parentElement!.scrollTop = 1500;
+    });
+    expect(await sheet.locator(":scope > div").evaluate((body) => body.scrollTop)).toBe(1500);
+    await expect(close).toBeInViewport();
+    expect(at).toBeGreaterThan(0);
+    await close.click();
+    await expect(sheet).toBeHidden();
+    expect(await editorRules(page)).toEqual([]);
+    expect(await behind()).toBe(before);
   });
 }
 
