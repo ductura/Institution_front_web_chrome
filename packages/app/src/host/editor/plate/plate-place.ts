@@ -57,7 +57,7 @@ function reveal({ chosen, ceiling, floor }: Clear): number {
   if (above === below) return 0;
   return above ? chosen.top - EDGE - ceiling : Math.min(chosen.bottom + EDGE - floor, chosen.top - EDGE - ceiling);
 }
-const raised = (box: Box, by: number): Box => ({ ...box, top: box.top - by, bottom: box.bottom - by });
+const raised = (box: Box, by: number): Box => ({ top: box.top - by, bottom: box.bottom - by, left: box.left, right: box.right });
 
 /**
  * Where a menu of the plate opens: away from the object, beside an upright plate and over a lying one. Where it would
