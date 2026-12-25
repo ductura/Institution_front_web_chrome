@@ -8,12 +8,12 @@ import { ReplaceStep, Step, type Mappable } from "@tiptap/pm/transform";
 import { sendableSteps } from "prosemirror-collab";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { digestCanonicalDocumentV2 } from "../document/forensics/evidence-replay-v2";
+import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { EvidenceEventV4, EvidenceSegment } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
-import { unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
+import { createBrowserAcademicReplayer, unmarkInlineAtoms } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, type BuiltSegment } from "./capture";
-import type { EvidenceCompute } from "./evidence-compute";
+import { computeInThread, replayerFor, type EvidenceCompute } from "./evidence-compute";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { foreignPart, isForeign, receiveForeignSteps, simultaneousPlugins } from "./foreign-steps";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
@@ -844,6 +844,65 @@ describe("another tab goes on", () => {
     // Wide, so a busy CI does not fail it and a walk over all changes for each change does.
     expect(performance.now() - put).toBeLessThan(2_000);
   }, 60_000);
+});
+
+describe("the server's own rules", () => {
+  /** What the server does before it stores a segment. One it refuses would stop this writer's sending for good. */
+  const accepts = async (server: Server, version: 4 | 5) => {
+    const base = (version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(writer("osnova", new Server(), WORK, undefined, undefined, version).doc().toJSON());
+    if (!base.ok) throw new Error("no valid work");
+    expect(await replayEvidenceSegmentsV2(base.doc as unknown as JcsJsonValue, server.segments, createBrowserAcademicReplayer(version))).toMatchObject({ ok: true });
+  };
+
+  for (const version of [4, 5] as const) for (const type of ["heading", "bulletItem"] as const) for (const sent of [false, true]) {
+    it(`v${version}: a ${type} made of a paragraph another writer deletes${sent ? ", sent before," : ""} is undone, and what follows goes too`, async () => {
+      const server = new Server();
+      const [ana, ivo] = [writer("ana", server, WORK, undefined, undefined, version), writer("ivo", server, WORK, undefined, undefined, version)];
+      ivo.edit((tr) => { const pos = at(tr.doc, 2); return tr.setBlockType(pos, pos, tr.doc.type.schema.nodes[type]!, type === "heading" ? { level: 1 } : {}); });
+      if (sent) { await ivo.settle(); await ana.settle(); }
+      removeBlock(ana, 2);
+      await ana.settle();
+      await ivo.pull();
+      undo(ivo.editor.state, ivo.editor.view.dispatch);
+      ivo.type("dalje ", 1);
+      await ivo.settle();
+      await ana.settle();
+      expect(ivo.unsent.refused).toBeNull();
+      expect(server.events.map(texts).join("")).toContain("dalje ");
+      await agree(server, ana, ivo);
+      await accepts(server, version);
+    });
+  }
+
+  it("one change the rules refuse goes as one replacement, and the typing round it goes as it was made", async () => {
+    const { server, ana, ivo } = pair();
+    for (const letter of "prije") { ana.type(letter, at(ana.doc(), 0)); ana.clock.now += 200; }
+    ivo.edit((tr) => { const pos = at(tr.doc, 2); return tr.setBlockType(pos, pos, tr.doc.type.schema.nodes.heading!, { level: 1 }); });
+    for (const letter of "tekst") { ivo.type(letter, at(ivo.doc(), 1)); ivo.clock.now += 200; }
+    removeBlock(ana, 2);
+    await ana.settle();
+    await ivo.pull();
+    undo(ivo.editor.state, ivo.editor.view.dispatch);
+    await ivo.settle();
+    await ana.settle();
+    expect(ivo.unsent.takeReturned()).toEqual([]);
+    await agree(server, ana, ivo);
+    await accepts(server, 5);
+  });
+
+  it("typing is sent without the replay, and any other change after it", async () => {
+    let replays = 0;
+    const inThread = computeInThread(replayerFor(5));
+    const ana = writer("ana", new Server(), WORK, undefined, { ...inThread, replay: (document, segment) => { replays += 1; return inThread.replay(document, segment); } });
+    ana.type("upis", 1);
+    ana.edit((tr) => tr.delete(2, 4));
+    expect(await ana.unsent.next()).not.toBeNull();
+    expect(replays).toBe(0);
+    const ivo = writer("ivo", new Server(), WORK, undefined, { ...inThread, replay: (document, segment) => { replays += 1; return inThread.replay(document, segment); } });
+    ivo.edit((tr) => tr.split(5));
+    expect(await ivo.unsent.next()).not.toBeNull();
+    expect(replays).toBe(1);
+  });
 });
 
 describe("time and order", () => {
