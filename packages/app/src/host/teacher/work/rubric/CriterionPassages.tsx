@@ -31,7 +31,7 @@ export function useCriterionPassages(call: Call, documentId: string): Passages {
 
 const brief = (text: string, max: number): string => {
   const points = [...text.trim()];
-  return points.length <= max ? points.join("") : `${points.slice(0, max).join("").replace(/\s\S*$/, "")}…`;
+  return points.length <= max ? points.join("") : `${points.slice(0, max).join("").replace(/[\s.,;:!?]*\s\S*$/u, "")}…`;
 };
 
 export function CriterionPassages({ passages, criterionId, title, documentId, call, workHref, revision, onSessionEnd }: {

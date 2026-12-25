@@ -15,7 +15,9 @@ const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-c
 const vector = (route: string, name: string) => vectors.find((v) => v.route === route && v.name === name)!.response.body;
 const WORK = "ogledni-rad-0050";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
-const TEXTS = ["Ogledni uvod o gradskim vrtovima.", "Ogledna rasprava o navodnjavanju.", "Ogledni zaključak."];
+const TEXTS = ["Ogledni uvod o gradskim vrtovima.", "Ogledna rasprava o navodnjavanju.", "Ogledni zaključak.",
+  // Longer than the label, which is cut after its last whole word: never "…zalijevanja.…".
+  `Ogledni ${"dugi ".repeat(14)}opis zalijevanja. ${"Nastavak ".repeat(8)}`.trim()];
 const manuscript = JSON.parse(REVISION_ZERO_JCS) as { nodes: { id: string; children: object[] }[] };
 const ids = TEXTS.map((_, i) => `00000000-0000-4000-8000-00000000050${i + 1}`);
 manuscript.nodes = TEXTS.map((text, i) => ({ ...manuscript.nodes[0]!, id: ids[i]!, children: [{ type: "text", marks: [], text }] }));
@@ -67,6 +69,8 @@ for (const width of [1440, 360]) {
     await dialog.getByLabel("Pronađi odlomak").fill("UVOD");
     await expect(dialog.getByRole("checkbox")).toHaveCount(1);
     await dialog.getByRole("checkbox").press("Space");
+    await dialog.getByLabel("Pronađi odlomak").fill("zalijevanja");
+    await expect(dialog.getByRole("checkbox")).toHaveAccessibleName(/^4\. Ogledni (dugi )+.*[^\s.]…$/u);
     await expect(dialog.getByRole("status")).toHaveText("Odabrano odlomaka: 2, najviše 20.");
     await dialog.getByLabel("Pronađi odlomak").fill("");
     await check("oc50-izbor");
