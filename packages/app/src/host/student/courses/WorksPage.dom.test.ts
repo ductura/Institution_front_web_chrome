@@ -201,3 +201,36 @@ it("shows the chosen work beside the list with one main button, and follows the 
   expect(document.activeElement?.id).toBe("radovi-a2");
   host.remove();
 });
+
+const two: CoursesRead = { kind: "ready", states: new Map([["a1", "in_progress"], ["a2", "in_progress"]]), courses: [course,
+  { id: "c2", name: "Drugi kolegij", academicYear: "2026/2027", assignments: [{ id: "a2", title: "Prikaz knjige", dueAt: "2099-02-01T00:00:00Z", noticeFirst: false }] }] };
+
+async function choose(host: HTMLElement, name: string, value: string) {
+  await act(async () => {
+    const select = host.querySelector<HTMLSelectElement>(`select[name=${name}]`)!;
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+const listed = (host: HTMLElement) => [...host.querySelectorAll("li[data-return-row] strong")].map((one) => one.textContent);
+
+it("narrows by course, and by the student's own tag which the search also finds", async () => {
+  localStorage.clear();
+  const host = await page(two);
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Svi"))!.click());
+  await choose(host, "kolegij", "Drugi kolegij");
+  expect(listed(host)).toEqual(["Prikaz knjige"]);
+  expect(host.querySelector("select[name=oznaka]")).toBeNull();
+  const field = host.querySelector<HTMLInputElement>('input[aria-label="Nova oznaka"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "za obranu");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => field.form!.requestSubmit());
+  await choose(host, "kolegij", "");
+  await choose(host, "oznaka", "za obranu");
+  expect(listed(host)).toEqual(["Prikaz knjige"]);
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Ukloni oznaku za obranu"]')!.click());
+  expect(listed(host)).toHaveLength(2);
+  localStorage.clear();
+});
