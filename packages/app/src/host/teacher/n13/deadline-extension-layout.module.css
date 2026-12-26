@@ -19,7 +19,8 @@
   min-inline-size: 0;
 }
 .hero > div, .requestLine > div { flex: 1 1 10rem; min-width: 0; }
-.hero h1 { margin: 0; font: var(--fw-heading, 480) calc(clamp(2rem,4.7vw,4rem) * var(--appearance-zoom,1))/1.12 var(--ff-display); letter-spacing: -.03em; }
+/* Scoped like the desk heading rule of TeachingDesk, which would otherwise win. */
+:global(html[data-look] main[data-page]) .frame .hero h1 { margin: 0; font: var(--fw-heading, 480) calc(36px * var(--appearance-zoom,1))/1.12 var(--ff-display); letter-spacing: -.012em; }
 .hero p { margin: 12px 0 0; color: var(--ink-2); }
 .frame h2 { margin: 0; font: var(--fw-heading, 480) calc(clamp(1.35rem,2.1vw,1.8rem) * var(--appearance-zoom,1))/1.25 var(--ff-display); }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -43,7 +44,7 @@
 .requestLine strong { font: 550 1.08rem/1.35 var(--ff-ui); }
 .subline { display: block; color: var(--ink-2); font-size: var(--fs-ui); margin-top: 2px; }
 .requestAction {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none;
   font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer;
 }
 .requestAction:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -53,8 +54,8 @@
 .choice { display: flex; flex-wrap: wrap; column-gap: 24px; }
 .requestAction[aria-busy] { color: var(--ink-2); cursor: progress; }
 .requestAction[data-opens]::after {
-  content: ""; inline-size: 7px; block-size: 7px; margin-inline: 2px 4px; border: solid var(--deadline-gold); border-width: 2px 2px 0 0;
-  transform: rotate(45deg);
+  content: ""; inline-size: 1em; block-size: 1em; background: var(--deadline-gold);
+  clip-path: polygon(14% 45.3%, 70% 45.3%, 53% 28.3%, 59.6% 21.7%, 88% 50%, 59.6% 78.3%, 53% 71.7%, 70% 54.7%, 14% 54.7%);
 }
 .hero button, .actions button { min-block-size: 44px; }
 .record summary { padding-block: 15px; min-height: 56px; list-style: none; cursor: pointer; }
@@ -98,6 +99,7 @@
 @media (max-width: 680px) {
   .frame .hero { display: grid; grid-template-columns: minmax(0,1fr); justify-items: start; gap: 16px; }
   .frame .hero > button { width: 100%; justify-content: center; }
+  :global(html[data-look] main[data-page]) .frame .hero h1 { font-size: calc(29px * var(--appearance-zoom,1)); }
   .editor :is(select,input), .decision :is(textarea,select) { font-size: 16px; }
   .record summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; }
   .record summary::after { grid-column: 2; grid-row: 1/3; }

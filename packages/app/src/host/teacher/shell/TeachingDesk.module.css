@@ -166,13 +166,13 @@
   row-gap: 16px;
 }
 :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-  font-size: calc(clamp(2rem,4.2vw,4.1rem) * var(--appearance-zoom,1));
+  font-size: calc(36px * var(--appearance-zoom,1));
 }
 .desk:has([data-task-step]) > div > header { margin-top: 6px; }
 .desk:has([data-task-step]) > div > p > a { text-decoration: none; }
 @media (max-width:680px) {
   :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-    font-size: calc(clamp(2rem,10vw,2.7rem) * var(--appearance-zoom,1));
+    font-size: calc(29px * var(--appearance-zoom,1));
   }
   .desk:has([data-task-step]) > div > header { margin-top: 0; }
 }

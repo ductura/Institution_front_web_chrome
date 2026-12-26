@@ -288,6 +288,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     const decision = (page: Page) => page.getByRole('region', { name: 'Odluka o radu' });
     const openHistory = async () => {
       await teacher.goto(submissions);
+      await teacher.getByLabel(/^Više radnji:/).click();
       await teacher.getByRole('button', { name: /^Povijest predaja:/ }).click();
     };
     await student.setViewportSize({ width: 390, height: 844 });

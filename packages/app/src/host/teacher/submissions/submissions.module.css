@@ -17,11 +17,11 @@
 }
 .dock.dock > button:hover:enabled:not([data-tone="primary"]) { text-decoration: underline; text-underline-offset: 3px; }
 .dock.dock > button:disabled { color: var(--ink-2); }
-:global(html[data-look] [data-page="true"]) .page h1 { font-size: calc(36px * var(--appearance-zoom, 1)); }
+:global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); }
 /* The way back is in the phone's header already. There the bar is as tight as two rows of words allow. */
 @media (max-width: 640px) {
   .page [data-page-back] { display: none; }
-  :global(html[data-look] [data-page="true"]) .page h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
   .dock[data-active] { inline-size: calc(100% - 20px); justify-content: space-between; }
   .dock.dock.dock > button[data-tone="primary"] { flex: 0 0 auto; inline-size: auto; min-inline-size: 0; min-block-size: 44px; padding-inline: var(--space-3); font-size: var(--fs-ui); }
 }
@@ -71,7 +71,9 @@
 /* The card's title still names the region for a screen reader. */
 .main.main section > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .list.list [data-submission-row] { min-block-size: 56px; padding-block: var(--space-2); }
-.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-ui); font-weight: 550; }
+/* The rule that closes the list sits as close under the last row as the rules between rows. */
+.main.main section { padding-block-end: 0; }
+.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-md); font-weight: 550; }
 .list.list [data-submission-row] > div:first-child > span:last-child { font-size: var(--fs-sm); }
 /* Beside the side column there is still room for the name and the time on one line. */
 @container (min-width: 480.01px) {
@@ -104,7 +106,6 @@
 .aside.aside button:not([aria-pressed], [role="radio"], [role="tab"]) {
   inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); justify-self: start; text-align: start;
 }
-.aside.aside button:not([aria-pressed], [role="radio"], [role="tab"])::after { content: "→" / ""; margin-inline-start: 6px; color: var(--accent); }
 
 /* "Nobody is chosen" is read out, not drawn. */
 .dock:not([data-active]) > p { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -119,6 +120,12 @@
 .more.more > div > button { min-block-size: 44px; padding-inline: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
 /* CSV and Excel are text with an arrow like the other actions of the side column, not buttons. */
 .aside.aside a:global(.btn) { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
-.aside.aside a:global(.btn)::after { content: "→"; margin-inline-start: 6px; color: var(--accent); }
+.aside.aside button:not([aria-pressed], [role="radio"], [role="tab"])::after,
+.aside.aside a:global(.btn)::after {
+  content: ""; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.125em; background: var(--accent);
+  clip-path: polygon(14% 45.3%, 70% 45.3%, 53% 28.3%, 59.6% 21.7%, 88% 50%, 59.6% 78.3%, 53% 71.7%, 70% 54.7%, 14% 54.7%);
+}
+/* One rule between the parts of the column: the cards inside draw no closing rule of their own. */
+:global(html[data-look] [data-page="true"]) .aside.aside section { border-bottom: 0; }
 /* Each row is its own layer while it fades in: the one with the open menu goes above the rows after it. */
 .list.list [data-submission-row]:has(details[open]) { position: relative; z-index: 2; }
