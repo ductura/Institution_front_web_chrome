@@ -102,7 +102,7 @@ export function setCitationVia(state: EditorState, pos: number, via: string): Tr
  * the label the citation shows (`data-cite-label`); "izvor" when none is drawn.
  */
 export function citeInner(label: string, via: string): string {
-  let inner = label.replace(/^(?:\(|; )/u, "").replace(/\)$/u, "");
+  let inner = label.replace(/^\(/u, "").replace(/(?:\)|; )$/u, "");
   if (via !== "" && inner.startsWith(`${via}, cit. prema `)) inner = inner.slice(via.length + ", cit. prema ".length);
   return inner === "" ? "izvor" : inner;
 }

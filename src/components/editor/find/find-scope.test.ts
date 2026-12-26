@@ -46,6 +46,20 @@ describe("chapterRange", () => {
 });
 
 describe("the scope of a search", () => {
+  it("keeps only headings, or only text that is bold or italic throughout (ED-POB-134)", () => {
+    const marked = (value: string, type: string) => ({ type: "text", text: value, marks: [{ type }] });
+    const d = documentOf([
+      { type: "heading", attrs: { ...id("a"), level: 2 }, content: text("Rad") },
+      { type: "paragraph", attrs: id("b"), content: [...text("Rad "), marked("rad", "bold"), ...text(" ra"), marked("d", "bold"), ...text(" "), marked("rad", "italic")] },
+    ]);
+    const all = findMatches(d, "rad", false)!.matches;
+    expect(all).toHaveLength(5);
+    const only = (scope: "heading" | "bold" | "italic") => findMatches(d, "rad", false, matchInScope(d, scope, 0, d.content.size))!.matches;
+    expect(only("heading")).toEqual([all[0]]);
+    expect(only("bold")).toEqual([all[2]]);
+    expect(only("italic")).toEqual([all[4]]);
+  });
+
   it("includes direct quotations in the text and source-quote blocks", () => {
     const d = documentOf([
       { type: "paragraph", attrs: id("a"), content: text("Veza izvan, „veza u navodu”, veza iza.") },
