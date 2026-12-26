@@ -8,8 +8,8 @@ import { Button, Card, LinkArrow } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { watchSessionEnd } from "../../../../../../src/client/session-end";
-import { browserMarkStore, currentSession } from "../../../../../../src/client/session-marks";
 import type { RevisionListOutcome } from "../../../../../../src/client/revision-requests";
+import { shellSession } from "../../shell-session";
 import type { ChangesPort, ChangesRead } from "../changes-since-review/model";
 import { changesPort } from "../changes-since-review/port";
 import { RevisionSection } from "../revision";
@@ -27,7 +27,7 @@ export function RoundReview({ work, changes = changesPort, revision = revisionPo
 }) {
   const watch = useRef<ReturnType<typeof watchSessionEnd> | null>(null);
   useLayoutEffect(() => {
-    const listener = watchSessionEnd(currentSession(browserMarkStore()), () => undefined);
+    const listener = watchSessionEnd(shellSession(), () => undefined);
     watch.current = listener;
     return () => { watch.current = null; listener.close(); };
   }, []);
