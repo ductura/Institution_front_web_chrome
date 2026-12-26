@@ -76,6 +76,23 @@ describe("Studio import into the open work", () => {
     expect(point.save.mock.invocationCallOrder.at(-1)!).toBeLessThan(api.confirm.mock.invocationCallOrder[0]!);
   });
 
+  it.each(["checkpoint", "confirmation"])("stops when the editor becomes read-only during %s", async step => {
+    await choose();
+    await click(checks()[0]!);
+    let release!: (answer: unknown) => void;
+    const pending = new Promise(resolve => { release = resolve; });
+    const request = step === "checkpoint" ? point.save : api.confirm;
+    request.mockReturnValueOnce(pending);
+    await click(button("Potvrdi uvoz"));
+    expect(request).toHaveBeenCalledOnce();
+    editor.isEditable = false;
+    try {
+      await act(async () => release(step === "checkpoint" ? { kind: "saved", revision: 1 } : receipt));
+      expect(api.confirm).toHaveBeenCalledTimes(step === "checkpoint" ? 0 : 1);
+      expect(api.insert).not.toHaveBeenCalled();
+    } finally { editor.isEditable = true; }
+  });
+
   it("shows what is stated about an AI tool before anything is sent, as plain text", async () => {
     const picture = { id: "krug", kind: "image", title: "Krug", assets: [], history: null, data: { ai: [
       { tool: "<b>Primjer alata</b>", at: "2026-12-22T10:15:00.000Z", prompt: "Prvi redak\n<img src=x> https://primjer.hr" },

@@ -201,6 +201,7 @@ function ImportSession({ studentId, documentId, assignmentId, client, editor, ta
         const stopped = await point(() => task === transfer.current);
         if (task !== transfer.current) return;
         if (stopped) return setError(stopped);
+        if (editor.isDestroyed || !editor.isEditable) return setError(importPointHr.readOnly);
         outgoing = requested;
         if (studentId) {
           const selection = { selectedIds: requested.map(block => block.id), includeHistory };

@@ -315,6 +315,36 @@ describe("ImportHost", () => {
       expect(inserted).toEqual([]);
     });
 
+    it.each(["work.checkpoints.post", "work.imports.confirm.post"])("stops when editing ends during %s", async (step) => {
+      let release!: (response: unknown) => void;
+      const calls = await preview({ [step]: new Promise(resolve => { release = resolve; }) });
+      await act(async () => button("Potvrdi uvoz").click());
+      expect(calls.at(-1)).toBe(step);
+      const event = vi.fn();
+      document.addEventListener("ductura:import-confirmed", event);
+      try {
+        editor.value!.isEditable = false;
+        await act(async () => release(step === "work.checkpoints.post"
+          ? { ok: true, status: 200, body: { outcome: "saved", revision: 1 } } : CONFIRMED));
+        expect(calls.at(-1)).toBe(step);
+        expect(inserted).toEqual([]);
+        expect(event).not.toHaveBeenCalled();
+        expect(host.textContent).not.toContain("Uvezeno 3 riječi");
+      } finally {
+        document.removeEventListener("ductura:import-confirmed", event);
+      }
+    });
+
+    it("keeps the preview without a success notice when insertion returns false", async () => {
+      const calls = await preview({});
+      const chain = { command: () => chain, focus: () => chain, insertContent: () => chain, run: () => false };
+      editor.value!.chain = () => chain;
+      await act(async () => button("Potvrdi uvoz").click());
+      expect(calls.at(-1)).toBe("work.imports.confirm.post");
+      expect(host.textContent).not.toContain("Uvezeno 3 riječi");
+      expect(document.querySelector("dialog [role=alert]")?.textContent).toContain("nije umetnut");
+    });
+
     it("imports once when the button is pressed twice", async () => {
       const calls = await preview({});
       const confirm = button("Potvrdi uvoz");

@@ -150,6 +150,29 @@ describe("GdocsHost", () => {
     expect(document.body.querySelector("[role=alert]")?.textContent).toContain("promijenio");
   });
 
+  it.each(["work.checkpoints.post", "work.imports.confirm.post"])("does not continue when editing ends during %s", async (step) => {
+    let release!: (answer: unknown) => void;
+    const calls = await mount({
+      "gdocs.status.get": status(true, true),
+      "work.cloud-imports.versions.get": VERSIONS,
+      "work.cloud-imports.versions.post": PREVIEW,
+      "work.imports.confirm.post": ok({ importId: I, eventId: "e1" }),
+      [step]: new Promise(resolve => { release = resolve; }),
+    });
+    await click("Uvezi iz Google Docsa");
+    await type(REF);
+    await click("Prikaži verzije");
+    await click("Pregledaj");
+    await click("Potvrdi uvoz");
+    expect(calls.at(-1)?.id).toBe(step);
+    editor.value!.isEditable = false;
+    await act(async () => release(step === "work.checkpoints.post"
+      ? ok({ outcome: "saved", revision: 1 }) : ok({ importId: I, eventId: "e1" })));
+    expect(calls.at(-1)?.id).toBe(step);
+    expect(insert).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Uvezeno");
+  });
+
   it("cannot be dismissed while the confirmation is pending, and still inserts the text when it answers", async () => {
     let release: (value: unknown) => void = () => undefined;
     const pending = new Promise((resolve) => { release = resolve; });

@@ -128,6 +128,10 @@ export function GdocsHost({ documentId, call, here }: Props) {
     const stopped = await point(() => mine === latest.current);
     if (mine !== latest.current) return;
     if (stopped) { setBusy(false); return setMessage(stopped); }
+    if (!editor || editor.isDestroyed || !editor.isEditable) {
+      setBusy(false);
+      return setMessage(importPointHr.readOnly);
+    }
     const result = await confirmImport(documentId, preview, call);
     if (mine !== latest.current) return;
     setBusy(false);
@@ -135,7 +139,9 @@ export function GdocsHost({ documentId, call, here }: Props) {
       if (result.kind === "expired" || result.kind === "changed") setPreview(null);
       return fail(result.kind);
     }
-    if (!editor || editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(preview.blocks))) return setMessage(t.unavailable);
+    if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(preview.blocks))) {
+      return setMessage(importPointHr.notInserted);
+    }
     setDone(t.import.done(preview.words));
     announceImportConfirmed(documentId);
     close();

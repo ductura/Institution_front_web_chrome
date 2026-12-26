@@ -74,6 +74,26 @@ describe("ImportTextHost", () => {
     expect(document.querySelector("dialog")!.textContent).toContain("Nismo uspjeli sačuvati stanje prije uvoza");
   });
 
+  it("does not paste or announce success after editing ends while saving the checkpoint", async () => {
+    await render(true);
+    requestImportText();
+    await act(async () => {});
+    const area = document.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Primjer.");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    let release!: (answer: unknown) => void;
+    point.save.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    await act(async () => { [...document.querySelectorAll("button")].find(b => b.textContent?.includes("Umetni tekst"))!.click(); });
+    expect(area.disabled).toBe(true);
+    current!.setEditable(false);
+    await act(async () => release({ kind: "saved", revision: 1 }));
+    expect(current!.getText()).toBe("Moj tekst.");
+    expect(toasts).toEqual([]);
+  });
+
   it("does not open for a work that cannot be edited", async () => {
     await render(false);
     expect(requestImportText()).toBe(false);
