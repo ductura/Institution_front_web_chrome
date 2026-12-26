@@ -1,4 +1,4 @@
-// ED-POB-44: "Kopiraj LaTeX" and "Kopiraj MathML", with what happened said beside them.
+// ED-POB-44: the LaTeX and MathML buttons, with what happened said beside them.
 import { useState } from "react";
 
 import { copyText, mathmlOf } from "./copy.ts";

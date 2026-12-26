@@ -62,9 +62,9 @@ export function FormulaPopover({ kind, initialTex, anchor, onApply, onWindow, on
       if (!el || !at) return;
       const { offsetWidth: width, offsetHeight: height } = el;
       const under = at.bottom + GAP;
-      const top = under + height <= window.innerHeight || at.top - GAP - height < 0 ? under : at.top - GAP - height;
+      const y = under + height <= window.innerHeight || at.top - GAP - height < 0 ? under : at.top - GAP - height;
       el.style.left = `${Math.max(GAP, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - GAP))}px`;
-      el.style.top = `${Math.max(GAP, Math.min(top, window.innerHeight - height - GAP))}px`;
+      el.style.top = `${Math.max(GAP, Math.min(y, window.innerHeight - height - GAP))}px`;
     };
     place();
     window.addEventListener("resize", place);
