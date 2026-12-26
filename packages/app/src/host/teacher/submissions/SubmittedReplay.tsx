@@ -14,10 +14,8 @@ import { usePasteThreshold } from "../n09/usePasteThreshold";
 import { readTeacherSubmissions, useSubmissions } from "../n09/submissions";
 import { n09Messages } from "../n09/messages.hr";
 import { useRecordWithheld } from "../n09/useRecordWithheld";
-import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { submissionsMessages as text } from "./messages.hr";
 
-const Story = lazy(async () => ({ default: (await import("../n09/Story")).Story }));
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
 
 /** Mounted only on the opened revision. Loading or dismissing it never reopens the submission. */
@@ -68,11 +66,11 @@ export default function SubmittedReplay({ target, work = null }: { target: Submi
   if (outcome?.kind === "signedOut") return <p role="alert">{text.signedOut}</p>;
   if (outcome?.kind === "ok") {
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
-    return <><div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
+    return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
         player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
-        exit={{ label: n09Messages.back.submitted }} />
-    </Suspense></div><Suspense fallback={null}><Story player={outcome.player} sessions={outcome.sessions} work={work} /></Suspense><RecordLimits /></>;
+        work={work} exit={{ label: n09Messages.back.submitted }} />
+    </Suspense></div>;
   }
   return <>
     {outcome !== null && <p role="alert">{outcome.kind === "notFound" ? text.replayUnavailable : noReplayWords(outcome, text.replayUnavailable)}</p>}

@@ -146,3 +146,15 @@ test("calendar weeks keep the selected session and the expanded chapter", async 
   await expect(sessions.nth(3)).toHaveAttribute("aria-pressed", "true");
   await expect(theory).toHaveAttribute("aria-expanded", "true");
 });
+
+test("the teacher can bring back the menu without leaving the selected session", async ({ page }) => {
+  const made = await open(page, "teacher");
+  await made.locator("button[aria-pressed]").nth(3).click();
+  const menu = page.locator("[data-shell] > aside").first();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Prikaži izbornik", exact: true }).click();
+  await expect(menu).toBeVisible();
+  await page.getByRole("button", { name: "Sakrij izbornik", exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#rp-session")).toHaveText("Sesija 4");
+});

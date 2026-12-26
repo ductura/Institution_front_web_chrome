@@ -1079,16 +1079,16 @@
   max-width: 1228px;
   padding-top: 30px;
 }
-:global([data-page="true"]) div:has(> .video[data-overview]) {
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) {
   max-inline-size: 1180px;
   gap: 14px;
 }
-:global([data-page="true"]) div:has(> .video[data-overview]) > header h1 {
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1 {
   font-size: clamp(32px, 3vw, 42px);
   font-weight: 400;
   letter-spacing: -.02em;
 }
-:global([data-page="true"]) div:has(> .video[data-overview]) > header p {
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header p {
   margin-block-start: 0;
   font-size: 14px;
 }

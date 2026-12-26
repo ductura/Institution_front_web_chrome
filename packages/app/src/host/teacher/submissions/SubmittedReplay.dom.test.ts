@@ -2,6 +2,9 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 import type { ReplayOutcome } from "@/client/replay";
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
@@ -17,10 +20,10 @@ vi.mock("@/client/replay-record/submitted-replay", () => ({ loadSubmittedReplay:
 vi.mock("@/client/process-summary", () => ({ fetchProcessSummary: reads.summary }));
 vi.mock("@/client/session-end", () => ({ watchSessionEnd: reads.watch }));
 vi.mock("../n09/ReplayPage", () => ({ N09Player: (props: { pasteAbove?: number | null }) => {
-  reads.player(props);
-  return h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
+  return reads.player(props) ?? h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
 } }));
 
+const { N09Player } = await vi.importActual<typeof import("../n09/ReplayPage")>("../n09/ReplayPage");
 const { replay } = messagesHr;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const target: SubmittedReplayTarget = {
@@ -173,10 +176,17 @@ describe("the submitted revision shares the verified replay's paste threshold", 
   });
 
   it("ends an opened record with what it does not see, as the student's replay does (R-32)", async () => {
-    mount();
+    const { segments, head } = await buildRecordV4([[typeAtV4(1, "Ogledni tekst.")]]);
+    const player = await buildReplayPlayer({ startDocument: V4_START_JCS, segments, head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+    if (!player.ok) throw new Error(player.reason);
+    reads.replay.mockResolvedValue({ kind: "ok", sessions: [], player });
+    reads.player.mockImplementation((props) => h(N09Player, props));
+    act(() => root.render(h(SubmittedReplay, { target, work: "Ogledni rad" })));
     expect(document.querySelector("[data-record-limits]")).toBeNull();
     await open();
-    expect(document.querySelectorAll("details[data-record-limits]:not([open])")).toHaveLength(1);
+    expect(reads.player.mock.lastCall![0].work).toBe("Ogledni rad");
+    expect(host.querySelectorAll("[data-replay-story]")).toHaveLength(1);
+    expect(host.querySelectorAll("details[data-record-limits]:not([open])")).toHaveLength(1);
   });
 
   it("keeps the verified player usable when the optional summary is unavailable", async () => {

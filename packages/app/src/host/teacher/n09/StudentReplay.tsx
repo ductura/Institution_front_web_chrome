@@ -16,7 +16,6 @@ import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
-import { Story } from "./Story";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
 import type { Exit } from "./TopBar";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -29,11 +28,12 @@ export default function StudentReplay({ documentId, title = null, session, targe
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   const { format } = useWorkPageFormat(submitted?.assignmentId ?? assignmentId, null);
+  const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} format={format} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
-    body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
+    body = !hasPlayer
       ? <PageState kind="empty" text={t.empty} />
       : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
@@ -43,8 +43,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
     <>
       {body}
       <p className="meta">{t.foot}</p>
-      {outcome.kind === "ok" && outcome.player.total > 0 && <Story player={outcome.player} sessions={outcome.sessions} work={title} />}
-      <RecordLimits />
+      {!hasPlayer && <RecordLimits />}
     </>
   );
 }

@@ -10,8 +10,8 @@ export function QuickReview({ start, compact = false }: { /** Beside the main bu
       {!compact && <small>{m.hint}</small>}
     </div>
     <div className={css.buttons}>
-      {m.durations.map(([seconds, title]) => <button type="button" key={seconds} aria-label={compact ? title : undefined}
-        onClick={event => start(seconds, event.currentTarget)}>{compact ? m.duration(seconds) : title}</button>)}
+      {m.durations.map(([seconds, title]) => <button type="button" key={seconds}
+        onClick={event => start(seconds, event.currentTarget)}>{title}</button>)}
     </div>
   </div>;
 }
