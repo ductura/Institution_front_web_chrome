@@ -97,7 +97,13 @@ function Steps({ row }: { row: TaskRow }) {
   );
 }
 
-function Instructions({ row, details, now, alone, onRetry }: { row: TaskRow; /** There are no steps beside it. */ alone: boolean; details: ReturnType<typeof useDetails>; now: number; onRetry: () => void }) {
+/** What happened to the deadline: a passed original one and a granted extension. */
+function historyOf(row: TaskRow, now: number) {
+  const tag = deadlineTag(row, now);
+  return [tag?.kind === "extension" ? tag.text : null, extensionLine(row, protoDateTime)].filter((line) => line !== null);
+}
+
+function Instructions({ row, details, history, now, alone, onRetry }: { row: TaskRow; history: string[]; /** There are no steps beside it. */ alone: boolean; details: ReturnType<typeof useDetails>; now: number; onRetry: () => void }) {
   // STE-ZAD-1: the panel shows the first lines; the whole of the instructions opens in a window.
   const [open, setOpen] = useState(false);
   const text = details.kind === "ready" ? details.instructions : null;
@@ -113,7 +119,6 @@ function Instructions({ row, details, now, alone, onRetry }: { row: TaskRow; /**
   }
   if (sent) facts.push([m.facts.due, protoDateTime(row.dueAt)]);
   if (row.feedback !== undefined && row.kind !== "zadatak" && row.kind !== "obavijest") facts.push([m.facts.comments, m.comments[row.feedback]]);
-  const history = [deadlineTag(row, now)?.kind === "extension" ? deadlineTag(row, now)!.text : null, extensionLine(row, protoDateTime)].filter((line) => line !== null);
   return (
     <div className={alone ? styles.wide : undefined} aria-busy={details.kind === "loading"}>
       <h3>{sent ? m.aboutSubmission : m.instructions}</h3>
@@ -153,6 +158,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
   const action = actionOf(row);
   const ready = details.kind === "ready" ? details : null;
   const planned = row.kind === "zadatak" || row.kind === "rad";
+  const history = historyOf(row, now);
   return (
     <div data-slot={slot} data-kind={row.kind} data-next-step={reason}>
       <div className={styles.top}>
@@ -173,11 +179,12 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
           <a className={styles.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={actionName(t.previousReceipt, row.title)}>{t.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>
         </div>
       ) : null}
+      {compact ? history.map((line) => <p key={line} className={styles.told}>{line}</p>) : null}
       {rest.toggle}
       {compact && rest.shown ? <TaskSheet key={row.id} row={row} reader={reader} href={href} /> : null}
       {rest.shown ? <div className={styles.more}>
         {planned ? <Steps row={row} /> : null}
-        <Instructions row={row} alone={!planned} details={details} now={now} onRetry={() => setAttempt((n) => n + 1)} />
+        <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
         {row.kind === "predano" || row.revision ? null : (
           <div className={styles.wide}><RequestPanel assignmentId={row.id} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
