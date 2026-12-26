@@ -9,7 +9,8 @@ import pane from "../pane/settings.module.css";
 import { useRegion } from "../region/use-region";
 
 import { calendarFeedMessages as t } from "./messages.hr";
-import { calendarFeedPort, type CalendarFeedPort, type FeedRead } from "./port";
+import { CourseChoice } from "./CourseChoice";
+import { calendarFeedPort, type CalendarFeedPort, type FeedCourse, type FeedRead } from "./port";
 
 type Line = { readonly tone: "status" | "alert"; readonly text: string } | null;
 
@@ -24,7 +25,11 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
   const [read, setRead] = useState<FeedRead | null>(null);
   const [made, setMade] = useState<{ readonly url: string; readonly createdAt: string } | null>(null);
   const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
-  const [confirm, setConfirm] = useState<"replace" | "revoke" | null>(null);
+  // The courses waiting for the confirmation that the old link stops working.
+  const [some, setSome] = useState<readonly FeedCourse[] | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [stale, setStale] = useState(0);
+  const [confirm, setConfirm] = useState<"replace" | "revoke" | "courses" | null>(null);
   const [line, setLine] = useState<Line>(null);
   const [attempt, setAttempt] = useState(0);
   const running = useRef(false);
@@ -44,21 +49,26 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
   // An address is shown only while the server still names the link it belongs to.
   const url = made !== null && state?.createdAt === made.createdAt ? made.url : null;
 
-  const run = async (action: "create" | "revoke") => {
+  const run = async (action: "create" | "revoke", courses: readonly FeedCourse[] | null = null) => {
     if (running.current) return;
     running.current = true;
     setConfirm(null);
     setBusy(action);
     setLine(null);
-    const done = action === "create" ? await port.create() : await port.revoke();
+    const done = action === "revoke" ? await port.revoke()
+      : courses === null ? await port.create() : await port.createForCourses(courses.map((course) => course.id));
     if (done.kind === "created") {
       setMade({ url: done.url, createdAt: done.createdAt });
       setRead({ kind: "ready", state: { active: true, createdAt: done.createdAt } });
       setLine({ tone: "status", text: t.created });
+      setPicking(false);
     } else if (done.kind === "revoked") {
       setMade(null);
       setRead({ kind: "ready", state: done.state });
       setLine({ tone: "status", text: t.revoked });
+    } else if (done.kind === "notYours") {
+      setLine({ tone: "alert", text: t.notYours });
+      setStale((n) => n + 1);
     } else if (done.kind === "signedOut") {
       setLine({ tone: "alert", text: t.signedOut });
     } else {
@@ -108,6 +118,13 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
             ) : null}
           </div>
         </div>
+        <CourseChoice port={port} open={picking} stale={stale} disabled={busy !== null}
+          onToggle={() => { setPicking((was) => !was); setLine(null); }}
+          onCreate={(courses) => {
+            if (!active) { void run("create", courses); return; }
+            setSome(courses);
+            setConfirm("courses");
+          }} />
         {url === null ? null : (
           <TextField label={t.address} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
         )}
@@ -130,13 +147,14 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
           <>
             <Button type="button" tone="secondary" onClick={() => setConfirm(null)}>{t.cancel}</Button>
             <Button type="button" tone={confirm === "revoke" ? "danger" : "primary"}
-              onClick={() => void run(confirm === "revoke" ? "revoke" : "create")}>
+              onClick={() => void run(confirm === "revoke" ? "revoke" : "create", confirm === "courses" ? some : null)}>
               {confirm === "revoke" ? t.revoke : t.replace}
             </Button>
           </>
         }
       >
-        <p>{confirm === "revoke" ? t.revokeBody : t.replaceBody}</p>
+        <p>{confirm === "revoke" ? t.revokeBody
+          : confirm === "courses" ? t.replaceSomeBody((some ?? []).map((course) => course.name).join(", ")) : t.replaceBody}</p>
       </Dialog>
     </Pane>
   );

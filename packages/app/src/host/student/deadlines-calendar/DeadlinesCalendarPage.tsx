@@ -54,7 +54,12 @@ export default function DeadlinesCalendarPage() {
 
   return (
     <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}
-      actions={read?.kind === "ready" ? <a className={look.btn} href={appHref(base, "/student/moj-tjedan")}>{t.week}</a> : null}>
+      actions={read?.kind === "ready" ? (
+        <>
+          <a className={look.btn} href={appHref(base, "/profil#postavke-kalendar")}>{t.subscribe}</a>
+          <a className={look.btn} href={appHref(base, "/student/moj-tjedan")}>{t.week}</a>
+        </>
+      ) : null}>
       {read?.kind === "ready" ? body : <div className={look.state}>{body}</div>}
     </LookPage>
   );

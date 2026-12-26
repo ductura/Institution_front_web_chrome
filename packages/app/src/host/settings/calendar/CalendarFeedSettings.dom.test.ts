@@ -35,13 +35,15 @@ const press = async (scope: Element, name: string) => {
   expect(target, name).toBeDefined();
   await act(async () => target!.click());
 };
-const address = (host: Element) => host.querySelector<HTMLInputElement>("input")?.value;
+const address = (host: Element) => host.querySelector<HTMLInputElement>("input[readonly]")?.value;
 
 function fake(reads: FeedRead[], over: Partial<CalendarFeedPort> = {}): CalendarFeedPort {
   return {
     read: vi.fn(async () => (reads.length > 1 ? reads.shift()! : reads[0]!)),
     create: vi.fn(async () => ({ kind: "created" as const, createdAt: AT, url: URL_1 })),
     revoke: vi.fn(async () => ({ kind: "revoked" as const, state: none })),
+    courses: vi.fn(async () => ({ kind: "ready" as const, courses: [{ id: "k1", name: "Metode" }, { id: "k2", name: "Sustavi" }] })),
+    createForCourses: vi.fn(async () => ({ kind: "created" as const, createdAt: AT, url: URL_1 })),
     ...over,
   };
 }
@@ -122,4 +124,53 @@ it.each(["signedOut", "denied"] as const)("shows %s without a way to make a link
   const host = await mount(fake([{ kind }]));
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   expect(host.querySelectorAll("button")).toHaveLength(0);
+});
+
+const boxes = (host: Element) => Array.from(host.querySelectorAll<HTMLInputElement>("input[type=checkbox]"));
+
+it("makes a link for the chosen courses only after saying the old one stops working", async () => {
+  const port = fake([{ kind: "ready", state: live }]);
+  const host = await mount(port);
+  expect(port.courses).not.toHaveBeenCalled();
+  await press(host, "Samo neki kolegiji");
+  expect(host.textContent).toContain("mentorskih radova");
+  await act(async () => boxes(host)[1]!.click());
+  await press(host, "Stvori vezu za odabrane");
+  expect(port.createForCourses).not.toHaveBeenCalled();
+  const dialog = host.querySelector("dialog")!;
+  expect(dialog.textContent).toContain("Stara adresa prestat će raditi.");
+  expect(dialog.textContent).toContain("samo ove kolegije: Metode.");
+  await press(dialog, "Stvori novu vezu");
+  expect(port.createForCourses).toHaveBeenCalledWith(["k1"]);
+  expect(port.create).not.toHaveBeenCalled();
+  expect(address(host)).toBe(URL_1);
+  expect(boxes(host)).toHaveLength(0);
+});
+
+it("needs at least one course and keeps the old link when a course is no longer the student's", async () => {
+  const port = fake([{ kind: "ready", state: none }], { createForCourses: vi.fn(async () => ({ kind: "notYours" as const })) });
+  const host = await mount(port);
+  await press(host, "Samo neki kolegiji");
+  for (const box of boxes(host)) await act(async () => box.click());
+  expect(host.textContent).toContain("Odaberite barem jedan kolegij.");
+  expect(button(host, "Stvori vezu za odabrane")!.disabled).toBe(true);
+  await act(async () => boxes(host)[0]!.click());
+  await press(host, "Stvori vezu za odabrane");
+  expect(host.textContent).toContain("Veza nije promijenjena.");
+  expect(port.courses).toHaveBeenCalledTimes(2);
+  expect(address(host)).toBeUndefined();
+});
+
+it("covers loading, a failed read with a retry and no courses", async () => {
+  let answer: (value: { kind: "unavailable" }) => void = () => {};
+  const courses = vi.fn()
+    .mockImplementationOnce(() => new Promise((done) => { answer = done; }))
+    .mockResolvedValueOnce({ kind: "ready", courses: [] });
+  const host = await mount(fake([{ kind: "ready", state: none }], { courses }));
+  await press(host, "Samo neki kolegiji");
+  expect(host.textContent).toContain("Učitavam kolegije…");
+  await act(async () => answer({ kind: "unavailable" }));
+  expect(host.textContent).toContain("Kolegije trenutačno nije moguće pročitati.");
+  await press(host, "Pokušaj ponovno");
+  expect(host.textContent).toContain("Trenutačno niste ni na jednom kolegiju.");
 });

@@ -131,6 +131,7 @@
 // D-338: institution.admin-rhythm-units.get, institution.admin-rhythm-unit.put from Institution_server 52a67936 (API 1.445.0).
 // FAK-3-SRV: student.work-rules.get (inForce, mayChoose, submitted, all optional until the server sends them) from Institution_server 6004efb6 (API 1.454.0).
 // DAN-1684: printVersion of student.assignment-format-rules-third.get, teacher.work-citation-style-second.get, student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2020, before it is in main.
+// student.calendar-feed-courses.post from Institution_server 2d4d4f3e (API 1.470.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -4282,6 +4283,13 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "scope": { "wordMin": number | null; "wordMax": number | null }; "dueAt": string; "deadlineDay": string; "today": string; "wordsNow": number | null; "pace": { "status": "planned"; "wordsPerDay": number; "remainingWords": number; "daysLeft": number } | { "status": "reached" } | { "status": "deadline_passed"; "remainingWords": number } | { "status": "no_scope" } | { "status": "unavailable" }; "history": ({ "day": string; "words": number; "change": number })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.calendar-feed-courses.post": {
+    params: undefined;
+    query: undefined;
+    body: { "courseIds": (string)[] };
+    success: { status: 200; body: { "active": true; "createdAt": string; "path": string }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
   };
   "student.calendar-feed.delete": {
     params: undefined;

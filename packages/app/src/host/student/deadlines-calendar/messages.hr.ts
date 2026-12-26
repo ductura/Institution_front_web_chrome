@@ -5,4 +5,5 @@ export const deadlinesCalendarText = {
   week: "Otvori Moj tjedan",
   inFile: "Rokovi u datoteci",
   back: "Natrag na zadatke",
+  subscribe: "Pretplata na kalendar",
 } as const;
