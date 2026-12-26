@@ -53,8 +53,12 @@ async function besideTheRail(page: Page, state: string) {
 }
 
 const rail = (page: Page) => page.getByRole("complementary", { name: "Bočna navigacija" });
-/** The links of one space in the side bar and on the page. The bell is one list per person, so it is not counted. */
-const links = (page: Page, space: "student" | "nastavnik") => rail(page).or(page.locator("main")).locator(`a[href*="/${space}/"]`);
+/**
+ * The links of one space in the side bar and on the page. The bell is one list per person, so it is not counted:
+ * its closed panel lies hidden in the side bar and fills whenever the notifications arrive.
+ */
+const links = (page: Page, space: "student" | "nastavnik") =>
+  rail(page).or(page.locator("main")).locator(`a[href*="/${space}/"]`).filter({ visible: true });
 
 test("a teacher enrols from the profile and gets a second, separate space", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
