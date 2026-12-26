@@ -26,7 +26,7 @@ export const worksText = {
   tag: "Oznaka",
   anyTag: "Sve oznake",
   tags: "Moje oznake",
-  tagsNote: "Oznake vidite samo Vi i spremljene su u ovom pregledniku.",
+  tagsNote: "Oznake vidite samo Vi. Ostaju spremljene na uređaju, u ovom pregledniku.",
   noTags: "Ovaj rad nema oznaka.",
   newTag: "Nova oznaka",
   addTag: "Dodaj",

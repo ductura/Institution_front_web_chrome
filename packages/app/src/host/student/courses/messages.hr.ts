@@ -115,7 +115,7 @@ export const coursePageText = {
   color: "Boja kolegija",
   colorDefault: "Zadana",
   colors: ["Ljubičasta", "Zelena", "Oker", "Plava", "Ružičasta", "Maslinasta"] as readonly string[],
-  marksNote: "Vidite ih samo Vi i spremljene su u ovom pregledniku.",
+  marksNote: "Vidite ih samo Vi. Ostaju spremljene na uređaju, u ovom pregledniku.",
   // STE-KOL-1.
   teachers: "Nastavnici i konzultacije",
   teachersNoHolder: "Nositelj kolegija još nije upisan.",
