@@ -17,10 +17,18 @@ type Api = ReturnType<typeof createApi>;
 export const day = (iso: string) => { const [y, m, d] = iso.split("-"); return `${Number(d)}. ${Number(m)}. ${y}.`; };
 const number = (value: number) => value.toLocaleString("hr-HR", { maximumFractionDigits: 2 });
 
+/** The number is the result; the line under it only shows its size beside the largest one. */
 function Counts({ rows }: { rows: readonly { readonly key: string; readonly label: string; readonly count: number }[] }) {
+  const most = Math.max(1, ...rows.map((row) => row.count));
   return (
     <dl className={styles.counts}>
-      {rows.map((row) => <div key={row.key}><dt>{row.label}</dt><dd>{row.count}</dd></div>)}
+      {rows.map((row) => (
+        <div key={row.key}>
+          <dt>{row.label}</dt>
+          {/* Set on the element, as the page's policy takes no style attribute. */}
+          <dd>{row.count}<i aria-hidden="true" ref={(line) => { line?.style.setProperty("width", `${(row.count / most) * 100}%`); }} /></dd>
+        </div>
+      ))}
     </dl>
   );
 }

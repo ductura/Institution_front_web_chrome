@@ -48,7 +48,7 @@ export const questionnaireText = {
     open: "Pogledaj",
     heading: "Rezultati: {title}",
     published: "Objavljeno {date}",
-    sheets: "Pristiglih listova: {n}",
+    sheets: "Ispunilo: {n}",
     answers: "Broj odgovora: {n}",
     answersHidden: "Broj odgovora nije prikazan.",
     countsHidden: "Raspodjela odgovora nije prikazana.",

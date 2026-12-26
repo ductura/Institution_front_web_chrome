@@ -58,6 +58,8 @@ describe("QuestionnairePage in the browser", () => {
   /** A row of the list, by its title: its name is the text it shows. */
   const rowOf = (title: string) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid=questionnaire] button")].find((b) => b.querySelector("strong")?.textContent === title)!;
   const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
+  /** The row picks the questionnaire, the gold button beside it opens the form. */
+  const fillIn = async (title: string) => { await click(rowOf(title)); await click(button(t.fillAria.replace("{title}", title))); };
   const pick = async (value: string) => { await click(host.querySelector(`input[type=radio][value="${value}"]`)!); };
   const press = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
   /** Through the review to the server: the first press shows the answers, the next one sends them. */
@@ -84,11 +86,34 @@ describe("QuestionnairePage in the browser", () => {
     } finally { history.replaceState(null, "", original); }
   });
 
-  it("keeps the anonymity notice on the page in every state", async () => {
-    await render(apiOf({ "student.questionnaires.get": () => fail(503, "unavailable") }).call);
-    expect(text()).toContain(t.anonymityNotice);
-    await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }) }).call);
-    expect(text()).toContain(t.anonymityNotice);
+  it("keeps the anonymity notice with the questionnaire in every state of filling it in", async () => {
+    const api = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), "student.questionnaire.get": (n) => (n === 1 ? fail(503, "unavailable") : ok(FORM)) });
+    await render(api.call);
+    const notes = () => [...host.querySelectorAll("[role=note]")].map((e) => e.textContent);
+    expect(notes()).toEqual([t.anonymityNotice]);
+    await fillIn(ROW_A.title);
+    expect(notes()).toEqual([t.anonymityNotice]);
+    await click(button(t.retry));
+    expect(notes()).toEqual([t.anonymityNotice]);
+    await pick("da");
+    await press();
+    expect(text()).toContain(t.reviewTitle);
+    expect(notes()).toEqual([t.anonymityNotice]);
+  });
+
+  it("a row only picks the questionnaire; one button fills it in and an open form keeps its answers", async () => {
+    const other = { ...ROW_A, id: COURSE, title: "Drugi upitnik" };
+    const { call, calls } = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A, other] }), "student.questionnaire.get": () => ok(FORM) });
+    await render(call);
+    await click(rowOf(other.title));
+    expect(calls.map((c) => c.id)).not.toContain("student.questionnaire.get");
+    expect(document.activeElement?.textContent).toBe(other.title);
+    expect(rowOf(other.title).getAttribute("aria-expanded")).toBe("true");
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent === t.fill)).toHaveLength(1);
+    await click(button(t.fillAria.replace("{title}", other.title)));
+    await pick("da");
+    await click(rowOf(other.title));
+    expect(host.querySelector<HTMLInputElement>('input[value="da"]')!.checked).toBe(true);
   });
 
   it("an error is not an empty list, and an empty list says so", async () => {
@@ -118,7 +143,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => ok(undefined, 204),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     await press();
     expect(text()).toContain(t.reviewTitle);
@@ -139,7 +164,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => { filled = true; return ok(undefined, 204); },
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     expect(text()).not.toContain(t.saved);
     await submit();
@@ -155,7 +180,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => ok(undefined, 204),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await submit();
     expect(text()).toContain(t.errors.none);
     expect(calls.some((c) => c.id === "student.questionnaire-responses.post")).toBe(false);
@@ -168,7 +193,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(409, "conflict"),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("ne");
     await submit();
     expect(text()).toContain(t.conflict);
@@ -179,7 +204,7 @@ describe("QuestionnairePage in the browser", () => {
   it("a closed questionnaire (404 on the form) is gone, not an empty form", async () => {
     const { call } = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), "student.questionnaire.get": () => fail(404, "not_found") });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     expect(text()).toContain(t.gone);
     expect(host.querySelector("form")).toBeNull();
   });
@@ -190,7 +215,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     await submit();
     expect(text()).toContain(t.unknown);
@@ -204,7 +229,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     await submit();
     expect(text()).toContain(t.saved);
@@ -217,7 +242,7 @@ describe("QuestionnairePage in the browser", () => {
       "student.questionnaire-responses.post": () => fail(503, "unavailable"),
     });
     await render(call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     await submit();
     expect(text()).toContain(t.unknown);
@@ -245,7 +270,10 @@ describe("QuestionnairePage in the browser", () => {
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }), [LIST]: () => ok({ questionnaires: [DONE] }), [ONE]: () => ok(RESULTS) }).call);
     expect(published()[0]!.textContent).toContain(t.results.published.replace("{date}", "5. 12. 2026."));
     await click(published()[0]!);
-    expect(text()).toContain(t.results.sheets.replace("{n}", "12"));
+    // The notice is about filling in, so it does not stand above results.
+    expect(host.querySelector("[role=note]")).toBeNull();
+    expect(text()).toContain("Ispunilo: 12");
+    expect([...host.querySelectorAll<HTMLElement>("[data-testid=total] i")].slice(0, 2).map((e) => Math.round(parseFloat(e.style.width)))).toEqual([100, 71]);
     const [single, open, scale, number, shown] = totals();
     expect(single).toContain("Da7Ne5");
     expect(open).toContain(t.results.textHidden);
@@ -292,7 +320,7 @@ describe("QuestionnairePage in the browser", () => {
 
   it("says before the first question that a teacher can download single answers without names", async () => {
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), "student.questionnaire.get": () => ok(FORM) }).call);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     const note = host.querySelector("[role=note]")!;
     expect(note.textContent).toContain("Kad ima najmanje pet odgovora, nastavnik može preuzeti pojedinačne odgovore bez imena.");
     expect(note.textContent).toContain("U maloj skupini po odgovorima se ipak može naslutiti čiji su.");
@@ -313,7 +341,7 @@ describe("QuestionnairePage in the browser", () => {
       return ok(undefined, 204);
     });
     await render((() => fn) as never);
-    await click(rowOf(ROW_A.title));
+    await fillIn(ROW_A.title);
     await pick("da");
     await press();
     const sending = press();

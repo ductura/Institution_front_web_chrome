@@ -22,8 +22,8 @@ type Note = { tone: "status" | "alert"; text: string };
 
 /**
  * Student: "Upitnici" (WEB-V18-UPITNIK-ISPUNJAVANJE). The open questionnaires of the student's courses, the form of
- * one, and one sheet of answers. The notice that answers are not linked to the student's name is always on the
- * page. A note of success follows only the server's answer; loading, error and empty are three different states.
+ * one, and one sheet of answers. The notice that answers are not linked to the student's name stands with the
+ * questionnaire before and while it is filled in, in full. A row only picks a questionnaire. A note of success follows only the server's answer; loading, error and empty are three different states.
  * Published results (totals only) are a list of their own below the open ones and fail on their own.
  * `call` is for tests.
  */
@@ -34,6 +34,11 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const [attempt, setAttempt] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  // Counts the picks, so the focus goes to the cover on each one: on a narrow screen it stands below the lists.
+  const [picked, setPicked] = useState(0);
+  const cover = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (picked > 0) cover.current?.focus(); }, [picked]);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -92,9 +97,8 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const told = useRef<HTMLDivElement>(null);
   useEffect(() => { if (note !== null) told.current?.focus(); }, [note]);
 
-  // The anonymity notice stays on the page in every state.
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={<span role="note">{t.anonymityNotice}</span>} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}>{children}</LookPage>
+    <LookPage title={t.title} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back, inBar: true }}>{children}</LookPage>
   );
 
   if (list === null || list.kind === "signedOut") return frame(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
@@ -102,7 +106,15 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const rows = list.questionnaires;
   const next = rows.find((row) => !row.participated);
   const opened = rows.find((row) => row.id === openId && !row.participated);
-  const open = (row: Row) => { setNote(null); setShown(null); setOpenId(row.id); };
+  const still = (match: (row: Row) => boolean) => rows.find((row) => !row.participated && match(row));
+  const chosen = still((row) => row.id === selected) ?? still((row) => row.id.toLowerCase() === target) ?? next;
+  const current = shown === null ? opened ?? chosen : undefined;
+  const select = (row: Row) => {
+    // The open form keeps what was typed into it.
+    if (opened?.id === row.id) return;
+    setNote(null); setShown(null); setOpenId(null); setSelected(row.id); setPicked((n) => n + 1);
+  };
+  const open = (row: Row) => { setNote(null); setShown(null); setSelected(row.id); setOpenId(row.id); };
   const show = (row: Published) => { setNote(null); setOpenId(null); setShown(row); };
   const results = published?.kind === "ok" ? published.questionnaires : [];
   const nothing = rows.length === 0 && published?.kind === "ok" && results.length === 0;
@@ -126,8 +138,8 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                     {row.participated
                       ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}>{words}<span className={`${look.end} ${styles.does}`}>{ICONS.tick}{t.filled}</span></div>
                       : (
-                        <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={opened?.id === row.id} onClick={() => open(row)}>
-                          {words}<span className={styles.does}>{t.fill}{ICONS.arrow}</span>
+                        <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={current?.id === row.id} onClick={() => select(row)}>
+                          {words}<span className={styles.does}>{ICONS.arrow}</span>
                         </button>
                       )}
                   </li>
@@ -178,9 +190,14 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
               />
             ) : rows.length === 0 ? null : (
               <div className={styles.cover}>
-                <p className={styles.title}>{next?.title ?? t.allFilled}</p>
-                <p>{next === undefined ? t.filledHint : t.optionalNote}</p>
-                {next === undefined ? null : <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", next.title)} onClick={() => open(next)}>{t.fill}{ICONS.arrow}</button>}
+                <p ref={cover} tabIndex={-1} className={styles.title}>{chosen?.title ?? t.allFilled}</p>
+                {chosen === undefined ? <p>{t.filledHint}</p> : (
+                  <>
+                    <p>{t.optionalNote}</p>
+                    <Notice />
+                    <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", chosen.title)} onClick={() => open(chosen)}>{t.fill}{ICONS.arrow}</button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -189,6 +206,9 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     </>,
   );
 }
+
+/** What happens to the answers, said beside the questionnaire before anything is filled in. */
+const Notice = () => <p role="note" className={styles.hint}>{t.anonymityNotice}</p>;
 
 type Finish = "saved" | "conflict" | "gone";
 
@@ -215,6 +235,7 @@ function FormCard({ id, title, call, here, onClose, onBusy, onFinished, onUnknow
   const page = (children: ReactNode) => (
     <div className={styles.cover}>
       <h2 className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
+      <Notice />
       {children}
     </div>
   );
@@ -325,6 +346,7 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
     <form onSubmit={(event) => void send(event)} noValidate>
       <div>
         <h2 ref={head} tabIndex={-1} className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
+        <Notice />
         {review === null ? (
           <>
             <p className={styles.lead}>{t.optionalNote}</p>
