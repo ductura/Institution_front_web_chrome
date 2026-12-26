@@ -25,6 +25,7 @@ import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettingsDialog, PanelSettingsOpener } from "./PanelSettings";
+import { useOfferLeftLayout } from "./panel-settings-request";
 import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
 import { CLOSE_DRAWER_EVENT, OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
@@ -276,6 +277,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
+  useOfferLeftLayout(phone ? null : leftLayout, (layout) => setSide("left", { ...prefs.left, layout }));
   // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
   const rightLayout = docked && narrowPanel ? "c" : effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
