@@ -9,6 +9,30 @@ it("offers distinct identifiers on the first page without a surrounding bracket 
   ]);
 });
 
+it("keeps the complete embedded article identifier in a legacy DOI", () => {
+  const doi = "10.1234/(SICI)1234-5678(199901)1:1<12::AID-TEST>3.0.CO;2-A";
+  expect(pdfChoices(null, `(${doi}). <10.5678/wrapped> <https://doi.org/10.5678/link>`)).toEqual([
+    { kind: "doi", value: doi }, { kind: "doi", value: "10.5678/wrapped" }, { kind: "doi", value: "10.5678/link" },
+  ]);
+});
+
+it("separates adjacent DOIs only at a semicolon introducing another DOI", () => {
+  expect(pdfChoices(null, "10.1234/prvi;10.4321/drugi;2-A;10.1234/PRVI")).toEqual([
+    { kind: "doi", value: "10.1234/prvi" }, { kind: "doi", value: "10.4321/drugi;2-A" },
+  ]);
+});
+
+it("recognizes DOI boundaries in Croatian quotations", () => {
+  expect(pdfChoices(null, "DOI: „10.1234/primjer”. »10.1234/drugi«")).toEqual([
+    { kind: "doi", value: "10.1234/primjer" }, { kind: "doi", value: "10.1234/drugi" },
+  ]);
+});
+
+it("rejects malformed or markup-like angle brackets instead of offering a truncated prefix", () => {
+  for (const suffix of ["a<12::AID", "a>2", "a<script>2", "a<img src=x>", "a<12<3>>", "a<12>%20", "a".repeat(193)])
+    expect(pdfChoices(null, `10.1234/${suffix}`), suffix).toEqual([]);
+});
+
 it("does not mistake file paths, email, web addresses, generic titles or fragments for useful metadata", () => {
   for (const raw of ["Untitled", "C:\\private\\work", "/home/demo", "file:///test", "abc@example.org", "document.docx"])
     expect(pdfChoices(raw, "10.123/ABC 10.1234/open( 10.1234/bad%20suffix")).toEqual([]);

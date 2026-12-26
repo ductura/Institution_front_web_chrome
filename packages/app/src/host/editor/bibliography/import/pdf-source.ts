@@ -19,8 +19,17 @@ export function pdfChoices(rawTitle: string | null, text: string): PdfChoice[] {
   const title = usableTitle(rawTitle);
   if (title) choices.push({ kind: "title", value: title });
   const seen = new Set<string>();
-  for (const match of text.matchAll(/\b10\.\d{4,9}\/[-._;()/:a-z0-9]+(?=$|[\s,!?<>"\]#])/gi)) {
+  // Legacy article identifiers contain both semicolons and a numeric field
+  // in angle brackets. Never return the prefix of a broken field or a tag.
+  const wrapped = /<(?:https?:\/\/(?:dx\.)?doi\.org\/)?$/i;
+  const doi = /\b10\.\d{4,9}\/(?:[-._()/:a-z0-9<>]|;(?!10\.\d{4,9}\/)){1,200}(?=;10\.\d{4,9}\/|$|[\s,!?"„“”«»\]#])/gi;
+  for (const match of text.matchAll(doi)) {
     let value = match[0].replace(/[.;:]+$/, "");
+    if (value.endsWith(">")) {
+      const prefix = text.slice(Math.max(0, match.index - "<https://dx.doi.org/".length), match.index);
+      if (wrapped.test(prefix)) value = value.slice(0, -1);
+    }
+    if (/[<>]/.test(value.replace(/<\d[-._;()/:a-z0-9]*>/gi, ""))) continue;
     const opens = value.split("(").length;
     if (value.endsWith(")") && opens < value.split(")").length) value = value.slice(0, -1);
     if (opens !== value.split(")").length) continue;
