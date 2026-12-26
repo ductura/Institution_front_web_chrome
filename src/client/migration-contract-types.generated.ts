@@ -138,6 +138,7 @@
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
 // R-189: apiVersion and componentsSha256 of student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2086 (API 1.480.0), before it is in main.
 // work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
+// work.similarity.get, work.similarity.post from Institution_server API 1.487.0 (PODUDARNOST).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6221,5 +6222,19 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "deletionByRule": false; "retention": { "state": "not_submitted" } | { "state": "not_set" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "years"; "years": number; "starts": "created" | "closed" | "not_stated" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "permanent" | "until_graduation" | "until_academic_year_end" } }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "work.similarity.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "state": "off" } | { "state": "not_submitted" } | { "state": "none"; "revision": number; "submitted": boolean } | { "state": "running"; "revision": number; "submitted": boolean } | { "state": "failed"; "revision": number; "submitted": boolean } | { "state": "outdated"; "revision": number; "submitted": boolean } | { "state": "unreadable"; "revision": number; "submitted": boolean; "reason": "too_little_text" | "not_readable" } | { "state": "done"; "revision": number; "submitted": boolean; "report": { "text": string; "percent": number; "matchedWords": number; "countedWords": number; "checkedAt": string; "sources": ({ "id": string; "title": string; "author": string | null; "year": number | null; "url": string | null; "words": number; "readAt": string | null })[]; "matches": ({ "sourceId": string; "category": "correctly-cited" | "cited-without-quotes" | "uncited" | "own-earlier"; "start": number; "end": number; "same": ({ "start": number; "end": number })[]; "words": number; "source": { "before": string; "text": string; "after": string; "same": ({ "start": number; "end": number })[]; "page": number | null } | null; "copy": { "part": "page" | "pdf"; "fragment": string } | null })[]; "notCompared": ({ "kind": "bibliography" | "footnote" | "template"; "start": number; "end": number })[]; "internet": { "passages": number; "notSearched": number; "pages": number; "wholeWeb": boolean } | null } }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "work.similarity.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 202; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "too_many_requests" | "unavailable" | "forbidden";
   };
 };

@@ -22,6 +22,8 @@ import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
 import SubmittedOverview from "../../../submitted/SubmittedOverview";
 import { replayLink } from "../../../shared/replay-entry/entry";
+import { similarityMessages } from "../../../shared/similarity/messages.hr";
+import SimilarityLink from "../../../shared/similarity/SimilarityLink";
 import look from "../../look/look.module.css";
 import { cx } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
@@ -126,6 +128,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
           heading={<h2>{title || course || "Pregled predaje"}</h2>}>
           <a href={screen.workHref}>Otvori rad</a>
           <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
+          {documentId !== null && <SimilarityLink documentId={documentId}><a href={screen.workHref + "/podudarnost"}>{similarityMessages.title}</a></SimilarityLink>}
           <a href="#potvrda-rada">Potvrda predaje</a>
           <a href="#povijest-predaja">{historyText.title}</a>
         </SubmittedOverview>

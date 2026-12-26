@@ -1,5 +1,5 @@
-// Refresh one route already in the extract from the canonical server's generated contract. Without a route id it
-// is the exact-revision restore route.
+// Refresh one route of the extract from the canonical server's generated contract, or add it when the extract does
+// not have it yet. Without a route id it is the exact-revision restore route.
 // node scripts/replay-contracts.mjs ../Institution_server [collaboration.comments.post]
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,9 +12,10 @@ const write = (path, value) => writeFileSync(local(path), value);
 const { paths, info } = JSON.parse(server("openapi/v1.json"));
 const RESTORE = "work.restore.post";
 const id = process.argv[3] ?? RESTORE;
-const [path, methods] = Object.entries(paths).find(([, methods]) => methods.post?.operationId === id) ?? [];
-if (!methods) throw Error("No POST route " + id + " on the server");
-const { parameters = [], requestBody, responses } = methods.post;
+const [path, method, operation] = Object.entries(paths).flatMap(([path, methods]) =>
+  Object.entries(methods).map(([method, operation]) => [path, method, operation])).find(([, , o]) => o.operationId === id) ?? [];
+if (!operation) throw Error("No route " + id + " on the server");
+const { parameters = [], requestBody, responses } = operation;
 if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected parameters of " + id);
 const errors = {};
 for (const [status, response] of Object.entries(responses)) {
@@ -23,12 +24,11 @@ for (const [status, response] of Object.entries(responses)) {
   errors[status] = (schema.oneOf ?? [schema]).map((item) => item.properties.error.const);
 }
 const routes = JSON.parse(read("migration-contracts.generated.json"));
-if (!routes[id]) throw Error("The extract has no route " + id);
 routes[id] = {
-  path, method: "POST",
+  path, method: method.toUpperCase(),
   params: { type: "object", required: parameters.map((p) => p.name),
     properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false },
-  body: requestBody.content["application/json"].schema,
+  ...(requestBody ? { body: requestBody.content["application/json"].schema } : {}),
   responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
 };
 write("migration-contracts.generated.json", JSON.stringify(routes, null, 2) + "\n");
@@ -42,7 +42,8 @@ const updated = vectors.map((vector) => {
   remaining.delete(vector.name);
   return replacement;
 });
-updated.splice(updated.findLastIndex((v) => v.route === id) + 1, 0, ...remaining.values());
+const last = updated.findLastIndex((v) => v.route === id);
+updated.splice(last < 0 ? updated.length : last + 1, 0, ...remaining.values());
 write("migration-contract-vectors.generated.json", JSON.stringify(updated, null, 2) + "\n");
 const source = server("server/contracts/generated/types.ts");
 const start = source.indexOf('  "' + id + '": {');
@@ -50,8 +51,12 @@ const end = source.indexOf("\n  };", start);
 if (start < 0 || end < 0) throw Error("Missing generated type of " + id);
 let declarations = read("migration-contract-types.generated.ts");
 const offset = declarations.indexOf('  "' + id + '": {');
-if (offset < 0) throw Error("Missing migration type of " + id);
-declarations = declarations.slice(0, offset) + source.slice(start, end + 5) + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
+const type = source.slice(start, end + 5);
+if (offset < 0) {
+  const close = declarations.lastIndexOf("\n}");
+  if (close < 0) throw Error("Missing the end of the migration types");
+  declarations = declarations.slice(0, close) + "\n" + type + declarations.slice(close);
+} else declarations = declarations.slice(0, offset) + type + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
 if (id === RESTORE) declarations = declarations.replace(/^\/\/ Replay restore: .*\n/m, "")
   .replace("export type MigrationOperations", "// Replay restore: work.restore.post from Institution_server API " + info.version + ".\nexport type MigrationOperations");
 write("migration-contract-types.generated.ts", declarations);

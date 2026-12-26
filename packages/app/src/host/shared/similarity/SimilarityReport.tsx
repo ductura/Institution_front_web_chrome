@@ -1,0 +1,147 @@
+"use client";
+
+// PODUDARNOST: the report of "Provjera podudarnosti". On the left the work with its places marked, on the right the
+// chosen place beside the same passage of the source, and under it the sources. One place is chosen at a time; the
+// map, the text, the arrows and the sources all choose the same one.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+
+import { similarityCopyHref, sourceAddress, type SimilarityReport as Report } from "../../../../../../src/client/work-similarity";
+import { similarityMessages as t } from "./messages.hr";
+import { CATEGORIES, EVERYTHING, numbered, paragraphs, parts, shown, step, type Filter, type NumberedSource, type Part, type Piece, type Place } from "./model";
+import styles from "./similarity.module.css";
+
+const MIN_WORDS = [0, 8, 15, 30] as const;
+const at = (n: number): CSSProperties => ({ "--n": n } as CSSProperties);
+const New = () => <span className="visually-hidden"> {t.newWindow}</span>;
+
+const Passage = ({ all }: { all: readonly Part[] }) => <>{all.map((part, i) => part.same ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>)}</>;
+
+const Text = memo(function Text({ lines, chosen, onChoose }: { lines: readonly (readonly Piece[])[]; chosen: number | null; onChoose: (index: number) => void }) {
+  return <>{lines.map((line, i) => <p key={i}>{line.map((piece, k) => {
+    const { place } = piece;
+    if (place === null) return piece.notCompared ? <span key={k} className={styles.skipped}>{piece.text}</span> : piece.text;
+    // The first piece of a place is its button; the rest of the same place answers to the pointer only.
+    const first = piece.first
+      ? { id: `mjesto-${place.index}`, role: "button", tabIndex: 0, "aria-pressed": place.index === chosen,
+        onKeyDown: (event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onChoose(place.index); } } }
+      : {};
+    return <span key={k} {...first} className={styles.place} data-category={place.category} data-same={piece.same || undefined}
+      data-chosen={place.index === chosen || undefined} onClick={() => onChoose(place.index)}>
+      {piece.first && <sup aria-label={`${t.sources} ${place.number}`}>{place.number}</sup>}{piece.text}</span>;
+  })}</p>)}</>;
+});
+
+function Head({ report, sources, count, action, onSource }: {
+  report: Report; sources: readonly NumberedSource[]; count: number; action: ReactNode; onSource: (id: string) => void;
+}) {
+  const counted = sources.filter(({ words }) => words > 0);
+  return <div className={styles.head}>
+    <p className={styles.share}><strong>{t.share(report.percent)}</strong> <span>{t.shareLabel}</span></p>
+    <div className={styles.facts}>
+      <p>{t.shareWords(report.matchedWords, report.countedWords)}. {t.summary(count, sources.length)}.</p>
+      {counted.length > 0 && <div className={styles.bar} role="group" aria-label={t.bySource}>{counted.map((source) =>
+        <button key={source.id} type="button" style={{ width: `${source.percent}%` }} onClick={() => onSource(source.id)}
+          aria-label={`${source.number}. ${source.title}: ${t.sourceFacts(source.percent, source.places)}`} title={`${source.title}: ${t.share(source.percent)}`}>{source.number}</button>)}</div>}
+      <p className={styles.quiet}>{t.checkedAt(report.checkedAt)}. {t.internet(report.internet)}</p>
+    </div>
+    <div className={styles.actions}>
+      <button type="button" className={styles.act} onClick={() => window.print()}>{t.print}</button>
+      {action}
+    </div>
+  </div>;
+}
+
+function Chosen({ place, source, documentId, report }: { place: Place; source: NumberedSource; documentId: string; report: Report }) {
+  const kind = t.categories[place.category];
+  const address = sourceAddress(source.url);
+  const excerpt = place.source;
+  return <>
+    <p className={styles.kind} data-category={place.category}><strong>{kind.name}</strong> <span>{kind.about}</span></p>
+    <h2><span className={styles.number}>{source.number}</span>{source.title}</h2>
+    <p className={styles.quiet}>{[source.author, source.year, excerpt?.page ? t.page(excerpt.page) : null, t.words(place.words)].filter(Boolean).join(", ")}</p>
+    <dl className={styles.pair}>
+      <div><dt>{t.inWork}</dt><dd>{/* The same words are marked in both, so the eye finds the changed ones. */}
+        <Passage all={parts(report.text.slice(place.start, place.end), place.same.length > 0 ? place.same : [place], place.start)} /></dd></div>
+      <div data-source=""><dt>{t.inSource}</dt><dd>{excerpt === null ? t.noPassage : <>
+        <span className={styles.around}>{excerpt.before}</span><Passage all={parts(excerpt.text, excerpt.same)} /><span className={styles.around}>{excerpt.after}</span></>}</dd></div>
+    </dl>
+    {place.copy !== null && <p><a className={styles.open} href={similarityCopyHref(documentId, source.id, place.copy)} target="_blank" rel="noopener">{t.openCopy}<New /></a></p>}
+    <p className={styles.quiet}>{place.copy !== null && `${t.openCopyHint} `}{address !== null && <a href={address} target="_blank" rel="noopener noreferrer">{t.address}<New /></a>}</p>
+  </>;
+}
+
+export default function SimilarityReport({ report, documentId, action = null }: { report: Report; documentId: string; action?: ReactNode }) {
+  const { sources, places } = useMemo(() => numbered(report), [report]);
+  const [filter, setFilter] = useState<Filter>(EVERYTHING);
+  const [picked, setPicked] = useState<number | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const visible = useMemo(() => shown(places, filter), [places, filter]);
+  // A place the filter hides is no longer chosen; the first visible one takes its place, so the panel is never empty.
+  const chosen = visible.find(({ index }) => index === picked) ?? visible[0] ?? null;
+  const chosenIndex = chosen?.index ?? null;
+  const lines = useMemo(() => paragraphs(report, visible, chosenIndex), [report, visible, chosenIndex]);
+  const jump = useRef(false);
+  const choose = useCallback((index: number, move: boolean) => { jump.current = move; setPicked(index); }, []);
+  const chooseHere = useCallback((index: number) => choose(index, false), [choose]);
+  useEffect(() => {
+    if (!jump.current || chosenIndex === null) return;
+    jump.current = false;
+    sheet.current?.querySelector(`#mjesto-${chosenIndex}`)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [chosenIndex, picked]);
+  const go = (by: 1 | -1) => { const next = step(visible, chosenIndex, by); if (next !== null) choose(next.index, true); };
+  const onlySource = (id: string) => {
+    const same = filter.sourceId === id;
+    setFilter({ ...EVERYTHING, sourceId: same ? null : id });
+    const first = places.find(({ sourceId }) => sourceId === id);
+    if (!same && first !== undefined) choose(first.index, true);
+  };
+  const countOf = (category: Filter["category"]) => shown(places, { ...filter, category }).length;
+  const position = chosen === null ? 0 : visible.indexOf(chosen) + 1;
+
+  return <div className={styles.report} data-similarity-report="">
+    <Head report={report} sources={sources} count={places.length} action={action} onSource={onlySource} />
+    <p className={styles.note}>{t.note}</p>
+    {places.length === 0 ? <p role="status" className={styles.none}>{t.empty}</p> : <>
+      <div className={styles.tools}>
+        <div role="group" aria-label={t.filters} className={styles.filters}>
+          {[null, ...CATEGORIES].filter((category) => category === null || places.some((place) => place.category === category)).map((category) =>
+            <button key={category ?? "all"} type="button" aria-pressed={filter.category === category} data-category={category ?? undefined}
+              title={category === null ? undefined : t.categories[category].about} onClick={() => setFilter({ ...filter, category })}>
+              {category === null ? t.all : t.categories[category].name} <span>{countOf(category)}</span></button>)}
+        </div>
+        <label className={styles.length}>{t.minWords}
+          <select value={filter.minWords} onChange={(event) => setFilter({ ...filter, minWords: Number(event.target.value) })}>
+            {MIN_WORDS.map((n) => <option key={n} value={n}>{t.minWordsOption(n)}</option>)}
+          </select></label>
+        <div className={styles.steps}>
+          <button type="button" aria-label={t.previous} disabled={visible.length === 0} onClick={() => go(-1)}>←</button>
+          <output aria-live="polite">{t.position(position, visible.length)}</output>
+          <button type="button" aria-label={t.next} disabled={visible.length === 0} onClick={() => go(1)}>→</button>
+        </div>
+      </div>
+      {/* The whole work as one line; a mark stands where the place is. The text itself has the same places as buttons. */}
+      <div className={styles.map} aria-hidden="true" title={t.map}>{visible.map((place) =>
+        <span key={place.index} data-category={place.category} data-chosen={place.index === chosenIndex || undefined} onClick={() => choose(place.index, true)}
+          style={{ left: `${(100 * place.start) / report.text.length}%`, width: `${(100 * (place.end - place.start)) / report.text.length}%` }} />)}</div>
+    </>}
+    <div className={styles.columns}>
+      <section aria-label={t.work} className={styles.sheet} ref={sheet} lang="hr"><Text lines={lines} chosen={chosenIndex} onChoose={chooseHere} /></section>
+      {places.length > 0 && <div className={styles.side}>
+        <section aria-label={t.chosen} className={styles.chosen} data-similarity-chosen="">
+          {chosen === null ? <p>{t.nothingShown} <button type="button" className={styles.act} onClick={() => setFilter(EVERYTHING)}>{t.showAll}</button></p>
+            : <Chosen place={chosen} source={sources[chosen.number - 1]!} documentId={documentId} report={report} />}
+        </section>
+        <section className={styles.sources} aria-labelledby="podudarnost-izvori">
+          <h2 id="podudarnost-izvori">{t.sources} <span>{sources.length}</span></h2>
+          <ol>{sources.map((source) => <li key={source.id} style={at(source.percent)}>
+            <button type="button" aria-pressed={filter.sourceId === source.id} title={filter.sourceId === source.id ? t.allSources : t.onlySource} onClick={() => onlySource(source.id)}>
+              <span className={styles.number}>{source.number}</span>
+              <span className={styles.name}>{source.title}<small>{[source.author, source.year, source.readAt === null ? null : t.read(source.readAt)].filter(Boolean).join(", ")}</small></span>
+              <span className={styles.part}>{t.share(source.percent)}</span>
+            </button></li>)}</ol>
+          <p className={styles.quiet}>{t.filterNote}{report.notCompared.length > 0 && ` ${t.notCompared}`}</p>
+        </section>
+      </div>}
+    </div>
+  </div>;
+}

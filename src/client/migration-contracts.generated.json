@@ -153295,5 +153295,659 @@
         "unavailable"
       ]
     }
+  },
+  "work.similarity.get": {
+    "path": "/api/v1/works/{documentId}/similarity",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the state of the check",
+        "content": {
+          "application/json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "off",
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "not_submitted",
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "none",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "running",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "failed",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "outdated",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted",
+                    "reason"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "unreadable",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "const": "too_little_text",
+                          "type": "string"
+                        },
+                        {
+                          "const": "not_readable",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "revision",
+                    "submitted",
+                    "report"
+                  ],
+                  "properties": {
+                    "state": {
+                      "const": "done",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "submitted": {
+                      "type": "boolean"
+                    },
+                    "report": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "text",
+                        "percent",
+                        "matchedWords",
+                        "countedWords",
+                        "checkedAt",
+                        "sources",
+                        "matches",
+                        "notCompared",
+                        "internet"
+                      ],
+                      "properties": {
+                        "text": {
+                          "maxLength": 4194304,
+                          "type": "string"
+                        },
+                        "percent": {
+                          "minimum": 0,
+                          "maximum": 100,
+                          "type": "number"
+                        },
+                        "matchedWords": {
+                          "minimum": 0,
+                          "maximum": 4194304,
+                          "type": "integer"
+                        },
+                        "countedWords": {
+                          "minimum": 0,
+                          "maximum": 4194304,
+                          "type": "integer"
+                        },
+                        "checkedAt": {
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "sources": {
+                          "maxItems": 5000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "title",
+                              "author",
+                              "year",
+                              "url",
+                              "words",
+                              "readAt"
+                            ],
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{16}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 2000,
+                                "type": "string"
+                              },
+                              "author": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 2000,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "year": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 9999,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^https?://",
+                                    "maxLength": 4096,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "words": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              },
+                              "readAt": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z(?![\\s\\S])",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "matches": {
+                          "maxItems": 20000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "sourceId",
+                              "category",
+                              "start",
+                              "end",
+                              "same",
+                              "words",
+                              "source",
+                              "copy"
+                            ],
+                            "properties": {
+                              "sourceId": {
+                                "pattern": "^[0-9a-f]{16}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "category": {
+                                "anyOf": [
+                                  {
+                                    "const": "correctly-cited",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "cited-without-quotes",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "uncited",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "own-earlier",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "start": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              },
+                              "end": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              },
+                              "same": {
+                                "maxItems": 20000,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "start",
+                                    "end"
+                                  ],
+                                  "properties": {
+                                    "start": {
+                                      "minimum": 0,
+                                      "maximum": 4194304,
+                                      "type": "integer"
+                                    },
+                                    "end": {
+                                      "minimum": 0,
+                                      "maximum": 4194304,
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              },
+                              "words": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              },
+                              "source": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "before",
+                                      "text",
+                                      "after",
+                                      "same",
+                                      "page"
+                                    ],
+                                    "properties": {
+                                      "before": {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      "text": {
+                                        "maxLength": 2097152,
+                                        "type": "string"
+                                      },
+                                      "after": {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      "same": {
+                                        "maxItems": 20000,
+                                        "type": "array",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "type": "object",
+                                          "required": [
+                                            "start",
+                                            "end"
+                                          ],
+                                          "properties": {
+                                            "start": {
+                                              "minimum": 0,
+                                              "maximum": 4194304,
+                                              "type": "integer"
+                                            },
+                                            "end": {
+                                              "minimum": 0,
+                                              "maximum": 4194304,
+                                              "type": "integer"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "page": {
+                                        "anyOf": [
+                                          {
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "copy": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "part",
+                                      "fragment"
+                                    ],
+                                    "properties": {
+                                      "part": {
+                                        "anyOf": [
+                                          {
+                                            "const": "page",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "pdf",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "fragment": {
+                                        "pattern": "^(?:page=[0-9]{1,6}|ductura-n[0-9]{1,6})?(?![\\s\\S])",
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "notCompared": {
+                          "maxItems": 20000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "kind",
+                              "start",
+                              "end"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "anyOf": [
+                                  {
+                                    "const": "bibliography",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "footnote",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "template",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "start": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              },
+                              "end": {
+                                "minimum": 0,
+                                "maximum": 4194304,
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "internet": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "passages",
+                                "notSearched",
+                                "pages",
+                                "wholeWeb"
+                              ],
+                              "properties": {
+                                "passages": {
+                                  "minimum": 0,
+                                  "maximum": 4194304,
+                                  "type": "integer"
+                                },
+                                "notSearched": {
+                                  "minimum": 0,
+                                  "maximum": 4194304,
+                                  "type": "integer"
+                                },
+                                "pages": {
+                                  "minimum": 0,
+                                  "maximum": 4194304,
+                                  "type": "integer"
+                                },
+                                "wholeWeb": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.similarity.post": {
+    "path": "/api/v1/works/{documentId}/similarity",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "202": {
+        "description": "the check is running or done"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "429": [
+        "too_many_requests"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
