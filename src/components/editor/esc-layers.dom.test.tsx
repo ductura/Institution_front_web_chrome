@@ -10,7 +10,7 @@ import { Popover } from "@ductura/ui";
 
 import { addEscFinal, escFree, openEscLayer, takeEsc, useEscLayer } from "./esc-layers";
 import { togglesFocus } from "./layout-prefs/focus-mode";
-import { useSheetEsc } from "./use-sheet-esc";
+import { enableBlockEscape, useSheetEsc } from "./use-sheet-esc";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -252,6 +252,39 @@ describe("the end of the chain in the sheet", () => {
     esc();
     expect(document.activeElement).toBe(document.body);
     expect(editor.getText()).toBe(TEXT);
+  });
+
+  it("selects the current block only after focus and reading, then lets the writer leave", () => {
+    const editor = sheet();
+    render(<Shell editor={editor} startReading />);
+    cleanups.push(enableBlockEscape(editor.view.dom));
+    act(() => { editor.view.focus(); });
+    esc();
+    expect(shell()).toBe("plain reading");
+    esc();
+    expect(shell()).toBe("plain writing");
+    expect(editor.state.selection.empty).toBe(true);
+    esc();
+    expect(editor.state.selection).toMatchObject({ from: 1, to: 1 + TEXT.length });
+    expect(document.activeElement).toBe(editor.view.dom);
+    expect(editor.getText()).toBe(TEXT);
+    esc();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps an existing selection and removes the block shortcut on teardown", () => {
+    const editor = sheet();
+    render(<Shell editor={editor} />);
+    const disable = enableBlockEscape(editor.view.dom);
+    esc(document.body);
+    act(() => { editor.view.focus(); editor.commands.setTextSelection({ from: 2, to: 5 }); });
+    esc();
+    expect(editor.state.selection).toMatchObject({ from: 2, to: 5 });
+    disable();
+    act(() => { editor.view.focus(); editor.commands.setTextSelection(3); });
+    esc();
+    expect(document.activeElement).toBe(document.body);
+    expect(editor.state.selection.empty).toBe(true);
   });
 
   it("leaves focus mode before reading, one press each", () => {

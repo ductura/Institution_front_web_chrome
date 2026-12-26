@@ -2,6 +2,7 @@
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
+import { enableBlockEscape } from "@/components/editor/use-sheet-esc";
 import { numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
 import { atUnit, unitRange, type Span } from "./selection-unit";
 
@@ -68,6 +69,7 @@ function extendNode(view: EditorView, selection: NodeSelection, forward: boolean
 export function selectionShortcuts() {
   return new Plugin({
     key: selectionShortcutsKey,
+    view: (view) => ({ destroy: enableBlockEscape(view.dom) }),
     props: {
       handleClick(view, pos, event) {
         if (!view.editable || view.composing || event.button !== 0 || !(event.ctrlKey || event.metaKey) ||
