@@ -42,9 +42,9 @@ export function OriginBody({ read, onRetry, documentId, matchCall, textCall = re
     <div className={styles.desk}>
       <div className={styles.main}>
         <OriginPaper state={text} />
-        {readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed panel />}
-        {readOk && <ReportExclusions documentId={documentId} port={exclusionsPort} level={2} panel />}
-        <ParagraphOrigin documentId={documentId} textCall={readText} />
+        <ParagraphOrigin documentId={documentId} textCall={readText} panel={false} />
+        {readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed />}
+        {readOk && <ReportExclusions documentId={documentId} port={exclusionsPort} level={2} />}
       </div>
       <div className={styles.evidence}><EvidenceExport documentId={documentId} tone="secondary" /></div>
     </div>
