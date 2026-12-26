@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Button, SegmentedControl, Select } from "@ductura/ui";
+import { SegmentedControl, Select } from "@ductura/ui";
 
 import type { SubmittedRow, TeacherSubmissionsPort } from "../../../../../../../src/client/teacher-submissions";
+import { LoadAlert } from "../../../states/States";
 import { filtersMessages as text } from "./messages.hr";
 import type { FilterFacts, ReadFacts, Task } from "./port";
 import styles from "./filters.module.css";
@@ -68,13 +69,12 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     graded: rows === null || graded === null ? null : filterRows(rows, "graded", order, graded).length,
   };
   const label = (value: Filter) => counts[value] === null ? text[value] : `${text[value]} (${counts[value]})`;
-  const retry = <Button tone="secondary" size="small" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>;
 
   let body: ReactNode;
   if (filter === "submitted") body = children(filtered, `submitted-${order}`);
   else if (facts === null) body = <p className="note" role="status">{text.loading}</p>;
   else if ((filter === "missing" ? facts.missing : filter === "graded" ? (graded && rows) : rows) === null) {
-    body = <><p className="note" role="alert">{text.unavailable}</p>{retry}</>;
+    body = <LoadAlert body={text.unavailable} retry={{ label: text.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   } else if (filter === "missing") {
     body = facts.missing!.length === 0 ? <p className="note">{text.emptyMissing}</p> : (
       <ul className={styles.missing} aria-label={text.missing}>{facts.missing!.map((id, i) => <li key={id}><strong>{names[id] ?? text.unnamed(i + 1)}</strong><span>{text.missing}</span></li>)}</ul>
