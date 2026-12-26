@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
-import { loadSummary, measuredLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
+import { loadSummary, measuredLine, noComparisonLine, rulesLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
 import { ORIGIN_KINDS } from "../../shared/provenance/origin";
 import { readOriginThresholds } from "./port";
 import SummaryPage from "./SummaryPage";
@@ -62,7 +62,7 @@ describe("faculty rules: model", () => {
 
   it("adds the rules to the summary only when the faculty has thresholds", async () => {
     expect(await loadSummary(withRules({ kind: "ok", rows: FAKE_THRESHOLDS }), "d1"))
-      .toEqual({ kind: "ready", summary: FAKE_SUMMARY, details: FAKE_DETAILS, versions: FAKE_VERSIONS, thresholds: FAKE_THRESHOLDS });
+      .toEqual({ kind: "ready", summary: FAKE_SUMMARY, details: FAKE_DETAILS, versions: FAKE_VERSIONS, thresholds: { rows: FAKE_THRESHOLDS } });
     for (const rules of [{ kind: "ok", rows: [] }, { kind: "unavailable" }, { kind: "notFound" }, { kind: "signedOut" }] as const) {
       expect(await loadSummary(withRules(rules), "d1")).not.toHaveProperty("thresholds");
     }
@@ -70,6 +70,49 @@ describe("faculty rules: model", () => {
     expect(await loadSummary(withoutRules, "d1")).not.toHaveProperty("thresholds");
     const boom: N10Port = { ...withRules({ kind: "ok", rows: [] }), thresholds: async () => { throw new Error("x"); } };
     expect((await loadSummary(boom, "d1")).kind).toBe("ready");
+  });
+});
+
+describe("R-155: the rules a submitted work was submitted under", () => {
+  const rows = FAKE_THRESHOLDS;
+  const kept = { basis: "submission", changedSince: false } as const;
+  const changed = { basis: "submission", changedSince: true } as const;
+  const unknown = { basis: "unknown" } as const;
+
+  it("says which rules the comparison follows, and nothing for a server that does not say", () => {
+    expect(rulesLine({ rows })).toBeNull();
+    expect(rulesLine({ rows, rules: { basis: "current" } })).toBe(text.rulesCurrent);
+    expect(rulesLine({ rows, rules: kept })).toBe(text.rulesAtSubmission);
+    expect(rulesLine({ rows, rules: changed })).toBe(`${text.rulesAtSubmission} ${text.rulesChangedSince}`);
+    expect(rulesLine({ rows: [], rules: kept })).toBe(text.rulesNoneAtSubmission);
+    expect(rulesLine({ rows: [], rules: unknown })).toBe(text.rulesUnknown);
+  });
+
+  it("never says that no rules are set when those of the submission are not known", () => {
+    expect(noComparisonLine({ rows: [] }, "nema")).toBe("nema");
+    expect(noComparisonLine({ rows: [], rules: { basis: "current" } }, "nema")).toBe("nema");
+    expect(noComparisonLine({ rows: [], rules: unknown }, "nema")).toBe(text.rulesUnknown);
+    expect(noComparisonLine({ rows: [], rules: changed }, "nema")).toBe(`${text.rulesNoneAtSubmission} ${text.rulesChangedSince}`);
+  });
+
+  it("reads the rules with the comparison and refuses a comparison under unknown rules", async () => {
+    const row = { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 };
+    expect(await reader(Response.json({ comparison: [row], rules: changed })).read()).toEqual({ kind: "ok", rows: [row], rules: changed });
+    expect(await reader(Response.json({ comparison: [], rules: unknown })).read()).toEqual({ kind: "ok", rows: [], rules: unknown });
+    for (const body of [
+      { comparison: [row], rules: unknown }, { comparison: [row], rules: { basis: "submission" } },
+      { comparison: [row], rules: { basis: "guessed" } }, { comparison: [row], rules: { ...changed, submittedAt: "2026-12-20T10:00:00.000Z" } },
+    ]) expect(await reader(Response.json(body)).read()).toEqual({ kind: "unavailable" });
+  });
+
+  it("shows the sentence in the summary, also when the rules are not known", async () => {
+    const shown = rulesSection(await show(withRules({ kind: "ok", rows, rules: changed })));
+    expect(shown?.querySelector("[data-rules-basis]")?.textContent).toBe(`${text.rulesAtSubmission} ${text.rulesChangedSince}`);
+    act(() => root?.unmount());
+    const none = rulesSection(await show(withRules({ kind: "ok", rows: [], rules: unknown })));
+    expect(none?.textContent).toContain(text.rulesUnknown);
+    expect(none?.textContent).not.toContain(text.rulesNotice);
+    expect(none?.querySelector("li")).toBeNull();
   });
 });
 
