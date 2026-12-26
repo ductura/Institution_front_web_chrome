@@ -21,10 +21,9 @@ export type WorkSnapshot = {
   readonly total: number;
   readonly current: number;
   readonly figures: readonly Figure[];
-  readonly selected: string;
 };
 
-const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], total: 0, current: -1, figures: [], selected: "" };
+const EMPTY: WorkSnapshot = { headings: [], words: [], holes: [], total: 0, current: -1, figures: [] };
 const KINDS: Readonly<Record<string, Figure["kind"]>> = { table: "table", image: "figure", footnote: "footnote" };
 
 export { TEXT_READ_DELAY_MS, useEditorRead };
@@ -71,7 +70,6 @@ function readSnapshot(instance: Editor): WorkSnapshot {
     return {
       headings, words, holes: chapterHoles(doc), total: words.reduce((sum, n) => sum + n, 0), figures,
       current: currentHeading(headings, selection.from),
-      selected: selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n"),
     };
   }
 }

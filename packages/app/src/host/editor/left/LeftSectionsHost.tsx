@@ -250,18 +250,22 @@ function useStashCount(workId: string): number {
 
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
-  const snap = useWorkSnapshot();
+  const editable = useEditorRead(editor, (e) => e.isEditable, false);
   const [items, setItems] = useDeviceValue("stash", workId, parseStash, []);
   const [message, setMessage] = useState("");
-  const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
+  const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
-    if (!editor || !live || snap.selected.trim() === "") return setMessage(t.stash.selectFirst);
-    setItems(stashAdd(items, snap.selected, newId(), new Date().toISOString()));
+    if (!editor || !live || !editor.isEditable) return;
+    // IDE-B11: selection is not displayed. Read the range that deleteSelection will use, even while typing.
+    const { doc, selection } = editor.state;
+    const selected = selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n");
+    if (selected.trim() === "") return setMessage(t.stash.selectFirst);
+    setItems(stashAdd(items, selected, newId(), new Date().toISOString()));
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
   const restore = (text: string, id: string) => {
-    if (!editor || !live) return;
+    if (!editor || !live || !editor.isEditable) return;
     restoreStashed(editor, text);
     setItems(stashRemove(items, id));
     setMessage(t.stash.restored);
