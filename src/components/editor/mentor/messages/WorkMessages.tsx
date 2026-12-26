@@ -3,6 +3,7 @@
 import { Button, Details, TextArea } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
+import { deviceOwner } from "@/client/device-forget";
 import { readWorkMessages, sendWorkMessage, settleShownMessages, type WorkMessage } from "@/client/work-messages";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 
@@ -25,6 +26,7 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
   const messages = data?.messages ?? [];
   // ED-CIJELI D12: what the other side wrote after this reader last opened the list; read once per mount.
   const [seenAt] = useState(() => readMessagesSeen(access.documentId, role));
+  const [owner] = useState(() => deviceOwner());
   const fresh = useMemo(() => freshMessageIds(messages, role, seenAt), [messages, role, seenAt]);
 
   // ED-CIJELI D12: the count beside the Mentor tab (prototype radBadge); leaves with the list.
@@ -91,8 +93,8 @@ export function WorkMessages({ role, ...access }: MentorAccess & { role: WorkMes
     return () => watcher.disconnect();
   }, [open, element]);
   useEffect(() => {
-    if (open && panelShown && element !== null && element.closest("[hidden]") === null) writeMessagesSeen(access.documentId, role, Date.now());
-  }, [open, panelShown, element, access.documentId, role]);
+    if (open && panelShown && element !== null && element.closest("[hidden]") === null && deviceOwner() === owner) writeMessagesSeen(access.documentId, role, Date.now());
+  }, [open, panelShown, element, access.documentId, role, owner]);
 
   return <Details summary={(data ? t.count.replace("{total}", String(messages.length)) : t.heading) + (fresh.size > 0 ? ` (${fresh.size} ${t.fresh})` : "")}
     open={open}

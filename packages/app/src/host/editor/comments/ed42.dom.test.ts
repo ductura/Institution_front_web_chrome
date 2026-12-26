@@ -9,6 +9,8 @@ import { commentsHr as t } from "./messages.hr";
 import { moreSelect, openMore, pressMore } from "./more-window.test-utils";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
 import { changedBlocks, type MyChangesSnapshot } from "./my-changes";
+import { claimDevice } from "@/client/device-forget";
+
 import { readSeen, writeSeen, type SeenStorage } from "./seen-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -96,15 +98,47 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
     expect(turn).toContain(t.filters.fresh(1));
   });
 
-  it("claims nothing new on the first visit and records the visit when the card closes", async () => {
+  it("claims nothing new on the first visit and records the visit once the list is read", async () => {
     const host = await mount();
     await openMore();
     expect(host.textContent).not.toContain(t.filters.fresh(1));
     expect(host.textContent).not.toContain(t.filters.fresh(2));
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(0);
+  });
+
+  it("keeps what was new marked while the card is open, though the visit is already recorded", async () => {
+    const before = Date.parse("2026-11-20T10:07:00.000Z");
+    localStorage.setItem(KEY, String(before));
+    await mount();
+    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(before);
+    await openMore();
+    expect([...moreSelect(t.moreWindow.turn)!.options].map((o) => o.textContent)).toContain(t.filters.fresh(1));
+  });
+
+  it("writes nothing when the card closes or the page ends, nor for a device that is no longer the same person's", async () => {
+    claimDevice("a".repeat(64));
+    await mount();
+    localStorage.clear();
+    window.dispatchEvent(new Event("pagehide"));
     act(() => root?.unmount());
     root = undefined;
-    expect(Number(localStorage.getItem(KEY))).toBeGreaterThan(0);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("writes nothing when the list is read after the device changed hands", async () => {
+    claimDevice("a".repeat(64));
+    let answer: (response: Response) => void = () => {};
+    const slow = new Promise<Response>((done) => { answer = done; });
+    const route = fakeRoute();
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
+    vi.stubGlobal("fetch", (async (url, init) => { await slow; return route.fetchImpl(url, init); }) as typeof fetch);
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(CommentsHost, { editor: null, documentId: DOC, session: null, submitted: false })); });
+    claimDevice("b".repeat(64));
+    await act(async () => { answer(json(SNAPSHOT)); await new Promise((done) => setTimeout(done, 20)); });
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {
