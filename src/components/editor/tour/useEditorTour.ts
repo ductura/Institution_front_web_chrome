@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { readJournalScope } from "../EditorPage.scope";
 import type { TourClose } from "./SpotlightTour";
+import { trackTourProgress } from "./tour-progress";
+import { TOUR_STEPS } from "./tour-steps";
 
 /** The tour opens by itself this long after the sheet is ready. */
 export const TOUR_DELAY_MS = 700;
@@ -45,7 +47,8 @@ export function opensByItself(active: Element | null, body: Element | null): boo
 const store = () => window.localStorage;
 
 export function useEditorTour() {
-  const [open, setOpen] = useState(false);
+  const [steps, setSteps] = useState<typeof TOUR_STEPS | null>(null);
+  const tracking = useRef<ReturnType<typeof trackTourProgress> | null>(null);
   const fromHelp = useRef(false);
   const key = useRef<string | null>(null);
 
@@ -58,9 +61,14 @@ export function useEditorTour() {
       const own = tourKey(read.scope);
       key.current = own;
       if (tourSeen(own, store)) return;
+      const tracker = trackTourProgress(own);
+      tracking.current = tracker;
       const start = () => {
         timer = setTimeout(() => {
-          if (active && !fromHelp.current && !tourSeen(own, store) && opensByItself(document.activeElement, document.body)) setOpen(true);
+          if (active && !fromHelp.current && !tourSeen(own, store) && opensByItself(document.activeElement, document.body)) {
+            const remaining = tracker.remaining();
+            if (remaining.length) setSteps(remaining);
+          }
         }, TOUR_DELAY_MS);
       };
       if (document.querySelector(EDITOR_SHEET) !== null) return start();
@@ -73,6 +81,8 @@ export function useEditorTour() {
     }).catch(() => { /* The tour remains available from Pomoć. */ });
     return () => {
       active = false;
+      tracking.current?.stop();
+      tracking.current = null;
       booted?.disconnect();
       clearTimeout(timer);
     };
@@ -80,11 +90,15 @@ export function useEditorTour() {
 
   const start = useCallback(() => {
     fromHelp.current = true;
-    setOpen(true);
+    setSteps(TOUR_STEPS);
   }, []);
   const close = useCallback((how: TourClose) => {
-    if (how !== "dismiss" && key.current !== null) markTourSeen(key.current, store);
-    setOpen(false);
+    if (how !== "dismiss" && key.current !== null) {
+      tracking.current?.stop();
+      tracking.current = null;
+      markTourSeen(key.current, store);
+    }
+    setSteps(null);
   }, []);
-  return { open, start, close };
+  return { open: steps !== null, steps: steps ?? [], start, close };
 }

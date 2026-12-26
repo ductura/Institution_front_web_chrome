@@ -9,7 +9,6 @@ import { editorHelpHr } from "../../../lib/i18n/messages.hr";
 import { useEscLayer } from "../esc-layers";
 import ToolbarMenu, { type MenuItem } from "../ToolbarMenu";
 import { SpotlightTour } from "../tour/SpotlightTour";
-import { TOUR_STEPS } from "../tour/tour-steps";
 import { useEditorTour } from "../tour/useEditorTour";
 import type { EditorHelpView } from "./EditorHelp";
 
@@ -69,6 +68,6 @@ export function EditorHelpMenu({ editor, onSelect }: { editor: Editor | null; on
     </div>
     <ContextMenu anchor={moreAt} label={HELP} entries={items.map((item) => ({ kind: "item", id: item.key, label: item.label }))}
       onClose={() => setMoreAt(null)} onSelect={(key) => { setMoreAt(null); choose(key); }} />
-    {guide.open && <SpotlightTour steps={TOUR_STEPS} onClose={guide.close} focusText={focusText} />}
+    {guide.open && <SpotlightTour steps={guide.steps} onClose={guide.close} focusText={focusText} />}
   </>;
 }
