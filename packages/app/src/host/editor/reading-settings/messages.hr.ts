@@ -2,6 +2,8 @@
 // Personal view settings. Line width and read-aloud speed also go to the account (POST-WEB-EDITOR-POSTAVKE); the rest stay here.
 export const readingSettingsHr = {
   menu: "Prikaz i čitanje",
+  marks: "Znakovi oblikovanja ¶",
+  compact: "Sakrij margine između listova",
   title: "Prikaz i čitanje",
   spacing: "Ove su postavke za čitanje na zaslonu. Za Word i PDF koristite oblik stranice.",
   own: "Font za disleksiju mijenja samo tekst rada. Nova brzina vrijedi od sljedeće rečenice. Širina teksta i brzina čitanja spremaju se i na Vaš račun; ostalo ostaje u ovom pregledniku.",
