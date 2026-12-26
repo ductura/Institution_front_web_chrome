@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
+import { citationLabelPlugin } from "../../sources-mention/citation-labels";
+import { citationStyleOf, DEFAULT_STYLE_ID } from "../../citation-styles/catalog";
 import { ImportRefs } from "./StudentBibliographyHost";
 import { previewList } from "./pasted-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -30,10 +34,11 @@ it("checks numbered lines, skips duplicate and malformed entries, flags ambiguou
 let dispose = () => {};
 afterEach(() => dispose());
 
-async function mount() {
-  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources: [] },
+async function mount(content?: Editor["options"]["content"], prepare = true) {
+  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: content ?? { type: "doc", attrs: { sources: [] },
     content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] }] } });
-  const host = document.createElement("div");
+  const host = document.createElement("dialog");
+  host.open = true;
   document.body.append(host);
   const root = createRoot(host);
   dispose = () => { act(() => root.unmount()); editor.destroy(); host.remove(); };
@@ -46,9 +51,11 @@ async function mount() {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await click(t.plainList);
-  await paste([book, article.replace("2022", "2021"), "nepotpuno"].join("\n"));
-  await click(t.checkList);
+  if (prepare) {
+    await click(t.plainList);
+    await paste([book, article.replace("2022", "2021"), "nepotpuno"].join("\n"));
+    await click(t.checkList);
+  }
   return { host, editor, click, paste };
 }
 
@@ -131,4 +138,383 @@ it("preserves all coauthors in order after the student confirms a pasted article
     { family: "Primjer", given: "A." }, { family: "Uzorak", given: "B." }, { family: "Ogled", given: "C." },
   ] }]);
   expect(editor.getJSON().content).toEqual(content);
+});
+
+it("previews only confirmed sources and selects the requested citation across marks without rewriting text", async () => {
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "Prvo (Primjer, 2022). Drugo (Primjer, 2021)." }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "Treće 📖 (Pri" }, { type: "text", marks: [{ type: "bold" }], text: "mjer" }, { type: "text", text: ", 2022)." },
+    ] },
+  ] });
+  expect(host.querySelector("mark")).toBeNull();
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).toContain(t.possibleCitation(1, 2));
+  const doc = editor.state.doc;
+  await click(t.nextPossible);
+  expect(host.textContent).toContain(t.possibleCitation(2, 2));
+  expect(host.querySelector("mark")?.parentElement?.textContent).toContain("Treće 📖");
+  let closed = false;
+  host.addEventListener("cancel", () => { closed = true; });
+  await click(t.showPossible);
+  expect(closed).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to)).toBe("(Primjer, 2022)");
+  expect(doc.resolve(from).parent.textContent).toContain("Treće");
+});
+
+it("refuses a stale jump after the work changes", async () => {
+  const { host, editor, click } = await mount();
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  editor.commands.insertContent("Izmjena.");
+  const state = editor.state;
+  await click(t.showPossible);
+  expect(host.textContent).toContain(t.outdatedPossible);
+  expect(editor.state).toBe(state);
+  expect(host.querySelector("mark")).toBeNull();
+});
+
+it("keeps a readable byline in the ambiguity check even if the edition cannot be imported", async () => {
+  const edition = "[2] Primjer, Ivo (2022). Druga knjiga. 2. izd. Grad: Nakladnik.";
+  const rows = previewList([edition, book].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ problem: "unrecognized" });
+  expect(rows[1]).toMatchObject({ matches: 1, ambiguous: true });
+  for (const other of [edition.replace("Primjer", "Drugi"), edition.replace("2022", "2021")]) {
+    expect(previewList([book, other].join("\n"), [], text, uuid)![0]).toMatchObject({ ambiguous: false });
+  }
+  const { host, click, paste, editor } = await mount();
+  const original = editor.state.doc.content;
+  await paste([book, edition].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.unrecognized);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toHaveLength(1);
+  expect(editor.state.doc.content.eq(original)).toBe(true);
+  expect(host.textContent).not.toContain(t.inspectLink);
+  expect(host.textContent).not.toContain(t.showPossible);
+});
+
+it("does not offer a jump for ambiguous author and year matches", async () => {
+  const { host, click, paste } = await mount();
+  await paste([book, article].join("\n"));
+  await click(t.checkList);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).not.toContain(t.showPossible);
+});
+
+it("never joins citation fragments across inline nodes or paragraph boundaries", async () => {
+  const { host } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "(Pri" }, { type: "citation", attrs: { sourceId: uuid() } }, { type: "text", text: "mjer, 2022). (Primjer, " },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "2022)." }] },
+  ] });
+  expect(host.textContent).toContain(t.listHint(true, 0, false));
+});
+
+it("recognizes Croatian page locators without guessing a year suffix or swallowing a note", () => {
+  const valid = ["(Primjer, 2022: 9)", "(Primjer, 2022: 3–4)", "(Primjer,\u00a02022, str.\u202f10-12)"];
+  const invalid = ["(Primjer, 2022a: 9)", "(Primjer, 2022: vidi bilješku)", "(Primjer, 2022: 5; bilješka)",
+    "(Primjer, 2022: 8–)", "(Primjer, 2022;\nPrimjer, 2022)", "(Primjer, 2022;)"];
+  const work = [...valid, ...invalid].join(" ");
+  const row = previewList(book, [], work, uuid)![0]!;
+  if ("problem" in row) throw Error(row.problem);
+  expect(row.positions.map(({ from, to }) => work.slice(from, to))).toEqual(valid);
+});
+
+it("selects just the safe citation in a group across marks, skipping ambiguous surnames and preserving page numbers", async () => {
+  const { host, editor, click, paste } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "📖 (Uzorčić i sur., 2021: 9). Usporedba (Primjer, 2022: 8;  Uzor" },
+      { type: "text", marks: [{ type: "italic" }], text: "čić i sur." },
+      { type: "text", text: ", 2021: " },
+      { type: "text", marks: [{ type: "bold" }], text: "3–4" },
+      { type: "text", text: " ; Primjer, 2022: 2)." },
+    ] },
+  ] });
+  await paste([book, article, trio.replace("Primjer", "Uzorčić").replace("2022", "2021")].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listHint(true, 2, true));
+  expect(host.textContent).toContain(t.listHint(false, 2, false));
+  const checks = host.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+  await act(async () => checks[0]!.click());
+  await act(async () => checks[2]!.click());
+  await click(t.addSelected(2));
+  expect(host.textContent).toContain(t.possibleCitation(1, 2));
+  expect(host.querySelector("mark")?.textContent).toBe("(Uzorčić i sur., 2021: 9)");
+  const doc = editor.state.doc;
+  await click(t.nextPossible);
+  expect(host.querySelector("mark")?.textContent).toBe("Uzorčić i sur., 2021: 3–4");
+  await click(t.showPossible);
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to)).toBe("Uzorčić i sur., 2021: 3–4");
+  expect(editor.state.doc).toBe(doc);
+});
+
+it("reads only selected paragraphs, preserving marks and the document until explicit import", async () => {
+  const prefix = "Tekst prije popisa. ";
+  const suffix = " Ostatak dokumenta.";
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: prefix + book.slice(0, 12) },
+      { type: "text", marks: [{ type: "italic" }], text: book.slice(12) },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: article },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "Provjeriti" + suffix }] },
+  ] }, false);
+  editor.commands.setTextSelection({ from: 1 + prefix.length, to: editor.state.doc.content.size - 1 - suffix.length });
+  const state = editor.state;
+  await click(t.plainList);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  await click(t.takeSelection);
+  expect(host.querySelector("textarea")?.value).toBe([book, article, "Provjeriti"].join("\n"));
+  expect(host.textContent).not.toContain(t.takeSelection);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.unrecognized);
+  expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(2);
+  expect(editor.state).toBe(state);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toMatchObject([{ title: "Ogledna knjiga" }]);
+  expect(editor.state.doc.content.eq(state.doc.content)).toBe(true);
+});
+
+it("never falls back to the whole document for a caret or overwrites a typed list", async () => {
+  const { host, click, paste, editor } = await mount(undefined, false);
+  await click(t.plainList);
+  await click(t.takeSelection);
+  expect(host.textContent).toContain(t.chooseSelection);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  await paste(book);
+  expect(host.textContent).not.toContain(t.takeSelection);
+  expect(host.querySelector("textarea")?.value).toBe(book);
+  expect(editor.state.doc.attrs.sources).toEqual([]);
+});
+
+it("refuses a selection containing an embedded citation instead of silently dropping it", async () => {
+  const id = uuid();
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [{
+    id, type: "book", title: "Ogled", authors: [{ kind: "person", family: "Primjer", given: "A." }],
+    place: "Grad", publisher: "Nakladnik", year: 2022,
+  }] }, content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [
+    { type: "text", text: book }, { type: "citation", attrs: { sourceId: id } },
+  ] }] }, false);
+  editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+  const state = editor.state;
+  await click(t.plainList);
+  await click(t.takeSelection);
+  expect(host.textContent).toContain(t.selectionObjects);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  expect(editor.state).toBe(state);
+});
+
+it("keeps the selection and checked list for retry when an editor lock rejects the import", async () => {
+  const { editor, host, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: book }] },
+  ] }, false);
+  let locked = true;
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !locked || !tr.docChanged }));
+  const to = editor.state.doc.content.size - 1;
+  editor.commands.setTextSelection({ from: to - book.length, to });
+  const { doc, selection } = editor.state;
+  await click(t.plainList);
+  await click(t.takeSelection);
+  await click(t.checkList);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc).toBe(doc);
+  expect(host.textContent).not.toContain(t.listAdded(1));
+  expect(host.textContent).toContain(t.listRejected);
+  expect(host.querySelector("mark")).toBeNull();
+  expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(true);
+  expect(host.querySelector("textarea")?.value).toBe(book);
+  locked = false;
+  await click(t.addSelected(1));
+  expect(host.textContent).toContain(t.listAdded(1));
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  expect(editor.state.doc.attrs.sources).toHaveLength(1);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  expect(host.querySelector("input[type=checkbox]")).toBeNull();
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(editor.state.doc.content.eq(doc.content)).toBe(true);
+});
+
+it("adds only the last available source and blocks a second import at the document limit", async () => {
+  const sources = Array.from({ length: MAX_DOCUMENT_SOURCES - 1 }, (_, i) => ({
+    id: uuid(), type: "book", year: 2000, title: "Ogled " + i, publisher: "Naklada", place: "Grad",
+    authors: [{ kind: "organization", name: "Udruga" }],
+  }));
+  const { editor, host, click } = await mount({ type: "doc", attrs: { sources }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+  ] });
+  const { doc } = editor.state;
+  const [first, second] = host.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+  await act(async () => first!.click());
+  await act(async () => second!.click());
+  expect(host.textContent).toContain(t.listCapacity(1));
+  await click(t.addSelected(2));
+  expect(editor.state.doc).toBe(doc);
+  await act(async () => second!.click());
+  await click(t.addSelected(1));
+  const full = editor.state.doc;
+  expect(full.attrs.sources).toHaveLength(MAX_DOCUMENT_SOURCES);
+  expect(full.attrs.sources.slice(0, -1)).toEqual(sources);
+  expect(full.content.eq(doc.content)).toBe(true);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  expect(host.textContent).toContain(t.listCapacity(0));
+  await click(t.addSelected(1));
+  expect(editor.state.doc).toBe(full);
+});
+
+async function linkable(body: string) {
+  const panel = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: body }] },
+  ] });
+  panel.editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(DEFAULT_STYLE_ID)!));
+  await act(async () => panel.host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await panel.click(t.addSelected(1));
+  return panel;
+}
+
+it("links only after a separate preview and confirmation and keeps punctuation, locator and the import on undo", async () => {
+  const body = "Usp. 📖 (Primjer, 2022: 3–4), zatim (Primjer, 2022).";
+  const { host, editor, click } = await linkable(body);
+  const original = editor.state.doc;
+  await click(t.inspectLink);
+  expect(host.textContent).toContain(t.linkResult);
+  expect(document.activeElement).toBe(host.querySelector("[role=status] strong")?.parentElement);
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+  expect(document.activeElement?.textContent).toBe(t.linkConfirm);
+  await click(t.linkCancel);
+  expect(editor.state.doc).toBe(original);
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.linked);
+  expect(host.textContent).not.toContain(t.listAdded(1));
+  const first = editor.state.doc;
+  const id = first.attrs.sources[0].id;
+  expect(first.firstChild!.toJSON().content).toMatchObject([
+    { text: "Usp. 📖 " }, { type: "citation", attrs: { sourceId: id, locator: "3–4" } }, { text: ", zatim (Primjer, 2022)." },
+  ]);
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(editor.state.doc.firstChild!.child(3).attrs).toMatchObject({ sourceId: id, locator: null });
+  expect(host.querySelector("mark")).toBeNull();
+  act(() => { editor.commands.undo(); });
+  expect(editor.state.doc.eq(first)).toBe(true);
+  act(() => { editor.commands.undo(); });
+  expect(editor.state.doc.eq(original)).toBe(true);
+});
+
+it("retains a rejected link for retry and rechecks the document at confirmation", async () => {
+  const { host, editor, click } = await linkable(text);
+  let locked = true;
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !locked || !tr.docChanged }));
+  const original = editor.state.doc;
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.linkUnavailable);
+  expect(editor.state.doc).toBe(original);
+  locked = false;
+  await click(t.inspectLink);
+  act(() => { editor.commands.insertContentAt(1, "Novi tekst. "); });
+  const changed = editor.state.doc;
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.outdatedPossible);
+  expect(editor.state.doc).toBe(changed);
+});
+
+it("keeps grouped, nested, formatted and bibliography matches for manual review only", async () => {
+  const { host, click, editor } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "(Primjer, 2022; Drugi, 2019). (usp. (Primjer, 2022)). " },
+      { type: "text", text, marks: [{ type: "bold" }] },
+    ] },
+    { type: "heading", attrs: { nodeId: uuid(), level: 1 }, content: [{ type: "text", text: "Literatura" }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+  ] });
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  const original = editor.state.doc;
+  for (let i = 1; i <= 4; i++) {
+    expect(host.textContent).toContain(t.possibleCitation(i, 4));
+    expect(host.textContent).not.toContain(t.inspectLink);
+    expect(host.textContent).toContain(t.showPossible);
+    await click(t.nextPossible);
+  }
+  expect(editor.state.doc).toBe(original);
+});
+
+const sameTitleArticle = article.replace("Ogledni članak", "Ogledna knjiga");
+it.each([
+  ["a different author with the same surname", book, book.replace("A.", "B.").replace("Nakladnik", "Drugi")],
+  ["a different publisher", book, book.replace("Nakladnik", "Drugi")],
+  ["a different journal", article, article.replace("Časopis", "Zbornik")],
+  ["a different issue", article, article.replace("(2)", "(3)")],
+  ["an article by the same author", book, sameTitleArticle],
+  ["a book by the same author", sameTitleArticle, book],
+])("does not offer a link when a duplicate title hides %s", async (_, first, other) => {
+  const { host, editor, click, paste } = await mount();
+  await paste([first, other].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).not.toContain(t.inspectLink);
+  expect(host.textContent).not.toContain(t.showPossible);
+  expect(editor.state.doc.textContent).toBe(text);
+});
+
+it("treats a different page range dash as the same article", () => {
+  const rows = previewList([article, article.replace("5–9", "5 - 9")].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 1, ambiguous: false });
+  expect(rows[1]).toMatchObject({ problem: "duplicate" });
+});
+
+it("keeps a unique citation linkable when the same entry is pasted twice", () => {
+  const rows = previewList([book, book].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 1, ambiguous: false });
+  expect(rows[1]).toMatchObject({ problem: "duplicate" });
+});
+
+it("counts the byline of a skipped title against other entries even when the title already exists", () => {
+  const existing = { year: 2022, title: "Ogledna knjiga", authors: [{ kind: "person", family: "Drugi", given: "Ivo" }] };
+  const rows = previewList([book, article].join("\n"), [existing], text, uuid)!;
+  expect(rows[0]).toMatchObject({ problem: "duplicate" });
+  expect(rows[1]).toMatchObject({ matches: 1, ambiguous: true });
+});
+
+it("keeps nested matches after an inline citation for navigation only, then allows a standalone match", async () => {
+  const id = uuid();
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [{
+    id, type: "book", year: 2020, title: "Ogled", authors: [{ kind: "organization", name: "Institut" }],
+    place: "Grad", publisher: "Naklada",
+  }] }, content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [
+    { type: "text", text: "(usp. " }, { type: "citation", attrs: { sourceId: id } },
+    { type: "text", text: " i (Primjer, 2022)). Zatim (Primjer, 2022: 3)." },
+  ] }] });
+  editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(DEFAULT_STYLE_ID)!));
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  expect(host.textContent).toContain(t.showPossible);
+  expect(host.textContent).not.toContain(t.inspectLink);
+  await click(t.nextPossible);
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022: 3)");
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(editor.state.doc.firstChild!.child(2).text).toBe(" i (Primjer, 2022)). Zatim ");
+  expect(editor.state.doc.firstChild!.child(3).attrs.locator).toBe("3");
 });

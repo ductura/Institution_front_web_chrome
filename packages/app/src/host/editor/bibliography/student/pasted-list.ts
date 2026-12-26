@@ -1,10 +1,14 @@
+import { referencesHeading } from "../../lekta-core/references-heading";
+import type { Node } from "@tiptap/pm/model";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { toDocumentSource, type Author, type RefRecord } from "./import-refs";
 
+// An absent page means "jump only". An empty page is a whole citation without a locator.
+export type CitationPosition = { from: number; to: number; page?: string };
 type Source = Record<string, unknown>;
 export type ListRow = { line: string } & (
   | { problem: "unrecognized" | "duplicate" | "invalid" }
-  | { source: Source; matches: number; ambiguous: boolean }
+  | { source: Source; matches: number; positions: CitationPosition[]; ambiguous: boolean }
 );
 
 const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("hr").replace(/\s+/gu, " ").trim();
@@ -30,7 +34,7 @@ function parseAuthors(byline: string): Author[] | null {
 }
 
 // An unrecognized row stays visible and can be corrected in the original text.
-function parseLine(line: string): RefRecord | null {
+function parseHeader(line: string) {
   if (line.length > 2000) return null;
   const text = line.replace(/^(?:\[\d+\]|\d+[.)]|[•-])\s*/u, "").replace(/\s+/gu, " ").trim();
   const match = /^([^()]+) \((\d{4})\)\.? (.+)$/u.exec(text);
@@ -38,11 +42,15 @@ function parseLine(line: string): RefRecord | null {
   const [, byline, year, rest] = match;
   const authors = parseAuthors(byline!);
   if (!authors) return null;
-  const parts = rest!.replace(/\.$/, "").split(". ");
+  return { authors, year: Number(year), rest: rest! };
+}
+
+function parsePublication({ authors, year, rest }: NonNullable<ReturnType<typeof parseHeader>>): RefRecord | null {
+  const parts = rest.replace(/\.$/, "").split(". ");
   if (parts.length !== 2) return null;
   const base = {
     authors,
-    year: Number(year), title: parts[0]!.trim(),
+    year, title: parts[0]!.trim(),
   };
   const publication = parts[1]!;
   const article = /^([^,]+), (\d+)(?:\((\d+)\))?, (\d+\s*[-–]\s*\d+)$/u.exec(publication);
@@ -51,7 +59,67 @@ function parseLine(line: string): RefRecord | null {
   return book ? { ...base, type: "book", place: book[1], publisher: book[2] } : null;
 }
 
-export function previewList(text: string, existing: readonly Source[], work: string, newId: () => string) {
+// Keep original UTF-16 offsets even when spacing in a pasted citation varies.
+// Reject partial groups, year suffixes and free-form notes instead of guessing.
+function citationGroup(inner: string, open: number) {
+  const members = inner.split(";");
+  const results: Array<CitationPosition & { key: string }> = [];
+  let cursor = open + 1;
+  for (const raw of members) {
+    const member = raw.trim();
+    const label = member.replace(/\s+/gu, " ");
+    const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?$/u.exec(label);
+    if (!match) return [];
+    const key = authorKey(match[1]!.replace(" & ", " i "), match[2]);
+    // A standalone citation owns both parentheses. Siblings share them.
+    const from = members.length === 1 ? open : cursor + raw.indexOf(member);
+    const to = from + (members.length === 1 ? inner.length + 2 : member.length);
+    results.push({ key, from, to, page: members.length === 1 ? match[3] ?? "" : undefined });
+    cursor += raw.length + 1;
+  }
+  return results;
+}
+
+// Resolve offsets in each textblock. Mark changes do not break a citation,
+// but an inline atom or a paragraph boundary must never be crossed.
+function citationPositions(work: string | Node) {
+  const positions = new Map<string, CitationPosition[]>();
+  function scan(text: string, start: number, canLink = false) {
+    let cursor = 0, depth = 0;
+    for (const group of text.matchAll(/\(([^()\r\n\u2028\u2029]+)\)/gu)) {
+      // A match inside a parenthetical note is useful for navigation only.
+      for (; cursor < group.index; cursor++) {
+        if (text[cursor] === "(") depth++;
+        if (text[cursor] === ")") depth = Math.max(0, depth - 1);
+      }
+      cursor += group[0].length;
+      for (const { key, from, to, page } of citationGroup(group[1]!, start + group.index)) {
+        const hits = positions.get(key) ?? [];
+        hits.push(canLink && !depth && page !== undefined ? { from, to, page } : { from, to });
+        positions.set(key, hits);
+      }
+    }
+  }
+  if (typeof work === "string") { scan(work, 0); return positions; }
+  const references = referencesHeading(work.children.map((node) => ({
+    kind: node.type.name, text: node.type.name === "heading" ? node.textContent : "",
+  })));
+  work.descendants((node, pos, container, index) => {
+    const canLink = container === work && node.type.name === "paragraph" && (references < 0 || index < references);
+    if (!node.isTextblock) return;
+    // Keep parenthesis depth across inline objects. A placeholder cannot match
+    // a citation member, and its width preserves the original ProseMirror offsets.
+    let text = "";
+    node.forEach((child) => {
+      text += child.isText ? child.text! : "\uFFFC".repeat(child.nodeSize);
+    });
+    scan(text, pos + 1, canLink);
+    return false;
+  });
+  return positions;
+}
+
+export function previewList(text: string, existing: readonly Source[], work: string | Node, newId: () => string) {
   const lines: string[] = [];
   for (const [line] of text.matchAll(/[^\r\n\u2028\u2029]+/gu)) {
     if (!line.trim()) continue;
@@ -59,12 +127,8 @@ export function previewList(text: string, existing: readonly Source[], work: str
     lines.push(line.trim());
   }
   const seen = new Set(existing.map(titleKey));
-  const counts = new Map<string, number>();
-  const authors = new Map<string, number>();
-  for (const match of work.matchAll(/\(([\p{L}\p{M}’' \u00a0&-]+\.?),[ \t\u00a0]*(\d{4})\)/gu)) {
-    const key = authorKey(match[1]!.replace(/\s&\s/u, " i "), match[2]);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+  const positions = citationPositions(work);
+  const authors = new Map<string, Set<string>>();
   function sourceKey(entry: Source) {
     if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
     const names = entry.authors.map((person) => person?.family ?? person?.name);
@@ -75,22 +139,45 @@ export function previewList(text: string, existing: readonly Source[], work: str
   }
   function countAuthor(entry: Source) {
     const key = sourceKey(entry);
-    authors.set(key, (authors.get(key) ?? 0) + 1);
+    if (!key || !Array.isArray(entry.authors)) return;
+    // The title check may skip a distinct byline, publication or edition.
+    // Count both works for ambiguity, but count a repeated paste only once.
+    const works = authors.get(key) ?? new Set<string>();
+    const byline = entry.authors.map((p) => [p.family, p.given, p.name]);
+    const publication = entry.type === "article"
+      ? [entry.journal, entry.volume, entry.issue, String(entry.pages ?? "").replace(/\s*[-–]\s*/gu, "-")]
+      : [entry.place, entry.publisher];
+    works.add(normalize(JSON.stringify([titleKey(entry), byline, entry.type, publication])));
+    authors.set(key, works);
   }
   existing.forEach(countAuthor);
+  // An unsupported edition can still match the citation. Never infer that
+  // the remaining book is the only one with that byline and year.
+  const unresolved = new Set<string>();
   const rows: ListRow[] = lines.map((line) => {
-    const record = parseLine(line);
-    if (!record) return { line, problem: "unrecognized" };
+    const header = parseHeader(line);
+    if (!header) return { line, problem: "unrecognized" };
+    const record = parsePublication(header);
+    if (!record) {
+      unresolved.add(sourceKey(header));
+      return { line, problem: "unrecognized" };
+    }
     const source = toDocumentSource(record, newId(), "");
-    if (!source) return { line, problem: "invalid" };
+    if (!source) {
+      unresolved.add(sourceKey(header));
+      return { line, problem: "invalid" };
+    }
     const title = titleKey(source);
+    countAuthor(source);
     if (seen.has(title)) return { line, problem: "duplicate" };
     seen.add(title);
-    countAuthor(source);
-    return { line, source, matches: counts.get(sourceKey(source)) ?? 0, ambiguous: false };
+    const hits = positions.get(sourceKey(source)) ?? [];
+    return { line, source, matches: hits.length, positions: hits, ambiguous: false };
   });
   for (const row of rows) {
-    if ("source" in row) row.ambiguous = (authors.get(sourceKey(row.source)) ?? 0) > 1;
+    if (!("source" in row)) continue;
+    const key = sourceKey(row.source);
+    row.ambiguous = unresolved.has(key) || (authors.get(key)?.size ?? 0) > 1;
   }
   return rows;
 }
