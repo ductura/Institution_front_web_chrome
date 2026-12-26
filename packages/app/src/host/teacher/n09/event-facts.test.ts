@@ -81,7 +81,7 @@ describe("event facts", () => {
     expect(said).toEqual([
       ["editor", ["Vrsta dokaza: opaženo."]],
       ["paste", ["Vrsta dokaza: opaženo."]],
-      ["import", ["Vrsta dokaza: uvezeno."]],
+      ["import", ["Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza."]],
       ["unattributed", []],
     ]);
     act(() => root.unmount());

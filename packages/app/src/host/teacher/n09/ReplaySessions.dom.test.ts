@@ -584,6 +584,7 @@ describe("session panel", () => {
     clickOn(columns(host)[1]!);
     clickOn([...panel(host).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.textContent?.includes(madeMessages.list))!);
     const from = panel(host).querySelector<HTMLButtonElement>('li button[title][aria-label$="promjena 2"]')!;
+    expect(from.closest("li")!.textContent).toContain("Vrsta dokaza: opaženo.");
     clickOn(from);
     expect(pop(host).hidden).toBe(false);
     expect(shown(host)).toBe(m.sliderValue(2, 3));

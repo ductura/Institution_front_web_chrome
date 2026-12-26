@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChangeGroup, WordRows } from "../panel-model";
-import { nearestStop, stripOf, passageAt, wordStops } from "./session-panel";
+import { nearestStop, stripOf, passageAt, rowEvidence, wordStops } from "./session-panel";
 
 describe("session replay words", () => {
   it("scales pasted words and preserves intermediate formatting stops", () => {
@@ -40,5 +40,25 @@ describe("session replay passage", () => {
   it("keeps every block of a grouped edit reachable at its stop", () => {
     const group: ChangeGroup = { first: 4, last: 5, kind: "type", blockId: "third", session: 2, removed: "", inserted: "riječ" };
     expect([...passageAt(changes, span, 5, group)]).toEqual(["second", "third"]);
+  });
+});
+
+describe("evidence of a session row", () => {
+  const changes = [
+    { index: 1, evidenceKind: "imported" }, { index: 2, evidenceKind: "observed" },
+    { index: 3, evidenceKind: "observed" }, { index: 4 },
+  ] as const;
+
+  it("uses the recorded evidence of this row, including a group of like changes", () => {
+    expect(rowEvidence(changes, { first: 1, last: 1 })).toBe("imported");
+    expect(rowEvidence(changes, { first: 2, last: 2 })).toBe("observed");
+    expect(rowEvidence(changes, { first: 2, last: 3 })).toBe("observed");
+  });
+
+  it("does not label mixed, unknown or incomplete rows", () => {
+    expect(rowEvidence(changes, { first: 1, last: 2 })).toBeNull();
+    expect(rowEvidence(changes, { first: 4, last: 4 })).toBeNull();
+    expect(rowEvidence(changes, { first: 3, last: 4 })).toBeNull();
+    expect(rowEvidence(changes.slice(0, 2), { first: 2, last: 3 })).toBeNull();
   });
 });
