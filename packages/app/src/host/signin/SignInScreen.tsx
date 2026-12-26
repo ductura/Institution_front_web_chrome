@@ -109,8 +109,22 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
         </p>
         <h3>{p.helpAccessTitle}</h3>
         <p>{extra.helpAccessBody}</p>
+        <h3>{extra.compromisedTitle}</h3>
+        <p>{extra.compromisedSelf}</p>
+        <p>{extra.compromisedContact}</p>
+        <h3>{extra.wrongAccountTitle}</h3>
+        <p>{extra.wrongAccountSelf}</p>
+        <p>{extra.wrongAccountContact}</p>
       </div>
     </details>
+  );
+
+  // IDN-4: under a refusal and a missing role, the likeliest own fix is another account.
+  const wrongAccount = (
+    <>
+      <p className={s.text}><b>{extra.wrongAccountTitle}</b></p>
+      <p className={s.text}>{extra.wrongAccountSelf}</p>
+    </>
   );
 
   // The paragraph names the account in the ink colour, not in a heavier weight.
@@ -153,6 +167,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
           <h2 id="prijava-kartica" className={s.stateTitle}>{extra.refusedTitle}</h2>
           <p className={s.text}>{extra.refusedBody}</p>
           <p className={s.text}>{extra.refusedContact}</p>
+          {wrongAccount}
           <div className={s.actions}>{home}</div>
         </div>
       </>
@@ -184,6 +199,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
             <EnrolForm signInHref={signInHref()} navigate={leaveFor} onEnrolled={onEnrolled} />
           </div>
           <p className={s.text}>{extra.unconfirmedStaff}</p>
+          {wrongAccount}
           <div className={s.actions}>
             <SignOutDialogButton className={s.plain} />
           </div>
@@ -198,6 +214,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
           <h2 id="prijava-kartica" className={s.stateTitle}>{app.host.signInNoRoleTitle}</h2>
           <p className={s.text}>{app.host.signInNoRoleBody} {extra.noRoleWho}</p>
           <p className={s.text}>{extra.noRoleContact}</p>
+          {wrongAccount}
           <div className={s.actions}>
             <SignOutDialogButton className={s.plain} />
           </div>
