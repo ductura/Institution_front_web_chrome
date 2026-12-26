@@ -29,7 +29,7 @@ it("previews the latest PDF locally and prefills only the chosen DOI without aut
   const file = { type: "application/pdf", size: bytes.byteLength, name: "test.pdf", arrayBuffer: async () => bytes };
   let finish!: (buffer: ArrayBuffer) => void;
   const slow = new Promise<ArrayBuffer>((resolve) => { finish = resolve; });
-  const pdf = { title: async () => "Primjer", text: async () => [{ str: "10.1234/ogled" }], close: vi.fn() };
+  const pdf = { title: async () => "Primjer", text: async () => [{ str: "10.1234/prvi 10.1234/ogled" }], close: vi.fn() };
   openPdf.mockResolvedValueOnce(pdf).mockResolvedValueOnce({ ...pdf, title: async () => "Zastarjeli naslov" });
   try {
     await act(async () => root.render(createElement(LiteratureList)));
@@ -48,7 +48,11 @@ it("previews the latest PDF locally and prefills only the chosen DOI without aut
     expect(details.textContent).not.toContain("Zastarjeli naslov");
     expect(details.textContent).toContain("10.1234/ogled");
     expect(lookup).not.toHaveBeenCalled();
-    await act(async () => { [...details.querySelectorAll("button")].find((item) => item.textContent === t.pdfUseDoi)!.click(); });
+    const buttons = [...details.querySelectorAll("button")].filter((item) => item.textContent === t.pdfUseDoi);
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      `${t.pdfUseDoi} 10.1234/prvi`, `${t.pdfUseDoi} 10.1234/ogled`,
+    ]);
+    await act(async () => { buttons[1]!.click(); });
     expect(host.querySelector<HTMLInputElement>("dialog[open] input")?.value).toBe("10.1234/ogled");
     expect(lookup).not.toHaveBeenCalled();
     expect(editor.state.doc).toBe(doc);

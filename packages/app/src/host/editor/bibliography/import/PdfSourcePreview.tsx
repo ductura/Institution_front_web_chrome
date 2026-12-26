@@ -58,7 +58,8 @@ export function PdfSourcePreview({ choose }: { choose: (value: string) => void }
       <p role="status">{message}</p>
       {choices.map(({ kind, value }) => <div key={kind + value}>
         <p>{value}</p>
-        <Button tone="quiet" onClick={() => { clear(); choose(value); }}>
+        <Button tone="quiet" aria-label={kind === "doi" ? `${t.pdfUseDoi} ${value}` : undefined}
+          onClick={() => { clear(); choose(value); }}>
           {kind === "title" ? t.pdfUseTitle : t.pdfUseDoi}
         </Button>
       </div>)}
