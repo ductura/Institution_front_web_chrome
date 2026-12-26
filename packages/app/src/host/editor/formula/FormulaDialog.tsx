@@ -17,6 +17,8 @@ import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 import ogl from "../shell/ogl-dialog.module.css";
 import { offerTex, tabOfShape, type FormulaTab, type ShapeOffer } from "./catalogue.ts";
 import styles from "./FormulaDialog.module.css";
+import { isPicturePaste } from "./copy.ts";
+import { FormulaCopy } from "./FormulaCopy.tsx";
 import { FormulaGallery } from "./FormulaGallery.tsx";
 import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
@@ -25,6 +27,7 @@ import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
+import { problemSentence, texProblem } from "./tex-errors.ts";
 import { buildShape, findShapes, shapeAtCaret, shapeKeys, type FoundShape, type ShapeOptions } from "./shapes.ts";
 import { HOLE, applyTemplate, countHoles, hasHoles, nextHole } from "./templates.ts";
 import { isMultiline } from "./units.ts";
@@ -58,7 +61,9 @@ const isChemistry = ({ active }: Draft) => active?.id === "substance" || active?
 const onlyText = ({ tex, active }: Draft) => tex.trim() !== "" && !active && (findShapes(tex).length === 0 || !renderTex(drawable(tex), true).ok);
 
 export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = false, onConfirm, onClose }: FormulaDialogProps) {
-  const t = useUiLocale() === "en" ? formulaDialogEn : formulaDialogHr;
+  const locale = useUiLocale();
+  const t = locale === "en" ? formulaDialogEn : formulaDialogHr;
+  const [picture, setPicture] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => startOf(initialTex));
   const [tab, setTab] = useState<FormulaTab>(() => tabOfShape(startOf(initialTex).active?.id));
   const [place, setPlace] = useState<FormulaKind>(kind);
@@ -83,7 +88,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     else focus.current = onlyText(next) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
   };
   const reset = (next: Draft) => {
-    setDraft(next); setPlace(kind); setRefused(false); setPast([]); setTab(tabOfShape(next.active?.id));
+    setDraft(next); setPlace(kind); setRefused(false); setPicture(false); setPast([]); setTab(tabOfShape(next.active?.id));
     lastStep.current = "";
     aim(null);
     if (source.current) source.current.open = onlyText(next);
@@ -99,10 +104,16 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const preview = useMemo(() => renderTex(drawable(tex), place === "block"), [tex, place]);
   const typed = tex.trim() !== "";
   const wrongPlace = place === "inline" && isMultiline(tex);
+  // TEH-9: in Croatian the message says what is wrong and where.
+  const brokenMessage = () => {
+    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block");
+    return problem ? problemSentence(tex, problem) : t.broken;
+  };
   const message = refused ? t.refused
     : limit.reason === "too-long" ? t.tooLong(limit.length, limit.max)
     : wrongPlace ? t.blockOnly
-    : typed && !preview.ok ? t.broken
+    : picture ? t.pictureStays
+    : typed && !preview.ok ? brokenMessage()
     : undefined;
   const title = useMemo(() => isChemistry(startOf(initialTex)) ? t.chemTitle : kind === "inline" ? t.inlineTitle : t.title, [initialTex, kind, t]);
   const aimed = active && into ? t.fields[active.id]?.[into] ?? t.countedField(active.id, into) : null;
@@ -137,6 +148,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
     lastStep.current = step;
     setDraft(next);
     setRefused(false);
+    setPicture(false);
   };
   const rebuild = (shape: FoundShape, opts: ShapeOptions, values: Record<string, string>): Draft => {
     const built = buildShape(shape.id, opts, values, shape.open);
@@ -298,8 +310,10 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
       <details ref={source} className={styles.source}>
         <summary>{t.source}</summary>
         <label className={ogl.field}><span>{t.field}</span>
-          <textarea ref={text} data-work-text="" value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
+          <textarea ref={text} data-work-text=""
+            onPaste={(event) => { if (isPicturePaste(event.clipboardData)) { event.preventDefault(); setPicture(true); } }} value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
             onChange={(event) => setText(event.target.value)} onKeyDown={onTextKey} /></label>
+        <div className={styles.parts}><FormulaCopy tex={tex} display={place === "block"} t={t} /></div>
         <p className={ogl.note}>{t.counter(limit.length, limit.max)}. <span data-formula-word-waiting="">{t.wordWaiting}</span></p>
       </details>
 
