@@ -473,7 +473,7 @@ export type TeamReplayOutcome = Exclude<ReplayOutcome, { kind: "ok" }>
 /**
  * IP-14: only for an active work read in full. No earlier head, partial
  * preview or submitted-version mode: the person list covers the whole head.
- * The caller checks the work context and keeps the session guard live.
+ * Both ordinary and shared works are authorised by the server. The caller keeps the session guard live.
  */
 export async function loadTeamReplay(
   documentId: string, current: () => boolean, fetcher: Transport = browserTransport, progress?: ReplayProgress,
@@ -501,11 +501,13 @@ export function refusalOf(player: Extract<ReplayPlayer, { ok: false }>, record: 
 export function senderLookup(player: VerifiedPlayer) {
   const scope = activeHeads.get(player);
   if (!scope) return null;
-  return async (current: () => boolean, fetcher?: Transport) => {
+  return async (current: () => boolean, fetcher?: Transport): Promise<ReplaySenders | "changed" | "signedOut" | "notFound" | "unavailable" | "single"> => {
     const read = await loadTeamReplay(scope.documentId, current, fetcher);
-    if (!current() || read.kind !== "ok") return null;
+    if (!current()) return "signedOut";
+    if (read.kind !== "ok") return read.kind === "damaged" ? "unavailable" : read.kind;
     const head = activeHeads.get(read.player)?.head;
-    if (head?.segmentHash !== scope.head.segmentHash || head.segmentCount !== scope.head.segmentCount) return null;
+    if (head?.segmentHash !== scope.head.segmentHash || head.segmentCount !== scope.head.segmentCount) return "changed";
+    if (read.senders.names().length < 2) return "single";
     return read.senders;
   };
 }
