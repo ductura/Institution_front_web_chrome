@@ -79,6 +79,29 @@ describe("a step that added no text", () => {
 });
 
 describe("how much of the text written in a chapter stands", () => {
+  it("does not charge both chapters when one change wrote into both and only one lost text", () => {
+    const { rows } = rowsOf([[["a", "", "0123456789"], ["b", "", "abcdefghij"]], [["a", "0123456789", ""]]],
+      nodes(UVOD, paragraph("a", ""), KRAJ, paragraph("b", "abcdefghij")));
+    expect(rows.map(r => r.kept)).toEqual([0, 1]);
+  });
+
+  it("charges a cut after a move to the paragraph where the text was written", () => {
+    const { rows } = rowsOf([[["a", "", "abcd"], ["b", "", "xy"]], [["a", "abcd", "ab"], ["b", "xy", "xycd"]], [["b", "xycd", "xyc"]]],
+      nodes(UVOD, paragraph("a", "ab"), KRAJ, paragraph("b", "xyc")));
+    expect(rows.map(r => r.kept)).toEqual([2 / 3, 1]);
+  });
+
+  it("withholds the percentage when a record breaks, even with text left on the page", () => {
+    const final = nodes(UVOD, paragraph("a", "Kiša"));
+    const histories = new Map<string, ParagraphHistoryEntry[]>([["a", [
+      { entry: "change", index: 1, source: "editor", kind: "insert", before: "", after: "Kiša", inserted: "Kiša", removed: "" },
+      { entry: "gap", gap: "not_resumed", beforeIndex: 2 },
+    ]]]);
+    const rows = chapterRows({ nodes: final, changes: [{ index: 1, blockIds: ["a"] }], kinds: new Map(), spans: [],
+      histories, lineage: lineageOf(histories, 1), blocksBefore: () => null, blocksAt: () => final });
+    expect(rows[0]!.kept).toBeNull();
+  });
+
   it("counts what was cut out of a paragraph and what went with a deleted one where it was written", () => {
     const was = nodes(UVOD, paragraph("a", "12345"), paragraph("x", "12345"), KRAJ, paragraph("b", "1234567890"));
     const { rows, read } = rowsOf([[["a", "", "1234567890"]], [["a", "1234567890", "12345"]], [["x", "", "12345"]], [["b", "", "1234567890"]], [["x", "12345", ""]]],
