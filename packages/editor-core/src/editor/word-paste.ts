@@ -45,19 +45,17 @@ function paragraph(p: HTMLElement) {
 /** The bytes of a picture written into the page itself. They are never read here and must not count as its length. */
 const PICTURE_BYTES = /(\ssrc\s*=\s*)(["'])data:image\/[^]*?\2/giu;
 
-/** Word's page, parsed and without what never comes into the work; null for a page that is not Word's. */
-function wordPage(html: string): HTMLTemplateElement | null {
-  if (html.length > 2_000_000 || !/(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html)) return null;
-  // Template contents are inert. Only the resulting string goes to ProseMirror.
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  const root = template.content;
-  if (root.querySelector("[data-pm-slice], pre") || !Array.from(root.querySelectorAll("p, h1, h2, h3")).some((el) => !el.closest("table"))) return null;
+const fromWord = (html: string) =>
+  html.length <= 2_000_000 && /(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html);
+
+/** Takes out of a parsed Word page what never comes into the work; false for a page that is not read as Word's. */
+function strip(root: ParentNode): boolean {
+  if (root.querySelector("[data-pm-slice], pre") || !Array.from(root.querySelectorAll("p, h1, h2, h3")).some((el) => !el.closest("table"))) return false;
   root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
-  return template;
+  return true;
 }
 
-const pictures = (root: DocumentFragment) => Array.from(root.querySelectorAll("img, svg, v\\:imagedata"));
+const pictures = (root: ParentNode) => Array.from(root.querySelectorAll("img, svg, v\\:imagedata"));
 const pictureLabel = (image: Element) =>
   (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "").replace(/\s+/gu, " ").trim();
 
@@ -72,8 +70,10 @@ export function wordPictures(html: string): { readonly pictures: readonly WordPi
   const sources: string[] = [];
   // The bytes stay out of the parsed page as they do in `wordPaste`, so both read the same page.
   const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"kept-picture-${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
-  const root = wordPage(light)?.content;
-  if (!root) return { pictures: [], alone: false };
+  if (!fromWord(light)) return { pictures: [], alone: false };
+  // Only read, never put into the page: a parsed document runs no script and loads no picture.
+  const root = new DOMParser().parseFromString(light, "text/html").documentElement;
+  if (!strip(root)) return { pictures: [], alone: false };
   const found = pictures(root).map((image) => {
     const src = image.getAttribute("src") ?? "";
     const kept = /^kept-picture-(\d+)$/u.exec(src);
@@ -87,9 +87,13 @@ export function wordPictures(html: string): { readonly pictures: readonly WordPi
 /** Normalise Word's clipboard dialect before the normal schema, id and source
  * checks. Never dispatch a second edit or interpret Office objects as work ids. */
 export function wordPaste(html: string, emptyParagraph: boolean): string {
-  const template = wordPage(html.replace(PICTURE_BYTES, '$1""'));
-  if (!template) return html;
+  const light = html.replace(PICTURE_BYTES, '$1""');
+  if (!fromWord(light)) return html;
+  // Template contents are inert. Only the resulting string goes to ProseMirror.
+  const template = document.createElement("template");
+  template.innerHTML = light;
   const root = template.content;
+  if (!strip(root)) return html;
   // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
   const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
   // Raw Word images have no verified attachment. Leave an explicit text
