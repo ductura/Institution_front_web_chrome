@@ -17,6 +17,7 @@ import type { EvidenceEventV3 } from "../evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { canonicalToTiptap, tiptapToCanonical } from "../../../editor/interop";
 import { createEditorExtensions } from "../../../editor/schema";
+import { settleBlocks } from "./block-cache";
 
 /**
  * Rules of the `ductus-edit-steps-v1` replayer (B-12, first step), shared by
@@ -237,9 +238,7 @@ function* applyStep(document: PmNode, step: EditStepV1): Generator<RemovedRangeC
   // ProseMirror does not know `removedSha256`; the rest is its own JSON.
   const pmJson: Record<string, unknown> = { ...step };
   delete pmJson.removedSha256;
-  const next = applyPmStep(document, pmJson);
-  next.check();
-  return next;
+  return settleBlocks(applyPmStep(document, pmJson));
 }
 
 export function applyPmStep(document: PmNode, pmJson: Record<string, unknown>): PmNode {
