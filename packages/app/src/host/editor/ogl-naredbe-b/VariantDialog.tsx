@@ -12,8 +12,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
-import { keepVariant, storageKey } from "../left/left-model";
-import { announceDeviceChange } from "../left/use-left";
+import { keepStashText } from "../left/use-left";
 import { rewordParagraph, variantParagraph } from "./paragraph-variant";
 
 const t = {
@@ -38,7 +37,6 @@ const t = {
 
 /** The comments card takes at most this many characters as its first text. */
 const MAX_QUESTION = 2000;
-const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 
 export function VariantDialog({ editor, workId, onClose }: { editor: Editor; workId: string; onClose: () => void }) {
   const [paragraph] = useState(() => variantParagraph(editor));
@@ -55,14 +53,8 @@ export function VariantDialog({ editor, workId, onClose }: { editor: Editor; wor
     const tr = rewordParagraph(editor.state.tr, paragraph, text.replace(/\s*\n\s*/gu, " "));
     if (typeof tr === "string") return setError(t[tr]);
     // The earlier wording is kept first: without it the paragraph is not replaced.
-    const key = storageKey("stash", workId);
-    try {
-      const result = keepVariant(window.localStorage, key, { text: paragraph.text, id: newId(), at: new Date().toISOString() });
-      if (result !== "kept") return setError(t[result]);
-    } catch {
-      return setError(t.notKept);
-    }
-    announceDeviceChange(key);
+    const result = keepStashText(workId, paragraph.text);
+    if (result !== "kept") return setError(t[result]);
     editor.view.dispatch(tr.scrollIntoView());
     toast(t.done);
     onClose();
