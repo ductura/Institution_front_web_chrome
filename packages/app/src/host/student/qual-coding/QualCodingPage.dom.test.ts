@@ -73,7 +73,7 @@ describe("QualCodingPage in the browser", () => {
     expect(text()).not.toContain(t.noCodes.title);
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes: [] }), "student.qual-segments.get": () => ok({ segments: [] }) }).call);
     expect(text()).toContain(t.noCodes.title);
-    expect(text()).toContain(t.noSegments.title);
+    expect(text()).toContain(t.noSegments);
     expect(text()).not.toContain(t.unavailable);
     await render(apiOf({ ...BASE, "student.qual-material.get": () => fail(404, "not_found"), "student.qual-segments.get": () => fail(404, "not_found") }).call);
     expect(text()).toContain(t.gone.title);
@@ -127,7 +127,8 @@ describe("QualCodingPage in the browser", () => {
     await render(d.call);
     await click(button(t.codeUpAria.replace("{name}", "Prepreke")));
     expect(d.calls.find((c) => c.id === "student.qual-code.patch")!.input).toMatchObject({ params: { id: C2.id }, body: { order: 0 } });
-    expect(button(t.codeUpAria.replace("{name}", "Motivacija")).hasAttribute("disabled")).toBe(true);
+    // An action that cannot be done is not offered.
+    expect(button(t.codeUpAria.replace("{name}", "Motivacija"))).toBeUndefined();
   });
 
   it("renames a code through the server and refuses an empty name", async () => {
@@ -178,6 +179,7 @@ describe("QualCodingPage in the browser", () => {
     const d = apiOf({ ...BASE, "student.qual-segments.post": () => ok({ ...SEG, id: "f", codeId: C1.id }, 201) });
     await render(d.call);
     await click(host.querySelector(`input[type=radio][value="${C1.id}"]`)!);
+    await click(button(t.memoAdd));
     await type(host.querySelectorAll("textarea")[host.querySelectorAll("textarea").length - 1]!, " prva misao ");
     await click(button(t.markWholeAria.replace("{n}", "3")));
     const post = d.calls.find((c) => c.id === "student.qual-segments.post")!;

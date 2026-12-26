@@ -77,7 +77,9 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
   }
 
   const frame = (children: ReactNode) => (
-    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/gradivo-za-kodiranje"), label: t.back }}>{children}</LookPage>
+    <div className={styles.page}>
+      <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/gradivo-za-kodiranje"), label: t.back }}>{children}</LookPage>
+    </div>
   );
   const state = (children: ReactNode) => frame(<div className={look.state}>{children}</div>);
 
@@ -119,6 +121,8 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
   const [editing, setEditing] = useState<{ id: string; name: string; description: string } | null>(null);
   const [editError, setEditError] = useState<CodeError | null>(null);
   const [asking, setAsking] = useState<Code | null>(null);
+  // On a phone the codebook is one row with the picked code; this opens it.
+  const [open, setOpen] = useState(false);
   const [dragged, setDragged] = useState<string | null>(null);
   const rows = codeTree(codes);
   const fieldError = (field: string) => (error?.field === field ? t.errors[error.error] : undefined);
@@ -239,17 +243,30 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
               </select>
             </div>
           )}
-          <button type="button" className={look.link} disabled={busy || index === 0} aria-label={t.codeUpAria.replace("{name}", c.name)} onClick={() => void move(c, -1)}>{t.codeUp}</button>
-          <button type="button" className={look.link} disabled={busy || index === siblings.length - 1} aria-label={t.codeDownAria.replace("{name}", c.name)} onClick={() => void move(c, 1)}>{t.codeDown}</button>
           <button type="button" className={look.link} disabled={busy} aria-label={t.codeRenameAria.replace("{name}", c.name)} onClick={() => { setEditing({ id: c.id, name: c.name, description: c.description }); setEditError(null); }}>{t.codeRename}</button>
-          <button type="button" className={look.link} disabled={busy} aria-label={t.codeRemoveAria.replace("{name}", c.name)} onClick={() => void remove(c, false)}>{t.codeRemove}</button>
+          <details className={styles.more}>
+            <summary aria-label={t.codeMore.replace("{name}", c.name)}>⋯</summary>
+            <div>
+              {index === 0 ? null : <button type="button" className={look.link} disabled={busy} aria-label={t.codeUpAria.replace("{name}", c.name)} onClick={() => void move(c, -1)}>{t.codeUp}</button>}
+              {index === siblings.length - 1 ? null : <button type="button" className={look.link} disabled={busy} aria-label={t.codeDownAria.replace("{name}", c.name)} onClick={() => void move(c, 1)}>{t.codeDown}</button>}
+              <button type="button" className={look.link} disabled={busy} aria-label={t.codeRemoveAria.replace("{name}", c.name)} onClick={() => void remove(c, false)}>{t.codeRemove}</button>
+            </div>
+          </details>
         </span>
       </>
     );
   };
   return (
-    <section className={look.items} aria-label={t.codebookTitle}>
-      <h3>{t.codebookTitle}</h3>
+    <section className={`${look.items} ${styles.book}`} aria-label={t.codebookTitle} data-open={open || codes.length === 0 || undefined}>
+      <button type="button" className={styles.fold} aria-expanded={open || codes.length === 0} onClick={() => setOpen(!open)}>
+        <span>{t.codebookTitle}</span>
+        <strong>{codes.find((c) => c.id === codeId)?.name ?? t.codebookPick}</strong>
+      </button>
+      <div className={styles.body}>
+      <div className={styles.head}>
+        <h3>{t.codebookTitle}</h3>
+        {adding || codes.length === 0 ? null : <button type="button" className={styles.add} onClick={() => { setNote(null); setAdding(true); }}>{ICONS.plus}{t.codeNew}</button>}
+      </div>
       {codes.length === 0 ? <div className={styles.none}><p><strong>{t.noCodes.title}</strong></p><p className={study.fine}>{t.noCodes.body}</p></div> : (
         <ol role="radiogroup" aria-label={t.pickCode}>
           {rows.map(({ code: c, depth }) => (
@@ -266,7 +283,7 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
       )}
       {dragged !== null && codes.find((c) => c.id === dragged)?.parentId != null ? (
         <p className={`${study.fine} ${styles.top}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void nest(dragged, null); setDragged(null); }}>{t.codeDropTop}</p>
-      ) : codes.length < 2 ? null : <p className={`${study.fine} ${styles.none}`}>{t.codeTreeHint}</p>}
+      ) : codes.length < 2 || rows.some((r) => r.depth > 0) ? null : <p className={`${study.fine} ${styles.none} ${styles.pointer}`}>{t.codeTreeHint}</p>}
       {adding || codes.length === 0 ? (
         <form className={`${study.fields} ${styles.form}`} onSubmit={(event) => void add(event)} noValidate>
           {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
@@ -277,7 +294,8 @@ function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, s
             {codes.length === 0 ? null : <button type="button" className={look.link} disabled={busy} onClick={() => { setAdding(false); setError(null); }}>{t.codeCancel}</button>}
           </div>
         </form>
-      ) : <button type="button" className={`${look.btn} ${styles.add}`} onClick={() => { setNote(null); setAdding(true); }}>{ICONS.plus}{t.codeNew}</button>}
+      ) : null}
+      </div>
       <StudentConfirmation
         open={asking !== null} title={t.confirmCodeTitle} dismissible={!busy} onClose={() => setAsking(null)}
         actions={asking === null ? null : (
@@ -309,6 +327,7 @@ function lineOf(node: Node | null, root: Element): Element | null {
 function Marking({ title, materialId, lines, codes, slots, segments, codeId, busy, setBusy, call, setNote, lost, reconcile }: Shared & { title: string; materialId: string; lines: readonly string[]; codeId: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [memo, setMemo] = useState("");
+  const [noting, setNoting] = useState(false);
   const [error, setError] = useState<MarkError | null>(null);
 
   /** The selection is read when the button is pressed, and only when it lies inside one line of the text. */
@@ -332,7 +351,7 @@ function Marking({ title, materialId, lines, codes, slots, segments, codeId, bus
     setBusy(true);
     const outcome = await addSegment(call(), materialId, { codeId, anchor: checked.anchor, ...(checked.memo === undefined ? {} : { memo: checked.memo }) });
     if (lost(outcome)) { setBusy(false); return; }
-    if (outcome.kind === "saved") { setNote({ tone: "status", text: t.marked }); setMemo(""); window.getSelection()?.removeAllRanges(); }
+    if (outcome.kind === "saved") { setNote({ tone: "status", text: t.marked }); setMemo(""); setNoting(false); window.getSelection()?.removeAllRanges(); }
     else setNote({ tone: "alert", text: outcome.kind === "invalid" ? t.markInvalid : outcome.kind === "unknown" ? t.markUnknown : t.markConflict });
     await reconcile();
     setBusy(false);
@@ -347,7 +366,7 @@ function Marking({ title, materialId, lines, codes, slots, segments, codeId, bus
     <section aria-label={t.textTitle}>
       <div className={`${study.sheet} ${styles.sheet}`}>
         <h2>{title}</h2>
-        <p className={study.fine}>{t.textHint}</p>
+        <p className={`${study.fine} ${styles.pointer}`}>{t.textHint}</p>
         <div ref={root} data-testid="material-text" className={styles.text}>
           {lines.map((line, index) => {
             if (line.trim() === "") return null;
@@ -368,9 +387,11 @@ function Marking({ title, materialId, lines, codes, slots, segments, codeId, bus
       </div>
       <div className={`${study.fields} ${styles.bar}`}>
         <p className={styles.picked} data-slot={picked === undefined ? undefined : slots.get(picked.id)}>{picked === undefined ? t.pickCodeEmpty : picked.name}</p>
-        <TextArea rows={1} label={t.memo} busy={busy} value={memo} error={error === "memoTooLong" || error === "memoInvalid" ? t.errors[error] : undefined} onChange={(e) => setMemo(e.target.value)} />
+        {noting || memo !== ""
+          ? <TextArea autoFocus rows={1} label={t.memo} busy={busy} value={memo} error={error === "memoTooLong" || error === "memoInvalid" ? t.errors[error] : undefined} onChange={(e) => setMemo(e.target.value)} />
+          : <button type="button" className={styles.memoAdd} onMouseDown={(e) => e.preventDefault()} onClick={() => setNoting(true)}>{t.memoAdd}</button>}
         {/* Pressing the button must not take the selection away. */}
-        <button type="button" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</button>
+        <button type="button" className={`${look.btn} ${styles.mark}`} aria-disabled={busy || undefined} aria-busy={busy || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</button>
         {error !== null && error !== "memoTooLong" && error !== "memoInvalid" && <p role="alert" className={styles.error}>{t.errors[error]}</p>}
       </div>
     </section>
@@ -396,7 +417,7 @@ function Segments({ codes, slots, segments, busy, setBusy, call, setNote, lost, 
   return (
     <section className={styles.segments} aria-label={t.segmentsTitle}>
       <h2>{t.segmentsTitle}</h2>
-      {ordered.length === 0 ? <div className={styles.none}><p><strong>{t.noSegments.title}</strong></p><p className={study.fine}>{t.noSegments.body}</p></div> : (
+      {ordered.length === 0 ? <p className={study.fine}>{t.noSegments}</p> : (
         <>
           <p className={study.fine}>{countText(ordered.length, t.segmentCount)}. {t.segmentsOrder}</p>
           <ul>
