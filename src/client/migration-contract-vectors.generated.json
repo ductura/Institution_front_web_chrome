@@ -121983,7 +121983,7 @@
   },
   {
     "route": "student.qual-code.patch",
-    "name": "renamed-with-parent",
+    "name": "moved-with-parent",
     "request": {
       "params": {
         "id": "00000000-0000-4000-8000-00000000c102"
@@ -121995,7 +121995,7 @@
         "content-type": "application/json"
       },
       "body": {
-        "name": "Odnos s mentoricom"
+        "parentId": "00000000-0000-4000-8000-00000000c101"
       }
     },
     "response": {
@@ -122015,7 +122015,7 @@
   },
   {
     "route": "student.qual-code.patch",
-    "name": "renamed-without-parent-null",
+    "name": "moved-without-parent-null",
     "request": {
       "params": {
         "id": "00000000-0000-4000-8000-00000000c102"
@@ -122027,7 +122027,7 @@
         "content-type": "application/json"
       },
       "body": {
-        "name": "Odnos s mentoricom"
+        "parentId": null
       }
     },
     "response": {
@@ -122758,7 +122758,8 @@
         "content-type": "application/json"
       },
       "body": {
-        "name": "Vrijeme i rokovi"
+        "name": "Vrijeme i rokovi",
+        "parentId": "00000000-0000-4000-8000-00000000c101"
       }
     },
     "response": {
@@ -122787,7 +122788,8 @@
         "content-type": "application/json"
       },
       "body": {
-        "name": "Vrijeme i rokovi"
+        "name": "Vrijeme i rokovi",
+        "parentId": null
       }
     },
     "response": {
