@@ -194,8 +194,10 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
         const rest = range.to < end ? part.splitText(range.to - at) : null;
         const href = sentenceLink(path, id, range.from, range.to, data.revision);
         if (href) {
-          const link = document.createElement("a");
-          link.href = href;
+          // As in the reader menu, render only the local, pinned address. The sentence stays a text node.
+          const template = document.createElement("template");
+          template.innerHTML = `<a href="${esc(href)}"></a>`;
+          const link = template.content.querySelector("a")!;
           link.title = "Nastanak rečenice";
           link.style.color = "inherit";
           link.style.textDecoration = "underline dotted";
