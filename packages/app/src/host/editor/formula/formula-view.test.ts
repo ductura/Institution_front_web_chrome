@@ -41,8 +41,8 @@ function setUp(canEdit = true): { opened: FormulaTarget[] } {
     element: host, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
     content: { type: "doc", content: [
       { type: "paragraph", content: [{ type: "text", text: "Prije " }, { type: "inlineFormula", attrs: { tex: "x^2" } }] },
-      { type: "formula", attrs: { tex: "\\href{http://example.invalid}{x}" } },
-      { type: "formula", attrs: { tex: "\\frac{1}{2}" } },
+      { type: "formula", attrs: { nodeId: "00000000-0000-4000-8000-000000000001", tex: "\\href{http://example.invalid}{x}" } },
+      { type: "formula", attrs: { nodeId: "00000000-0000-4000-8000-000000000002", tex: "\\frac{1}{2}" } },
     ] } as JSONContent,
   });
   editor.registerPlugin(formulaViewPlugin((t) => opened.push(t), () => canEdit));
@@ -55,6 +55,14 @@ describe("formulaViewPlugin", () => {
     expect(host!.querySelectorAll(".katex").length).toBe(3);
     expect(host!.querySelector("[data-formula] a")).toBeNull();
     expect(host!.textContent).toContain("\\href{http://example.invalid}{x}");
+  });
+  it("writes beside each block formula the number a cross reference shows, and renumbers", () => {
+    setUp();
+    const numbers = () => Array.from(host!.querySelectorAll("[data-formula]"), (node) => node.getAttribute("data-number"));
+    expect(numbers()).toEqual(["(1)", "(2)"]);
+    editor!.commands.insertContentAt(0, { type: "formula", attrs: { nodeId: "00000000-0000-4000-8000-000000000003", tex: "y" } });
+    expect(numbers()).toEqual(["(1)", "(2)", "(3)"]);
+    expect(host!.querySelector("[data-inline-formula]")!.hasAttribute("data-number")).toBe(false);
   });
   it("opens the dialog on a double click of a formula, with its position and text", () => {
     const { opened } = setUp();
