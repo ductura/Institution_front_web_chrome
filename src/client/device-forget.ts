@@ -86,6 +86,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.panels.v1",
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
+  "ductura.editor.simple-view.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
