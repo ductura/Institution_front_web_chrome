@@ -5,13 +5,16 @@ import { RowAction } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import look from "../look/look.module.css";
 import { addTag, MAX_TAG_LENGTH, MAX_TAGS, removeTag } from "./study-marks";
 import { worksText as w } from "./WorksPage.messages.hr";
 import styles from "./WorksPage.module.css";
 
-export function WorkTags({ workId, tags }: { workId: string; tags: readonly string[] }) {
+export function WorkTags({ workId, workTitle, tags }: { workId: string; workTitle: string; tags: readonly string[] }) {
   const [draft, setDraft] = useState("");
+  // Another work may be open when the page comes back.
+  useUnsentSource((text) => (text === draft ? { fill: false, about: workTitle } : null));
   // Look A: the field opens only when it is asked for, and then has the focus.
   const [adding, setAdding] = useState(false);
   const field = useRef<HTMLInputElement>(null);
