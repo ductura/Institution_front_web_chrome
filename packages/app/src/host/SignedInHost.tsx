@@ -22,6 +22,7 @@ import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import { readShellSession } from "./shell-session";
+import { WhileSignedIn } from "./WhileSignedIn";
 import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { FirstVisit } from "./teacher/first-visit/FirstVisit";
@@ -217,7 +218,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts>
-            : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
+            : role === "teacher" && here ? <WhileSignedIn title={labelOf(here)}><TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk></WhileSignedIn> : body}
         </SideShell>
         )}</WithPins>
       </EditorSignOutSlot></StudentMutes>

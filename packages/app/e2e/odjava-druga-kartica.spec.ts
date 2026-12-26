@@ -1,4 +1,5 @@
-// A teacher signs out in one tab: the other tab of the same browser leaves the mentored works without a reload.
+// A teacher signs out in one tab, or another person signs in there: the other tab of the same browser leaves the
+// teacher's pages without a reload.
 // The server is the VIZ "puno" scenario over the contract's vectors; every person, text and identifier is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM } from "../test-fakes/viz-scenariji";
@@ -9,7 +10,7 @@ import { generatedServer } from "./viz/server";
 const PAGE = "/aplikacija/nastavnik/radovi-uz-mentora";
 const EARLIER = "b".repeat(64);
 
-async function serve(page: Page) {
+async function serve(page: Page, person: Record<string, string> = {}) {
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
@@ -17,7 +18,10 @@ async function serve(page: Page) {
     const path = new URL(req.url()).pathname;
     if (path === "/api/v1/auth/logout") return req.isNavigationRequest() ? undefined : route.fulfill({ status: 303, headers: { location: "/" } });
     const result = server.answer("teacher", req.method(), path);
-    return result === "hang" ? undefined : route.fulfill(result);
+    if (result === "hang") return undefined;
+    // The session's answer is the one that names the sign-in.
+    if (typeof result.body === "string" && result.body.includes('"sessionTag"')) return route.fulfill({ ...result, body: JSON.stringify({ ...JSON.parse(result.body), ...person }) });
+    return route.fulfill(result);
   });
 }
 
@@ -42,3 +46,31 @@ test("a sign-out in another tab takes the mentored works off this one", async ({
   expect(ended).toHaveLength(2);
   expect(ended).toContain(EARLIER);
 });
+
+for (const { path, name } of [
+  { path: "/aplikacija/nastavnik/moji-kolegiji", name: "the courses" },
+  { path: "/aplikacija/nastavnik/zbirni-pregled", name: "the overview" },
+  { path: "/aplikacija/nastavnik/kalendar", name: "the calendar" },
+]) {
+  test(`another person signing in takes ${name} off the earlier person's tab`, async ({ page, context }) => {
+    await serve(page);
+    await page.goto(path);
+    const ended = page.getByText(t.liveView.connection.signedOut);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+
+    // A new session of the same person leaves the page as it is.
+    const again = await context.newPage();
+    await serve(again, { sessionTag: "e".repeat(64) });
+    await again.goto(path);
+    await expect(again.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(ended).toHaveCount(0);
+
+    const other = await context.newPage();
+    await serve(other, { sessionTag: "f".repeat(64), journalScope: "9".repeat(64) });
+    await other.goto(path);
+    await expect(other.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(ended).toBeVisible();
+    await expect(again.getByText(t.liveView.connection.signedOut)).toBeVisible();
+    await expect(other.getByText(t.liveView.connection.signedOut)).toHaveCount(0);
+  });
+}
