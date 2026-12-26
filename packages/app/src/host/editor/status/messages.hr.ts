@@ -8,6 +8,7 @@ export const statusHostHr = {
     label: "Stranica u trenutačnom prikazu",
     hint: "Broj stranice može se razlikovati od rednog broja lista. Prijelom pri izvozu može se promijeniti.",
     parts: "Dijelovi rada",
+    tiles: "Sličice stranica",
     intro: "Uvod",
     body: "Početak teksta",
     notes: "Bilješke",
