@@ -121,7 +121,10 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
   const params = new URLSearchParams(search);
   const target = readTarget(params);
   if (target?.kind === "sentence") {
-    return { from: "work", target, backHref: sentenceLink(workHref, target.id, target.from, target.to, target.revision) ?? workHref };
+    // The teacher's default work page is the mentor view, which cannot show a sentence selection.
+    const back = sentenceLink(workHref, target.id, target.from, target.to, target.revision);
+    const backHref = back && role === "teacher" ? back + "&prikaz=predano" : back ?? workHref;
+    return { from: "work", target, backHref };
   }
   const from = single(params, "iz");
   const left = single(params, "odsesije");

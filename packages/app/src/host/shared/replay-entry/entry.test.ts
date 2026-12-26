@@ -120,7 +120,7 @@ describe("the sentence of a submitted work", () => {
     expect(query(link)).toBe("?recenica=p%3A42%2F7%2F19&predano=3");
     const entry = replayEntry(query(link), here, role);
     expect(entry.target).toEqual({ kind: "sentence", id: "p:42", from: 7, to: 19, revision: 3 });
-    expect(entry.backHref).toBe(here + query(link));
+    expect(entry.backHref).toBe(here + query(link) + (role === "teacher" ? "&prikaz=predano" : ""));
     expect(sentenceReturn(query(entry.backHref))).toEqual(entry.target);
   });
 
