@@ -138,6 +138,9 @@
 
 .footNotes p { margin: 0 0 0.3em; }
 
+/* In a window of the dark theme the paper is black whatever sheet is chosen (shell/editor-black.css), so its marks and its quiet ink are the dark ones too. */
+:global(:root[data-editor-look]:not([data-theme="light"]) dialog) .page > .text { --ink-3: var(--work-muted); }
+:global(:root[data-editor-look]:not([data-theme="light"]) dialog) .page > .text,
 .page[data-sheet-theme="dark"] > .text {
   --rp-type: #33452a;
   --rp-type-ink: #d8efc9;
