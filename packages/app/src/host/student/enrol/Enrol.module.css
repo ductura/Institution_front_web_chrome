@@ -5,7 +5,7 @@
 .desk>div{display:grid;padding-top:18px}
 .step{display:grid;gap:16px;align-content:center;min-width:0}
 .step p{margin:0}
-.step h2{margin:0;font:600 var(--fs-md)/1.25 var(--head,var(--ff-head,inherit));letter-spacing:-.015em}
+.step h2{margin:0;font:600 var(--fs-title-sm)/1.25 var(--head,var(--ff-head,inherit));letter-spacing:-.015em}
 .say{font-size:var(--fs-title-sm);line-height:1.5;max-width:44ch}
 .quiet{color:var(--ink-3);font-size:var(--fs-ui);line-height:1.5;max-width:52ch}
 .error{color:var(--color-error)}

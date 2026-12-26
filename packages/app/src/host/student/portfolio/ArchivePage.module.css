@@ -3,7 +3,7 @@
 .year+.year{margin-top:38px}
 .year[hidden],.shelf>section[hidden],.shelf li[hidden]{display:none}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 20px;padding-bottom:9px;border-bottom:1px solid var(--line)}
-.head h2,.all h2{font:600 var(--fs-md)/1.2 var(--head);letter-spacing:-.015em}
+.head h2,.all h2{font:600 var(--fs-title-sm)/1.2 var(--head);letter-spacing:-.015em}
 .shelf{display:flex;flex-wrap:wrap;gap:24px 26px;padding-top:14px}
 .shelf>section{max-width:100%}
 .shelf section>ul{display:flex;flex-wrap:wrap;gap:22px 20px;padding-top:12px}

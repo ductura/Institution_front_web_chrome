@@ -1,6 +1,6 @@
 /* Teacher's read-only view of the AI part of a submission (N-AI-ATT, no match marker). */
 .panel { display: grid; gap: 12px; min-width: 0; }
-.title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.title { margin: 0; font-size: var(--fs-title-sm); font-weight: 600; color: var(--ink); }
 .subtitle { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .subtitle:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .text { margin: 0; font-size: var(--fs-ui); color: var(--ink); overflow-wrap: anywhere; }

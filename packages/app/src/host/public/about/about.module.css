@@ -3,7 +3,7 @@
 .about h2 {
   margin: 0 0 8px;
   font-family: var(--ff-display);
-  font-size: var(--fs-md);
+  font-size: var(--fs-title-sm);
   line-height: 1.25;
   font-weight: 600;
 }

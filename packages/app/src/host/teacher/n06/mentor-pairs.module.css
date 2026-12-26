@@ -30,7 +30,7 @@
 @media (min-width: 1151px) { .content { width: calc(100% - 228px); } }
 .content :is(h1, h2, h3, p, blockquote) { margin: 0; white-space: pre-wrap; }
 .content h1, .content h2 { font: 500 var(--fs-md)/1.18 var(--serif); letter-spacing: -.03em; }
-.content h2 { font-size: var(--fs-md); }
+.content h2 { font-size: var(--fs-title-sm); }
 .content h3 { font: 600 var(--fs-ui)/1.18 var(--ui); letter-spacing: -.01em; }
 .content > p { color: var(--subtle); font-size: var(--fs-ui); margin-top: 5px; }
 .content strong { font-weight: 600; }

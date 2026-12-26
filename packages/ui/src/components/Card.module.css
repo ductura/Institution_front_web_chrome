@@ -34,7 +34,7 @@
 :global(.sheet[data-sheet-theme="light"]) .card { background: var(--card); }
 .card:focus-within { z-index: 1; }
 .card[data-center] { justify-items: center; text-align: center; }
-.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title); font-weight: 500; line-height: var(--lh-heading); letter-spacing: var(--tracking-display); }
+.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-title-sm); font-weight: 500; line-height: var(--lh-heading); letter-spacing: var(--tracking-display); }
 .quiet { margin: 0; color: var(--ink-2); }
 /* The error card of the prototype: plain note text under the title, no colour of its own. */
 .error { margin: 0; color: var(--ink-2); }

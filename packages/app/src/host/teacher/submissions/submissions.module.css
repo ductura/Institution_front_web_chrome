@@ -115,7 +115,7 @@
 .aside.aside section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .aside :is(section, article) { padding: 0; border: 0; background: none; box-shadow: none; }
 .aside > :not(:first-child) { border-block-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-block-start: var(--space-4); }
-.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
+.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-title-sm); font-weight: 600; }
 /* Its actions are words with the arrow. */
 .aside.aside button:not([aria-pressed], [role="radio"], [role="tab"]) {
   inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); justify-self: start; text-align: start;

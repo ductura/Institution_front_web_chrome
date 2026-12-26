@@ -1,7 +1,7 @@
 /* The dates of a mentorship on one standing line, the same for the mentor and the student. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .dates { display: grid; gap: 10px; min-width: 0; max-width: 620px; }
-.dates > h2 { margin: 0; font: 600 var(--fs-md)/1.4 var(--ff-ui); letter-spacing: 0; }
+.dates > h2 { margin: 0; font: 600 var(--fs-title-sm)/1.4 var(--ff-ui); letter-spacing: 0; }
 .line { --rail: color-mix(in srgb, var(--ink-3) 45%, transparent); display: grid; }
 .rows { display: grid; margin: 0; padding: 0; list-style: none; }
 .rows > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 0 0 16px 28px; line-height: 1.45; }

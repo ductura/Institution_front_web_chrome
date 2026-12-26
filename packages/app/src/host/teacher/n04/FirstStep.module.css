@@ -5,7 +5,7 @@
   border-top: 1px solid var(--rule-2);
   overflow-wrap: anywhere;
 }
-.start h2 { margin: 0; font: 600 var(--fs-md)/1.2 var(--ff-display); letter-spacing: -.025em; }
+.start h2 { margin: 0; font: 600 var(--fs-title-sm)/1.2 var(--ff-display); letter-spacing: -.025em; }
 /* Doubled so it wins over the page's own `.stack p` whichever file the build puts last. */
 .start.start p { max-width: 48ch; margin: 12px 0 0; color: var(--ink-2); }
 .start :is(a,button) {

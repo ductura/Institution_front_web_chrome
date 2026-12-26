@@ -1363,3 +1363,9 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
     box-shadow: var(--glass-sheen);
   }
 }
+
+/* The ladder over globals.css, which stays a byte copy of its source: the page title, and a heading
+   no component styles. The :where rules have zero specificity, so any component rule wins. */
+html .page h1 { font-size: var(--fs-title-lg); }
+:where([data-shell-role] h2:not(.ProseMirror *)) { font-size: var(--fs-title-sm); }
+:where([data-shell-role] h3:not(.ProseMirror *)) { font-size: var(--fs-md); }

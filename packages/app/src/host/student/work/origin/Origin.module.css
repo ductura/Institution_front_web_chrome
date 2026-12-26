@@ -19,7 +19,7 @@
 /* The sections under the paper: a heading and its rows, no card around them. */
 .main>section{display:grid;gap:10px}
 .main>section+section{padding-top:22px;border-top:1px solid var(--line)}
-.main>section>h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.01em}
+.main>section>h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.01em}
 .evidence>div{display:grid;gap:26px}
 .evidence section{display:grid;gap:10px}
 .text{display:grid;gap:6px}

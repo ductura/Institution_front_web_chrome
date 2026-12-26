@@ -86,7 +86,7 @@
   min-height: 44px;
 }
 .week .head h2 {
-  font: 600 var(--fs-md)/1.15 var(--ff-display);
+  font: 600 var(--fs-title-sm)/1.15 var(--ff-display);
   letter-spacing: -.025em;
 }
 .week button {
@@ -140,6 +140,6 @@
 }
 
 .calendar .busy { margin: 0 0 12px; color: var(--ink); font: 400 var(--fs-ui)/1.45 var(--ff-ui); }
-.calendar .busy h2 { margin: 0 0 4px; font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy h2 { margin: 0 0 4px; font: 600 var(--fs-title-sm)/1.45 var(--ff-ui); }
 .calendar .busy p { margin: 0; }
 .calendar .busy ul { margin: 0; padding-left: 18px; }

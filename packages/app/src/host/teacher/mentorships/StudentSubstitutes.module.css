@@ -1,6 +1,6 @@
 /* Who substitutes the mentor, and when: rows on the page, as the lists beside it. */
 .substitutes { display: grid; gap: 10px; }
-.substitutes > h2 { margin: 0; font: 600 var(--fs-md)/1.4 var(--ff-ui); letter-spacing: 0; }
+.substitutes > h2 { margin: 0; font: 600 var(--fs-title-sm)/1.4 var(--ff-ui); letter-spacing: 0; }
 .substitutes ul { margin: 0; padding: 0; list-style: none; }
 .substitutes li { padding: 12px 0; border-top: 1px solid var(--rule-2); line-height: 1.5; }
 .period { display: block; color: var(--ink-3); font-size: var(--fs-ui); }

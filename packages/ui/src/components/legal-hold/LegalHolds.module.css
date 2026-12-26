@@ -1,5 +1,5 @@
 .root { display: grid; gap: 16px; min-width: 0; }
-.title { margin: 0; font-size: var(--fs-md); }
+.title { margin: 0; font-size: var(--fs-title-sm); }
 .heading { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
 .lead { margin: 0; font-size: var(--fs-ui); color: var(--ink-2); overflow-wrap: anywhere; }
 .section { display: grid; gap: 10px; min-width: 0; }

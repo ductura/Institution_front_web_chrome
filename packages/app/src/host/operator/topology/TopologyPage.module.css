@@ -28,7 +28,7 @@
 .nodeName { fill: var(--ink); font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
 .nodeState { fill: var(--ink-2, var(--ink)); font-family: var(--ff-ui); font-size: var(--fs-sm); }
 
-.heading { margin: var(--space-4, 16px) 0 0; font-size: var(--fs-ui); color: var(--ink); }
+.heading { margin: var(--space-4, 16px) 0 0; font-size: var(--fs-title-sm); color: var(--ink); }
 
 .list { display: grid; margin: 0; padding: 0; list-style: none; }
 .row {

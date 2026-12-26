@@ -22,7 +22,7 @@
 .row:last-child { border-bottom: 1px solid var(--line); }
 .list .identity h2 {
   margin: 0;
-  font: 600 var(--fs-md)/1.35 var(--ff-ui);
+  font: 600 var(--fs-title-sm)/1.35 var(--ff-ui);
   text-wrap: balance;
 }
 .list .identity p {

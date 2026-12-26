@@ -21,7 +21,7 @@
   min-width: 0; overflow-wrap: anywhere;
 }
 :is(.aside, .below, .foldBody) > :is(section, div) > h2 {
-  margin: 0; padding: 12px 16px; font-size: var(--fs-md); border-bottom: 1px solid var(--rule-2);
+  margin: 0; padding: 12px 16px; font-size: var(--fs-title-sm); border-bottom: 1px solid var(--rule-2);
 }
 :is(.aside, .below, .foldBody) > :is(section, div) > :not(h2) { margin-left: 16px; margin-right: 16px; }
 /* A full-width search field (the comment bank's) is 100% wide; next to the margins above it would cross the card's edge. */

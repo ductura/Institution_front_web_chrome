@@ -1,6 +1,6 @@
 /* The prototype's N-03 form parts: .task section, fieldset + .opt rows, .sb-kv summary rows (VIZ-N2). */
 .section { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--rule-2); min-width: 0; }
-.section > h2 { margin: 0; font: 600 var(--fs-md) / 1.35 var(--ff-ui); letter-spacing: 0; }
+.section > h2 { margin: 0; font: 600 var(--fs-title-sm) / 1.35 var(--ff-ui); letter-spacing: 0; }
 
 .group { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 10px var(--space-3); border: 1px solid var(--rule-2); border-radius: var(--radius); }
 .group > legend { padding: 0 var(--space-1); font-weight: 600; }

@@ -9,7 +9,7 @@
 
 .desk { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; gap: 32px; }
 .left { display: grid; align-content: start; gap: 28px; min-width: 0; }
-.part > h2, .samples h2 { font: 600 var(--fs-md)/1.25 var(--head); letter-spacing: -.01em; }
+.part > h2, .samples h2 { font: 600 var(--fs-title-sm)/1.25 var(--head); letter-spacing: -.01em; }
 .part > div { display: grid; gap: 14px; }
 .part fieldset { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .part legend { padding: 0; font-size: var(--fs-ui); font-weight: 600; }

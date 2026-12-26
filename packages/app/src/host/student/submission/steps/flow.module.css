@@ -23,7 +23,7 @@
 .part{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);scroll-margin-top:70px}
 .part::before{content:"";height:1px;background:var(--line)}
 .partHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
-.part h2,.twin h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.015em}
+.part h2,.twin h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.015em}
 .twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;align-items:start}
 .checks{padding:0 12px}
 .twin>:only-child{grid-column:1/-1}
@@ -37,7 +37,7 @@
 .block{display:grid;gap:8px;justify-items:start}
 .block>*{max-width:100%}
 .side>*+.block{padding-top:18px;border-top:1px solid var(--line)}
-.block h2{font:600 var(--fs-md)/1.3 var(--head);letter-spacing:-.01em}
+.block h2{font:600 var(--fs-title-sm)/1.3 var(--head);letter-spacing:-.01em}
 .block h2 small{margin-left:6px;color:var(--ink-3);font:400 var(--fs-ui)/1.4 var(--ff-ui);letter-spacing:0}
 .fine{color:var(--ink-3);font-size:var(--fs-ui);line-height:1.5}
 .facts{font-size:var(--fs-ui)}

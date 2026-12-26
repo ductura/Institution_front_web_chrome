@@ -2,7 +2,7 @@
 .versions{margin-top:20px}
 .version{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px 40px;align-items:start;padding:26px 0 32px;border-top:1px solid var(--line)}
 .version:first-child{padding-top:0;border-top:0}
-.version h2{margin-top:8px;font:600 var(--fs-md)/1.5 var(--ff-ui);letter-spacing:0}
+.version h2{margin-top:8px;font:600 var(--fs-title-sm)/1.5 var(--ff-ui);letter-spacing:0}
 .items.items{display:grid;gap:18px;max-width:720px;list-style:none}
 .items>li{display:grid;gap:8px}
 .items>li+li{padding-top:18px;border-top:1px solid var(--line)}

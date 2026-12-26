@@ -57,7 +57,7 @@
 .error { grid-column: 1 / -1; color: var(--error); font-size: var(--fs-ui); font-weight: 500; }
 
 .segments { margin-top: 26px; }
-.segments h2 { font: 600 var(--fs-md)/1.25 var(--head); letter-spacing: -.01em; }
+.segments h2 { font: 600 var(--fs-title-sm)/1.25 var(--head); letter-spacing: -.01em; }
 .segments ul { margin-top: 8px; }
 .segments li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; }
 .segments ul > li + li { border-top: 1px solid var(--line); }

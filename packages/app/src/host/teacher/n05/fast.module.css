@@ -101,7 +101,7 @@
   gap: 8px;
 }
 .toolbar > div { text-align: center; }
-.toolbar h2 { margin: 0; font: 600 var(--fs-md)/1.35 var(--ff-ui); text-wrap: balance; }
+.toolbar h2 { margin: 0; font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); text-wrap: balance; }
 .toolbar span, .reader .note {
   font: 400 var(--fs-sm)/1.45 var(--ff-ui);
   color: var(--ink-2);

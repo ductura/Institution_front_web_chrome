@@ -34,7 +34,7 @@
   align-items: center;
   gap: 16px;
 }
-.placement h3 { font: 600 var(--fs-md)/1.4 var(--ff-ui); }
+.placement h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .totals {
   display: flex;
   flex-wrap: wrap;

@@ -54,7 +54,7 @@ it("keeps the code field large and readable, and the course links of the list ta
 
 it("gives every section of the course page the same serif heading and keeps item titles in the interface face", () => {
   const sections = parseCss(readFileSync(new URL("./CourseSections.module.css", import.meta.url), "utf8"));
-  expect(computed(sections, ".head h2").font).toBe("600 var(--fs-md)/1.25 var(--head)");
+  expect(computed(sections, ".head h2").font).toBe("600 var(--fs-title-sm)/1.25 var(--head)");
   expect(computed(sections, ".news article>h3").font).toBe("600 var(--fs-ui)/1.35 var(--ff-ui)");
   expect(computed(sections, ".section h3").font).toBe("600 var(--fs-ui)/1.5 var(--ff-ui)");
 });

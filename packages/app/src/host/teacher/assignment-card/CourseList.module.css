@@ -105,6 +105,6 @@ details[open] > .toggle::before { transform: translateY(-2px) rotate(45deg); }
   border-top: 1px solid var(--rule-2);
   overflow-wrap: anywhere;
 }
-.firstCourse h2 {margin:0;font:600 var(--fs-md)/1.2 var(--ff-display);letter-spacing:-.025em}
+.firstCourse h2 {margin:0;font:600 var(--fs-title-sm)/1.2 var(--ff-display);letter-spacing:-.025em}
 .firstCourse p {max-width:45ch;margin:12px 0 24px;color:var(--ink-2)}
 .firstCourse a {white-space:normal;max-width:100%;min-height:44px}

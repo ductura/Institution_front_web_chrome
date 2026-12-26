@@ -23,7 +23,7 @@
 .prefs p{grid-column:2/-1;align-self:center}
 .enrol{padding-top:12px}
 .sample{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:22px;padding:8px 10px;border-block:1px solid var(--line)}
-.sample h2{font:600 var(--fs-md)/1.3 var(--ff-ui);letter-spacing:0}
+.sample h2{font:600 var(--fs-title-sm)/1.3 var(--ff-ui);letter-spacing:0}
 .sample p{margin-top:3px;line-height:1.5;text-wrap:pretty}
 @media(max-width:640.98px){
 .places{order:3;flex:1 1 100%;margin-block:-10px -14px}

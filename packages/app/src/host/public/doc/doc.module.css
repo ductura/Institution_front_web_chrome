@@ -15,7 +15,7 @@
 .doc>nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.25em}
 .part{scroll-margin-top:20px;padding:0 0 26px;font-size:var(--fs-ui);line-height:1.62;overflow-wrap:anywhere}
 .part+.part{padding-top:22px;border-top:1px solid var(--line)}
-.doc h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.016em}
+.doc h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.016em}
 .doc .part h3{margin-top:20px;font:600 var(--fs-ui)/1.4 var(--ff-ui);letter-spacing:0}
 .doc .part section>:is(p,ul,dl,ol,form,div){margin-top:10px}
 .doc :is(p,li){max-width:70ch}

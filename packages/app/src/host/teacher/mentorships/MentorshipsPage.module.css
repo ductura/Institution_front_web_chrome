@@ -92,7 +92,7 @@
   padding: 18px 0;
   border-top: 1px solid var(--rule-2);
 }
-.student h3 { font: 600 var(--fs-md)/1.4 var(--ff-ui); }
+.student h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block-start: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
 .meta > span:first-child { flex-basis: 100%; }
 .meta > span[data-tone=near] { color: var(--mentor-mark); }

@@ -24,7 +24,7 @@
   box-shadow: none;
 }
 .overview > section::before, .overview > section::after { content: none; }
-.overview h2 { font: 600 var(--fs-md)/1.2 var(--ff-display); letter-spacing: -.025em; }
+.overview h2 { font: 600 var(--fs-title-sm)/1.2 var(--ff-display); letter-spacing: -.025em; }
 .table li[data-measure] {
   grid-template-columns: minmax(0, 1fr) auto;
   translate: none;

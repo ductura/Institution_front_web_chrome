@@ -10,7 +10,7 @@
 .week {grid-area:1/2/2/3}
 .layout h2,.line h2 {
   margin:0;
-  font:600 var(--fs-md)/1.2 var(--ff-display);
+  font:600 var(--fs-title-sm)/1.2 var(--ff-display);
   letter-spacing:-.02em;
 }
 .layout .line {min-height:44px}
@@ -112,7 +112,7 @@
   .layout :is(.row,.event,.course,.choice) {scroll-margin-block:72px 16px}
   .row b {font-size:var(--fs-display-sm)}
   .line {margin-bottom:14px}
-  .layout h2,.line h2 {font-size:var(--fs-md)}
+  .layout h2,.line h2 {font-size:var(--fs-title-sm)}
   .meter {grid-row:2;grid-column:1/-1}
 }
 @media (prefers-reduced-motion:no-preference) {

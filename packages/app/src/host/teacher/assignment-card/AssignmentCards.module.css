@@ -187,7 +187,7 @@
 }
 .columns .between h2 {
   margin: 0;
-  font: 600 var(--fs-md)/1.15 var(--ff-display);
+  font: 600 var(--fs-title-sm)/1.15 var(--ff-display);
   letter-spacing: -.025em;
 }
 .between h2 span { color: var(--detail-accent); }

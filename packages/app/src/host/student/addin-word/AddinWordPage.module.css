@@ -1,7 +1,7 @@
 /* PROC-DODATAK-WORD: the link with one Word document and what arrived from it. */
 .main,.link,.records,.replay{display:grid;gap:14px;align-content:start}
 .main{gap:28px}
-.state{font:500 var(--fs-title-lg)/1.35 var(--head);letter-spacing:-.01em;text-wrap:pretty}
+.state{font:500 var(--fs-title-sm)/1.35 var(--head);letter-spacing:-.01em;text-wrap:pretty}
 .code{display:grid;gap:8px;max-width:520px}
 .code>span{font:500 var(--fs-hero)/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.03em;user-select:all}
 .what{color:var(--ink-3)}

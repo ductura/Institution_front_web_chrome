@@ -5,7 +5,7 @@
 .page path:first-child { fill: var(--mini); stroke: none; }
 .panel { min-width: 0; scroll-margin-block-start: 5rem; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
-.top h2 { font: 600 var(--fs-md)/1.2 var(--head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.top h2 { font: 600 var(--fs-title-sm)/1.2 var(--head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
 .sheet { display: grid; gap: 16px; min-height: 420px; align-content: start; padding: 44px 52px 48px; }
 .sheet h2 { font: 500 24px/1.25 var(--serif); letter-spacing: -.015em; }
 .fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr); gap: 12px; align-items: start; }

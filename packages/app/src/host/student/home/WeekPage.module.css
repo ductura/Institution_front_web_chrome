@@ -13,7 +13,7 @@
 /* Days proposed for writing: one strip over the week, and a dashed line on each of the days until they are in the plan. */
 .proposal { display: grid; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 0; }
 .proposal:not(.leftover) { grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; border-block: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
-.proposal h2 { color: var(--accent); font: 600 var(--fs-md)/1.4 var(--ff-ui); letter-spacing: 0; }
+.proposal h2 { color: var(--accent); font: 600 var(--fs-title-sm)/1.4 var(--ff-ui); letter-spacing: 0; }
 .proposal p { margin-top: 2px; font-size: var(--fs-ui); line-height: 1.4; overflow-wrap: anywhere; }
 .proposal ol { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; list-style: none; }
 .proposal li { display: grid; color: var(--ink-3); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
@@ -31,7 +31,7 @@
 .week, .agenda { container-type: inline-size; }
 .day { position: relative; display: grid; grid-template: auto 1fr / 88px minmax(0, 1fr); gap: 0 12px; padding: 14px 0; border-bottom: 1px solid var(--line); scroll-margin-block: 5rem 1rem; }
 .day[data-empty] { display: flex; align-items: center; min-height: 48px; padding: 2px 0; }
-.head { display: flex; flex-direction: column; align-items: flex-start; font: 400 var(--fs-ui)/1.35 var(--ff-ui); letter-spacing: 0; color: var(--ink-3); }
+.head { display: flex; flex-direction: column; align-items: flex-start; font: 400 var(--fs-sm)/1.35 var(--ff-ui); letter-spacing: 0; color: var(--ink-3); }
 .head b { font: 500 var(--fs-page)/1.1 var(--serif); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
 .head .today { color: var(--accent); font-weight: 600; }
 .day[data-empty] .head { flex: 1; flex-direction: row; align-items: baseline; gap: 8px; }

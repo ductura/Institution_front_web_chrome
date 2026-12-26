@@ -22,7 +22,7 @@
 /* Scoped like the desk heading rule of TeachingDesk, which would otherwise win. */
 :global(html[data-look] main[data-page]) .frame .hero h1 { margin: 0; font: 600 var(--fs-title-lg)/1.12 var(--ff-display); letter-spacing: -.012em; }
 .hero p { margin: 12px 0 0; color: var(--ink-2); }
-.frame h2 { margin: 0; font: 600 var(--fs-md)/1.25 var(--ff-display); }
+.frame h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-display); }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .heading { min-height: 48px; margin-bottom: 12px; }
 .heading > :global(.field-pick) { min-width: 0; max-width: 100%; width: 225px; }

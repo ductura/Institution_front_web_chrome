@@ -3,7 +3,7 @@
 @media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
 .card, .plain { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .card { padding: 20px 24px; }
-:is(.card, .plain) h2 { margin: 0; font: 600 var(--fs-md)/1.15 var(--ff-display); color: var(--ink); }
+:is(.card, .plain) h2 { margin: 0; font: 600 var(--fs-title-sm)/1.15 var(--ff-display); color: var(--ink); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-ui); line-height: 1.4; color: var(--ink-2); }

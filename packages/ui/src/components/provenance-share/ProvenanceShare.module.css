@@ -1,6 +1,6 @@
 /* How the text was entered (WEB-1220). One neutral look for every category: no level colours, no bars by size. */
 .panel { display: grid; gap: 12px; min-width: 0; }
-.title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
+.title { margin: 0; font-size: var(--fs-title-sm); font-weight: 600; color: var(--ink); }
 .subtitle { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .note { margin: 0; font-size: var(--fs-ui); color: var(--ink-2); overflow-wrap: anywhere; }
 .notice { margin: 0; padding: 8px 10px; font-size: var(--fs-ui); color: var(--ink); border: 1px solid var(--rule-2); border-radius: var(--radius-control); overflow-wrap: anywhere; }

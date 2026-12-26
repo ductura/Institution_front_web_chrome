@@ -6,10 +6,10 @@
 .ring .track{stroke:var(--line)}
 .ring .arc{stroke:var(--ring);stroke-linecap:round}
 .ring text{fill:var(--ink);font:500 var(--fs-ui) var(--serif);font-variant-numeric:lining-nums tabular-nums}
-.headline{font:500 var(--fs-title-lg)/1.25 var(--head);letter-spacing:-.015em}
+.headline{font:500 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.015em}
 .missing>summary{cursor:pointer;min-height:24px;margin-top:3px;color:var(--ink-2);font-size:var(--fs-ui)}
 .head+*{margin-top:4px}
-.groupTitle{font:500 var(--fs-ui)/1.5 var(--ff-ui);letter-spacing:0;color:var(--ink-3)}
+.groupTitle{font:500 var(--fs-sm)/1.5 var(--ff-ui);letter-spacing:0;color:var(--ink-3)}
 .rows{margin-top:4px;border-bottom:1px solid var(--line)}
 .fine{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
 .words{flex:1 1 200px;display:flex;flex-wrap:wrap;gap:0 18px}

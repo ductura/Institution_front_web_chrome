@@ -1,6 +1,6 @@
 /* Rows on hairlines, no cards (DIZAJN-PRAVILA); the look follows "Zahtjevi za brisanje". */
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: var(--dens-text, var(--fs-ui)); }
-.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 var(--fs-page)/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 500 var(--fs-title-lg)/1.2 var(--ff-display); letter-spacing: -0.02em; }
 .empty { margin: 0; padding-block: 16px; color: var(--ink-3); }
 .note { margin: 0; max-inline-size: 72ch; color: var(--ink-2); line-height: 1.5; }
 .note a { display: inline-flex; align-items: center; min-block-size: 44px; }

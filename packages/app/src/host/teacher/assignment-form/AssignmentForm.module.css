@@ -52,7 +52,7 @@
 }
 .review dl > div > dd { text-align: start; margin: 0; }
 .review > dl > div { border-bottom: 1px solid var(--rule-2); }
-.review .fold > section > h2 { font-size: var(--fs-md); }
+.review .fold > section > h2 { font-size: var(--fs-title-sm); }
 .editor .fold > section { border: 0; }
 .editor .fold[open] { padding-bottom: 18px; }
 .editor .fold > summary { scroll-margin-block-start: 86px; }

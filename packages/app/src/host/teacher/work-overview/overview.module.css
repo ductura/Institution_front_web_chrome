@@ -2,7 +2,7 @@
 .card { padding: 20px 24px; }
 .card, .plain { min-width: 0; display: grid; gap: 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.head h2 { margin: 0; font: 600 var(--fs-md)/1.15 var(--ff-display); color: var(--ink); }
+.head h2 { margin: 0; font: 600 var(--fs-title-sm)/1.15 var(--ff-display); color: var(--ink); }
 .totals { flex: 1 1 260px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .quiet { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
 .more { flex: 1 1 100%; }

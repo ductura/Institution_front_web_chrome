@@ -1,6 +1,6 @@
 /* Administrator's cost limits for the assistant (A-AI-POL): form, preview, institution total, history. */
 .limits { display: grid; gap: 16px; min-width: 0; }
-.title { margin: 0; font-size: var(--fs-md); }
+.title { margin: 0; font-size: var(--fs-title-sm); }
 .heading { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
 .heading:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .form, .preview, .section { display: grid; gap: 10px; min-width: 0; }

@@ -68,5 +68,5 @@
 .notice{margin:8px 0 0;color:var(--ink-3)}
 
 .log{display:grid;gap:4px;margin-top:22px}
-.log h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.01em}
+.log h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.01em}
 .log p{max-width:86ch}

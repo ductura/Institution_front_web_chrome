@@ -114,7 +114,7 @@
 
 /* The title in the reading serif, then one line of the state and the deadline. */
 .body { display: grid; gap: 6px; min-width: 0; }
-.title { display: block; margin: 0; font: 600 var(--fs-title-sm)/1.3 var(--ff-display); letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.title { display: block; margin: 0; font: 600 var(--fs-md)/1.3 var(--ff-display); letter-spacing: -0.005em; overflow-wrap: anywhere; }
 .when { display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; color: var(--ink-3); font-size: var(--fs-ui); }
 .when [data-tone="near"] { color: var(--warn); }
 .when [data-tone="late"] { color: var(--error); font-weight: 600; }
@@ -239,7 +239,7 @@
 :global(html[data-look="Glass"]) .card { background-color: var(--mist); }
 :global(html[data-look="Focus"]) .card { padding-block: 22px; }
 
-:global(html[data-look] [data-page="true"]) .title { font: 600 var(--fs-title-sm)/1.32 var(--ff-ui); letter-spacing: -.015em; }
+:global(html[data-look] [data-page="true"]) .title { font: 600 var(--fs-md)/1.32 var(--ff-ui); letter-spacing: -.015em; }
 :global(html[data-look]:not([data-look="Glass"]) [data-page="true"]) .list { gap: 0; }
 :global(html[data-look]:not([data-look="Glass"]) [data-page="true"]) .card {
   background: none; box-shadow: none; border: 0; border-radius: 0;

@@ -1,7 +1,7 @@
 /* Rows on hairlines, no cards (Daniel 21. 12. 2026.); headings and spacing follow the teacher's "Kolegiji". */
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; font-size: var(--dens-text, var(--fs-ui)); }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--dens-gap, 12px); }
-.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 600 var(--fs-page)/1.2 var(--ff-display); letter-spacing: -0.02em; }
+.heading { margin: 0; padding-block-end: 12px; border-block-end: 1px solid var(--rule-2); font: 600 var(--fs-title-lg)/1.2 var(--ff-display); letter-spacing: -0.02em; }
 .note { margin: 0; max-inline-size: 72ch; color: var(--ink-2); font-size: var(--dens-text, var(--fs-ui)); line-height: 1.5; }
 section:not(.form) > .heading + .note { padding-block-start: 12px; }
 .note a { display: inline-flex; align-items: center; min-block-size: 44px; }
@@ -36,7 +36,7 @@ section:not(.form) > .heading + .note { padding-block-start: 12px; }
 
 @media (max-width: 640px) {
   .page { gap: 24px; }
-  .heading { font-size: var(--fs-display-sm); }
+  .heading { font-size: var(--fs-title-lg); }
   .propose { position: static; }
   .propose button, .actions button { inline-size: 100%; }
   .summary dl > div { display: flex; flex-direction: row; justify-content: space-between; gap: 16px; }

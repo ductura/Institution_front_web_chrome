@@ -39,7 +39,7 @@
 .panel .top { top: 0; }
 .head, .filters, .foot { display: flex; align-items: center; gap: 8px; }
 .head { min-height: 50px; padding-top: 6px; justify-content: space-between; flex-wrap: wrap; }
-.head h2 { font: 600 var(--fs-md)/1.45 var(--ff-ui); letter-spacing: -.03em; color: inherit; margin: 0; }
+.head h2 { font: 600 var(--fs-title-sm)/1.45 var(--ff-ui); letter-spacing: -.03em; color: inherit; margin: 0; }
 .panel :is(.actions, .filters, .foot) button, .panel .head a {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--subtle);
   min-height: 32px; border: 0; padding: 0; background: transparent; cursor: pointer; font: 500 var(--fs-ui)/1.3 var(--ff-ui);

@@ -18,7 +18,7 @@
 .rail dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;padding-bottom:6px}
-.head h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.015em;scroll-margin-top:24px}
+.head h2{font:600 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.015em;scroll-margin-top:24px}
 .head>span{color:var(--ink-3);font-size:var(--fs-ui)}
 .request{margin-top:12px}
 

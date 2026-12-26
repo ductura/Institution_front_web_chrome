@@ -2,7 +2,7 @@
 .teacher > header { padding: 12px clamp(12px, 3vw, 36px); border-bottom: 1px solid var(--stripe); background: var(--surface); }
 .teacher > header span { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--subtle); }
 .wrap { padding: clamp(18px, 3vw, 40px) clamp(12px, 3vw, 36px) 60px; max-width: 1160px; margin: auto; }
-.wrap h2 { font: 500 var(--fs-md)/1.1 var(--ff-heading, "Ductura Display", Georgia, serif); margin: 0 0 22px; }
+.wrap h2 { font: 500 var(--fs-title-sm)/1.1 var(--ff-heading, "Ductura Display", Georgia, serif); margin: 0 0 22px; }
 .stack, .card, .timeline, .split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
 .stack :is(p, h3), .card :is(p, h3) { margin: 0; white-space: pre-wrap; }
 .split { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; }
