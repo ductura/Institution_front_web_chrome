@@ -13,7 +13,7 @@ import { checkPortableRecord, compareWithInstitution, MAX_RECORD_ZIP_BYTES, read
 import { recordCheckText as t } from "./record-messages.hr";
 import styles from "./RecordFileCheck.module.css";
 
-type Shown = RecordCheck | { readonly kind: "unreadable" | "tooLarge" };
+type Shown = RecordCheck | { readonly kind: "unreadable" | "tooLarge" } | { readonly kind: "problem"; readonly part: "listKeyUnknown" };
 
 function Verdict({ ok, children }: { ok: boolean; children: string }) {
   return (
@@ -70,29 +70,24 @@ type Check = (bytes: Uint8Array, publishedKeys?: readonly string[]) => Promise<R
 type Published = () => ReturnType<typeof readPublishedKeys>;
 
 /** The list is signed with another key than the receipt: the record is checked again with the keys the institution publishes. */
-function PublishedKeys({ bytes, check, published, onResult }: { bytes: Uint8Array; check: Check; published: Published; onResult: (result: RecordCheck) => void }) {
-  const [state, setState] = useState<"idle" | "pending" | "unknown" | "signedOut" | "unavailable">("idle");
+function PublishedKeys({ bytes, check, published, onResult }: { bytes: Uint8Array; check: Check; published: Published; onResult: (result: Shown) => void }) {
+  const [state, setState] = useState<"idle" | "pending" | "signedOut" | "unavailable">("idle");
   async function compare() {
     setState("pending");
     const keys = await published();
     if (typeof keys === "string") return setState(keys);
     const result = await check(bytes, keys);
-    if (result.kind === "problem" && result.part === "listKey") return setState("unknown");
-    onResult(result);
+    // The answer replaces the first message, so the page says one thing about the key.
+    onResult(result.kind === "problem" && result.part === "listKey" ? { kind: "problem", part: "listKeyUnknown" } : result);
   }
   return (
     <div className={styles.compare}>
-      {state !== "unknown" && (
-        <>
-          <p className="note">{t.listKeyNext}</p>
-          <StepActions>
-            <Button tone="secondary" busy={state === "pending"} onClick={() => { void compare(); }}>{t.compareKeys}</Button>
-          </StepActions>
-        </>
-      )}
+      <p className="note">{t.listKeyNext}</p>
+      <StepActions>
+        <Button tone="secondary" busy={state === "pending"} onClick={() => { void compare(); }}>{t.compareKeys}</Button>
+      </StepActions>
       <div role="status">
         {state === "pending" && <p className="note">{t.comparingKeys}</p>}
-        {state === "unknown" && <><Verdict ok={false}>{t.listKeyUnknown}</Verdict><p className="note">{t.problemNext}</p></>}
         {(state === "signedOut" || state === "unavailable") && <p className="note">{t[state]}</p>}
       </div>
     </div>
