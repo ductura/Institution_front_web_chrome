@@ -8,7 +8,8 @@ export type CitationPosition = { from: number; to: number; page?: string };
 type Source = Record<string, unknown>;
 export type ListRow = { line: string } & (
   | { problem: "unrecognized" | "duplicate" | "invalid" }
-  | { source: Source; matches: number; positions: CitationPosition[]; ambiguous: boolean }
+  // `positions` are found by author and year, `numbered` by the number the list itself writes before the entry.
+  | { source: Source; matches: number; positions: CitationPosition[]; numbered: CitationPosition[]; ambiguous: boolean }
 );
 
 const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("hr").replace(/\s+/gu, " ").trim();
@@ -70,7 +71,8 @@ function citationGroup(inner: string, open: number) {
     const label = member.replace(/\s+/gu, " ");
     const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?$/u.exec(label);
     if (!match) return [];
-    const key = authorKey(match[1]!.replace(" & ", " i "), match[2]);
+    const names = match[1]!.replace(/ (?:&|and) /u, " i ").replace(/ (?:et al|i sur)\.?$/u, " i sur.");
+    const key = authorKey(names, match[2]);
     // A standalone citation owns both parentheses. Siblings share them.
     const from = members.length === 1 ? open : cursor + raw.indexOf(member);
     const to = from + (members.length === 1 ? inner.length + 2 : member.length);
@@ -80,11 +82,47 @@ function citationGroup(inner: string, open: number) {
   return results;
 }
 
+// The number a list writes before its entry: "[1]", "1." or "1)". Never counted from the order of the lines.
+const listNumber = (line: string) => {
+  const match = /^(?:\[(\d{1,3})\]|(\d{1,3})[.)])\s/u.exec(line);
+  return match ? Number(match[1] ?? match[2]) : null;
+};
+
+// "[1]", "[1, str. 5]", "[1: 5]" and the group "[1, 3]". A range is left alone.
+const NUMBERED = /\[(\d{1,3}(?:[,;] ?\d{1,3})*)(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?\]/gu;
+
+// A bracket that opens a block is its list label; one next to a letter, a digit, another bracket or an
+// operator is an index or a part of a formula. Such a bracket is never suggested.
+function numberedGroup(text: string, match: RegExpExecArray, known: ReadonlySet<number>) {
+  const before = text.slice(0, match.index), after = text.slice(match.index + match[0].length);
+  if (!/[\s.,;:!?"'”“„»«’(]$/u.test(before) || /(?:^|[\p{Sm}*/-])\s*$/u.test(before)) return null;
+  if (/^[\p{L}\p{N}_[(]/u.test(after) || /^\s*[\p{Sm}*/]/u.test(after)) return null;
+  const numbers = match[1]!.split(/[,;] ?/u).map(Number);
+  return numbers.every((number) => known.has(number)) ? numbers : null;
+}
+
 // Resolve offsets in each textblock. Mark changes do not break a citation,
 // but an inline atom or a paragraph boundary must never be crossed.
-function citationPositions(work: string | Node) {
+function citationPositions(work: string | Node, known: ReadonlySet<number>) {
   const positions = new Map<string, CitationPosition[]>();
-  function scan(text: string, start: number, canLink = false) {
+  const numbered = new Map<number, CitationPosition[]>();
+  function scanNumbers(text: string, start: number, canLink: boolean) {
+    for (const match of text.matchAll(NUMBERED)) {
+      const numbers = numberedGroup(text, match, known);
+      if (!numbers) continue;
+      const before = text.slice(0, match.index);
+      const nested = before.split("(").length > before.split(")").length;
+      const from = start + match.index, to = from + match[0].length;
+      for (const number of numbers) {
+        const hits = numbered.get(number) ?? [];
+        // One citation names one source, so a group and a note in parentheses are only shown.
+        hits.push(canLink && !nested && numbers.length === 1 ? { from, to, page: match[2] ?? "" } : { from, to });
+        numbered.set(number, hits);
+      }
+    }
+  }
+  function scan(text: string, start: number, canLink = false, numbers = true) {
+    if (numbers && known.size) scanNumbers(text, start, canLink);
     let cursor = 0, depth = 0;
     for (const group of text.matchAll(/\(([^()\r\n\u2028\u2029]+)\)/gu)) {
       // A match inside a parenthetical note is useful for navigation only.
@@ -100,7 +138,7 @@ function citationPositions(work: string | Node) {
       }
     }
   }
-  if (typeof work === "string") { scan(work, 0); return positions; }
+  if (typeof work === "string") { scan(work, 0); return { positions, numbered }; }
   const references = referencesHeading(work.children.map((node) => ({
     kind: node.type.name, text: node.type.name === "heading" ? node.textContent : "",
   })));
@@ -113,10 +151,12 @@ function citationPositions(work: string | Node) {
     node.forEach((child) => {
       text += child.isText ? child.text! : "\uFFFC".repeat(child.nodeSize);
     });
-    scan(text, pos + 1, canLink);
+    // Brackets in code are code, and after the references heading they number the entries themselves.
+    const numbers = !node.type.spec.code && node.type.name !== "heading" && (references < 0 || work.resolve(pos).index(0) < references);
+    scan(text, pos + 1, canLink, numbers);
     return false;
   });
-  return positions;
+  return { positions, numbered };
 }
 
 export function previewList(text: string, existing: readonly Source[], work: string | Node, newId: () => string) {
@@ -127,7 +167,10 @@ export function previewList(text: string, existing: readonly Source[], work: str
     lines.push(line.trim());
   }
   const seen = new Set(existing.map(titleKey));
-  const positions = citationPositions(work);
+  const labels = lines.map(listNumber);
+  // A number written twice names no entry.
+  const known = new Set(labels.filter((n): n is number => n !== null && labels.indexOf(n) === labels.lastIndexOf(n)));
+  const { positions, numbered } = citationPositions(work, known);
   const authors = new Map<string, Set<string>>();
   function sourceKey(entry: Source) {
     if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
@@ -164,7 +207,7 @@ export function previewList(text: string, existing: readonly Source[], work: str
     const dated = new RegExp(`(?<!\\d)${String(year)}(?!\\d)`, "u");
     return unread.some((line) => named.test(line) && dated.test(line));
   };
-  const rows: ListRow[] = lines.map((line) => {
+  const rows: ListRow[] = lines.map((line, i) => {
     const header = parseHeader(line);
     if (!header) {
       unread.push(normalize(line));
@@ -185,7 +228,9 @@ export function previewList(text: string, existing: readonly Source[], work: str
     if (seen.has(title)) return { line, problem: "duplicate" };
     seen.add(title);
     const hits = positions.get(sourceKey(source)) ?? [];
-    return { line, source, matches: hits.length, positions: hits, ambiguous: false };
+    const number = labels[i];
+    const byNumber = number == null ? [] : numbered.get(number) ?? [];
+    return { line, source, matches: hits.length + byNumber.length, positions: hits, numbered: byNumber, ambiguous: false };
   });
   for (const row of rows) {
     if (!("source" in row)) continue;
