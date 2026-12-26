@@ -249,4 +249,46 @@ describe("QualCodingPage in the browser", () => {
     await render(d.call);
     expect(new Set(d.calls.map((c) => c.id))).toEqual(new Set(["student.qual-material.get", "student.qual-codes.get", "student.qual-segments.get"]));
   });
+
+  const CHILD = { ...C2, parentId: C1.id };
+  const change = async (el: HTMLSelectElement, value: string) => { await act(async () => { el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); }); };
+  const parentOf = (name: string) => host.querySelector<HTMLSelectElement>(`select[aria-label="${t.codeParentAria.replace("{name}", name)}"]`)!;
+  const depths = () => [...host.querySelectorAll("[data-testid=code]")].map((e) => e.getAttribute("data-depth"));
+  const drag = async (el: Element, type: string) => { await act(async () => { el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })); }); };
+
+  it("shows subcodes under their parent and moves a code with the keyboard list, without offering a circle", async () => {
+    let codes: unknown[] = [C1, C2];
+    const d = apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes }), "student.qual-code.patch": () => { codes = [C1, CHILD]; return ok(CHILD); } });
+    await render(d.call);
+    expect(depths()).toEqual(["0", "0"]);
+    await change(parentOf("Prepreke"), C1.id);
+    expect(d.calls.find((c) => c.id === "student.qual-code.patch")!.input.body).toEqual({ parentId: C1.id });
+    expect(depths()).toEqual(["0", "1"]);
+    expect(text()).toContain(t.codeNested);
+    expect(text()).toContain(t.codeChildOf.replace("{name}", "Motivacija"));
+    expect([...parentOf("Motivacija").options].map((o) => o.value)).toEqual([""]);
+  });
+
+  it("nests by dragging and returns to the top by dropping there", async () => {
+    let codes: unknown[] = [C1, C2];
+    const d = apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes }), "student.qual-code.patch": (input) => {
+      const next = { ...C2, ...(input.body as object) }; codes = [C1, next]; return ok(next);
+    } });
+    await render(d.call);
+    const items = () => host.querySelectorAll("[data-testid=code]");
+    await drag(items()[1]!, "dragstart");
+    await drag(items()[0]!, "drop");
+    expect(depths()).toEqual(["0", "1"]);
+    await drag(items()[1]!, "dragstart");
+    await drag([...host.querySelectorAll("p")].find((p) => p.textContent === t.codeDropTop)!, "drop");
+    expect(d.calls.filter((c) => c.id === "student.qual-code.patch").map((c) => c.input.body)).toEqual([{ parentId: C1.id }, { parentId: null }]);
+    expect(depths()).toEqual(["0", "0"]);
+  });
+
+  it("does not claim the hierarchy was saved when the server does not keep it", async () => {
+    await render(apiOf({ ...BASE, "student.qual-code.patch": () => ok(C2) }).call);
+    await change(parentOf("Prepreke"), C1.id);
+    expect(text()).toContain(t.codeNotNested);
+    expect(text()).not.toContain(t.codeNested);
+  });
 });
