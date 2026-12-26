@@ -34,7 +34,7 @@ export function VerificationFeedback({ state }: { state: VerificationState }) {
       {state.kind !== "idle" && (
         <div className={styles.feedback}>
           <p>{t[state.kind]}</p>
-          {state.kind === "matched" && (
+          {(state.kind === "matched" || state.kind === "matchedByCode") && (
             <dl>
               <dt>{t.submittedAt}</dt>
               <dd><ReceiptTime iso={state.submittedAt} /></dd>

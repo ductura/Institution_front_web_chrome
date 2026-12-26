@@ -1,8 +1,8 @@
 /* The page of one course: the tasks and the sections in one column, the quiet index beside them. */
 .course{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:0 36px;align-items:start}
-.course>:first-child{gap:28px}
+.course>:nth-child(2){gap:28px}
 .rest{grid-column:1}
-.rail{grid-column:2;grid-row:1/span 2;height:100%;margin-top:18px}
+.rail{grid-column:2;grid-row:2/span 2;height:100%;margin-top:18px}
 .rail>div{position:sticky;top:18px;display:grid;gap:22px;font-size:13px;line-height:1.4;color:var(--ink-3)}
 .rail :is(h2,h3){margin-bottom:4px;font:600 13px/1.4 var(--ff-ui);letter-spacing:0;color:var(--ink)}
 .rail nav a{display:block;padding:4px 0;color:inherit;text-decoration:none}
@@ -91,3 +91,18 @@
 .rail dl{grid-template-columns:1fr 1fr}
 .grades li{flex-basis:40%;padding:6px 14px 6px 0;border:0}
 }
+
+/* STE-KOL-1: one quiet line per work, the action as text with the gold arrow. */
+.consults { display: grid; padding: 0; margin: 8px 0 0; list-style: none; }
+.consults li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; border-top: 1px solid var(--line); }
+.consults li > span { min-width: 0; overflow-wrap: anywhere; }
+.consults button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; background: none; font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
+.consults button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.consults svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; }
+/* STE-KOL-2: the student's own marks of the course, one line above the page. */
+.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; color: var(--ink-3); font-size: 13px; }
+.star { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); }
+.star > span { color: var(--accent); font-size: 17px; }
+.marks label { display: inline-flex; align-items: center; gap: 8px; }
+.marks select { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--lift); color: var(--ink); font: inherit; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }

@@ -44,13 +44,15 @@ export type LookPageProps = {
   readonly actions?: ReactNode;
   /** "narrow": one column of text or a form. */
   readonly width?: "wide" | "narrow";
+  /** Izgled A: rows on thin lines, no grey fills or frames. */
+  readonly plain?: boolean;
   readonly children?: ReactNode;
 };
 
 /** A student's page: the serif title, a quiet line, the actions beside it, and the page itself. */
-export function LookPage({ title, sub, back, actions, width = "wide", children }: LookPageProps) {
+export function LookPage({ title, sub, back, actions, width = "wide", plain = false, children }: LookPageProps) {
   return (
-    <div className={styles.root} data-width={width}>
+    <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
       <div className={styles.mz}>
         {back === undefined ? null : <a className={styles.back} href={back.href}>{ICONS.back}{back.label}</a>}
         <header>

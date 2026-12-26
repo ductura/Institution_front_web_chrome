@@ -11,15 +11,15 @@
 .near b { margin-left: 2px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Days proposed for writing: one strip over the week, and a dashed line on each of the days until they are in the plan. */
-.proposal { display: grid; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 16px; border-radius: 10px; }
-.proposal:not(.leftover) { grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+.proposal { display: grid; gap: 10px 26px; align-items: center; margin-top: 14px; padding: 14px 0; }
+.proposal:not(.leftover) { grid-template-columns: minmax(220px, 1.2fr) minmax(0, 2fr) auto; border-block: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
 .proposal h2 { color: var(--accent); font: 600 13px/1.4 var(--ff-ui); letter-spacing: 0; }
 .proposal p { margin-top: 2px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .proposal ol { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; list-style: none; }
 .proposal li { display: grid; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .proposal li b { color: var(--ink); font-weight: 600; }
 .proposalEnd { display: flex; flex-wrap: wrap; gap: 8px; }
-.leftover { grid-template-columns: minmax(0, 1fr) auto; border: 1px solid var(--line); }
+.leftover { grid-template-columns: minmax(0, 1fr) auto; border-block: 1px solid var(--line); }
 .leftover ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 4px 20px; padding: 0; list-style: none; }
 .leftover li { align-content: start; }
 .leftover li > span { margin-top: -10px; padding-left: 26px; line-height: 1.35; }
@@ -125,3 +125,11 @@
   :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .sheet { transition: transform var(--motion-feedback) var(--motion-ease); }
   :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .day { transition: flex-grow var(--motion-feedback) var(--motion-ease); }
 }
+
+/* STE-TJE-2: under a step its handle and "Prebaci"; the day a step is dragged over is lit. */
+.move { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-left: 0; }
+.grip { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: grab; touch-action: none; }
+.grip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.day[data-over] { background: var(--picked); }
+.tools { flex-wrap: wrap; }
+@media (max-width: 640px) { .grip { width: 44px; height: 44px; } }

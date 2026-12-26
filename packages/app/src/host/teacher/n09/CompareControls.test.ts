@@ -9,7 +9,7 @@ import { comparePages } from "../../shared/work-paper/comparison";
 
 const NOTE = "Promjene u tablicama, bilješkama i opisima slika ubrojene su, ali nisu označene na stranici.";
 
-function status(before: object[], after: object[], open = false) {
+function status(before: object[], after: object[], open = false, firstLater = false, gap = false) {
   const nodes = (content: object[]) => replayBlocks(canonicalToTiptapV4({ schemaVersion: 4, nodes: content, sources: [] } as never))!;
   const [a, b] = [nodes(before), nodes(after)];
   const chapters = chapterDifferences(a, b, comparePages(a, b));
@@ -17,7 +17,7 @@ function status(before: object[], after: object[], open = false) {
   return renderToStaticMarkup(createElement(CompareControls, {
     spans: [], first: null, second: null, firstLabel: "", secondLabel: "", onFirst: ignore, onSecond: ignore,
     chapters, chapter: open ? chapters[0]! : null, onChapter: ignore, onlyChanged: false, onOnlyChanged: ignore,
-    coverChanged: false, firstLater: false, gap: false,
+    coverChanged: false, firstLater, gap,
   }));
 }
 
@@ -35,4 +35,12 @@ it("leaves the sentence out when every counted change is marked, or nothing diff
   expect(marked).toContain("Dodano znakova: 1. Uklonjeno: 0.");
   expect(marked).not.toContain(NOTE);
   expect(status([table("12")], [table("12")])).not.toContain(NOTE);
+});
+
+it("labels only the known endpoints in time order, even in reverse across a gap", () => {
+  const formula = (tex: string) => ({ type: "formula", id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex });
+  const html = status([formula("x+1")], [formula("x")], false, true, true);
+  expect(html).toContain("Između ove dvije verzije je praznina u zapisu.");
+  expect(html).toContain("<dt>Ranija verzija</dt><dd><code>x</code></dd><dt>Kasnija verzija</dt><dd><code>x+1</code></dd>");
+  expect(status([formula("x")], [formula("x")])).not.toContain("<summary>");
 });

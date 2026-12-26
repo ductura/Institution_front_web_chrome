@@ -17,13 +17,34 @@ for (const role of ["student", "teacher"] as const) {
     await expect(answers.locator("dt")).toHaveText(["Što", "Kada", "Gdje", "Zašto", "Kako"]);
     await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1.");
     await expect(answers.nth(4).locator("dd")).toHaveText(/^\p{Lu}.*[^.]\.$/u);
-    await expect(answers.nth(2).locator("dd")).toContainText("završne verzije");
-    await expect(answers.nth(3).locator("dd")).toHaveText("Razlog nije zabilježen.");
-    await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
-    await expect(view.getByText("U odlomcima završne verzije nema navoda izvora.", { exact: false })).toBeVisible();
+    await expect(answers.nth(2).locator("dd")).toContainText("u posljednjem provjerenom stanju rada");
+    await expect(answers.nth(3).locator("dd")).toHaveText("Iz same promjene ne vidi se razlog.");
+    await view.getByText("Izvori po odlomcima u posljednjem provjerenom stanju rada", { exact: true }).click();
+    await expect(view.getByText("U pregledanim odlomcima nema navoda izvora.", { exact: false })).toBeVisible();
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
       await axe(page, info, `event-facts-${role}-${theme}`);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+
+  // R-119: beside a paste stand several ordinary explanations and the questions for a talk; beside typing there is nothing to explain.
+  test(role + " reads what a paste leaves open", async ({ page }, info) => {
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.setViewportSize(role === "student" ? { width: 360, height: 800 } : { width: 1440, height: 900 });
+    await page.goto(path);
+    await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
+    const view = page.locator("[data-explore]");
+    const open = view.locator("details[data-open-reading]");
+    await expect(open).toHaveCount(0);
+    await view.getByRole("combobox", { name: "Vrsta promjene" }).selectOption("paste");
+    await view.getByRole("group", { name: "Rezultati pretrage" }).getByRole("button").first().press("Enter");
+    await open.locator("summary").press("Enter");
+    await expect(open).toContainText("Samo lijepljenje ne otkriva tko ga je napisao.");
+    await expect(open.getByRole("list")).toHaveCount(2);
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await axe(page, info, `open-reading-${role}-${theme}`);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
@@ -35,9 +56,9 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   await page.goto(path);
   await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
   const view = page.locator("[data-explore]");
-  await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
+  await view.getByText("Izvori po odlomcima u posljednjem provjerenom stanju rada", { exact: true }).click();
   await view.getByText("Pet pitanja o ovoj promjeni", { exact: true }).click();
-  await expect(view.getByText("U odlomcima završne verzije nema navoda izvora.", { exact: false })).toHaveCount(0);
+  await expect(view.getByText("U pregledanim odlomcima nema navoda izvora.", { exact: false })).toHaveCount(0);
   const paragraphs = view.getByRole("button", { name: /Odlomak \d/ });
   await expect(paragraphs).toHaveCount(2);
   // One source, named without the page of either citation.
