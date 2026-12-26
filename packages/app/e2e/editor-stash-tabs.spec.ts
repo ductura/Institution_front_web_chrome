@@ -2,8 +2,8 @@ import { expect, test } from "./fixtures/test";
 import { longWork, openInEditor } from "./fixtures/long-work";
 import { storageKey } from "../src/host/editor/left/left-model";
 
-for (const action of ["Obriši", "Vrati u tekst"]) {
-  test(`IDE-B11: ${action} keeps a snippet added in a second tab before the storage event`, async ({ page, context }) => {
+for (const [action, keyboard] of [["Obriši", false], ["Vrati u tekst", false], ["Obriši", true]] as const) {
+  test(`IDE-B11: ${action}${keyboard ? " (Enter)" : ""} keeps a snippet added in a second tab before the storage event`, async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const first = { id: "first", text: "Stari isječak", at: "t1" };
     const later = { id: "later", text: "Novi isječak", at: "t2" };
@@ -30,7 +30,11 @@ for (const action of ["Obriši", "Vrati u tekst"]) {
       localStorage.setItem(key, JSON.stringify([later, ...previous]));
     }, { key, later });
     await page.bringToFront();
-    await row.getByRole("button", { name: action, exact: true }).click();
+    const control = row.getByRole("button", { name: action, exact: true });
+    if (keyboard) {
+      await control.press("Enter");
+      await expect(section.getByRole("button", { name: "Odloži označeni tekst", exact: true })).toBeFocused();
+    } else await control.click();
     expect(await second.evaluate(k => JSON.parse(localStorage.getItem(k)!), key)).toEqual([later]);
     await expect(section.getByText(later.text)).toBeVisible();
     if (action === "Vrati u tekst") await expect(editor).toContainText(first.text);

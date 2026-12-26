@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import * as left from "./use-left";
 import { act, Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -26,11 +27,18 @@ it("keeps the stash still while typing and takes the selection at the click, eve
   const rendered = vi.fn();
   const stash = () => host.querySelector("button")!;
   try {
-    await act(async () => {
+    const renderPanel = () => act(async () => {
       root.render(<BareEditorProvider editor={editor}>
         <Profiler id="stash" onRender={rendered}><Stash workId={workId} /></Profiler>
       </BareEditorProvider>);
     });
+    await renderPanel();
+    // Saving status and other parent updates should not redraw an unchanged section.
+    const read = vi.spyOn(left, "useDeviceValue");
+    try {
+      await renderPanel();
+      expect(read).not.toHaveBeenCalled();
+    } finally { read.mockRestore(); }
     rendered.mockClear();
     await act(async () => {
       editor.commands.insertContentAt(editor.state.doc.content.size - 1, " treća");

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import * as left from "./use-left";
 import { act, Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -35,12 +36,19 @@ it("does not redraw figures for unrelated words but follows a moved footnote", a
     });
   };
   try {
-    await act(async () => {
+    const renderPanel = () => act(async () => {
       root.render(<BareEditorProvider editor={editor}>
         <Profiler id="figures" onRender={rendered}><Figures /></Profiler>
         <Profiler id="count" onRender={counted}><Count /></Profiler>
       </BareEditorProvider>);
     });
+    await renderPanel();
+    // Saving status and other parent updates should not redraw an unchanged section.
+    const read = vi.spyOn(left, "useWorkFigures");
+    try {
+      await renderPanel();
+      expect(read).not.toHaveBeenCalled();
+    } finally { read.mockRestore(); }
     expect(host.querySelectorAll("li")).toHaveLength(1);
     expect(host.querySelector("output")?.textContent).toBe("1");
     rendered.mockClear();

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor, type JSONContent } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -25,9 +26,9 @@ async function mount(content: JSONContent[], from: number, to: number, items = [
     element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
     content: { type: "doc", content: content.map((block, i) => ({ ...block, attrs: { nodeId: `00000000-0000-4000-8000-00000000000${i}` } })) },
   });
-  const host = document.createElement("div");
+  const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  cleanup = () => { act(() => root.unmount()); editor.destroy(); };
+  cleanup = () => { act(() => root.unmount()); host.remove(); editor.destroy(); };
   editor.commands.setTextSelection({ from, to });
   const show = (id: string) => act(async () => {
     root.render(<BareEditorProvider editor={editor}><Stash workId={id} /></BareEditorProvider>);
@@ -164,4 +165,41 @@ it("rechecks the list if restoring text triggers another save", async () => {
   await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
   expect(editor.state.doc.textContent).toBe(`a${old.text}b`);
   expect(JSON.parse(localStorage.getItem(key)!)).toEqual([added]);
+});
+
+it("retains the snippet when the editor filters the restore transaction and lets the student retry", async () => {
+  const { editor, host } = await mount([para(text("ab"))], 2, 2);
+  let locked = true;
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !locked || !tr.docChanged }));
+  const restore = host.querySelector<HTMLButtonElement>("li button")!;
+  await act(async () => restore.click());
+  expect(editor.state.doc.textContent).toBe("ab");
+  expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.restoreFailed);
+  locked = false;
+  await act(async () => restore.click());
+  expect(editor.state.doc.textContent).toBe(`a${old.text}b`);
+  expect(localStorage.getItem(key)).toBe("[]");
+});
+
+it("clears the failed write message when switching works", async () => {
+  const { click, show, host } = await mount([para(text("abc"))], 1, 4);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+  await click();
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.notKept);
+  await show("other-work");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("");
+  expect(host.textContent).not.toContain(old.text);
+});
+
+it.each([true, false])("keeps focus in the panel when deleting the last snippet (editable: %s)", async (editable) => {
+  const { host, editor } = await mount([para(text("ab"))], 2, 2);
+  if (!editable) await act(async () => editor.setEditable(false));
+  const remove = host.querySelector<HTMLButtonElement>("li button:last-child")!;
+  remove.focus();
+  expect(document.activeElement).toBe(remove);
+  await act(async () => remove.click());
+  expect(host.querySelector("li")).toBeNull();
+  expect(host.contains(document.activeElement)).toBe(true);
+  if (editable) expect(document.activeElement).toBe(host.querySelector("button"));
 });
