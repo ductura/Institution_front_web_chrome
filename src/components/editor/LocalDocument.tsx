@@ -1272,7 +1272,7 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean; localOnError?: boolean; confirmedAt?: string } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
@@ -1281,7 +1281,7 @@ export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; rec
   const awaitingReply = sendError && value.snapshot?.awaitingReply === true;
   // ERROR also masks local failures and a stopped recorder that may still be writing.
   const localOnError = sendError && (value.snapshot?.state === "ERROR" || stoppedSaved(value.snapshot));
-  return { phase: value.phase, state, awaitingReply, localOnError, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  return { phase: value.phase, state, awaitingReply, localOnError, confirmedAt: value.snapshot?.confirmedAt, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

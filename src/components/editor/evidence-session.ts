@@ -158,6 +158,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
    * shown state is SYNCED. The status bar reads this, never the state alone.
    */
   receiptVerified: boolean;
+  /** R-51: the server's minute in the last receipt verified in this page session, also while newer changes wait. Display only. */
+  confirmedAt?: string;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
   /**
@@ -212,6 +214,7 @@ export class EvidenceSession {
   /** The journal's meta state as last read or written; SYNCED is shown only with `syncedHere`. */
   private stored: SyncState | null = null;
   private syncedHere = false;
+  private confirmedAt: string | null = null;
   /** Rows owed as last read or written; SYNCING is shown only while a step runs for them (P2). */
   private owed = 0;
   private syncing = false;
@@ -302,7 +305,8 @@ export class EvidenceSession {
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
-    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
+    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+      ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
   /** Read only; see `EvidenceSnapshot.unconfirmed`. */
@@ -849,6 +853,7 @@ export class EvidenceSession {
       if (result.kind !== "waiting") this.unansweredId = result.kind === "sent" ? result.unansweredId : undefined;
       this.manualOnly = result.kind === "needs_retry";
       if (result.kind === "sent" && result.state === "SYNCED") this.syncedHere = true;
+      if (result.kind === "sent" && result.acceptedAt !== undefined) this.confirmedAt = result.acceptedAt;
       const contents = await this.refresh();
       if (result.kind === "sent" && result.ackedRevision !== null && contents) {
         const segmentHash = contents.meta?.evidenceHead?.segmentHash;

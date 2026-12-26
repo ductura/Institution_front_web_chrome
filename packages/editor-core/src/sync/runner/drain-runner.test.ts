@@ -69,6 +69,18 @@ afterEach(async () => {
 });
 
 describe("F-3 3b: drain runner", () => {
+  it("hands on the server's minute of a verified receipt, and none when the receipt is refused", async () => {
+    const acceptedAt = "2026-11-20T09:52:00.000Z";
+    for (const verified of [true, false]) {
+      const journal = open();
+      await queue(journal, "tx-1");
+      const { transport } = scripted({ status: "committed", revision: 1, receipt: { status: "signed", signedReceipt: { payload: { acceptedAt } } } });
+      const answer = await createDrainRunner({ journal, transport, verify: async () => verified }).step(ID);
+      expect(answer).toMatchObject({ kind: "sent", ackedRevision: verified ? 1 : null });
+      expect("acceptedAt" in answer ? answer.acceptedAt : null).toBe(verified ? acceptedAt : null);
+    }
+  });
+
   it("a verified receipt for the only row ends in SYNCED with an empty queue", async () => {
     const journal = open();
     await queue(journal, "tx-1");
