@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import vectors from "@/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
@@ -389,6 +390,91 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);
     expect([...studentWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(controls);
     expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ zoom: 1.15, tint: false });
+  });
+
+  it("withdraws the preview and work heading when the pinned second request is refused", async () => {
+    const pages = serveV4(SESSIONS);
+    const serve = globalThis.fetch;
+    const middle = (vectors as unknown as { route: string; name: string; response: { body: object } }[])
+      .find(v => v.route === "teacher.work.get" && v.name === "middle-work")!.response.body;
+    let deny!: () => void;
+    const waiting = new Promise<void>(resolve => { deny = resolve; });
+    let head: unknown;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/teacher/works/" + DOC)) return Response.json({ ...middle, documentId: DOC, studentName: "Ogledno Ime" });
+      const response = await serve(input, init);
+      if (url.endsWith("/evidence/replay") && pages.length === 2) {
+        head = JSON.parse(String(init?.body)).head;
+        await waiting;
+        return Response.json({ status: "not_found" }, { status: 404 });
+      }
+      return response;
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => root!.render(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })));
+    await vi.waitFor(() => expect(host.querySelector("[data-replay-beginning]")?.textContent).toContain("Sintetična"));
+    expect(head).toEqual(v4.head);
+    await act(async () => { deny(); });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+    expect(host.textContent).not.toContain("Ogledno Ime");
+    expect(pages).toEqual([0, 1]);
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+  });
+
+  it("drops the checked work before the new session's read of the same work returns 404", async () => {
+    const pages = serveV4(SESSIONS);
+    const page = (tag: string) => h(ReplayPage, {
+      documentId: DOC, session: { tag, at: 1 }, workHref: "/nastavnik/rad/x",
+    });
+    const host = await mount(page("teacher-first"));
+    expect(pages).toEqual([0, 1]);
+    expect(host.querySelector("[data-rp-window]")).not.toBeNull();
+    expect(host.textContent).toContain("Sintetična");
+    let deny!: () => void;
+    const waiting = new Promise<void>(resolve => { deny = resolve; });
+    const replay = vi.fn();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if ((input instanceof Request ? input.url : String(input)).endsWith("/evidence/replay")) {
+        replay();
+        await waiting;
+      }
+      return Response.json({ status: "not_found" }, { status: 404 });
+    });
+    await act(async () => root!.render(page("teacher-second")));
+    expect(host.querySelector("[data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+    await act(async () => { deny(); });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(replay).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+  });
+
+  it("clears the open player when a submitted link in the same session loses work access", async () => {
+    const pages = serveV4(SESSIONS);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.querySelector("[data-rp-window]")).not.toBeNull();
+    expect(host.textContent).toContain("Sintetična");
+    const path = location.href;
+    onTestFinished(() => { history.replaceState(null, "", path); });
+    const refused = vi.fn();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if ((input instanceof Request ? input.url : String(input)).endsWith("/teacher/works/" + DOC)) refused();
+      return Response.json({}, { status: 404 });
+    });
+    await act(async () => {
+      history.replaceState(null, "", "?predano=1");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+    expect(pages).toEqual([0, 1]);
   });
 
   it("a record that opens with the students' names says so; any other missing record is not found", async () => {
