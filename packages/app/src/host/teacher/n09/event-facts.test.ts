@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { buildReplayPlayer, type ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
 import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 
@@ -84,6 +84,22 @@ describe("event facts", () => {
       ["import", ["Vrsta dokaza: uvezeno. U ovom zapisu nema podataka o nastanku sadržaja prije uvoza."]],
       ["unattributed", []],
     ]);
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("gives a late change both its times and says nothing of time on any other (R-132)", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const when = (fields: object) => {
+      const change = { index: 3, kind: "insert", source: "editor", blockIds: ["p1"], segment: 0, evidenceKind: "observed", ...fields } as unknown as ReplayPlayerChange;
+      act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: "Sesija 2", what: "Promjena", work })));
+      return [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kada")!.querySelector("dd")!.textContent;
+    };
+    expect(when({ late: { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z" } })).toBe(
+      "Promjena 3, sesija 2.Na poslužitelj je stigla naknadno. Vrijeme uređaja: 12. listopada 2026. u 10:02. Vrijeme poslužitelja: 12. listopada 2026. u 16:30.",
+    );
+    expect(when({})).toBe("Promjena 3, sesija 2.");
     act(() => root.unmount());
     host.remove();
   });
