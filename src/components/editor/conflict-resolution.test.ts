@@ -1,14 +1,14 @@
 // F4-EDI-R05: the pure parts of the conflict decision. The dialog is JSX, which the unit project does not
-// render; it is checked to be mounted from the sheet and to run only the two choices of the task.
+// render; it is checked to be mounted from the sheet and to run only the three choices of the task.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { conflictParts, documentText, outcomeMessage, shownFor } from "./conflict-resolution";
+import { conflictParts, documentText, outcomeMessage, resolveConflict, shownFor } from "./conflict-resolution";
 
 const source = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
 
@@ -135,14 +135,15 @@ describe("the dialog's two choices", () => {
   it("is mounted from the sheet only while the notice says conflict, and sends through the session", () => {
     const sheet = source("LocalDocument.tsx");
     expect(sheet).toContain("{value.conflict && notice === \"conflict\" ? <ConflictDialog offer={value.conflict} /> : null}");
-    // Both choices take the server's version first; "mine" types the kept text in as an ordinary change.
-    expect(sheet).toContain("evidence.adoptServer(true)");
-    expect(sheet).toContain("applyKeptDocument(editor, keep, sheet)");
+    // Every choice takes the server's version first; the kept text is typed in after the load as an ordinary change.
+    expect(sheet).toContain("evidence.adoptServer(true, only, keep ?? undefined)");
+    expect(sheet).toContain("applyKeptDocument(editor, keep.document, sheet)");
     // A sticky load holds the lock and the session (review c.4712144263), or the dialog could read nothing.
     expect(sheet).toMatch(/if \(sticky\) \{\s+await new Promise<void>\(\(resolve\) => \{\s+release = resolve;/);
     const dialog = source("ConflictDialog.tsx");
     expect(dialog).toContain('choose("server")');
     expect(dialog).toContain('choose("mine")');
+    expect(dialog).toContain('choose("both")');
     // No request of its own: the new commit goes out through the evidence session and its drain.
     expect(dialog).not.toMatch(/fetch\(|callMigrationRoute|\/api\//);
   });
@@ -191,6 +192,54 @@ describe("ED-86: shownFor, the dialog's view of the server's version as it was r
   it("both versions show the difference", () => {
     const shown = shownFor(doc("Uvod s drugog uređaja"), doc("Moj ogledni uvod"));
     expect(shown.kind).toBe("ready");
+  });
+});
+
+describe("ED-POB-16: resolveConflict, the order of a choice", () => {
+  const mine = { schemaVersion: 1, nodes: [] } as never;
+  const meta = {} as never;
+  const run = (point: Awaited<ReturnType<Parameters<typeof resolveConflict>[1]["keepServer"]>>, local: never | null = mine) => {
+    const order: string[] = [];
+    const adopt = vi.fn(async () => { order.push("adopt"); return { kind: "adopted" as const, meta, keptOver: 3 }; });
+    const keepServer = vi.fn(async () => { order.push("point"); return point; });
+    return { order, adopt, keepServer, deps: { local: () => local, keepServer, adopt } };
+  };
+
+  it("both: names the server's version first, then takes exactly that revision together with the local text", async () => {
+    for (const kind of ["saved", "alreadySaved"] as const) {
+      const { order, adopt, deps } = run({ kind, revision: 7 });
+      expect(await resolveConflict("both", deps)).toBe("done");
+      expect(order).toEqual(["point", "adopt"]);
+      expect(adopt).toHaveBeenCalledWith(mine, 7);
+    }
+  });
+
+  it("both: without a confirmed point nothing is taken, and a member who is not the holder is told so", async () => {
+    for (const [kind, outcome] of [["signedOut", "signed-out"], ["unavailable", "unavailable"], ["noSavedRevision", "not-holder"]] as const) {
+      const { adopt, deps } = run({ kind });
+      expect(await resolveConflict("both", deps)).toBe(outcome);
+      expect(adopt).not.toHaveBeenCalled();
+    }
+    const t = messagesHr.editor.conflictDialog;
+    expect(outcomeMessage("not-holder", t)).toBe(t.notHolder);
+    expect(t.notHolder).not.toMatch(/poslužitelj ne odgovara/);
+  });
+
+  it("both: an unreadable sheet makes no point, and a refused take stays refused", async () => {
+    const unread = run({ kind: "saved", revision: 7 }, null);
+    expect(await resolveConflict("both", unread.deps)).toBe("unavailable");
+    expect(unread.order).toEqual([]);
+    const { deps } = run({ kind: "saved", revision: 7 });
+    expect(await resolveConflict("both", { ...deps, adopt: async () => ({ kind: "refused", code: "other_revision" }) })).toBe("refused");
+  });
+
+  it("one side: no point is made, any newest revision is taken, and only \"mine\" keeps the local text", async () => {
+    for (const [choice, keep] of [["mine", mine], ["server", null]] as const) {
+      const { order, adopt, deps } = run({ kind: "saved", revision: 7 });
+      expect(await resolveConflict(choice, deps)).toBe("done");
+      expect(order).toEqual(["adopt"]);
+      expect(adopt).toHaveBeenCalledWith(keep, undefined);
+    }
   });
 });
 

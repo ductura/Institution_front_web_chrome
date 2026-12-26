@@ -154,6 +154,21 @@ export type SalvageCopy<TDocument extends VersionedDocument = CanonicalDocument>
   evidenceStopped?: EvidenceStop;
   localSeq: number;
   decidedAt: string;
+  /** Set when the author kept the text of this device over the version taken (`KeptText`). */
+  keep?: KeptText<TDocument>;
+};
+
+/**
+ * ED-POB-16: the author's choice to keep the text of this device, written in the same transaction as the take, so it
+ * outlives the page. It is owed until the journal's next write of the document: the text went into the work
+ * (`saveSegment`) or the author decides again (`reopenConflict`).
+ */
+export type KeptText<TDocument extends VersionedDocument = CanonicalDocument> = {
+  document: TDocument;
+  /** The server's revision the author decided about; the text goes only over this one. */
+  revision: number;
+  /** The revision the text was written on, when it is known (KR-V4-RESOLUTION). */
+  over?: number;
 };
 
 /** The work as the open route reported it (`OpenedWork` of 3c is assignable). */

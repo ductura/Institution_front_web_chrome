@@ -4,7 +4,7 @@
  * F4-EDI-R05: the author's decision when the server's work differs from the
  * text on this device (CONFLICT). A button in the notices opens a modal
  * dialog with the difference (this device's text against the server's) and
- * two choices:
+ * three choices:
  *
  * 1. "Uzmi verziju s poslužitelja": the local changes leave the work; the
  *    text of this device stays only as a copy on the device.
@@ -12,7 +12,11 @@
  *    and this device's text is sent as a NEW commit on it, through the
  *    existing evidence route (`evidence.commit.post`). No new route.
  *
- * Both choices need the server's version, so they are offered only once it
+ * 3. "Zadrži obje verzije" (ED-POB-16): the server's version is named as a point
+ *    of the work's history (`work.checkpoints.post`), then 2 follows. Not
+ *    offered once the server said this person cannot name a version of the work.
+ *
+ * All choices need the server's version, so they are offered only once it
  * was read; a failed read says so honestly and offers another try. Nothing
  * is written while the dialog only shows the difference.
  */
@@ -76,7 +80,8 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     }
     setWorking(false);
     if (outcome === "done") setOpen(false);
-    else setError(outcomeMessage(outcome, t));
+    // "not-holder" is said in the place of the choice it takes away.
+    else if (outcome !== "not-holder") setError(outcomeMessage(outcome, t));
   };
 
   const ready = shown.kind === "ready";
@@ -129,9 +134,12 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
             )}
           </>
         ) : null}
-        {/* ED-86: both choices stay visible, and cannot be made, until the server's version is read. */}
+        {/* ED-86: the choices stay visible, and cannot be made, until the server's version is read. */}
         <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={working || !ready} />
         <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
+        {offer.bothOffered
+          ? <OglEntry icon="Columns2" title={t.keepBoth} small={t.keepBothHelp} onClick={() => void choose("both")} disabled={working || !ready} />
+          : <p role="alert" className={oglStyles.note}>{t.notHolder}</p>}
         {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
         {/* The sheet's own "Zatvori" in its head closes the dialog (not while a choice is being made); a second one in the foot would repeat it. */}

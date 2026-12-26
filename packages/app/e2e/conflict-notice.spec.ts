@@ -101,6 +101,7 @@ test.describe("ED-08 Sukob", () => {
     await expect(dialog.getByRole("alert")).toContainText("Verzija s poslužitelja trenutačno nije dostupna. Tekst ostaje na uređaju.");
     await expect(dialog.getByRole("button", { name: "Zadrži tekst s ovog uređaja" })).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Uzmi verziju s poslužitelja" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Zadrži obje verzije" })).toBeDisabled();
     await axe(page, test.info(), "ed86-sukob-dijalog-1280-dark");
     await dialog.getByRole("button", { name: "Zatvori" }).click();
     await expect(dialog).toHaveCount(0);
