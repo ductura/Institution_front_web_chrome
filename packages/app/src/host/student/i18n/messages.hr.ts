@@ -140,6 +140,8 @@ export const studentHostHr = {
   },
   replay: {
     titleStudent: "Reprodukcija rada",
+    ended: "Prijava je završila. Za prikaz rada ponovno se prijavite.",
+    retry: "Pokušaj ponovno",
     cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
@@ -148,9 +150,12 @@ export const studentHostHr = {
     backToWork: "Natrag na rad",
   },
   accessLog: {
+    alongside: "Otvaranja rada i sesije pisanja po danima",
+    scope: "Otvaranja se odnose na cijeli rad. Za isti dan prikazani su i počeci sesija iz ove reprodukcije. Zapis ne otkriva koju je verziju netko gledao.",
+    start: "Sesija {n}",
     title: "Tko je otvorio Vaš rad",
     backToWork: "Natrag na rad",
-    note: "Ovdje vidite tko je i kada otvorio Vaš rad i što je otvoreno. Vrijeme je zaokruženo na 5 minuta.",
+    note: "Vrijeme je zaokruženo na 5 minuta.",
     /** The first line of the log: the newest opening, never a count or a duration. */
     last: "Posljednje otvaranje: {who}, {date} u {time}.",
     loading: "Učitavam dnevnik pristupa.",
@@ -162,6 +167,19 @@ export const studentHostHr = {
     older: "Prikaži starije dane",
     newest: "Prikaži najnovije dane",
     noOlder: "Starijih otvaranja nema.",
+    filter: "Tko je otvorio",
+    filterAll: "Svi",
+    filterTeacher: "Samo nastavnik",
+    filterNote: "Nastavnik kolegija i nastavnik seminarske grupe, bez mentora. Odnosi se na dane prikazane na ovoj stranici.",
+    noTeacher: "Na ovoj stranici nema otvaranja nastavnika.",
+    explanations: {
+      live_view: "Prikaz rada dok ga pišete.",
+      submitted_text: "Tekst rada koji ste predali.",
+      process_summary: "Sažetak tijeka pisanja.",
+      fast_path: "Pregled radova redom.",
+      replay: "Nastanak teksta korak po korak.",
+      unknown: "Prikaz koji ova stranica ne poznaje.",
+    },
     weekdays: ["Nedjelja", "Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota"],
     roles: {
       teacher: "nastavnik kolegija",

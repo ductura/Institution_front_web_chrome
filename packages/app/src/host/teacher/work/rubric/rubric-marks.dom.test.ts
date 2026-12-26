@@ -4,11 +4,17 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { NodeId } from "@/domain/document";
+import { MentorContent } from "../../n06/MentorTools";
+import { criterionPassagesHr } from "./criterion-passages.messages.hr";
 import { shownFixture } from "../shown-submission.fixture";
 import { shownSubmissionHr as n } from "../shown-submission.messages.hr";
 import type { ShownSubmission } from "../shown-submission";
 import { RubricMarks } from "./RubricMarks";
 import type { Call } from "./port";
+
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,6 +45,54 @@ describe("RubricMarks", () => {
     await settle();
     return host;
   };
+
+  it.each([[1, 1, 2], [1, 2, 1], [2, 1, 1], [1, 1, 1]])(
+    "only links a reused id for matching rubric, marks and passage versions (%i, %i, %i)", async (version, marks, aids) => {
+      const id = "00000000-0000-4000-8000-000000000501" as NodeId;
+      const call = client({
+        "teacher.assignment-rubric.get": () => ok({ version, criteria: [{ id: "k1", title: "Struktura", levels: LEVELS }] }),
+        "teacher.work-rubric.get": () => ok({ rubricVersion: marks, marks: [{ criterionId: "k1", level: null, note: null }] }),
+        "teacher.work-rubric-aids.get": () => ok({ rubricVersion: aids, criteria: [{ criterionId: "k1", passages: [id], examples: [] }] }),
+      });
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      act(() => root!.render(h(MentorContent.Provider, { value: { doc: { schemaVersion: 1, nodes: [
+        { type: "paragraph", id, children: [{ type: "text", text: "Ogledni ulomak", marks: [] }] },
+      ] } } }, h(RubricMarks, { documentId: "d1", call, submission: shownFixture() }))));
+      await settle();
+      const matched = version === marks && marks === aids;
+      expect(host.textContent?.includes(criterionPassagesHr.versionMismatch)).toBe(!matched);
+      expect(host.textContent?.includes("Ogledni ulomak")).toBe(matched);
+      expect(host.querySelectorAll("[data-criterion-passages] a, [data-criterion-passages] button")).toHaveLength(matched ? 2 : 0);
+    },
+  );
+
+  it("binds the picker to the submission even if a later attempt has the same revision", async () => {
+    const id = "00000000-0000-4000-8000-000000000501" as NodeId;
+    const call = client({
+      "teacher.work-rubric-aids.get": () => ok({ rubricVersion: 1, criteria: [{ criterionId: "k1", passages: [], examples: [] }] }),
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const render = async (target: ShownSubmission["target"]) => {
+      act(() => root!.render(h(MentorContent.Provider, { value: { doc: { schemaVersion: 1, nodes: [
+        { type: "paragraph", id, children: [{ type: "text", text: "Ogledni ulomak", marks: [] }] },
+      ] } } }, h(RubricMarks, { documentId: "d1", call, submission: shownFixture(target) }))));
+      await settle();
+    };
+    await render({ kind: "unknown" });
+    const add = host.querySelector<HTMLButtonElement>("[data-criterion-passages] button")!;
+    expect(add.disabled).toBe(true);
+    await render({ kind: "ready", id: "submission-a" });
+    act(() => add.click());
+    await settle();
+    const save = () => [...document.querySelectorAll("button")].find(b => b.textContent === criterionPassagesHr.save && b.closest('[role="dialog"],dialog'))!;
+    expect(save().disabled).toBe(false);
+    await render({ kind: "ready", id: "submission-b" });
+    expect(document.body.textContent).toContain(criterionPassagesHr.targetUnavailable);
+    expect(save().disabled).toBe(true);
+    expect(call.mock.calls.some(([op]) => op.endsWith(".put"))).toBe(false);
+  });
 
   it("a mark of a criterion that no longer exists shows the sentence, never the identifier", async () => {
     const call = client({ "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "k-obrisan-77", level: null, note: null }] }) });

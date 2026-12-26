@@ -8,7 +8,7 @@ export const PASSAGES_MAX = 20;
 /** The linked paragraph ids of each criterion. */
 export type Links = ReadonlyMap<string, readonly string[]>;
 export type LinksRead = { kind: "ready"; rubricVersion: number; links: Links } | { kind: "unavailable" | "signedOut" };
-export type LinksSave = { kind: "saved"; passages: readonly string[] } | { kind: "changed"; links: Links } | { kind: "signedOut" | "gone" | "failed" | "unconfirmed" };
+export type LinksSave = { kind: "saved"; passages: readonly string[] } | { kind: "changed"; links: Links } | { kind: "otherVersion"; read: LinksRead } | { kind: "signedOut" | "gone" | "conflict" | "failed" | "unconfirmed" };
 
 export async function readLinks(call: Call, documentId: string): Promise<LinksRead> {
   try {
@@ -23,17 +23,20 @@ export async function readLinks(call: Call, documentId: string): Promise<LinksRe
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id) => b.includes(id));
 
 /** The write replaces the whole list, so it goes out only while the server still holds the list the teacher started from. */
-export async function saveLinks(call: Call, documentId: string, criterionId: string, from: readonly string[], passages: readonly string[]): Promise<LinksSave> {
+export async function saveLinks(call: Call, documentId: string, criterionId: string, rubricVersion: number, expectedSubmissionId: string | null, from: readonly string[], passages: readonly string[]): Promise<LinksSave> {
   const now = await readLinks(call, documentId);
   if (now.kind !== "ready") return { kind: now.kind === "signedOut" ? "signedOut" : "failed" };
+  // The latest rubric can reuse both the criterion id and its exact selection.
+  if (now.rubricVersion !== rubricVersion) return { kind: "otherVersion", read: now };
   const held = now.links.get(criterionId);
   if (held === undefined) return { kind: "gone" };
   if (same(held, passages)) return { kind: "saved", passages: held };
   if (!same(held, from)) return { kind: "changed", links: now.links };
-  const sent = await settleWrite(() => call("teacher.work-rubric-passages.put", { params: { documentId, criterionId }, query: undefined, body: { passages: [...passages] } }),
+  const sent = await settleWrite(() => call("teacher.work-rubric-passages-for-version.put", { params: { documentId, criterionId }, query: undefined, body: { passages: [...passages], expectedSubmissionId, expectedRubricVersion: rubricVersion } }),
     { expected: (r) => r.body.criterionId === criterionId && same(r.body.passages, passages) });
   if (sent.kind === "done") return { kind: "saved", passages: sent.result.body.passages };
   if (sent.kind === "unconfirmed") return sent;
+  if (sent.status === 409) return { kind: "conflict" };
   return { kind: sent.status === 401 ? "signedOut" : sent.status === 404 ? "gone" : "failed" };
 }
 

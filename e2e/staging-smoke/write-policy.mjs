@@ -9,8 +9,9 @@
 //   on to the provider's logout, so the provider's own logout form is aborted
 //   like any other write.
 //
-// Two reads are a POST too: their ids go in the body so that they never land
-// in a URL, and the server only reads (READ_POSTS).
+// Some reads are a POST too: their ids go in the body so that they never land
+// in a URL. Replay and its summary are scoped to the student's selected work,
+// since the same routes record openings when the caller is a teacher.
 //
 // Limit: the guard is a Playwright context route, which sees HTTP requests
 // only. It does not see WebSocket frames (that would need routeWebSocket); the
@@ -25,6 +26,8 @@ const SIGN_IN_PATH = /^\/interaction\/[A-Za-z0-9_-]+\/login$/;
 
 /** The web app's sign-out route (auth.logout.post), the one write on the staging web origin. */
 export const LOGOUT_PATH = '/api/v1/auth/logout';
+export const REPLAY_PATH = '/api/v1/evidence/replay';
+const PROCESS_SUMMARY_PATH = '/api/v1/process-summary';
 
 /**
  * Reads the server takes as a POST (Institution_server, "a reading, a check or a preview" in
@@ -40,8 +43,10 @@ export const READ_POSTS = Object.freeze([
  * @param {string} method HTTP method as the browser sends it
  * @param {string} url absolute URL of the request
  * @param {string} webOrigin origin of the staging web app
+ * @param {string | null} [studentReplayDocumentId] demo student's selected work, only during their replay smoke
+ * @param {string | null} [body] the captured request body, never reported
  */
-export function requestAllowed(method, url, webOrigin) {
+export function requestAllowed(method, url, webOrigin, studentReplayDocumentId = null, body = null) {
   const verb = String(method).toUpperCase();
   if (SAFE_METHODS.includes(verb)) return true;
   if (verb !== 'POST') return false;
@@ -52,8 +57,24 @@ export function requestAllowed(method, url, webOrigin) {
     return false;
   }
   if (target.protocol !== 'https:' || target.search !== '') return false;
-  if (target.origin === new URL(webOrigin).origin) return target.pathname === LOGOUT_PATH || READ_POSTS.includes(target.pathname);
+  if (target.origin === new URL(webOrigin).origin) {
+    if (target.pathname === LOGOUT_PATH || READ_POSTS.includes(target.pathname)) return true;
+    return studentReplayDocumentId !== null &&
+      target.href === `${target.origin}${target.pathname}` &&
+      (target.pathname === REPLAY_PATH || target.pathname === PROCESS_SUMMARY_PATH) &&
+      namesReplayDocument(body, studentReplayDocumentId);
+  }
   return SIGN_IN_PATH.test(target.pathname);
+}
+
+/** @param {string | null} body @param {string} documentId */
+function namesReplayDocument(body, documentId) {
+  if (body === null) return false;
+  try {
+    return JSON.parse(body)?.documentId === documentId;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -8,6 +8,7 @@ import { LookPage } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { Drawing, type ToolKind } from "../tool/Drawing";
 import { Sheet, fill } from "../tool/Tool";
+import { useRemembered } from "../tool/remember";
 import styles from "../tool/tool.module.css";
 import { lookUpDoi, type DoiLookup } from "./data";
 import { izvjestajMessages } from "../izvjestaj/messages.hr";
@@ -57,8 +58,8 @@ const LOOKUP_TEXT: Record<Exclude<DoiLookup["status"], "found">, string> = {
 };
 
 function CitationTool() {
-  const [type, setType] = useState<CitationInput["type"]>("knjiga");
-  const [style, setStyle] = useState<OfferedStyle>("autor-godina");
+  const [type, setType] = useRemembered<CitationInput["type"]>("sourceType", "knjiga", SOURCE_TYPES);
+  const [style, setStyle] = useRemembered<OfferedStyle>("style", "autor-godina", CITATION_STYLES);
   const [values, setValues] = useState<CitationInput>({ type: "knjiga" });
   const [doi, setDoi] = useState("");
   const [lookup, setLookup] = useState<"idle" | "busy" | DoiLookup["status"]>("idle");
@@ -120,7 +121,7 @@ const WIDE: ReadonlySet<string> = new Set(["authors", "title", "container", "url
 
 function BibliographyTool() {
   const [raw, setRaw] = useState("");
-  const [sort, setSort] = useState<BibSortMode>("alphabetical");
+  const [sort, setSort] = useRemembered<BibSortMode>("sort", "alphabetical", ["alphabetical", "appearance"]);
   const result = tidyBibliography(raw, sort);
   return (
     <Desk title={t.bibliography.heading} form={
@@ -154,10 +155,11 @@ function BibliographyTool() {
 }
 
 const UNITS = templateUnits();
+const UNIT_IDS = ["", ...UNITS.map((u) => u.id)];
 
 function TitlePageTool() {
-  const [unit, setUnit] = useState("");
-  const [level, setLevel] = useState<Level>("seminar");
+  const [unit, setUnit] = useRemembered<string>("unit", "", UNIT_IDS);
+  const [level, setLevel] = useRemembered<Level>("level", "seminar", LEVELS);
   const [v, setV] = useState<Record<string, string>>({ place: "", year: String(new Date().getFullYear()) });
   const f = t.titlePage.fields;
   const [templates, setTemplates] = useState<"loading" | "ready" | "failed">(templatesHeavyLoaded() ? "ready" : "loading");
@@ -212,7 +214,7 @@ function TitlePageTool() {
 }
 
 function StatementTool() {
-  const [kind, setKind] = useState<StatementHeading>("Izjava o izvornosti");
+  const [kind, setKind] = useRemembered<StatementHeading>("statement", "Izjava o izvornosti", STATEMENT_KINDS);
   const [v, setV] = useState<Record<string, string>>({ workType: "Seminarski rad" });
   const f = t.statement.fields;
   const result = composeStatement({ heading: kind, author: v.author, workType: v.workType, title: v.title, place: v.place, date: v.date, jmbag: v.jmbag });

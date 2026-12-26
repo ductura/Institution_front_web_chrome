@@ -28,6 +28,13 @@ afterEach(() => {
 });
 
 describe("N-10 SummaryPage", () => {
+  it("keeps the limits outside the folded data", async () => {
+    const host = await show(fakeN10Port());
+    const limits = host.querySelector("details[data-record-limits]");
+    expect(limits?.textContent).toContain("tko je sjedio za uređajem");
+    expect(limits?.parentElement?.closest("details")).toBeNull();
+  });
+
   it("shows a skeleton while the summary loads", async () => {
     const never = () => new Promise<never>(() => {});
     const host = await show({ summary: never, details: never, versions: never });
@@ -40,6 +47,7 @@ describe("N-10 SummaryPage", () => {
     let calls = 0;
     const port = { ...fakeN10Port(), summary: async () => (++calls === 1 ? { kind: "unavailable" as const } : (await fakeN10Port().summary("d1"))) };
     const host = await show(port);
+    expect(host.querySelector("details[data-record-limits]")).not.toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       "Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.");
     await act(async () => { host.querySelector("button")!.click(); });

@@ -1,0 +1,23 @@
+/* The dates of a mentorship on one standing line, the same for the mentor and the student. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dates { display: grid; gap: 10px; min-width: 0; max-width: 620px; }
+.dates > h2 { margin: 0; font: 600 15.5px/1.4 var(--ff-ui); letter-spacing: 0; }
+.line { --rail: color-mix(in srgb, var(--ink-3) 45%, transparent); display: grid; }
+.rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.rows > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; padding: 0 0 16px 28px; line-height: 1.45; }
+.rows > li::before { content: ""; position: absolute; left: 6px; top: 7px; bottom: -7px; width: 1px; background: var(--rail); }
+.rows[data-list="past"] > li::before { background: var(--accent); }
+.rows[data-list="ahead"] > li:last-child::before { display: none; }
+/* The mark of the kind: a deadline is a full square, a stage a full dot, consultations an open dot. */
+.rows > li::after { content: ""; box-sizing: border-box; position: absolute; left: 1px; top: 5px; width: 11px; height: 11px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
+.rows > li[data-kind="deadline"]::after { border-radius: 2px; }
+.rows > li[data-kind="consultation"]::after { background: var(--mark-ground, var(--surface)); }
+.rows[data-list="past"] > li::after { opacity: .45; }
+.rows strong { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; }
+.rows time { grid-column: 1; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.away { grid-area: 1 / 2; color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.today { position: relative; padding: 0 0 16px 28px; color: var(--accent); }
+.today::before { content: ""; position: absolute; left: 6px; top: 7px; bottom: -7px; width: 1px; background: var(--rail); }
+.today::after { content: ""; position: absolute; left: 1.5px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.today:last-of-type:has(+ h3 + .none)::before { display: none; }
+.none { padding-left: 28px; color: var(--ink-3); }

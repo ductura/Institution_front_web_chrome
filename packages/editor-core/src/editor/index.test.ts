@@ -50,7 +50,7 @@ const PUBLIC_NAMES = [
     // a stored document put in place is not text the author entered (ORIG-VRSTA-WEB)
     "isStoredLoad",
     // the marks of a change, kept by the transaction's identity, not as a meta (ORIG-REGISTAR-WEB)
-    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asStudioImport", "isCitationForm",
+    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asOrdinaryImport", "asStudioImport", "isCitationForm",
     "isFindReplaceTransaction",
     // a phrase dictated through our own server is input without a key (DIKTAT-GOVOR-WEB-LOGIKA)
     "asDictation", "isDictation",

@@ -20,6 +20,8 @@ export const pasteWhatHr = {
   notedKept: "Bilješka je dodana uz izvor. Tekst se u međuvremenu promijenio, pa je ostao u radu.",
   noSources: "Najprije dodajte izvor kojem bilješka pripada.",
   failed: "Bilješku nije moguće dodati. Pokušajte ponovno.",
+  stashFull: "Isječci su puni. Tekst je ostao u radu.",
+  embedded: "Isječak ne može sadržavati umetke. Tekst je ostao u radu.",
   stashFailed: "Tekst nije moguće odložiti na ovom uređaju.",
   stale: "Tekst se u međuvremenu promijenio. Označite ga i odaberite ponovno.",
 } as const;

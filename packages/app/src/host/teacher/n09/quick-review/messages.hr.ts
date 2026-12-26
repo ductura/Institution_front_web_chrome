@@ -1,5 +1,12 @@
 export const quickReviewMessages = {
   title: "Brzi pregled",
+  captions: "Pregled s titlovima (3 min)",
+  captionHint: "Izbor zabilježenih promjena. Kratki radovi završavaju ranije. Stanke i dodatne oznake mogu produljiti pregled.",
+  citation: "Promjena broja navoda u dijelu rada",
+  references: "Promjena popisa izvora",
+  structure: "Promjena strukture",
+  resolution: "Riješen sukob verzija",
+  submitted: "Predaja rada",
   compactTitle: "Ukratko",
   hint: "Izbor promjena od početka do kraja. Kratki radovi mogu završiti ranije.",
   durations: [[30, "30 sekundi"], [60, "1 minuta"], [180, "3 minute"]],
