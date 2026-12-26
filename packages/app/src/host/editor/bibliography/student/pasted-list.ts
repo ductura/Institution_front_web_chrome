@@ -1,8 +1,10 @@
+import { referencesHeading } from "../../lekta-core/references-heading";
 import type { Node } from "@tiptap/pm/model";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { toDocumentSource, type Author, type RefRecord } from "./import-refs";
 
-export type CitationPosition = { from: number; to: number };
+// An absent page means "jump only". An empty page is a whole citation without a locator.
+export type CitationPosition = { from: number; to: number; page?: string };
 type Source = Record<string, unknown>;
 export type ListRow = { line: string } & (
   | { problem: "unrecognized" | "duplicate" | "invalid" }
@@ -62,13 +64,13 @@ function citationGroup(inner: string, open: number) {
   for (const raw of members) {
     const member = raw.trim();
     const label = member.replace(/\s+/gu, " ");
-    const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)\d+(?: ?[–-] ?\d+)?)?$/u.exec(label);
+    const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)(\d+(?: ?[–-] ?\d+)?))?$/u.exec(label);
     if (!match) return [];
     const key = authorKey(match[1]!.replace(" & ", " i "), match[2]);
     // A standalone citation owns both parentheses. Siblings share them.
     const from = members.length === 1 ? open : cursor + raw.indexOf(member);
     const to = from + (members.length === 1 ? inner.length + 2 : member.length);
-    results.push({ key, from, to });
+    results.push({ key, from, to, page: members.length === 1 ? match[3] ?? "" : undefined });
     cursor += raw.length + 1;
   }
   return results;
@@ -78,17 +80,28 @@ function citationGroup(inner: string, open: number) {
 // but an inline atom or a paragraph boundary must never be crossed.
 function citationPositions(work: string | Node) {
   const positions = new Map<string, CitationPosition[]>();
-  function scan(text: string, start: number) {
+  function scan(text: string, start: number, canLink = false) {
+    let cursor = 0, depth = 0;
     for (const group of text.matchAll(/\(([^()\r\n\u2028\u2029]+)\)/gu)) {
-      for (const { key, from, to } of citationGroup(group[1]!, start + group.index)) {
+      // A match inside a parenthetical note is useful for navigation only.
+      for (; cursor < group.index; cursor++) {
+        if (text[cursor] === "(") depth++;
+        if (text[cursor] === ")") depth = Math.max(0, depth - 1);
+      }
+      cursor += group[0].length;
+      for (const { key, from, to, page } of citationGroup(group[1]!, start + group.index)) {
         const hits = positions.get(key) ?? [];
-        hits.push({ from, to });
+        hits.push(canLink && !depth && page !== undefined ? { from, to, page } : { from, to });
         positions.set(key, hits);
       }
     }
   }
-  if (typeof work === "string") scan(work, 0);
-  else work.descendants((node, pos) => {
+  if (typeof work === "string") { scan(work, 0); return positions; }
+  const references = referencesHeading(work.children.map((node) => ({
+    kind: node.type.name, text: node.type.name === "heading" ? node.textContent : "",
+  })));
+  work.descendants((node, pos, parent, index) => {
+    const canLink = parent === work && node.type.name === "paragraph" && (references < 0 || index < references);
     if (!node.isTextblock) return;
     let run = "";
     let start = 0;
@@ -97,11 +110,11 @@ function citationPositions(work: string | Node) {
         if (!run) start = pos + 1 + offset;
         run += child.text;
       } else {
-        scan(run, start);
+        scan(run, start, canLink);
         run = "";
       }
     });
-    scan(run, start);
+    scan(run, start, canLink);
     return false;
   });
   return positions;

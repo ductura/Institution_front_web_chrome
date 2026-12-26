@@ -1,19 +1,22 @@
 import { Button, Checkbox } from "@ductura/ui";
+import { closeHistory } from "@tiptap/pm/history";
+import { canLink, planLink, type Candidate } from "./link-candidate";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
-import { previewList, type ListRow, type CitationPosition } from "./pasted-list";
+import { previewList, type ListRow } from "./pasted-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
 import styles from "./StudentBibliography.module.css";
 
-type Candidates = { doc: Editor["state"]["doc"]; hits: Array<CitationPosition & { title: string }> };
+type Candidates = { doc: Editor["state"]["doc"]; hits: Candidate[] };
 type Review = { doc: Editor["state"]["doc"]; rows: ListRow[] };
 
 export function PastedList({ editor, text, limit }: { editor: Editor; text: string; limit: number }) {
   const [review, setReview] = useState<Review | null>(null);
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  const notice = useRef<HTMLParagraphElement>(null);
   const [message, setMessage] = useState("");
   useEffect(() => {
     setReview(null);
@@ -52,7 +55,7 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
     if (doc.content.eq(review.doc.content)) {
       const hits = review.rows.flatMap((row, i) => {
         if (!("source" in row) || !selected.includes(i) || row.ambiguous) return [];
-        return row.positions.map((range) => ({ ...range, title: String(row.source.title) }));
+        return row.positions.map((range) => ({ ...range, sourceId: String(row.source.id), title: String(row.source.title) }));
       });
       if (hits.length) setCandidates({ doc, hits: hits.sort((a, b) => a.from - b.from) });
     }
@@ -62,8 +65,12 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
 
   return <div className={styles.fileSummary}>
     <Button tone="quiet" disabled={!text.trim()} onClick={check}>{t.checkList}</Button>
-    {message && <p role="status">{message}</p>}
-    {candidates && <CandidatePreview editor={editor} candidates={candidates} />}
+    {message && <p ref={notice} tabIndex={-1} role="status">{message}</p>}
+    {candidates && <CandidatePreview editor={editor} candidates={candidates} onLinked={(next) => {
+      setMessage(t.linked);
+      notice.current?.focus();
+      setCandidates(next.hits.length ? next : null);
+    }} />}
     {review && <>
       <p>{t.listNote}</p>
       <ol>{review.rows.map((row, i) => <li key={i}>
@@ -78,11 +85,18 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
   </div>;
 }
 
-function CandidatePreview({ editor, candidates }: { editor: Editor; candidates: Candidates }) {
+function CandidatePreview({ editor, candidates, onLinked }: {
+  editor: Editor; candidates: Candidates; onLinked: (next: Candidates) => void;
+}) {
+  const result = useRef<HTMLParagraphElement>(null);
+  const [preview, setPreview] = useState("");
+  useEffect(() => { if (preview) result.current?.focus(); }, [preview]);
+  const [failed, setFailed] = useState(false);
   const [index, setIndex] = useState(0);
   const [stale, setStale] = useState(false);
   const { doc, hits } = candidates;
-  const { from, to, title } = hits[index]!;
+  const hit = hits[index]!;
+  const { from, to, title } = hit;
   const block = doc.resolve(from);
   const before = doc.textBetween(Math.max(block.start(), from - 65), from, " ", "…");
   const after = doc.textBetween(to, Math.min(block.end(), to + 65), " ", "…");
@@ -101,6 +115,29 @@ function CandidatePreview({ editor, candidates }: { editor: Editor; candidates: 
     editor.commands.focus(undefined, { scrollIntoView: false });
   }
 
+  function link(confirm: boolean) {
+    if (!current()) return;
+    const plan = editor.isEditable && planLink(editor.state, hit);
+    if (!plan || (confirm && preview !== plan.text)) {
+      setPreview("");
+      return setFailed(true);
+    }
+    setFailed(false);
+    if (!confirm) return setPreview(plan.text);
+    editor.view.dispatch(plan.tr);
+    const applied = editor.state.doc;
+    if (!applied.eq(plan.tr.doc)) {
+      setPreview("");
+      return setFailed(true);
+    }
+    editor.view.dispatch(closeHistory(editor.state.tr));
+    setPreview("");
+    setIndex(0);
+    onLinked({ doc: applied, hits: hits.filter((item) => item !== hit).map((item) => ({
+      ...item, from: plan.tr.mapping.map(item.from), to: plan.tr.mapping.map(item.to),
+    })) });
+  }
+
   if (stale) return <p role="status">{t.outdatedPossible}</p>;
   return <div className={styles.content}>
     <p>{t.reviewPossible}</p>
@@ -108,9 +145,20 @@ function CandidatePreview({ editor, candidates }: { editor: Editor; candidates: 
       <strong>{t.possibleCitation(index + 1, hits.length)}, {title}</strong>
       <p>{before}<mark>{doc.textBetween(from, to)}</mark>{after}</p>
     </div>
-    {hits.length > 1 && <Button tone="quiet" onClick={() => {
-      if (current()) setIndex((index + 1) % hits.length);
-    }}>{t.nextPossible}</Button>}
-    <Button onClick={(event) => jump(event.currentTarget.closest("dialog"))}>{t.showPossible}</Button>
+    {failed && <p role="alert">{t.linkUnavailable}</p>}
+    {preview ? <>
+      <p ref={result} tabIndex={-1} role="status">{t.linkResult}<br /><strong>{preview}</strong></p>
+      <Button onClick={() => link(true)}>{t.linkConfirm}</Button>
+      <Button tone="quiet" onClick={() => setPreview("")}>{t.linkCancel}</Button>
+    </> : <>
+      {!editor.isDestroyed && editor.state.doc === doc && canLink(editor.state, hit)
+        ? <Button tone="quiet" onClick={() => link(false)}>{t.inspectLink}</Button>
+        : <small>{t.jumpOnly}</small>}
+      {hits.length > 1 && <Button tone="quiet" onClick={() => {
+        setFailed(false);
+        if (current()) setIndex((index + 1) % hits.length);
+      }}>{t.nextPossible}</Button>}
+      <Button onClick={(event) => jump(event.currentTarget.closest("dialog"))}>{t.showPossible}</Button>
+    </>}
   </div>;
 }

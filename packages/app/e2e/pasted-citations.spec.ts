@@ -73,3 +73,44 @@ for (const [width, fromWork] of [[390, false], [1440, false], [390, true]] as co
     expect(submissions).toEqual([]);
   });
 }
+
+for (const width of [390, 1440]) {
+  test(`ED-POB-110: explicitly link one citation and undo it separately at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const editor = await openInEditor(page, (await longWork()).document);
+    const block = editor.locator("p").filter({ hasText: "Završni ogledni odlomak." }).first();
+    await block.click({ position: { x: 30, y: 8 } });
+    await page.keyboard.press("Home");
+    const sentence = "Vidi (Primjer, 2022: 3-4). ";
+    await page.keyboard.type(sentence);
+    await expect(block).toContainText(sentence.trim());
+    const before = await block.textContent();
+    const sources = width < 600
+      ? page.getByRole("tab", { name: /^Izvori/ })
+      : page.locator('[role="tab"][data-group="sources"]');
+    if (!await sources.isVisible()) await page.getByRole("button", { name: "Mentor", exact: true }).first().click();
+    await sources.click();
+    await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+    await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+    await dialog.getByRole("textbox").fill("Primjer, A. (2022). Ogledna knjiga. Grad: Nakladnik.");
+    await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+    await dialog.getByRole("button", { name: "Pregledaj povezivanje" }).click();
+    await expect(dialog.getByText("Ovako će navod izgledati u radu")).toBeFocused();
+    expect(await block.textContent()).toEqual(before);
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Zamijeni označeni tekst navodom" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toContainText("Navod je povezan s izvorom.");
+    await expect(block.locator("[data-citation]")).toHaveAttribute("data-locator", "3-4");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await editor.focus();
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => block.textContent()).toEqual(before);
+    await expect(block.locator("[data-citation]")).toHaveCount(0);
+  });
+}

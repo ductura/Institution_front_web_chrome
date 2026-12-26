@@ -6,6 +6,8 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { createEditorExtensionsV2 } from "@/editor";
+import { citationLabelPlugin } from "../../sources-mention/citation-labels";
+import { citationStyleOf, DEFAULT_STYLE_ID } from "../../citation-styles/catalog";
 import { ImportRefs } from "./StudentBibliographyHost";
 import { previewList } from "./pasted-list";
 import { bibliographyStudentHr as t } from "./messages.hr";
@@ -351,4 +353,81 @@ it("adds only the last available source and blocks a second import at the docume
   expect(host.textContent).toContain(t.listCapacity(0));
   await click(t.addSelected(1));
   expect(editor.state.doc).toBe(full);
+});
+
+async function linkable(body: string) {
+  const panel = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: body }] },
+  ] });
+  panel.editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(DEFAULT_STYLE_ID)!));
+  await act(async () => panel.host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await panel.click(t.addSelected(1));
+  return panel;
+}
+
+it("links only after a separate preview and confirmation and keeps punctuation, locator and the import on undo", async () => {
+  const body = "Usp. 📖 (Primjer, 2022: 3–4), zatim (Primjer, 2022).";
+  const { host, editor, click } = await linkable(body);
+  const original = editor.state.doc;
+  await click(t.inspectLink);
+  expect(host.textContent).toContain(t.linkResult);
+  await click(t.linkCancel);
+  expect(editor.state.doc).toBe(original);
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.linked);
+  expect(host.textContent).not.toContain(t.listAdded(1));
+  const first = editor.state.doc;
+  const id = first.attrs.sources[0].id;
+  expect(first.firstChild!.toJSON().content).toMatchObject([
+    { text: "Usp. 📖 " }, { type: "citation", attrs: { sourceId: id, locator: "3–4" } }, { text: ", zatim (Primjer, 2022)." },
+  ]);
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(editor.state.doc.firstChild!.child(3).attrs).toMatchObject({ sourceId: id, locator: null });
+  expect(host.querySelector("mark")).toBeNull();
+  act(() => { editor.commands.undo(); });
+  expect(editor.state.doc.eq(first)).toBe(true);
+  act(() => { editor.commands.undo(); });
+  expect(editor.state.doc.eq(original)).toBe(true);
+});
+
+it("retains a rejected link for retry and rechecks the document at confirmation", async () => {
+  const { host, editor, click } = await linkable(text);
+  let locked = true;
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !locked || !tr.docChanged }));
+  const original = editor.state.doc;
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.linkUnavailable);
+  expect(editor.state.doc).toBe(original);
+  locked = false;
+  await click(t.inspectLink);
+  act(() => { editor.commands.insertContentAt(1, "Novi tekst. "); });
+  const changed = editor.state.doc;
+  await click(t.linkConfirm);
+  expect(host.textContent).toContain(t.outdatedPossible);
+  expect(editor.state.doc).toBe(changed);
+});
+
+it("keeps grouped, nested, formatted and bibliography matches for manual review only", async () => {
+  const { host, click, editor } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "(Primjer, 2022; Drugi, 2019). (usp. (Primjer, 2022)). " },
+      { type: "text", text, marks: [{ type: "bold" }] },
+    ] },
+    { type: "heading", attrs: { nodeId: uuid(), level: 1 }, content: [{ type: "text", text: "Literatura" }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+  ] });
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  const original = editor.state.doc;
+  for (let i = 1; i <= 4; i++) {
+    expect(host.textContent).toContain(t.possibleCitation(i, 4));
+    expect(host.textContent).not.toContain(t.inspectLink);
+    expect(host.textContent).toContain(t.showPossible);
+    await click(t.nextPossible);
+  }
+  expect(editor.state.doc).toBe(original);
 });
