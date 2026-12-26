@@ -184,6 +184,7 @@ test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it 
   const dialog = page.getByRole("dialog", { name: "Tablica" });
   await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
   await page.keyboard.type("Ogledne cijene");
   const mine = page.locator('.ProseMirror [data-atom="table"]', { hasText: "Ogledne cijene" });
   const act = async (name: RegExp) => {

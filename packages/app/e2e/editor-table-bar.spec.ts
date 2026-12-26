@@ -70,6 +70,7 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await dialog.locator('[data-square="2,2"]').click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
   for (const [n, text] of ["Mlin", "Godina", "Sintetični mlin", "1901"].entries()) {
     if (n) await page.keyboard.press("Tab");
     await page.keyboard.type(text);
