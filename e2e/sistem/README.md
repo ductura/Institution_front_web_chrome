@@ -51,6 +51,8 @@ Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`.
 | 2/3 | `citiranje-bibliografija` 105, `dvije-kartice-odjava` 14, `k4-puni-tok` 10, `mreza-kaos` 77, `naslovi-navigacija` 4, `prijedlozi-rokova` 4 | 214 | Canonical server responses |
 | 3/3 | `navigacija-odredista` 99, `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 222 | Proračun brzine |
 
+U dio 2/3 nakon tog mjerenja dodan je `reprodukcija-sukob` (R-131). Na novom oglednom radu provjerava zaključavanje druge kartice i sukob nakon rada bez mreže u drugom profilu istog studenta. Nakon studentova odabira verzije s poslužitelja i nastavka pisanja provjerava potvrđene segmente i reprodukciju za obje uloge. Samostalno se pokreće naredbom `pnpm test:sistem reprodukcija-sukob`.
+
 Što mora ostati zajedno:
 
 - `zlatni-put-1-student` i `zlatni-put-2-mentor`, tim redom: INT-04 čita predaju iz INT-03 na istoj bazi. Playwright datoteke jednog dijela pokreće po imenu.
