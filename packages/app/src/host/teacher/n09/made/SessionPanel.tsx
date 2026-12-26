@@ -142,8 +142,8 @@ function Session({ format, player, changes, place, current, blocked, groups: all
   useEffect(() => {
     const box = frame.current, block = shown?.blockId == null ? null : box?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(shown.blockId)}"]`);
     if (!box || !block) return;
-    const top = block.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    if (top < 0 || top + Math.min(block.offsetHeight, box.clientHeight) > box.clientHeight) box.scrollTop += top - box.clientHeight / 3;
+    const blockTop = block.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (blockTop < 0 || blockTop + Math.min(block.offsetHeight, box.clientHeight) > box.clientHeight) box.scrollTop += blockTop - box.clientHeight / 3;
   }, [shown, at]);
 
   const go = (to: number) => { setPlaying(false); setAt(to); };

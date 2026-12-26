@@ -43,17 +43,17 @@ export default function PeriodWindow({ groups, columns, by, period, onPeriod, ch
     <Dialog open page sheet title={`${group.label}, ${m.sessionsOfPeriod(group.sessions.length, numbersOf(group))}`} onClose={onClose}>
       <div className={styles.bar}>
         <div className={styles.arrows}>
-          <Button tone="quiet" aria-label={m.window.previous} title={m.window.previous} disabled={before === null} onClick={() => go(before)}>←</Button>
-          <Button tone="quiet" aria-label={m.window.next} title={m.window.next} disabled={after === null} onClick={() => go(after)}>→</Button>
+          <Button tone="quiet" aria-label={m.periodPicker.previous} title={m.periodPicker.previous} disabled={before === null} onClick={() => go(before)}>←</Button>
+          <Button tone="quiet" aria-label={m.periodPicker.next} title={m.periodPicker.next} disabled={after === null} onClick={() => go(after)}>→</Button>
         </div>
-        <div className={styles.only}><Checkbox label={m.window.only} checked={only} onChange={() => { setOnly(!only); onChoose(null); }} /></div>
+        <div className={styles.only}><Checkbox label={m.periodPicker.only} checked={only} onChange={() => { setOnly(!only); onChoose(null); }} /></div>
         <form className={styles.find} onSubmit={find}>
-          <label>{m.window.number}<input inputMode="numeric" value={number} aria-invalid={unknown || undefined} aria-describedby={unknown ? "broj-sesije-greska" : undefined} onChange={(e) => { setNumber(e.target.value); setUnknown(false); }} /></label>
-          <Button tone="secondary" type="submit">{m.window.go}</Button>
-          {unknown && <span id="broj-sesije-greska" role="alert">{m.window.unknown(columns.length)}</span>}
+          <label>{m.periodPicker.number}<input inputMode="numeric" value={number} aria-invalid={unknown || undefined} aria-describedby={unknown ? "broj-sesije-greska" : undefined} onChange={(e) => { setNumber(e.target.value); setUnknown(false); }} /></label>
+          <Button tone="secondary" type="submit">{m.periodPicker.go}</Button>
+          {unknown && <span id="broj-sesije-greska" role="alert">{m.periodPicker.unknown(columns.length)}</span>}
         </form>
       </div>
-      {here.length === 0 ? <p className={styles.none}>{m.window.none}</p>
+      {here.length === 0 ? <p className={styles.none}>{m.periodPicker.none}</p>
         : <SessionColumns columns={rescaled(here, by)} by={by} total={columns.length} chosen={chosen} onChoose={onChoose} length={duration}>{children}</SessionColumns>}
     </Dialog>
   );

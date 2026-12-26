@@ -222,7 +222,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     const workPath = await enrolFirstCourseAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
 
-    await test.step('Prazan rad ima papir i pregled bez izmišljenih sesija', async () => {
+    await test.step('Prazan rad ima papir i pregled bez sesija', async () => {
       const blank = await studentContext.newPage();
       await blank.goto(`${workPath}/reprodukcija`);
       const empty = blank.locator('[data-empty-replay]');
