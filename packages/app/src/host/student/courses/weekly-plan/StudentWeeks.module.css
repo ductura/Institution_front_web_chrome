@@ -11,7 +11,6 @@
 
 .weeks>li{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr);gap:4px 18px;align-items:start;padding:11px 10px;border-bottom:1px solid var(--line)}
 .weeks>li:last-child{border-bottom:0}
-.weeks>li[data-now]{box-shadow:inset 2px 0 0 var(--accent)}
 .weeks>li>div>h3{font:600 14.5px/1.4 var(--ff-ui)}
 .weeks .now{color:var(--accent);font-size:13px;font-weight:600}
 .weeks ul{scroll-margin-top:96px;border-radius:4px}

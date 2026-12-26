@@ -63,7 +63,7 @@
 /* The notifications form is the shell's own (the bell opens the same one), so its fields are laid out from here. */
 .desk .notices>p:first-child{margin-top:6px;color:var(--ink-3);font-size:14px}
 .notices :is(form,section,[role=group])>div{padding:4px 0;border-bottom:1px solid var(--line)}
-.notices{--cta-fill:var(--lift);--cta-fill-hover:var(--hover);--cta-fill-ink:var(--ink);--cta-fill-glow:transparent}
+.notices{--cta-fill:var(--lift);--cta-fill-hover:var(--hover);--cta-fill-ink:var(--ink);--cta-fill-glow:transparent;--cta-edge:transparent}
 .notices>form{margin-top:14px;border-top:1px solid var(--line)}
 .notices label:has(input){display:flex;flex-direction:row-reverse;justify-content:space-between;font-size:14.5px}
 .notices label>input{width:20px;height:20px;flex:none}

@@ -169,12 +169,12 @@
 
 .primary {
   background: var(--cta-fill, var(--accent));
-  border: 1px solid var(--cta-fill, var(--accent));
+  border: 1px solid var(--cta-edge, var(--cta-fill, var(--accent)));
 }
 
 .primary:hover {
   background: var(--cta-fill-hover, var(--accent-hover));
-  border-color: var(--cta-fill-hover, var(--accent-hover));
+  border-color: var(--cta-edge, var(--cta-fill-hover, var(--accent-hover)));
 }
 
 .outline {
