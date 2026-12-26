@@ -11,7 +11,7 @@ import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../..
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
 import { restorableVersions } from "../../student/document-history/restore/model";
 import type { Restoring } from "../../student/document-history/restore/use-restore";
-import type { TimeMachinePort, Version } from "../../student/time-machine/model";
+import type { TimeMachinePort } from "../../student/time-machine/model";
 import { useRegion } from "../../settings/region/use-region";
 import { historyReplayLink } from "../../shared/replay-entry/entry";
 import type { PageFormat } from "@/components/editor/pages/page-format";
@@ -19,11 +19,11 @@ import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
 import { ChangePaper, TextPaper } from "./VersionPaper";
-import { historyRows, type HistoryRow } from "./work-history";
+import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 
-type List = { readonly versions: readonly Version[]; readonly more: boolean } | "failed" | "signedOut" | null;
+type List = VersionPages | "failed" | "signedOut" | null;
 type Unread = "loading" | "failed" | "signedOut" | "unreadable";
 type Text = WorkBlocks | Unread;
 type Shown = { readonly row: HistoryRow; readonly text: Text };
@@ -53,12 +53,21 @@ export type WorkHistoryDialogProps = {
   readonly children?: ReactNode;
 };
 
+/** A list read again keeps the older pages already asked for; a read that failed hides the list and says so. */
+const again = (now: List, next: Exclude<List, null>): List =>
+  (now === null || typeof now === "string" || typeof next === "string" ? next : refreshed(now, next));
+
 type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionChange };
 
 export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, children }: WorkHistoryDialogProps) {
-  const { region } = useRegion("hr");
+  const { region, date } = useRegion("hr");
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
+  const [older, setOlder] = useState<"idle" | "loading" | "failed" | "done">("idle");
+  const [day, setDay] = useState("");
+  /** Grows when the list starts over (opened again, another work), so an older page asked for before that is dropped. */
+  const session = useRef(0);
+  const doneNote = useRef<HTMLParagraphElement>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [compared, setCompared] = useState<Compared | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -78,6 +87,9 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
+    session.current += 1;
+    setOlder("idle");
+    setDay("");
     setList(null);
     setShown(null);
     setCompared(null);
@@ -95,9 +107,29 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     seen.current = round;
     if (!open) return undefined;
     let live = true;
-    void readList().then((next) => { if (live) setList(next); });
+    void readList().then((next) => { if (live) setList((now) => again(now, next)); });
     return () => { live = false; };
   }, [open, readList, round]);
+
+  const loadOlder = async () => {
+    if (list === null || typeof list === "string" || port.older === undefined || older === "loading") return;
+    const current = session.current;
+    setOlder("loading");
+    let read: Awaited<ReturnType<TimeMachinePort["versions"]>> = { kind: "unavailable" };
+    try {
+      read = await port.older(documentId, Math.min(...list.versions.map((v) => v.revision)));
+    } catch {
+      // The versions already read stay, and the button asks again.
+    }
+    if (current !== session.current) return;
+    if (read.kind === "signedOut") setList("signedOut");
+    if (read.kind !== "ready") { setOlder("failed"); return; }
+    const page = { versions: read.versions, more: read.more === true };
+    setList((now) => (now === null || typeof now === "string" ? now : withOlder(now, page)));
+    setOlder(page.more ? "idle" : "done");
+  };
+  // The button goes with the last page; the focus goes to what says so, not out of the window.
+  useEffect(() => { if (older === "done") doneNote.current?.focus(); }, [older]);
 
   const savePoint = async () => {
     const name = (naming ?? "").trim();
@@ -113,7 +145,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
         const read = await readList();
         let listed = false;
         if (typeof read !== "string") {
-          setList(read);
+          setList((now) => again(now, read));
           listed = historyRows(read.versions, read.more).some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
         }
         note = done.kind === "alreadySaved" ? { text: t.alreadySaved, ok: true }
@@ -176,8 +208,14 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     return href === null ? null : <a className={`${o.soft} ${styles.link}`} href={href}><OglIcon name="CirclePlay" />{t.replayVersion}</a>;
   };
   const rows = list !== null && typeof list !== "string" ? historyRows(list.versions, list.more, region) : [];
-  const sent = rows.filter((row) => row.kind === "submission");
-  const copies = rows.filter((row) => row.kind === "checkpoint");
+  // The day only narrows what is listed; the names above are counted over the whole list.
+  const dates = new Map(list !== null && typeof list !== "string" ? list.versions.map((v) => [`${v.kind}${v.revision}`, date(v.savedMinute)]) : []);
+  const dayOf = (row: HistoryRow) => dates.get(`${row.kind}${row.revision}`) ?? "";
+  const days = [...new Set(rows.map(dayOf))];
+  const chosenDay = days.includes(day) ? day : "";
+  const listed = chosenDay === "" ? rows : rows.filter((row) => dayOf(row) === chosenDay);
+  const sent = listed.filter((row) => row.kind === "submission");
+  const copies = listed.filter((row) => row.kind === "checkpoint");
   const rowList = (shownRows: readonly HistoryRow[]) => (
     <ul className={styles.list}>
       {shownRows.map((row) => (
@@ -259,12 +297,28 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 </button>
                 {replay}
               </div>
+              {days.length > 1 ? (
+                <label className={`${o.field} ${styles.day}`}>
+                  <span>{t.dayFilter}</span>
+                  <select value={chosenDay} onChange={(e) => setDay(e.target.value)}>
+                    <option value="">{t.allDays}</option>
+                    {days.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              {list.more ? (
+                <div className={styles.older}>
+                  <OglNote data-older-versions>{t.more}</OglNote>
+                  {older === "failed" ? <OglNote role="alert">{t.olderFailed}</OglNote> : null}
+                  {port.older === undefined ? null
+                    : <button type="button" className={o.soft} aria-disabled={older === "loading"} onClick={() => void loadOlder()}><OglIcon name="History" />{older === "loading" ? t.loading : t.loadOlder}</button>}
+                </div>
+              ) : older === "done" ? <p ref={doneNote} tabIndex={-1} role="status" className={styles.saveNote}>{t.allLoaded}</p> : null}
               {/* The sample's `showVersionHistory`: the sent versions, then the copies: name, save, their list and one note. */}
               <section aria-labelledby="work-history-list">
                 <h3 id="work-history-list">{t.listTitle}</h3>
-                {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
                 {/* With an older page unread nobody here knows that none was sent; the note above says what is shown. */}
-                {sent.length > 0 ? rowList(sent) : list.more ? null : <div role="status" className={o.empty}>{t.empty}</div>}
+                {sent.length > 0 ? rowList(sent) : chosenDay === "" && list.more ? null : <div role="status" className={o.empty}>{chosenDay === "" ? t.empty : t.emptyDay}</div>}
               </section>
               {canSave || copies.length > 0 ? (
                 <section aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>

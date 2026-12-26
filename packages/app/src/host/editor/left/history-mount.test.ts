@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, createElement, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LeftPanel, type LeftSections } from "@/components/editor/layout-prefs/LeftPanel";
@@ -21,13 +21,29 @@ vi.mock("@/components/editor/LocalDocument", async (original) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement | null = null;
-afterEach(() => { host?.remove(); host = null; });
+const roots: Root[] = [];
+afterEach(() => {
+  act(() => roots.splice(0).forEach(root => root.unmount()));
+  vi.restoreAllMocks();
+  host?.remove();
+  host = null;
+});
 
 async function mount(node: ReactNode) {
   host = document.createElement("div");
   document.body.append(host);
-  await act(async () => { createRoot(host!).render(node); });
+  const root = createRoot(host);
+  roots.push(root);
+  await act(async () => { root.render(node); });
   return host;
+}
+
+async function toggle(section: HTMLDetailsElement) {
+  await act(async () => {
+    const changed = new Promise(resolve => section.addEventListener("toggle", resolve, { once: true }));
+    section.querySelector("summary")!.click();
+    await changed;
+  });
 }
 
 const historyLabel = editorPanelLayoutsHr.leftSections.history;
@@ -57,6 +73,9 @@ describe("Povijest rada in the left panel", () => {
     host?.remove();
     const withHistory = await mount(createElement(LeftPanel, { layout: "a", sections: { history: createElement("p", null, "sadržaj povijesti") }, settings: null, onJump: () => undefined }));
     expect(groups(withHistory)).toContain(historyLabel);
+    const section = withHistory.querySelector<HTMLDetailsElement>('details[data-rail-section="history"]')!;
+    expect(withHistory.textContent).not.toContain("sadržaj povijesti");
+    await toggle(section);
     expect(withHistory.textContent).toContain("sadržaj povijesti");
   });
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
+import { ICONS } from "../../student/look/Look";
 import look from "../../student/look/look.module.css";
 import { Files, Rules, Run, Sheet, ToolPage, Work, figures, fill } from "../tool/Tool";
 import styles from "../tool/tool.module.css";
@@ -11,6 +12,7 @@ import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, repairedName, runPlan, runRepair, unitsOf,
   type Door, type Plan, type PlanOutcome, type Problem, type RepairedView, type RepairOutcome,
 } from "./model";
+import { useRememberedProfile } from "../tool/remember";
 
 function problemText(problem: Problem): string {
   switch (problem.kind) {
@@ -71,6 +73,7 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
 
   // A new choice drops what is shown; a run on the old choice is stopped, not left reading the file.
+  const keepProfile = useRememberedProfile(profiles, (unit, profile) => { setUnitId(unit); setProfileId(profile); });
   const changed = () => {
     run.current += 1;
     if (state.phase === "checking" || state.phase === "repairing") door.cancel();
@@ -122,8 +125,8 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
             <Files name="work" text={t.work.file} hint={fill(t.work.hint, { mb: MAX_FILE_MB })} onFiles={(files) => { setFile(files[0] ?? null); changed(); }} />
           </div>
           <Rules text={t.profile} units={units} unitId={unitId} studies={studies} profileId={profileId}
-            onUnit={(id) => { setUnitId(id); setProfileId(profilesOfUnit(profiles, id)[0]?.id ?? ""); changed(); }}
-            onProfile={(id) => { setProfileId(id); changed(); }} />
+            onUnit={(id) => { const first = profilesOfUnit(profiles, id)[0]?.id ?? ""; setUnitId(id); setProfileId(first); keepProfile(first); changed(); }}
+            onProfile={(id) => { setProfileId(id); keepProfile(id); changed(); }} />
           <Run text={t.check} busy={busy} onRun={() => void check()} stop={t.stop} onStop={stop} status={status}
             again={state.phase === "repairing" || state.phase === "repaired" || (state.phase === "planned" && state.plan.items.length > 0)} />
           <p className={styles.private}>{t.privacy}</p>
@@ -163,7 +166,7 @@ export default function PopravakPage({ title = t.title, toolsHref, door = LEKTA 
             </Sheet>
             <div className={styles.after}>
               <button type="button" className={state.outcome.view.checked?.broken.length ? look.btn : `${look.btn} ${look.main}`}
-                onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}</button>
+                onClick={() => save(file?.name ?? "rad.docx", state.outcome.view.bytes)}>{t.result.download}{state.outcome.view.checked?.broken.length ? ICONS.arrow : null}</button>
             </div>
           </>
         ) : null}

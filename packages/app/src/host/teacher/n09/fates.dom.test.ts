@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+// R-54 in the window: the replay narrowed to what stayed in the work, and to what was discarded. Invented text only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
+import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { fateScopes } from "./fates";
+import { fateMessages as t } from "./fates.messages.hr";
+import { n09Messages as m, trackMessages as tm } from "./messages.hr";
+import { N09Player } from "./ReplayPage";
+import { pickScope, press } from "./settings.fixture";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | null = null;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
+
+const append = (value: string): V3Edit => (state) => state.tr.insertText(value, state.doc.content.size - 1);
+const takeBack = (length: number): V3Edit => (state) => state.tr.delete(state.doc.content.size - 1 - length, state.doc.content.size - 1);
+
+async function mount(edits: readonly V3Edit[]) {
+  const r = await buildRecordV3(edits.map((edit) => [edit]));
+  const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+  if (!player.ok) throw new Error(player.reason);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(N09Player, { player, sessions: [], target: { kind: "step", index: 1 } })));
+  return host.querySelector<HTMLElement>(`[role=dialog][aria-label="${m.popTitle}"]`)!;
+}
+const choices = (pop: HTMLElement) => {
+  press(pop.querySelector<HTMLButtonElement>("[data-rp-scope]")!);
+  return [...pop.querySelectorAll("#rp-scope li button")].map((b) => b.textContent);
+};
+const track = (pop: HTMLElement) => pop.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+it("replays only the changes whose text stayed, or only those that left nothing", async () => {
+  const pop = await mount([append(" Prva."), append(" Odbačeno."), takeBack(10), append(" Druga."), append(" Treća.")]);
+  pickScope(pop, t.discarded);
+  expect(pop.querySelector("[data-rp-scope]")!.textContent).toBe(t.discarded);
+  expect(track(pop).max).toBe("1");
+  expect(pop.querySelector('[role="document"]')!.textContent).toContain("Odbačeno.");
+  pickScope(pop, t.kept);
+  expect(track(pop).max).toBe("3");
+  expect(choices(pop)).toEqual(expect.arrayContaining([`${t.kept}${t.count(3)}`, `${t.discarded}${t.count(1)}`]));
+  press([...pop.querySelectorAll<HTMLButtonElement>("#rp-scope li button")].find((b) => b.textContent === m.scopeChipWhole)!);
+  expect(track(pop).max).toBe("5");
+  expect(pop.querySelector("[data-rp-scope]")!.getAttribute("aria-label")).toBe(tm.scopeLabel(m.scopeChipWhole));
+});
+
+it("offers neither when nothing was discarded", async () => {
+  expect((await mount([append(" Prva."), append(" Druga.")]).then(choices)).join()).not.toContain(t.discarded);
+});
+
+it("replays the discarded insertion even when none of the added text remains", async () => {
+  const text = " Odbačeno.";
+  const pop = await mount([append(text), takeBack(text.length)]);
+  const options = choices(pop);
+  expect(options).toContain(`${t.discarded}${t.count(1)}`);
+  expect(options.join()).not.toContain(t.kept);
+  press([...pop.querySelectorAll<HTMLButtonElement>("#rp-scope li button")].find((b) => b.textContent === `${t.discarded}${t.count(1)}`)!);
+  expect(track(pop).max).toBe("1");
+  expect(pop.querySelector('[role="document"]')!.textContent).toContain(text.trim());
+  pickScope(pop, m.scopeChipWhole);
+  expect(track(pop).max).toBe("2");
+});
+
+it("offers no scopes for absent histories or gaps alone", () => {
+  expect(fateScopes(new Map(), 0)).toEqual([]);
+  expect(fateScopes(new Map([["a", [{ entry: "gap", gap: "not_resumed", beforeIndex: 1 }]]]), 0)).toEqual([]);
+});

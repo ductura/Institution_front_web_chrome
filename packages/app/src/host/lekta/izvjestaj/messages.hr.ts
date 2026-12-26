@@ -38,6 +38,8 @@ export const izvjestajMessages = {
   },
   result: {
     heading: "Izvještaj",
+    savePdf: "Preuzmi kao PDF",
+    savePdfHint: "U prozoru za ispis odaberite „Spremi kao PDF”.",
     forFile: "Datoteka {name}, pravila: {profile}.",
     score: "Ocjena usklađenosti",
     scoreValue: "{score} od 100",
@@ -60,5 +62,5 @@ export const izvjestajMessages = {
     status: { pass: "u redu", warn: "upozorenje", fail: "nije u redu", informational: "informativno", unmeasurable: "nije moguće utvrditi" },
     more: "Prikazano prvih {shown} od {total}.",
   },
-  note: "Izvještaj je informativan i nije službena ocjena rada. Pravila su Lektina tumačenje dokumenata fakulteta; u slučaju razlike vrijedi ono što propisuje fakultet ili vaš mentor. Izvještaj ne ulazi u ocjenu i nastavnik ga ne vidi.",
+  note: "Izvještaj je informativan i nije službena ocjena rada. Pravila su Lektina tumačenje dokumenata fakulteta; u slučaju razlike vrijedi ono što propisuje fakultet ili Vaš mentor. Izvještaj ne ulazi u ocjenu i nastavnik ga ne vidi.",
 } as const;

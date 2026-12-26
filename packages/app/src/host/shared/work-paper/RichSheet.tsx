@@ -22,6 +22,7 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
   let out = content;
   for (const mark of marks) {
     if (mark === "underline") out = <u>{out}</u>;
+    if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
@@ -54,6 +55,7 @@ function Grid({ node, number, change }: { node: TableNode; number: number; chang
   }
   return <><table data-stripes={node.stripes}>
     <caption>{change && change.title.was !== change.title.now ? titled(number, change.title) : captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
+    {node.columnWidths && <colgroup>{node.columnWidths.map((width, c, all) => <col key={c} style={{ width: `${width / all.length}%` }} />)}</colgroup>}
     <tbody>{change ? change.rows.map(({ header, cells }, r) => <tr key={r}>{cells.map(({ row, column, was, now }, c) => {
       const Cell = header ? "th" : "td";
       const fill = row < 0 || column < 0 ? undefined : fills.get(key(row, column)) ?? (header ? node.headerFill : undefined);

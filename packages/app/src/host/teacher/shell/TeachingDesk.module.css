@@ -166,18 +166,13 @@
   row-gap: 16px;
 }
 :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-  font-size: calc(clamp(2rem,4.2vw,4.1rem) * var(--appearance-zoom,1));
+  font-size: calc(36px * var(--appearance-zoom,1));
 }
 .desk:has([data-task-step]) > div > header { margin-top: 6px; }
 .desk:has([data-task-step]) > div > p > a { text-decoration: none; }
-:global(html[data-theme="dark"] main[data-page]):has(> .desk [data-task-step]) { background-color: #141513; }
-:global(html[data-theme="dark"]) .desk:has([data-task-step]) {
-  --field: #242623;
-  --field-rule: #41433f;
-}
 @media (max-width:680px) {
   :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-    font-size: calc(clamp(2rem,10vw,2.7rem) * var(--appearance-zoom,1));
+    font-size: calc(29px * var(--appearance-zoom,1));
   }
   .desk:has([data-task-step]) > div > header { margin-top: 0; }
 }
@@ -207,4 +202,23 @@
 @keyframes revealTask {
   from { opacity: .48; translate: 0 5px; }
   to { opacity: 1; translate: 0 0; }
+}
+
+/* List screens: the 36 px title of the submissions list, with the page's actions beside it where there is room. */
+:global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
+  font-size: calc(36px * var(--appearance-zoom,1));
+}
+@media(min-width:1050px) {
+  :global(html[data-look] main[data-page]) .desk.desk[data-teaching="course"][data-list] > div:has(> header + div[data-align]) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .desk.desk[data-teaching="course"][data-list] > div:has(> header + div[data-align]) > * { grid-column: 1/-1; }
+  .desk.desk[data-teaching="course"][data-list] > div > header:has(+ div[data-align]) { grid-column: 1; }
+  .desk.desk[data-teaching="course"][data-list] > div > header + div[data-align] { grid-column: 2; }
+}
+@media(max-width:640px) {
+  :global(html[data-look] main[data-page]) .desk.desk[data-list] > div > header h1 {
+    font-size: calc(29px * var(--appearance-zoom,1));
+  }
 }

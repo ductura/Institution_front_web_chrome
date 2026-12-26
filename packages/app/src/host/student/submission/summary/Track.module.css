@@ -28,7 +28,7 @@
 .legend li[data-kind="session"]::before { width: 18px; height: 8px; border-radius: 3px; background: linear-gradient(90deg, #6f9f86 0 50%, #8b7fd0 50%); }
 .legend li[data-kind="paste"]::before { width: 0; height: 12px; border-left: 3px solid #d19a2a; border-radius: 2px; }
 .legend li[data-kind="gap"]::before { width: 0; height: 12px; border-left: 2px dashed var(--ink-3); }
-.replay { justify-self: start; font: 500 13.5px/1.4 var(--ff-ui); }
+.replay { justify-self: start; }
 @media (prefers-reduced-motion: reduce) { .session { transition: none; } .session:hover, .session[data-shown] { transform: none; } }
 @media print {
   .ground { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

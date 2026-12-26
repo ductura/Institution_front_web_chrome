@@ -7,6 +7,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import type { ReplayOutcome } from "@/client/replay";
 import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import { noReplayWords } from "@/components/replay/replay-view";
 import { positionScope } from "../n09/useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { usePasteThreshold } from "../n09/usePasteThreshold";
@@ -18,7 +19,7 @@ import { submissionsMessages as text } from "./messages.hr";
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
 
 /** Mounted only on the opened revision. Loading or dismissing it never reopens the submission. */
-export default function SubmittedReplay({ target }: { target: SubmittedReplayTarget }) {
+export default function SubmittedReplay({ target, work = null }: { target: SubmittedReplayTarget; /** Whose work and which version, for the printed page. */ work?: string | null }) {
   const [session, setSession] = useState<SessionMark | null>(null);
   const [outcome, setOutcome] = useState<ReplayOutcome | "loading" | null>(null);
   const watch = useRef<SessionWatch | null>(null);
@@ -44,7 +45,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     const access = await readTeacherWorkAccess();
     if (run !== request.current) return;
     if (access.kind !== "ready") {
-      setOutcome({ kind: access.kind === "signedOut" ? "signedOut" : "unavailable" });
+      setOutcome(access.kind === "signedOut" ? { kind: "signedOut" } : { kind: "unavailable", cause: "later" });
       return;
     }
     setSession(access.value);
@@ -68,11 +69,11 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player positionKey={positionScope(session?.tag, "teacher", target.documentId, target.revision)} positionSession={session}
         player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} submitted={target.revision} submissions={submissions}
-        exit={{ label: n09Messages.back.submitted }} />
+        work={work} exit={{ label: n09Messages.back.submitted }} />
     </Suspense></div>;
   }
   return <>
-    {outcome !== null && <p role="alert">{text.replayUnavailable}</p>}
+    {outcome !== null && <p role="alert">{outcome.kind === "notFound" ? text.replayUnavailable : noReplayWords(outcome, text.replayUnavailable)}</p>}
     <button type="button" className={replay.play} onClick={() => void open().catch(() => setOutcome({ kind: "unavailable" }))}>
       <Icon name="play" />{outcome === null ? text.replay : text.retry}
     </button>

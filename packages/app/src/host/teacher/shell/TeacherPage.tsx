@@ -28,9 +28,11 @@ export function PageHead({ title, lead, actions }: { title: string; lead?: strin
 }
 
 /** The page's heading in the shared frame (PageFrame, 832 px, centred): title, lead, then the actions and the body. */
-export function TeacherFrame({ title, lead, actions, children, align }: { title: string; lead?: string; actions?: ReactNode; children?: ReactNode; align?: "center" | "start" }) {
+export function TeacherFrame({ title, lead, actions, children, align, back }: {
+  title: string; lead?: string; actions?: ReactNode; children?: ReactNode; align?: "center" | "start"; back?: { href: string; label: string };
+}) {
   return (
-    <PageFrame title={title} lede={lead} align={align}>
+    <PageFrame title={title} lede={lead} align={align} back={back}>
       {actions ? <div className={styles.acts} data-align={align === "start" ? "start" : undefined}>{actions}</div> : null}
       {children}
     </PageFrame>
@@ -38,8 +40,9 @@ export function TeacherFrame({ title, lead, actions, children, align }: { title:
 }
 
 /** The heading, its lead and one state of a teacher's read. */
-export function TeacherPage<T>({ title, lead, loading = hostText.loading, read, retry, unavailable, retryLabel, ready, notice, actions, align }: {
+export function TeacherPage<T>({ title, lead, loading = hostText.loading, read, retry, unavailable, retryLabel, ready, notice, actions, align, back }: {
   align?: "center" | "start";
+  back?: { href: string; label: string };
   title: string; lead: string; loading?: string; read: TeacherRead<T> | null; retry: () => void;
   unavailable: string; retryLabel: string; ready: (value: T) => ReactNode;
   /** Above the body and kept across a new read (N-01 banner "prekinuto", WEB-2145). */
@@ -49,7 +52,7 @@ export function TeacherPage<T>({ title, lead, loading = hostText.loading, read, 
 }) {
   if (read === null || read.kind === "signedOut") {
     return (
-      <TeacherFrame align={align} title={title} lead={lead}>
+      <TeacherFrame back={back} align={align} title={title} lead={lead}>
         {notice}
         <PageState kind="loading" label={read === null ? loading : hostText.signingIn} />
       </TeacherFrame>
@@ -57,21 +60,21 @@ export function TeacherPage<T>({ title, lead, loading = hostText.loading, read, 
   }
   if (read.kind === "notTeacher") {
     return (
-      <TeacherFrame align={align} title={title} lead={lead}>
+      <TeacherFrame back={back} align={align} title={title} lead={lead}>
         <PageState kind="empty" text={t.teacher.signedOut} />
       </TeacherFrame>
     );
   }
   if (read.kind === "unavailable") {
     return (
-      <TeacherFrame align={align} title={title} lead={lead}>
+      <TeacherFrame back={back} align={align} title={title} lead={lead}>
         {notice}
         <PageState kind="error" text={unavailable} retryLabel={retryLabel} onRetry={retry} />
       </TeacherFrame>
     );
   }
   return (
-    <TeacherFrame align={align} title={title} lead={lead} actions={actions?.(read.value)}>
+    <TeacherFrame back={back} align={align} title={title} lead={lead} actions={actions?.(read.value)}>
       {notice}
       {ready(read.value)}
     </TeacherFrame>

@@ -119,7 +119,8 @@ test("draft replay remains available without entering the submitted reader", asy
   await expect(page.locator('aside[aria-label="Alati pregleda"]')).toHaveCount(0);
   await header.getByRole("link", { name: frame.linkReplay, exact: true }).click();
   await expect(page).toHaveURL(work + "/reprodukcija");
-  await expect(page.getByText(replay.empty)).toBeVisible();
+  await expect(page.locator("[data-empty-replay] article.sheet")).toBeVisible();
+  await expect(page.locator("[data-empty-replay]")).toContainText("Nema zabilježenih promjena.");
   expect(seen).toContain("/api/v1/evidence/replay");
 });
 
@@ -134,7 +135,7 @@ test("teacher opens the submitted text, replay, signed receipt and consultations
   await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: frame.linkReplay, exact: true }).click();
   await expect(page).toHaveURL(`${work}/reprodukcija?predano=1`);
   // V1 must never replay the history of the signed V7 or fall back to live changes.
-  await expect(page.getByText(replay.error)).toBeVisible();
+  await expect(page.getByText(replay.error.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
   expect(seen).not.toContain("/api/v1/evidence/replay");
   await page.getByRole("link", { name: consultationMessages.backToWork }).click();
   await page.getByRole("link", { name: t.receipt.title }).click();
@@ -1609,7 +1610,7 @@ test.describe("Touch navigation", () => {
     await page.screenshot({path: "test-results/editor-roles/studio-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
     await jump.tap();
     await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected) + "&predano=1");
-    await expect(page.getByText(replay.error)).toBeVisible();
+    await expect(page.getByText(replay.error.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
     expect(seen).not.toContain("/api/v1/evidence/replay");
     expect(seen).not.toContain("/api/v1/comments/create");
   });
@@ -2171,7 +2172,10 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await page.route(`**/api/v1/institution/assignments/${workBody.assignmentId}`, (route) => route.fulfill({ json: assignment }));
   await page.goto(`${work}/sazetak`);
   await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
-  const rows = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  const figures = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  await expect(figures).toHaveText([/^5riječi, traži se 2 do 10$/, /^1 h 15 minpisanja, /, /^0 od /, /oblik rada, Lekta$/, /^Cjelovit/]);
+  await page.getByText(digest.meaning, { exact: true }).press("Enter");
+  const rows = page.getByRole("list", { name: digest.meaning }).getByRole("listitem");
   await expect(rows).toHaveCount(5);
   await expect(rows.nth(0)).toContainText("5 riječi");
   await expect(rows.nth(0)).toContainText("Zadatak traži 2 do 10 riječi.");
@@ -2182,5 +2186,7 @@ test("the summary page opens with the one-page work digest, every indicator expl
   await expect(rows.nth(4)).toContainText(digest.record.complete);
   await expect(rows.nth(4)).toContainText(digest.record.explain);
   expect(seen).toContain(`/api/v1/live/${documentId}`);
+  await page.getByText("Svi podaci", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Karta podrijetla" })).toBeVisible();
   await axe(page, info, "nte-rs-1-sazetak-rada");
 });

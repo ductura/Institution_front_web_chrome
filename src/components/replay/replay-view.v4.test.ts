@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
+import type { CanonicalDocumentV5 } from "@/domain/document/schema";
 import { FIXTURE_V4 } from "@/domain/document/fixture-v4";
 import { EVIDENCE_SOURCES_V4 } from "@/domain/forensics/evidence-segment-v2";
-import { canonicalToTiptapV4 } from "@/editor";
+import { canonicalToTiptapV4, canonicalToTiptapV5 } from "@/editor";
 import { messagesEn } from "@/lib/i18n/messages.en";
 import { nodeText, replayBlocks, replayCover, replayRichBlock, sourceLabel } from "./replay-view";
 
@@ -26,6 +27,20 @@ it("keeps the marks and cover of each step even with identical block ids", () =>
   expect(replayRichBlock(before[0]!)).toMatchObject({ id, children: [{ marks: ["underline"] }] });
   expect(replayCover(before)).toBeUndefined();
   expect(replayRichBlock(after[0]!)).toEqual(FIXTURE_V4.nodes[0]);
+});
+
+it("keeps what only document v5 has: struck text, levels, alignment, indent and column widths", () => {
+  const children = [{ type: "text" as const, text: "Ogledni tekst", marks: ["strike" as const] }];
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const nodes = [
+    { type: "paragraph", id: id(1), children, align: "center", indent: 2 },
+    { type: "orderedItem", id: id(2), children, level: 8 },
+    { type: "bulletItem", id: id(3), children, level: 3 },
+    { type: "table", id: id(4), rows: [["a", "b"], ["c", "d"]], header: false, stripes: false, landscape: false, columnWidths: [60, 140] },
+  ] as CanonicalDocumentV5["nodes"];
+  const view = replayBlocks(canonicalToTiptapV5({ schemaVersion: 5, nodes, sources: [] }))!;
+  expect(view.map(replayRichBlock)).toEqual(nodes);
+  expect(view.map(nodeText)).toEqual(["Ogledni tekst", "Ogledni tekst", "Ogledni tekst", ""]);
 });
 
 it("refuses an invalid v4 cover instead of discarding it in a legacy reader", () => {

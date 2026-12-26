@@ -4,7 +4,7 @@ import { Button, Card, DataTable, type ButtonProps, type DataTableColumn } from 
 import { createContext, useContext, type ReactNode } from "react";
 
 import look from "../student/look/look.module.css";
-import { RuledTable } from "../student/study/RuledTable";
+import { RuledTable } from "../shared/ruled-table/RuledTable";
 import study from "../student/study/study.module.css";
 import styles from "./look.module.css";
 

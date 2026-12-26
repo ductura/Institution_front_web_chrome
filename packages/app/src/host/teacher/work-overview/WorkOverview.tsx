@@ -1,0 +1,100 @@
+"use client";
+
+// NASTANAK-PREGLED (Daniel 24. 12. 2026.): "Kako je rad nastao", one picture instead of the curve, the strip of sessions and
+// the panel of one session. The teacher's "Sažetak procesa" and the student's own page mount this same component (PRODUCT §5
+// rule 5). With the rhythm off, neither pauses, rhythm nor speed are shown.
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+
+import type { SummaryOutcome } from "@/client/process-summary";
+import { workFrameMessages as text } from "../n06/messages.hr";
+import { totals } from "../n06/timeline-model";
+import { noSessionsText, useTimeline } from "../n06/useTimeline";
+import WorkShare from "../n06/WorkShare";
+import { KindIcon } from "../n09/KindIcon";
+import { duration, sessionsCount } from "../n10/model";
+import { groupOf, groupSessions } from "../../shared/session-groups/groups";
+import { replayLink, type ReplayOrigin } from "../../shared/replay-entry/entry";
+import type { ChangeAt } from "./change-at";
+import { columnsOf, periodColumns } from "./columns";
+import { overviewMessages as m } from "./messages.hr";
+import PeriodWindow from "./PeriodWindow";
+import SessionFigures from "./SessionFigures";
+import SessionColumns from "./SessionColumns";
+import { useMostColumns } from "./useMostColumns";
+import { useSent } from "./useSent";
+import { useSessionMixes } from "./useSessionMixes";
+import styles from "./overview.module.css";
+
+const nf = new Intl.NumberFormat("hr-HR");
+
+export default function WorkOverview({ documentId, summary, replayHref, replayOrigin = "summary", plain = false, brief = false, onRecord }: {
+  documentId: string; summary: SummaryOutcome | null; replayHref: string | null; replayOrigin?: ReplayOrigin;
+  /** Inside a window: no card of its own. */
+  plain?: boolean;
+  /** On a page that shows the time, the sessions and the shares elsewhere: nothing stands twice. */
+  brief?: boolean;
+  /** A setter of state: told how to find the change of an event once the record is read, and null before that. */
+  onRecord?: Dispatch<SetStateAction<ChangeAt | null>>;
+}) {
+  const { rows, bursts, known } = useTimeline(documentId, summary);
+  const { mixes, changeAt } = useSessionMixes(documentId, rows);
+  // The record is read once on the page; the list of "Za razgovor" beside it gets its exact places from here.
+  useEffect(() => { onRecord?.(() => changeAt); }, [onRecord, changeAt]);
+  const sent = useSent(documentId, rows.length > 0);
+  const { columns, by } = useMemo(() => columnsOf(rows, mixes, known?.keys ?? [], known?.removed?.length === rows.length ? known.removed : [], sent), [rows, mixes, known, sent]);
+  const most = useMostColumns();
+  const { unit, groups } = useMemo(() => groupSessions(rows.map((r) => r.from), most.sessions, most.periods), [rows, most]);
+  const periods = useMemo(() => (unit === "session" ? columns : periodColumns(columns, by, groups)), [unit, groups, columns, by]);
+  const [period, setPeriod] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  // A return from replay reselects the same session even if newer sessions have arrived.
+  const restored = useRef<string | null>(null);
+  const line = useRef<HTMLHeadingElement>(null);
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (rows.length === 0 || restored.current === documentId) return;
+    restored.current = documentId;
+    const requested = new URLSearchParams(window.location.search).get("sesija");
+    const row = rows.find((r) => r.from === requested);
+    if (!row) return;
+    setChosen(row.index);
+    setBack(true);
+  }, [documentId, rows]);
+  useEffect(() => { if (back) line.current?.focus(); }, [back]);
+  // The window of a period follows the session a return named.
+  const shown = period ?? (back && unit !== "session" && chosen !== null ? groupOf(groups, chosen) : null);
+  const close = () => { setPeriod(null); setChosen(null); setBack(false); };
+
+  const sum = totals(rows);
+  const open = chosen === null ? null : rows[chosen] ?? null;
+  const first = open === null ? null : columns[open.index]?.first ?? null;
+  return (
+    <section className={plain ? styles.plain : `panel ${styles.card}`} aria-labelledby="kako-je-nastao">
+      <header className={styles.head}>
+        <h2 id="kako-je-nastao">{text.timeline}</h2>
+        {sum !== null && <ul className={styles.totals}>
+          {!brief && <li>{duration(sum.minutes)} {text.statWriting}</li>}
+          {!brief && <li>{sessionsCount(rows.length)}</li>}
+          <li>{sum.days} {text.statDays(sum.days)}</li>
+          {sum.words !== null && <li>{nf.format(sum.words)} {text.statWords(sum.words)}</li>}
+          {bursts !== null && sum.perMinute !== null && <li>{text.perMinute(sum.perMinute)}</li>}
+        </ul>}
+        {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
+      </header>
+      {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
+        <SessionColumns columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
+          {unit === "session" && open !== null && (
+            <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />
+          )}
+        </SessionColumns>
+        {unit !== "session" && shown !== null && (
+          <PeriodWindow groups={groups} columns={columns} by={by} period={shown} onPeriod={setPeriod} chosen={chosen} onChoose={setChosen} onClose={close}>
+            {open !== null && <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />}
+          </PeriodWindow>
+        )}
+        {!brief && <WorkShare documentId={documentId} folded />}
+        <p className={styles.quiet}>{text.timelineNote}{bursts !== null && sum.perMinute !== null && ` ${text.speedNote}`}</p>
+      </>}
+    </section>
+  );
+}

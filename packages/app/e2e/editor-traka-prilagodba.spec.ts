@@ -12,7 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
-import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool, pressTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -195,7 +195,7 @@ for (const width of [400, 768]) {
       expect(await allBold()).toBe(false);
 
       await moreButton(page).click();
-      await moreOption(page, /^Podebljano\b/u).click();
+      await pressTool(page, moreOption(page, /^Podebljano\b/u));
       await expect.poll(allBold).toBe(true);
       await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });

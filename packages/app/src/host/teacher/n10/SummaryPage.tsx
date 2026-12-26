@@ -3,6 +3,7 @@
 import { Button, Details, Highlight, Tag, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { replayLink } from "../../shared/replay-entry/entry";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
@@ -175,11 +176,12 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
 }
 
 /**
- * N-10 "Sažetak procesa" as its own page (WEB-2157): the summary on the left and, on the right, the origin map
+ * N-10 "Sažetak procesa" as its own page (WEB-2157). Daniel 24. 12. 2026.: the figures and how the work came about across the
+ * page; behind "Svi podaci" the summary on the left and, on the right, the origin map
  * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
  * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null, digest }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null, digest, below }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode; anchors?: ReadonlySet<string>;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
@@ -188,6 +190,8 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   after?: ReactNode;
   /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
   digest?: (read: Extract<N10Read, { kind: "ready" }>) => ReactNode;
+  /** Under the header, from the summary already read (where the text is from, what to talk about). */
+  below?: (read: Extract<N10Read, { kind: "ready" }>) => ReactNode;
 }) {
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
@@ -205,7 +209,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   }, [port, documentId, attempt, signInHref]);
 
   let body: ReactNode;
-  let two = false;
+  let full = false;
   if (read === null || read.kind === "signedOut") {
     body = <WorkPanel id="pg-h" title={text.title} busy><p className="note" role="status">{text.loading}</p><div className="skel w80" /><div className="skel w60" /><div className="skel w40" /></WorkPanel>;
   } else if (read.kind === "unavailable") {
@@ -225,15 +229,25 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     );
   }
   else {
-    two = true;
+    full = true;
     body = (
       <>
-        {digest !== undefined && <div className={local.span}>{digest(read)}</div>}
-        {header !== null && <div className={local.span}>{header}</div>}
-        <WorkPanel id="sm-h" title={text.title} stick={two}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
-        {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
+        <h1 className="visually-hidden">{text.title}</h1>
+        {digest !== undefined && <div>{digest(read)}</div>}
+        {header !== null && <div>{header}</div>}
+        {below !== undefined && below(read)}
+        <details className={local.all}>
+          <summary><b>{text.allData}</b><span>{text.allDataNote}</span></summary>
+          <div className={local.two}>
+            <WorkPanel id="sm-h" level={2} title={text.title}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
+            {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}
+          </div>
+        </details>
       </>
     );
   }
-  return <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb} two={two}>{body}</WorkPage>;
+  return <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb} full={full}>
+    {body}
+    {read !== null && read.kind !== "signedOut" && read.kind !== "notFound" && <RecordLimits />}
+  </WorkPage>;
 }

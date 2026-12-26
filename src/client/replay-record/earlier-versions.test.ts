@@ -133,7 +133,7 @@ describe("a version submitted before the current one (ARH-R1)", () => {
   it("takes the latest attempt of a revision submitted twice, and the earlier one if that was withdrawn", async () => {
     const id = submissionId(2);
     const again = submitted(1, { id, submissionId: id, attempt: 2, receipt: signed(1, { submissionId: id, artifactSha256: sha("other") }) });
-    expect((await play(1, server({ events: [submitted(1), again, submitted(3)] }).transport)).kind).toBe("unavailable");
+    expect((await play(1, server({ events: [submitted(1), again, submitted(3)] }).transport)).kind).toBe("damaged");
     expect((await play(1, server({ events: [submitted(1), again, withdrawn(2), submitted(3)] }).transport)).kind).toBe("ok");
   });
 
@@ -142,7 +142,7 @@ describe("a version submitted before the current one (ARH-R1)", () => {
     expect(await play(1, missing.transport)).toEqual({ kind: "unavailable" });
     expect(missing.calls).toEqual(["history", "page 0", "page 2", "page 4"]);
     const text = server({ events: [submitted(1, { receipt: signed(1, { artifactSha256: sha("other") }) }), submitted(3)] });
-    expect(await play(1, text.transport)).toEqual({ kind: "unavailable" });
+    expect(await play(1, text.transport)).toEqual({ kind: "damaged", part: 1, parts: 1 });
     const opened = server();
     expect(await play(1, opened.transport, teacher, jcsOf(record.ends[4]!))).toEqual({ kind: "unavailable" });
     expect(opened.calls).toEqual(["history"]);
@@ -154,7 +154,7 @@ describe("a version submitted before the current one (ARH-R1)", () => {
     segments[1] = segments[1]!.replace(/"finalDocumentHash":"[0-9a-f]{4}/, '"finalDocumentHash":"0000');
     expect(segments[1]).not.toBe(record.segments[1]);
     const { transport, calls } = server({ segments });
-    expect(await play(2, transport)).toEqual({ kind: "unavailable" });
+    expect(await play(2, transport)).toEqual({ kind: "damaged", part: 2, parts: 3 });
     expect(calls).toEqual(["history", "page 0", "page 2"]);
   });
 

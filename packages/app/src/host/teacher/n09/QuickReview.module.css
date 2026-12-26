@@ -23,11 +23,24 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+/* In the head of the page's card. */
+.compact { display: flex; align-items: center; flex-wrap: wrap; border: 1px solid var(--rule-2); border-radius: 8px; padding-inline: 14px 4px; font-size: 14px; }
+.compact .options { flex: none; font: inherit; color: var(--ink-3); }
+.compact strong { font-weight: 400; }
+.compact .buttons { flex: none; flex-wrap: nowrap; gap: 0; }
+.compact button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink); font: 500 14px/1.35 var(--ff-ui); cursor: pointer; }
+.compact button:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 720px) {
+  .compact { justify-content: space-between; padding: 8px 4px 0; }
+  .compact .options { flex: 1 1 100%; padding-inline: 10px; }
+  .compact .buttons { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; }
+}
+.compact button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .options { flex: 1 1 310px; font-size: 0.95rem; }
 .options small { display: block; color: var(--ink-2); line-height: 1.45; margin-top: 3px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0 22px; }
-.buttons button { padding: 0; text-decoration: underline; text-underline-offset: 5px; }
-.buttons button:hover { text-decoration-thickness: 2px; }
+.quick .buttons button { padding: 0; text-decoration: underline; text-underline-offset: 5px; }
+.quick .buttons button:hover { text-decoration-thickness: 2px; }
 .status { display: flex; align-items: center; justify-content: center; gap: 16px; font: 500 0.86rem/1.25 var(--rp-ui); color: var(--rp-mid); border-top: 1px solid var(--rp-border); }
 .status strong { color: var(--rp-ink); margin-right: 6px; }
 .status small { margin-left: 12px; font-size: inherit; }

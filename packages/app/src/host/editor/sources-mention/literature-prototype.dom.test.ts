@@ -44,7 +44,7 @@ describe("the sources card as the prototype draws it", () => {
     // ED-OGL-5: the sample's order, the title row's plus button (no text), Novi izvor, then the search and the scope switch; Uredi izvore
     // (uredjivac-paneli) stands under the list.
     expect(order.slice(0, 5)).toEqual(["", "Novi izvor", "search", "Ovo poglavlje", "Cijeli rad"]);
-    expect(order.at(-1)).toBe("Uvezi BibTeX ili RIS");
+    expect(order.at(-1)).toBe("Uvezi izvore");
     expect(host.querySelector("h3")?.textContent).toBe("Izvori");
     expect(host.querySelector("input[type=search]")?.getAttribute("aria-label")).toBe("Traži među izvorima (1)");
     expect(host.textContent).not.toContain("Obvezna literatura kolegija");
@@ -54,8 +54,8 @@ describe("the sources card as the prototype draws it", () => {
     const host = await mount();
     await act(async () => { button(host, "Cijeli rad").click(); });
     expect(host.textContent).toContain("Nije citirano (1)");
-    await act(async () => { button(host, "Uvezi BibTeX ili RIS").click(); });
-    expect(document.querySelector("dialog[open]")?.textContent).toContain("BibTeX ili RIS zapis");
+    await act(async () => { button(host, "Uvezi izvore").click(); });
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("Zapisi izvora");
   });
 
   it("adds a source without a place from Novi izvor (the quick source dialog opens)", async () => {

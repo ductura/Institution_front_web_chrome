@@ -537,6 +537,7 @@ test.describe("Numbered lists in a v4 work", () => {
       const option = palette.getByRole("option", { name: /^Numerirani popis/ });
       await expect(option).toBeInViewport();
       await option.tap();
+      await palette.locator("[data-pick-run]").tap();
       await expect(palette).toBeHidden();
       await expect(editor).toBeFocused();
     };

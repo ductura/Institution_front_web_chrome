@@ -55,10 +55,14 @@ export const PERSONAL_NOTES: readonly string[] = [
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
+  // STE-LEK-1: the last choices in Lekta's tools (packages/app/src/host/lekta/tool/remember.ts).
+  "ductura.lekta-tools.v1",
   // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
   "ductura.resume.",
+  // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
+  "ductura.study-marks.v1",
 ];
 
 /**
@@ -86,6 +90,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.panels.v1",
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
+  "ductura.editor.simple-view.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",

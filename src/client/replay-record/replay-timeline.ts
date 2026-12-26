@@ -1,5 +1,8 @@
+import type { ReplayCitationChange } from "./replay-citations";
+import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
+import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -12,7 +15,7 @@ import {
   type EditStepV4,
 } from "@/domain/document/edit-step";
 import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
-import { sha256WebCrypto } from "@/domain/forensics/crypto";
+import { sha256BytesWebCrypto, sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
   type EvidenceChainHeadV2,
@@ -52,17 +55,19 @@ export interface ReplayStepReplayer<TDocument> {
   /** JSON form whose JCS string is hashed and compared. */
   toCanonical(document: TDocument): JcsJsonValue;
   /**
-   * Exactly `canonicalizeJcs(toCanonical(document))`, with the same refusals,
-   * but free to reuse the text of blocks that did not change since the
-   * document before (ARH-R1). The end of a segment never relies on it.
+   * The UTF-8 bytes of exactly `canonicalizeJcs(toCanonical(document))`, with
+   * the same refusals, but free to reuse the text of blocks that did not
+   * change. The start, every resumed document, the end of every
+   * WHOLE_DOCUMENT_EVERY_SEGMENTS segments and the end of the record never
+   * rely on it.
    */
-  canonicalText?(document: TDocument): string;
+  canonicalBytes?(document: TDocument): Uint8Array<ArrayBuffer>;
   /**
    * Every step of the event applied exactly and in order: the document after
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
    */
-  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[] }>;
+  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
   /**
    * The editor's JSON of any document the steps produce, for display only:
    * never hashed or compared. Inside an event a document need not be a
@@ -71,9 +76,17 @@ export interface ReplayStepReplayer<TDocument> {
    * refuse it.
    */
   toView(document: TDocument): JcsJsonValue;
+  /** What a worker needs to hand the documents over as plain data. */
+  parts: DocumentParts<TDocument>;
   /** Plain text of the top-level block with that id, or `null` when there is none. */
   blockText(document: TDocument, blockId: string): string | null;
 }
+
+/** Source ids entering or leaving the work at this verified step, never a start or resume snapshot. */
+export type ReplaySourceChanges = {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+};
 
 export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "structure";
 
@@ -100,6 +113,8 @@ export type ReplayAnnotation = {
   studio?: "insert" | "continuation";
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
+  /** Whole minutes for the segment, never individual step times. Only the server determines lateness. */
+  arrival?: { recorded: string; received: string; late: boolean };
 };
 
 export type ReplayChange = ReplayAnnotation & {
@@ -110,6 +125,10 @@ export type ReplayChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
   pasteExternal?: EvidencePasteExternalV4;
+  /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
+  sourceChanges?: ReplaySourceChanges;
+  /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
+  citationChanges?: readonly ReplayCitationChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -151,6 +170,8 @@ export type ReplayTimeline =
   | {
       ok: true;
       changes: readonly ReplayChange[];
+      /** Verified segment identities, including the document and predecessor in the hashed bytes. */
+      segmentHashes: readonly string[];
       markers: readonly ReplayMarker[];
       /** `stopped` when a break had no document to continue from. */
       end: "complete" | "stopped";
@@ -163,8 +184,13 @@ export type ReplayTimeline =
       /** The actual document before change 1..N, including the verified checkpoint after a gap. */
       documentBefore(index: number): JcsJsonValue;
       blockHistory(blockId: string): ReplayBlockChange[];
+      /** The documents as plain data. */
+      pack(): PackedDocuments;
     }
-  | { ok: false; reason: ReplayTimelineFailure };
+  /** `segment` is the index of the first segment that does not agree with the record, when one is known (R-73). */
+  | ReplayTimelineRefusal;
+
+export type ReplayTimelineRefusal = { ok: false; reason: ReplayTimelineFailure; segment?: number };
 
 export type ReplayTimelineInput = {
   startDocument: string | null;
@@ -179,9 +205,15 @@ export type ReplayTimelineInput = {
   resolutions?: Readonly<Record<string, ReplayResolution>>;
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
+
+/** How many segments of how many are checked; it says nothing of what they hold. */
+export type ReplayProgress = (done: number, total: number) => void;
+/** How the work is spread out; neither changes what is checked. */
+export type ReplayPace = { readonly pause?: MainThreadPause; readonly progress?: ReplayProgress };
 
 const MINUTE_MS = 60_000;
 
@@ -199,6 +231,14 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   return null;
 }
 
+function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplaySourceChanges | undefined {
+  // applySourceStep has verified the old source hash for every replacement or removal.
+  // Only a new id can pass sourceSet without that hash. No document scan is needed.
+  if (step.stepType === "sourceSet" && !("removedSha256" in step)) return { added: [step.source.id], removed: [] };
+  if (step.stepType === "sourceRemove") return { added: [], removed: [step.sourceId] };
+  return undefined;
+}
+
 function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
   if (step.stepType === "addMark" || step.stepType === "removeMark") return "format";
   // A source of the work set or removed (v3), or the cover set (v4), changes no text: structure.
@@ -210,6 +250,9 @@ function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
 
 /** How many digests of one segment may wait for their comparison (ARH-R1). */
 const MAX_DIGESTS_IN_FLIGHT = 32;
+
+/** How often the end of a segment is read whole, with nothing kept from the documents before it (REPRO-BRZINA-WEB). */
+export const WHOLE_DOCUMENT_EVERY_SEGMENTS = 50;
 
 /** The part of `before` replaced by the part of `after`, by common prefix and suffix. */
 function difference(before: string, after: string): { removed: string; inserted: string } {
@@ -225,14 +268,19 @@ function difference(before: string, after: string): { removed: string; inserted:
 export async function buildReplayTimeline<TDocument>(
   input: ReplayTimelineInput,
   replayer: ReplayStepReplayer<TDocument>,
+  { pause = noPause, progress }: ReplayPace = {},
 ): Promise<ReplayTimeline> {
   // Every segment is checked as a segment of the replayer's step format, the
   // one format of the record: a segment of any other is no segment of it.
   const chain = await verifyEvidenceChainV2(input.segments, input.head, replayer.transactionFormat as EvidenceStepFormat);
   if (!chain.ok) {
-    return { ok: false, reason: chain.reason === "too_large" || chain.reason === "invalid_segment" ? "invalid_segment" : "chain_mismatch" };
+    return {
+      ok: false, reason: chain.reason === "too_large" || chain.reason === "invalid_segment" ? "invalid_segment" : "chain_mismatch",
+      ...(chain.index !== null && { segment: chain.index }),
+    };
   }
   const segments = input.segments.map((text) => JSON.parse(text) as EvidenceSegmentV2);
+  progress?.(0, segments.length);
   // KR-V4-RESOLUTION: each mark must name a segment of this verified record, and be exactly a keep_local mark.
   const marks = new Map<number, number>();
   const resolutionsByHash = replayResolutions(Object.hasOwn(input, "resolutions") ? input.resolutions : {}, segments.length);
@@ -241,8 +289,10 @@ export async function buildReplayTimeline<TDocument>(
   const resolutions = Object.entries(resolutionsByHash);
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
+  const arrivals = Object.entries(annotations.arrivals);
   const atSegment = new Map<number, ReplayAnnotation>();
-  if (resolutions.length + restores.length + suggestions.length > 0) {
+  const arrivalAt = new Map<number, NonNullable<ReplayAnnotation["arrival"]>>();
+  if (resolutions.length + restores.length + suggestions.length + arrivals.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -265,6 +315,11 @@ export async function buildReplayTimeline<TDocument>(
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
       atSegment.set(at, { ...atSegment.get(at), suggestion: { beforeRevision, authorRole } });
     }
+    for (const [hash, { receivedAt, late }] of arrivals) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      arrivalAt.set(at, { recorded: segments[at]!.observedEndedAt, received: receivedAt, late });
+    }
   }
 
   const changes: ReplayChange[] = [];
@@ -276,6 +331,8 @@ export async function buildReplayTimeline<TDocument>(
   // only its own changes instead of filtering every change of the record (O(B×N) for all blocks of a long work).
   const byBlock = new Map<string, number[]>();
   let end: "complete" | "stopped" = "complete";
+  let reading = 0;
+  const refused = (reason: ReplayTimelineFailure): ReplayTimelineRefusal => ({ ok: false, reason, segment: reading });
 
   /** The document of exactly these bytes, `null` when they are not under `hash`, "invalid" when not a document. */
   async function loadExact(text: string, hash: string): Promise<TDocument | null | "invalid"> {
@@ -293,10 +350,10 @@ export async function buildReplayTimeline<TDocument>(
     let current: TDocument | null = null;
     const first = segments[0];
     if (first !== undefined) {
-      if (input.startDocument === null) return { ok: false, reason: "document_mismatch" };
+      if (input.startDocument === null) return refused("document_mismatch");
       const start = await loadExact(input.startDocument, first.initialDocumentHash);
-      if (start === null) return { ok: false, reason: "document_mismatch" };
-      if (start === "invalid") return { ok: false, reason: "invalid_document" };
+      if (start === null) return refused("document_mismatch");
+      if (start === "invalid") return refused("invalid_document");
       current = start;
       documents.push(start);
       // A record that does not begin at revision 0 and event 1 has history before it that is not here.
@@ -306,8 +363,9 @@ export async function buildReplayTimeline<TDocument>(
     }
 
     for (const [segmentIndex, segment] of segments.entries()) {
+      reading = segmentIndex;
       if (segment.captureContext.transactionFormat !== replayer.transactionFormat) {
-        return { ok: false, reason: "unsupported_format" };
+        return refused("unsupported_format");
       }
       const previous = segments[segmentIndex - 1];
       if (previous !== undefined) {
@@ -319,9 +377,12 @@ export async function buildReplayTimeline<TDocument>(
           if (segment.initialDocumentHash !== previous.finalDocumentHash) {
             const text = input.resumeDocuments[segment.initialDocumentHash];
             const resumed = text === undefined ? null : await loadExact(text, segment.initialDocumentHash);
-            if (resumed === "invalid") return { ok: false, reason: "invalid_document" };
+            if (resumed === "invalid") return refused("invalid_document");
             markers.push({ kind: "gap", beforeIndex: nextIndex, resumed: resumed !== null });
             if (resumed === null) {
+              // The replay ends here, so this is its last document: read whole, like the end of a record.
+              const last = canonicalizeJcs(replayer.toCanonical(current as TDocument));
+              if ((await sha256WebCrypto(last)) !== previous.finalDocumentHash) return { ok: false, reason: "document_mismatch" };
               end = "stopped";
               break;
             }
@@ -342,16 +403,17 @@ export async function buildReplayTimeline<TDocument>(
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
-      if (annotation && !segment.events.at(-1)?.steps.length) return { ok: false, reason: "invalid_segment" };
+      const arrival = arrivalAt.get(segmentIndex);
+      if (annotation && !segment.events.at(-1)?.steps.length) return refused("invalid_segment");
       // ARH-R1: every event's document is still hashed and compared with its recorded hash; the digests run beside the
       // steps and are compared together, every MAX_DIGESTS_IN_FLIGHT events and at the segment's end. Nothing is given
       // out before that comparison.
       const recordedHashes: string[] = [];
       const digests: Promise<string>[] = [];
       /** `failure`, unless an event before it already missed its recorded hash: the first failure of the record wins. */
-      const settle = async <T>(failure: T): Promise<T | { ok: false; reason: "document_mismatch" }> => {
+      const settle = async <T>(failure: T): Promise<T | ReplayTimelineRefusal> => {
         const hashes = await Promise.all(digests);
-        return hashes.every((hash, i) => hash === recordedHashes[i]) ? failure : { ok: false, reason: "document_mismatch" };
+        return hashes.every((hash, i) => hash === recordedHashes[i]) ? failure : refused("document_mismatch");
       };
       try {
         for (const event of segment.events) {
@@ -359,7 +421,7 @@ export async function buildReplayTimeline<TDocument>(
           const parsed = parseEditSteps(replayer.transactionFormat, event.steps) as
             | { ok: true; steps: (EditStepV1 | EditStepV3 | EditStepV4)[] }
             | { ok: false };
-          if (!parsed.ok) return await settle({ ok: false, reason: "step_failed" });
+          if (!parsed.ok) return await settle(refused("step_failed"));
           // A closed paste of blocks is recorded as one replace followed by
           // nodeId assignments. They must not count as separate Studio imports.
           let assigningStudioIds = false;
@@ -367,8 +429,9 @@ export async function buildReplayTimeline<TDocument>(
           let step = 0;
           for await (const applied of replayer.steps(current as TDocument, event)) {
             const recorded = parsed.steps[step];
-            if (recorded === undefined) return await settle({ ok: false, reason: "step_failed" });
+            if (recorded === undefined) return await settle(refused("step_failed"));
             step++;
+            const sourceChanges = sourceChangesOf(recorded);
             const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
             const studioPart: boolean = assigningStudioIds && (
               (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
@@ -387,23 +450,27 @@ export async function buildReplayTimeline<TDocument>(
               index: changes.length + 1,
               sequence: event.sequence,
               kind: kindOf(recorded),
+              ...(sourceChanges && { sourceChanges }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
               ...(evidenceKind !== null && { evidenceKind }),
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
+              ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
+              ...(arrival && { arrival }),
               ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
             });
           }
-          if (step !== parsed.steps.length) return { ok: false, reason: "document_mismatch" };
+          if (step !== parsed.steps.length) return refused("document_mismatch");
           const reached = current as TDocument;
-          const text = event !== segment.events.at(-1) && replayer.canonicalText
-            ? replayer.canonicalText(reached)
-            : canonicalizeJcs(replayer.toCanonical(reached));
-          const digest = sha256WebCrypto(text);
+          const whole = event === segment.events.at(-1) &&
+            (segmentIndex === segments.length - 1 || (segmentIndex + 1) % WHOLE_DOCUMENT_EVERY_SEGMENTS === 0);
+          const digest = replayer.canonicalBytes && !whole
+            ? sha256BytesWebCrypto(replayer.canonicalBytes(reached))
+            : sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(reached)));
           // Awaited in `settle`; until then a rejection must not count as unhandled.
           digest.catch(() => undefined);
           digests.push(digest);
@@ -415,6 +482,7 @@ export async function buildReplayTimeline<TDocument>(
             digests.length = 0;
             recordedHashes.length = 0;
           }
+          await pause();
         }
       } catch (error) {
         const earlier = await settle(null);
@@ -423,9 +491,10 @@ export async function buildReplayTimeline<TDocument>(
       }
       const mismatch = await settle(null);
       if (mismatch !== null) return mismatch;
+      progress?.(segmentIndex + 1, segments.length);
     }
   } catch (error) {
-    return { ok: false, reason: error instanceof EvidenceContentNotSupportedV2 ? "unsupported_format" : "step_failed" };
+    return refused(error instanceof EvidenceContentNotSupportedV2 ? "unsupported_format" : "step_failed");
   }
 
   const at = (index: number): TDocument => {
@@ -437,6 +506,8 @@ export async function buildReplayTimeline<TDocument>(
   return {
     ok: true,
     changes,
+    // The verified chain already bound each digest to the next segment, the last to the head.
+    segmentHashes: segments.map((_, i) => segments[i + 1]?.predecessorSegmentHash ?? chain.head!.segmentHash),
     markers,
     end,
     documentAt: (index) => replayer.toView(at(index)),
@@ -455,5 +526,34 @@ export async function buildReplayTimeline<TDocument>(
           const after = replayer.blockText(at(change.index), blockId);
           return { index: change.index, before: prior, after, ...difference(prior ?? "", after ?? "") };
         }),
+    pack: () => packDocuments(documents, before, byBlock, replayer.parts),
+  };
+}
+
+type FinishedTimeline = Extract<ReplayTimeline, { ok: true }>;
+/** A finished timeline as plain data. */
+export type PackedTimeline = Pick<FinishedTimeline, "ok" | "changes" | "segmentHashes" | "markers" | "end"> & { readonly documents: PackedDocuments };
+
+export function packTimeline({ ok, changes, segmentHashes, markers, end, pack }: FinishedTimeline): PackedTimeline {
+  return { ok, changes, segmentHashes, markers, end, documents: pack() };
+}
+
+/** The timeline that was packed; `null` when `value` is not one. */
+export function openTimeline(value: object): FinishedTimeline | null {
+  const { ok, changes, segmentHashes, markers, end, documents: packed } = value as Partial<Record<keyof PackedTimeline, unknown>>;
+  if (ok !== true || (end !== "complete" && end !== "stopped") || !Array.isArray(changes) || !Array.isArray(markers)) return null;
+  if (!Array.isArray(segmentHashes) || !segmentHashes.every(hash => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash))) return null;
+  const documents = openDocuments(packed);
+  if (documents === null) return null;
+  // One change for every document after the first, in order, or the two are not of one record.
+  const { before } = packed as PackedDocuments;
+  if (changes.length !== before.length || changes.some((change: { index?: unknown } | null, i) => change?.index !== i + 1)) return null;
+  return {
+    ok, changes: changes as ReplayChange[], segmentHashes, markers: markers as ReplayMarker[], end,
+    documentAt: documents.documentAt,
+    documentBefore: documents.documentBefore,
+    blockHistory: (blockId) =>
+      documents.blockTexts(blockId).map((change) => ({ ...change, ...difference(change.before ?? "", change.after ?? "") })),
+    pack: () => packed as PackedDocuments,
   };
 }

@@ -15356,6 +15356,30 @@
                       }
                     }
                   }
+                },
+                "arrivals": {
+                  "additionalProperties": false,
+                  "description": "Per segment hash on this page, every one of them: `receivedAt`, the whole UTC minute in which the server accepted the segment, and `late`, true when it came more than five minutes after the recording minute on the device. The device minute is in the segment. A fact of transport, never of the writer: no delay is named, and the order of the record is that of the chain. The same for owner and teacher. Since 1.463.0.",
+                  "type": "object",
+                  "patternProperties": {
+                    "^[0-9a-f]{64}$": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "receivedAt",
+                        "late"
+                      ],
+                      "properties": {
+                        "receivedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                          "type": "string"
+                        },
+                        "late": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -61063,6 +61087,17 @@
           "minimum": 1,
           "maximum": 200,
           "type": "integer"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -61104,6 +61139,17 @@
                   "minimum": 1,
                   "maximum": 200,
                   "type": "integer"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -61200,6 +61246,17 @@
                         "minimum": 1,
                         "maximum": 200,
                         "type": "integer"
+                      },
+                      "parentId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -61236,6 +61293,17 @@
         "description": {
           "pattern": "^(?:|(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,500}(?<!\\s))(?![\\s\\S])",
           "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -61277,6 +61345,17 @@
                   "minimum": 1,
                   "maximum": 200,
                   "type": "integer"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -104735,6 +104814,101 @@
       ],
       "404": [
         "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.calendar-feed-courses.post": {
+    "path": "/api/v1/student/calendar-feed/courses",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "courseIds"
+      ],
+      "properties": {
+        "courseIds": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "pattern": "^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the new link, shown once",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "active",
+                "createdAt",
+                "path"
+              ],
+              "properties": {
+                "active": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "path": {
+                  "pattern": "^/api/v1/public/calendar/[A-Za-z0-9_-]{43}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"
@@ -152120,6 +152294,667 @@
       ],
       "422": [
         "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.work-rubric-passages-for-version.put": {
+    "path": "/api/v1/teacher/works/{documentId}/rubric/{criterionId}/passages/submission/version",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "criterionId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "criterionId": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "passages",
+        "expectedSubmissionId",
+        "expectedRubricVersion"
+      ],
+      "properties": {
+        "passages": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+            "type": "string"
+          }
+        },
+        "expectedSubmissionId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedRubricVersion": {
+          "minimum": 0,
+          "maximum": 2147483647,
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the saved aid",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "criterionId",
+                "passages",
+                "examples"
+              ],
+              "properties": {
+                "criterionId": {
+                  "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                  "type": "string"
+                },
+                "passages": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+                    "type": "string"
+                  }
+                },
+                "examples": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "title",
+                      "text",
+                      "why"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "const": "good",
+                            "type": "string"
+                          },
+                          {
+                            "const": "problem",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 1600,
+                        "type": "string"
+                      },
+                      "why": {
+                        "minLength": 1,
+                        "maxLength": 1200,
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.page-shape.get": {
+    "path": "/api/v1/works/{documentId}/page-shape",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "versionId": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the shape of the page, or null",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "page"
+              ],
+              "properties": {
+                "page": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "font",
+                        "size",
+                        "spacing",
+                        "margins",
+                        "numberStart",
+                        "numberPosition",
+                        "romanFront"
+                      ],
+                      "properties": {
+                        "font": {
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "size": {
+                          "minimum": 8,
+                          "maximum": 24,
+                          "type": "number"
+                        },
+                        "spacing": {
+                          "minimum": 1,
+                          "maximum": 3,
+                          "type": "number"
+                        },
+                        "margins": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "top",
+                            "right",
+                            "bottom",
+                            "left"
+                          ],
+                          "properties": {
+                            "top": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "right": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "bottom": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "left": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "numberStart": {
+                          "anyOf": [
+                            {
+                              "const": "intro",
+                              "type": "string"
+                            },
+                            {
+                              "const": "all",
+                              "type": "string"
+                            },
+                            {
+                              "const": "body",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "numberPosition": {
+                          "anyOf": [
+                            {
+                              "const": "center",
+                              "type": "string"
+                            },
+                            {
+                              "const": "right",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "romanFront": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.questionnaire-results.get": {
+    "path": "/api/v1/student/questionnaires/{id}/results",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the totals",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "id",
+                "courseId",
+                "title",
+                "publishedOn",
+                "responseCount",
+                "questions"
+              ],
+              "properties": {
+                "id": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "courseId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "title": {
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "publishedOn": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "responseCount": {
+                  "minimum": 5,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "questions": {
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "order",
+                      "kind",
+                      "text",
+                      "answerCount",
+                      "options",
+                      "steps",
+                      "mean"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "order": {
+                        "minimum": 1,
+                        "maximum": 40,
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "const": "single",
+                            "type": "string"
+                          },
+                          {
+                            "const": "multiple",
+                            "type": "string"
+                          },
+                          {
+                            "const": "scale",
+                            "type": "string"
+                          },
+                          {
+                            "const": "number",
+                            "type": "string"
+                          },
+                          {
+                            "const": "text",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "answerCount": {
+                        "anyOf": [
+                          {
+                            "minimum": 5,
+                            "maximum": 2147483647,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "options": {
+                        "anyOf": [
+                          {
+                            "minItems": 2,
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "code",
+                                "label",
+                                "count"
+                              ],
+                              "properties": {
+                                "code": {
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "minLength": 1,
+                                  "maxLength": 120,
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "anyOf": [
+                                    {
+                                      "const": 0,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "minimum": 5,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "anyOf": [
+                          {
+                            "minItems": 2,
+                            "maxItems": 11,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "count"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "minimum": 0,
+                                  "maximum": 10,
+                                  "type": "integer"
+                                },
+                                "count": {
+                                  "anyOf": [
+                                    {
+                                      "const": 0,
+                                      "type": "number"
+                                    },
+                                    {
+                                      "minimum": 5,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mean": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.questionnaire-results.list.get": {
+    "path": "/api/v1/student/questionnaire-results",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the published results",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "questionnaires"
+              ],
+              "properties": {
+                "questionnaires": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "courseId",
+                      "title",
+                      "publishedOn"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "courseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "publishedOn": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "503": [
         "unavailable"

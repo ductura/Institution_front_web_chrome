@@ -148,6 +148,7 @@ for (const width of [360, 1280]) {
         ] }) },
       }));
       await page.goto(path);
+      if (view === "summary") await page.getByText("Svi podaci", { exact: true }).click();
       const marked = page.locator('[data-marked-text="3"]');
       const sheet = marked.locator("[data-map-text]");
       const text = sheet.locator('[data-kind="pasted_unknown"]');

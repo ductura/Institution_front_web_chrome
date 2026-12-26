@@ -17,7 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useEscLayer } from "@/components/editor/esc-layers";
-import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny, useLocalIsolatedEditIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
@@ -28,6 +28,8 @@ import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item"
 import { useOpenFind } from "@/components/editor/commands/open-find";
 import { editorCommandsHr } from "@/components/editor/commands/messages.hr";
 import { registerEditorToolbarActions } from "@/components/editor/commands/palette";
+import { offerToolForms } from "@/components/editor/commands/tool-forms";
+import { offerToolRules } from "@/components/editor/commands/tool-rules";
 import { sampleAHr } from "@/components/editor/commands/sample-a.messages.hr";
 import { PARAGRAPH_ALIGNMENTS } from "../../../../../editor-core/src/document/document/schema";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
@@ -73,6 +75,7 @@ import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { DEFAULT_PAGE_VIEW, keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
+import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { PagedSheet } from "../paged/PagedSheet";
 import { useLastEdit } from "../writing-view/last-edit";
 import { useWritingView } from "../writing-view/use-writing-view";
@@ -439,6 +442,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const readingMode = useContext(ReadingSlot);
   // ED-OGL-1: a work not started yet has the same bar without a document (no provider, so no editor: every tool that needs one is off).
   const editor = useLocalEditorIfAny();
+  const isolated = useLocalIsolatedEditIfAny();
+  const commitLektaFix = useMemo(() => !personal && assignmentId && documentId && isolated
+    ? commitFixWithPoint(editor, documentId, isolated) : undefined, [personal, assignmentId, documentId, isolated, editor]);
   const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
   // The host title is separate from the manuscript; its outline includes first-level chapters.
@@ -663,6 +669,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       docx: documentId ? () => { askWordDownload(); } : undefined,
     });
   }, [editor, writeOk, table, image, documentId]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !writeOk) return;
+    return offerToolForms(editor, { insertTable: table.availability.enabled ? table.insert : undefined, footnote: v3.footnote });
+  }, [editor, writeOk, table, v3.footnote]);
+  const facultyRules = formatRules?.kind === "ready" ? formatRules.faculty : null;
+  useEffect(() => (editor && facultyRules ? offerToolRules(editor, facultyRules) : undefined), [editor, facultyRules]);
   // ED-93: Ctrl+Alt+M, the comment on the selection the tool tip and the right-click menu name.
   useEffect(() => {
     if (!writeOk || !editor || personal) return;
@@ -1074,7 +1086,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
-        schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
+        schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} commitFix={commitLektaFix}
+        onClose={() => setDialog(null)} />}
       {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)}>
         {editor && <SectionPreview key={workPartsKey} editor={editor} />}
       </PageFormatDialog>}

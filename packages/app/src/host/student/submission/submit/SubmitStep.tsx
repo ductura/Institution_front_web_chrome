@@ -6,9 +6,10 @@
 // of the prototype, aria-disabled instead of disabled, and a backdrop click that closes PD-3 (R-30).
 // PIL-K-IZJAVA-VRATA: the declaration is read from the server (student.declaration-third.get), never from this
 // browser; a failed read keeps sending closed, and the server's 409 declaration_required is a warning.
-import { Button, Dialog, StepCheck, StepSpinner } from "@ductura/ui";
+import { Button, Dialog, RowAction, StepCheck, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { RetentionNotice } from "./RetentionNotice";
 import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { LoadAlert } from "../../../states/States";
@@ -107,11 +108,7 @@ function Step(props: SubmitStepProps) {
       {work.kind === "loading" && <FlowLoading title={t.panelTitle} message={t.loading} current={4} />}
       {work.kind === "unavailable" && (
         <FlowStep title={t.panelTitle} current={4}>
-          {/* S-08 D3: the frame in the error colour; "Učitaj ponovno" stays a button under it, so no extra link. */}
-          <FlowNote>
-            <LoadAlert body={t.loadError} />
-            <FlowFoot><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></FlowFoot>
-          </FlowNote>
+          <FlowNote><LoadAlert body={t.loadError} retry={{ label: t.retry, onRetry: () => void load() }} /></FlowNote>
         </FlowStep>
       )}
       {/* A failure the student cannot repeat from here is a page of its own (PR-8, PR-9, PR-17). */}
@@ -124,6 +121,7 @@ function Step(props: SubmitStepProps) {
         <FlowStep title={t.title} tag={panelTag} busy={sending} current={4}>
           <FlowDuo work paper={<WorkSheet nodes={ready?.nodes} />}>
             {work.kind === "empty" && <p role="status">{t.empty}</p>}
+            {ready !== null && !offline && <RetentionNotice assignmentId={assignmentId} documentId={ready.documentId} />}
             {ready !== null && !offline && due !== null && <TimeLeft dueAt={due} />}
             {ready !== null && offline && (
               <>
@@ -164,7 +162,7 @@ function Step(props: SubmitStepProps) {
                 {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
               </p>
             )}
-            {!offline && gate.kind === "unavailable" && ready !== null && <p><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></p>}
+            {!offline && gate.kind === "unavailable" && ready !== null && <RowAction onClick={readGate}>{t.declarationRetry}</RowAction>}
             {next?.retry && next.offer === "declaration" && <p><Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button></p>}
             {sending && <p role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
             <FlowFoot>

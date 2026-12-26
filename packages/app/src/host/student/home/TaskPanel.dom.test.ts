@@ -73,16 +73,25 @@ describe("the teacher's instructions (M04)", () => {
     expect(host.textContent).toContain("Opišite istraživanje.");
     expect(host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe("Moja bilješka");
   });
-  it("that are long are shortened, with a button for all of them", async () => {
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(200);
-    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(80);
+  it("show their first lines, and the whole of them in a window that closes (STE-ZAD-1)", async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
     const host = await open(task(1, "zadatak", 3, "A"));
-    const more = button(host, "Cijele upute");
-    expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(host.querySelector("p[data-short]")).not.toBeNull();
-    await press(more);
-    expect(host.querySelector("p[data-short]")).toBeNull();
-    expect(button(host, "Sažmi upute").getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector("dialog[open]")).toBeNull();
+    await press(button(host, "Otvori upute"));
+    const window_ = host.querySelector("dialog[open]")!;
+    expect(window_.textContent).toContain("Upute: A");
+    expect(window_.textContent).toContain("Opišite istraživanje.");
+    expect(window_.textContent).toContain("1.500");
+    await press(button(window_, "Zatvori"));
+    expect(host.querySelector("dialog[open]")).toBeNull();
+  });
+  it("offer no window while there is nothing to read", async () => {
+    read.mockResolvedValue(available({ instructions: "" }));
+    const host = await open(task(1, "zadatak", 3, "A"));
+    expect(host.textContent).toContain("Nastavnik nije upisao upute.");
+    expect(button(host, "Otvori upute")).toBeUndefined();
   });
 });
 

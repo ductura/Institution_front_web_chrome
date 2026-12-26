@@ -7,7 +7,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => null,
+  useLocalEditorIfAny: () => null,
+  useLocalIsolatedEditIfAny: () => null,
+}));
 
 import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";

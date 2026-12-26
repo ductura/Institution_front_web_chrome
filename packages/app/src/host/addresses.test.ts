@@ -84,7 +84,9 @@ describe("old addresses (NAZ-ULOGE-ADRESE)", () => {
       const owner = ownerOf(move.to);
       const next = concrete(move.to);
       for (const role of ROLES.filter((r) => r !== owner)) {
-        expect(resolve(next, role), `${move.to} for ${role}`).toEqual({ kind: "redirect", to: homeHref(role) });
+        // IDN-17: staff without the student role may open the joining page, which is how they get the role.
+        if (move.to === "/student/upis-u-kolegij") expect(resolve(next, role), `${move.to} for ${role}`).toMatchObject({ kind: "page", page: { path: move.to } });
+        else expect(resolve(next, role), `${move.to} for ${role}`).toEqual({ kind: "redirect", to: homeHref(role) });
       }
       expect(resolve(next, null), `${move.to} without a role`).toEqual({ kind: "redirect", to: "/" });
     }

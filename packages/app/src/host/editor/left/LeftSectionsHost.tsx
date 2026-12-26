@@ -35,16 +35,16 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
-import { HistorySection } from "./HistorySection";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
@@ -251,13 +251,13 @@ function useStashCount(workId: string): number {
 
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
-  const snap = useWorkSnapshot();
   const [items, setItems] = useDeviceValue("stash", workId, parseStash, []);
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editor.isEditable);
   const stashSelection = () => {
-    if (!editor || !live || snap.selected.trim() === "") return setMessage(t.stash.selectFirst);
-    setItems(stashAdd(items, snap.selected, newId(), new Date().toISOString()));
+    if (!editor || !live || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    const result = keepStashRange(editor, workId);
+    if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };

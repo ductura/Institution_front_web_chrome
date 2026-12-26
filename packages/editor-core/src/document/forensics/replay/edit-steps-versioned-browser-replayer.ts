@@ -20,6 +20,7 @@ import { MAX_DOCUMENT_SOURCES, TABLE_LOOK_FIELDS, type DocumentSource } from "..
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
+import { settleBlocks } from "./block-cache";
 import { applyPmStep, checkContentStep, namesUnknownType, refuse, type RemovedRangeClaim } from "./edit-steps-v1-rules";
 import { checkBlockIdentity, checkContentStepV4, coverCanonical } from "./edit-steps-v4-rules";
 
@@ -215,8 +216,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
         const json: Record<string, unknown> = { ...step };
         delete json.removedSha256;
         if ("slice" in json) json.slice = mapStepAtoms(schema, json.slice, true);
-        doc = unmarkInlineAtoms(applyPmStep(doc, json));
-        doc.check();
+        doc = settleBlocks(applyPmStep(doc, json), unmarkInlineAtoms);
       }
       return doc;
     },

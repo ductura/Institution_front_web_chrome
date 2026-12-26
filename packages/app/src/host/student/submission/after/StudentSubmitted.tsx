@@ -150,6 +150,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   const loading = useRef(new Set<number>());
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const ports: Ports = {
+    replayPath: replayHref?.split("?")[0],
     onReceiptShown: setPlace,
     fill: (paragraph, id) => {
       const drawn = now.current.sheet;
@@ -251,7 +252,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       {/* Before the windows: the look is there when they open. */}
       {(more || notice !== "") && <EditorSheetLook />}
-      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" wide sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
+      <Dialog open={more} onClose={() => setMore(false)} title="Uz predaju" page sheet>{more ? <div className={styles.beside}>{props.more}</div> : null}</Dialog>
       <Dialog open={notice !== ""} onClose={() => setNotice("")} title="Potvrda predaje"><p role="alert">{notice}</p></Dialog>
     </>
   );

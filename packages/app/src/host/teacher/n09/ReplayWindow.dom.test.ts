@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
-import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { BLOCK_D, buildRecord, jcsOf, recordSchema, startNode } from "@/client/replay-record/replay-record.fixture";
+import { enterAt } from "./enter.fixture";
 import { N09Player } from "./ReplayPage";
 import { kindMessages as km, n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { closeButton, openLegend, openMore, rowButton } from "./settings.fixture";
@@ -229,7 +231,7 @@ describe("N09Player: the replay's own window", () => {
 
     // A key of the page: Home goes to the first change.
     host = await mount();
-    act(() => { host.querySelector("#rp-pop-open")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
+    act(() => { host.querySelector("#rp-made")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
     expect(win(host).hidden).toBe(false);
     expect(said(host)).toBe(m.sliderValue(1, 2));
   });
@@ -368,4 +370,39 @@ describe("N09Player: the replay's own window", () => {
     }
     expect(win(host).querySelector("#rp-legend")).not.toBeNull();
   });
+});
+
+it("without sessions jumps to a submission by its shown number and returns to the moment", async () => {
+  const end = 1 + startNode.firstChild!.content.size;
+  const record = buildRecord(startNode, [
+    { at: "10:00", events: [{ edit: tr => enterAt(tr, end, BLOCK_D) }, { edit: tr => { tr.insert(end + 2, recordSchema.text("Vrt")); } }] },
+    { at: "10:02", events: [{ edit: tr => { tr.insert(end + 5, recordSchema.text(".")); } }] },
+  ]);
+  const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments,
+    head: record.head, resumeDocuments: {} }, createBrowserReplayStepsV1());
+  if (!player.ok) throw new Error(player.reason);
+  expect(player.total).toBe(4);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  // The start already has text. Nothing places a first text or a submission.
+  act(() => root!.render(h(N09Player, { player })));
+  expect(host.querySelector("[data-moment]")).toBeNull();
+  act(() => root!.render(h(N09Player, { player, submitted: 8 })));
+  const moments = host.querySelectorAll<HTMLButtonElement>("[data-moment]");
+  expect(moments).toHaveLength(1);
+  const button = moments[0]!;
+  // The paragraph identifier is shown with Enter. Step four is shown as change three.
+  expect(button.textContent).toContain("Predaja rada");
+  expect(button.textContent).toContain("Promjena 3");
+  act(() => { button.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
+  const position = () => win(host).querySelector("[role=status] b")!.textContent;
+  expect(position()).toBe(m.sliderValue(1, 3));
+  press("Escape");
+  expect(win(host).hidden).toBe(true);
+  act(() => button.click());
+  expect(win(host).hidden).toBe(false);
+  expect(position()).toBe(m.sliderValue(3, 3));
+  press("Escape");
+  expect(win(host).hidden).toBe(true);
+  expect(document.activeElement).toBe(button);
 });

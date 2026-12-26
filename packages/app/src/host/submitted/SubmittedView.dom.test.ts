@@ -288,3 +288,33 @@ describe("safety of the copied script", () => {
     expect($("[data-predani-tijelo]").className).toBe("");
   });
 });
+
+describe("sentence links in the submitted text", () => {
+  it("keeps the occurrence and revision across formatting and ignores decorations", () => {
+    const text = "Isto 🙂. Isto 🙂.";
+    const data = { ...sample, versions: [{ revision: 3, at: sample.versions[2]!.at, text: new Map([["a", text]]) }] };
+    again({ data, ports: { replayPath: "/r", fill(p, id) {
+      if (id === "a") p.innerHTML = "Isto 🙂. <strong>Is</strong><span data-atom>7</span>to 🙂.";
+    } } });
+    click(actOn("menu"));
+    click(actOn("sentences"));
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-p="a"] a')];
+    expect(links.map(a => a.getAttribute("href"))).toEqual([
+      "/r?recenica=a%2F0%2F8&predano=3", "/r?recenica=a%2F9%2F17&predano=3", "/r?recenica=a%2F9%2F17&predano=3",
+    ]);
+    expect(links.map(a => a.tabIndex)).toEqual([0, 0, -1]);
+    expect(document.querySelector("[data-atom] a")).toBeNull();
+    key("Escape");
+    expect(document.querySelector("[data-p] a")).toBeNull();
+  });
+
+  it("only highlights a returned sentence in the exact displayed version", () => {
+    try {
+      for (const pin of [2, 3]) {
+        history.replaceState(null, "", "?recenica=b/0/14&predano=" + pin);
+        again({ ports: { replayPath: "/r" } });
+        expect(document.querySelector(".fr-hit")?.textContent).toBe(pin === 3 ? "Drugi odlomak." : undefined);
+      }
+    } finally { history.replaceState(null, "", "/"); }
+  });
+});

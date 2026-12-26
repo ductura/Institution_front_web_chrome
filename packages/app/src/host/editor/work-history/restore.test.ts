@@ -69,7 +69,7 @@ async function open({ port = fakeTimeMachinePort(), importsPort = { read: async 
   await ask();
   return { render };
 }
-const ask = async () => { await act(async () => { requestWorkHistory(); }); await settle(); };
+const ask = async () => { await act(async () => { requestWorkHistory(); }); await act(async () => { await vi.dynamicImportSettled(); }); await settle(); };
 const restore = async (revision: number) => { await press(row(revision)); await press(button(text.action)); };
 
 /** A port whose answer the test gives when it chooses, so a restore can stay "running". */
@@ -334,6 +334,23 @@ describe("restore labels (INT-21)", () => {
 });
 
 describe("what else belongs to the history", () => {
+  it("reads the versions and the imports only once the window is asked for", async () => {
+    const port = fakeTimeMachinePort();
+    const versions = vi.spyOn(port, "versions");
+    const read = vi.fn(async () => ({ kind: "ready" as const, imports: FAKE_IMPORTS }));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    roots.push(root);
+    await act(async () => { root.render(createElement(WorkHistoryHost, { documentId: "rad-1", replayHref: "/r", port, client, importsPort: { read } })); });
+    await settle();
+    expect(versions).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    await ask();
+    expect(versions).toHaveBeenCalledWith("rad-1");
+    expect(read).toHaveBeenCalledWith("rad-1");
+  });
+
   it("F4-PM2-R14: shows the imports of the work and reads them again after a confirmed import of this work only", async () => {
     const read = vi.fn(async () => ({ kind: "ready" as const, imports: FAKE_IMPORTS }));
     await open({ importsPort: { read } });

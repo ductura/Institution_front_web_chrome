@@ -244,6 +244,16 @@ function RowBar({ heading, words, goal, longest }: { heading: NumberedHeading; w
     aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
 }
 
+// IDE-B1: a folded details element still mounts its children. Start the history reads on first open,
+// then keep the selected version and the import listener alive when the section is folded again.
+function HistoryDetails({ children }: { children: ReactNode }) {
+  const [visited, setVisited] = useState(false);
+  return <Details summary={t.leftSections.history} data-rail-section="history"
+    onToggle={(event) => { if (event.currentTarget.open) setVisited(true); }}>
+    {visited && children}
+  </Details>;
+}
+
 export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, row = ALL_ROW, parts = {} }: {
   layout: PanelLayout;
   /** ED-PRIKAZ: the way of listing chosen in the "Prikaz" menu. */
@@ -331,6 +341,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   ];
   const grouped = (group: RailGroup) => accordion.filter(({ id }) => groupOf(id) === group);
   const part = ({ id, label, content: section, ...rest }: (typeof accordion)[number] & { count?: number }) => (
+    id === "history" ? <HistoryDetails key={id}>{section}</HistoryDetails> :
     <Details key={id} summary={label} data-rail-section={id}
       {...(rest.count !== undefined ? { className: rail.counted, style: { "--rail-count": `"${rest.count}"` } as CSSProperties } : {})}>
       {section}

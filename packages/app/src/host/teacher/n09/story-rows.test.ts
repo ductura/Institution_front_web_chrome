@@ -1,0 +1,84 @@
+// R-23: the record as text. Synthetic record: invented filler text only.
+import { describe, expect, it } from "vitest";
+
+import type { ReplaySession } from "@/client/replay";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+
+import { messagesHr } from "@/lib/i18n/messages.hr";
+import { STORY_TEXT, storyOf } from "./story-rows";
+import { storyMessages as t } from "./story.messages.hr";
+
+type Player = Extract<ReplayPlayer, { ok: true }>;
+type Step = { block?: string | null; source?: EvidenceSourceV4; removed?: string; inserted?: string; segment?: number } & Pick<ReplayPlayerChange, "restore" | "evidenceKind">;
+
+function player(steps: readonly Step[], gaps: readonly { gap: "starts_later" | "resumed" | "not_resumed"; beforeIndex: number }[] = []): Player {
+  const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: s.evidenceKind, blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, ...(s.restore && { restore: s.restore }) });
+  const entries = steps.flatMap((s, i) => [...gaps.filter((g) => g.beforeIndex === i + 1).map((g) => ({ entry: "gap", ...g })), { entry: "change", change: change(s, i) }]);
+  entries.push(...gaps.filter((g) => g.beforeIndex > steps.length).map((g) => ({ entry: "gap" as const, ...g })));
+  const history = (id: string) => steps.flatMap((s, i) => ((s.block ?? "a") === id ? [{ entry: "change", index: i + 1, kind: "insert", source: s.source ?? "editor", before: "", after: "", removed: s.removed ?? "", inserted: s.inserted ?? "" }] : [])) as ParagraphHistoryEntry[];
+  return { ok: true, total: steps.length, end: "complete", entries, documentAt: () => null, documentBefore: () => null, paragraphHistory: history } as unknown as Player;
+}
+const session = (number: number, day: number, segment: number): ReplaySession => ({ number, firstIndex: segment, lastIndex: segment, startedAt: `2026-10-${day}T10:00:00.000Z`, endedAt: `2026-10-${day}T10:20:00.000Z` });
+
+describe("storyOf", () => {
+  it("joins neighbouring typing, keeps a paste and a restored version apart and says each day once", () => {
+    const days = storyOf(player([
+      { inserted: "Og" }, { inserted: "led" }, { source: "paste", inserted: "umetak" }, { segment: 1, removed: "umetak" },
+      { segment: 2, source: "unattributed", inserted: "staro", restore: { revision: 3, restoredFromRevision: 1 } },
+    ]), [session(1, 14, 0), session(2, 14, 1), session(3, 15, 2)]);
+    expect(days.map((d) => t.day(d.date, d.changes, d.kinds))).toEqual([
+      "14. 10. 2026.: 4 promjene (upisano 2, izbrisano 1, zalijepljeno 1)", "15. 10. 2026.: 1 promjena (vraćeno 1)",
+    ]);
+    expect(days[0]!.rows).toMatchObject([
+      { first: 1, last: 2, kind: "type", inserted: "Ogled" }, { first: 3, last: 3, kind: "paste" }, { first: 4, last: 4, kind: "delete", removed: "umetak" },
+    ]);
+    expect(days[1]!.rows).toMatchObject([{ kind: "restore", annotation: "Vraćena verzija 1 kao verzija 3" }]);
+  });
+
+  it("shows only the recorded evidence for each range and never labels the gap", () => {
+    const [day] = storyOf(player([
+      { inserted: "A", evidenceKind: "observed" }, { inserted: "B", evidenceKind: "observed" },
+      { inserted: "C" }, { source: "import", inserted: "D", evidenceKind: "imported" },
+      { source: "unattributed", inserted: "E" }, { source: "ai-transfer", inserted: "F" },
+    ], [{ gap: "resumed", beforeIndex: 4 }]), []);
+    expect(day?.rows.map(r => [r.id, "evidence" in r ? r.evidence : "gap"])).toEqual([
+      ["c1", "observed"], ["c3", null], ["g0", "gap"], ["c4", "imported"], ["c5", null], ["c6", null],
+    ]);
+  });
+
+  it("checks a joined identifier step too and keeps the following row aligned", () => {
+    const record = player([{ evidenceKind: "observed" }, { source: "import", evidenceKind: "imported" }, { source: "paste", evidenceKind: "observed" }]);
+    const document = (i: number) => ({ type: "doc", content: [{ type: "paragraph", attrs: { nodeId: `block-${i}` } }] });
+    const joined: Player = {
+      ...record, documentAt: document, documentBefore: i => document(i - 1),
+      entries: record.entries.map(e => e.entry === "change" && e.change.index === 2 ? { ...e, change: { ...e.change, kind: "structure" } } : e),
+      paragraphHistory: id => record.paragraphHistory(id).map(e => e.entry === "change" ? { ...e, before: null, after: "" } : e),
+    };
+    expect(storyOf(joined, [])[0]?.rows).toMatchObject([{ first: 1, evidence: null }, { first: 2, evidence: "observed" }]);
+  });
+
+  it("covers every change once and in order, with each break of the record at its place", () => {
+    const days = storyOf(player([{ inserted: "a" }, { inserted: "b" }, { inserted: "c" }], [
+      { gap: "starts_later", beforeIndex: 1 }, { gap: "resumed", beforeIndex: 3 }, { gap: "not_resumed", beforeIndex: 4 },
+    ]), []);
+    expect(days).toHaveLength(1);
+    expect(days[0]!.date).toBeNull();
+    expect(days[0]!.rows.map((r) => (r.row === "gap" ? "gap" : [r.first, r.last]))).toEqual(["gap", [1, 2], "gap", [3, 3], "gap"]);
+    expect(days[0]!.rows.flatMap((r) => (r.row === "gap" ? [r.note] : []))).toEqual([null, messagesHr.replay.gapResumed, messagesHr.replay.gapStoppedNote]);
+  });
+
+  it("still shows the break of a record that has no change to show", () => {
+    expect(storyOf(player([], [{ gap: "not_resumed", beforeIndex: 1 }]), []).flatMap((d) => d.rows)).toHaveLength(1);
+    expect(storyOf(player([]), [])).toEqual([]);
+  });
+
+  it("cuts a long text and says when a paragraph is not in the finished work", () => {
+    const [row] = storyOf(player([{ source: "paste", inserted: "ogledna riječ ".repeat(60) }]), [])[0]!.rows;
+    if (row?.row !== "change") throw new Error("no change");
+    expect(row.inserted.length).toBeLessThanOrEqual(STORY_TEXT + 2);
+    expect(row.inserted.endsWith(" …")).toBe(true);
+    expect(t.place(row)).toBe("Nije u završnoj verziji");
+    expect(t.place({ place: { ordinal: 3, chapter: "Uvod" } })).toBe("Odlomak\u00a03, Uvod");
+  });
+});

@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step";
 import { listLevelOf } from "../../../../../editor-core/src/lists/numbering";
 import type { BlockChange } from "./block-changes";
 import type { Highlight } from "./comparison";
@@ -11,7 +12,7 @@ import { v4ViewMessages as m } from "./messages.hr";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
-import type { DocumentNodeV3 } from "@/domain/document";
+import type { DocumentNodeV3, DocumentNodeV4 } from "@/domain/document";
 
 import paper from "./Paper.module.css";
 import type { TableChange } from "./table-changes";
@@ -169,16 +170,24 @@ export function SheetBlock({ highlights, atoms, change, table, onChange, node, f
     }) };
   const content = rich && richContent(rich, figure, children, table);
   if (content) return <div {...props} {...(change === undefined ? {} : { role: "group", "aria-label": m.blockChange[change], "aria-description": undefined })} className={[props.className, richClass(rich!)].filter(Boolean).join(" ")} data-rich={rich?.type}>{content}</div>;
-  if (numberLabel) return <p {...props} {...levelStyle(node)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
-  if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
-  if (node.type === "bulletItem") return <li {...props} {...levelStyle(node)}>{children}</li>;
+  if (numberLabel) return <p {...props} {...layoutOf(rich)} data-list-item=""><span data-atom="list-label">{numberLabel} </span>{children}</p>;
+  if (node.type === "paragraph" || node.type === "quote") return <p {...props} {...layoutOf(rich)}>{children}</p>;
+  if (node.type === "bulletItem") return <li {...props} {...layoutOf(rich)}>{children}</li>;
   // The editor's own heading elements, so that one rule draws both sheets. The page has its own h1, so they are read a level lower.
   const H = node.level === 1 ? "h1" : node.level === 2 ? "h2" : "h3";
   return <H {...props} aria-level={node.level + 1} data-chapter-number={chapter}>{children}</H>;
 }
 
-/** A v5 list item's level (ED-OGL-POPISI) as an indent; an item without one (v1 to v4) is left as it was. */
-function levelStyle(node: object): { "data-level"?: number; style?: { marginInlineStart: string } } {
-  const level = listLevelOf((node as { level?: unknown }).level);
-  return level > 0 ? { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } } : {};
+/** How far in, by the page: 21 cm is its width, and 49.6em of 12 pt type where the sheet has none (a phone). */
+const inset = (steps: number) => ({ "--in": `calc(var(--pg-w, 49.6em) * ${(steps * INDENT_STEP_CM) / 21})` }) as CSSProperties;
+
+/** What only a v5 block carries (ED-OGL-POPISI): the level of a list item, the alignment and the indent of a paragraph.
+ * Paper.module.css sets the block in by `--in`. */
+function layoutOf(rich: DocumentNodeV4 | undefined): { "data-level"?: number; style?: CSSProperties } {
+  if (rich?.type === "bulletItem" || rich?.type === "orderedItem") {
+    const level = listLevelOf(rich.level);
+    return level > 0 ? { "data-level": level, style: inset(level) } : {};
+  }
+  if (rich?.type !== "paragraph" || (rich.align === undefined && !rich.indent)) return {};
+  return { style: { ...(rich.align && { textAlign: rich.align }), ...(rich.indent && inset(rich.indent)) } };
 }

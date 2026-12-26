@@ -230,6 +230,8 @@ body .rp-uzor:focus{outline:0}
 
 /* What the app's own global rules add to the same class and element names. */
 .rp-uzor h2, h2.rp-izvan, .rp-izvan h2, .rp-uzor h3, h3.rp-izvan, .rp-izvan h3{letter-spacing:normal}
+/* A dialog that shows a sheet of paper (R-43) is as wide as the sheet. */
+.rp-uzor dialog.s-listom, dialog.rp-izvan.s-listom, .rp-izvan dialog.s-listom{width:min(900px,calc(100vw - 24px))}
 .rp-uzor dialog .db input, dialog.rp-izvan .db input, .rp-izvan dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
 .rp-uzor dialog .post input[type=checkbox], dialog.rp-izvan .post input[type=checkbox], .rp-izvan dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .rp-uzor .staza:focus-visible, .rp-izvan.staza:focus-visible, .rp-izvan .staza:focus-visible{border-radius:0}
@@ -316,6 +318,7 @@ body .rp-uzor:focus{outline:0}
 
 /* Accessibility (accepted 22 Dec 2026): at 400 % zoom (320 px wide, WCAG 1.4.10) the controls fit without scrolling sideways, and
    on its side a phone keeps a readable strip of the sheet. */
+@media(min-width:360px) and (max-width:382px){.rp-uzor .kon, .rp-izvan.kon, .rp-izvan .kon{gap:0}}
 @media(max-width:359px){.rp-uzor .kon, .rp-izvan.kon, .rp-izvan .kon, .rp-uzor .kon .sre, .rp-izvan.kon .sre, .rp-izvan .kon .sre{gap:0}.rp-uzor .kon .q, .rp-izvan.kon .q, .rp-izvan .kon .q{min-width:38px}.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{width:44px;height:44px;margin:0}}
 @media(max-height:500px) and (orientation:landscape){body .rp-uzor{grid-template-rows:auto minmax(9rem,1fr) auto}.rp-uzor .igraj, .rp-izvan.igraj, .rp-izvan .igraj{width:44px;height:44px}.rp-uzor .ime, .rp-izvan.ime, .rp-izvan .ime{display:none}}
 

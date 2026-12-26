@@ -3,7 +3,7 @@
 import { Drawer } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, sheetFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
+import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, SHEET_TRUE_WIDTH, loadSettings, sheetFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
 
 const wideOnServer = () => false;
@@ -214,12 +214,14 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       const style = getComputedStyle(el);
       const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : sheetFit(inner);
+      // A rounded zoom must not change the page width and move words between pages.
+      el.style.setProperty("--a4-width", SHEET_TRUE_WIDTH + "px");
       el.style.setProperty("--sheet-fit", String(fit));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     measure();
-    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); };
+    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); el.style.removeProperty("--a4-width"); };
   }, []);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).

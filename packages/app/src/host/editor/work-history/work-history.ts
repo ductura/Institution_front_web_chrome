@@ -12,6 +12,23 @@ export type HistoryRow = { readonly kind: Version["kind"]; readonly revision: nu
 /** A listed version; `name` is the point's own name, which the shared model does not carry. */
 export type NamedVersion = Omit<Version, "savedMinute"> & { readonly savedMinute: string | null; readonly name?: string };
 
+/** One page of the server's list, or several read one after another; `more`: the server holds older ones. */
+export type VersionPages = { readonly versions: readonly Version[]; readonly more: boolean };
+
+const revisions = (pages: VersionPages) => pages.versions.map((v) => v.revision);
+
+/** The list with the page of versions older than its last one. */
+export const withOlder = (list: VersionPages, older: VersionPages): VersionPages =>
+  ({ versions: [...list.versions, ...older.versions], more: older.more });
+
+/** The first page read again, over a list that may already hold older pages: those stay, unless versions could be missing in between. */
+export function refreshed(list: VersionPages, first: VersionPages): VersionPages {
+  if (!first.more || first.versions.length === 0) return first;
+  const last = Math.min(...revisions(first));
+  const kept = list.versions.filter((v) => v.revision < last);
+  return kept.length === 0 || last > Math.max(...revisions(list)) ? first : { versions: [...first.versions, ...kept], more: list.more };
+}
+
 /** The rows of the list, newest first. */
 export function historyRows(versions: readonly NamedVersion[], more = false, region: Region = DEFAULT_REGION): readonly HistoryRow[] {
   const ordered = orderVersions(versions);

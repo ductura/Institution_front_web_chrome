@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V15-STRANICA: the page puts the parts together; the route is mounted, not only present in a test. Data is invented.
+import { besideRetry } from "@ductura/ui";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -99,7 +100,7 @@ describe("stranica", () => {
       .mockResolvedValueOnce({ kind: "unavailable" })
       .mockResolvedValueOnce({ kind: "ready", data: CATALOGUE });
     const out = await mount({ read });
-    expect(out.textContent).toContain(analysisPageMessages.unavailable);
+    expect(out.textContent).toContain(besideRetry(analysisPageMessages.unavailable));
     await act(async () => button(out, "Pokušaj ponovno")!.click());
     await flush();
     expect(read).toHaveBeenCalledTimes(2);
@@ -121,7 +122,7 @@ describe("stranica", () => {
 
   it("nedostupan popis je okvir role=alert s poveznicom, ne gumb u kartici", async () => {
     const out = await mount({ read: async () => ({ kind: "unavailable" }) });
-    expect(out.querySelector("[role=alert]")?.textContent).toContain(analysisPageMessages.unavailable);
+    expect(out.querySelector("[role=alert]")?.textContent).toContain(besideRetry(analysisPageMessages.unavailable));
     expect(out.querySelector("[role=alert] button")).toBeNull();
     expect(button(out, "Pokušaj ponovno")).not.toBeUndefined();
   });
@@ -158,7 +159,7 @@ describe("stranica", () => {
     expect(run).toHaveBeenCalledTimes(1);
     const sent = run.mock.calls[0]![0];
     expect(Object.keys(sent).sort()).toEqual(["analysisId", "analysisVersion", "columns", "rows", "variables"]);
-    expect(out.textContent).toContain(resultMessages().unavailable);
+    expect(out.textContent).toContain(besideRetry(resultMessages().unavailable));
     expect(out.textContent).not.toContain("Nema podataka za prikaz");
     await act(async () => button(out, "Pokušaj ponovno")!.click());
     await flush();
