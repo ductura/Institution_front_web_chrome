@@ -299,6 +299,32 @@
   --pk-focus: #efc888;
 }
 
+/* PickWindow: one size whatever is listed, so the window never jumps; from the bottom edge on a phone. */
+:global(:root) .dialog.sheet.bare[aria-modal="true"] {
+  width: min(940px, calc(100vw - 28px));
+  height: min(660px, calc(100dvh / var(--shell-zoom, 1) - 48px));
+  max-height: none;
+}
+
+.bareBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  :global(:root) .dialog.sheet.bare[aria-modal="true"] {
+    inset: auto 0 var(--modalBottom, 0) 0;
+    width: 100%;
+    height: min(90dvh, var(--vvh, 100dvh));
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
 .sheetHead {
   display: flex;
   align-items: center;
@@ -354,4 +380,11 @@
 .wide {
   /* Marker class: the width applies in the editor look only. */
   --dialog-wide: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .bare[open] {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1)), opacity var(--motion-press, 180ms) var(--motion-ease, ease-out);
+    @starting-style { opacity: .4; translate: 0 14px; }
+  }
 }
