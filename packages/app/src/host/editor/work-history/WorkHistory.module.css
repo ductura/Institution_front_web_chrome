@@ -36,7 +36,7 @@
 .stage .here { scroll-margin-block-start: 190px; }
 .stage .here[data-diff] { box-shadow: 0 2px 0 currentcolor; }
 .stage .here[data-diff-block] { outline-style: solid; }
-.left { margin: 0; color: var(--muted); font-size: 13.68px; }
+.left { margin: 0; color: var(--muted); font-size: var(--fs-ui); }
 
 /* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */
 .list {
@@ -55,7 +55,7 @@
 /* As far from the buttons above it as a heading is. */
 .history .day { margin-top: 15px; }
 .older { display: grid; justify-items: start; gap: 8px; }
-.saveNote { margin: 0 0 8px; font-size: 13.68px; line-height: 1.52; }
+.saveNote { margin: 0 0 8px; font-size: var(--fs-ui); line-height: 1.52; }
 
 /* The name of a new copy: as far from the first row under it as a heading is. */
 .copy { margin: 0 0 8px; }
@@ -64,13 +64,13 @@
 .history section > h3 {
   margin: 15px 0 8px;
   font-family: inherit;
-  font-size: 16.48px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   line-height: 1.48;
   letter-spacing: normal;
 }
 
 /* The sample's `.note` in the bar: beside the two answers, above them where they fill the row. */
-.barNote { flex: 1 1 220px; margin: 0; color: var(--muted); font-size: 13.68px; line-height: 1.52; }
+.barNote { flex: 1 1 220px; margin: 0; color: var(--muted); font-size: var(--fs-ui); line-height: 1.52; }
 @media (max-width: 760px) { .barNote { flex-basis: 100%; padding-block-start: 10px; } }
 .barNote[role="alert"] { color: var(--exercise-danger); }

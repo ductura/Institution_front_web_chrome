@@ -136,12 +136,12 @@
 }
 :root[data-editor-look] [data-editor-chrome] :is(button[data-tool]:not([data-tool="align"]), [data-tool] button)[aria-haspopup="menu"]::after {
   content: "▾";
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   opacity: 0.7;
   margin-inline-start: 2px;
 }
 /* The count beside an icon stays readable ("Pošalji mentoru 5"); as the counters, the prototype's `.tb.ic` puts it 4 px from the icon. */
-:root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: 12px; font-weight: 600; }
+:root[data-editor-look] [data-editor-chrome] button[data-tool] > span { font-size: var(--fs-sm); font-weight: 600; }
 :root[data-editor-look] [data-editor-chrome] [data-counters] > button[data-tool="send"] > span:last-child { margin-inline-start: 4px; }
 /* The phone's touch targets stay 44 × 44 (NF2-P4); the prototype's phone `.tb` is 40. */
 @media (max-width: 640px) {
@@ -178,7 +178,7 @@
 :root[data-editor-look] [data-above-sheet] [data-student-tools] > button[data-reading-tool][data-tool="history"]::after {
   content: ""; flex: none; inline-size: 13px; block-size: 13px; background: currentColor; -webkit-mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat; mask: url("./tool-icons/chevron-down.svg") center / 13px no-repeat;
 }
-:root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: .87rem; font-weight: 550; color: var(--ink-2); }
+:root[data-editor-look] [data-editor-chrome] button:is([data-tool="history"], [data-tool="zoom-reset"]) > span { font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] [data-editor-chrome] button[data-tool="zoom-reset"][data-reading-tool]::before { content: none; }
 /* The sample's phone row (mobile.css 24-26): 36 x 38 px side by side. The 3 px of transparent border keep 44 px to touch. */
 @media (max-width: 640px) {
@@ -192,7 +192,7 @@
   display: block; margin-bottom: 10px; padding: 9px 0; border-block: 1px solid var(--rule);
 }
 :root[data-editor-look] [data-next-step] > span {
-  display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+  display: block; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3);
 }
 :root[data-editor-look] [data-next-step] button {
   display: block; inline-size: 100%; min-block-size: 0; block-size: auto; text-align: start; border: 0; background: transparent; box-shadow: none; border-radius: 0;
@@ -204,11 +204,11 @@
 /* "Što još (n)" / "Sakrij ostalo": a quiet word button, not a chip. ED-DIZ (panel): no underline (it is not a link); the hover
    ground shows it is a button, and the negative margin keeps the word in line with the text above. */
 :root[data-editor-look] [data-next-step] button[aria-expanded] {
-  display: inline-block; inline-size: auto; padding: 4px 6px; margin-inline-start: -6px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2);
+  display: inline-block; inline-size: auto; padding: 4px 6px; margin-inline-start: -6px; border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-next-step] button[aria-expanded]:hover { background: var(--hover); color: var(--ink); }
 :root[data-editor-look] [data-next-step] ul button {
-  padding: 6px 0; border-block-start: 1px solid var(--rule-2); font-size: 12px; line-height: 1.35; color: var(--ink-2);
+  padding: 6px 0; border-block-start: 1px solid var(--rule-2); font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-2);
 }
 :root[data-editor-look] [data-next-step] ul button:hover { color: var(--ink); }
 :root[data-editor-look] [data-next-step] button:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: var(--focus-offset, 1px); }
@@ -217,7 +217,7 @@
 :root[data-editor-look] [data-next-step] button[data-requirements-card] {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; inline-size: 100%;
   margin-block-start: 6px; padding: 7px 0 1px; border-block-start: 1px solid var(--rule-2); border-radius: 0;
-  font-size: 12px; line-height: 1.35; color: var(--ink-2); text-decoration: none;
+  font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-2); text-decoration: none;
 }
 :root[data-editor-look] [data-next-step] button[data-requirements-card]:hover { background: transparent; color: var(--ink); }
 :root[data-editor-look] [data-next-step] button[data-requirements-card][aria-expanded="true"] .rq-p { color: var(--accent); }
@@ -253,7 +253,7 @@
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab {
   min-block-size: 42px; padding: 0 5px; border-radius: 0; background: transparent; box-shadow: none;
-  font-size: 12px; font-weight: 400; color: var(--ink-2); flex: 0 1 auto; min-inline-size: 0; white-space: nowrap;
+  font-size: var(--fs-sm); font-weight: 400; color: var(--ink-2); flex: 0 1 auto; min-inline-size: 0; white-space: nowrap;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab:hover { background: transparent; color: var(--ink); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab[aria-selected="true"] {
@@ -261,11 +261,11 @@
 }
 /* ED-DIZ: the pill stays, but on the 42 px strip a short word drew it as a circle; it is a low capsule around the word. */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__list > [class*="pad"] { inset-block: 8px; block-size: auto; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__count { margin-inline-start: 3px; font-size: 11.5px; color: var(--ink-3); }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__count { margin-inline-start: 3px; font-size: var(--fs-xs); color: var(--ink-3); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel,
 :root[data-editor-look] [data-panel-scroll] [data-panel-content] { padding: 14px; }
 :root[data-editor-look] [data-panel-scroll] [data-panel-title] {
-  margin: 0 0 12px; font: 500 17px var(--ff-display); text-transform: none; letter-spacing: normal; color: var(--ink);
+  margin: 0 0 12px; font: 500 var(--fs-md) var(--ff-display); text-transform: none; letter-spacing: normal; color: var(--ink);
 }
 :root[data-editor-look] [data-panel-scroll] > div:first-child > button {
   inline-size: 30px; block-size: 34px; margin: 0; padding: 0; color: var(--ink-3); border-radius: var(--radius-control, var(--radius));
@@ -277,16 +277,16 @@
 /* A dialog opened from the panel (Proba predaje) keeps its own sample headings and buttons: :not(dialog *). So do the panel
    parts already copied from the sample (ED-OGL-7, [data-ogl]). */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *):not([data-ogl] *) {
-  font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 8px; /* .ptitle (editor.css 147) drops 85's side margin of 6 px */
+  font: 600 var(--fs-ui)/1.5 var(--ff-ui); color: var(--ink-3); margin: 16px 0 8px; /* .ptitle (editor.css 147) drops 85's side margin of 6 px */
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *):not([data-ogl] *):first-child { margin-top: 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *):not([data-ogl] *):not([class*="entry"]) {
-  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500; white-space: nowrap;
+  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: var(--fs-sm); font-weight: 500; white-space: nowrap;
   border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *):not([data-ogl] *):not([class*="entry"]):hover { background: var(--hover, var(--well)); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="cite"] {
-  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500;
+  min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: var(--fs-sm); font-weight: 500;
   border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel div:has(> button[class*="chip"]) {
@@ -294,7 +294,7 @@
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"] {
   flex: 1; block-size: 30px; min-block-size: 30px; padding: 0 12px; border: 0; border-radius: var(--radius-sm);
-  background: transparent; font-size: 12.5px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+  background: transparent; font-size: var(--fs-sm); font-weight: 400; color: var(--ink-2); white-space: nowrap;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][aria-pressed="true"],
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="chip"][aria-checked="true"],
@@ -304,16 +304,15 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel input:not([type="checkbox"]):not([type="radio"]):where(:not(dialog *)),
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel textarea:where(:not(dialog *)) {
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius));
-  padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
+  padding: 7px 9px; font-size: var(--fs-ui); color: var(--ink); min-block-size: 36px;
 }
 /* Not inside a window opened from the panel (ED-OGL-7): those take the sample's look. */
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) > summary {
-  cursor: pointer; list-style: none; padding: 11px 2px; font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em;
-  text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px;
+  cursor: pointer; list-style: none; padding: 11px 2px; font: 600 var(--fs-ui)/1.5 var(--ff-ui); color: var(--ink-3); display: flex; align-items: center; gap: 6px;
 }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) { border-top: 1px solid var(--rule-2); margin-top: 10px; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary::-webkit-details-marker { display: none; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) > summary::before { content: "▸"; font-size: 10px; inline-size: 10px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) > summary::before { content: "▸"; font-size: var(--fs-2xs); inline-size: 10px; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *)[open] > summary::before { content: "▾"; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) { border-inline: 0; border-block-end: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="search"] { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
@@ -328,7 +327,7 @@
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) > button[class*="clear"]:disabled { display: none; }
 :root[data-editor-look] aside[aria-label="Bočni panel"] { background: var(--chrome); backdrop-filter: none; }
 :root[data-editor-look] [data-panel-footer] button {
-  border: 0; background: transparent; padding: 0; block-size: auto; min-block-size: 0; font-size: 12.5px; font-weight: 400; color: var(--accent);
+  border: 0; background: transparent; padding: 0; block-size: auto; min-block-size: 0; font-size: var(--fs-sm); font-weight: 400; color: var(--accent);
   text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px;
 }
 /* The prototype's `.r2tool` rows (editor.css 577-581) on the first screen of Pregled. */
@@ -337,16 +336,16 @@
 :root[data-editor-look] [data-changes-since-send] .r2tool { display: flex; align-items: center; gap: 10px; inline-size: 100%; text-align: start; padding: 9px 4px; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; color: inherit; font: inherit; min-block-size: 44px; cursor: pointer; }
 :root[data-editor-look] [data-changes-since-send] .r2tool { cursor: default; }
 :root[data-editor-look] [data-pregled-home] .r2tool:hover { background: var(--hover); }
-:root[data-editor-look] .r2tool .s { flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+:root[data-editor-look] .r2tool .s { flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-sm); font-weight: 600; }
 :root[data-editor-look] .r2tool .s.warn { background: var(--warn-soft); color: var(--warn); }
 :root[data-editor-look] .r2tool .s.ok { background: var(--synced-soft); color: var(--synced); }
 :root[data-editor-look] .r2tool .s.dot::after { content: ""; inline-size: 5px; block-size: 5px; border-radius: 50%; background: var(--ink-muted); }
 :root[data-editor-look] .r2tl { flex: 1; min-inline-size: 0; }
-:root[data-editor-look] .r2tl b { display: block; font-weight: 600; font-size: 13px; }
-:root[data-editor-look] .r2tl small { display: block; font-size: 12px; color: var(--ink-2); }
-:root[data-editor-look] .r2tool i { font-style: normal; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; flex: none; }
+:root[data-editor-look] .r2tl b { display: block; font-weight: 600; font-size: var(--fs-ui); }
+:root[data-editor-look] .r2tl small { display: block; font-size: var(--fs-sm); color: var(--ink-2); }
+:root[data-editor-look] .r2tool i { font-style: normal; font-size: var(--fs-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; flex: none; }
 @media (max-width: 640px) {
-  :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { padding-inline: 6px; font-size: 13px; }
+  :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { padding-inline: 6px; font-size: var(--fs-ui); }
 }
 @media (pointer: coarse) {
   :root[data-editor-look] [data-panel-scroll] .panel-tabs__tab { min-block-size: var(--target); }
@@ -525,12 +524,12 @@
 
 /* The rail's first row, the way of listing (`.rvar`): a framed line, the name at weight 500 and the settings as the `.rtxt` word. */
 :root[data-editor-look] [data-rail-variant] {
-  margin: -4px 0 10px; padding: 6px 8px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-3);
+  margin: -4px 0 10px; padding: 6px 8px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--ink-3);
 }
 :root[data-editor-look] [data-rail-variant] > span { font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] :is([data-rail-variant], .outline__head) > button {
   inline-size: auto; min-inline-size: 0; block-size: auto; padding: 4px 6px; border: 0; display: block; background: transparent; box-shadow: none; line-height: inherit;
-  border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2);
+  border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] :is([data-rail-variant], .outline__head) > button:hover { background: var(--hover); color: var(--ink); }
 @media (pointer: fine) and (min-width: 1051px) {
@@ -540,14 +539,14 @@
 /* "Struktura" and the fold control (`.rhead`, `.rail h2`). */
 :root[data-editor-look] .outline__head { display: flex; align-items: center; gap: 6px; margin: 0 4px 8px; }
 :root[data-editor-look] .outline__head > h2 {
-  flex: 1; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: inherit; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+  flex: 1; margin: 0; font-family: inherit; font-size: var(--fs-md); font-weight: 600; line-height: inherit; color: var(--ink-3);
 }
 
 /* ED-PROTO-JEDNAKO (L3): the ≡ and ⧉ at the head's end are the prototype's `.mini` (26 px square, a hairline frame, `.mini.on` a soft
    ground); they are drawn glyphs, not words, so they lose the underline of the head's word buttons. 36 px where the prototype's
    `.mini` grows (touch). */
 :root[data-editor-look] .outline__head > button.outline__mini {
-  inline-size: 26px; block-size: 26px; padding: 0; justify-content: center; text-decoration: none; font-size: 14px; line-height: 1;
+  inline-size: 26px; block-size: 26px; padding: 0; justify-content: center; text-decoration: none; font-size: var(--fs-ui); line-height: 1;
   color: var(--ink-2); border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
 }
 :root[data-editor-look] .outline__head > button.outline__mini:hover { background: var(--hover); color: var(--ink); }
@@ -560,12 +559,12 @@
    ED-DIZ (panel): the chips are rectangles with the panel buttons' small corners, not pills. */
 :root[data-editor-look] [data-rail-tools] { margin: 0 4px 8px; }
 :root[data-editor-look] [data-rail-tools] > input {
-  display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: 13.5px; color: var(--ink);
+  display: inline-block; inline-size: 100%; block-size: 30px; min-block-size: 0; box-sizing: border-box; padding: 0 8px; font-size: var(--fs-ui); color: var(--ink);
   background: var(--field, var(--card)); border: 1px solid var(--field-rule, var(--rule-2)); border-radius: var(--radius-control, var(--radius-sm));
 }
 :root[data-editor-look] [data-rail-tools] > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 :root[data-editor-look] [data-rail-tools] [data-chip] {
-  inline-size: auto; min-inline-size: 0; min-block-size: 0; block-size: auto; padding: 1px 8px; font-size: 11.5px; font-weight: 400; line-height: inherit; color: var(--ink-2);
+  inline-size: auto; min-inline-size: 0; min-block-size: 0; block-size: auto; padding: 1px 8px; font-size: var(--fs-xs); font-weight: 400; line-height: inherit; color: var(--ink-2);
   background: transparent; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); box-shadow: none; cursor: pointer; min-block-size: 24px;
 }
 :root[data-editor-look] [data-rail-tools] [data-chip]:hover { background: var(--hover); color: var(--ink); }
@@ -579,16 +578,16 @@
    the panel keeps three sizes: 11.5 px capitals for the parts' names, 12 px for counts and word buttons, 13.5 px for the text. */
 :root[data-editor-look] .rail-thesis {
   display: block; inline-size: 100%; min-block-size: 0; block-size: auto; box-sizing: border-box; padding: 8px; margin-bottom: 8px; text-align: start;
-  font-family: inherit; font-size: 13.5px; font-weight: 400; line-height: 1.4; color: var(--ink-2);
+  font-family: inherit; font-size: var(--fs-ui); font-weight: 400; line-height: 1.4; color: var(--ink-2);
   background: transparent; border: 1px dashed var(--rule-2); border-radius: var(--radius-sm); box-shadow: none; cursor: pointer;
 }
 :root[data-editor-look] .rail-thesis:hover:not(:disabled) { background: var(--hover); }
 :root[data-editor-look] .rail-thesis > span {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-ui);
 }
 :root[data-editor-look] button.outline__title {
   display: block; inline-size: 100%; min-inline-size: 0; min-block-size: 0; padding: 6px 8px; margin-bottom: 4px; text-align: start;
-  font-family: var(--ff-display, inherit); font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink);
+  font-family: var(--ff-display, inherit); font-size: var(--fs-md); font-weight: 400; line-height: 1.3; color: var(--ink);
   background: transparent; border-color: transparent; border-radius: var(--radius-sm); box-shadow: none;
 }
 :root[data-editor-look] button.outline__title:hover { background: var(--hover); }
@@ -598,7 +597,7 @@
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) { border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary {
   justify-content: space-between; min-block-size: 40px; padding: 10px 8px; border-bottom: 0; list-style: none;
-  font-size: 13.5px; font-weight: 500; color: var(--ink-2);
+  font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::-webkit-details-marker { display: none; }
 :root[data-editor-look] [data-rail-sections] details[data-rail-section] > summary::after { content: "▸"; }
@@ -614,7 +613,7 @@
 :root[data-editor-look] [data-rail-scroll] { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; padding: 14px 10px 8px; }
 :root[data-editor-look] [data-rail-foot] {
   position: sticky; bottom: 0; z-index: 1; display: block; flex: none; inline-size: 100%; margin: 0; padding: 9px 14px; box-sizing: border-box;
-  background: var(--chrome); border-top: 1px solid var(--rule-2); border-radius: 0; font-size: 12px; font-weight: 400; line-height: inherit; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  background: var(--chrome); border-top: 1px solid var(--rule-2); border-radius: 0; font-size: var(--fs-sm); font-weight: 400; line-height: inherit; color: var(--ink-2); font-variant-numeric: tabular-nums;
   text-align: start;
 }
 
@@ -624,10 +623,10 @@
   justify-content: flex-start; gap: 0; min-block-size: 42px; padding: 0 40px 0 6px; background: var(--chrome);
 }
 :root[data-editor-look] [data-panel-scroll] [data-context-heading] > :is(span, b) {
-  min-inline-size: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink);
+  min-inline-size: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); font-weight: 600; color: var(--ink);
 }
 :root[data-editor-look] [data-panel-scroll] [data-context-heading] > button {
-  flex: none; min-block-size: 42px; padding: 0 8px; border-color: transparent; font-size: 12.5px; font-weight: 400; color: var(--ink-2);
+  flex: none; min-block-size: 42px; padding: 0 8px; border-color: transparent; font-size: var(--fs-sm); font-weight: 400; color: var(--ink-2);
 }
 :root[data-editor-look] [data-layout="b"] [data-panel-title] { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 
@@ -643,7 +642,7 @@
 :root[data-editor-look] dialog[data-drawer-side] > :first-child > h2 {
   position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); margin: 0;
 }
-:root[data-editor-look] dialog[data-drawer-side] > :first-child > button { min-inline-size: 40px; min-block-size: 42px; font-size: 14px; color: var(--ink-2); }
+:root[data-editor-look] dialog[data-drawer-side] > :first-child > button { min-inline-size: 40px; min-block-size: 42px; font-size: var(--fs-ui); color: var(--ink-2); }
 :root[data-editor-look] dialog[data-drawer-side] > :last-child { flex: 1; min-block-size: 0; }
 :root[data-editor-look] dialog[data-drawer-side="left"] > :last-child { overflow-y: auto; padding: 14px 10px; }
 :root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-variant] { margin-inline-end: 38px; }
@@ -658,7 +657,7 @@
 
 /* ED-CIJELI §1.11: the scope line under "Ovo poglavlje / Cijeli rad" (`.rpwhere`, editor.css 442): the chapter the lists follow, two lines at most. */
 :root[data-editor-look] :is(.rpwhere, [data-scope-where]) {
-  margin: 8px 2px 0; font-size: 12.5px; color: var(--ink-2);
+  margin: 8px 2px 0; font-size: var(--fs-sm); color: var(--ink-2);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
@@ -669,30 +668,30 @@
 
 
 /* Chapter sheet (prototype rail.js `hSheet`, advice.js `html`, plus.js `chExtra`): the help under the facts is plain text, not boxes. */
-:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] { display: block; padding: 0 9px; font-size: 12px; color: var(--ink-2); }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] { display: block; padding: 0 9px; font-size: var(--fs-sm); color: var(--ink-2); }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] > div:first-child:has(select), :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] > div.field {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ink-3);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-3);
 }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] select {
-  background: var(--field); border: 1px solid var(--rule-2); border-radius: var(--radius-control, 6px); block-size: 30px; padding: 0 6px; font-size: 12.5px; color: var(--ink); max-inline-size: 60%;
+  background: var(--field); border: 1px solid var(--rule-2); border-radius: var(--radius-control, 6px); block-size: 30px; padding: 0 6px; font-size: var(--fs-sm); color: var(--ink); max-inline-size: 60%;
 }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-observations] { margin-top: 6px; }
-:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-observations] > b { display: block; font-weight: 600; color: var(--ink-2); font-size: 11.5px; }
-:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] p { font-size: 12px; margin: 6px 0 0; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-observations] > b { display: block; font-weight: 600; color: var(--ink-2); font-size: var(--fs-xs); }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] p { font-size: var(--fs-sm); margin: 6px 0 0; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] ul { margin: 4px 0 0; padding-inline-start: 16px; color: var(--ink-2); }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details { margin-top: 8px; border: 0; background: transparent; padding: 0; box-shadow: none; border-radius: 0; }
-:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; min-block-size: 0; list-style: none; font-size: 12px; font-weight: 400; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; min-block-size: 0; list-style: none; font-size: var(--fs-sm); font-weight: 400; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary::-webkit-details-marker { display: none; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] summary::before { content: "▸ "; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details[open] > summary::before { content: "▾ "; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details > div { padding: 0; border: 0; background: transparent; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] details p { margin: 2px 0; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-review] {
-  display: inline-block; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--ink-2);
+  display: inline-block; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--ink-2);
   text-decoration: underline; text-decoration-color: var(--link-rule); text-underline-offset: 3px; cursor: pointer; text-align: start;
 }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] { margin-top: 6px; }
-:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > b { display: block; font-weight: 600; color: var(--ink-3); font-size: 11.5px; }
+:root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > b { display: block; font-weight: 600; color: var(--ink-3); font-size: var(--fs-xs); }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
 :root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(calc(100vh / var(--editor-scale, 1)) - 16px); }
@@ -775,15 +774,15 @@
 :root[data-editor-look] [data-rail-switch] { flex: none; margin-inline-start: auto; --mini-icon: url("./tool-icons/rail-switch.svg"); }
 :root[data-editor-look] [data-rail-switch]::before { inline-size: 16px; block-size: 16px; background: var(--ink-3); }
 :root[data-editor-look] [data-rail-faculty] > span:nth-child(2) { min-inline-size: 0; display: grid; gap: 4px; line-height: 1.28; }
-:root[data-editor-look] [data-rail-faculty] b { font-size: 14px; font-weight: 600; line-height: 1.28; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-editor-look] [data-rail-faculty] small { font-size: 12px; line-height: 1.28; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] b { font-size: var(--fs-ui); font-weight: 600; line-height: 1.28; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] small { font-size: var(--fs-sm); line-height: 1.28; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { inline-size: 18px; block-size: 18px; }
 
 /* The subhead: .72rem capitals at .11em, muted, 18 px above and 8 px below; the icons are small and frameless. */
 :root[data-editor-look] .outline__head { gap: 2px; min-block-size: 32px; margin: 18px 0 8px; padding-inline-start: 6px; }
-:root[data-editor-look] .outline__head > h2 { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; white-space: nowrap; color: var(--ink-3); }
+:root[data-editor-look] .outline__head > h2 { font-size: var(--fs-ui); font-weight: 600; letter-spacing: normal; white-space: nowrap; color: var(--ink-3); }
 :root[data-editor-look] .outline__head > button.outline__mini {
-  inline-size: 28px; block-size: 28px; border: 0; border-radius: 8px; color: var(--ink-3); background: transparent; font-size: 15px;
+  inline-size: 28px; block-size: 28px; border: 0; border-radius: 8px; color: var(--ink-3); background: transparent; font-size: var(--fs-ui);
 }
 :root[data-editor-look] .outline__head > button[data-head-icon] > span {
   display: block; inline-size: 16px; block-size: 16px; margin: auto; background: currentColor;
@@ -816,14 +815,14 @@
 :root[data-editor-look] [data-rail-sections] { margin: 17px 0 10px; padding-top: 16px; border-top: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) { border-bottom: 0; }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary {
-  gap: 12px; min-block-size: 39px; padding: 8px; border-radius: 8px; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+  gap: 12px; min-block-size: 39px; padding: 8px; border-radius: 8px; font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::before,
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: var(--ink-3);
   -webkit-mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat; mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat;
 }
-:root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::after { margin-inline-start: auto; color: var(--ink-3); font-size: 11px; }
+:root[data-editor-look] [data-rail-sections] details:is([data-rail-group], [data-rail-section]) > summary::after { margin-inline-start: auto; color: var(--ink-3); font-size: var(--fs-2xs); }
 /* STUD-2 (package `.leftRows`): the three package rows hold the parts; an open row shows its parts a step in, with their own icons. */
 :root[data-editor-look] [data-rail-group="structure"] { --row-icon: url("./tool-icons/rail-structure.svg"); }
 :root[data-editor-look] [data-rail-group="notes"] { --row-icon: url("./tool-icons/rail-notes.svg"); }
@@ -846,7 +845,7 @@
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group]::details-content { grid-column: 1 / -1; order: 1; min-inline-size: 0; }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"],
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][data-rail-group] > summary {
-    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: 0.8rem; line-height: 1.25; text-align: center;
+    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 9px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center;
   }
   :root[data-editor-look] [data-rail-sections] > details[data-rail-group][open] > summary { color: var(--accent); }
   :root[data-editor-look] [data-rail-sections]:has(> [data-rail-group]) > button[data-rail-row="find"] > kbd { display: none; }
@@ -864,13 +863,13 @@
 :root[data-editor-look] [data-rail-row="thesis"] { --row-icon: url("./tool-icons/rail-thesis.svg"); }
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis {
   display: flex; align-items: center; gap: 12px; min-block-size: 39px; margin: 0; padding: 8px; border: 0; border-radius: 8px;
-  font-size: 0.912rem; color: var(--ink-2);
+  font-size: var(--fs-ui); color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
 /* "Pronađi alat" (package `.leftRows` first row): the search icon, the label and the key in a quiet frame at the end. */
 :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) {
   display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px; border: 0;
-  border-radius: 8px; background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
+  border-radius: 8px; background: transparent; font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2); justify-content: flex-start;
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: var(--ink-3);
@@ -887,21 +886,21 @@
   :root[data-editor-look] :is([data-rail-sections] > button:is([data-rail-row="find"], [data-rail-open="history"]), button[data-rail-row="literature"]) { min-block-size: 44px; }
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] > kbd {
-  margin-inline-start: auto; padding: 2px 5px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 0.74rem/1.28 var(--ff-ui, inherit); color: var(--ink-3);
+  margin-inline-start: auto; padding: 2px 5px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 var(--fs-xs)/1.28 var(--ff-ui); color: var(--ink-3);
 }
 
 /* The foot (`.goal`): the scope as a label with the gold target and its percent, a 5 px gold meter, then the words. */
 :root[data-editor-look] [data-rail-foot] { flex: none; display: grid; gap: 8px; block-size: auto; padding: 12px 15px 14px; }
 :root[data-editor-look] [data-rail-foot] [data-foot-head] { display: flex; align-items: center; gap: 8px; }
-:root[data-editor-look] [data-rail-foot] [data-foot-head] > b { display: inline-flex; align-items: center; gap: 8px; font-size: 0.87rem; font-weight: 540; color: var(--ink); }
+:root[data-editor-look] [data-rail-foot] [data-foot-head] > b { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-ui); font-weight: 500; color: var(--ink); }
 :root[data-editor-look] [data-rail-foot] [data-foot-head] > b::before {
   content: ""; inline-size: 16px; block-size: 16px; background: var(--accent);
   -webkit-mask: url("./tool-icons/rail-target.svg") center / contain no-repeat; mask: url("./tool-icons/rail-target.svg") center / contain no-repeat;
 }
-:root[data-editor-look] [data-rail-foot] [data-foot-head] > em { margin-inline-start: auto; font-style: normal; font-size: 0.8rem; color: var(--accent); }
+:root[data-editor-look] [data-rail-foot] [data-foot-head] > em { margin-inline-start: auto; font-style: normal; font-size: var(--fs-sm); color: var(--accent); }
 :root[data-editor-look] [data-rail-foot] [data-foot-meter] { display: block; block-size: 5px; border-radius: 3px; background: var(--rule-2); overflow: hidden; }
 :root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
-:root[data-editor-look] [data-rail-foot] [data-foot-words] { font-size: 12px; color: var(--ink-3); }
+:root[data-editor-look] [data-rail-foot] [data-foot-words] { font-size: var(--fs-sm); color: var(--ink-3); }
 
 /* "Prikaz" (`.preferences`): the column's last row, a hairline above, 57 px, the sliders icon and "Prilagodi panel". */
 :root[data-editor-look] [data-rail-variant] {
@@ -920,7 +919,7 @@
 @media (pointer: coarse), (max-width: 640px) { :root[data-editor-look] [data-rail-view] > summary { min-block-size: 44px; } }
 :root[data-editor-look] [data-rail-view] > summary {
   display: flex; align-items: center; gap: 8px; min-block-size: 39px; padding: 0 7px; margin-inline-start: 0; border-radius: 8px;
-  list-style: none; cursor: pointer; font-size: 0.86rem; font-weight: 500; color: var(--ink-2);
+  list-style: none; cursor: pointer; font-size: var(--fs-ui); font-weight: 500; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-view] > summary::-webkit-details-marker { display: none; }
 :root[data-editor-look] [data-rail-view] > summary:hover { background: var(--hover); color: var(--ink); }
@@ -934,8 +933,8 @@
 @media (min-width: 1091px) {
   :root[data-editor-look] [data-rail-faculty] { min-block-size: 99px; padding-inline: clamp(14px,1.35vw,25px); }
   :root[data-editor-look] [data-rail-faculty] [data-rail-crest] { inline-size: 42px; block-size: 42px; border: 1px solid var(--rule-2); border-radius: 12px; }
-  :root[data-editor-look] [data-rail-faculty] b { font-size: 15px; }
-  :root[data-editor-look] [data-rail-faculty] small { font-size: .84rem; }
+  :root[data-editor-look] [data-rail-faculty] b { font-size: var(--fs-ui); }
+  :root[data-editor-look] [data-rail-faculty] small { font-size: var(--fs-ui); }
 }
 @media (min-width: 1091px) and (max-height: 820px) {
   :root[data-editor-look] [data-rail-faculty] { min-block-size: 77px; }
@@ -994,7 +993,7 @@
   }
   :root[data-editor-look] aside button[data-rail-foot]:hover { background: var(--hover); }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 12px; padding-block: 23px 19px; }
-  :root[data-editor-look] aside [data-rail-foot] [data-foot-words] { font-size: .815rem; }
+  :root[data-editor-look] aside [data-rail-foot] [data-foot-words] { font-size: var(--fs-ui); }
   /* ED-LIJEVO-PODNOZJE: the sample's `.goal`: a rounded button inside the rail's padding, line-height 1.28, weight 500, the meter's track the rule. */
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) {
     inline-size: auto; margin-inline: var(--student-rail-pad); padding-inline: 5px; border-radius: 8px; line-height: 1.28; font-weight: 500;

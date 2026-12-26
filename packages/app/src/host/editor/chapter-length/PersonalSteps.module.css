@@ -1,10 +1,10 @@
 /* STU-PLANER: "Moj plan do roka" as a flat section of the "Napredak" pane. No card, box or frame: the sample's subhead
    (.72rem capitals at .11em, muted), plain rows split by hairlines and quiet actions, on the pane's 8px inset. The
    date fields keep the shared component and its calendar, drawn as a line under the text instead of a box. */
-.plan { display: grid; gap: 8px; margin-block-start: 18px; padding-inline: 8px; font-family: var(--ff-ui); font-size: 13px; line-height: 1.4; }
+.plan { display: grid; gap: 8px; margin-block-start: 18px; padding-inline: 8px; font-family: var(--ff-ui); font-size: var(--fs-ui); line-height: 1.4; }
 .plan > button { justify-self: start; }
-.head { margin: 0 0 0 -2px; min-block-size: 24px; display: flex; align-items: center; font: 600 0.72rem/1.3 var(--ff-ui); letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3); }
-.note { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+.head { margin: 0 0 0 -2px; min-block-size: 24px; display: flex; align-items: center; font: 600 var(--fs-ui)/1.3 var(--ff-ui); color: var(--ink-3); }
+.note { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); line-height: 1.45; }
 
 .rows { margin: 0; padding: 0; list-style: none; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "check remove" "day day"; align-items: center; gap: 0 8px; padding-block: 6px; border-block-start: 1px solid var(--rule-2, var(--rule)); }
@@ -20,7 +20,7 @@
 
 .plan input:not([type="checkbox"]):not([type="radio"]) {
   min-block-size: max(32px, var(--target, 0px)); padding: 4px 6px; border: 0; border-block-end: 1px solid var(--rule-2, var(--rule));
-  border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); font: 400 0.875rem/1.4 var(--ff-ui);
+  border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); font: 400 var(--fs-ui)/1.4 var(--ff-ui);
 }
 .plan input:not([type="checkbox"]):not([type="radio"]):focus-visible { border-block-end-color: var(--accent); }
 .plan [class*="calendarButton"] { border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); }

@@ -7,17 +7,17 @@
 .grid span { block-size: 27px; padding: 2.5px; background: var(--rule-2); background-clip: content-box; border-radius: 6px; }
 .grid span[data-on] { background-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .grid span[data-on][data-head] { background-color: var(--accent); }
-.size { margin: 8px 0 20px; text-align: center; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.size { margin: 8px 0 20px; text-align: center; font-size: var(--fs-title-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .counts { display: flex; justify-content: center; gap: 28px; }
 .count { display: flex; align-items: center; gap: 4px; }
-.count label { margin-inline-end: 6px; font-size: .87rem; color: var(--ink-2); }
+.count label { margin-inline-end: 6px; font-size: var(--fs-ui); color: var(--ink-2); }
 .count > span { inline-size: 58px; }
 .count input { text-align: center; appearance: textfield; }
 .count > button:disabled { opacity: .35; cursor: default; }
 @media (max-width: 560px) {
   .grid { display: none; }
-  .size { margin-block: 10px 22px; font-size: 1.6rem; }
+  .size { margin-block: 10px 22px; font-size: var(--fs-page); }
   .counts { flex-direction: column; gap: 14px; }
-  .count label { flex: 1; font-size: 1rem; }
+  .count label { flex: 1; font-size: var(--fs-md); }
   .count > button { inline-size: 44px; }
 }

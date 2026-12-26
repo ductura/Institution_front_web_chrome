@@ -9,14 +9,14 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 12px;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
-.sizes strong { font-weight: 510; color: var(--ink); }
+.sizes strong { font-weight: 500; color: var(--ink); }
 .axis {
   display: grid;
   grid-template-columns: 0 repeat(7, minmax(0, 1fr));
   margin: 10px 0 2px;
-  font-size: 0.75rem;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 .axis span { justify-self: end; transform: translateX(50%); }
@@ -35,12 +35,12 @@
 }
 .ruler small {
   color: var(--ink-3);
-  font-size: 0.805rem;
+  font-size: var(--fs-sm);
 }
 /* The sample's `.ruleRow`, and the head of its first box without the box. */
 .lead { margin: 0 0 6px; line-height: 1.5; outline: none; }
 .lead b { display: block; font-weight: 600; color: var(--ink); }
-.lead small { display: block; font-size: 0.9rem; color: var(--ink-2); }
+.lead small { display: block; font-size: var(--fs-ui); color: var(--ink-2); }
 .rows { list-style: none; margin: 0 0 18px; padding: 0; }
 .rows li {
   display: flex;
@@ -49,18 +49,18 @@
   gap: 10px;
   padding: 11px 0;
   border-bottom: 1px solid var(--rule);
-  font-size: 0.92rem;
+  font-size: var(--fs-ui);
   line-height: 1.4;
 }
-.rows small { display: block; margin-top: 2px; font-size: 0.805rem; color: var(--ink-3); }
+.rows small { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--ink-3); }
 .rows .known { color: var(--ogl-green); }
-.rows b { max-width: 57%; font-size: 0.91rem; font-weight: 510; text-align: right; overflow-wrap: anywhere; }
+.rows b { max-width: 57%; font-size: var(--fs-ui); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
 .sources { margin: 0 0 12px; padding-inline-start: 18px; color: var(--ink-2); }
 
 .ends {
   min-inline-size: 0;
   border-top: 1px solid var(--rule);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -69,8 +69,8 @@
   min-block-size: 44px;
   padding-block: 12px;
   color: var(--ink);
-  font-size: 0.935rem;
-  font-weight: 560;
+  font-size: var(--fs-ui);
+  font-weight: 500;
   cursor: pointer;
 }
 .ends summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
@@ -95,7 +95,7 @@
   border: 1px solid var(--rule);
   background: var(--card);
   color: var(--ink);
-  font: 500 0.75rem/1 var(--ff-ui);
+  font: 500 var(--fs-sm)/1 var(--ff-ui);
 }
 .lines {
   grid-row: 2;
@@ -108,7 +108,7 @@
 .examples figure:first-child .lines {
   background: linear-gradient(currentColor, currentColor) center / 85% 2px no-repeat;
 }
-.paper b { grid-row: 3; min-block-size: 0; align-self: center; font-size: 12px; line-height: 1; }
+.paper b { grid-row: 3; min-block-size: 0; align-self: center; font-size: var(--fs-sm); line-height: 1; }
 .paper b[data-align="right"] { text-align: right; }
 .examples figcaption span { display: block; color: var(--ink-2); }
 .spoken {

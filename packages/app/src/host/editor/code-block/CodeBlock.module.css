@@ -3,7 +3,7 @@
 .head {
   display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 12px;
   border: 1px solid var(--rule-2); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font: 12.5px var(--ff-ui); color: var(--ink-2); background: color-mix(in srgb, var(--ink) 3%, transparent);
+  font: var(--fs-sm) var(--ff-ui); color: var(--ink-2); background: color-mix(in srgb, var(--ink) 3%, transparent);
   text-align: left; text-indent: 0;
 }
 .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -11,7 +11,7 @@
 .head button {
   /* WCAG 2.5.8: the sheet is drawn smaller in a narrow window, and the button stays at least 24 px on the screen. */
   height: max(26px, calc(25px / var(--sheet-fit, 1) / var(--editor-scale, 1))); padding: 0 8px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
-  background: none; font: 12px var(--ff-ui); color: var(--ink-2); white-space: nowrap; cursor: pointer;
+  background: none; font: var(--fs-sm) var(--ff-ui); color: var(--ink-2); white-space: nowrap; cursor: pointer;
 }
 @media (pointer: coarse) {
   .head button { height: calc(44px / var(--sheet-fit, 1) / var(--editor-scale, 1)); }
