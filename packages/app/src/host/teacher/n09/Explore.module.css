@@ -67,3 +67,6 @@
   .explore > .heading { gap:0; }
   .actions { width:100%; justify-content:space-between; }
 }
+.actions button[aria-disabled=true] { color:var(--ink-2); cursor:default; text-decoration:none; }
+
+.list button span.evidence, .around button span.evidence { white-space: normal; overflow-wrap: anywhere; font-size: 13px; margin-block-start: 4px; }

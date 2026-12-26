@@ -4,6 +4,7 @@
 import { LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { LoadAlert } from "../../states/States";
 import { pastDateTime } from "../home/format";
 import look from "../look/look.module.css";
 import { announcementsText } from "./announcements.messages.hr";
@@ -19,7 +20,7 @@ export type NewsReads = { announcements: Map<string, AnnouncementsRead>; plans: 
 export const newsReads = (): NewsReads => ({ announcements: new Map(), plans: new Map() });
 
 /** One read per course and visit; a failed one is not kept, so choosing the course again asks again. */
-function useKept<T extends { readonly kind: string }>(kept: Map<string, T>, id: string, read: () => Promise<T>): [T | null, () => void] {
+function useKept<T extends { readonly kind: string }>(kept: Map<string, T>, id: string, read: () => Promise<T>): [T | null, () => void, boolean] {
   const [answer, setAnswer] = useState<T | null>(() => kept.get(id) ?? null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -33,11 +34,11 @@ function useKept<T extends { readonly kind: string }>(kept: Map<string, T>, id: 
     // The course is this component's key; `attempt` asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
-  return [answer, () => { setAnswer(null); setAttempt((n) => n + 1); }];
+  return [answer, () => { setAnswer(null); setAttempt((n) => n + 1); }, answer === null && attempt > 0];
 }
 
 export function CourseNews({ courseId, href, now, kept }: { courseId: string; href: string; now: number; kept: NewsReads }) {
-  const [news, again] = useKept(kept.announcements, courseId, () => readAnnouncements("student", courseId));
+  const [news, retry, again] = useKept(kept.announcements, courseId, () => readAnnouncements("student", courseId));
   const [plan] = useKept(kept.plans, courseId, () => planPort.read("student", courseId));
   const last = news?.kind === "ready" ? news.page.announcements[0] : undefined;
   const at = plan?.kind === "ready" ? currentWeek(plan.plan.weeks, now) : null;
@@ -46,15 +47,16 @@ export function CourseNews({ courseId, href, now, kept }: { courseId: string; hr
     <>
       <section className={styles.news} aria-busy={news === null}>
         <h3>{t.lastNews}</h3>
-        {news === null ? <p className={look.quiet} role="status">{t.loading}</p>
+        {news === null && !again ? <p className={look.quiet} role="status">{t.loading}</p>
           : last !== undefined ? (
             <>
               <a href={`${href}#objava-${last.announcementId}`}>{last.title}</a>
               <p className={look.quiet}>{pastDateTime(last.createdAt, now)}</p>
               <p className={look.text} data-short="">{last.body}</p>
             </>
-          ) : news.kind === "ready" ? <p className={look.quiet}>{t.noNews}</p>
-            : <><p className={look.quiet} role="alert">{news.kind === "denied" ? announcementsText.denied : t.newsUnavailable}</p>{news.kind === "unavailable" ? <button type="button" className={look.link} onClick={again}>{t.retry}</button> : null}</>}
+          ) : news?.kind === "ready" ? <p className={look.quiet}>{t.noNews}</p>
+            : news === null || news.kind === "unavailable" ? <LoadAlert body={t.newsUnavailable} retry={{ label: t.retry, onRetry: retry, busy: again ? t.loading : undefined }} />
+            : <p className={look.quiet} role="alert">{news.kind === "denied" ? announcementsText.denied : t.newsUnavailable}</p>}
       </section>
       {at === null ? null : (
         <section className={styles.news}>

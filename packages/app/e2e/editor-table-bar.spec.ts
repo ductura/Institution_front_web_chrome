@@ -290,9 +290,16 @@ test.describe("the plate acts on the table the student works in, wherever the mo
     const [first, second] = await two(page);
     // Only the mouse is in the first table: the focus stays in the text.
     await page.locator(".ProseMirror p").first().click();
-    await cellOf(page, 0, 1, 0).hover();
+    const from = cellOf(page, 0, 1, 0);
+    const to = cellOf(page, 1, 1, 0);
+    // Clicking the paragraph scrolls the second table out of sight. A later hover would scroll
+    // the sheet and dismiss its menu. Put both cells in sight before testing pointer movement.
+    await to.evaluate(cell => cell.scrollIntoView({ block: "nearest", behavior: "instant" }));
+    await expect(from).toBeInViewport({ ratio: 1 });
+    await expect(to).toBeInViewport({ ratio: 1 });
+    await from.hover();
     const item = await barItem(page, "Redak", "Ukloni redak");
-    await cellOf(page, 1, 1, 0).hover();
+    await to.hover();
     await page.waitForTimeout(700);
     await expect(item).toBeVisible();
     await item.click();

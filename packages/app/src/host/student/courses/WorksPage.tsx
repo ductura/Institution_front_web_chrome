@@ -37,6 +37,8 @@ import { effectiveDue, isPastDue, rowKind, STATE_FILTERS, stateFilterOf, yearLab
 import { readCourses, type CoursesRead } from "./read";
 import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { WorkPanel } from "./WorkPanel";
+import { WorkTags } from "./WorkTags";
+import { ownColors, useStudyMarks } from "./study-marks";
 import { arrangeWorks, GROUP_MODES, groupWorks, inFilter, inState, recoverWorks, WORK_SORTS, type GroupMode, type Picked, type Work } from "./works-list";
 import { worksText as w } from "./WorksPage.messages.hr";
 import { useLastWorkspace } from "./WorksPage.resume";
@@ -62,8 +64,9 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const [read, setRead] = useState<CoursesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // STE-RAD-1: course and own tag narrow the list too; they are not part of the address.
   // NF-1 P-5: `?stanje=` is read here (the route passes q and godina); a value outside the closed set is "sve".
-  const start: Picked = { q: filter.q, year: filter.year, state: stateFilterOf(useSearchParams().get("stanje")) };
+  const start: Picked = { q: filter.q, year: filter.year, state: stateFilterOf(useSearchParams().get("stanje")), course: "", tag: "" };
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -107,8 +110,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         <>
           {find}
           <span className={styles.places}>
-            <a className={look.btn} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}</a>
-            <a className={look.btn} href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}</a>
+            <a href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}{ICONS.arrow}</a>
+            <a href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}{ICONS.arrow}</a>
             <span className={look.sr} id="archive-hint">{w.archiveHint}</span>
             <span className={look.sr} id="deletion-hint">{deletionText.linkHint}</span>
           </span>
@@ -123,7 +126,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   );
   if (ready === null) return frame(null, <div className={look.state}><State read={read} retry={retry} here={HERE} base={base} signedOut={t.signedOutWorks} /></div>);
   if (works.length === 0) return frame(null, <div className={look.state}><p role="status">{`${shared.emptyHeading} ${shared.emptyBody}`}</p><div className={styles.enrol}><EnrollLink base={base} /></div></div>);
-  return <Shelf key={JSON.stringify(start)} works={works} start={start} settled={settled} retry={retry} frame={frame} />;
+  return <Shelf key={JSON.stringify(start)} works={works} courses={ready.courses} start={start} settled={settled} retry={retry} frame={frame} />;
 }
 
 const MINI: Record<TaskRow["kind"], MiniKind> = { predano: "sent", obavijest: "notice", rad: "text", zadatak: "cover" };
@@ -143,12 +146,15 @@ function End({ work: { row, late }, now }: { work: Work; now: number }) {
 }
 
 /** The list with its views, order and headings, and the chosen work beside it. */
-function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]; start: Picked; settled: boolean; retry: () => void; frame: (find: ReactNode, children: ReactNode) => ReactNode }) {
+function Shelf({ works, courses, start, settled, retry, frame }: { works: readonly Work[]; courses: readonly { id: string; name: string }[]; start: Picked; settled: boolean; retry: () => void; frame: (find: ReactNode, children: ReactNode) => ReactNode }) {
   const { base } = useHost();
   // Kept for this history entry and signed-in shell only: the typed words never reach the address.
   const [q, setQuery] = useReturnState("works:query", start.q);
   const [year, setYear] = useReturnState("works:year", start.year);
   const [state, setState] = useReturnState<StateFilter>("works:state", start.state);
+  const [course, setCourse] = useReturnState("works:course", start.course);
+  const [tag, setTag] = useReturnState("works:tag", start.tag);
+  const marks = useStudyMarks();
   const [mode, setMode] = useReturnState<GroupMode>("works:mode", "state");
   const [open, setOpen] = useReturnState("works:filtersOpen", false);
   // Undefined: the page chooses; null: on a phone the student closed the open work.
@@ -162,13 +168,18 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
   const narrow = useSyncExternalStore(listenNarrow, () => window.matchMedia?.(NARROW).matches ?? false, () => false);
   const [reader] = useState(() => paperReader());
   const now = Date.now();
-  const slots = useMemo(() => courseSlots(works.map((work) => work.item.courseName)), [works]);
+  const slots = useMemo(() => ownColors(courseSlots(works.map((work) => work.item.courseName)), courses, marks), [works, courses, marks]);
   const years = yearsOf(works.map((work) => work.item));
   if (year !== "" && !years.includes(year)) years.push(year);
 
   // The view of submitted works cannot hide them.
   const onlySubmitted = state === "predano";
-  const matching = inFilter(works, { q, year });
+  const courseNames = [...new Set(works.map((work) => work.item.courseName))].sort((a, b) => a.localeCompare(b, "hr"));
+  const tagNames = [...new Set(works.flatMap((work) => marks.tags[work.id] ?? []))].sort((a, b) => a.localeCompare(b, "hr"));
+  // A removed tag or a course no longer read cannot keep hiding the list.
+  const ofCourse = courseNames.includes(course) ? course : "";
+  const ofTag = tagNames.includes(tag) ? tag : "";
+  const matching = inFilter(works, { q, year, course: ofCourse, tag: ofTag }, marks.tags);
   const found = inState(matching, state);
   const visible = arrangeWorks(found, order, completed || onlySubmitted);
   const hidden = found.length - visible.length;
@@ -179,11 +190,13 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
   const last = settled ? flat.find((work) => work.id === lastId && work.kind === "work") : undefined;
   const chosen = flat.find((work) => work.id === picked) ?? (picked === null && narrow ? undefined : settled ? last ?? flat[0] : undefined);
   const missingStates = found.length === 0 && state !== "sve" && matching.some((work) => work.item.state === null);
-  const recovery = found.length > 0 || missingStates ? null : recoverWorks(works, { q, year, state });
+  const recovery = found.length > 0 || missingStates ? null : recoverWorks(works, { q, year, state, course: ofCourse, tag: ofTag }, marks.tags);
   const change = (next: Partial<Picked>) => {
     if (next.q !== undefined) setQuery(next.q);
     if (next.year !== undefined) setYear(next.year);
     if (next.state !== undefined) setState(next.state);
+    if (next.course !== undefined) setCourse(next.course);
+    if (next.tag !== undefined) setTag(next.tag);
     setPicked(narrow ? null : undefined);
   };
 
@@ -218,7 +231,8 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
     <section className={look.panel} id={PANEL} key={chosen.id} aria-label={w.chosen} data-return-row={narrow ? undefined : chosen.id}>
       <WorkPanel work={chosen} slot={slots.get(chosen.item.courseName)} now={now} base={base} reader={reader} last={chosen === last}
         figures={!written ? null : <><NumbersStatus read={numbers} />{n === undefined ? null : <NumbersStrip n={n} />}</>}
-        stages={!written || (s === undefined && stages.notice === null && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
+        tags={<WorkTags workId={chosen.id} tags={marks.tags[chosen.id] ?? []} />}
+        stages={!written || (s === undefined && stages.notice === null && !stages.again && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
     </section>
   );
   const groupModes = GROUP_MODES.filter((one) => one !== "year" || years.length > 1 || mode === "year");
@@ -228,20 +242,26 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
     .filter(({ key, size }) => size > 0 || key === state || key === "sve" || key === "zapredati" || key === "predano");
   return (
     <>{frame(<Find value={q} onChange={(next) => change({ q: next })} label={w.find} />, (
-      <div className={look.desk}>
+      <div className={`${look.desk} ${styles.side}`}>
         <section className={look.list} aria-labelledby="radovi-popis">
           <h2 id="radovi-popis" className={look.sr}>{w.list}</h2>
+          <div className={styles.line}>
           <div className={`${look.tabs} ${styles.tabs}`} role="group" aria-label={w.tabsLabel}>
             {tabs.map(({ key, size }) => <button key={key} type="button" aria-pressed={key === state} onClick={() => change({ state: key })}>{w.tabs[key]}<span>{size}</span></button>)}
           </div>
           <button type="button" className={styles.display} aria-expanded={open} aria-controls={DISPLAY} onClick={() => setOpen(!open)}>
             <span className={look.sr}>{w.display}: </span>
-            {[w.groups[mode], order === "rok" ? t.sortByDue.toLowerCase() : t.sortByTitle.toLowerCase(), year === "" ? null : yearLabel(year)].filter((part) => part !== null).join(", ")}
+            {[w.groups[mode], order === "rok" ? t.sortByDue.toLowerCase() : t.sortByTitle.toLowerCase(), year === "" ? null : yearLabel(year), ofCourse || null, ofTag || null].filter((part) => part !== null).join(", ")}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
+          </div>
           <div id={DISPLAY} className={styles.prefs} role="group" aria-label={t.listControls} hidden={!open}>
             <Choice label={shared.year} name="godina" value={year} onChange={(next) => change({ year: next })}
               options={[["", shared.allYears], ...years.map((one) => [one, yearLabel(one)] as const)]} />
+            {courseNames.length > 1 ? <Choice label={w.course} name="kolegij" value={ofCourse} onChange={(next) => change({ course: next })}
+              options={[["", w.anyCourse], ...courseNames.map((one) => [one, one] as const)]} /> : null}
+            {tagNames.length > 0 ? <Choice label={w.tag} name="oznaka" value={ofTag} onChange={(next) => change({ tag: next })}
+              options={[["", w.anyTag], ...tagNames.map((one) => [one, one] as const)]} /> : null}
             <Choice label={w.group} name="grupiranje" value={mode} onChange={(next) => setMode(next as GroupMode)} options={groupModes.map((one) => [one, w.groups[one]] as const)} />
             <Choice label={t.sortLabel} name="poredak" value={order} onChange={(next) => setOrder(next as ListSort)} options={[["rok", t.sortByDue], ["naziv", t.sortByTitle]]} />
             <label className={styles.check}>
@@ -255,7 +275,7 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
               <p role="status">{shared.noMatch}</p>
               <div className={look.under}>
                 {recovery === null ? null : <button type="button" className={look.link} onClick={() => change(recovery.change)}>{recovery.label}</button>}
-                <button type="button" className={look.link} onClick={() => change({ q: "", year: "", state: "sve" })}>{`${shared.reset} (${count(works)})`}</button>
+                <button type="button" className={look.link} onClick={() => change({ q: "", year: "", state: "sve", course: "", tag: "" })}>{`${shared.reset} (${count(works)})`}</button>
               </div>
             </div>
           ) : (
@@ -270,7 +290,7 @@ function Shelf({ works, start, settled, retry, frame }: { works: readonly Work[]
                           <li key={work.id} data-return-row={work.id} data-slot={slots.get(work.item.courseName)} data-kind={work.row.kind}>
                             <button type="button" className={look.row} id={rowId(work.id)} aria-expanded={work === chosen} aria-controls={work === chosen ? PANEL : undefined} onClick={() => pick(work, "row")}>
                               <MiniSheet kind={work.row.revision ? "revision" : MINI[work.row.kind]} words={work.row.words} />
-                              <span><strong>{work.row.title}</strong><span className={look.course}>{work.row.course}</span></span>
+                              <span><strong>{work.row.title}</strong><span className={look.course}>{work.row.course}</span>{marks.tags[work.id] === undefined ? null : <span className={styles.rowTags}>{marks.tags[work.id]!.join(", ")}</span>}</span>
                               <End work={work} now={now} />
                             </button>
                             {narrow && work === chosen ? panel : null}
@@ -319,7 +339,7 @@ function Sample({ href }: { href: string }) {
         <h2 id="sample-work-heading">{w.sample.heading}</h2>
         <p>{w.sample.title}. <span className={look.quiet}>{w.sample.note}</span></p>
       </div>
-      <a className={`${look.btn} ${styles.open}`} href={href} target="_blank" rel="noopener noreferrer">{w.sample.open}{ICONS.arrow}</a>
+      <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">{w.sample.open}{ICONS.arrow}</a>
     </section>
   );
 }

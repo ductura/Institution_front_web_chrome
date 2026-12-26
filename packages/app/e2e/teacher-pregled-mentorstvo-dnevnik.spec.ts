@@ -146,7 +146,7 @@ test.describe("zbirni pregled", () => {
     const server = await overview(page);
     server.break("courses");
     await page.goto("/aplikacija/nastavnik/zbirni-pregled");
-    await expect(main(page).getByText("Zbirni pregled trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
+    await expect(main(page).getByText("Zbirni pregled trenutačno nije dostupan.")).toBeVisible();
     await expect(page.getByTestId("n17-card")).toHaveCount(0);
     await settle(page);
     await axe(page, info, "zbirni-pregled-nedostupan");

@@ -6,9 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { DocumentNodeV3 } from "@/domain/document";
 
-import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { buildReplayPlayer, type ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
-import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
+import { BLOCK_D, buildRecord, jcsOf, recordSchema, serverReplayer, sha, startNode } from "@/client/replay-record/replay-record.fixture";
+import { replayBlocks, replaySources } from "@/components/replay/replay-view";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
 
 import { EventFacts } from "./EventFacts";
 import { changedCharacters, placesOf, sourceUses } from "./event-facts";
@@ -88,6 +90,61 @@ describe("event facts", () => {
     host.remove();
   });
 
+  it("shows the first event and segment minutes without inferring lateness (R-132, R-169)", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const when = (fields: object) => {
+      const change = { index: 3, kind: "insert", source: "editor", blockIds: ["p1"], segment: 0, evidenceKind: "observed", ...fields } as unknown as ReplayPlayerChange;
+      act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: () => undefined, session: "Sesija 2", what: "Promjena", work })));
+      return [...host.querySelectorAll("dl > div")].find((row) => row.querySelector("dt")!.textContent === "Kada")!.querySelector("dd")!.textContent;
+    };
+    const arrival = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z", late: false };
+    const first = "Promjena 3, sesija 2.Prvi korak pripada događaju broj 7 u odsječku 1.";
+    const both = first + "Zabilježeni kraj odsječka: 12. listopada 2026. u 10:02. Primitak na poslužitelju: 12. listopada 2026. u 16:30.";
+    expect(when({ sequence: 7, arrival })).toBe(both);
+    expect(when({ sequence: 7, arrival: { ...arrival, late: true } })).toBe(both + " Odsječak je stigao naknadno.");
+    expect(when({ sequence: 7 })).toBe(first);
+    expect(when({})).toBe("Promjena 3, sesija 2.");
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it.each(["live", "stopped", "resumed"])("locates a change only in the last verified state (%s)", async (mode) => {
+    const next = serverReplayer.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: BLOCK_D, children: [] }] });
+    const built = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: tr => tr.insert(1, recordSchema.text("A")) }] },
+      { at: "10:05", ...(mode === "live" ? {} : { from: next }), events: [{ edit: tr => tr.insert(1, recordSchema.text("B")) }] },
+    ]);
+    const resumeDocuments = mode === "resumed" ? { [sha(jcsOf(next))]: jcsOf(next) } : {};
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.end).toBe(mode === "stopped" ? "stopped" : "complete");
+    expect(player.total).toBe(mode === "stopped" ? 1 : 2);
+    const change = player.entries.find(e => e.entry === "change")!.change;
+    const doc = player.documentAt(player.total);
+    const snapshot = { nodes: replayBlocks(doc)!, sources: replaySources(doc) };
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    act(() => root.render(createElement(EventFacts, { change, edits: [], histories: new Map(), onPick: vi.fn(), session: null, what: "Unos", work: snapshot })));
+    expect(host.querySelectorAll("dd")[2]!.textContent).toBe(mode === "resumed"
+      ? "Odlomak nije u posljednjem provjerenom stanju rada." : "Odlomak 1 u posljednjem provjerenom stanju rada.");
+    expect(host.textContent).not.toContain("završn");
+    act(() => root.unmount());
+  });
+
+  it("keeps facts but makes no absence claims or jumps without readable paragraphs", () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const change = { index: 1, kind: "insert", source: "editor", blockIds: ["p1"], segment: 0 } as const;
+    act(() => root.render(createElement(EventFacts, { change, edits: [], histories, onPick: vi.fn(), session: null, what: "Unos", work: { nodes: [], sources } })));
+    expect(host.textContent).toContain("Promjena 1.");
+    expect(host.textContent).toContain("Nema dostupnih odlomaka za provjeru mjesta promjene.");
+    expect(host.textContent).toContain("Nema dostupnih odlomaka za provjeru navoda.");
+    expect(host.textContent).not.toMatch(/Odlomak nije|nema navoda izvora/);
+    expect(host.querySelector("button")).toBeNull();
+    act(() => root.unmount());
+  });
+
   it("answers the five questions, says that no reason was recorded and opens a paragraph's last change", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
@@ -98,8 +155,8 @@ describe("event facts", () => {
     expect(Object.keys(facts)).toEqual(["Što", "Kada", "Gdje", "Zašto", "Kako", "Navedeni izvori"]);
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
-    expect(facts["Gdje"]).toBe("Odlomak 5 završne verzije, poglavlje „Okvir”.Odlomaka kojih nema u završnoj verziji: 1.");
-    expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
+    expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
+    expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
     expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");

@@ -17,7 +17,7 @@ export const historyText = {
   settingSaved: "Postavka je zapisana na poslužitelju.",
   settingForbidden: "Postavku može promijeniti samo nastavnik zadatka.",
   settingUnknown: "Nije poznato je li postavka zapisana. Osvježite stanje prije novog pokušaja.",
-  settingUnavailable: "Postavka trenutačno nije dostupna.",
+  settingUnavailable: "Nije moguće provjeriti smije li student povući predaju.",
   saving: "Zapisuje se…",
 } as const;
 

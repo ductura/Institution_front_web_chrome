@@ -23,9 +23,9 @@ export const myNumbersText = {
   days: "Dani s verzijom na poslužitelju",
   daysMore: (n: number) => `${n} ili više`,
   // The unit after the number (DIZ-POPIS-RADOVI): 1 verzija na poslužitelju, 2 verzije, 5 verzija;
-  // 1 dan pisanja, 2 dana pisanja. After "ili više" the genitive plural.
+  // 1 dan s verzijom, 2 dana s verzijom. After "ili više" the genitive plural.
   versionsUnit: (n: number, more: boolean) => (more ? "verzija na poslužitelju" : plural(n, "verzija na poslužitelju", "verzije na poslužitelju", "verzija na poslužitelju")),
-  daysUnit: (n: number, more: boolean) => (more ? "dana pisanja" : plural(n, "dan pisanja", "dana pisanja", "dana pisanja")),
+  daysUnit: (n: number, more: boolean) => (more ? "dana s verzijom" : plural(n, "dan s verzijom", "dana s verzijom", "dana s verzijom")),
   daysLeft: "Dani do roka",
   dueToday: "Rok je danas",
   duePassed: "Rok je prošao",

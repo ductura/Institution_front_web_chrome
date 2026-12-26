@@ -103,7 +103,7 @@ export function deadlineTagOf(
 
 // ---- NF-1 P-5: the state filter of "Moji radovi" -------------------------------------------------
 
-export const STATE_FILTERS = ["sve", "zapredati", "prosao", "predano", "obavijest"] as const;
+export const STATE_FILTERS = ["sve", "zapredati", "prosao", "dorada", "predano", "obavijest"] as const;
 export type StateFilter = (typeof STATE_FILTERS)[number];
 
 /** `?stanje=`: a value outside the closed set is "sve", never a guess. */
@@ -125,8 +125,10 @@ export function isPastDue(kind: RowKind, due: string | null, now: number): boole
  * Narrows the row kinds: "Za predati" is work and tasks not yet submitted, "Rok prošao" the open rows whose
  * deadline has passed (DIZ-ROK-PROSAO), "Čeka potvrdu uputa" the notice rows.
  */
-export function matchesState(kind: RowKind, filter: StateFilter, pastDue = false): boolean {
+export function matchesState(kind: RowKind, filter: StateFilter, pastDue = false, returned = false): boolean {
   if (filter === "sve") return true;
+  // STE-RAD-1: returned for revision, whatever the deadline.
+  if (filter === "dorada") return returned;
   if (filter === "prosao") return pastDue;
   if (filter === "predano") return kind === "submitted";
   if (filter === "obavijest") return kind === "notice";

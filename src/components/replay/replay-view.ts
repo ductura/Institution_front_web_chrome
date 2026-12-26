@@ -7,7 +7,7 @@
 
 import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
 import type { ReplayDamage, ReplayUnavailable } from "@/client/replay";
-import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
+import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV5 } from "@/editor";
@@ -243,7 +243,9 @@ export function nearestStep(steps: readonly number[], at: number): number {
 }
 
 export type HistoryRow =
-  | { row: "version"; label: string; text: string; replacedBy: string; source: string }
+  | { row: "version"; label: string; text: string; replacedBy: string; source: string;
+      /** Absent on a snapshot resumed across a gap: there is no recorded change to cite. */
+      event?: Pick<ReplayPlayerChange, "index" | "source"> }
   | { row: "gap"; text: string };
 
 /**
@@ -309,6 +311,7 @@ export function historyRows(history: readonly ParagraphHistoryEntry[], at: numbe
       text: versionText(entry.after),
       replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
       source: changeSourceLabel(entry),
+      event: { index: entry.index, source: entry.source },
     });
     const before = resumedText(entry);
     if (before !== undefined) {

@@ -10,6 +10,8 @@ export type RhythmBurst = { readonly id: string; readonly gapsMs: readonly numbe
 /** What one read of the rhythm can say. 404 (another's, unknown) reads as `unavailable`: existence is not told. */
 export type RhythmRead =
   | { readonly kind: "ready"; readonly bursts: readonly RhythmBurst[] }
+  /** Switched off for the work: nothing of it is shown, not even an empty section. */
+  | { readonly kind: "off" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "unavailable" };
 
