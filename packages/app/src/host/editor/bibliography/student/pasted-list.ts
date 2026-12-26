@@ -100,8 +100,8 @@ function citationPositions(work: string | Node) {
   const references = referencesHeading(work.children.map((node) => ({
     kind: node.type.name, text: node.type.name === "heading" ? node.textContent : "",
   })));
-  work.descendants((node, pos, parent, index) => {
-    const canLink = parent === work && node.type.name === "paragraph" && (references < 0 || index < references);
+  work.descendants((node, pos, container, index) => {
+    const canLink = container === work && node.type.name === "paragraph" && (references < 0 || index < references);
     if (!node.isTextblock) return;
     // Keep parenthesis depth across inline objects. A placeholder cannot match
     // a citation member, and its width preserves the original ProseMirror offsets.
