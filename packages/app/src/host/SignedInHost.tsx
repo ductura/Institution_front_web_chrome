@@ -191,6 +191,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           name={t.app.name}
           homeHref={link(homeHref(role))}
           homeLabel={{ student: hostText.homeLabelStudent, teacher: hostText.homeLabelTeacher, admin: hostText.homeLabelAdmin, none: ui.sideShell.home.none }[role ?? "none"]}
+          brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
           items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
@@ -212,13 +213,12 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
             ...guideLink(role, link, catalogues.app.pages),
           ]}
-          // After the end these would act for whoever is signed in now ("Odjava" above all), so they go too.
-          {...(ended ? {} : {
-          brand: (className: string, content: ReactNode) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>,
-          help: (linkClass: string, art?: ReactNode) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
-            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>,
-          tools: <>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>,
-          account: (className: string | undefined, art: ReactNode | null) => <SignOut className={className} art={art} /> })}
+          help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
+            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
+          account={(className, art) => <SignOut className={className} art={art} />}
+          // After the end these would act for whoever is signed in now ("Odjava" above all), so they go.
+          {...(ended ? { brand: undefined, help: undefined, tools: undefined, account: undefined } : {})}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
