@@ -12,6 +12,10 @@ import { generatedServer } from "./viz/server";
 const PAGE = "/aplikacija/nastavnik/radovi-uz-mentora";
 const EARLIER = "b".repeat(64);
 
+/** The one way on from an ended page: the sign-in, and from there back to the same page. */
+const signInLink = (page: Page) => page.getByRole("main").getByRole("link", { name: t.liveView.signIn, exact: true });
+const loginBackTo = (path: string) => `/api/v1/auth/login?returnTo=${encodeURIComponent(path)}`;
+
 async function serve(page: Page, person: Record<string, string> = {}) {
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
@@ -44,6 +48,7 @@ test("a sign-out in another tab takes the mentored works off this one", async ({
 
   await expect(page.getByText(t.liveView.connection.signedOut)).toBeVisible();
   await expect(page.getByTestId("mentor-work-plan")).toHaveCount(0);
+  await expect(signInLink(page)).toHaveAttribute("href", loginBackTo(PAGE));
   const ended = await page.evaluate(() => JSON.parse(localStorage.getItem("ductus-session-ended") ?? "[]") as string[]);
   expect(ended).toHaveLength(2);
   expect(ended).toContain(EARLIER);
@@ -99,6 +104,9 @@ test("the unsent assignment leaves with its person and comes back only to that p
   const other = await opened(context, IVO, path);
   await expect(first.getByText(unsentHr.kept)).toBeVisible();
   await expect(first.getByText(TEXT)).toHaveCount(0);
+  const login = first.waitForRequest((req) => req.isNavigationRequest() && req.url().endsWith(loginBackTo(path)));
+  await signInLink(first).press("Enter");
+  await login;
   await expect(other.getByText(unsentHr.title)).toHaveCount(0);
   await expect(other.getByText(TEXT)).toHaveCount(0);
   await expect(other.getByRole("textbox", { name: "Naslov zadatka", exact: true })).toHaveValue("");

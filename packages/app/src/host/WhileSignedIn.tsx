@@ -3,6 +3,7 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { signInHref } from "../../../../src/client/api";
 import { watchSessionEnd } from "../../../../src/client/session-end";
 import { useLocale } from "../i18n";
 import { copyStorage } from "./editor/save-status/recovery";
@@ -36,5 +37,7 @@ export function WhileSignedIn({ title, children }: { title: string; children: Re
   }, [sources]);
   if (ended === null) return <UnsentSources value={sources}><UnsentOffer />{children}</UnsentSources>;
   const signedOut = t.liveView.connection.signedOut;
-  return <PageFrame title={title}><PageState kind="empty" text={ended === "empty" ? signedOut : `${signedOut} ${unsentHr[ended]}`} /></PageFrame>;
+  // The way on: the sign-in, and from there back to this same page.
+  const signIn = <a href={signInHref(window.location.pathname + window.location.search)}>{t.liveView.signIn}</a>;
+  return <PageFrame title={title}><PageState kind="empty" text={ended === "empty" ? signedOut : `${signedOut} ${unsentHr[ended]}`} action={signIn} /></PageFrame>;
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { copyText } from "../../editor/ogl-alati/copy-text";
 import { copyStorage } from "../../editor/save-status/recovery";
+import { useRegion } from "../../settings/region/use-region";
 import { shellScope } from "../../shell-session";
 import { unsentHr as t } from "./messages.hr";
 import { fillUnsent, readUnsent, replaceUnsent, type KeptCopy, type UnsentField } from "./unsent-text";
@@ -17,6 +18,7 @@ const wholeOf = (fields: readonly UnsentField[]) => fields.length === 1 ? fields
 export function UnsentOffer() {
   const [kept, setKept] = useState<readonly KeptCopy[]>([]);
   const [note, setNote] = useState("");
+  const region = useRegion("hr");
   useEffect(() => {
     const scope = shellScope();
     if (scope !== null) setKept(readUnsent(copyStorage(), scope));
@@ -41,7 +43,7 @@ export function UnsentOffer() {
       <p className="note">{t.offer}</p>
       {kept.map((one) => <div key={one.key} className={s.copy}>
         <p><a href={one.copy.path}>{one.copy.title}</a>{" "}
-          <time dateTime={new Date(one.copy.at).toISOString()}>{new Date(one.copy.at).toLocaleString("hr-HR", { dateStyle: "medium", timeStyle: "short" })}</time></p>
+          <time dateTime={new Date(one.copy.at).toISOString()}>{region.dateTime(new Date(one.copy.at))}</time></p>
         <dl>{one.copy.fields.map((field, i) => <div key={i}><dt>{nameOf(field)}</dt><dd tabIndex={0}>{field.text}</dd></div>)}</dl>
         <ActionRow>
           {one.copy.path === here && one.copy.fields.some((field) => field.fill) && <Button onClick={() => void restore(one)}>{t.restore}</Button>}
