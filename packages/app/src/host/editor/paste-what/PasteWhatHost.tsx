@@ -20,24 +20,22 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { documentSources, type ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { createSourceNote } from "@/client/source-notebook";
 
-import { announceDeviceChange } from "../left/use-left";
+import { keepStashRange } from "../left/use-left";
 import { pasteClaimOf } from "../../../../../editor-core/src/editor/paste-claim.ts";
-import { readStashRange } from "../left/stash-selection";
 import { readJson, storageKey, writeJson } from "../left/left-model";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteWhatHr as t } from "./messages.hr";
-import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, stashText, wordCount, type PastedRange } from "./paste-what";
+import { MIN_PASTE_WORDS, pastedRange, pastedText, quotePasted, removePasted, wordCount, type PastedRange } from "./paste-what";
 import look from "@/components/editor/layout-prefs/PrikazMenu.module.css";
 import styles from "./PasteWhat.module.css";
 
 type Offer = { readonly range: PastedRange; readonly text: string; readonly doc: unknown };
-type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "noSources" | "failed" | "stashFailed" | "stale" | "recorded">;
+type Note = keyof Pick<typeof t, "quoted" | "stashed" | "noted" | "notedKept" | "noSources" | "failed" | "stashFailed" | "stashFull" | "embedded" | "stale" | "recorded">;
 type Create = typeof createSourceNote;
 
 /** The line about the record goes away by itself: it has nothing to press and lies over the foot of the sheet. */
 export const RECORDED_MS = 8000;
 const OK: ReadonlySet<Note> = new Set(["quoted", "stashed", "noted", "notedKept", "recorded"]);
-const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 function storage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
@@ -144,10 +142,8 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const stash = () => {
     const o = current();
     if (o === null) return;
-    const part = readStashRange(editor.state.doc, o.range.from, o.range.to);
-    if (part.kind !== "ready" || part.text !== o.text) return finish("stashFailed");
-    if (stashText(storage(), workId, o.text, newId(), new Date().toISOString()) === null) return finish("stashFailed");
-    announceDeviceChange(storageKey("stash", workId));
+    const result = keepStashRange(editor, workId, o.range, o.text);
+    if (result !== "kept") return finish(result === "full" ? "stashFull" : result === "embedded" ? "embedded" : "stashFailed");
     editor.view.dispatch(removePasted(editor.state, o.range));
     editor.commands.focus();
     finish("stashed");

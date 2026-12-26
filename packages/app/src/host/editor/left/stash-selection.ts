@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { MAX_STASH_TEXT } from "./left-model";
 
-type StashRead = { kind: "ready"; text: string } | { kind: "empty" | "complex" | "tooLong" };
+type StashRead = { kind: "ready"; text: string } | { kind: "empty" | "embedded" | "complex" | "tooLong" };
 
 // A device stash holds plain text. Never cut a block boundary, an inline object or a source link
 // that textBetween would silently drop. Ordinary pasted text has only its paste id.
@@ -13,11 +13,13 @@ export function readStashRange(doc: ProseMirrorNode, from: number, to: number): 
   const start = doc.resolve(from);
   if (!start.parent.isTextblock || !start.sameParent(doc.resolve(to))) return { kind: "complex" };
   if (to - from > MAX_STASH_TEXT) return { kind: "tooLong" };
-  let plain = true;
+  let plain = true, embedded = false;
   start.parent.nodesBetween(start.parentOffset, start.parentOffset + to - from, (node) => {
+    if (!node.isText && node.isAtom) embedded = true;
     if (!node.isText || node.marks.some(mark => mark.type.name !== "paste" || mark.attrs.sourceId != null)) plain = false;
     return false;
   });
+  if (embedded) return { kind: "embedded" };
   if (!plain) return { kind: "complex" };
   const text = doc.textBetween(from, to);
   return text.trim() === "" ? { kind: "empty" } : { kind: "ready", text };

@@ -167,6 +167,24 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     expect(document.body.textContent).toContain(t.quoted);
   });
 
+  it.each(["full", "quota"])("keeps the work, selection and snippets on %s", async reason => {
+    await mount();
+    await paste(PASTE);
+    const before = editor!.state;
+    const key = storageKey("stash", "rad-1");
+    const saved = JSON.stringify(Array.from({ length: reason === "full" ? MAX_STASH : 1 },
+      (_, i) => ({ id: String(i), text: "Isječak " + i, at: "t" })));
+    localStorage.setItem(key, saved);
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    if (reason === "quota") write.mockImplementation(() => { throw new Error("quota"); });
+    try {
+      await click(t.stash);
+      expect(editor!.state.doc.eq(before.doc)).toBe(true);
+      expect(editor!.state.selection.eq(before.selection)).toBe(true);
+      expect(localStorage.getItem(key)).toBe(saved);
+    } finally { write.mockRestore(); }
+  });
+
   it("sets the paste aside in the left panel's stash and takes it out of the text", async () => {
     await mount();
     await paste(PASTE);
@@ -187,7 +205,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await click(t.stash);
     expect(editor!.state.doc).toBe(before);
     expect(localStorage.getItem(key)).toBe(full);
-    expect(document.body.textContent).toContain(t.stashFailed);
+    expect(document.body.textContent).toContain(t.stashFull);
   });
 
   it("saves the paste as a note to the chosen source and takes it out of the work", async () => {

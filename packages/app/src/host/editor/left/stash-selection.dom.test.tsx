@@ -47,12 +47,12 @@ it.each([
   { name: "footnote", content: [para(text("abc"), { type: "footnote", attrs: { text: "Bilješka" } }, text("def"))], to: 7 },
   { name: "two partial paragraphs", content: [para(text("abc")), para(text("def"))], to: 8 },
   { name: "formatting", content: [para({ ...text("abc"), marks: [{ type: "bold" }] })], to: 4 },
-])("leaves $name and earlier snippets untouched", async ({ content, to }) => {
+])("leaves $name and earlier snippets untouched", async ({ name, content, to }) => {
   const { editor, host, click } = await mount(content, 2, to);
   const before = editor.getJSON();
   await click();
   expect(editor.getJSON()).toEqual(before);
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.complex);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(name === "footnote" ? t.stash.embedded : t.stash.complex);
   expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
 });
 
@@ -73,7 +73,7 @@ it("does not delete or show a new snippet if the browser refuses the write", asy
   await click();
   expect(editor.state.doc.textContent).toBe("abc");
   expect(host.querySelectorAll("li")).toHaveLength(1);
-  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.notSaved);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.notKept);
   expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
 });
 

@@ -7,7 +7,11 @@
 .day li{position:relative;display:grid;grid-template-columns:104px minmax(0,1.6fr) minmax(0,1fr);gap:2px 18px;padding:9px 0 9px 28px;font-size:14px;line-height:1.55}
 .day li::before{content:"";position:absolute;top:16px;left:0;width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
 .day time{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.day li>span:last-child{color:var(--ink-3)}
+.what{color:var(--ink-3)}
+.what summary{cursor:pointer;font-size:13px;text-decoration:underline;width:fit-content}
+.what p{margin-top:4px;color:var(--ink-2)}
+.filter.filter{margin:0 0 16px}
+.filter button[aria-pressed="true"]{border-color:currentColor;font-weight:600}
 .reader{display:flex;flex-wrap:wrap;column-gap:12px}
 .reader>span:first-child{font-weight:600}
 .more.more{padding-top:20px;border-top:1px solid var(--line)}

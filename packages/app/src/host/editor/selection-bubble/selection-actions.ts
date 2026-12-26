@@ -20,14 +20,10 @@ import { askComment } from "../comments/ask-comment";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { askToConvert } from "../convert/ask-to-convert";
 import { leftHr } from "../left/messages.hr";
-import { readStashSelection } from "../left/stash-selection";
-import { MAX_STASH, parseStash, stashAdd } from "../left/left-model";
-import { useDeviceValue } from "../left/use-left";
+import { keepStashRange } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { isBlockAction } from "./selection-action-event";
-
-const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 
 export type SelectionFacts = { readonly text: string; readonly inQuote: boolean; readonly footnote: boolean };
 
@@ -43,7 +39,6 @@ export function selectionFacts(editor: Editor, version: number | undefined): Sel
 
 /** Runs one action by its id (the bubble's and the right-click menu's ids); unknown ids do nothing. */
 export function useSelectionActions(editor: Editor | null, workId: string, version: number | undefined): (id: string) => void {
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, [], "discard");
   const toast = useStudentToast();
 
   return useCallback((id: string) => {
@@ -87,11 +82,9 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         return done === "done" ? toast(t.footnoteDone) : toast(selectionToFootnoteHr[done], "error");
       }
       case "stash": {
-        const part = readStashSelection(editor);
-        if (part.kind === "empty") return;
-        if (part.kind !== "ready") return toast(leftHr.stash[part.kind], "error");
-        if (stash.length >= MAX_STASH) return toast(leftHr.stash.full, "error");
-        if (!setStash(stashAdd(stash, part.text, newId(), new Date().toISOString()))) return toast(t.stashFailed, "error");
+        if (text.trim() === "") return;
+        const result = keepStashRange(editor, workId);
+        if (result !== "kept") return toast(result === "notKept" ? t.stashFailed : leftHr.stash[result], "error");
         editor.chain().deleteSelection().focus().run();
         return toast(t.stashed);
       }
@@ -137,5 +130,5 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         void toClipboard(id === "cut");
         return;
     }
-  }, [editor, version, stash, setStash, toast]);
+  }, [editor, version, workId, toast]);
 }

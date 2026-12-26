@@ -12,9 +12,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
-import { leftHr } from "../left/messages.hr";
-import { MAX_STASH, MAX_STASH_TEXT, parseStash, stashAdd, type StashItem } from "../left/left-model";
-import { useDeviceValue } from "../left/use-left";
+import { keepStashText } from "../left/use-left";
 import { rewordParagraph, variantParagraph } from "./paragraph-variant";
 
 const t = {
@@ -23,7 +21,7 @@ const t = {
   title: "Druga varijanta odlomka",
   original: "Izvorni odlomak",
   text: "Tvoja druga verzija",
-  note: "Izvorna verzija ostaje u isječcima. Zamjenom se uklanja oblikovanje promijenjenog dijela.",
+  note: "Izvorni tekst ostaje u isječcima na ovom uređaju. Zamjenom se uklanja oblikovanje promijenjenog dijela.",
   ask: "Pitaj mentora o varijanti",
   question: (text: string) => `Što mislite o ovoj varijanti odlomka?\n\n${text}`,
   cancel: "Odustani",
@@ -32,18 +30,16 @@ const t = {
   same: "Druga varijanta jednaka je izvornom odlomku.",
   atoms: "U promijenjenom dijelu je navod, fusnota ili drugi umetak. Taj dio promijeni izravno u radu.",
   stale: "Odlomak se u međuvremenu promijenio. Zatvori prozor i otvori ga ponovno.",
-  notKept: "Izvorni odlomak nije spremljen u isječke, zato nije zamijenjen.",
+  full: "Isječci su puni. Oslobodi mjesto za izvorni odlomak pa pokušaj ponovno.",
+  notKept: "Nije moguće potvrditi da je cijeli izvorni tekst spremljen na ovom uređaju. Odlomak nije zamijenjen.",
   done: "Odlomak je zamijenjen. Ranija varijanta je u isječcima.",
 } as const;
 
-const NONE: StashItem[] = [];
 /** The comments card takes at most this many characters as its first text. */
 const MAX_QUESTION = 2000;
-const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 
 export function VariantDialog({ editor, workId, onClose }: { editor: Editor; workId: string; onClose: () => void }) {
   const [paragraph] = useState(() => variantParagraph(editor));
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE, "discard");
   const [text, setText] = useState(paragraph?.text ?? "");
   const [error, setError] = useState<string | undefined>();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -57,9 +53,8 @@ export function VariantDialog({ editor, workId, onClose }: { editor: Editor; wor
     const tr = rewordParagraph(editor.state.tr, paragraph, text.replace(/\s*\n\s*/gu, " "));
     if (typeof tr === "string") return setError(t[tr]);
     // The earlier wording is kept first: without it the paragraph is not replaced.
-    if (stash.length >= MAX_STASH) return setError(leftHr.stash.full);
-    if (paragraph.text.length > MAX_STASH_TEXT) return setError(leftHr.stash.tooLong);
-    if (!setStash(stashAdd(stash, paragraph.text, newId(), new Date().toISOString()))) return setError(t.notKept);
+    const result = keepStashText(workId, paragraph.text);
+    if (result !== "kept") return setError(t[result]);
     editor.view.dispatch(tr.scrollIntoView());
     toast(t.done);
     onClose();

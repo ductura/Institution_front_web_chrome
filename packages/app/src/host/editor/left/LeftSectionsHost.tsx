@@ -34,12 +34,11 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  MAX_STASH, progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
-import { readStashSelection } from "./stash-selection";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -256,12 +255,9 @@ function Stash({ workId }: Props) {
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
-    if (!editor || !live || !editor.isEditable) return;
-    // IDE-B11: selection is not displayed. Read the range that deleteSelection will use, even while typing.
-    const selected = readStashSelection(editor);
-    if (selected.kind !== "ready") return setMessage(selected.kind === "empty" ? t.stash.selectFirst : t.stash[selected.kind]);
-    if (items.length >= MAX_STASH) return setMessage(t.stash.full);
-    if (!setItems(stashAdd(items, selected.text, newId(), new Date().toISOString()))) return setMessage(t.stash.notSaved);
+    if (!editor || !live || !editor.isEditable || editor.state.selection.empty) return setMessage(t.stash.selectFirst);
+    const result = keepStashRange(editor, workId);
+    if (result !== "kept") return setMessage(t.stash[result]);
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };

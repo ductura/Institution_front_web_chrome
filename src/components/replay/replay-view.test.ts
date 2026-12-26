@@ -95,7 +95,8 @@ describe("replay words (DAN-537)", () => {
       const said = [replay.gapStartsLater, replay.gapBetween, replay.gapBefore, replay.gapStopped, replay.gapStoppedStart];
       expect(new Set(said).size).toBe(said.length);
       for (const text of said) {
-        expect(text).toContain(unknown);
+        expect(text.toLowerCase()).toContain(unknown);
+        expect(text).toMatch(/Nije poznato zašto|The reason for the/);
         expect(text).not.toMatch(/odmor|stank|mirov|sumnj|bez mreže|uređaj|pause|rest\b|suspic|offline|device/i);
       }
       // The text after a resumed gap is the verified document; it is never put down to a recorded change.

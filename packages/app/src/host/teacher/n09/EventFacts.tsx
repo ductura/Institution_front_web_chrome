@@ -1,15 +1,13 @@
 import { useMemo } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
-import { messagesHr } from "@/lib/i18n/messages.hr";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./event-facts";
 import { eventMessages as em } from "./event.messages.hr";
 import type { Histories } from "./video";
 import css from "./EventFacts.module.css";
 
 const shown = 5;
-/** The words of the process summary: one name for one kind of evidence everywhere. */
-const evidenceKinds = messagesHr.summary.evidenceKinds;
 
 type Props = {
   change: ReplayPlayerChange;
@@ -21,13 +19,15 @@ type Props = {
   work: FinishedWork;
 };
 
-/** R-79: one change in five questions, and the way each source runs through paragraphs into the finished work. */
+/** R-79: one change in five questions, and the way each source runs through paragraphs into the last verified state. */
 export function EventFacts({ change, edits, histories, onPick, session, what, work }: Props) {
   const places = useMemo(() => placesOf(work.nodes), [work]);
   const uses = useMemo(() => sourceUses(work, histories), [work, histories]);
   const { added, removed } = changedCharacters(edits);
   const ids = [...new Set(change.blockIds)];
   const kept = ids.flatMap((id) => places.get(id) ?? []).sort((a, b) => a.ordinal - b.ordinal);
+  // An unreadable snapshot also arrives as an empty list. It cannot establish absence.
+  const readable = work.nodes.length > 0;
   const gone = ids.length - kept.length;
   const cited = uses.filter((use) => use.paragraphs.some((p) => ids.includes(p.id)));
   return <>
@@ -35,15 +35,16 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
       <summary>{em.title}</summary>
       <dl>
         <div><dt>{em.what}</dt><dd>{what}. {em.characters(added, removed)}</dd></div>
-        <div><dt>{em.when}</dt><dd>{em.moment(session, change.index)}</dd></div>
+        <div><dt>{em.when}</dt><dd><p>{em.moment(session, change.index)}</p>{change.late && <p>{em.late(formatDateTimeHr(change.late.recorded), formatDateTimeHr(change.late.received))}</p>}</dd></div>
         <div><dt>{em.where}</dt><dd>
           {kept.slice(0, shown).map((place) => <p key={place.ordinal}>{em.place(place)}</p>)}
           {kept.length > shown && <p>{em.more(kept.length - shown)}</p>}
-          {gone > 0 && <p>{ids.length === 1 ? em.gone : em.goneMany(gone)}</p>}
+          {ids.length > 0 && !readable && <p>{em.placeUnavailable}</p>}
+          {readable && gone > 0 && <p>{ids.length === 1 ? em.gone : em.goneMany(gone)}</p>}
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(evidenceKinds[change.evidenceKind])}</p>}</dd></div>
+        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(change.evidenceKind)}</p>}</dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>
@@ -52,7 +53,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
     </details>
     <details className={css.facts}>
       <summary>{em.sourcesTitle}</summary>
-      <p>{uses.length ? em.sourcesLead : em.sourcesNone} {em.sourcesLimit}</p>
+      <p>{!readable ? em.sourcesUnavailable : uses.length ? em.sourcesLead : em.sourcesNone} {em.sourcesLimit}</p>
       {uses.length > 0 && <ul>
         {uses.map((use) => <li key={use.sourceId}>
           <b>{use.label}</b>
