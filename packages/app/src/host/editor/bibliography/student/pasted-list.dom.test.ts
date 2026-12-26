@@ -38,6 +38,7 @@ async function mount(content?: Editor["options"]["content"], prepare = true) {
   const editor = new Editor({ extensions: createEditorExtensionsV2(), content: content ?? { type: "doc", attrs: { sources: [] },
     content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] }] } });
   const host = document.createElement("dialog");
+  host.open = true;
   document.body.append(host);
   const root = createRoot(host);
   dispose = () => { act(() => root.unmount()); editor.destroy(); host.remove(); };
@@ -371,6 +372,9 @@ it("links only after a separate preview and confirmation and keeps punctuation, 
   const original = editor.state.doc;
   await click(t.inspectLink);
   expect(host.textContent).toContain(t.linkResult);
+  expect(document.activeElement).toBe(host.querySelector("[role=status] strong")?.parentElement);
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+  expect(document.activeElement?.textContent).toBe(t.linkConfirm);
   await click(t.linkCancel);
   expect(editor.state.doc).toBe(original);
   await click(t.inspectLink);

@@ -89,6 +89,7 @@ function CandidatePreview({ editor, candidates, onLinked }: {
   editor: Editor; candidates: Candidates; onLinked: (next: Candidates) => void;
 }) {
   const result = useRef<HTMLParagraphElement>(null);
+  const replace = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState("");
   useEffect(() => { if (preview) result.current?.focus(); }, [preview]);
   const [failed, setFailed] = useState(false);
@@ -147,8 +148,14 @@ function CandidatePreview({ editor, candidates, onLinked }: {
     </div>
     {failed && <p role="alert">{t.linkUnavailable}</p>}
     {preview ? <>
-      <p ref={result} tabIndex={-1} role="status">{t.linkResult}<br /><strong>{preview}</strong></p>
-      <Button onClick={() => link(true)}>{t.linkConfirm}</Button>
+      <p ref={result} tabIndex={-1} role="status" onKeyDown={(event) => {
+        // The dialog wraps from a programmatically focused note back to its first control.
+        if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        replace.current?.focus();
+      }}>{t.linkResult}<br /><strong>{preview}</strong></p>
+      <Button ref={replace} onClick={() => link(true)}>{t.linkConfirm}</Button>
       <Button tone="quiet" onClick={() => setPreview("")}>{t.linkCancel}</Button>
     </> : <>
       {!editor.isDestroyed && editor.state.doc === doc && canLink(editor.state, hit)
