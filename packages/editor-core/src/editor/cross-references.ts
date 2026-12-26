@@ -2,6 +2,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { isCrossReferenceTarget, type NodeId } from "../document/document/schema";
 import { numberedHeadings } from "./chapter-numbers";
+import { equationNumbers } from "./equation-numbers";
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
 const blockTargets = {
@@ -49,6 +50,7 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
     counts.set(key, number);
     return number;
   };
+  const equation = equationNumbers();
   doc.forEach((node, pos) => {
     const type = node.type.name;
     const id = node.attrs[NODE_ID_ATTRIBUTE];
@@ -62,9 +64,8 @@ export function crossReferenceTargets(doc: PmNode): CrossReferenceTarget[] {
 
     if (!Object.hasOwn(blockTargets, type)) return;
     const { group, prefix, title } = blockTargets[type as keyof typeof blockTargets];
-    const number = numbered(type);
+    const text = equation(type) ?? `${prefix} ${numbered(type)}`;
     if (!isCrossReferenceTarget(id)) return;
-    const text = group === "equations" ? `(${number})` : `${prefix} ${number}`;
     const value = node.attrs[title];
     const detail = typeof value === "string" ? value : "";
     if (group === "equations") targets.push({ id, pos, group, text, label: `Formula ${text}`, tex: detail, inPicker: true });
