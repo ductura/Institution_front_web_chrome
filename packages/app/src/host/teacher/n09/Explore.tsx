@@ -12,6 +12,7 @@ import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
 import type { FinishedWork } from "./event-facts";
 import { EventFacts } from "./EventFacts";
+import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
@@ -204,6 +205,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
         <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
+        {change && <StepExplanation step={step} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}
