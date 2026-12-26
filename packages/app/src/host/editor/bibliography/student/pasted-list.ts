@@ -136,11 +136,14 @@ export function previewList(text: string, existing: readonly Source[], work: str
   function countAuthor(entry: Source) {
     const key = sourceKey(entry);
     if (!key || !Array.isArray(entry.authors)) return;
-    // The title check may skip a distinct byline. Count it for ambiguity,
-    // but do not count a repeated paste of the same title and authors twice.
+    // The title check may skip a distinct byline, publication or edition.
+    // Count both works for ambiguity, but count a repeated paste only once.
     const works = authors.get(key) ?? new Set<string>();
     const byline = entry.authors.map((p) => [p.family, p.given, p.name]);
-    works.add(normalize(JSON.stringify([titleKey(entry), byline])));
+    const publication = entry.type === "article"
+      ? [entry.journal, entry.volume, entry.issue, String(entry.pages ?? "").replace(/\s*[-–]\s*/gu, "-")]
+      : [entry.place, entry.publisher];
+    works.add(normalize(JSON.stringify([titleKey(entry), byline, entry.type, publication])));
     authors.set(key, works);
   }
   existing.forEach(countAuthor);

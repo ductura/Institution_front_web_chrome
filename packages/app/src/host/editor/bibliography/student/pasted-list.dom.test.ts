@@ -436,10 +436,17 @@ it("keeps grouped, nested, formatted and bibliography matches for manual review 
   expect(editor.state.doc).toBe(original);
 });
 
-it("does not offer a link when a duplicate title hides a different author with the same surname", async () => {
+const sameTitleArticle = article.replace("Ogledni članak", "Ogledna knjiga");
+it.each([
+  ["a different author with the same surname", book, book.replace("A.", "B.").replace("Nakladnik", "Drugi")],
+  ["a different publisher", book, book.replace("Nakladnik", "Drugi")],
+  ["a different journal", article, article.replace("Časopis", "Zbornik")],
+  ["a different issue", article, article.replace("(2)", "(3)")],
+  ["an article by the same author", book, sameTitleArticle],
+  ["a book by the same author", sameTitleArticle, book],
+])("does not offer a link when a duplicate title hides %s", async (_, first, other) => {
   const { host, editor, click, paste } = await mount();
-  const other = book.replace("A.", "B.").replace("Nakladnik", "Drugi");
-  await paste([book, other].join("\n"));
+  await paste([first, other].join("\n"));
   await click(t.checkList);
   expect(host.textContent).toContain(t.listProblem.duplicate);
   await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
@@ -447,6 +454,12 @@ it("does not offer a link when a duplicate title hides a different author with t
   expect(host.textContent).not.toContain(t.inspectLink);
   expect(host.textContent).not.toContain(t.showPossible);
   expect(editor.state.doc.textContent).toBe(text);
+});
+
+it("treats a different page range dash as the same article", () => {
+  const rows = previewList([article, article.replace("5–9", "5 - 9")].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 1, ambiguous: false });
+  expect(rows[1]).toMatchObject({ problem: "duplicate" });
 });
 
 it("keeps a unique citation linkable when the same entry is pasted twice", () => {

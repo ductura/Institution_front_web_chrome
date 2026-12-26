@@ -114,3 +114,36 @@ for (const width of [390, 1440]) {
     await expect(block.locator("[data-citation]")).toHaveCount(0);
   });
 }
+
+test("ED-POB-110: a book and article with the same author, year and title leave the citation ambiguous", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  const editor = await openInEditor(page, (await longWork()).document);
+  const block = editor.locator("p").filter({ hasText: "Završni ogledni odlomak." }).first();
+  await block.click({ position: { x: 30, y: 8 } });
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Vidi (Primjer, 2022). ");
+  await expect(block).toContainText("(Primjer, 2022)");
+  const before = await block.textContent();
+
+  await page.locator('[role="tab"][data-group="sources"]').click();
+  await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+  await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+  await dialog.getByRole("textbox").fill([
+    "Primjer, A. (2022). Ogled. Zagreb: Naklada.",
+    "Primjer, A. (2022). Ogled. Časopis, 4(2), 5–9.",
+  ].join("\n"));
+  await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+  // The importer keeps one row for a title and year. The skipped record
+  // still matters when deciding whether the citation is unambiguous.
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await expect(dialog).toContainText("Naslov i godina već postoje u radu ili na popisu.");
+  await expect(dialog).toContainText("Isti navod može upućivati na više izvora.");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+  await expect(dialog).toContainText("Dodano izvora: 1");
+  await expect(dialog.getByRole("button", { name: "Pregledaj povezivanje" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Zatvori uvoz i označi navod u radu" })).toHaveCount(0);
+  await expect(block.locator("[data-citation]")).toHaveCount(0);
+  expect(await block.textContent()).toEqual(before);
+});
