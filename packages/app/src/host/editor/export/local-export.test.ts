@@ -353,8 +353,8 @@ describe("LM-E1-WEB local .docx", () => {
 });
 
 it("keeps the source a work is cited from (\"cit. prema\") in Word, print and LaTeX", async () => {
-  const nodes = [{ type: "paragraph", id: id(1), children: [{ type: "citation", sourceId: SOURCE.id, locator: "12", via: "Izmišljeni, 1973" }] }];
-  const shown = "(Izmišljeni, 1973, cit. prema Probić, 2020: 12)";
+  const nodes = [{ type: "paragraph", id: id(1), children: [{ type: "citation", sourceId: SOURCE.id, locator: "12", via: "Horvat, 1973" }] }];
+  const shown = "(Horvat, 1973, cit. prema Probić, 2020: 12)";
   const { body } = await docxOf(nodes);
   expect(body).toContain(shown);
   const request = await requestOf(nodes);
