@@ -66,6 +66,11 @@ it("keeps a local draft with its original step and reloads a conflict without se
   expect(host.textContent).toContain(t.conflict);
   expect(host.textContent).toContain(updated.text);
   expect(host.querySelector("textarea")?.value).toBe(row.text);
+  vi.mocked(stepNotes.send).mockResolvedValue({ kind: "ok" });
+  await click(t.save);
+  expect(stepNotes.send).toHaveBeenCalledTimes(2);
+  expect(stepNotes.send).toHaveBeenLastCalledWith("work", expect.objectContaining({ text: row.text, supersedes: updated.id }));
+  await click(t.change);
   await render(1, true, false, "next");
   expect(host.querySelector("textarea")).toBeNull();
 });

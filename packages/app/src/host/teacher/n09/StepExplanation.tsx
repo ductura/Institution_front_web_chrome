@@ -41,7 +41,9 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     if (!current() || !refs) return;
     const generation = ++serial.current;
     const result = await stepNotes.list(documentId);
-    if (generation === serial.current && live.current && current()) setRead(result);
+    if (generation !== serial.current || !live.current || !current()) return;
+    setRead(result);
+    return result;
   }, [current, documentId, refs]);
   useEffect(() => {
     live.current = true;
@@ -73,8 +75,11 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
       setDrafts(new Map());
     } else {
       const status = result.kind === "ok" ? "saved" : result.kind === "changed" ? "conflict" : result.kind === "invalid" ? "invalid" : "failed";
-      edit(step, { base, text: status === "saved" ? "" : text, status });
-      if (status !== "invalid") await reload();
+      const fresh = status !== "invalid" ? await reload() : undefined;
+      if (!live.current || !current()) return;
+      const nextBase = status === "conflict" && fresh?.kind === "ok"
+        ? stepTrail(fresh.rows, ref)?.head.id ?? base : base;
+      edit(step, { base: nextBase, text: status === "saved" ? "" : text, status });
     }
     busy.current = false;
     setSaving(false);
