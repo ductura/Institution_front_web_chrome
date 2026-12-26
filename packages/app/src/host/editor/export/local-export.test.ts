@@ -352,6 +352,18 @@ describe("LM-E1-WEB local .docx", () => {
   });
 });
 
+it("keeps the source a work is cited from (\"cit. prema\") in Word, print and LaTeX", async () => {
+  const nodes = [{ type: "paragraph", id: id(1), children: [{ type: "citation", sourceId: SOURCE.id, locator: "12", via: "Izmišljeni, 1973" }] }];
+  const shown = "(Izmišljeni, 1973, cit. prema Probić, 2020: 12)";
+  const { body } = await docxOf(nodes);
+  expect(body).toContain(shown);
+  const request = await requestOf(nodes);
+  const print = await exportLocalPrint(request);
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain(shown);
+  expect(buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations })).toContain(shown);
+});
+
 it("writes citations that touch as one bracket, with the semicolon right after the first, in every file", async () => {
   const cite = (locator?: string) => ({ type: "citation", sourceId: SOURCE.id, ...(locator ? { locator } : {}) });
   const nodes = [{ type: "paragraph", id: id(60), children: [text("Spojeno "), cite("3"), cite("5"), text(", zasebno "), cite("7"), text(" "), cite("9")] }];
