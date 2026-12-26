@@ -82,7 +82,7 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
       const r = button.getBoundingClientRect();
       const box = { left: r.left / z, width: r.width / z, bottom: r.bottom / z };
       rect.current = box;
-      setTip({ id: found.id, top: box.bottom + 8, tip: info, group, left: box.left });
+      setTip({ top: box.bottom + 8, id: found.id, tip: info, group, left: box.left });
       warm.current = true;
     }, showDelay(input, warm.current));
   }, []);
