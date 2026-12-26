@@ -63,7 +63,7 @@
 }
 :where(:root[data-editor-look]) :where(button.primary) {
   border: 0; background: var(--cta-fill, var(--accent)); color: var(--cta-fill-ink, var(--accent-ink)); font-weight: 620;
-  box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001;
+  box-shadow: var(--editor-primary-shadow, inset 0 1px 0 #fff2, 0 1px 4px #0001);
 }
 :where(:root[data-editor-look]) :where(button.primary:not(:disabled):hover) { background: var(--cta-fill-hover, var(--accent-hover)); color: var(--cta-fill-ink, var(--accent-ink)); }
 :where(:root[data-editor-look]) :where(button.soft) { background: var(--raised); border: 1px solid var(--rule-2); color: var(--ink); }
@@ -114,6 +114,7 @@
   --lift: none;
   --shadow: none;
   --menu-shadow: none;
+  --editor-primary-shadow: none;
   --glass-scrim-blur: none;
 }
 :root[data-editor-look][data-editor-simple] *,
@@ -125,7 +126,8 @@
   scroll-behavior: auto !important;
 }
 :root[data-editor-look][data-editor-simple] details::details-content { transition: none !important; }
-:root[data-editor-look][data-editor-simple] :is(dialog, [role="menu"], [data-card-quote]):not(:focus-visible) {
+:root[data-editor-look][data-editor-simple] :is(dialog, [role="menu"], [data-card-quote]):not(:focus-visible),
+:root[data-editor-look][data-editor-simple] button[data-tone="primary"]:not(:focus-visible) {
   box-shadow: none !important;
 }
 :root[data-editor-look][data-editor-simple] dialog::backdrop { backdrop-filter: none !important; }
