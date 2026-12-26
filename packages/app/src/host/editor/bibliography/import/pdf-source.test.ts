@@ -58,3 +58,11 @@ it("reads the title and first page of a synthetic PDF with the offline reader", 
     expect(fetch).not.toHaveBeenCalled();
   } finally { fetch.mockRestore(); }
 });
+
+it("reads only page one without rendering or walking a long document", async () => {
+  const pdf = { count: 2500, title: async () => "Primjer", page: vi.fn(), text: vi.fn(async () => []), close: vi.fn(async () => {}) };
+  await inspectPdf(new File(["%PDF-1.6"], "sample.pdf"), async () => pdf);
+  expect(pdf.text).toHaveBeenCalledExactlyOnceWith(1);
+  expect(pdf.page).not.toHaveBeenCalled();
+  expect(pdf.close).toHaveBeenCalledOnce();
+});

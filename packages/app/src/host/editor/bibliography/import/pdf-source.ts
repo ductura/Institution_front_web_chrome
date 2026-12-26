@@ -33,17 +33,27 @@ export function pdfChoices(rawTitle: string | null, text: string): PdfChoice[] {
   return choices;
 }
 
-export async function inspectPdf(file: File, open: (bytes: ArrayBuffer) => Promise<PdfPages>): Promise<PdfChoice[] | "notPdf" | "tooBig"> {
+export async function inspectPdf(file: File, open: (bytes: ArrayBuffer) => Promise<PdfPages>, signal?: AbortSignal): Promise<PdfChoice[] | "notPdf" | "tooBig"> {
   const accepted = acceptPdf(file);
   if (accepted !== "ok") return accepted;
   const bytes = await file.arrayBuffer();
+  signal?.throwIfAborted();
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return "notPdf" as const;
   const pdf = await open(bytes);
+  // Release the reader even if metadata or page extraction is still pending.
+  let closing: Promise<void> | undefined;
+  const close = () => closing ??= Promise.resolve(pdf.close());
+  const cancel = () => { void close().catch(() => {}); };
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
+    signal?.throwIfAborted();
     const title = await pdf.title?.().catch(() => null);
+    signal?.throwIfAborted();
     const runs = await pdf.text(1).catch(() => []);
+    signal?.throwIfAborted();
     return pdfChoices(title ?? null, pageText(runs));
   } finally {
-    await pdf.close();
+    signal?.removeEventListener("abort", cancel);
+    await close();
   }
 }

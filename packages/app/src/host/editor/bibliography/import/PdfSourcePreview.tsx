@@ -6,40 +6,49 @@ import { literatureIoHr as t } from "./messages.hr";
 import styles from "./LiteratureIo.module.css";
 
 // Load pdf.js only after checking the file. No lookup is requested here.
-const open = async (bytes: ArrayBuffer) => (await import("../../../../../../../src/components/editor/sources/proofs/pdf-pages")).openPdf(bytes);
+async function open(bytes: ArrayBuffer, signal: AbortSignal) {
+  const { openPdf } = await import("../../../../../../../src/components/editor/sources/proofs/pdf-pages");
+  signal.throwIfAborted();
+  return openPdf(bytes);
+}
 
 export function PdfSourcePreview({ choose }: { choose: (value: string) => void }) {
   const id = useId();
-  const generation = useRef(0);
+  const active = useRef<AbortController | null>(null);
   const [choices, setChoices] = useState<PdfChoice[]>([]);
   const [picker, setPicker] = useState(0);
   const [message, setMessage] = useState("");
-  useEffect(() => () => { generation.current++; }, []);
+  useEffect(() => () => active.current?.abort(), []);
 
   function clear(resetPicker = true) {
     if (resetPicker) setPicker((n) => n + 1);
-    generation.current++;
+    active.current?.abort();
+    active.current = null;
     setChoices([]);
     setMessage("");
   }
 
   async function read(files: FileList, drop = false) {
     clear(drop);
-    const mine = generation.current;
     if (files.length !== 1) return setMessage(t.pdfOne);
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
     setMessage(reader.opening);
     try {
-      const result = await inspectPdf(files[0]!, open);
-      if (mine !== generation.current) return;
+      const result = await inspectPdf(files[0]!, (bytes) => open(bytes, signal), signal);
+      if (signal.aborted) return;
       if (typeof result === "string") return setMessage(reader[result]);
       setChoices(result);
       setMessage(result.length ? t.pdfCheck : t.pdfMissing);
     } catch {
-      if (mine === generation.current) setMessage(reader.openFailed);
+      if (!signal.aborted) setMessage(reader.openFailed);
+    } finally {
+      if (active.current === controller) active.current = null;
     }
   }
 
-  return <details className={styles.pdf} onDragOver={(event) => {
+  return <details className={styles.pdf} onToggle={(event) => { if (!event.currentTarget.open) clear(); }} onDragOver={(event) => {
     if (event.dataTransfer.types.includes("Files")) event.preventDefault();
   }} onDrop={(event) => {
     event.preventDefault();
