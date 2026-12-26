@@ -20,6 +20,8 @@ export const originMessages = {
   unavailable: "Tekst rada trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
   talk: "Za razgovor",
+  openChange: (index: number) => `Prikaži promjenu ${index}`,
+  findSession: "Potraži sesiju",
   talkEmpty: "Nema zabilježenih umetaka, uvoza, praznina ni napomena.",
   session: (n: number): string => `Sesija ${n}`,
   detailsUnread: "Uvoz i tekst iz AI pomoćnika trenutačno nisu dostupni.",

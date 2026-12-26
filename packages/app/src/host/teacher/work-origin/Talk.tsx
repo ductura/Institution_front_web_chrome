@@ -21,17 +21,20 @@ function target(moment: Exclude<Moment, { kind: "note" }>, changeAt: ChangeAt | 
 }
 
 function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHref: string | null; from: ReplayOrigin; changeAt: ChangeAt | null }) {
+  const destination = moment.kind === "note" || replayHref === null ? null : target(moment, changeAt);
   const row = <>
     <span className={styles.icon} data-kind={moment.kind}>
       {moment.kind === "note" ? <KindIcon name="replace" size={16} /> : moment.kind === "gap" ? <KindIcon name="compare" size={16} /> : <EventIcon kind={moment.kind} />}
     </span>
     {moment.kind === "note" ? <span className={styles.note}><span className="visually-hidden">{m.note}: </span>„{moment.text}”</span>
-      : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : m.moment[moment.kind]}</span>}
+      : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : m.moment[moment.kind]}
+        {destination && <><br /><small>{destination.kind === "step" ? m.openChange(destination.index) : m.findSession}</small></>}
+      </span>}
     <span className={styles.day}>{moment.kind !== "note" && typeof moment.session === "number" && <>{m.session(moment.session)}, </>}{dayOf(moment.at)}</span>
   </>;
   // A note belongs to the submission and not to a minute of writing, so it leads nowhere.
-  return <li>{moment.kind === "note" || replayHref === null ? <div className={styles.moment}>{row}</div>
-    : <a className={styles.moment} href={replayLink(replayHref, from, target(moment, changeAt))}>{row}</a>}</li>;
+  return <li>{destination === null || replayHref === null ? <div className={styles.moment}>{row}</div>
+    : <a className={styles.moment} href={replayLink(replayHref, from, destination)}>{row}</a>}</li>;
 }
 
 export default function Talk({ moments, unlisted, replayHref, replayOrigin = "summary", plain = false, changeAt = null }: {
