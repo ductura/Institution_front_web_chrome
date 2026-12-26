@@ -1601,7 +1601,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {/* Announce changes even when the record and its timeline are collapsed. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
-        <Story player={record} sessions={sessions} work={work}>
+        <Story player={record} sessions={sessions} work={work}
+          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}>
           <Fold id="rp-timeline" title={tm.timeline}>
             {rail}
             {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
