@@ -71,7 +71,7 @@
 .same { margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .same p { margin: 0 0 6px; font-size: var(--fs-ui); line-height: 1.45; overflow-wrap: anywhere; }
 .same > div { display: flex; gap: 4px; margin-inline-start: -8px; }
-.waiting { list-style: none; margin: 18px 0 4px; padding-inline: 2px; font: 500 var(--fs-ui)/1.28 var(--ff-ui); color: var(--ink-3); }
+.waiting { list-style: none; margin: 18px 0 4px; padding-inline: 2px; font: 600 var(--fs-ui)/1.28 var(--ff-ui); color: var(--ink-3); }
 :global([data-mentor-tab]:not([data-show="open"])) .waiting { display: none; }
 .sugg del { color: var(--ink-3); }
 .sugg ins { text-decoration: none; background: var(--cmt-bg); }
