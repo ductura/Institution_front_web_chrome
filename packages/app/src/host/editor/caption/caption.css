@@ -1,6 +1,10 @@
 /* ED-POB-94: while the work can be written in, a caption says it opens; a preview or a submitted work stays plain text. */
-.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]) { cursor: pointer; }
-.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):not(:has([data-caption-edit])) { cursor: pointer; }
+.ProseMirror[contenteditable="true"] :is([data-atom="table"] caption, [data-table-source], figure[data-image] figcaption, figure[data-image] > small, [data-code-title]):not(:has([data-caption-edit])):hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 /* ED-POB-128: where the text mentions the table or picture, in the phone's sheet; beside the text the window's own .note styles it. */
 .caption-mentions { margin: 12px 0 0; font-size: 13px; color: var(--sub); }
 .caption-mentions :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+/* The words of a table's title or source while they are written on the sheet, with the hint
+   where nothing stands yet. */
+.ProseMirror [data-caption-edit] { cursor: text; display: inline-block; min-inline-size: 2ch; max-inline-size: 100%; vertical-align: bottom; }
+.ProseMirror [data-caption-edit][data-empty]::before { content: attr(data-hint); opacity: 0.5; float: inline-start; block-size: 0; pointer-events: none; }

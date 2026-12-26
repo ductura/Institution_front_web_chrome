@@ -1,0 +1,174 @@
+// The title and the source of a table are written on the sheet itself: a click on the line turns its words (never the
+// number or "Izvor:", which the sheet writes) into a field. Enter, Tab or a click elsewhere keeps them, Esc gives up.
+import type { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
+
+import { CAPTION_EDIT, chooseText } from "../../../../../editor-core/src/editor/table-view";
+import { WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim";
+import { sourceLine } from "../../../../../editor-core/src/document/source-line";
+import { captionPlace, captionValues, saveCaption, type CaptionValues } from "./caption-edit";
+import { captionHr as t } from "./messages.hr";
+
+export type InlineField = "title" | "source";
+export const isInlineField = (node: PmNode, field: string): field is InlineField => node.type.name === "table" && (field === "title" || field === "source");
+
+type Point = { readonly x: number; readonly y: number };
+
+/** What the sheet writes before the words, and the words as they are shown. */
+function partsOf(place: HTMLElement, field: InlineField, value: string): { before: string; words: string } {
+  if (field === "source") return { before: "Izvor: ", words: value.replace(/^\s*izvor\s*:\s*/iu, "") };
+  const shown = place.textContent ?? "";
+  const number = /^\S+\s+\d+\./u.exec(shown)?.[0] ?? "";
+  return { before: number && `${number} `, words: value };
+}
+
+function caretInto(field: HTMLElement, at: Point | null): void {
+  const page = field.ownerDocument, selection = page.getSelection();
+  if (!selection) return;
+  const here = at && typeof page.caretRangeFromPoint === "function" ? page.caretRangeFromPoint(at.x, at.y) : null;
+  const range = here && field.contains(here.startContainer) ? here : page.createRange();
+  if (range !== here) { range.selectNodeContents(field); range.collapse(false); }
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/**
+ * Opens the line for writing; false when it cannot be (the caller then opens the window). `refused` gets the text the
+ * document does not take, so that nothing written is lost.
+ */
+export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineField, at: Point | null, refused: (values: CaptionValues, pos: number, node: PmNode) => void): boolean {
+  const node = editor.state.doc.nodeAt(pos);
+  const place = captionPlace(editor, pos, field), block = editor.view.nodeDOM(pos);
+  if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(field === "title" ? "caption" : "[data-table-source]")) return false;
+  if (place.querySelector(`[${CAPTION_EDIT}]`)) return true;
+  const page = place.ownerDocument, shown = place.textContent ?? "", stored = captionValues(node)[field] ?? "";
+  const { before, words } = partsOf(place, field, stored);
+  const line = page.createElement("span");
+  line.setAttribute(CAPTION_EDIT, "");
+  line.setAttribute(WORK_TEXT_FIELD, "");
+  line.setAttribute("contenteditable", "plaintext-only");
+  line.setAttribute("role", "textbox");
+  line.setAttribute("aria-label", field === "title" ? t.title.table : t.source);
+  line.setAttribute("data-hint", field === "title" ? t.title.table : t.sourceHint);
+  line.textContent = words;
+  const empty = () => line.toggleAttribute("data-empty", (line.textContent ?? "").trim() === "");
+  empty();
+  place.replaceChildren(before, line);
+
+  let last = node;
+  /**
+   * This very table and where it stands now, by its id: writing elsewhere (by another hand) may have moved it, or taken
+   * it away. A new table gets its id a moment after it is drawn; until then its element tells it apart.
+   */
+  const table = (): { pos: number; node: PmNode } | null => {
+    const id: unknown = last.attrs.nodeId;
+    let found: { pos: number; node: PmNode } | null = null;
+    editor.state.doc.forEach((one, where) => {
+      if (found === null && one.type === last.type && (id == null ? editor.view.nodeDOM(where) === block : one.attrs.nodeId === id)) found = { pos: where, node: one };
+    });
+    if (found !== null) last = (found as { node: PmNode }).node;
+    return found;
+  };
+  /** Shows the line as it stood, with what changed around it since: its number, or the words themselves. */
+  const showAgain = () => {
+    const now = captionValues(table()?.node ?? last)[field] ?? "";
+    const number = (line.previousSibling?.textContent ?? "").trimEnd();
+    if (now === stored) { place.textContent = field === "source" ? shown : shown.replace(before.trimEnd(), () => number); return; }
+    place.textContent = field === "source" ? now && sourceLine(now) : `${number} ${now}`.trim();
+    if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", field === "title" ? t.title.table : t.source);
+  };
+  let done = false;
+  /** Ends the writing; the words go into the work unless they are the ones that stood there. */
+  const end = (keep: boolean): boolean => {
+    if (done) return true;
+    done = true;
+    editor.off("transaction", follow);
+    const text = line.textContent ?? "";
+    // First the line as it was: the sheet draws the new words itself.
+    if (place.contains(line) && !editor.isDestroyed) showAgain();
+    if (!keep || text.trim() === words.trim() || editor.isDestroyed) return true;
+    const now = table();
+    const values = { ...captionValues(last), [field]: text };
+    if (now && saveCaption(editor, now, values)) return true;
+    // Without its table the words belong nowhere: the end of the work is no block, so the window can write them into none.
+    refused(values, now?.pos ?? editor.state.doc.content.size, last);
+    return false;
+  };
+  /** The table is gone, or drawn anew without this field: the writing ends with the words kept. */
+  const follow = () => { if (table() === null || !line.isConnected) end(true); };
+  editor.on("transaction", follow);
+  const leave = (back: boolean) => {
+    const cells = block.querySelectorAll<HTMLElement>("[data-row]");
+    // The title leads into the table and the source into the text after it; Shift+Tab the other way.
+    const cell = field === "title" ? (back ? null : cells[0]) : (back ? cells[cells.length - 1] : null);
+    if (cell) { cell.focus({ preventScroll: true }); caretInto(cell, null); return; }
+    const from = table()?.pos, { doc, tr } = editor.state;
+    if (from === undefined) return;
+    const selection = back ? TextSelection.near(doc.resolve(from), -1) : TextSelection.near(doc.resolve(from + (doc.nodeAt(from)?.nodeSize ?? 0)), 1);
+    editor.view.dispatch(tr.setSelection(selection));
+    editor.view.focus();
+  };
+  // The line keeps its own undo: the browser's has one history for the whole page, so a step it does not know (a cut
+  // written here) or one too many would take back the writing in the work around the table.
+  const past: string[] = [], ahead: string[] = [];
+  let stood = words, letters = false;
+  const changed = (joins: boolean) => {
+    const text = line.textContent ?? "";
+    if (text !== stood) {
+      if (!(joins && letters)) past.push(stood);
+      ahead.length = 0;
+      stood = text;
+    }
+    letters = joins;
+    empty();
+  };
+  const step = (from: string[], to: string[]) => {
+    const text = from.pop();
+    if (text === undefined) return;
+    to.push(stood);
+    line.textContent = stood = text;
+    letters = false;
+    empty();
+    caretInto(line, null);
+  };
+  const undo = () => step(past, ahead), redo = () => step(ahead, past);
+  // Letters of one word are one step, as in the work itself.
+  line.addEventListener("input", (event) => changed(event instanceof InputEvent && event.inputType === "insertText" && /\S/u.test(event.data ?? "")));
+  // The page's own menu asks the browser for it.
+  line.addEventListener("beforeinput", (event) => {
+    if (event.inputType !== "historyUndo" && event.inputType !== "historyRedo") return;
+    event.preventDefault();
+    if (event.inputType === "historyUndo") undo(); else redo();
+  });
+  // Written here and not by the browser, so that the host can say which work the letters come from (as in a cell).
+  const copy = (event: ClipboardEvent) => {
+    const chosen = page.getSelection();
+    if (!event.clipboardData || !chosen || chosen.isCollapsed || !line.contains(chosen.getRangeAt(0).commonAncestorContainer)) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", chosen.toString().replace(/\u00a0/gu, " "));
+    if (event.type === "cut") { chosen.getRangeAt(0).deleteContents(); changed(false); }
+  };
+  line.addEventListener("copy", copy);
+  line.addEventListener("cut", copy);
+  line.addEventListener("focusout", () => { if (page.activeElement !== line) end(true); });
+  line.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    const letter = (event.ctrlKey || event.metaKey) && !event.altKey ? event.key.toLowerCase() : "";
+    if (letter === "a") { event.preventDefault(); chooseText(line); return; }
+    if (letter === "z" || letter === "y") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (letter === "y" || event.shiftKey) redo(); else undo();
+      return;
+    }
+    const keep = event.key === "Enter" || event.key === "Tab";
+    if (!keep && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (end(keep)) leave(event.key === "Tab" && event.shiftKey);
+  });
+  line.focus({ preventScroll: at !== null });
+  caretInto(line, at);
+  return true;
+}
