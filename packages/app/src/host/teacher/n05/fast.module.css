@@ -43,7 +43,7 @@
 .roster a[aria-current] strong { font-weight: 700; }
 .roster a[aria-current]:hover { background: none; }
 .roster .arrow { display: flex; flex: none; width: 1em; color: var(--highlight); }
-/* The editor's sheet (shell/prototype-look.css, `main > .sheet`): its surface, lift and margins, in the app's theme; a page has sharp edges. */
+/* The sheet: the editor's margins, in the app's theme; sharp edges, a thin rim and no shadow. */
 .reader .document {
   box-sizing: border-box;
   width: 100%;
@@ -51,8 +51,8 @@
   padding: 56px 50px 48px;
   background: var(--sheet);
   color: var(--ink);
+  border: 1px solid var(--rule-2);
   border-radius: 0;
-  box-shadow: var(--lift);
   text-align: start;
   font: 400 1.09rem/1.67 Newsreader, Georgia, serif;
   overflow-wrap: anywhere;
@@ -80,7 +80,7 @@
 }
 .document blockquote p { margin: 0; }
 .document blockquote p + p { margin-block-start: 0.6em; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-block-end: 14px; }
 .layout {
   --highlight: #dec18a;
   border-top: 1px solid var(--rule-2);
