@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { replayStepReferences, type ReplayPlayer, type ReplayStepReference } from "@/client/replay-record/replay-player";
-import { stepInput, stepNotes, stepTrail, type StepNote } from "@/client/step-explanations";
+import { isRevisionType, NO_REVISION_TYPE, REVISION_TYPES, stepInput, stepNotes, stepTrail, type StepField, type StepNote } from "@/client/step-explanations";
 import { sessionDate } from "./model";
-import { stepExplanationHr as t } from "./step-explanation.messages.hr";
+import { revisionTypeHr as revision, stepExplanationHr as t } from "./step-explanation.messages.hr";
 import css from "./StepExplanation.module.css";
 
 type Access = { documentId: string; own: boolean; current: () => boolean };
@@ -16,9 +16,9 @@ type Store = {
   reload: () => void;
   writable: boolean;
   saving: boolean;
-  drafts: ReadonlyMap<number, Draft>;
-  edit: (step: number, draft?: Draft) => void;
-  save: (step: number, ref: ReplayStepReference, text: string) => void;
+  drafts: ReadonlyMap<string, Draft>;
+  edit: (key: string, draft?: Draft) => void;
+  save: (field: StepField, ref: ReplayStepReference, text: string) => void;
 };
 const Notes = createContext<Store | null>(null);
 
@@ -28,11 +28,14 @@ export function StepNotes(props: Props) {
   return access ? <Loaded key={access.documentId} {...props} {...access} /> : props.children;
 }
 
+const draftKey = (field: StepField, ref: ReplayStepReference) =>
+  JSON.stringify([field, ref.segmentHash, ref.sequence, ref.step]);
+
 // Scope drafts to the opened record. A shown step may include a subsequent identifier assignment.
 function Loaded({ documentId, current, own, pinned, record, stepOf, children }: Access & Props) {
   const refs = useMemo(() => replayStepReferences(record), [record]);
   const [read, setRead] = useState<Read | null>(null);
-  const [drafts, setDrafts] = useState(new Map<number, Draft>());
+  const [drafts, setDrafts] = useState(new Map<string, Draft>());
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const live = useRef(false);
@@ -40,7 +43,7 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
   const reload = useCallback(async () => {
     if (!current() || !refs) return;
     const generation = ++serial.current;
-    const result = await stepNotes.list(documentId);
+    const result = await stepNotes.list(documentId, "withRevisionTypes");
     if (generation !== serial.current || !live.current || !current()) return;
     setRead(result);
     return result;
@@ -50,22 +53,23 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     void reload();
     return () => { live.current = false; serial.current++; };
   }, [reload]);
-  function edit(step: number, draft?: Draft) {
+  function edit(key: string, draft?: Draft) {
     setDrafts(previous => {
       const next = new Map(previous);
-      if (draft) next.set(step, draft);
-      else next.delete(step);
+      if (draft) next.set(key, draft);
+      else next.delete(key);
       return next;
     });
   }
   const writable = own && !pinned;
-  async function save(step: number, ref: ReplayStepReference, text: string) {
+  async function save(field: StepField, ref: ReplayStepReference, text: string) {
     if (!writable || busy.current || !current() || read?.kind !== "ok") return;
-    const input = stepInput(read.rows, ref, text);
-    const base = drafts.get(step)?.base;
+    const key = draftKey(field, ref);
+    const input = stepInput(read.rows, ref, text, field);
+    const base = drafts.get(key)?.base;
     if (base === undefined) return;
-    if (!input) return edit(step, { base, text, status: "invalid" });
-    if (input.supersedes !== base) return edit(step, { base: input.supersedes, text, status: "conflict" });
+    if (!input) return edit(key, { base, text, status: "invalid" });
+    if (input.supersedes !== base) return edit(key, { base: input.supersedes, text, status: "conflict" });
     busy.current = true;
     setSaving(true);
     const result = await stepNotes.send(documentId, input);
@@ -78,8 +82,8 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
       const fresh = status !== "invalid" ? await reload() : undefined;
       if (!live.current || !current()) return;
       const nextBase = status === "conflict" && fresh?.kind === "ok"
-        ? stepTrail(fresh.rows, ref)?.head.id ?? base : base;
-      edit(step, { base: nextBase, text: status === "saved" ? "" : text, status });
+        ? stepTrail(fresh.rows, ref, field)?.head.id ?? base : base;
+      edit(key, { base: nextBase, text: status === "saved" ? "" : text, status });
     }
     busy.current = false;
     setSaving(false);
@@ -88,7 +92,9 @@ function Loaded({ documentId, current, own, pinned, record, stepOf, children }: 
     refAt: step => refs?.at(stepOf(step)) ?? null }}>{children}</Notes.Provider>;
 }
 
-function Statement({ row }: { row: StepNote }) {
+function Statement({ row, type }: { row: StepNote; type: boolean }) {
+  if (type) return <div><small>{sessionDate(row.at)}</small>
+    <p>{row.context === "other" && isRevisionType(row.text) ? row.text : revision.unknown}</p></div>;
   return <div><small>{sessionDate(row.at)}{row.context !== "other" && " — " + t.context[row.context]}</small>
     {row.text && <p>{row.text}</p>}</div>;
 }
@@ -97,31 +103,47 @@ export function StepExplanation({ step }: { step: number }) {
   const store = useContext(Notes);
   const ref = store?.refAt(step);
   if (!store || !ref) return null;
-  const { read, writable, saving, drafts, edit, save, reload } = store;
+  const { read, reload } = store;
   if (!read) return <p role="status">{t.loading}</p>;
   if (read.kind !== "ok") return <p role="status">{read.kind === "signedOut" ? t.ended : read.kind === "forbidden" ? t.denied : t.unavailable}
     {read.kind === "unavailable" && <button type="button" onClick={reload}>{t.refresh}</button>}</p>;
-  const trail = stepTrail(read.rows, ref);
+  return <>{(["step-note", "revision-type"] as const).map(field =>
+    <Field key={field} field={field} step={step} reference={ref} store={store} rows={read.rows} />)}</>;
+}
+
+function Field({ field, step, reference, store, rows }: {
+  field: StepField; step: number; reference: ReplayStepReference; store: Store; rows: readonly StepNote[];
+}) {
+  const { writable, saving, drafts, edit, save } = store;
+  const type = field === "revision-type";
+  const words = type ? revision : t;
+  const key = draftKey(field, reference);
+  const trail = stepTrail(rows, reference, field);
   if (!trail && !writable) return null;
-  const draft = drafts.get(step);
+  const draft = drafts.get(key);
   const editing = draft && draft.status !== "saved";
-  return <section className={css.note} aria-label={t.title(step)} data-step-explanation="">
+  return <section className={css.note} aria-label={words.title(step)} data-step-explanation={type ? undefined : ""} data-revision-type={type ? "" : undefined}>
     {trail && <>
-      <strong>{t.title(step)}</strong>
-      <small>{t.when}</small>
-      <Statement row={trail.head} />
-      {trail.earlier.length > 0 && <details key={step}><summary>{t.earlier}</summary>
-        {trail.earlier.map(row => <Statement key={row.id} row={row} />)}</details>}
+      <strong>{words.title(step)}</strong>
+      <small>{words.when}</small>
+      <Statement type={type} row={trail.head} />
+      {trail.earlier.length > 0 && <details key={step}><summary>{words.earlier}</summary>
+        {trail.earlier.map(row => <Statement type={type} key={row.id} row={row} />)}</details>}
     </>}
     {writable && (editing ? <>
-      <small>{t.notice}</small>
-      <label>{t.field}<textarea rows={3} value={draft.text} disabled={saving}
-        onChange={event => edit(step, { base: draft.base, text: event.target.value })} /></label>
-      <button type="button" disabled={saving || !draft.text.trim()} onClick={() => save(step, ref, draft.text)}>{t.save}</button>
-      <button type="button" disabled={saving} onClick={() => edit(step)}>{t.cancel}</button>
-    </> : <button type="button" disabled={saving} onClick={() => edit(step, { base: trail?.head.id ?? null, text: trail?.head.text ?? "" })}>
-      {trail ? t.change : t.title(step)}
+      <small>{words.notice}</small>
+      {type ? <label>{revision.field}<select disabled={saving} value={draft.text}
+        onChange={event => edit(key, { base: draft.base, text: event.target.value })}>
+        <option value="">{revision.choose}</option>
+        {REVISION_TYPES.map(label => <option key={label}>{label}</option>)}
+        {trail && <option>{NO_REVISION_TYPE}</option>}
+      </select></label> : <label>{t.field}<textarea rows={3} value={draft.text} disabled={saving}
+        onChange={event => edit(key, { base: draft.base, text: event.target.value })} /></label>}
+      <button type="button" disabled={saving || !draft.text.trim()} onClick={() => save(field, reference, draft.text)}>{words.save}</button>
+      <button type="button" disabled={saving} onClick={() => edit(key)}>{words.cancel}</button>
+    </> : <button type="button" disabled={saving} onClick={() => edit(key, { base: trail?.head.id ?? null, text: type ? "" : trail?.head.text ?? "" })}>
+      {trail ? words.change : words.title(step)}
     </button>)}
-    {draft?.status && !saving && <p role="status">{t[draft.status]}</p>}
+    {draft?.status && !saving && <p role="status">{words[draft.status]}</p>}
   </section>;
 }

@@ -21,3 +21,20 @@ export const stepExplanationHr = {
     moved_within_work: "Premještanje unutar rada", other: "Drugo",
   },
 } as const;
+
+export const revisionTypeHr = {
+  title: (n: number) => "Vrsta dorade uz promjenu " + n,
+  field: "Vrsta dorade",
+  choose: "Odaberite vrstu dorade",
+  save: "Spremi oznaku",
+  change: "Ispravi oznaku",
+  cancel: "Odustani od oznake",
+  earlier: "Ranije oznake",
+  notice: "Oznaka je dobrovoljna. Nastavnici s pristupom radu vide je i prije predaje. Ranije oznake ostaju u zapisu.",
+  when: "Oznaka studenta kojem pripada rad ne govori tko je napravio izmjenu. Nastavnici s pristupom radu vide je i prije predaje. Student je može dopuniti i poslije.",
+  unknown: "Vrsta dorade nije prepoznata.",
+  saved: "Oznaka je spremljena.",
+  conflict: "Oznaka se promijenila u drugoj kartici. Provjerite novu oznaku prije spremanja.",
+  invalid: "Odaberite jednu od ponuđenih oznaka.",
+  failed: "Spremanje oznake nije potvrđeno. Provjerite zapis prije ponovnog slanja.",
+} as const;
