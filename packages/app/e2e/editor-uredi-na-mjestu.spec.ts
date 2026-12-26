@@ -103,6 +103,17 @@ test.describe("on a computer", () => {
     await expect(card.filter({ hasText: "Stara napomena." })).toBeVisible();
   });
 
+  test("a double click on a footnote and a citation goes straight to editing (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    await editor.locator("[data-footnote]").dblclick();
+    const note = popover(page, "Fusnota 1");
+    await expect(note.getByLabel("Tekst fusnote")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(note).toHaveCount(0);
+    await editor.locator("[data-citation]").dblclick();
+    await expect(popover(page, "Navod je povezan s izvorom").getByLabel("Stranica")).toBeFocused();
+  });
+
   test("the citation takes another source and a page beside its place", async ({ page }) => {
     const editor = await openWork(page);
     const cite = editor.locator("[data-citation]");
@@ -174,6 +185,23 @@ test.describe("on a computer", () => {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a long press shows what a mark holds and opens nothing (ED-POB-02)", async ({ page }) => {
+    const editor = await openWork(page);
+    const touch = await page.context().newCDPSession(page);
+    for (const [selector, said] of [["[data-footnote]", "Stara napomena."], [".cite", "Ogledna knjiga"]] as const) {
+      const mark = editor.locator(selector).first();
+      await mark.scrollIntoViewIfNeeded();
+      const box = (await mark.boundingBox())!;
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await expect(page.getByRole("tooltip").filter({ hasText: said })).toBeVisible();
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page.getByRole("tooltip").filter({ hasText: said })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+  });
 
   test("the note and the link change in a sheet, above the keyboard", async ({ page }) => {
     const editor = await openWork(page);
