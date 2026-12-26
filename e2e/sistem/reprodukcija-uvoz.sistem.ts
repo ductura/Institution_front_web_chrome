@@ -61,7 +61,32 @@ test('R-48: potvrđeni DOCX nakon podebljanog teksta čuva raniji sadržaj i ima
   await checkImport(browser, 'docx', true);
 });
 
-async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = false) {
+test('R-48: uvezeni DOCX s različitim stilovima u odlomku ima jedan potvrđeni izvor', async ({ browser }) => {
+  await checkImport(browser, 'docx', false, true);
+});
+
+const runs = [
+  { text: 'Ovo je ', marks: ['bold'] },
+  { text: 'izmišljeni ulomak', marks: ['italic'] },
+  { text: ' o sintetičkom ', marks: ['bold', 'italic'] },
+  { text: 'istraživanju.', marks: [] },
+];
+
+// Reuse the server's synthetic corpus so no real document or binary fixture is committed.
+async function richDocx() {
+  const { SPECS, storedZip } = await import(join(serverRoot(), 'tests/fixtures/docx-corpus/generate.ts'));
+  const original: [string, string][] = SPECS.find((spec: { file: string }) => spec.file === '01-clean.docx').parts;
+  const xml = runs.map(({ text, marks }) => {
+    const properties = marks.map(mark => mark === 'bold' ? '<w:b/>' : '<w:i/>').join('');
+    return '<w:r><w:rPr>' + properties + '</w:rPr><w:t xml:space="preserve">' + text + '</w:t></w:r>';
+  }).join('');
+  const parts = original.map(([key, value]) => [key, key === 'word/document.xml'
+    ? value.replace(/<w:r>.*?<\/w:r>/, xml) : value]);
+  return { name: 'oblikovani.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(storedZip(parts)) };
+}
+
+async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = false, rich = false) {
   test.setTimeout(240_000);
   const id = randomUUID().slice(0, 8);
   const before = 'Ogledni početak ' + id + '.';
@@ -112,7 +137,7 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
     await dialog.getByRole('combobox', { name: 'Pretraži naredbe' }).focus();
     await student.keyboard.type('Uvezi Word ili tekst');
     await student.keyboard.press('Enter');
-    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(await inputFile(browser, format));
+    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(rich ? await richDocx() : await inputFile(browser, format));
     const [preview] = await Promise.all([
       post('/imports'), dialog.getByRole('button', { name: 'Pregledaj uvoz' }).click(),
     ]);
@@ -120,7 +145,9 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
     const { importId, manifestSha256, baseRevision, content, fileFormat } = await preview.json();
     expect(fileFormat).toBe(format);
     expect(baseRevision).toBe(revision);
-    expect(content.nodes).toMatchObject(imported.map(text => ({ type: 'paragraph', children: [{ text, marks: [] }] })));
+    expect(content.nodes).toMatchObject(imported.map((text, i) => ({
+      type: 'paragraph', children: rich && i === 0 ? runs : [{ text, marks: [] }],
+    })));
     await expect(dialog.getByRole('heading', { name: 'Pregled uvoza' })).toBeVisible();
     await expect(editorOf(student)).not.toContainText(imported[0]);
     const [checkpoint, confirmation] = await Promise.all([
@@ -148,6 +175,7 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
       v.name === 'Prije uvoza' && v.revision === revision)).toHaveLength(1);
 
     await student.reload();
+    if (rich) await expect(editorOf(student).locator('strong em, em strong')).toHaveText(runs[2]!.text.trim(), { timeout });
     if (styled) await expect(editorOf(student).locator('strong').first()).toHaveText(before, { timeout });
     for (const part of [before, ...imported, after.trim()]) await expect(editorOf(student)).toContainText(part, { timeout });
     const own = await read(student, documentId);
@@ -167,8 +195,8 @@ async function checkImport(browser: Browser, format: 'docx' | 'pdf', styled = fa
       expect(hits, 'jedan događaj za ' + text).toHaveLength(1);
       return hits[0]!;
     };
-    const at = position(imported[0]);
-    expect(position(imported[1])).toBe(at);
+    const at = position(imported[1]);
+    for (const part of rich ? runs.map(run => run.text) : [imported[0]]) expect(position(part)).toBe(at);
     expect(position(before)).toBeLessThan(at);
     expect(position(after.trim())).toBeGreaterThan(at);
     const insertion = events[at]!;
