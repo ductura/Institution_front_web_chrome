@@ -4,10 +4,14 @@
 // the replay route), so the replayer is chosen by the step format of the record, as in the browser.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
+import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
+import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
+import { canonicalizeJcs } from "@/domain/forensics/jcs";
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import type { ReplayRecord } from "@/client/replay-record/replay-player";
 import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
@@ -15,11 +19,13 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { momentMessages } from "./moment.messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
-import { n09Messages as m } from "./messages.hr";
+import { n09Messages as m, panelMessages as pm } from "./messages.hr";
 import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
 import { DISPLAY_KEY } from "./display";
+import { compareMessages as cm } from "./compare.messages.hr";
 import { railMessages as rail } from "./rail.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,7 +55,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS, resumeDocuments: ReplayRecord["resumeDocuments"] = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -67,7 +73,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
       next: end < record.segments.length ? end : null,
       startDocument: from === 0 ? start : null,
       segments,
-      resumeDocuments: {},
+      resumeDocuments: from === 0 ? {} : resumeDocuments,
       ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
       ...(from === 0 ? { sessions } : {}),
     };
@@ -165,6 +171,25 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
   });
 
+  it.each(["teacher", "student"] as const)("%s: shows a gap beside a document-level change with no paragraph history", async (role) => {
+    // The only readable step changes the bibliography. The next segment starts from a missing checkpoint.
+    const record = await buildRecordV4([
+      [(state) => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [typeAtV4(1, "X")],
+      [typeAtV4(2, "Y")],
+    ]);
+    const last = canonicalizeJcs({ ...JSON.parse(record.segments[2]!), predecessorSegmentHash: record.hashes[0] });
+    const segmentHash = await sha256WebCrypto(last);
+    serveV4(SESSIONS, { ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    expect(host.querySelector("#replay-gaps")).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
+    expect([...around].map(row => row.textContent)).toEqual([
+      momentMessages.start, `${momentMessages.current}, 1`, momentMessages.gap(1), momentMessages.end,
+    ]);
+  });
+
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
     const replayed = serveV4(SESSIONS);
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
@@ -192,6 +217,87 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
     expect(documentId).toBe(DOC);
     expect(current()).toBe(true);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const set = (tex: string): V4Edit => state => state.tr.replaceWith(2, state.doc.content.size,
+      state.schema.nodes.formula!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex }));
+    serveV4(SESSIONS, await buildRecordV4([[set("x")], [set("x+1")]]));
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.barCompareLabel}"]`)!.click());
+    const controls = host.querySelector<HTMLElement>(`[data-rp-window] [aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(first!, "1");
+    choose(second!, "2");
+    const summary = controls.querySelector("summary")!;
+    expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
+    expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
+    choose(first!, "2");
+    expect(controls.querySelector("details")).toBeNull();
+  });
+
+  it.each([
+    ["teacher", true], ["student", true], ["teacher", false], ["student", false],
+  ] as const)("%s: compares the state before the next session (resumed: %s)", async (role, resumed) => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    if (!resumed) {
+      serveV4(SESSIONS, await buildRecordV4([[typeAtV4(1, "AB")], [typeAtV4(3, "C")]]));
+    } else {
+      // Omit the middle segment. The second session resumes from the document with B already in it.
+      const record = await buildRecordV4([[typeAtV4(1, "A")], [typeAtV4(2, "B")], [typeAtV4(3, "C")]]);
+      const resume = tiptapToCanonicalV4(record.ends[1]!.toJSON());
+      if (!resume.ok) throw new Error("Invalid checkpoint");
+      const checkpoint = canonicalizeJcs(resume.doc);
+      const last = canonicalizeJcs({ ...JSON.parse(record.segments[2]!), predecessorSegmentHash: record.hashes[0] });
+      const segmentHash = await sha256WebCrypto(last);
+      serveV4(SESSIONS, {
+        ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash },
+      }, {}, V4_START_JCS, { [await sha256WebCrypto(checkpoint)]: checkpoint });
+    }
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    const pop = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const press = (label: string) => act(() => pop.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    press(m.barCompareLabel);
+    const controls = pop.querySelector<HTMLElement>(`[aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const pin = (value: string) => act(() => {
+      first!.value = value;
+      first!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const right = () => [...pop.querySelectorAll('[role="document"]')].at(-1)?.textContent;
+    pin("1");
+    expect(second!.value).toBe("2");
+    expect(controls.textContent?.includes(cm.gap)).toBe(resumed);
+    press(pm.beforeLabel);
+    expect(right()).toContain("AB");
+    expect(right()).not.toContain("ABC");
+    expect(second!.value).toBe(resumed ? "" : "1");
+    expect(controls.textContent?.includes(cm.explanation)).toBe(!resumed);
+    if (resumed) expect(second!.selectedOptions[0]!.textContent).toBe("Prije promjene 2");
+    else expect(controls.textContent).toContain(cm.same);
+    expect(controls.textContent?.includes(cm.gap)).toBe(resumed);
+    pin("2");
+    expect(controls.textContent).not.toContain(cm.gap);
+    expect(controls.textContent).toContain(cm.firstLater);
+    press(pm.afterLabel);
+    expect(right()).toContain("ABC");
+    expect(second!.value).toBe("2");
+    expect(controls.textContent).toContain(cm.same);
   });
 
   it("teacher: with no summary read the replay still plays and no paste is set apart as large", async () => {
@@ -282,9 +388,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
-  it("student: reads the record as a table by days and prints every day with what the record does not see (R-23)", async () => {
+  it.each(["student", "teacher"] as const)("%s: reads and prints the evidence of each row by day (R-23, R-61)", async role => {
     serveV4(SESSIONS);
-    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+      : h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
     const story = host.querySelector<HTMLDetailsElement>("details[data-replay-story]")!;
     const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
     expect(story.querySelector("table")).toBeNull();
@@ -293,7 +400,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(story.querySelector("#rp-timeline")).not.toBeNull();
     expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
     await toggle(days[0]!);
-    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u Ducturi Vrsta dokaza: opaženo.Odlomak\u00a01Dodano: Sintetična rečenica."]);
     expect(days[1]!.querySelector("table")).toBeNull();
 
     const print = vi.fn();
@@ -302,7 +409,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const paper = document.querySelector("body > [data-story-paper]")!;
     expect(print).toHaveBeenCalledTimes(1);
     expect(paper.querySelectorAll("table")).toHaveLength(2);
-    expect(paper.textContent).toContain("Ogledni rad");
+    if (role === "student") expect(paper.textContent).toContain("Ogledni rad");
+    expect([...paper.querySelectorAll("tbody td:first-of-type")].map(cell => cell.textContent)).toEqual(Array(2).fill("Upisano u Ducturi Vrsta dokaza: opaženo."));
     expect(paper.querySelector<HTMLDetailsElement>("details[data-record-limits]")!.open).toBe(true);
     await act(async () => { window.dispatchEvent(new Event("afterprint")); });
     expect(document.querySelector("[data-story-paper]")).toBeNull();

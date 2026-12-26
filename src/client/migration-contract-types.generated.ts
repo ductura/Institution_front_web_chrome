@@ -131,6 +131,7 @@
 // D-338: institution.admin-rhythm-units.get, institution.admin-rhythm-unit.put from Institution_server 52a67936 (API 1.445.0).
 // FAK-3-SRV: student.work-rules.get (inForce, mayChoose, submitted, all optional until the server sends them) from Institution_server 6004efb6 (API 1.454.0).
 // DAN-1684: printVersion of student.assignment-format-rules-third.get, teacher.work-citation-style-second.get, student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2020, before it is in main.
+// OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6172,5 +6173,12 @@ export type MigrationOperations = {
     body: { "unitId": string | null; "enabled": boolean };
     success: { status: 200; body: { "unitId": string | null; "enabled": boolean }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "forbidden" | "unavailable";
+  };
+  "teacher.work-rubric-passages-for-version.put": {
+    params: { "documentId": string; "criterionId": string };
+    query: undefined;
+    body: { "passages": (string)[]; "expectedSubmissionId": string | null; "expectedRubricVersion": number };
+    success: { status: 200; body: { "criterionId": string; "passages": (string)[]; "examples": ({ "kind": "good" | "problem"; "title": string; "text": string; "why": string })[] }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
   };
 };

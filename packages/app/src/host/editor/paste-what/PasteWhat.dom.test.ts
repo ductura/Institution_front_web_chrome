@@ -9,7 +9,7 @@ import type { createSourceNote } from "@/client/source-notebook";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { DUCTURA_CLIPBOARD_TYPE } from "../../../../../editor-core/src/editor/paste-claim.ts";
-import { parseStash, storageKey } from "../left/left-model";
+import { MAX_STASH, parseStash, storageKey } from "../left/left-model";
 import { pasteWhatHr as t } from "./messages.hr";
 import { PasteWhat, RECORDED_MS } from "./PasteWhatHost";
 
@@ -165,6 +165,24 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     expect(text()).toBe(`Uvod. „${PASTE}”`);
     expect(editor!.state.selection.from).toBe(editor!.state.doc.content.size - 1);
     expect(document.body.textContent).toContain(t.quoted);
+  });
+
+  it.each(["full", "quota"])("keeps the work, selection and snippets on %s", async reason => {
+    await mount();
+    await paste(PASTE);
+    const before = editor!.state;
+    const key = storageKey("stash", "rad-1");
+    const saved = JSON.stringify(Array.from({ length: reason === "full" ? MAX_STASH : 1 },
+      (_, i) => ({ id: String(i), text: "Isječak " + i, at: "t" })));
+    localStorage.setItem(key, saved);
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    if (reason === "quota") write.mockImplementation(() => { throw new Error("quota"); });
+    try {
+      await click(t.stash);
+      expect(editor!.state.doc.eq(before.doc)).toBe(true);
+      expect(editor!.state.selection.eq(before.selection)).toBe(true);
+      expect(localStorage.getItem(key)).toBe(saved);
+    } finally { write.mockRestore(); }
   });
 
   it("sets the paste aside in the left panel's stash and takes it out of the text", async () => {
