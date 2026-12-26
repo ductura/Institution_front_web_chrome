@@ -35,8 +35,9 @@ export type TexOptions = {
   readonly images?: TexImages;
 };
 
-const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
-export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => SPECIAL[c]!);
+const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
+  "\u00ad": "\\-", "\u2011": "\\mbox{-}" };
+export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^\u00ad\u2011]/g, (c) => SPECIAL[c]!);
 const hrefEscape = (s: string): string => s.replace(/[%#\\{}]/g, (c) => `\\${c}`);
 
 // babel's option names for the languages a `lang` mark may name; a code not listed here stays in italics only.
