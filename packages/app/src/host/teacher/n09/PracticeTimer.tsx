@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clock, REHEARSAL_MINUTES } from "../../editor/mentor/defense-rehearsal-model";
+import { KindIcon } from "./KindIcon";
 import { practiceTimerMessages as t } from "./practice-timer.messages.hr";
-import styles from "./PracticeTimer.module.css";
+import styles from "./Practice.module.css";
 
 const minute = 60_000;
 
@@ -50,18 +51,21 @@ export function PracticeTimer() {
   return (
     <div className={styles.practice}>
       <p>{t.question}</p>
-      <div className={`post ${styles.row}`}>
-        <label>{t.duration}{" "}
-          <select value={minutes} disabled={running} onChange={event => reset(Number(event.currentTarget.value))}>
+      <div className={styles.row}>
+        <label className={styles.choice}>{t.duration}{" "}
+          <span className={styles.picker}><select value={minutes} disabled={running} onChange={event => reset(Number(event.currentTarget.value))}>
             {REHEARSAL_MINUTES.map(m => <option key={m} value={m}>{t.minutes(m)}</option>)}
-          </select>
+          </select><KindIcon name="chevron" size={16} /></span>
         </label>
-        <span role="timer" aria-label={t.remaining} aria-live="off">{clock(Math.ceil(left / 1000))}</span>
-        <div className="izb">
-          <button ref={toggleButton} type="button" disabled={left === 0} onClick={toggle}>
-            {running ? t.pause : left < minutes * minute && left > 0 ? t.resume : t.start}
-          </button>
-          <button ref={resetButton} type="button" onClick={() => reset(minutes)}>{t.reset}</button>
+        <div className={styles.run}>
+          <span role="timer" aria-label={t.remaining} aria-live="off">{clock(Math.ceil(left / 1000))}</span>
+          <div className="izb">
+            <button ref={toggleButton} type="button" className={styles.start} disabled={left === 0} onClick={toggle}>
+              <KindIcon name={running ? "pause" : "play"} size={16} />
+              {running ? t.pause : left < minutes * minute && left > 0 ? t.resume : t.start}
+            </button>
+            <button ref={resetButton} type="button" onClick={() => reset(minutes)}>{t.reset}</button>
+          </div>
         </div>
       </div>
       <div role="status">{left === 0 ? t.finished : ""}</div>

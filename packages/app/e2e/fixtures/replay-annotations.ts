@@ -94,7 +94,7 @@ export const CITED_SOURCE = {
   authors: [{ kind: "person", family: "Ogledić", given: "Ana" }], place: "Zagreb", publisher: "Ogledni nakladnik",
 } as const;
 const cite = (locator: string): V4Edit => state => state.tr.setDocAttribute("sources", [CITED_SOURCE])
-  .insert(state.doc.content.size - 1, state.schema.nodes.citation!.create({ sourceId: CITED_SOURCE.id, locator }));
+  .insert(state.doc.content.size - 1, [state.schema.text(" "), state.schema.nodes.citation!.create({ sourceId: CITED_SOURCE.id, locator })]);
 export async function citedReplay(): Promise<ReplayFixture> {
   const built = await buildRecordV4([
     [append(OWN_TEXT), cite("7")],

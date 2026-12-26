@@ -8,7 +8,7 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, typ
 import { KindIcon } from "./KindIcon";
 import { trackMessages as tm } from "./messages.hr";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
 
 export function ReplayDialog({ id, title, onClose, initialFocus, sheet = false, children }: {
   /** It shows a sheet of paper, so it is as wide as one. */

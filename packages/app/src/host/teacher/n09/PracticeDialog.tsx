@@ -6,6 +6,7 @@ import { PracticeTimer } from "./PracticeTimer";
 import { KindIcon } from "./KindIcon";
 import { ReplayDialog } from "./ReplayDialog";
 import { practiceMessages as t } from "./practice.messages.hr";
+import styles from "./Practice.module.css";
 
 export function PracticeDialog({ step, text, moments, readStep, onClose }: {
   step: number; text: string; moments: () => readonly PracticeMoment[]; readStep: (step: number) => string | null; onClose: () => void }) {
@@ -40,34 +41,36 @@ export function PracticeDialog({ step, text, moments, readStep, onClose }: {
 
   return (
     <ReplayDialog id="rp-practice" title={t.title(chosen)} onClose={onClose} initialFocus={field} sheet>
-      <p id={note}>{t.note}</p>
-      <div className="post">
-        <label>{t.moments}{" "}
-          <select ref={picker} value={chosen} disabled={edited} onChange={event => {
-            const next = Number(event.currentTarget.value);
-            const value = next === step ? text : readStep(next);
-            setUnavailable(value === null);
-            if (value !== null) { choose(next); setCurrent(value); }
-          }}>
-            {options.map(m => <option key={m.id} value={m.step}>{t.moment(m.step, m.kind, done.has(m.step))}</option>)}
-          </select>
-        </label>
+      <div className={styles.body}>
+        <p id={note}>{t.note}</p>
+        <details><summary>{t.omits}</summary><p>{t.omitted}</p></details>
+        <div className={styles.examples}>
+          <label className={styles.choice}>{t.moments}{" "}
+            <span className={styles.picker}><select ref={picker} value={chosen} disabled={edited} onChange={event => {
+              const next = Number(event.currentTarget.value);
+              const value = next === step ? text : readStep(next);
+              setUnavailable(value === null);
+              if (value !== null) { choose(next); setCurrent(value); }
+            }}>
+              {options.map(m => <option key={m.id} value={m.step}>{t.moment(m.step, m.kind, done.has(m.step))}</option>)}
+            </select><KindIcon name="chevron" size={16} /></span>
+          </label>
+        </div>
+        {unavailable && <p role="status">{t.unavailable}</p>}
+        {edited && options.length > 1 && <div className="izb">
+          <button type="button" onClick={() => { field.current!.value = current; restoreFocus.current = true; setEdited(false); }}>{t.restore}</button>
+        </div>}
+        <textarea key={chosen} ref={field} onInput={event => setEdited(event.currentTarget.value !== current)} aria-label={t.label} aria-describedby={note} autoComplete="off" spellCheck={false} className={styles.field} />
+        <label className={`post ${styles.done}`} key={chosen + "-done"}>{t.done(chosen)}<input type="checkbox" checked={done.has(chosen)}
+          onChange={event => {
+            const next = new Set(done);
+            if (event.currentTarget.checked) next.add(chosen);
+            else next.delete(chosen);
+            setDone(next);
+          }} /></label>
+        <PracticeTimer key={"timer-" + chosen} />
+        <button type="button" className={styles.close} onClick={onClose}><KindIcon name="close" />{t.close}</button>
       </div>
-      {unavailable && <p role="status">{t.unavailable}</p>}
-      {edited && options.length > 1 && <div className="izb">
-        <button type="button" onClick={() => { field.current!.value = current; restoreFocus.current = true; setEdited(false); }}>{t.restore}</button>
-      </div>}
-      <textarea key={chosen} ref={field} onInput={event => setEdited(event.currentTarget.value !== current)} aria-label={t.label} aria-describedby={note} autoComplete="off" spellCheck={false}
-        style={{ width: "100%", height: "24dvh", marginBlock: "0.75rem", padding: "1rem", font: "1.125rem/1.6 var(--rp-serif)", color: "var(--text)", background: "var(--field)", border: "1px solid var(--line2)", borderRadius: 7 }} />
-      <label className="post" key={chosen + "-done"}>{t.done(chosen)}<input type="checkbox" checked={done.has(chosen)}
-        onChange={event => {
-          const next = new Set(done);
-          if (event.currentTarget.checked) next.add(chosen);
-          else next.delete(chosen);
-          setDone(next);
-        }} /></label>
-      <PracticeTimer key={"timer-" + chosen} />
-      <button type="button" className="red" onClick={onClose}><span className="ik"><KindIcon name="close" /></span><b>{t.close}</b></button>
     </ReplayDialog>
   );
 }

@@ -19,11 +19,16 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const)
     const dialog = page.getByRole("dialog", { name: "Vježba obrane, promjena 7" });
     const field = dialog.getByRole("textbox", { name: "Tekst za vježbu" });
     await expect(field).toBeFocused();
-    const text = "Ogledni početak.[Ogledić 2021, 7]\nDrugi ogledni odlomak.[Ogledić 2021, 12] Završni vlastiti unos.";
+    const text = "Ogledni početak. [Ogledić 2021, 7]\nDrugi ogledni odlomak. [Ogledić 2021, 12] Završni vlastiti unos.";
     await expect(field).toHaveValue(text);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await expect.poll(() => dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     await axe(page, test.info(), "replay-practice");
+    const omits = dialog.getByText("Što vježba ne prikazuje", { exact: true });
+    await omits.press("Enter");
+    await expect(dialog.getByText("Kopija nema oblikovanja", { exact: false })).toBeVisible();
+    await omits.press("Tab");
+    await expect(dialog.getByRole("combobox", { name: "Primjeri za vježbu" })).toBeFocused();
     await field.fill("Moja vježba");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
