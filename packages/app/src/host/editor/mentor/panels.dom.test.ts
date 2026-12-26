@@ -44,7 +44,25 @@ describe("PrepPanel", () => {
     expect(host.querySelector('[role="status"]:last-of-type')?.textContent).toBe(t.prep.sent);
   });
 
-  it("keeps the text and says why when the send fails, and refuses a text over the limit without a request", async () => {
+  it("names all readers before sending and waits for one confirmation on a double click", async () => {
+    let finish!: (result: "sent") => void;
+    const send = vi.fn<PrepPort["send"]>(() => new Promise(resolve => { finish = resolve; }));
+    const host = await mount(h(PrepPanel, { port: { compose: async () => INPUT, send }, words: null, editable: true }));
+    await click(host, t.prep.make);
+    const button = [...host.querySelectorAll("button")].find(b => b.textContent === t.prep.send)!;
+    const notice = document.getElementById(button.getAttribute("aria-describedby")!)!;
+    expect(notice.textContent).toContain("Vi i svi nastavnici ovog zadatka");
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    act(() => { button.click(); button.click(); });
+    expect(send).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(true);
+    expect(host.textContent).not.toContain(t.prep.sent);
+    await act(async () => finish("sent"));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(t.prep.sent);
+  });
+
+  it("keeps the text and says why when the send fails", async () => {
     const send = vi.fn<PrepPort["send"]>(async () => "failed");
     const host = await mount(h(PrepPanel, { port: { compose: async () => INPUT, send }, words: null, editable: true }));
     await click(host, t.prep.make);
@@ -60,6 +78,7 @@ describe("PrepPanel", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.prep.unavailable);
     const ready = await mount(h(PrepPanel, { port: { compose: async () => INPUT, send: async () => "sent" as const }, words: null, editable: false }));
     await click(ready, t.prep.make);
+    expect(ready.textContent).not.toContain(t.prep.audience);
     expect([...ready.querySelectorAll("button")].map((b) => b.textContent)).not.toContain(t.prep.send);
   });
 });

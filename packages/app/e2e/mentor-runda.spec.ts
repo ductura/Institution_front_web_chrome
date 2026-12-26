@@ -112,8 +112,13 @@ for (const width of [390, 1280]) {
       await expect(area).toHaveValue(/izmijenjeno odlomaka: 1/);
       await expect(area).toHaveValue(/✓ Ogledno: nova literatura/);
       await area.fill("Priprema za konzultacije\nOgledno: dopunio sam zaključak.");
-      await prep.getByRole("button", { name: "Pošalji mentoru" }).click();
-      await expect(prep.getByText("Priprema je poslana mentoru kao poruka.")).toBeVisible();
+      const audience = "Ako pošaljete pripremu, poruku možete pročitati Vi i svi nastavnici ovog zadatka.";
+      await expect(prep.getByText(audience)).toBeVisible();
+      const send = prep.getByRole("button", { name: "Pošalji poruku uz rad", exact: true });
+      await expect(send).toHaveAccessibleDescription(audience);
+      expect(posted).toEqual([]);
+      await send.click();
+      await expect(prep.getByText("Priprema je poslana kao poruka uz rad.")).toBeVisible();
       expect(posted).toEqual(["Priprema za konzultacije\nOgledno: dopunio sam zaključak."]);
       await axe(page, info, `mentor-runda-${width}-${theme}`);
     });
