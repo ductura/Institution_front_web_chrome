@@ -1765,7 +1765,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
       <header>
         <a className={styles.crumb} href={entry.backHref}><LinkArrow />{entry.label ?? crumb ?? m.backToWork}</a>
         <h1 id="rp-title">{m.title}</h1>
-        {crumb && <p className="visually-hidden">{crumb}</p>}
+        {crumb && entry.label && <p className="visually-hidden">{crumb}</p>}
       </header>
       {body}
     </div>;
