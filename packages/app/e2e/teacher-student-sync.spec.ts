@@ -127,7 +127,7 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     if (!mobile || await commentsTab.isVisible()) await commentsTab.click();
     if (!mobile) await expect(commentsTab).toHaveAttribute("aria-selected", "true");
     const panel = student.locator("[data-comments-root]");
-    await expect(panel.getByText(studentText.empty, { exact: true })).toBeVisible();
+    await expect(panel.getByText(studentText.emptyAsk, { exact: true })).toBeVisible();
 
     const teacher = await context.newPage();
     await connect(teacher, "teacher");

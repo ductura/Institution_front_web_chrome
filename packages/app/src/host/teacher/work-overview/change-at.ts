@@ -3,7 +3,7 @@
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
 import { changeTexts } from "../n09/panel-model";
-import { historiesOf, pasted } from "../n09/video";
+import { historiesOf } from "../n09/video";
 import type { Span } from "./session-mix";
 
 /** What a line knows of its event; `characters` as the server counts them, in code points. */
@@ -15,11 +15,16 @@ export function changeFinder(player: Pick<Extract<ReplayPlayer, { ok: true }>, "
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
   const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
   return ({ kind, from, to, characters }) => {
-    const inside = changes.filter((c) => segments[c.segment]?.from === from && segments[c.segment]?.to === to);
-    // The player gives the source as recorded; the two of the fourth format are not in its type.
-    const put = inside.filter((c) => (kind === "paste" ? pasted(c.source) : (c.source as string) === (kind === "import" ? "import" : "ai-transfer")) && (texts.get(c.index)?.inserted ?? "") !== "");
-    const same = put.filter((c) => [...texts.get(c.index)!.inserted].length === characters);
-    // Equal lengths cannot distinguish separate edits. Fall back to the session.
-    return same.length === 1 ? same[0]!.index : (put.length === 1 ? put[0]!.index : null);
+    // A replacement may share a prefix or suffix with the old text. Its visible delta
+    // can rule out a match but cannot distinguish two events of the same source.
+    const source = kind === "assistant" ? "ai-transfer" : kind;
+    const matches = changes.filter((c) => (c.source as string) === source &&
+      segments[c.segment]?.from === from && segments[c.segment]?.to === to);
+    if (matches.length !== 1) return null;
+    const { index } = matches[0]!;
+    const inserted = texts.get(index)?.inserted;
+    // The summary counts paste only (not drop), in Unicode code points without block separators.
+    if (!inserted || (kind === "paste" && [...inserted].length !== characters)) return null;
+    return index;
   };
 }

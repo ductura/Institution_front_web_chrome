@@ -42,6 +42,7 @@ function RequestRow({ request, who, decide, disabled }: {
     if (busy !== null || disabled) return;
     if (tooLong) return setProblem(text.tooLong);
     if (decision === "approve" && reasonId === "") return setProblem(text.needReason);
+    if (decision === "decline" && response.trim() === "") return setProblem(text.needResponse);
     setProblem(null);
     setBusy(decision);
     try {
