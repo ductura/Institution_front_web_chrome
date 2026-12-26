@@ -62,7 +62,7 @@
 }
 
 /* The status of every student under the ZIP file: a line of its own, small buttons, their note beside them. They sit beside this screen's own buttons and take their corners. */
-.status { --export-radius: var(--radius-control); border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
+.status { --export-radius: var(--radius-control); }
 .status > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: 0; }
 .status > div > div { display: flex; flex-wrap: wrap; }
 .status > div > p { flex: 1 1 280px; }
@@ -86,9 +86,9 @@
   .list [data-submission-row] > div:first-child > span:first-child { grid-column: 2; grid-row: 1; align-self: center; }
   .list [data-submission-row] > div:first-child > span:last-child { grid-column: 2; grid-row: 2; }
   /* The action stands beside both lines, so the name and the time stay together. */
-  .list.list [data-submission-row] > span:last-child:not(:has(label)),
-  .list.list [data-submission-row] > span > :has(> label) { grid-row: 1 / span 2; }
-  .list.list [data-submission-row] > div:first-child > span:first-child { align-self: end; }
+  .list.list [data-submission-row] > span:last-child:not(:has(label)) { grid-row: 1 / span 2; }
+  /* The box stands on the name's line; its 44 px target runs past the line instead of making it taller. */
+  .list.list [data-submission-row] > span > :has(> label) { grid-row: 1; align-self: center; margin-block: -11px; }
 }
 /* The list first; settings and exports stand beside it, and under it on a narrow screen. */
 .page.page > div { max-inline-size: 1120px; }

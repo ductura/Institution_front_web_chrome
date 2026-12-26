@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { SegmentedControl, Select } from "@ductura/ui";
+import { CalmFilters, Select } from "@ductura/ui";
 
 import type { SubmittedRow, TeacherSubmissionsPort } from "../../../../../../../src/client/teacher-submissions";
 import { LoadAlert } from "../../../states/States";
@@ -68,7 +68,6 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     missing: facts?.missing?.length ?? null,
     graded: rows === null || graded === null ? null : filterRows(rows, "graded", order, graded).length,
   };
-  const label = (value: Filter) => counts[value] === null ? text[value] : `${text[value]} (${counts[value]})`;
 
   let body: ReactNode;
   if (filter === "submitted") body = children(filtered, `submitted-${order}`);
@@ -98,14 +97,12 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
         </div>
       )}
       <div role="group" aria-label={text.group} data-testid="predaje-filtri" className={styles.line}>
-        <div className={styles.bar}>
-          <SegmentedControl label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)}
-            options={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: label(value) }))} />
-        </div>
-        <div className={styles.order}>
-          <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
-            options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
-        </div>
+        <CalmFilters label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)} className={styles.bar}
+          filters={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: text[value], count: counts[value] ?? undefined }))}
+          end={<span className={styles.order}>
+            <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
+              options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
+          </span>} />
       </div>
       {body}
     </>
