@@ -118,6 +118,7 @@
 /* Uže: zadatak se otvara u popisu, ispod svog retka */
 @media(max-width:899.98px){
 .desk{--gap:32px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+.desk>.panel::before{display:none}
 .list .panel{padding:14px 10px 24px;border-bottom:1px solid var(--line)}
 .list .panel h2,.list .panel .top .course{display:none}
 .list .panel .top{margin-bottom:10px}.list .panel .top{justify-content:flex-start;gap:0}.list .panel .when{flex:1;min-width:0;text-align:left}.list .panel .when b{display:inline;margin-right:8px}
