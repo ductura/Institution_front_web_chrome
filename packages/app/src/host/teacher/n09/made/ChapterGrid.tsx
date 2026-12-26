@@ -39,6 +39,7 @@ export function ChapterGrid({ rows, columns, session, chosen, open, onToggle, ke
   const first = rows.findIndex((row) => row.cells.some((cell) => cell !== null));
   const [at, setAt] = useState<readonly [number, number] | null>(null);
   const stop = at !== null && rows[at[0]]?.cells[at[1]] ? at : first < 0 ? null : [first, rows[first]!.cells.findIndex((cell) => cell !== null)] as const;
+  const before = rows[0]?.chapter.kind === "before" ? 1 : 0;
   const move = (event: KeyboardEvent, row: number, column: number) => {
     const by = MOVES[event.key];
     if (by === undefined) return;
@@ -58,7 +59,9 @@ export function ChapterGrid({ rows, columns, session, chosen, open, onToggle, ke
         return (
           <div key={chapter.value} className={styles.row} role="row" data-open={shown || undefined}>
             <div role="rowheader" className={styles.head}>
-              <button type="button" aria-expanded={shown} aria-controls={shown ? `${id}${r}` : undefined} title={label} onClick={() => onToggle(chapter.value)}>{label}</button>
+              <button type="button" aria-label={label}
+                data-chapter-number={chapter.kind === "chapter" && !/^\d+[.)]\s/.test(label) ? r + 1 - before : undefined}
+                aria-expanded={shown} aria-controls={shown ? `${id}${r}` : undefined} title={label} onClick={() => onToggle(chapter.value)}>{label}</button>
             </div>
             {cells.map((cell, c) => (
               <div key={c} role="gridcell" className={styles.cell} data-chosen={columns[c]!.index === chosen || undefined}>

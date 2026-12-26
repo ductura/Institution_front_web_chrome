@@ -21,6 +21,7 @@ import { lineageOf } from "../text-lineage";
 import { ChapterGrid, type ChapterActions } from "./ChapterGrid";
 import { chartColumns, gridRows, sessionColumns, type MadeInput } from "./grid";
 import { madeMessages as m } from "./messages.hr";
+import { useThreads } from "./SessionContext";
 import styles from "./Made.module.css";
 
 /** The key describes the whole chart, even while one session is selected. */
@@ -44,7 +45,7 @@ function ChartLegend({ columns }: { columns: readonly Column[] }) {
 export type MadeProps = MadeInput & ChapterActions & {
   /** The finished work, and the work around a change, for the chapters. */
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
-  total: number;
+  total: number; sourceCounts: readonly number[];
   /** The place of the session the page stands at, or null before one is chosen. */
   chosen: number | null; onChoose: (place: number) => void;
   onPlaySession: (from: HTMLElement, place: number) => void;
@@ -53,7 +54,8 @@ export type MadeProps = MadeInput & ChapterActions & {
   toolbar?: ReactNode;
 };
 
-export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+  const threads = useThreads();
   const most = useMostColumns();
   const grouping = useId();
   const [weekly, setWeekly] = useState(false);
@@ -72,6 +74,9 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
   const standing = useMemo(() => (asked ? chapterRows({ ...chapterInput, lineage: lineageOf(histories, total) }, homes) : []), [asked, chapterInput, histories, total, homes]);
   const [period, setPeriod] = useState<number | null>(null);
 
+  const mentorCounts = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum +
+    (threads instanceof Map ? threads.get(spans[i]!.number)?.filter(t => t.comments[0]?.role === "teacher").length ?? 0 : 0), 0)), [periods, threads, spans]);
+  const addedSources = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum + (sourceCounts[i] ?? 0), 0)), [periods, sourceCounts]);
   const bySession = periods.unit === "session";
   const session = chosen === null ? null : columns[chosen] ?? null;
   const minutes = columns.reduce((n, c) => n + c.minutes, 0);
@@ -96,7 +101,7 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
         <ul>
           <li>{m.days(new Set(days.map((d) => d.label)).size)}</li>
           <li>{m.sessions(spans.length)}</li>
-          <li>{m.changes(total)}</li>
+          <li className={minutes > 0 ? "visually-hidden" : undefined}>{m.changes(total)}</li>
           {minutes > 0 && <li>{duration(minutes)}</li>}
         </ul>
         {actions}
@@ -116,8 +121,31 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
       <div className={styles.chart}>
         <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
           {...(rows.length === 0 ? {} : { under: (
+            <>
             <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
               kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
+            {chart.some(c => c.events.some(e => e === "review" || e === "submitted" || e === "import" || e === "restore")) && (
+              <div className={styles.events} style={{ gridTemplateColumns: `var(--lead) repeat(${chart.length}, minmax(24px, 1fr))` }}>
+                <span>Predaje i uvoz</span>
+                {chart.map(c => {
+                  const event = c.events.find(e => e === "submitted" || e === "review" || e === "import" || e === "restore");
+                  return <div key={c.index} data-chosen={c.index === column || undefined}>
+                    {event && <button type="button" aria-label={overview.events[event] + ", " + c.label}
+                      onClick={() => bySession ? onChoose(c.index) : setPeriod(c.index)}><EventIcon kind={event} /></button>}
+                  </div>;
+                })}
+              </div>
+            )}
+            {([["Komentari mentora", mentorCounts], ["Dodani izvori", addedSources]] as const).map(([name, counts]) => counts.some(Boolean) && (
+              <div key={name} className={styles.events} style={{ gridTemplateColumns: `var(--lead) repeat(${chart.length}, minmax(24px, 1fr))` }}>
+                <span>{name}</span>
+                {chart.map((c, i) => <div key={c.index} data-chosen={c.index === column || undefined}>
+                  {!!counts[i] && <button type="button" className={styles.amount} aria-label={`${name}, ${c.label}, ${counts[i]}`}
+                    onClick={() => bySession ? onChoose(c.index) : setPeriod(c.index)}>{counts[i]}</button>}
+                </div>)}
+              </div>
+            ))}
+            </>
           ) })} />
       </div>
       <ChartLegend columns={columns} />

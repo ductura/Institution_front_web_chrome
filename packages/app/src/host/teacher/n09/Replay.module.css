@@ -1144,3 +1144,17 @@
   .video[data-overview] { gap: 14px; }
   :global([data-page="true"]):has(.video[data-overview]) { padding-top: 16px; }
 }
+
+.overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
+.overviewPage > header h1 { margin: 0; font: 400 42px/1.16 var(--ff-display); color: var(--ink); }
+.views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 4px 2px; }
+.views a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 15px; border: 1px solid var(--rule-2); border-radius: 7px; color: var(--ink-2); text-decoration: none; font: 400 14px/1.4 var(--ff-ui); }
+.views a[aria-current], .views a:hover { color: var(--ink); border-color: var(--accent); }
+.views .returnWork { margin-inline-start: auto; border-color: transparent; padding-inline: 4px; }
+.overviewPage > header + .video[data-overview] { margin-top: -6px; }
+.overviewPage .video[data-overview] > .head { align-items: baseline; }
+.overviewPage .video[data-overview] > .head .navigation { padding: 2px 6px; border: none; }
+@media (max-width: 720px) {
+  .views a { padding-inline: 9px; font-size: 13px; }
+  .views .returnWork { margin-inline-start: 0; }
+}

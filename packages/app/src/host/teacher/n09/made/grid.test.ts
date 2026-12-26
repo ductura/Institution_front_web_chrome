@@ -9,13 +9,13 @@ import type { LookKind } from "../kinds";
 import { chartColumns, gridRows, sessionColumns } from "./grid";
 
 const nodes = [["h1", "Uvod"], ["a", ""], ["h2", "Kraj"], ["b", ""]].map(([id, text]) => ({ type: text ? "heading" : "paragraph", id, ...(text && { level: 1 }), children: [{ type: "text", text: text || "x", marks: [] }] })) as unknown as DocumentNodeV3[];
-type Step = { id: string; before: string; after: string; kind: LookKind; day?: string };
+type Step = { source?: string; studio?: boolean; id: string; before: string; after: string; kind: LookKind; day?: string };
 
 /** One segment and one session for each step, a week apart unless the day is given. */
 function made(steps: readonly Step[], sent: ReadonlyMap<number, number> = new Map(), most?: number) {
   const histories = new Map<string, ParagraphHistoryEntry[]>();
   steps.forEach(({ id, before, after }, i) => histories.set(id, [...(histories.get(id) ?? []), { entry: "change", index: i + 1, kind: before === after ? "format" : "insert", source: "editor", before, after, removed: "", inserted: "" } as ParagraphHistoryEntry]));
-  const changes = steps.map(({ id }, i) => ({ index: i + 1, segment: i, blockIds: [id] }));
+  const changes = steps.map(({ id, source = "editor", studio = false }, i) => ({ source, studio, index: i + 1, segment: i, blockIds: [id] }));
   const spans = steps.map(({ day }, i) => { const at = day ?? new Date(Date.UTC(2026, 9, 5 + 7 * i, 10)).toISOString(); return { number: i + 1, first: i + 1, last: i + 1, startedAt: at, endedAt: new Date(Date.parse(at) + 30 * 60_000).toISOString() }; });
   const input = { changes, spans, histories, sent, kinds: new Map(steps.map((s, i) => [i + 1, s.kind])) };
   const starts = spans.map((s) => s.startedAt), periods = groupSessions(starts, most);
@@ -31,6 +31,11 @@ const WORK: readonly Step[] = [
 ];
 
 describe("the columns of the replay's page", () => {
+  it("distinguishes an imported file from a Studio capture and from a paste", () => {
+    const { columns } = made([{ ...WORK[0]!, source: "import" }, { ...WORK[0]!, source: "import", studio: true }, WORK[1]!]);
+    expect(columns.map(c => c.events)).toEqual([["import"], [], ["paste"]]);
+  });
+
   it("hold the words of each session by kind, its marks and the versions sent from it", () => {
     const { columns } = made(WORK, new Map([[2, 1], [3, 2]]));
     expect(columns.map((c) => [c.number, c.parts, c.removed, c.events, c.minutes])).toEqual([

@@ -89,3 +89,12 @@
   .rows li > button:first-child > span:empty { display: none; }
 }
 @media (forced-colors: active) { .strip i { forced-color-adjust: none; } }
+@media (min-width: 721px) {
+  .card { padding-block: 22px; }
+  .head button { min-height: 44px; padding-inline: 14px; }
+  .head button:not(:first-child) svg { display: none; }
+  .frame { margin-top: 16px; }
+  .card[data-session-panel] .frame [data-work-scroll] > :global(.sheet) { min-height: 166px; padding: 24px 32px; }
+  .bar { margin-top: 16px; }
+  .strip > span { height: 14px; }
+}

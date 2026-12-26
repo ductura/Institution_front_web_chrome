@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { positionScope } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
+import { SessionContext } from "./made/SessionContext";
 import { useReplay } from "@/components/replay/ReplayView";
 import { noReplayWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -35,7 +36,10 @@ export default function StudentReplay({ documentId, title = null, session, targe
     const { player, sessions } = outcome;
     body = !hasPlayer
       ? <PageState kind="empty" text={t.empty} />
-      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
+      : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
+            later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
+            <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />
+          </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;

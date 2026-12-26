@@ -32,7 +32,7 @@ export const n09Messages = {
   sessionApproximation: "Prikazan je početak sesije. Točna promjena nije zabilježena uz ovo mjesto.",
   intro: "Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi i bez trajanja.",
   /** For a record that carries sessions: the sessions show the day and the minutes the server took them, nothing finer. */
-  introSessions: "Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi unutar sesije.",
+  introSessions: "Nastanak rada, promjenu po promjenu. Student i mentor vide isto.",
   foot: "Isti prikaz vide student, mentor i nastavnik zadatka. Reprodukciju smijete gledati i prije predaje; student to zna iz obavijesti o zadatku.",
   loading: "Učitavam promjene rada…",
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",

@@ -11,7 +11,7 @@ import type { LookKind } from "../kinds";
 import { sessionAt, sessionMinutes, type SessionSpan } from "../model";
 import type { Histories } from "../video";
 
-type Change = Pick<ReplayPlayerChange, "index" | "segment" | "blockIds">;
+type Change = Pick<ReplayPlayerChange, "index" | "segment" | "blockIds"> & { source?: string; studio?: unknown };
 type Words = Record<MixKind, number>;
 type Sum = { readonly added: Words; removed: number };
 const none = (): Sum => ({ added: { type: 0, replace: 0, suggestion: 0, paste: 0, other: 0 }, removed: 0 });
@@ -56,7 +56,7 @@ export function sessionColumns({ changes, spans, kinds, histories, sent }: MadeI
     const own = changes.filter((c) => c.index >= span.first && c.index <= span.last);
     const versions = [...sent].filter(([step]) => sessionAt(spans, step) === span).map(([, version]) => version);
     const times: readonly (readonly [EventKind, number])[] = [
-      // An import is not told apart in the replay's record (it has no source of its own there), so it is not claimed here.
+      ["import", own.filter(c => c.source === "import" && !c.studio).length],
       ["paste", own.filter((c) => kinds.get(c.index) === "paste").length], ["restore", own.filter((c) => kinds.get(c.index) === "restore").length],
       ["review", versions.filter((v) => v !== newest).length], ["submitted", versions.filter((v) => v === newest).length],
     ];

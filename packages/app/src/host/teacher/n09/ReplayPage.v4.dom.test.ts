@@ -172,6 +172,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
+    expect(host.querySelector("nav a[aria-current=page]")?.textContent).toBe(m.title);
+    expect(host.querySelector("nav a:nth-child(2)")?.getAttribute("href")).toBe("/nastavnik/rad/x?prikaz=mentorski&alat=kriteriji");
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");

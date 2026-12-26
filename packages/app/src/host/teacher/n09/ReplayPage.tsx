@@ -33,6 +33,7 @@ import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
+import { SessionContext } from "./made/SessionContext";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
@@ -269,6 +270,17 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
+  // Count sources present at the end of a session that were absent at its start.
+  const sourceCounts = useMemo(() => {
+    const ids = (doc: unknown) => new Set(replaySources(doc).flatMap(source =>
+      source && typeof source === "object" && "id" in source && typeof source.id === "string" ? [source.id] : []));
+    return spans.map(span => {
+      const after = ids(player.documentAt(span.last));
+      if (!after.size) return 0;
+      const before = ids(player.documentBefore(span.first));
+      return [...after].filter(id => !before.has(id)).length;
+    });
+  }, [spans, player]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
   const chapterOf = useMemo(() => {
@@ -1316,7 +1328,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         </button>}
       </div>
       {spans.length === 0 ? opening : (
-        <Made changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
+        <Made sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
@@ -1607,9 +1619,12 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+          <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
+            later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
+            <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }} />
+          </SessionContext>
           <p className="meta">{m.foot}</p>
         </>
       );
@@ -1617,5 +1632,16 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   else if (outcome.kind === "signedOut") body = <PageState kind="empty" text={t.signedOut} />;
   else if (withheld === null) body = <ReplayLoading label={m.loading} />;
   else body = <PageState kind="empty" text={withheld ? m.withheld : t.notFound} />;
+  if (outcome.kind === "ok" && outcome.sessions.length && outcome.player.total > 0) {
+    return <div className={styles.overviewPage}>
+      <nav className={styles.views} aria-label="Prikazi rada">
+        <a href="#rp-title" aria-current="page">{m.title}</a>
+        <a href={workHref + "?prikaz=mentorski&alat=kriteriji"}>Kriteriji rada</a>
+        <a href={entry.backHref} className={styles.returnWork} title={crumb ?? undefined}>{entry.label ?? m.backToWork}</a>
+      </nav>
+      <header><h1 id="rp-title">{m.title}</h1>{crumb && <p className="visually-hidden">{crumb}</p>}</header>
+      {body}
+    </div>;
+  }
   return <PageFrame title={m.title} lede={crumb} back={{ href: entry.backHref, label: entry.label ?? m.backToWork }}>{body}</PageFrame>;
 }

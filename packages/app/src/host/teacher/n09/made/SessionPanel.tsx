@@ -21,6 +21,8 @@ import type { Histories } from "../video";
 import { groupWords, type ChangedParagraph } from "../whole-word";
 import { madeMessages as m } from "./messages.hr";
 import { sessionSheet, stopsOf, stripOf } from "./session-panel";
+import { SessionNote, SessionNotesState } from "../SessionNotes";
+import { ThreadList, useThreads } from "./SessionContext";
 import styles from "./SessionPanel.module.css";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
@@ -57,7 +59,7 @@ function SessionTime({ span }: { span: SessionSpan }) {
         {(start !== end || from !== to) && <>{" – "}<time dateTime={span.endedAt}>{start === end ? to : `${end} ${to}`}</time></>}
       </span>
       {minutes !== null && <span>{duration(minutes)}</span>}
-      <span>{m.changes(span.last - span.first + 1)}</span>
+      <span className={minutes !== null ? "visually-hidden" : undefined}>{m.changes(span.last - span.first + 1)}</span>
     </p>
   );
 }
@@ -100,6 +102,8 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
   if (followed !== current) { setFollowed(current); setAt(opened()); }
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const threads = useThreads();
+  const count = threads instanceof Map ? threads.get(span.number)?.length ?? 0 : undefined;
   const [tab, setTab] = useState("text");
   const stop = at === 0 ? null : stops[at - 1]!;
 
@@ -177,6 +181,10 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
       { id: "changes", label: m.list, count: { value: groups.length, label: m.changes(groups.length) }, content: list(groups, m.none, "both") },
       { id: "removed", label: m.removed, count: { value: removed.length, label: m.changes(removed.length) }, content: list(removed, m.noneRemoved, "removed") },
       { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.changes(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
+      ...(threads === null ? [] : [
+        { id: "comments", label: "Komentari", ...(count === undefined ? {} : { count: { value: count, label: `Broj rasprava: ${count}` } }), content: <ThreadList session={span.number} /> },
+        { id: "note", label: "Bilješka", content: <><SessionNotesState /><SessionNote session={span.number} /></> },
+      ]),
     ]} />
   );
 }

@@ -82,7 +82,7 @@ export function interruptedReplay(): ReplayFixture {
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
-export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = []) {
+export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = [], comments: readonly object[] = []) {
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
@@ -120,7 +120,7 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   // The history of submissions, by the ids and the times of this record.
   const events = submitted.map((revision, i) => {
     const id = `00000000-0000-4000-8000-0000000000b${i + 1}`;
-    return { kind: "submission", id, attempt: i + 1, submissionId: id, revision, at: sessions[revision - 1]!.endedAt, afterDeadline: false, receipt: null };
+    return { kind: "submission", id, attempt: i + 1, submissionId: id, revision, at: sessions.find(s => s.firstIndex < revision && s.lastIndex >= revision - 1)!.endedAt, afterDeadline: false, receipt: null };
   });
   await page.route("**/api/v1/student/assignments/" + ASSIGNMENT_ID + "/submission/history", r => r.fulfill({ json: { withdrawalAllowed: true, dueAt: DUE, events } }));
   await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT_ID + "/students/*/submission-history", r => r.fulfill({ json: { events } }));
@@ -138,6 +138,14 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     } });
   });
   const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
+  await page.route("**/api/v1/comments/list", r => r.fulfill({ json: { comments } }));
+  const explanations: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/works/" + workId + "/event-explanations", r => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { explanations } });
+    const added = { explanationId: `00000000-0000-4000-8000-0000000000e${explanations.length}`, createdAt: "2026-10-20T09:00:00.000Z" };
+    explanations.push({ text: null, supersedes: null, ...(r.request().postDataJSON() as object), ...added });
+    return r.fulfill({ status: 201, json: added });
+  });
   await page.route("**/api/v1/evidence/replay", r => {
     const body = r.request().postDataJSON() as { documentId: string; from: number; head?: unknown };
     expect(body.documentId).toBe(workId);

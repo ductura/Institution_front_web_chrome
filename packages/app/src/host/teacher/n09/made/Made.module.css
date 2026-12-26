@@ -9,6 +9,7 @@
 .row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--divider); }
 .head { min-width: 0; display: flex; align-items: center; }
 .head button { width: 100%; min-height: 33px; padding: 6px 12px 6px 0; border: 0; background: none; color: var(--ink-2); font: 400 14px/1.35 var(--ff-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.head [data-chapter-number]::before { content: attr(data-chapter-number) ". "; }
 .head button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .row[data-open] .head button { color: var(--ink); font-weight: 600; }
 .cell { min-width: 0; min-height: 33px; }
@@ -59,3 +60,25 @@
 .legend li { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font: 400 13px/1.5 var(--ff-ui); }
 .legend svg { color: var(--k); }
 @media (forced-colors: active) { .switcher input:checked + span { outline: 2px solid Highlight; } }
+.events { display: grid; border-bottom: 1px solid var(--rule-2); }
+.events > span { align-self: center; font: 400 14px/1.4 var(--ff-ui); color: var(--ink-2); }
+.events > div { display: grid; place-items: center; min-height: 36px; }
+.events > div[data-chosen] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.events button { display: grid; place-items: center; background: var(--accent); color: var(--card); border: none; border-radius: 50%; width: 26px; height: 26px; padding: 0; cursor: pointer; }
+.events button svg { width: 15px; height: 15px; }
+@media (min-width: 721px) {
+  .chart { margin-top: 20px; }
+  .chart [data-under] { --lead: 192px; }
+  .chart [data-unit] > button { border-radius: 0; }
+  .chart [data-unit] > button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); background: transparent; }
+  .head button, .cell { min-height: 36px; }
+  .cell span { height: 18px; }
+  .legend { padding: 10px 10px 14px; gap: 10px 26px; }
+  .card { gap: 18px; }
+}
+@media (max-width: 720px) {
+  .events > span { grid-column: 1 / -1; padding-block: 6px; }
+  .events > div:first-of-type { grid-column: 2; }
+  .events button { width: 24px; height: 24px; }
+}
+.events .amount { background: transparent; color: var(--ink-2); border: 1px solid var(--rule-2); font: 500 13px var(--ff-ui); }

@@ -158,3 +158,41 @@ test("the teacher can bring back the menu without leaving the selected session",
   await expect(menu).toBeHidden();
   await expect(page.locator("#rp-session")).toHaveText("Sesija 4");
 });
+
+test("the student saves a note on the chosen session and sees it after reloading on a phone", async ({ page }) => {
+  const made = await open(page, "student", 360);
+  const panel = page.locator("[data-session-panel]");
+  const note = "Razrađujem primjer za raspravu.";
+  async function fourth() {
+    await made.locator("button[aria-pressed]").nth(3).click();
+    await panel.getByRole("tab", { name: "Bilješka" }).click();
+  }
+  await fourth();
+  await panel.getByRole("button", { name: "Dodaj bilješku, sesija 4" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bilješka uz sesiju 4" });
+  await dialog.getByLabel("Što ste radili?").fill(note);
+  await dialog.getByRole("button", { name: "Spremi" }).click();
+  await expect(panel.getByRole("button", { name: "Uredi bilješku, sesija 4" })).toBeFocused();
+  await page.reload();
+  await fourth();
+  await expect(panel).toContainText(note);
+  await panel.getByRole("button", { name: "Sljedeća sesija" }).click();
+  await panel.getByRole("tab", { name: "Bilješka" }).click();
+  await expect(panel).not.toContainText(note);
+});
+
+test("comments appear at the revision they refer to and the teacher cannot write a student note", async ({ page }) => {
+  const { path } = await serveReplay(page, "teacher", await chapterWork(), "valid", [], [{
+    threadId: "aaaaaaaa-0000-4000-8000-000000000001", commentId: "bbbbbbbb-0000-4000-8000-000000000001",
+    position: 1, revision: 4, body: "Dopunite primjer.", authorRole: "teacher", isOwn: true,
+    anchor: null, state: "open", createdWindow: "2026-12-10T10:05:00.000Z", deletedWindow: null,
+  }]);
+  await page.goto(path);
+  const panel = page.locator("[data-session-panel]");
+  await page.getByRole("button", { name: /^Komentari mentora,/ }).click();
+  await expect(panel.locator("#rp-session")).toHaveText("Sesija 4");
+  await panel.getByRole("tab", { name: /^Komentari/ }).click();
+  await expect(panel).toContainText("Dopunite primjer.");
+  await panel.getByRole("tab", { name: "Bilješka" }).click();
+  await expect(panel.getByRole("button", { name: /Dodaj bilješku/ })).toHaveCount(0);
+});
