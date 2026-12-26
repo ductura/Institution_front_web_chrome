@@ -52,12 +52,18 @@ export type WorkDocument =
   | { readonly kind: "unavailable" }
   | { readonly kind: "document"; readonly assignmentId: string; readonly documentId: string; /** The title of the work, only to show it. */ readonly title: string };
 
+// Only a validated revision follows the student through sign-in, never the raw search.
+function workReturnTo(base: string, id: string, page: WorkDocumentPage, revision?: number) {
+  const path = appHref(base, workPagePath(id, page));
+  return page === "reprodukcija" && revision !== undefined ? `${path}?predano=${revision}` : path;
+}
+
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
  * goes to AAI@EduHr back to `page` of this work; a notice not yet acknowledged comes first.
  * A new `attempt` reads again; until it answers there is no value, as on the first read.
  */
-export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0): WorkDocument | null {
+export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0, revision?: number): WorkDocument | null {
   const { base } = useHost();
   const router = useRouter();
   const [shown, setResult] = useState<{ raw: string; page: WorkDocumentPage; attempt: number; value: WorkDocument } | null>(null);
@@ -69,7 +75,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
       setShown({ kind: "invalid" });
       return;
     }
-    const here = appHref(base, workPagePath(assignmentId, page));
+    const here = workReturnTo(base, assignmentId, page, revision);
     void (async () => {
       const client = withMentoredAssignments(createApi());
       const [assignments, work] = await Promise.all([
@@ -109,7 +115,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage, attempt = 0
     return () => {
       live = false;
     };
-  }, [raw, base, page, attempt]);
+  }, [raw, base, page, attempt, revision]);
   return shown?.raw === raw && shown.page === page && shown.attempt === attempt ? shown.value : null;
 }
 
@@ -182,18 +188,25 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   const { base } = useHost();
   const id = assignmentIdOf(raw);
   const [attempt, setAttempt] = useState(0);
+  const entry = useReplayEntry(id === null ? "" : appHref(base, workPath(id)), "student");
   if (id === null) return <Page title={t.replay.titleStudent} back={null}>
     <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>
   </Page>;
-  const here = appHref(base, workPagePath(id, "reprodukcija"));
-  return <ReplayAccess key={JSON.stringify([here, attempt])} id={id} here={here} retry={() => setAttempt(n => n + 1)} />;
+  const here = workReturnTo(base, id, "reprodukcija", entry.submittedRevision);
+  return <ReplayAccess key={JSON.stringify([here, attempt])} id={id} here={here} entry={entry} retry={() => setAttempt(n => n + 1)} />;
 }
 
-function ReplayAccess({ id, here, retry }: { id: string; here: string; retry: () => void }) {
-  const { base } = useHost();
-  const entry = useReplayEntry(appHref(base, workPath(id)), "student");
-  const [access, setAccess] = useState<SessionMark | "loading" | "signingIn" | "ended" | "unavailable">("loading");
+function ReplayAccess({ id, here, entry, retry }: {
+  id: string; here: string; entry: ReturnType<typeof useReplayEntry>; retry: () => void;
+}) {
+  const invalid = entry.submittedRevision === -1;
+  const [access, setAccess] = useState<SessionMark | "invalid" | "loading" | "signingIn" | "ended" | "unavailable">("loading");
   useEffect(() => {
+    // A -1 pin also covers hydration. Never redirect it or fall back to a live read.
+    if (invalid) {
+      setAccess("invalid");
+      return;
+    }
     let live = true;
     let watch: SessionWatch | undefined;
     const at = Date.now();
@@ -211,7 +224,7 @@ function ReplayAccess({ id, here, retry }: { id: string; here: string; retry: ()
       if (!watch.ended()) setAccess(mark);
     }).catch(() => { if (live) setAccess("unavailable"); });
     return () => { live = false; watch?.close(); };
-  }, [here]);
+  }, [here, invalid]);
 
   if (typeof access !== "string") return <ReadyReplay id={id} session={access} entry={entry} />;
   return <Page title={t.replay.titleStudent} back={{ href: entry.backHref, label: entry.label ?? t.replay.backToWork }}>
@@ -219,14 +232,14 @@ function ReplayAccess({ id, here, retry }: { id: string; here: string; retry: ()
       {access === "unavailable" ? <>
         <p role="alert">{hostText.sessionUnavailableTitle}</p>
         <button type="button" className="btn secondary" onClick={retry}>{t.replay.retry}</button>
-      </> : <p role="status">{access === "ended" ? t.replay.ended : access === "signingIn" ? hostText.signingIn : hostText.loading}</p>}
+      </> : <p role="status">{access === "invalid" ? t.replay.invalid : access === "ended" ? t.replay.ended : access === "signingIn" ? hostText.signingIn : hostText.loading}</p>}
     </Card>
   </Page>;
 }
 
 function ReadyReplay({ id, session, entry }: { id: string; session: SessionMark; entry: ReturnType<typeof useReplayEntry> }) {
   const { base } = useHost();
-  const work = useWorkDocument(id, "reprodukcija");
+  const work = useWorkDocument(id, "reprodukcija", 0, entry.submittedRevision);
   const readSubmissions = useCallback(async () => {
     const read = await readStudentHistory(createApi(), id);
     return read?.kind === "ready" ? read.history.events : [];

@@ -2,6 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolve } from "../../../routes";
 import { ENDED_KEY } from "../../../../../../src/client/session-marks.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
@@ -18,9 +19,10 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("../../../../../../src/client/api.ts", async (actual) => ({
-  ...(await actual<object>()), createApi: () => mock.api, goToSignIn: mock.signIn,
-}));
+vi.mock("../../../../../../src/client/api.ts", async (actual) => {
+  const api = await actual<typeof import("../../../../../../src/client/api.ts")>();
+  return { ...api, createApi: () => mock.api, goToSignIn: (here: string) => api.goToSignIn(here, mock.signIn) };
+});
 vi.mock("../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts", async (actual) => ({
   ...(await actual<object>()), readSubmittedWork: mock.receipt,
 }));
@@ -38,6 +40,14 @@ describe.each([false, true])("student replay with a pinned revision: %s", (submi
   let host: HTMLDivElement;
   const open = () => act(async () => { root.render(h(ReplayPage, { assignmentId: A })); });
   const retry = () => [...host.querySelectorAll("button")].find(b => b.textContent === t.replay.retry);
+  function expectReturnTo(suffix = submitted ? "?predano=3" : "") {
+    expect(mock.signIn).toHaveBeenCalledOnce();
+    const target = new URL(mock.signIn.mock.calls[0]![0], location.origin).searchParams.get("returnTo");
+    expect(target).toBe(page + suffix);
+    const path = new URL(target!, location.origin).pathname.slice("/aplikacija".length);
+    expect(resolve(path, "student")).toMatchObject({ kind: "page" });
+    expect(mock.replay).not.toHaveBeenCalled();
+  }
   function expectProfileOnly() {
     expect(mock.api.mock.calls.map(([id]) => id)).toEqual(["profile.me.get"]);
     expect(mock.receipt).not.toHaveBeenCalled();
@@ -70,9 +80,37 @@ describe.each([false, true])("student replay with a pinned revision: %s", (submi
     mock.api.mockResolvedValueOnce({ ok: false, status: 401 });
     await open();
     expectProfileOnly();
-    expect(mock.signIn).toHaveBeenCalledWith(page);
+    expectReturnTo();
     expect(retry()).toBeUndefined();
   });
+
+  it("keeps only the validated revision on a work lookup 401", async () => {
+    history.replaceState(null, "", page + (submitted ? "?predano=0&other=1" : "?other=1"));
+    const answer = mock.api.getMockImplementation()!;
+    mock.api.mockImplementation(async (id: string) =>
+      id === "student.assignment-work.get" ? { ok: false, status: 401 } : answer(id));
+    await open();
+    expectReturnTo(submitted ? "?predano=0" : "");
+    expect(mock.receipt).not.toHaveBeenCalled();
+  });
+
+  if (submitted) {
+    it("keeps the pin when the receipt read reports an expired session", async () => {
+      mock.receipt.mockResolvedValueOnce({ kind: "session-expired" });
+      await open();
+      expectReturnTo();
+    });
+
+    it.each(["predano=3&predano=3", "predano=-1", "predano=", "predano=01"])("blocks %s before sign-in or work reads", async search => {
+      history.replaceState(null, "", page + "?" + search);
+      await open();
+      expect(host.textContent).toContain(t.replay.invalid);
+      expect(mock.api).not.toHaveBeenCalled();
+      expect(mock.signIn).not.toHaveBeenCalled();
+      expect(mock.receipt).not.toHaveBeenCalled();
+      expect(mock.replay).not.toHaveBeenCalled();
+    });
+  }
 
   it.each(["network", "invalid tag", "503"])("requires a fresh session on retry after %s", async failure => {
     if (failure === "network") mock.api.mockRejectedValueOnce(new Error("offline"));
