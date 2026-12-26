@@ -37,7 +37,7 @@ export const n09Messages = {
   /** For a record that carries sessions: the sessions show the day and the minutes the server took them, nothing finer. */
   introSessions: "Nastanak rada, promjenu po promjenu.",
   shapeUnavailable: "Oblik lista nije dostupan. Prikazan je uobičajeni list.",
-  foot: "Isti prikaz vide student, mentor i nastavnik zadatka. Reprodukciju smijete gledati i prije predaje; student to zna iz obavijesti o zadatku.",
+  foot: "Reprodukciju smijete gledati i prije predaje. Student to zna iz obavijesti o zadatku.",
   loading: "Učitavam promjene rada…",
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
