@@ -101,6 +101,10 @@ export const editorCommandsHr = {
   },
   // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
   allTools: {
+    sentence: "Za rečenicu u kojoj ste",
+    workHits: "U radu",
+    jumpToHit: "Idi na mjesto u radu",
+    insertFailed: "Umetanje nije uspjelo. Provjerite položaj kursora i možete li uređivati rad.",
     title: "Svi alati",
     search: "Pretraži naredbe",
     placeholder: "Što želite napraviti?",
@@ -110,6 +114,14 @@ export const editorCommandsHr = {
     best: "Najbolje se podudara",
     tabs: "Vrste alata",
     exportTab: "Izvezi",
+    // The entries in the window (tool-forms.tsx); the three forms of a number: 1, 2 to 4, 5 and more.
+    size: "Veličina tablice",
+    rows: ["redak", "retka", "redaka"],
+    columns: ["stupac", "stupca", "stupaca"],
+    noteAt: "Broj dolazi na mjesto kursora",
+    noteText: "Tekst fusnote",
+    notePlaceholder: "Upišite objašnjenje",
+    noteInvalid: "Unesite do 2.000 vidljivih znakova.",
     // NAR-2: what a grey tool waits for (tool-line.ts).
     select: "Prvo označite tekst.",
     inLink: "Prvo kliknite u poveznicu.",

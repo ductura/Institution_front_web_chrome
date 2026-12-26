@@ -55,3 +55,36 @@ it("is not in the page while closed", () => {
   render({ open: false });
   expect(host.innerHTML).toBe("");
 });
+
+it("leads into an entry that is still empty, and takes the item from it once it is filled", async () => {
+  const form = <textarea aria-label="Unos" />;
+  const detail = (wanting: boolean) => () => ({ action: "Uzmi", aside: "Uz kursor", form, wanting });
+  render({ detail: detail(true) });
+  press("Enter");
+  await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  const field = host.querySelector("textarea")!;
+  expect(document.activeElement).toBe(field);
+  expect(onRun).not.toHaveBeenCalled();
+  const enter = (init: KeyboardEventInit = {}) => act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })); });
+  enter();
+  expect(onRun).not.toHaveBeenCalled();
+  render({ detail: detail(false) });
+  enter({ isComposing: true });
+  expect(onRun).not.toHaveBeenCalled();
+  enter();
+  expect(onRun).toHaveBeenCalledExactlyOnceWith("b");
+  expect(host.querySelector("aside")!.textContent).toContain("BetaUz kursor");
+});
+it("a delayed pointer preview cannot override a newer keyboard choice", () => {
+  vi.useFakeTimers();
+  try {
+    render({ sections: [{ title: "Alati", items: ["a","b","c"].map(id => ({ id, label: id })) }] });
+    const move = new MouseEvent("pointermove", { bubbles: true });
+    Object.defineProperties(move, { pointerType: { value: "mouse" }, movementX: { value: 1 } });
+    act(() => { host.querySelector('[role="option"]')!.dispatchEvent(move); });
+    press("ArrowDown");
+    act(() => { vi.advanceTimersByTime(100); });
+    press("Enter");
+    expect(onRun).toHaveBeenCalledWith("c");
+  } finally { vi.useRealTimers(); }
+});

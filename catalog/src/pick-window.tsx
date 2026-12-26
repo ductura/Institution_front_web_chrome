@@ -19,6 +19,7 @@ function Example({ label, sections, empty }: { label: string; sections: readonly
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("all");
   const [ran, setRan] = useState("");
+  const [rows, setRows] = useState(3);
   const typed = query.trim().toLocaleLowerCase("hr");
   const shown = sections.filter((section) => typed !== "" || tab === "all" || section.title === tab)
     .map((section) => ({ ...section, items: section.items.filter((item) => item.label.toLocaleLowerCase("hr").includes(typed)) })).filter((section) => section.items.length > 0);
@@ -27,7 +28,8 @@ function Example({ label, sections, empty }: { label: string; sections: readonly
     <Button aria-haspopup="dialog" aria-expanded={open} onClick={() => { setQuery(""); setOpen(true); }}>{label}</Button>
     <PickWindow open={open} title="Alati" labels={empty ? { ...LABELS, empty } : LABELS} query={query} onQuery={setQuery} tabs={TABS} tab={tab} onTab={setTab} sections={shown}
       first={(items.find((item) => !item.disabled) ?? items[0])?.id}
-      detail={(id) => id === "note" ? { sheet: <p>Rečenica s bilješkom.<sup>1</sup></p>, about: "Broj dolazi na mjesto kursora, a objašnjenje na dno stranice.", rule: "Vaš fakultet traži bilješke u veličini 10 pt.", action: "Umetni fusnotu" } : { about: "Što se dogodi kad odaberete ovaj alat.", action: "Odaberi" }}
+      detail={(id) => id === "note" ? { sheet: <p>Rečenica s bilješkom.<sup>1</sup></p>, about: "Broj dolazi na mjesto kursora, a objašnjenje na dno stranice.", rule: "Vaš fakultet traži bilješke u veličini 10 pt.", action: "Umetni fusnotu" }
+        : id === "table" ? { aside: `${rows} retka`, form: <Button tone="quiet" onClick={() => setRows(rows === 2 ? 3 : 2)}>Promijeni broj redaka</Button>, action: "Umetni tablicu" } : { about: "Što se dogodi kad odaberete ovaj alat.", action: "Odaberi" }}
       onRun={setRan} onClose={() => setOpen(false)} />
     <p role="status">{ran === "" ? "" : `Pokrenuto: ${ran}`}</p>
   </>;

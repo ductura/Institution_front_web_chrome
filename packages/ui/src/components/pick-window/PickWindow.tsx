@@ -20,7 +20,15 @@ export type PickItem = {
 export type PickSection = { readonly title: string; readonly items: readonly PickItem[] };
 export type PickTab = { readonly id: string; readonly label: string };
 /** What stands beside the list for the chosen item: what comes out, one sentence, the faculty's rule and the button. */
-export type PickDetail = { readonly sheet?: ReactNode; readonly about?: string; readonly rule?: string; readonly action: string };
+export type PickDetail = {
+  readonly sheet?: ReactNode; readonly about?: string; readonly rule?: string; readonly action: string;
+  /** A short entry the thing needs, drawn under its name; what is entered is the caller's. Enter in it takes the item. */
+  readonly form?: ReactNode;
+  /** Beside the name, what the entry says now ("3 retka, 3 stupca"). */
+  readonly aside?: string;
+  /** The entry is still empty or wrong: taking the item leads into it and runs nothing. */
+  readonly wanting?: boolean;
+};
 export type PickLabels = {
   readonly search: string; readonly placeholder: string; readonly close: string; readonly back: string;
   readonly tabs: string; readonly empty: string;
@@ -39,6 +47,8 @@ export type PickWindowProps = {
   /** The item Enter runs while the person has chosen none. */
   first?: string;
   detail: (id: string) => PickDetail;
+  /** A rejected form stays open so the user can correct or copy the entry. */
+  beforeRun?: (id: string) => boolean;
   /** Runs the item; the window closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -73,7 +83,7 @@ export function PickWindow(props: PickWindowProps) {
   return props.open ? <Opened {...props} /> : null;
 }
 
-function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections, first, detail, onRun, onClose }: PickWindowProps) {
+function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections, first, detail, beforeRun, onRun, onClose }: PickWindowProps) {
   const narrow = useNarrow();
   const id = useId();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -84,6 +94,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   const go = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -99,10 +110,14 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   const showTabs = tabs.length > 0 && !typed && !second;
   const about = item && (!narrow || second) ? detail(item.id) : null;
 
+  const enterForm = () => form.current?.querySelector<HTMLElement>('textarea, input, button:not([tabindex="-1"])')?.focus();
+
   // On a phone the field would bring up the keyboard over half of the tools.
   useLayoutEffect(() => { start.current = narrow ? shut.current : field.current; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (second) (item.disabled ? back : go).current?.focus();
+    if (!second) return;
+    if (about?.wanting && !item.disabled) enterForm();
+    else (item.disabled ? back : go).current?.focus();
   }, [second]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The gold line glides to the open tab.
@@ -120,6 +135,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   }, [tab, showTabs]);
 
   const choose = (at: number) => {
+    clearTimeout(resting.current);
     const next = flat[at];
     if (!next) return;
     setChosen(next.id);
@@ -127,6 +143,13 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   };
   const run = (one: PickItem | undefined) => {
     if (!one || one.disabled) return;
+    if (detail(one.id).wanting) {
+      setChosen(one.id);
+      // Its entry is in the page after this render.
+      setTimeout(enterForm, 0);
+      return;
+    }
+    if (beforeRun && !beforeRun(one.id)) return;
     onClose();
     onRun(one.id);
   };
@@ -142,9 +165,10 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
     setTimeout(() => shut.current?.focus(), 0);
   };
   // The sheet follows the pointer only where it rests: on the way to the gold button it crosses other items.
-  const rest = (to: string) => { clearTimeout(resting.current); if (to !== item?.id) resting.current = setTimeout(() => setChosen(to), 70); };
-  const change = (next: string) => { setChosen(null); onQuery(next); if (list.current) list.current.scrollTop = 0; };
-  const openTab = (next: string) => { setChosen(null); onTab?.(next); if (list.current) list.current.scrollTop = 0; };
+  // Nor does it leave an entry the person is writing in.
+  const rest = (to: string) => { clearTimeout(resting.current); if (to !== item?.id && !form.current?.contains(document.activeElement)) resting.current = setTimeout(() => setChosen(to), 70); };
+  const change = (next: string) => { clearTimeout(resting.current); setChosen(null); onQuery(next); if (list.current) list.current.scrollTop = 0; };
+  const openTab = (next: string) => { clearTimeout(resting.current); setChosen(null); onTab?.(next); if (list.current) list.current.scrollTop = 0; };
 
   const onFieldKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -227,7 +251,14 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
           <aside className={styles.side} aria-label={item.label}>
             <div key={item.id} className={styles.detail}>
               {about.sheet ? <div className={styles.sheet} aria-hidden="true">{about.sheet}</div> : null}
-              <h3>{item.label}</h3>
+              {about.aside ? <div className={styles.headed}><h3>{item.label}</h3><span aria-live="polite">{about.aside}</span></div> : <h3>{item.label}</h3>}
+              {about.form ? (
+                <div ref={form} className={styles.form} onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  run(item);
+                }}>{about.form}</div>
+              ) : null}
               {about.about ? <p id={`${id}-about`}>{about.about}</p> : null}
               {about.rule ? <p id={`${id}-rule`} className={styles.rule}><Cap /><span>{about.rule}</span></p> : null}
             </div>
