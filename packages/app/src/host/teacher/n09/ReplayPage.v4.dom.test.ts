@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
+import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
 import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
@@ -18,6 +19,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { momentMessages } from "./moment.messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m, panelMessages as pm } from "./messages.hr";
@@ -169,6 +171,25 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
   });
 
+  it.each(["teacher", "student"] as const)("%s: shows a gap beside a document-level change with no paragraph history", async (role) => {
+    // The only readable step changes the bibliography. The next segment starts from a missing checkpoint.
+    const record = await buildRecordV4([
+      [(state) => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [typeAtV4(1, "X")],
+      [typeAtV4(2, "Y")],
+    ]);
+    const last = canonicalizeJcs({ ...JSON.parse(record.segments[2]!), predecessorSegmentHash: record.hashes[0] });
+    const segmentHash = await sha256WebCrypto(last);
+    serveV4(SESSIONS, { ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    expect(host.querySelector("#replay-gaps")).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
+    expect([...around].map(row => row.textContent)).toEqual([
+      momentMessages.start, `${momentMessages.current}, 1`, momentMessages.gap(1), momentMessages.end,
+    ]);
+  });
+
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
     const replayed = serveV4(SESSIONS);
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
@@ -196,6 +217,36 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
     expect(documentId).toBe(DOC);
     expect(current()).toBe(true);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const set = (tex: string): V4Edit => state => state.tr.replaceWith(2, state.doc.content.size,
+      state.schema.nodes.formula!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex }));
+    serveV4(SESSIONS, await buildRecordV4([[set("x")], [set("x+1")]]));
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.barCompareLabel}"]`)!.click());
+    const controls = host.querySelector<HTMLElement>(`[data-rp-window] [aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(first!, "1");
+    choose(second!, "2");
+    const summary = controls.querySelector("summary")!;
+    expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
+    expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
+    choose(first!, "2");
+    expect(controls.querySelector("details")).toBeNull();
   });
 
   it.each([

@@ -24,6 +24,7 @@ import { QuestionField, checkQuestion, normalizeQuestion, saveQuestion, type Que
 import { SubmissionRules, seesLine } from "./SubmissionRules";
 import { applyRules, bodyExtras, defaultChoices, groupsMissing, readGroups, type Call, type GroupsRead, type RuleChoices, type RuleFailure } from "./rules";
 import { assignmentFormHr as f, declarationQuestionHr as questionHr, documentKindHr, templateFieldHr } from "./messages.hr";
+import { PreviewExtras } from "./PreviewExtras";
 import { readOutline, saveTemplate, TemplateField, type LoadOutline, type TemplateOutcome } from "./TemplateField";
 import { rubricFormHr } from "../rubric/messages.hr";
 import { saveRubric, type SaveOutcome } from "../rubric/port";
@@ -275,6 +276,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
       <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
       {draft.practice && <p>{f.values.practice}</p>}
+      <PreviewExtras rubric={rubric} useTemplate={useTemplate} workType={draft.workType} load={loadOutline} />
       <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
       <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
       {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}

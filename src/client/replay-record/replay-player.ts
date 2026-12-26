@@ -212,7 +212,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       }),
       gaps,
     ) as ParagraphHistoryEntry[];
-  return {
+  const player: Extract<ReplayPlayer, { ok: true }> = {
     ok: true,
     total: changes.length,
     entries,
@@ -223,6 +223,64 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       let history = histories.get(blockId);
       if (history === undefined) histories.set(blockId, (history = historyOf(blockId)));
       return history;
+    },
+  };
+  originals.set(player, timeline);
+  return player;
+}
+
+/** All positions are one-based. The segment hash binds the document, event and chain prefix,
+ * even when a gap restarts event numbering. This identifies a step, never a submission attempt. */
+export type ReplayStepReference = {
+  readonly segmentHash: string;
+  readonly sequence: number;
+  readonly step: number;
+};
+
+export type ReplayStepReferences = {
+  /** Raw record step, before presentation joins identifier assignments. */
+  at(index: number): ReplayStepReference | null;
+  /** Exact raw step, never a neighbour or an unplayed step beyond a break. */
+  indexOf(reference: ReplayStepReference): number | null;
+};
+
+type Original = Extract<ReplayPlayer, { ok: true }>;
+// A shown player may copy the original's fields while renumbering its steps. Only the original
+// has these coordinates. Keep the lookup lazy: most readers never request the index.
+const originals = new WeakMap<Original, Extract<ReplayTimeline, { ok: true }>>();
+
+/** Call on the original player. Translate shown positions with stepOf before lookup and shownOf
+ * after resolving a reference. A gap and the initial document have no reference. */
+export function replayStepReferences(player: ReplayPlayer): ReplayStepReferences | null {
+  const timeline = player.ok && originals.get(player);
+  if (!timeline) return null;
+  // buildReplayTimeline checks one change per recorded step. Event sequences are consecutive
+  // inside a segment but can restart after a break, so count within each (segment, sequence).
+  const steps: ReplayStepReference[] = [];
+  const first = new Map<string, number>();
+  for (const { segment, sequence, index } of timeline.changes) {
+    const segmentHash = timeline.segmentHashes[segment];
+    if (!segmentHash || !Number.isSafeInteger(sequence) || sequence < 1) return null;
+    const key = segmentHash + "/" + sequence;
+    const previous = steps.at(-1);
+    const same = previous?.segmentHash === segmentHash && previous.sequence === sequence;
+    if (!same) {
+      if (first.has(key)) return null;
+      first.set(key, index);
+    }
+    steps.push({ segmentHash, sequence, step: same ? previous.step + 1 : 1 });
+  }
+  return {
+    at(index) {
+      const ref = steps[index - 1];
+      return ref ? { ...ref } : null;
+    },
+    indexOf({ segmentHash, sequence, step }) {
+      const start = first.get(segmentHash + "/" + sequence);
+      if (start === undefined || !Number.isSafeInteger(step) || step < 1) return null;
+      const index = start + step - 1;
+      const ref = steps[index - 1];
+      return ref?.segmentHash === segmentHash && ref.sequence === sequence && ref.step === step ? index : null;
     },
   };
 }
