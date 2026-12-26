@@ -153,7 +153,7 @@ describe("event facts", () => {
     expect(facts["Što"]).toBe("Zalijepljeno. Dodano znakova: 2.");
     expect(facts["Kada"]).toBe("Promjena 2, sesija 1.");
     expect(facts["Gdje"]).toBe("Odlomak 5 u posljednjem provjerenom stanju rada, poglavlje „Okvir”.Odlomaka kojih nema u posljednjem provjerenom stanju rada: 1.");
-    expect(facts["Zašto"]).toBe("Razlog nije zabilježen.");
+    expect(facts["Zašto"]).toBe("Iz same promjene ne vidi se razlog.");
     // R-61: the kind of evidence stands, beside the way the text was entered.
     expect(facts["Kako"]).toMatch(/\S\.Vrsta dokaza: opaženo\.$/);
     expect(facts["Navedeni izvori"]).toContain("Uzorak 2020");
