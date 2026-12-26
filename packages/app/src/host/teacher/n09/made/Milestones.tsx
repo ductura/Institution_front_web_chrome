@@ -44,6 +44,7 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
               {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
               <strong>{label}{evidence && <span title={level}> ({messagesHr.summary.evidenceKinds[evidence]})</span>}</strong>
               <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
+              <em aria-hidden="true">Otvori <b>→</b></em>
             </button>
           </li>
         );

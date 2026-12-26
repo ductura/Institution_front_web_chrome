@@ -6,9 +6,8 @@
     color: var(--ink);
     font: 400 14px/1.45 var(--ff-ui);
     overflow-wrap: anywhere;
-    border-block: 1px solid var(--rule-2);
   }
-  .brief summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+  .brief summary { display: flex; align-items: center; cursor: pointer; padding: 12px 0; font-weight: 600; }
   .brief p { margin: 0 0 10px; }
   .brief button:focus-visible, .brief summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   .brief ol { display: block; min-height: 0; margin-bottom: 12px; }

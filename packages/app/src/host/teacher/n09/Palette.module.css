@@ -61,15 +61,15 @@
 }
 
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) .palette.palette {
-  --rp-bg: #000;
+  --rp-bg: #191a1a;
   --bg: var(--rp-bg);
   --panel: var(--rp-surface);
   --line: var(--rp-border);
-  --rp-bar: #141414;
-  --rp-surface: #141414;
-  --rp-field: #101010;
+  --rp-bar: #222323;
+  --rp-surface: #222323;
+  --rp-field: #1d1e1e;
   --rp-border: #41413f;
-  --rp-weak: #353535;
+  --rp-weak: #393a38;
 }
 
 :global(html[data-theme="light"]) .palette.palette {

@@ -1,20 +1,21 @@
 /* "Kako je rad nastao" on the page of the replay. The columns and the colours of the kinds are the overview's (work-overview). */
-.card { display: grid; gap: 14px; min-width: 0; margin-bottom: 24px; padding: 20px 24px; }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+section.card:global(.panel) { min-width: 0; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+section.card:global(.panel)::before { content: none; }
+.body { display: grid; gap: 14px; min-width: 0; padding-top: 16px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 8px; }
+.top > ul + * { margin-inline-start: auto; }
 .top h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
-.top ul { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.top ul { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The columns of the chart above, with a table of real lines under them. */
 .grid { display: grid; min-width: 0; border-bottom: 1px solid var(--rule-2); }
-.row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--rule-2); }
+.row { display: grid; grid-template-columns: var(--lead, 0) repeat(var(--n), minmax(24px, 1fr)); border-top: 1px solid var(--rule-2); min-height: 40px; }
 .head { min-width: 0; display: flex; align-items: center; }
 .head button { width: 100%; min-height: 33px; padding: 6px 12px 6px 0; border: 0; background: none; color: var(--ink-2); font: 400 14px/1.35 var(--ff-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .head [data-chapter-number]::before { content: attr(data-chapter-number) ". "; }
 .head button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .row[data-open] .head button { color: var(--ink); font-weight: 600; }
 /* Keep the same column boundaries through chapters, submissions, comments and sources. */
-.cell, .events > div { border-inline-start: 1px solid var(--rule-2); }
-.cell:not(:has(+ .cell)), .events > div:last-child { border-inline-end: 1px solid var(--rule-2); }
 .cell { min-width: 0; min-height: 33px; }
 .cell[data-chosen], .chart [data-unit] > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .cell button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0 8%; border: 0; background: none; cursor: pointer; }
@@ -34,26 +35,25 @@
 .session div { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; }
 
 @media (max-width: 720px) {
-  .card { padding: 16px; }
-  /* The name of a chapter stands over its cells, so the columns keep the whole width. */
-  .row { grid-template-columns: repeat(var(--n), minmax(24px, 1fr)); }
-  .head { grid-column: 1 / -1; border-bottom: 1px solid var(--rule-2); }
-  .head button { min-height: 32px; padding: 4px 0; font-size: 13.5px; }
+  /* The name of a chapter keeps its own column; the columns share the rest of the width. */
+  .body .chart [data-under] { --lead: 104px; }
+  .head button { padding: 4px 4px 4px 0; font-size: 13.5px; }
   .cell { min-height: 30px; }
   .session div { flex: 1 1 100%; margin: 0; }
 }
 @media (forced-colors: active) { .cell i { forced-color-adjust: none; } }
 
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
-.switcher { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; padding: 2px; }
+.switcher { display: inline-flex; gap: 18px; margin-inline-end: 8px; }
 .switcher label { position: relative; cursor: pointer; }
 .switcher input { --check-size: 1px; position: absolute; opacity: 0; }
-.switcher span { display: block; padding: 9px 14px; border-radius: 6px; color: var(--ink-2); font: 500 14px/20px var(--ff-ui); }
+.switcher span { display: block; padding: 12px 0; color: var(--ink-2); font: 500 14px/20px var(--ff-ui); }
 .switcher label:hover span { color: var(--ink); }
-.switcher input:checked + span { background: color-mix(in srgb, var(--ink) 13%, var(--card)); color: var(--ink); }
+.switcher input:checked + span { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+div.tools > :global(.btn):global(.secondary) { gap: 0; border: 0; background: none; box-shadow: none; padding-inline: 0; min-height: 44px; font-size: 14.5px; }
+.tools > :global(.btn)::after { content: "→" / ""; margin-inline-start: 7px; color: var(--accent); }
 .switcher input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .chart { min-width: 0; }
-.derived { margin: 0; max-width: 80ch; font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
 /* Keep the icon, the tooltip and the full accessible name on the column. */
 .chart [data-unit] > button [title]:has(svg) { height: 28px; padding-inline: 5px; background: var(--card); }
 .chart [data-unit] > button [title] > span { display: none; }
@@ -76,14 +76,13 @@
   .chart { margin-top: 26px; }
   .chart [data-under] [data-unit="session"] { position: relative; }
   .chart [data-under] [data-unit="session"]::before { content: "Sesije"; position: absolute; bottom: 4px; left: 0; font: 400 13px/1.5 var(--ff-ui); color: var(--ink-2); }
-  .tools > button { padding-inline: 12px; font-size: 14px; }
-  .chart [data-under] { --lead: 192px; --column-share: 58%; }
+  .body .chart [data-under] { --lead: 150px; --column-share: 58%; }
   .chart [data-unit] > button { border-radius: 0; }
   .chart [data-unit] > button[aria-pressed="true"] { background: transparent; }
   .head button, .cell { min-height: 36px; }
   .cell span { height: 18px; }
   .legend { padding: 8px 10px 12px; gap: 6px 22px; }
-  .card { gap: 22px; }
+  .body { gap: 18px; }
 }
 @media (max-width: 720px) {
   .events > span { grid-column: 1 / -1; padding-block: 6px; border-bottom: 1px solid var(--rule-2); }
