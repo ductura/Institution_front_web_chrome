@@ -28,6 +28,7 @@ export type VersionRead =
 
 export interface TimeMachinePort {
   versions(documentId: string): Promise<VersionsRead>;
+  older?(documentId: string, beforeRevision: number): Promise<VersionsRead>;
   compare(documentId: string, from: number, to: number): Promise<CompareRead>;
   /** One saved version's canonical document, only for reading (PIL-D7-POVIJEST). */
   version(documentId: string, revision: number): Promise<VersionRead>;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-KODIRANJE-GRADIVO: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { createRoot, type Root } from "react-dom/client";
@@ -66,12 +67,12 @@ describe("QualMaterialsPage in the browser", () => {
   it("says loading, error and empty as three different things", async () => {
     let d = apiOf({ "student.qual-materials.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noMaterials.title);
     d = apiOf({ "student.qual-materials.get": LIST([]) });
     await render(d.call);
     expect(text()).toContain(t.noMaterials.title);
-    expect(text()).not.toContain(t.unavailable);
+    expect(text()).not.toContain(besideRetry(t.unavailable));
   });
 
   it("goes to sign-in when the session is gone", async () => {
@@ -152,7 +153,7 @@ describe("QualMaterialsPage in the browser", () => {
     d = apiOf({ "student.qual-materials.get": LIST([ROW_A]), "student.qual-material.get": () => fail(503, "unavailable") });
     await render(d.call);
     await act(async () => { rowOf("Intervju A").click(); });
-    expect(text()).toContain(t.oneUnavailable);
+    expect(text()).toContain(besideRetry(t.oneUnavailable));
     expect(host.querySelector("[data-testid=material-text]")).toBeNull();
   });
 

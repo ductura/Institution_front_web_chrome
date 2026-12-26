@@ -44,3 +44,13 @@ it("never takes an undeclared body as a result", async () => {
   expect(feedStateOf({ active: true, createdAt: "jučer" })).toBeUndefined();
   expect(feedStateOf({ active: false, createdAt: AT })).toBeUndefined();
 });
+
+it("posts the chosen courses to their own route and tells a course that is not the caller's apart", async () => {
+  const ids = ["c0000000-0000-4000-8000-000000000001"];
+  const made = port(200, { active: true, createdAt: AT, path: PATH });
+  expect(await made.port.createForCourses(ids)).toEqual({ kind: "created", createdAt: AT, url: BASE + PATH });
+  expect(made.calls).toEqual(["POST /api/v1/student/calendar-feed/courses"]);
+  const gone = { error: "not_found", code: "not_found", messageKey: "errors.notFound", status: 404, requestId: "00000000-0000-4000-8000-000000009d0b" };
+  expect(await port(404, gone).port.createForCourses(ids)).toEqual({ kind: "notYours" });
+  expect(await port(200, {}).port.createForCourses(ids)).toEqual({ kind: "failed" });
+});

@@ -169,7 +169,7 @@ test("običan zadatak nema objavu, a privremenu grešku kriterija moguće je pon
   status = 503;
   await page.reload();
   await openWorkFolds(page);
-  await expect(form.getByText(teacher.unavailable)).toBeVisible();
+  await expect(form.getByText(teacher.unavailable.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
   expect(await form.getByRole("button", { name: teacher.publish }).count()).toBe(0);
   status = 404;
   const retried = expectDefinitionResponse(page, submitted.documentId, 404);
@@ -274,7 +274,7 @@ test("student provjerava objavu po identifikatoru rada, uz ponovni pokušaj i pr
     } });
   });
   await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
-  await expect(page.getByText(student.unavailable, { exact: true })).toBeVisible();
+  await expect(page.getByText(student.unavailable.replace(/ Pokušajte ponovno\.$/, ""), { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: student.heading })).toHaveCount(0);
   state = "ready";
   await page.getByRole("button", { name: student.retry, exact: true }).click();

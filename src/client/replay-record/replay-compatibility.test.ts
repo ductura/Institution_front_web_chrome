@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 
-import { recordV3 } from "./replay-compatibility.fixture";
+import { recordV1, recordV3, recordV4, recordV5 } from "./replay-compatibility.fixture";
 import { replayStepsFor } from "./replay-format";
 import { buildReplayPlayer } from "./replay-player";
 
@@ -33,4 +34,47 @@ it("replays both frozen v3 segments, including the citation and footnote later r
       content: [content.length ? { ...paragraph, content } : paragraph],
     });
   }
+});
+
+// The two v4 segments legitimately move from evidence schema v3 (citation-form)
+// to v2 (editor), while retaining a single step format throughout.
+it.each([
+  { version: 1, record: recordV1, text: "Miš", source: "composition", mark: "bold" },
+  { version: 4, record: recordV4, text: "Izvor", source: "citation-form", mark: "underline" },
+  { version: 5, record: recordV5, text: "Višak", source: "editor", mark: "strike" },
+])("replays frozen v$version text before and after the $mark mark", async ({ version, record, text, source, mark }) => {
+  const steps = replayStepsFor(record);
+  if (!steps) throw new Error("v" + version + " replay unavailable");
+  expect(steps.transactionFormat).toBe("ductus-edit-steps-v" + version);
+  const player = await buildReplayPlayer(record, steps);
+  if (!player.ok) throw new Error(player.reason);
+  expect(player.end).toBe("complete");
+  expect(player.total).toBe(2);
+
+  const nodeId = "00000000-0000-4000-8000-000000000000";
+  const evidence = { evidenceKind: "observed", blockIds: [nodeId] };
+  expect(player.entries).toEqual([
+    { entry: "change", change: { ...evidence, index: 1, kind: "insert", source, segment: 0 } },
+    { entry: "change", change: { ...evidence, index: 2, kind: "format", source: "editor", segment: version === 4 ? 1 : 0 } },
+  ]);
+  const attrs = { nodeId, ...(version >= 4 && { variantGroup: null }), ...(version === 5 && { align: null, indent: null }) };
+  const word = { type: "text", text };
+  for (const [index, content] of [[], [word], [{ ...word, marks: [{ type: mark }] }]].entries()) {
+    expect(player.documentAt(index), "change " + index).toEqual({
+      type: "doc",
+      ...(version >= 4 && { attrs: { sources: [], cover: null } }),
+      content: [{ type: "paragraph", attrs, ...(content.length > 0 && { content }) }],
+    });
+  }
+});
+
+it.each(["ductus-edit-steps-v5", "ductus-edit-steps-v99"])("rejects a v4 chain switching to %s", async (format) => {
+  const [first, last] = recordV4.segments;
+  const changed = last.replace("ductus-edit-steps-v4", format);
+  // Keep the head valid so a stale digest cannot mask a missing format check.
+  const head = { segmentCount: 2, segmentHash: createHash("sha256").update(changed).digest("hex") };
+  const record = { ...recordV4, segments: [first, changed], head };
+  const steps = replayStepsFor(record);
+  if (!steps) throw new Error("v4 replay unavailable");
+  expect(await buildReplayPlayer(record, steps)).toEqual({ ok: false, reason: "invalid_segment", segment: 1 });
 });

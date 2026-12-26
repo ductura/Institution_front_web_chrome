@@ -1,7 +1,7 @@
 /* The look of the student's pages, as Daniel approved it on "Moji zadaci" (25. 12. 2026.). One place for the page, its
    header, lists, the chosen item, the sheet of paper, buttons and facts; a page adds only what is its own. Colours come
    from the app's tokens; here are only the paper and the courses. */
-.root{--paper:#fcfbf8;--paper-ink:#242422;--paper-2:#6b6962;--paper-rule:#e2e0d9;--line:#ffffff17;--lift:#2a2a28;--picked:#343431;--shade:0 18px 40px -18px #000c,0 2px 6px #0005;
+.root{--paper:#fcfbf8;--paper-ink:#242422;--paper-2:#6b6962;--paper-rule:#e2e0d9;--line:var(--rule-2);--lift:var(--card);--picked:var(--selected);--shade:0 18px 40px -18px #000c,0 2px 6px #0005;
 --main-btn:var(--accent);--main-btn-h:var(--accent-hover);--main-btn-ink:var(--accent-ink);--serif:"Ductura Literata",Georgia,serif;--head:var(--appearance-head,"Ductura Literata",Georgia,serif);
 --mini:#e9e6de;--mini-fold:#c4c0b5;
 --c1:#8d7cf0;--c2:#3fb59b;--c3:#e0a043;--c4:#7ea6e4;--c5:#dc859f;--c6:#a9b660}
@@ -44,7 +44,7 @@
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs button{min-height:44px;padding:0 var(--tab-pad,12px);border:0;background:none;color:var(--ink-3);font-weight:500;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button:first-child{padding-left:10px}
-.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
 .tabs span{margin-left:5px;color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
 .items>:is(h3,h2:not(.sr)){padding:9px 10px 2px;color:var(--ink-3);font:500 13px/1.5 var(--ff-ui);letter-spacing:0}
 .row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,52px);padding:6px 10px;border:0;border-radius:10px;background:none;text-align:left}
@@ -161,3 +161,37 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 .pin{flex:none;--pin-size:36px;margin:-6px -10px -2px -14px}
 .list .panel .pin{margin-left:auto}
 @media(max-width:640.98px){.pin{--pin-size:44px}}
+/* A quiet action in a row: text with a gold arrow, no frame (STE-ZAD-1, STE-ZAD-2, STE-TJE-2). */
+.go{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:3px 0;border:0;background:none;color:var(--ink);font:500 13.5px/1.4 var(--ff-ui);text-align:left}
+.go svg{width:15px;height:15px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.go:hover{text-decoration:underline;text-underline-offset:.25em}
+/* The line above a list: the filter on the left, its actions on the right. */
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;min-height:40px;padding:0 10px;border-bottom:1px solid var(--line)}
+.tools>:last-child:not(:first-child){margin-left:auto}
+.seg{display:flex;gap:14px}
+.seg button{min-height:34px;padding:0;border:0;background:none;color:var(--ink-3);font:500 13px/1.4 var(--ff-ui)}
+.seg button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:.45em;text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.fresh{margin-left:7px;color:var(--accent);font-size:12px;font-weight:600;vertical-align:1px}
+.arrange li{display:flex;align-items:center;gap:6px;min-height:46px;padding:0 4px;border-bottom:1px solid var(--line)}
+.arrange li[data-dragged]{background:var(--picked)}
+.arrange strong{flex:1;font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.arrange button{display:grid;place-items:center;flex:none;width:40px;height:44px;padding:0;border:0;background:none;color:var(--ink-2)}
+.arrange button:disabled{opacity:.3;cursor:default}
+.arrange svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.arrange .grip{cursor:grab;touch-action:none}
+@media(max-width:640.98px){.go,.seg button{min-height:44px}}
+
+/* Izgled A (26. 12. 2026.): the date over the title, rows on thin lines, no grey fills or frames. */
+.root[data-plain] .mz h1{font-size:36px}
+.root[data-plain] .mz>header div{display:flex;flex-direction:column-reverse}
+.root[data-plain] .mz>header div p{margin:0 0 6px}
+.root[data-plain] .btn:not(.main){border-color:transparent;background:none}
+.root[data-plain] .btn:not(.main):hover{text-decoration:underline;text-underline-offset:.25em}
+.root[data-plain] .find{padding:0 2px;border-width:0 0 1px;border-radius:0;background:none}
+.root[data-plain] .tabs button[aria-pressed=true]{border-color:var(--accent)}
+.root[data-plain] .row{min-height:var(--row-h,56px);border-bottom:1px solid var(--line);border-radius:0;background:none}
+.root[data-plain] .row:hover strong{text-decoration:underline;text-underline-offset:.2em}
+.root[data-plain] .row[aria-expanded=true]{box-shadow:inset 2px 0 0 var(--accent)}
+@media(max-width:640.98px){.root[data-plain] .mz h1{font-size:29px}}
+a.go{text-decoration:none;color:var(--ink)}
+a.go:hover{text-decoration:underline}

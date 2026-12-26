@@ -61,6 +61,13 @@ describe("time machine real port (PIL-D7-POVIJEST)", () => {
     expect(versionText(JSON.stringify({ nodes: [] }))).toEqual({ kind: "ready", blocks: [] });
   });
 
+  it("reads older versions before the requested revision using the same API", async () => {
+    const fetchImpl = serving({ "/api/v1/works/rad-1/versions": { versions: [], nextBeforeRevision: null } });
+    const port = clientTimeMachinePort(createApi({ baseUrl, fetchImpl }));
+    await expect(port.older!("rad-1", 5)).resolves.toEqual({ kind: "ready", versions: [] });
+    expect(String(fetchImpl.mock.calls[0]![0])).toBe(baseUrl + "/api/v1/works/rad-1/versions?beforeRevision=5");
+  });
+
   it("says that older versions exist when the server names the next page", async () => {
     const fetchImpl = serving({
       "/api/v1/works/rad-1/versions": { versions: [{ kind: "checkpoint", revision: 5, savedMinute: "2026-11-18T08:30:00.000Z" }], nextBeforeRevision: 5 },
