@@ -103,6 +103,26 @@ export const homeText = {
     // STE-ZAD-2: the mark of a task not shown before, the line for the hidden submitted works and the own order.
     doneForms: ["gotov", "gotova", "gotovih"] as readonly [string, string, string],
     moved: "{title} je sada na mjestu {n} od {total}.",
+    // STE-ZAD-1: the filter of the open tasks and the window of the instructions.
+    filterLabel: "Koji zadaci",
+    thisWeek: "Samo ovaj tjedan",
+    every: "Sve",
+    noneThisWeek: "Ovaj tjedan nema roka koji čeka.",
+    showEvery: "Prikaži sve",
+    openInstructions: "Otvori upute", moreAbout: "Više o zadatku", lessAbout: "Manje o zadatku",
+    instructionsFor: "Upute: {title}",
+    // STE-ZAD-2: "Novo", the hidden submitted works and the own order.
+    fresh: "Novo",
+    hideDone: "Sakrij gotove",
+    showDone: "Prikaži",
+    arrange: "Poredaj",
+    arranged: "Gotovo",
+    arrangeHint: "Povuci za ručku ili koristi strelice. Redoslijed ostaje na ovom uređaju.",
+    ownOrder: "Tvoj redoslijed",
+    byDue: "Vrati po roku",
+    handle: "Premjesti: {title}",
+    moveUp: "Pomakni gore: {title}",
+    moveDown: "Pomakni dolje: {title}",
     showMatches: "Prikaži rezultate ({count})",
     deadlineForms: ["rok", "roka", "rokova"] as readonly [string, string, string],
     // DIZ-ZADACI-STATUS: above the list while the work states are not known.
@@ -222,6 +242,17 @@ export const homeText = {
       add: "Dodaj u plan",
       later: "Ne sada",
       added: "Dani su dodani u plan zadatka. Plan ne mijenja rok.",
+    },
+    // STE-TJE-2: moving a step to another day, and the week on paper.
+    move: {
+      handle: "Premjesti korak na drugi dan: {text}",
+      open: "Prebaci",
+      openFor: "Prebaci korak: {text}",
+      tomorrow: "Na sutra",
+      spread: "Rasporedi do roka",
+      moved: "Korak „{text}” je prebačen: {day}. Rok se ne mijenja.",
+      spreadDone: "Koraci zadatka „{title}” raspoređeni su do roka. Rok se ne mijenja.",
+      print: "Ispiši tjedan",
     },
     // Unfinished steps of the plan whose day has passed.
     leftover: {

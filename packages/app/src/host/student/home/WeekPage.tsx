@@ -34,6 +34,8 @@ import { ProposalStrip, useProposal } from "./WeekProposal";
 import { DayCard, inDays, NearDays, type WeekDesk as Desk } from "./WeekDay";
 import { deadlinesAfter, itemsByDay, withoutDone } from "./week-items";
 import { useMonth } from "./WeekMonth";
+import { useMoves } from "./WeekMove";
+import { WeekPrint } from "./WeekPrint";
 import styles from "./WeekPage.module.css";
 
 const w = t.week;
@@ -124,7 +126,8 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
   const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
   const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
   const slots = useMemo(() => courseSlots(allRows.map((row) => row.course)), [allRows]);
-  const desk: Desk = { rows: allRows, plans: allPlans, unsaved, slots, today: todayDay, now, base, toggle, proposed: proposal.byDay };
+  const moves = useMoves(todayDay);
+  const desk: Desk = { moves, rows: allRows, plans: allPlans, unsaved, slots, today: todayDay, now, base, toggle, proposed: proposal.byDay };
   // Bucket the visible week and both shortcuts together so every deadline is converted only once.
   const { items, near } = useMemo(() => {
     const visible = monthly ? [] : days;
@@ -160,7 +163,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
     setMonthly(toMonth);
   };
   return (
-    <LookPage title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", weekTitle(start))}</span>}
+    <LookPage plain title={w.heading} sub={<span aria-live="polite">{monthly ? month.title : w.weekOf.replace("{title}", weekTitle(start))}</span>}
       actions={monthly
         ? <Stepper label={w.monthNav} previous={[w.previousMonth, month.previous]} next={[w.nextMonth, month.next]} now={[w.thisMonth, () => month.go(todayDay, false)]} here={month.current} />
         : <Stepper label={w.nav} previous={[w.previous, () => setStart(addDays(start, -7))]} next={[w.next, () => setStart(addDays(start, 7))]} now={[w.thisWeek, () => setStart(thisWeek)]} here={start === thisWeek} />}>
@@ -171,9 +174,11 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
         </div>
         <div className={styles.tools}>
           <NearDays entries={near} go={(day, tapped) => { if (monthly) month.go(day, tapped); else showDay(day); }} />
+          {monthly ? null : <WeekPrint title={w.weekOf.replace("{title}", weekTitle(start))} days={items} now={now} />}
           <Checkbox label={w.showCompleted} checked={completed} onChange={(event) => setCompleted(event.currentTarget.checked)} />
         </div>
       </div>
+      <p role="status" className={look.sr}>{moves.said}</p>
       <LeftoverStrip left={left} today={todayDay} toggle={toggle} />
       <ProposalStrip proposal={proposal} slots={slots} />
       {monthly ? month.body : (
@@ -243,5 +248,5 @@ export function WeekPage() {
   } else if (read.kind === "denied") return <StudentDenied base={base} />;
   else if (read.kind === "unavailable") body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   else return <WeekDesk rows={counted} now={now} base={base} />;
-  return <LookPage title={w.heading}><div className={look.state}>{body}</div></LookPage>;
+  return <LookPage plain title={w.heading}><div className={look.state}>{body}</div></LookPage>;
 }

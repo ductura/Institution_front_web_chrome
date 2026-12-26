@@ -15,6 +15,8 @@ export type ChapterDifference = {
   moved: boolean;
   /** A formula differs; its notation is not counted as characters. */
   formula: boolean;
+  /** Paired by block id across the entire work, listed in the second version's chapter. */
+  formulas: { id: string; first: string; second: string; sameChapter: boolean }[];
   /** Counted characters stand in a table, footnote or description, which the page shows without a mark. */
   unmarked: boolean;
   changed: boolean;
@@ -52,6 +54,20 @@ const formulasOf = (nodes: Nodes) => JSON.stringify(nodes.flatMap((node) => {
   if (rich?.type === "formula") return [rich.tex];
   return rich && "children" in rich ? rich.children.flatMap((child) => child.type === "inlineFormula" ? [child.tex] : []) : [];
 }));
+
+// A repeated id anywhere in the work, even on a different kind of block, is ambiguous.
+// Inline formulas have no block id of their own.
+function uniqueFormulas(nodes: Nodes) {
+  const seen = new Set<string>();
+  const formulas = new Map<string, string>();
+  for (const node of nodes) {
+    if (seen.has(node.id)) { formulas.delete(node.id); continue; }
+    seen.add(node.id);
+    const block = replayRichBlock(node);
+    if (block?.type === "formula" && node.id && block.id === node.id) formulas.set(node.id, block.tex);
+  }
+  return formulas;
+}
 
 const characters = (nodes: Nodes, highlights: ReadonlyMap<string, Highlight[]>, textOf: (node: DocumentNodeV3) => string) => nodes.reduce((sum, node) => {
   const ranges = highlights.get(node.id);
@@ -91,18 +107,28 @@ export function chapterDifferences(before: Nodes, after: Nodes, differences: Ret
     else order.splice(++previous, 0, key);
   }
   const moved = movedChapters(left, right);
+  const firstFormulas = uniqueFormulas(before);
+  const secondFormulas = uniqueFormulas(after);
   const extras = compareText(before, after, extraText);
   return order.map((key) => {
     const a = left.get(key)?.nodes ?? [];
     const b = right.get(key)?.nodes ?? [];
     const edited = a.length !== b.length || a.some((node, i) => !sameNode(node, b[i]));
+    const originalIds = new Set(a.map(node => node.id));
+    const formulas = edited ? b.flatMap(({ id }) => {
+      const first = firstFormulas.get(id);
+      const second = secondFormulas.get(id);
+      return first !== undefined && second !== undefined && first !== second
+        ? [{ id, first, second, sameChapter: originalIds.has(id) }] : [];
+    }) : [];
     const extraAdded = characters(b, extras.right, extraText);
     const extraRemoved = characters(a, extras.left, extraText);
     return {
       key, label: (right.get(key) ?? left.get(key))!.label, before: a, after: b,
       added: characters(b, differences.right, nodeText) + extraAdded,
       removed: characters(a, differences.left, nodeText) + extraRemoved,
-      edited, moved: moved.has(key), formula: edited && formulasOf(a) !== formulasOf(b), unmarked: extraAdded + extraRemoved > 0,
+      edited, moved: moved.has(key), formulas, formula: edited && (formulas.length > 0 || formulasOf(a) !== formulasOf(b)),
+      unmarked: extraAdded + extraRemoved > 0,
       changed: edited || moved.has(key),
     };
   });

@@ -131,8 +131,9 @@ describe("N13Extensions requests inbox", () => {
     await click(late!, t.review);
     await click(late!, q.approve);
     expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "approve", reasonId: "technical", response: "" });
+    await set(late!.querySelector("textarea")!, "Ogledni razlog.");
     await click(late!, q.decline);
-    expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "decline", response: "" });
+    expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "decline", response: "Ogledni razlog." });
   });
 
   it("keeps the row's actions as quiet text; the arrow only while the action opens the decision (ARH-E1)", async () => {
@@ -201,13 +202,17 @@ describe("N13Extensions requests inbox", () => {
     expect(decideRequest).not.toHaveBeenCalled();
   });
 
-  it("declines without a reason; the note follows the server's answer", async () => {
+  it("declines only with a written reason; the note follows the server's answer", async () => {
     const declined = REQ("r-1", "s-1", { state: "declined" });
     const decideRequest = vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "odluceno", request: declined }));
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })), decideRequest });
     await click(rows(host)[0]!, t.review);
     await click(rows(host)[0]!, q.decline);
-    expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "decline", response: "" });
+    expect(rows(host)[0]!.querySelector("[role=alert]")?.textContent).toBe(q.needResponse);
+    expect(decideRequest).not.toHaveBeenCalled();
+    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog odbijanja.");
+    await click(rows(host)[0]!, q.decline);
+    expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "decline", response: "Ogledni razlog odbijanja." });
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.declined);
   });
 
@@ -217,6 +222,7 @@ describe("N13Extensions requests inbox", () => {
       decideRequest: vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "nepoznato" })),
     });
     await click(rows(host)[0]!, t.review);
+    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
     await click(rows(host)[0]!, q.decline);
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.unknown);
     expect(rows(host)).toHaveLength(1);
@@ -239,6 +245,7 @@ describe("N13Extensions requests inbox", () => {
     const readRequests = vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] }));
     const { host } = await mount({ readRequests, decideRequest: vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "greska", code: "already_decided" })) });
     await click(rows(host)[0]!, t.review);
+    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
     await click(rows(host)[0]!, q.decline);
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.alreadyDecided);
     expect(readRequests.mock.calls.length).toBe(2);
