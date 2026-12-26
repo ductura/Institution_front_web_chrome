@@ -1,7 +1,7 @@
 // R-139: the state of the work kept before an import. The name says what was kept, never that the import was done.
 export const importPointHr = {
   name: "Prije uvoza",
-  note: "Ako rad već ima spremljenu verziju, u povijesti dobiva naziv „Prije uvoza”. Ako verzija već ima naziv, on ostaje.",
+  note: "Zadnja verzija rada na poslužitelju u povijesti dobiva naziv „Prije uvoza”. Ako već ima naziv, zadržava ga.",
   readOnly: "Rad više nije moguće uređivati. Uvoz nije potvrđen.",
   notInserted: "Poslužitelj je potvrdio uvoz, ali tekst nije umetnut u rad.",
   changed: "Rad se promijenio tijekom spremanja. Tekst nije uvezen. Ponovno provjerite rad i pokušajte ponovno.",

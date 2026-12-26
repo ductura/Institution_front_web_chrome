@@ -127,7 +127,7 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await fromMenu(page, "Uvezi Word ili tekst");
     await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
     await press(page, "Pregledaj uvoz");
-    await expect(dialog.getByText("Ako rad već ima spremljenu verziju, u povijesti dobiva naziv „Prije uvoza”. Ako verzija već ima naziv, on ostaje.")).toBeVisible();
+    await expect(dialog.getByText("Zadnja verzija rada na poslužitelju u povijesti dobiva naziv „Prije uvoza”. Ako već ima naziv, zadržava ga.")).toBeVisible();
     await press(page, "Potvrdi uvoz");
     await expect(dialog.getByRole("alert")).toHaveText("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
     if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/r139.png` });
