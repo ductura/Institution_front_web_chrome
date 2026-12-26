@@ -48,7 +48,7 @@ export default function StudentReplay({ Openings, documentId, title = null, sess
   return (
     <>
       {body}
-      {outcome.kind === "ok" && Openings && <Openings key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
+      {outcome.kind === "ok" && Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>
