@@ -114,3 +114,40 @@ it("imports a one-line BibTeX entry and never the file read before the current o
   expect(call).toHaveBeenCalledTimes(1);
   expect(call).toHaveBeenCalledWith("student.work-sources.import.post", expect.objectContaining({ body: { format: "bibtex", text: one } }));
 });
+
+const xmlBook = `<record><ref-type name="Book">6</ref-type>
+  <contributors><authors><author>Čović, Ana</author><author>Udruga,</author></authors></contributors>
+  <titles><title><style face="italic">Grad</style> &amp; voda</title></titles>
+  <dates><year>2025</year></dates><publisher>More</publisher><pub-location>Split</pub-location>
+  <electronic-resource-num>https://doi.org/10.1000/example</electronic-resource-num>
+  <notes>Privatno</notes><urls><related-urls><url>file:///local</url></related-urls></urls></record>`;
+
+it("previews EndNote and sends only the bibliographic fields as CSL after confirmation", async () => {
+  const call = vi.fn(async () => ok({ imported: [{}], duplicates: [], rejected: [] }));
+  const host = mount(call as unknown as LiteratureCall);
+  await choose(host, "izvori.xml", `<xml><records>${xmlBook}</records></xml>`);
+  expect(host.textContent).toContain(t.endNoteDetected);
+  expect(host.textContent).toContain("Grad & voda");
+  expect(call).not.toHaveBeenCalled();
+  await act(async () => { button(host, t.run).click(); });
+  expect(call).toHaveBeenCalledWith("student.work-sources.import.post", expect.objectContaining({
+    body: { format: "csl-json", text: JSON.stringify([{ type: "book", title: "Grad & voda",
+      author: [{ family: "Čović", given: "Ana" }, { literal: "Udruga" }], editor: [],
+      issued: { "date-parts": [[2025]] }, publisher: "More", "publisher-place": "Split", DOI: "10.1000/example" }]) },
+  }));
+});
+
+it("refuses broken XML, document types, unsupported records and excessive lists before sending", async () => {
+  const call = vi.fn();
+  const host = mount(call as unknown as LiteratureCall);
+  for (const [xml, message] of [
+    ["<records>", t.invalidEndNote], ["<!DOCTYPE records><records/>", t.invalidEndNote],
+    [`<records>${xmlBook}<record><ref-type name="Unknown"/></record></records>`, t.unsupportedEndNote(2)],
+    [`<records>${"<record/>".repeat(501)}</records>`, t.endNoteLimit(500)],
+  ] as const) {
+    await choose(host, "izvori.xml", xml);
+    expect(host.textContent).toContain(message);
+    expect(button(host, t.run).disabled).toBe(true);
+  }
+  expect(call).not.toHaveBeenCalled();
+});

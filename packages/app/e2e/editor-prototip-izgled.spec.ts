@@ -931,7 +931,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-OGL-5 (sample `sourcesPane`): the actions are a stack above the list, not buttons on the search row any more.
     const panel = page.locator("[data-panel-scroll]");
     await expect(panel.getByRole("button", { name: "Novi izvor", exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^Uvezi BibTeX/u })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Uvezi izvore", exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Dodaj izvor", exact: true })).toBeVisible();
   });
   for (const theme of ["dark", "light"] as const) {
