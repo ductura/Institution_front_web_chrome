@@ -12,7 +12,8 @@
 .rail section li>a{display:inline-flex;align-items:center;gap:5px;color:var(--ink);text-decoration:none}
 .rail section li>a:hover{text-decoration:underline;text-underline-offset:.25em}
 .rail section li>span{display:block;font-size:12.5px}
-.rail dl{display:grid;gap:6px;margin:0 0 10px}
+.rail dl{display:grid;gap:4px;margin:0 0 8px}
+.rail dl>div{display:flex;gap:6px}
 .rail dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;padding-bottom:6px}
@@ -29,8 +30,11 @@
 .news article>p:not(:global(.meta)){margin-top:4px}
 
 /* Ostali dijelovi */
-.section{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
-.section>.head{padding-bottom:10px}
+.section{margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.section>.head{padding-bottom:6px}
+/* What has no section: a part that did not load, and the parts not published yet. */
+.line{margin-top:18px}
+.line+.line{margin-top:6px}
 .section h3{font:600 13.5px/1.5 var(--ff-ui);letter-spacing:0}
 
 .syllabus{display:grid;grid-template-columns:1fr 1fr;gap:20px 36px;font-size:14px;line-height:1.55}
@@ -77,18 +81,25 @@
 
 @media(max-width:1160px){
 .course{grid-template-columns:minmax(0,1fr)}
-.rail{grid-column:1;grid-row:auto;height:auto;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+.rail{grid-column:1;grid-row:auto;height:auto;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .rail>div{position:static;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.rail nav ul{columns:2}
 }
 @media(max-width:640.98px){
 .syllabus{grid-template-columns:minmax(0,1fr)}
 .syllabus ol li{grid-template-columns:26px minmax(0,1fr)}.syllabus ol span{grid-column:2}
-.rail nav a,.rail section li>a{display:flex;align-items:center;min-height:44px}
-.rail section li>span{margin-top:-10px}
+.section{margin-top:20px;padding-top:12px}
+/* The index is one strip that scrolls to the side; a link and its note share a row and the facts run in the line. */
+.rail{margin-top:14px;padding-top:4px}
+.rail>div{grid-template-columns:minmax(0,1fr);gap:4px}
+.rail nav>h3,.rail section[aria-label]>h3{display:none}
+.rail nav ul{display:flex;gap:0 20px;overflow-x:auto;scrollbar-width:none}
+.rail nav li{flex:none}
+.rail nav a,.rail section li>a{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+.rail section li{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:0}
+.rail dl{display:flex;flex-wrap:wrap;gap:2px 18px;margin:4px 0 2px}
 .points small{display:none}
 .table :is(td,th+th){box-shadow:none}
-.rail nav ul{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
-.rail dl{grid-template-columns:1fr 1fr}
 .grades li{flex-basis:40%;padding:6px 14px 6px 0;border:0}
 }
 
@@ -99,10 +110,30 @@
 .consults button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; background: none; font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
 .consults button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .consults svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; }
-/* STE-KOL-2: the student's own marks of the course, one line above the page. */
-.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; color: var(--ink-3); font-size: 13px; }
+/* STE-KOL-2: the student's own marks of the course, one line above the page; the colours open under it. */
+.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; color: var(--ink-3); font-size: 13px; }
 .star { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); }
 .star > span { color: var(--accent); font-size: 17px; }
-.marks label { display: inline-flex; align-items: center; gap: 8px; }
-.marks select { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--lift); color: var(--ink); font: inherit; }
-.swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+.star > svg { width: 14px; height: 14px; fill: none; stroke: var(--ink-3); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.star[aria-expanded="true"] > svg { rotate: 180deg; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.palette { flex: 1 1 100%; display: grid; grid-template-rows: 0fr; visibility: hidden; --open-time: 0s; }
+.marks[data-open] .palette { grid-template-rows: 1fr; visibility: visible; }
+.palette > div { display: flex; overflow: hidden; margin-inline-start: -12px; }
+.palette label { display: block; }
+.palette input { appearance: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; border-radius: 50%; cursor: pointer; }
+.palette input::before { content: ""; width: 20px; height: 20px; border: 2px solid var(--c); border-radius: 50%; background: var(--c); }
+/* The course's own colour, before any choice, is a ring. */
+.palette label:first-child input::before { background: none; }
+.palette input:checked::before { outline: 1.5px solid var(--ink); outline-offset: 3px; }
+.marks[data-open] .palette input:focus-visible { outline-offset: -3px; }
+@media (max-width: 640.98px) {
+  .marks > p { display: none; }
+  .marks[data-open] > p { display: block; order: 1; flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-display-motion="reduce"],[data-animation="off"],[data-animation="less"],[data-look="Focus"])) .palette { --open-time: 140ms; }
+  :global(html:not([data-display-motion="reduce"],[data-animation="off"],[data-animation="less"],[data-look="Focus"])) .marks[data-open] .palette { --open-time: 210ms; }
+  .palette { transition: grid-template-rows var(--open-time) var(--motion-ease), visibility var(--open-time); }
+  .marks[data-open] .palette { transition-property: grid-template-rows; }
+}

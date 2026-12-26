@@ -113,7 +113,8 @@ export const coursePageText = {
   star: "Označi zvjezdicom",
   starred: "Označen zvjezdicom",
   color: "Boja kolegija",
-  colorDefault: "Zadana",
+  colorChosen: "Boja: {name}",
+  colorDefault: "Zadana boja",
   colors: ["Ljubičasta", "Zelena", "Oker", "Plava", "Ružičasta", "Maslinasta"] as readonly string[],
   marksNote: "Vidite ih samo Vi. Ostaju spremljene na uređaju, u ovom pregledniku.",
   // STE-KOL-1.
@@ -141,6 +142,8 @@ export const coursePageText = {
   // DIZ-KOLEGIJ-STRANICA: the same name as the teacher's „Elementi provjere”.
   elements: "Elementi provjere",
   passingEmpty: "Nositelj kolegija još nije upisao kako se kolegij polaže. Kad ga upiše, ovdje ćete vidjeti elemente provjere, uvjete i ljestvicu ocjena.",
+  // Daniel 26. 12.: one line for the parts the teacher has not published yet.
+  notYet: { text: "Nastavnik još nije objavio {list}.", nor: "ni", plan: "tjedni plan nastave", syllabus: "silabus", passing: "način polaganja" },
   element: "Element",
   noThreshold: "nema",
   total: "Ukupno",
