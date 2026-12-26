@@ -276,7 +276,6 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
-  "ductura.editor.edit-place.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",

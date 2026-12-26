@@ -942,7 +942,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "jumpPage" && editor) requestPageJump(editor);
         else if (id === "pageFormat") setDialog("pageFormat");
-        else if (id === "resumeEdit") { if (!resumeEdit()) toast("U ovoj kartici još nema dostupnog mjesta pisanja."); }
+        else if (id === "resumeEdit") { if (!resumeEdit()) toast("Još nema zapamćenog mjesta pisanja."); }
         else if (id === "formatMarks") writingView.toggleMarks();
         else if (id === "compactGaps") writingView.toggleCompact();
         else if (id === "viewPages") togglePages();

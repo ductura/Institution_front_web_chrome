@@ -61,6 +61,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
   "ductura.resume.",
+  // ED-POB-10: the block and offset of the last edit in each work, no text (packages/app/src/host/editor/writing-view/last-edit.ts).
+  "ductura.editor.edit-place.",
   // STE-RAD-1, STE-KOL-2: own tags of works, star and colour of courses (packages/app/src/host/student/courses/study-marks.ts).
   "ductura.study-marks.v1",
 ];
@@ -91,6 +93,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.read-voice.v1",
   "ductura.editor.typewriter.v1",
   "ductura.editor.simple-view.v1",
+  // ED-POB-09: when this browser was last asked to keep its storage for good (src/components/editor/durable-storage.ts).
+  "ductura.editor.storage-asked.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",

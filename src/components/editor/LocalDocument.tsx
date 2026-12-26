@@ -82,6 +82,7 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { keepStorage } from "./durable-storage";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
 import { KeyPaceWatch } from "./origin/key-pace-watch";
@@ -469,6 +470,7 @@ export function LocalDocumentProvider({
   const dirtyRef = useRef(false);
   // The author changed the text of this saver; a sheet only opened never asks before the page closes.
   const typedRef = useRef(false);
+  const storageAskedRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -565,7 +567,14 @@ export function LocalDocumentProvider({
       dirtyRef.current = true;
       typedRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => {
+        flushRef.current();
+        // ED-POB-09: once per opened work, for the author's own text; the faculty's skeleton is not (see typedRef).
+        if (markTag !== null && typedRef.current && !storageAskedRef.current) {
+          storageAskedRef.current = true;
+          void keepStorage();
+        }
+      }, DEBOUNCE_MS);
       timerRef.current = timer;
       // The final keyboard update can arrive after visibilitychange. A phone
       // may suspend the 400 ms timer. Finish the transaction first, then

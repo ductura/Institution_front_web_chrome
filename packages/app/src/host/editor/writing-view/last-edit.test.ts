@@ -89,3 +89,55 @@ it("forgets the previous paragraph after typing in an atom cell or an unaddressa
     sessionStorage.removeItem(key);
   }
 });
+
+it("ED-POB-10: a closed browser finds the place again, and a sign-out leaves nothing to come back", () => {
+  const key = "ductura.editor.edit-place.example";
+  const dom = document.createElement("div");
+  document.body.append(dom);
+  let update = () => {};
+  let resume: () => boolean = () => false;
+  const at: number[] = [];
+  const chain = { focus: () => chain, setTextSelection: (pos: number) => { at.push(pos); return chain; }, scrollIntoView: () => chain, run: () => true };
+  const editor = {
+    state: EditorState.create({ doc, selection: TextSelection.create(doc, 5) }),
+    view: { dom }, isEditable: true, isFocused: true, chain: () => chain,
+    on: (_name: string, fn: () => void) => { update = fn; },
+    off: () => {},
+  };
+  function Fixture() {
+    resume = useLastEdit(editor as unknown as Editor, "example", true);
+    return null;
+  }
+  const open = () => {
+    const root = createRoot(document.createElement("div"));
+    flushSync(() => root.render(createElement(Fixture)));
+    return root;
+  };
+  let root = open();
+  try {
+    update();
+    editor.state = EditorState.create({ doc, selection: TextSelection.create(doc, 8) });
+    update();
+    // Inside one block the device waits for the page to be left; the tab has every letter.
+    expect(localStorage.getItem(key)).toBe(JSON.stringify({ block: "body", offset: 4 }));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem(key)).toBe(JSON.stringify({ block: "body", offset: 7 }));
+    flushSync(() => root.unmount());
+    sessionStorage.clear();
+    root = open();
+    expect(resume()).toBe(true);
+    expect(at).toEqual([8]);
+
+    update();
+    sessionStorage.clear();
+    localStorage.clear();
+    window.dispatchEvent(new Event("pagehide"));
+    flushSync(() => root.unmount());
+    expect(localStorage.length).toBe(0);
+  } finally {
+    flushSync(() => root.unmount());
+    dom.remove();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
