@@ -49,7 +49,7 @@ function FootnotePreview({ target, title, focus, onLeave = target.onDismiss, chi
 
 export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   const note = props.mode === "insert" ? null : props.note;
-  const [editing, setEditing] = useState(props.mode === "insert");
+  const [editing, setEditing] = useState(props.mode === "insert" || props.preview?.edit === true);
   const [text, setText] = useState(note?.text ?? "");
   const [error, setError] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
