@@ -51,7 +51,7 @@ describe("PrepPanel", () => {
     await click(host, t.prep.make);
     const button = [...host.querySelectorAll("button")].find(b => b.textContent === t.prep.send)!;
     const notice = document.getElementById(button.getAttribute("aria-describedby")!)!;
-    expect(notice.textContent).toContain("Vi i svi nastavnici ovog zadatka");
+    expect(notice.textContent).toBe("Poruku uz rad možete čitati Vi i nastavnici s pristupom radu. Ako se dokument dijeli s timom, poruku mogu čitati i drugi članovi tima.");
     expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
     act(() => { button.click(); button.click(); });

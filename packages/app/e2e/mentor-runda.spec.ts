@@ -112,7 +112,7 @@ for (const width of [390, 1280]) {
       await expect(area).toHaveValue(/izmijenjeno odlomaka: 1/);
       await expect(area).toHaveValue(/✓ Ogledno: nova literatura/);
       await area.fill("Priprema za konzultacije\nOgledno: dopunio sam zaključak.");
-      const audience = "Ako pošaljete pripremu, poruku možete pročitati Vi i svi nastavnici ovog zadatka.";
+      const audience = "Poruku uz rad možete čitati Vi i nastavnici s pristupom radu. Ako se dokument dijeli s timom, poruku mogu čitati i drugi članovi tima.";
       await expect(prep.getByText(audience)).toBeVisible();
       const send = prep.getByRole("button", { name: "Pošalji poruku uz rad", exact: true });
       await expect(send).toHaveAccessibleDescription(audience);

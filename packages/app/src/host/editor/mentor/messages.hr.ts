@@ -80,7 +80,7 @@ export const mentorCardHr = {
     empty: "Priprema još nije složena. Odaberite „Složi iz rada”.",
     making: "Slažem pripremu iz Vašeg rada…",
     edit: "Tekst pripreme (možete ga promijeniti prije slanja)",
-    audience: "Ako pošaljete pripremu, poruku možete pročitati Vi i svi nastavnici ovog zadatka.",
+    audience: "Poruku uz rad možete čitati Vi i nastavnici s pristupom radu. Ako se dokument dijeli s timom, poruku mogu čitati i drugi članovi tima.",
     send: "Pošalji poruku uz rad",
     sending: "Šaljem…",
     sent: "Priprema je poslana kao poruka uz rad.",
