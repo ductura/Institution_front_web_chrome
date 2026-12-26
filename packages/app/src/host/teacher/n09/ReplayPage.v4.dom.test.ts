@@ -219,6 +219,36 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(current()).toBe(true);
   });
 
+  it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const set = (tex: string): V4Edit => state => state.tr.replaceWith(2, state.doc.content.size,
+      state.schema.nodes.formula!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex }));
+    serveV4(SESSIONS, await buildRecordV4([[set("x")], [set("x+1")]]));
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.barCompareLabel}"]`)!.click());
+    const controls = host.querySelector<HTMLElement>(`[data-rp-window] [aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(first!, "1");
+    choose(second!, "2");
+    const summary = controls.querySelector("summary")!;
+    expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
+    expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
+    choose(first!, "2");
+    expect(controls.querySelector("details")).toBeNull();
+  });
+
   it.each([
     ["teacher", true], ["student", true], ["teacher", false], ["student", false],
   ] as const)("%s: compares the state before the next session (resumed: %s)", async (role, resumed) => {

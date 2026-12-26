@@ -79,3 +79,21 @@ it("says that a formula differs instead of counting its notation", () => {
   expect(compare(inline("x"), inline("y"))[0]).toMatchObject({ changed: true, formula: true });
   expect(compare(formula("a+b"), formula("a+b"))[0]).toMatchObject({ changed: false, formula: false });
 });
+
+it("pairs changed standalone formulas by unique id across the whole work, never position", () => {
+  const formula = (id: string, tex: string) => rich({ type: "formula", id, tex })[0]!;
+  const a = formula(ID.formula, "a"), b = formula(ID.text, "b");
+  const x = formula(ID.formula, "x"), y = formula(ID.text, "y");
+  expect(compare([a, b], [y, x])[0]?.formulas).toEqual([
+    { id: ID.text, first: "b", second: "y", sameChapter: true },
+    { id: ID.formula, first: "a", second: "x", sameChapter: true },
+  ]);
+  const heading = block("h", "Kraj", "heading");
+  for (const [first, second] of [
+    [[a], [a]], [[a], [b]], [[a], []], [[], [b]],
+    [[a, heading, a], [x]], [[a], [x, heading, block(ID.formula, "Isto")]],
+  ] as const) {
+    expect(compare([...first], [...second]).flatMap(c => c.formulas)).toEqual([]);
+  }
+  expect(compare([a, heading], [heading, x])[1]?.formulas[0]?.sameChapter).toBe(false);
+});
