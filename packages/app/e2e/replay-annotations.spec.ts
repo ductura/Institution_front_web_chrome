@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { axe, settle } from "./a11y/check";
 import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { annotatedReplay, interruptedReplay, serveReplay, FIRST_PART, OWN_TEXT, SECOND_PART,
-  SESSION_TAG, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
+  SESSION_TAG, PASTE_TEXT, PASTE_THRESHOLD, type ReplayRole } from "./fixtures/replay-annotations";
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", locale: "hr-HR", timezoneId: "Europe/Zagreb" });
 /* Chromium repaints only what changed, so an antialiased rounded corner keeps traces of how the page got there
@@ -146,6 +147,27 @@ for (const role of ["student", "teacher"] as const) {
       expect(served.seen.summaries).toBe(0);
     });
   }
+
+  test(role + ": a step that cannot produce the recorded text stops replay at the named part", async ({ page }) => {
+    const fixture = await annotatedReplay();
+    const segments = [...fixture.record.segments];
+    // The bytes agree with the head. Only applying the last step reveals that its result
+    // disagrees with the recorded document, after a valid first page.
+    const changed = PASTE_TEXT.replace("Ogledna", "Izmjena");
+    expect(segments[2]).toContain(PASTE_TEXT);
+    segments[2] = segments[2]!.replace(PASTE_TEXT, changed);
+    const head = { segmentCount: segments.length, segmentHash: createHash("sha256").update(segments[2]).digest("hex") };
+    const { path, seen } = await serveReplay(page, role, { ...fixture, record: { ...fixture.record, segments, head } });
+    await page.goto(path + "?promjena=2");
+    const warning = page.getByRole("main").getByRole("alert").filter({ hasText: "Prvo neslaganje je u dijelu 3 od 3." });
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText("To govori samo o zapisu, ne o tome kako je rad pisan.");
+    await expect(player(page)).toHaveCount(0);
+    await expect(page.getByText(OWN_TEXT, { exact: false })).toHaveCount(0);
+    await expect(page.getByText(changed, { exact: false })).toHaveCount(0);
+    expect(seen.pages).toEqual([0, 2]);
+    expect(seen.summaries).toBe(0);
+  });
 
   test(role + ": 409 discards the old annotations before restarting the whole read", async ({ page }) => {
     const { path, seen } = await serveReplay(page, role, await annotatedReplay(), "restart");
