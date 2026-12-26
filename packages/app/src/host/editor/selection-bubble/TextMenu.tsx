@@ -20,6 +20,7 @@ import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { placeAboveDock } from "./menu-above-dock";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
@@ -120,7 +121,7 @@ export function TextMenu({ editor, workId, version }: Props) {
   const close = useCallback(() => setOpen(null), []);
   useEscLayer(open !== null, close);
   return (
-    <ContextMenu anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
+    <ContextMenu place={open ? placeAboveDock(editor.view.dom, open.at) : undefined} anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
         if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
