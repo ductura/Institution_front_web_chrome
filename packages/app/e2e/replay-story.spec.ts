@@ -19,6 +19,12 @@ for (const width of [1440, 360]) {
     const rows = story.getByRole("row");
     await expect(rows.filter({ hasText: OWN_TEXT })).toHaveCount(1);
     await expect(story.getByRole("rowheader").first()).toHaveText("1");
+    const jump = story.getByRole("rowheader").first().getByRole("button");
+    await jump.press("Enter");
+    const replay = page.locator("[data-rp-window]");
+    await expect(replay.getByRole("status").first()).toContainText("Promjena 1 od 5");
+    await page.keyboard.press("Escape");
+    await expect(jump).toBeFocused();
     await page.locator("details[data-record-limits] > summary").click();
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);

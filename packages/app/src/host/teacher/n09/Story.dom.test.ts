@@ -26,10 +26,11 @@ const days: StoryDay[] = [
 it("reads the table in order as paragraphs and prints all days with the limits for the current record only", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
+  const jump = vi.fn();
   const print = vi.spyOn(window, "print").mockImplementation(() => {});
   const render = (rows: StoryDay[]) => {
     vi.mocked(storyOf).mockReturnValue(rows);
-    act(() => root.render(h(Story, { player: {} as Parameters<typeof storyOf>[0], sessions: [] })));
+    act(() => root.render(h(Story, { player: {} as Parameters<typeof storyOf>[0], sessions: [], onOpen: jump })));
   };
   const open = (details: HTMLDetailsElement) => act(() => {
     details.open = true;
@@ -40,6 +41,9 @@ it("reads the table in order as paragraphs and prints all days with the limits f
     open(host.querySelector("details")!);
     open(host.querySelector<HTMLDetailsElement>("details details")!);
     expect(host.querySelectorAll("th[scope=col]")).toHaveLength(4);
+    const first = host.querySelector<HTMLButtonElement>("th button")!;
+    act(() => first.click());
+    expect(jump).toHaveBeenLastCalledWith(first, 1);
     const prose = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
     expect(prose.labels?.[0]?.textContent).toBe(t.prose);
     act(() => prose.click());
@@ -47,9 +51,14 @@ it("reads the table in order as paragraphs and prints all days with the limits f
     expect(host.querySelector("details details")!.textContent).toContain(
       "Promjene od 1 do 2. Izmjena. Odlomak\u00a03, Uvod. Izbrisano: Lokva Dodano: Kišni vrt");
     expect(host.textContent).not.toContain("Vraćena verzija");
-    act(() => host.querySelector("button")!.click());
+    const link = host.querySelector<HTMLButtonElement>("strong button")!;
+    act(() => link.click());
+    expect(jump).toHaveBeenLastCalledWith(link, 1);
+    expect(host.querySelectorAll("details details button")).toHaveLength(1);
+    act(() => Array.from(host.querySelectorAll("button")).find(b => b.textContent === t.print)!.click());
     expect(print).toHaveBeenCalledOnce();
     const paper = document.querySelector("[data-story-paper]")!;
+    expect(paper.querySelector("button")).toBeNull();
     expect(paper.querySelector("table")).toBeNull();
     expect([...paper.querySelectorAll("section p")].map(p => p.textContent)).toEqual([
       expect.stringContaining("Kišni vrt"), "Prekid. Zapis se nastavlja.", expect.stringContaining("Promjena 3. Vraćena verzija 1 kao verzija 3"),
