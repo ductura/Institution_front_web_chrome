@@ -22,6 +22,7 @@ import { announceSource, EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURC
 import { sourcesMentionHr as t } from "./messages.hr";
 import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
+import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { styleNameOf } from "../citation-styles/catalog";
@@ -35,7 +36,7 @@ import { listsStartWholeWork } from "@/components/editor/layout-prefs/preference
 import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
-type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new" } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
+type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new"; pdfQuery?: string } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
 type Notice = { alert: boolean; text: string } | null;
 
 /** The document, read again once typing pauses: the list walks and serialises the whole work (Daniel 7. 12.: letters lagged). */
@@ -193,6 +194,7 @@ export function LiteratureList({ assignmentId, sync }: {
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
         also shows the state of the list. */}
+    {editable && <PdfSourcePreview choose={(pdfQuery) => setOpen({ kind: "new", pdfQuery })} />}
     {(editable || sync) && <div data-ogl=""><Group title={t.manage}>
       {sync && <Entry icon="Library" title={t.syncSources} onClick={() => setOpen({ kind: "sync" })} />}
       {editable && <Entry icon="FileUp" title={t.importSources} onClick={() => setOpen({ kind: "import" })} />}
@@ -210,7 +212,7 @@ export function LiteratureList({ assignmentId, sync }: {
       }} />}
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "new" && <QuickSource auto readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "new" && <QuickSource auto={!open.pdfQuery} initialIdentifier={open.pdfQuery} readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
         if (apply(() => addSourceTransaction(editor.state, draft, id), t.added)) announceSource(id);
