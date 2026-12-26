@@ -4,7 +4,7 @@
 // server through the client's previewImport, the student reads the preview,
 // and only "Potvrdi uvoz" (confirmImport) puts the text
 // at the end of the work. It opens only while the work can be edited.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -18,6 +18,8 @@ import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
 import styles from "./Import.module.css";
+import { useImportPoint } from "./import-point";
+import { importPointHr } from "./import-point.messages.hr";
 import { insertImported } from "./insert-imported";
 import { StudioImport } from "./StudioImport";
 import { captureStudioTarget } from "./studio-insert";
@@ -58,6 +60,7 @@ type Props = { documentId: string; studentId?: string; assignmentId?: string; ap
 
 export function ImportHost({ documentId, studentId, assignmentId, api: client }: Props) {
   const editor = useLocalEditor();
+  const point = useImportPoint(documentId, client);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
   const [done, setDone] = useState("");
@@ -66,6 +69,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   const input = useRef<HTMLInputElement>(null);
   /** Id of the latest request; an answer to an older one is ignored. */
   const latest = useRef(0);
+  useEffect(() => () => { latest.current += 1; }, [documentId, editor]);
   const writable = documentId !== "" && !!editor && !editor.isDestroyed && editor.isEditable;
   // ED-60: opened from the view menu (dialog-request), as in the prototype; nothing is drawn under the shell.
   useDialogRequest("import", () => {
@@ -108,11 +112,17 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     const pending: ImportState = { step: "confirming", preview: state.preview };
     const mine = ++latest.current;
     setState(pending);
+    const stopped = await point(() => mine === latest.current);
+    if (mine !== latest.current) return;
+    if (stopped) return setState({ step: "preview", preview: state.preview, error: stopped });
+    if (editor.isDestroyed || !editor.isEditable) return setState({ ...state, error: importPointHr.readOnly });
     const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (!editor.isDestroyed && editor.isEditable) insertImported(editor, editorContent(state.preview.blocks));
+      if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(state.preview.blocks))) {
+        return setState({ ...state, error: importPointHr.notInserted });
+      }
       setDone(t.done(next.words));
       announceImportConfirmed(documentId);
       setOpen(false);
@@ -122,12 +132,17 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     setState(next);
   };
 
-  const confirmNotebook = () => {
+  const confirmNotebook = async () => {
     if (state.step !== "notebook") return;
     // The text carries the `imported` mark and code needs `codeBlock`; both exist only in the v4 schema.
     const schema = (editor as { schema?: { nodes?: Record<string, unknown>; marks?: Record<string, unknown> } }).schema;
     const needsCode = state.blocks.some((block) => block.type === "codeBlock");
     if (!schema?.marks?.imported || (needsCode && !schema.nodes?.codeBlock)) return setState({ ...state, error: ipynbHr.refused.noCodeBlocks });
+    const mine = ++latest.current;
+    setState({ ...state, error: "", busy: true });
+    const stopped = await point(() => mine === latest.current);
+    if (mine !== latest.current) return;
+    if (stopped) return setState({ ...state, error: stopped });
     if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, notebookContent(state.blocks))) return setState({ ...state, error: ipynbHr.refused.insertFailed });
     setDone(ipynbHr.done(state.blocks.length, state.discarded));
     setOpen(false);
@@ -139,7 +154,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
   const actions = state.step === "notebook"
     ? <>
       <Button tone="quiet" onClick={close}>{t.cancel}</Button>
-      <Button onClick={confirmNotebook}>{t.confirm}</Button>
+      <Button busy={state.busy} disabled={state.busy} onClick={() => void confirmNotebook()}>{state.busy ? t.confirming : t.confirm}</Button>
     </>
     : preview
     ? <>
@@ -176,6 +191,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
               </div>
             </section>
             <p role="status">{t.waiting}</p>
+            <p>{importPointHr.note}</p>
           </> : preview ? <>
             <section aria-labelledby="uvoz-pregled" data-import-preview="">
               <h3 id="uvoz-pregled">{t.previewHeading}</h3>
@@ -189,6 +205,7 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
               </div>
             </section>
             <p role="status">{t.waiting}</p>
+            <p>{importPointHr.note}</p>
           </> : state.step === "reading" ? <p role="status">{t.reading}</p> : <>
             <div className={styles.field}>
               <label htmlFor="uvoz-datoteka">{t.file}</label>

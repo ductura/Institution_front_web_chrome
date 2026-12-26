@@ -194,9 +194,9 @@ function Session({ format, player, changes, place, current, blocked, groups: all
           </div>
         </>
       ) },
-      { id: "changes", label: m.list, count: { value: groups.length, label: m.changes(groups.length) }, content: list(groups, m.none, "both") },
-      { id: "removed", label: m.removed, count: { value: removed.length, label: m.changes(removed.length) }, content: list(removed, m.noneRemoved, "removed") },
-      { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.changes(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
+      { id: "changes", label: m.list, count: { value: groups.length, label: m.rows(groups.length) }, content: list(groups, m.none, "both") },
+      { id: "removed", label: m.removed, count: { value: removed.length, label: m.rows(removed.length) }, content: list(removed, m.noneRemoved, "removed") },
+      { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.rows(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
       ...(threads === null ? [] : [
         { id: "comments", label: count === 0 ? "Komentari 0" : "Komentari", ...(count ? { count: { value: count, label: `Broj rasprava: ${count}` } } : {}), content: <ThreadList session={span.number} /> },
         { id: "note", label: "Bilješka", content: <><SessionNotesState /><SessionNote session={span.number} /></> },
@@ -212,6 +212,7 @@ function Rows({ changes, rows, none, part, kinds, paragraphs, chapterOf, onPick,
   if (rows.length === 0) return <p className={styles.none}>{none}</p>;
   return (
     <>
+      <p>{m.grouped}</p>
       <ol className={styles.rows}>
         {rows.slice(0, most).map((g) => {
           const evidence = rowEvidence(changes, g);
