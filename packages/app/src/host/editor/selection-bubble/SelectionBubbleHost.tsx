@@ -198,7 +198,6 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
     const object = objectAtMenu(editor, null, true);
     if (a === "openObject") { if (object) opensObject(editor, object)?.(); }
     else if (a === "removeObject") { if (object) removeObject(editor, object); }
-    else if (a === "openLink") { const href = openHref(editor); if (href) window.open(href, "_blank", "noopener,noreferrer"); }
     else if (a === "removeLink") removeLink(editor);
     else if (a === "heading.level2" || a === "heading.level3" || a === "quote.back" || a === "list.leave") runContextAction(editor, a);
     else run(a === "clipboard" ? "copy" : a);
@@ -215,7 +214,9 @@ export function SelectionBubble({ editor, workId, version, replayHref, delay = D
       onMouseDown={(event) => event.preventDefault()}>
       {shown.actions.map((a) => (
         <Fragment key={a}>
-          <button type="button" data-act={a} onClick={() => act(a)}>{t.actions[a]}</button>
+          {a === "openLink"
+            ? <a data-act={a} href={openHref(editor) ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => setShown(null)}>{t.actions[a]}</a>
+            : <button type="button" data-act={a} onClick={() => act(a)}>{t.actions[a]}</button>}
           {a === "italic" && canMark && (
             <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
           )}

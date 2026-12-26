@@ -50,7 +50,7 @@ describe("selection bubble text", () => {
 });
 
 describe("bubbleActions by what is selected (ED-POB-01)", () => {
-  const base = { editable: true, text: "izmišljeni tekst", inQuote: false, footnote: true } as const;
+  const base = { editable: true, text: "označeni tekst", inQuote: false, footnote: true } as const;
   const general = ["bold", "italic", "cite", "stash", "clipboard", "comment"];
 
   it("puts the link's own actions first, without opening an address that may not be followed", () => {
