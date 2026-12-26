@@ -64,8 +64,7 @@
   color: var(--ink-2);
 }
 .journalLink, .rows .open { color: var(--ink); padding-inline: 0; }
-.journalLink > span, .rows .open::after { color: var(--mentor-mark); }
-.rows .open::after { content: "→" / ""; }
+.journalLink > svg, .rows .open > svg { color: var(--mentor-mark); }
 .actions button { color: var(--mentor-mark); padding-inline: 0; }
 .actions button::before { content: "+"; font-size: 1.15em; }
 .actions button[aria-expanded=true]::before { content: "−"; }
@@ -174,3 +173,10 @@
   }
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+/* The tab already says "Moji studenti": the card's heading stays for a screen reader only. */
+.stack .mine h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The page title at the size of the student's pages. */
+:global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); line-height: 1.12; }
+@media (max-width: 640.98px) {
+  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+}

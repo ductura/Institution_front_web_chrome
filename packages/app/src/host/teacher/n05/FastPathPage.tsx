@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, LinkArrow, PanelTabs, Select } from "@ductura/ui";
+import { LinkArrow, PanelTabs, RowAction, Select } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -59,14 +59,17 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
     setChosen(tasks.some((o) => o.value === current) ? current : "");
   }, [tasks, current]);
   if (tasks.length === 0) return null;
+  const open = () => {
+    if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
+  };
   return (
     <form className={styles.chooser} onSubmit={(event) => {
       event.preventDefault();
-      if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
+      open();
     }}>
       <Select label={t.task} value={chosen} options={[...tasks]} placeholder={listed ? undefined : fp.pickAssignment}
         onChange={(event) => setChosen(event.target.value)} />
-      <div className="acts"><Button type="submit" tone="secondary">{t.open}</Button></div>
+      <RowAction onClick={open}>{t.open}</RowAction>
     </form>
   );
 }
@@ -176,10 +179,14 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
             <span>{index + 1} / {sorted.length}</span>
           </div>
           {step(sorted[index + 1], t.next, 1)}
+        </div>
+        {/* The main action is the work itself; the mark beside it is text. */}
+        <div className={styles.actions}>
+          {work && <a className={styles.openWork} href={hrefOf(work)}>{fp.openWork}</a>}
           {persistent && assignmentId ? <Review key={documentId} assignmentId={assignmentId} student={current} update={updateMark} />
             : current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
             onClick={() => updateMark(current.id, !marked.has(current.id))} aria-describedby="brz-put-note">
-            {marked.has(current.id) ? t.marked : t.mark}
+            {marked.has(current.id) ? t.marked : t.mark}<LinkArrow />
           </button>}
         </div>
         {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
@@ -192,7 +199,6 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
             else if (old.get(documentId) === drafts.get(documentId)) next.delete(documentId);
             return next;
           })} />}
-        {work && <div className={styles.actions}><a href={hrefOf(work)}>{fp.openWork}</a></div>}
       </section>
     </div>
   );
@@ -266,5 +272,6 @@ function Review({ assignmentId, student, update }: {
     {check === "loading" ? "Provjera oznake…" : check === "saving" ? "Spremanje…" :
       check === "stale" ? "Rad se promijenio. Ponovno otvorite zadatak." :
       check === "unavailable" ? "Provjeri oznaku ponovno" : done ? t.marked : t.mark}
+    {!done && (check === "unavailable" || typeof check === "object") && <LinkArrow />}
   </button>;
 }

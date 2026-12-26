@@ -188,12 +188,11 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
             </span>
           } />
 
-        <CalmFilters label={t.filters.kind} value={filters.kind}
-          filters={[{ value: "", label: t.filters.allKinds }, ...kindOptions()]}
-          onChange={(kind) => { selectDay(""); setFilters({ ...filters, kind }); }} />
         <div className={styles.filters} ref={filterGroup} role="group" aria-label={t.filters.label}>
           <Select label={t.filters.course} value={filters.course} onChange={(e) => { selectDay(""); setFilters({ ...filters, course: e.target.value }); }}
             placeholder={t.filters.allCourses} options={courses} />
+          <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
+            placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
         {read?.kind === "ready" && <BusyWeeks items={items} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>

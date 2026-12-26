@@ -9,7 +9,7 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import type { DecisionNote, RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
-import { Button, CalmFilters, Card, PageFrame } from "@ductura/ui";
+import { Button, CalmFilters, Card, LinkArrow, PageFrame } from "@ductura/ui";
 import { mentorPlanText, substitutionText } from "./messages.hr";
 import styles from "./MentorshipsPage.module.css";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -107,7 +107,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const mw = t.mentoredWorks;
   const busy = read === null || read.kind === "signedOut";
   return (
-    <PageFrame title={mw.title} align="start">
+    <div className={styles.page}><PageFrame title={mw.title} align="start">
       <div className={styles.stack} aria-busy={busy ? "true" : undefined}>
         {read === null || read.kind === "signedOut" ? <Card title={read === null ? teacherShellHr.loadingMentorships : hostText.signingIn} busy />
           : read.kind === "notTeacher" ? <Card title={mw.title}><p role="status">{t.teacher.signedOut}</p></Card>
@@ -119,7 +119,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
             </Card>
           ) : ready(read.value)}
       </div>
-    </PageFrame>
+    </PageFrame></div>
   );
 
   function ready(value: { asked: RequestsRead; works: MentoredWork[] }) {
@@ -135,7 +135,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
               // Zero and an unread list show no number.
               count: value.asked.kind === "ready" && value.asked.requests.length > 0 ? value.asked.requests.length : undefined }]}
             end={<a className={styles.journalLink} href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
-              {mentorJournalText.linkFromMentorships} <span aria-hidden="true">→</span>
+              {mentorJournalText.linkFromMentorships} <LinkArrow />
             </a>} />
         </nav>
         <div className={styles.destination} id="zahtjevi" hidden={active !== "zahtjevi" && value.asked.kind === "ready"}>
