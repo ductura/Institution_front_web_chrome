@@ -172,6 +172,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
+    expect(host.querySelector("[data-replay-boundary]")?.textContent).toBe(m.checkedThrough(3));
     expect(host.querySelector("nav a[aria-current=page]")?.textContent).toBe(m.title);
     expect(host.querySelector("nav a:nth-child(2)")?.getAttribute("href")).toBe("/nastavnik/rad/x?prikaz=mentorski&alat=kriteriji");
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
@@ -258,6 +259,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const text = host.textContent ?? "";
     await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(1));
     expect(text).toContain(messagesHr.replay.intro);
+    expect(host.querySelector("[data-replay-boundary]")?.textContent).toBe(m.checkedThrough(3));
     expect(text).toContain(messagesHr.replay.purpose);
     expect(text).toContain(messagesHr.replay.foot);
     // R-32: what the record does not see, once below the story and closed until asked for.

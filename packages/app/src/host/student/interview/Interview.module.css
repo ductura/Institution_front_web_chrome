@@ -50,6 +50,13 @@
 .agreed ul ul{list-style:none}
 .step{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:6px 0;border-bottom:1px solid var(--line);list-style:none}
 
+.main .agreed{margin:26px 0 30px}
+.main>p:empty+p:empty+.agreed{margin-top:6px}
+.agreed>ul{list-style:none}
+.agreed>ul>li{padding:14px 0;border-top:1px solid var(--line)}
+.agreed>ul>li:first-child{border-top:0}
+.step{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:5px 0;list-style:none}
+
 @media(max-width:899.98px){
 .cols{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px}
 .main,.side{grid-column:1;grid-row:auto}

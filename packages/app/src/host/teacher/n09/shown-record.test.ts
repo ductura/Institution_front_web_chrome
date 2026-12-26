@@ -46,6 +46,13 @@ function standIn(steps: readonly Partial<ReplayPlayerChange>[], gaps: readonly n
 const changesOf = (player: Player) => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
 
 describe("a step that only writes an identifier", () => {
+  it("keeps a different device minute visible even for changes received in the same minute", () => {
+    const late = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z" };
+    const next = { ...late, recorded: "2026-10-12T08:03:00.000Z" };
+    const record = standIn([{ late }, { late: next, segment: 1 }]);
+    expect(changesOf(shownRecord(record, []).player).map(change => change.late)).toEqual([late, next]);
+  });
+
   it("is shown with the change before it, and the numbers after it follow on", async () => {
     const record = await read([plan("10:00", type("X", 1), (tr) => enter(tr, END_OF_A + 1), type("n", END_OF_A + 3), type("o", END_OF_A + 4))]);
     expect(record.total).toBe(5);

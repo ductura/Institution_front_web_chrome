@@ -18,6 +18,7 @@ import type { NextStep, TaskRow } from "./model";
 import { usePlan } from "./PlanParts";
 import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
 import { Timeline } from "./Timeline";
+import { zagrebDayOf } from "./week";
 import { Find, ICONS, LookPage } from "../look/Look";
 import styles from "../look/look.module.css";
 
@@ -45,6 +46,14 @@ function Pips({ id }: { id: string }) {
       {steps.map((step) => <i key={step.id} className={step.done ? styles.on : undefined} />)}
     </span>
   );
+}
+
+/** The step of the plan for today, so the list says what to do without opening the week. */
+function PlanToday({ id, now }: { id: string; now: number }) {
+  const { steps } = usePlan(id);
+  const today = zagrebDayOf(now);
+  const step = steps.find((one) => !one.done && one.day === today);
+  return step === undefined ? null : <span className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
 }
 
 function End({ row, now }: { row: TaskRow; now: number }) {
@@ -75,7 +84,7 @@ function RowText({ item, now }: { item: Item; now: number }) {
   return (
     <>
       <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b><small>{weekdayOf(row.dueAt)?.short}</small></>}</span>
-      <span><strong>{row.title}</strong><span className={styles.course}>{row.course}</span></span>
+      <span><strong>{row.title}</strong><span className={styles.course}>{row.course}</span>{row.kind === "rad" || row.kind === "zadatak" ? <PlanToday id={row.id} now={now} /> : null}</span>
       <End row={row} now={now} />
     </>
   );
