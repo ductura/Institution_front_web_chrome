@@ -1,4 +1,4 @@
-import { buildRecordV3, V3_DOCUMENT_ID, V3_START_JCS, V3_SOURCE, type V3Edit } from "../../../src/client/replay-record/replay-record-v3.fixture";
+import { buildRecordV3, V3_DOCUMENT_ID, V3_START_JCS, V3_SOURCE, v3Schema, type V3Edit } from "../../../src/client/replay-record/replay-record-v3.fixture";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { expect, test } from "./fixtures/test";
 
@@ -13,7 +13,7 @@ for (const role of ["student", "teacher"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);
       await expect(page.getByRole("button", { name: /^Dodani izvori,/ })).toHaveText("1");
-      await page.getByText("Dodavanje i uklanjanje izvora", { exact: true }).click();
+      await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
       const actions = page.getByRole("button", { name: /^Izvor 1 ·/ });
       await expect(actions).toHaveCount(4);
       await expect(actions.nth(1)).toHaveText("Izvor 1 · uklonjen · promjena 2");
@@ -32,7 +32,26 @@ test("the verified source step remains reachable without a list of sessions", as
     record: { startDocument: V3_START_JCS, segments, head, resumeDocuments: {} } });
   await page.goto(path);
   await expect(page.locator("[data-session-panel]")).toHaveCount(0);
-  await page.getByText("Dodavanje i uklanjanje izvora", { exact: true }).click();
+  await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
   await page.getByRole("button", { name: "Izvor 1 · dodan · promjena 1" }).click();
   await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("1");
 });
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " opens the citation step, independent of later text changes", async ({ page }) => {
+    const { segments, head } = await buildRecordV3([[
+      s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+      s => s.tr.insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "42" })),
+      s => s.tr.insertText("Kasnije", 1),
+    ]]);
+    const { path } = await serveReplay(page, role, { workId: V3_DOCUMENT_ID, total: 3,
+      record: { startDocument: V3_START_JCS, segments, head, resumeDocuments: {} } });
+    await page.setViewportSize({ width: role === "student" ? 360 : 1440, height: 900 });
+    await page.goto(path);
+    await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
+    const row = page.getByRole("listitem").filter({ hasText: "Broj navoda prije promjene 0, poslije 1" });
+    await expect(row).toContainText(V3_SOURCE.title + " · 42");
+    await row.getByRole("button", { name: "Izvor 1 · navod · promjena 2" }).click();
+    await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("2");
+  });
+}

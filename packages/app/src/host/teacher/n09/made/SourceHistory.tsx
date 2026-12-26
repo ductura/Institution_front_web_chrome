@@ -1,26 +1,28 @@
 import { useMemo, useState } from "react";
-import type { ReplayPlayer } from "@/client/replay-record/replay-player";
-import { replaySources } from "@/components/replay/replay-view";
+import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 import type { SessionSpan } from "../model";
 import type { ChapterActions } from "./ChapterGrid";
 import { madeMessages as m } from "./messages.hr";
 
 type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
-type Event = { source: string; number: number; index: number; original: number; added: boolean };
+type Citation = NonNullable<ReplayPlayerChange["citationChanges"]>[number];
+type Event = { source: string; number: number; index: number; original: number; added: boolean; citation?: Citation };
 
 export function sourceEvents(record: RecordPlayer, shownOf: (step: number) => number) {
   const events: Event[] = [];
   const numbers = new Map<string, number>();
   for (const entry of record.entries) {
-    if (entry.entry !== "change" || !entry.change.sourceChanges) continue;
+    if (entry.entry !== "change" || !(entry.change.sourceChanges || entry.change.citationChanges)) continue;
     const { sourceChanges, index: original } = entry.change;
-    for (const added of [false, true]) {
-      for (const source of added ? sourceChanges.added : sourceChanges.removed) {
-        const number = numbers.get(source) ?? numbers.size + 1;
-        numbers.set(source, number);
-        events.push({ source, number, original, index: shownOf(original), added });
-      }
-    }
+    const push = (source: string, added: boolean, citation?: Citation) => {
+      const number = numbers.get(source) ?? numbers.size + 1;
+      numbers.set(source, number);
+      events.push({ source, number, original, index: shownOf(original), added, ...(citation && { citation }) });
+    };
+    for (const source of sourceChanges?.removed ?? []) push(source, false);
+    for (const source of sourceChanges?.added ?? []) push(source, true);
+    for (const citation of entry.change.citationChanges ?? []) push(citation.sourceId, false, citation);
   }
   return events;
 }
@@ -38,11 +40,15 @@ export function sessionSources(events: readonly Event[], spans: readonly Pick<Se
 }
 
 function titleOf(record: RecordPlayer, e: Event) {
-  const state = e.added ? record.documentAt(e.original) : record.documentBefore(e.original);
+  const state = (e.citation ? e.citation.afterCount > e.citation.beforeCount : e.added) ? record.documentAt(e.original) : record.documentBefore(e.original);
+  let title = "";
   for (const s of replaySources(state)) {
-    if (s && typeof s === "object" && "id" in s && s.id === e.source && "title" in s && typeof s.title === "string") return s.title;
+    if (s && typeof s === "object" && "id" in s && s.id === e.source && "title" in s && typeof s.title === "string") { title = s.title; break; }
   }
-  return "";
+  if (!e.citation) return title;
+  const { paragraphId, blockId, locator, beforeCount, afterCount } = e.citation;
+  const position = blockId && paragraphId ? replayBlocks(state)?.findIndex(block => block.id === blockId) ?? -1 : -1;
+  return [title, locator, m.citationPlace(position + 1), m.citationCount(beforeCount, afterCount)].filter(Boolean).join(" · ");
 }
 
 export function SourceHistory({ record, events, onOpen }: {
@@ -56,9 +62,9 @@ export function SourceHistory({ record, events, onOpen }: {
     <summary>{m.sourceHistory}</summary>
     {open && <>
       <p>{m.sourceScope}</p>
-      <ol>{rows.map(e => <li key={e.original + "/" + e.source}>
+      <ol>{rows.map((e, i) => <li key={i}>
         <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, e.index)}>
-          {m.sourceAction(e.number, e.added, e.index)}
+          {e.citation ? m.citationAction(e.number, e.index) : m.sourceAction(e.number, e.added, e.index)}
         </button>{" "}{e.title}
       </li>)}</ol>
       {limit < events.length && <button type="button" className="btn secondary" onClick={() => setLimit(limit + 30)}>{m.more(events.length - limit)}</button>}
