@@ -1,10 +1,8 @@
 /* NTE-PRD-1: the filters and the order on one line, wrapping instead of being cut off on a phone. */
-.line { min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); border-block-end: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
-.bar { min-inline-size: 0; max-inline-size: 100%; }
-/* The filters are words with their counts and a gold rule under the chosen one. */
-.bar [role="group"] { flex-wrap: nowrap; overflow-x: auto; max-inline-size: 100%; column-gap: var(--space-4); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.bar.bar [role="group"] button { flex: 0 0 auto; white-space: nowrap; min-inline-size: 0; min-block-size: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); }
-.bar.bar [role="group"] button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.line { min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.bar { flex: 1 1 auto; }
+/* Four filters and the order share the column beside the side column, so the words stand a step closer. */
+.line > .bar, .line > .bar > [role="group"] { column-gap: var(--space-4); }
 .progress { display: grid; gap: var(--space-2); }
 .progress > span { display: flex; gap: 3px; block-size: 5px; }
 .progress i { border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
@@ -12,10 +10,15 @@
 .progress i[data-kind="late"] { background: var(--error); }
 .progress p { margin: 0; }
 /* The order is a small choice in the line; its label is read out and not drawn. */
-.order { margin-inline-start: auto; }
 .order > * { margin: 0; }
 .order label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .order select { inline-size: auto; min-block-size: 44px; padding-inline-start: 0; border: 0; background-color: transparent; font-size: var(--fs-ui); }
 .missing { margin: 0; padding: 0; list-style: none; }
 .missing li { display: grid; min-block-size: 56px; align-content: center; border-block-end: 1px solid var(--rule-2); overflow-wrap: anywhere; }
 .missing li > span { font-size: var(--fs-sm); color: var(--ink-2); }
+/* A phone: all four views stay visible (two rows when they must), and the order has a line of its own under them. */
+@media (max-width: 640px) {
+  .line > .bar { flex-wrap: wrap; column-gap: 0; }
+  .line > .bar > [role="group"] { flex-basis: 100%; flex-wrap: wrap; column-gap: var(--space-3); }
+  .line > .bar > span:not([role="group"]) { flex-basis: 100%; }
+}

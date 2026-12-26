@@ -10,6 +10,7 @@ import type { DeadlineRequest, DecisionOutcome } from "../../../../../../src/cli
 import { HostContext, type HostValue } from "../../context";
 import N13Extensions from "./Extensions";
 import { FAKE_DATA, FAKE_EXTENSIONS, fakeN13Port } from "./fake-port";
+import { besideRetry } from "@ductura/ui";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -163,7 +164,7 @@ describe("N13Extensions requests inbox", () => {
   it("says a failed read with a button and never 'no open requests'", async () => {
     const readRequests = vi.fn(async () => ({ kind: "nepoznato" }));
     const { host } = await mount({ readRequests });
-    expect(host.textContent).toContain(q.unavailable);
+    expect(host.textContent).toContain(besideRetry(q.unavailable));
     expect(host.textContent).not.toContain(q.empty);
     await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click(); });
     expect(readRequests.mock.calls.length).toBeGreaterThan(1);
