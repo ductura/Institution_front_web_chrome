@@ -78,8 +78,8 @@ export function receiptSigner() {
 export async function signedCommits(page: Page, opened: unknown,
   accepted: (revision: number, events: CommitEvent[], path: string) => void) {
   const signer = receiptSigner();
-  const work = signer.open(opened as Opened);
-  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: work }));
+  // Read at each opening: a spec moves `opened` on in `accepted`, and a reload has to get what the server took.
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: signer.open(opened as Opened) }));
   // PASTE-IZVOR: a segment that names the source of a paste goes to the paste commit, which answers the same.
   await page.route("**/api/v1/evidence/commit{,/paste}", (route) => {
     const request = route.request();

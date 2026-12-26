@@ -39,7 +39,7 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(h(WorkPlan, { documentId: DOC, name: "Lana Ogledna", title: "Ogledni rad", base: "web", onSignedOut: () => {}, records: async () => [] }));
+    root!.render(h(WorkPlan, { documentId: DOC, name: "Lana Ogledna", title: "Ogledni rad", base: "web", current: () => true, onSignedOut: () => {}, records: async () => [] }));
   });
   for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return host;
