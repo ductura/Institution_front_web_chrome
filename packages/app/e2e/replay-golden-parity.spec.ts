@@ -39,10 +39,10 @@ for (const id of GOLDEN_IDS) {
         reference ??= blocks;
         expect(blocks).toEqual(reference);
         if (id === "offline") {
-          const player = page.locator("[data-rp-window]");
-          await player.getByRole("tab", { name: /^Sesije/ }).click();
-          const current = player.getByRole("tabpanel").locator('button[aria-current="step"]');
-          await expect(current).toHaveAccessibleName(/^Sesija 1,.*manje od minute/);
+          const time = page.locator("[data-session-panel] header time");
+          await expect(time).toHaveCount(1);
+          await expect(time).toHaveAttribute("datetime", "2026-12-09T18:30:00.000Z");
+          await expect(time).toHaveText("19:30");
         }
       }
     }
