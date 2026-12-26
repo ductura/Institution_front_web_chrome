@@ -104,7 +104,20 @@ export function useV3EditorDialogs(
     return true;
   } : undefined;
 
-  if (!active || !request) return { openInsert, insertReference, dialog: null };
+  /** SVI-ALATI: the note written in the "Svi alati" window goes to the caret, through the same door as the dialog's. */
+  const footnote = active ? {
+    fits: () => !active.isDestroyed && active.isEditable && insertAcademicAtom(active.state, confirmedWorkSchemaVersion, "footnote", { text: "a" }) !== null,
+    insert: (text: string) => {
+      if (active.isDestroyed || !active.isEditable) return false;
+      const tr = insertAcademicAtom(active.state, confirmedWorkSchemaVersion, "footnote", { text });
+      if (!tr) return false;
+      active.view.dispatch(tr);
+      active.view.focus();
+      return true;
+    },
+  } : undefined;
+
+  if (!active || !request) return { openInsert, insertReference, footnote, dialog: null };
   const close = () => setRequest(null);
   const focusEditor = () => requestAnimationFrame(() => { if (!active.isDestroyed) active.view.focus(); });
   const closeToEditor = () => {
@@ -204,6 +217,7 @@ export function useV3EditorDialogs(
   return {
     openInsert,
     insertReference,
+    footnote,
     dialog: request.kind === "crossReference" && dialog
       ? createPortal(dialog, active.view.dom.ownerDocument.body)
       : dialog,

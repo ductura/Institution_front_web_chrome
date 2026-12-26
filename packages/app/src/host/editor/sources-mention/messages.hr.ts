@@ -23,7 +23,7 @@ export const sourcesMentionHr = {
   citationStyle: "Stil citiranja",
   addSource: "Dodaj izvor",
   newSource: "Novi izvor",
-  importSources: "Uvezi BibTeX ili RIS",
+  importSources: "Uvezi izvore",
   manage: "Uredi izvore",
   syncSources: "Uskladi literaturu",
   added: "Izvor je dodan.",

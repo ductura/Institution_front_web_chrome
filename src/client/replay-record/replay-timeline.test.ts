@@ -19,7 +19,7 @@ import {
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
-import { buildReplayTimeline, evidenceKindOf, type ReplayEvidenceKind, type ReplayTimelineInput } from "./replay-timeline";
+import { buildReplayTimeline, evidenceKindOf, type ReplayEvidenceKind, type ReplayTimelineInput, WHOLE_DOCUMENT_EVERY_SEGMENTS } from "./replay-timeline";
 
 // Synthetic only: invented ids and filler text, no real work or person.
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -202,10 +202,10 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
     const changed = r.segments[1].replace("T10:01", "T10:02");
     expect(changed).not.toBe(r.segments[1]);
     expect(await build(r, { segments: [r.segments[0], changed] })).toStrictEqual({ ok: false, reason: "chain_mismatch" });
-    expect(await build(r, { segments: [r.segments[0], `${r.segments[1]} `] })).toStrictEqual({ ok: false, reason: "invalid_segment" });
+    expect(await build(r, { segments: [r.segments[0], `${r.segments[1]} `] })).toStrictEqual({ ok: false, reason: "invalid_segment", segment: 1 });
     expect(await build(r, { head: { segmentHash: r.hashes[0], segmentCount: 1 } })).toStrictEqual({ ok: false, reason: "chain_mismatch" });
-    expect(await build(r, { startDocument: REVISION_ZERO_JCS })).toStrictEqual({ ok: false, reason: "document_mismatch" });
-    expect(await build(r, { startDocument: null })).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    expect(await build(r, { startDocument: REVISION_ZERO_JCS })).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
+    expect(await build(r, { startDocument: null })).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
   });
 
   it("gives no timeline when a chain that verifies has a step that does not produce its recorded document", async () => {
@@ -222,16 +222,16 @@ describe("buildReplayTimeline (DAN-344 §4, D-143)", () => {
       const events = s.events as { afterDocumentHash: string }[];
       events[0].afterDocumentHash = other;
       s.finalDocumentHash = other;
-    })).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    })).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
     expect(await reseal((s) => {
       const events = s.events as { steps: { slice?: { content: { text?: string }[] } }[] }[];
       events[0].steps[0].slice!.content[0].text = "Y";
-    })).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    })).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
     expect(await reseal((s) => {
       const events = s.events as { steps: { from: number; to: number }[] }[];
       events[0].steps[0].from = 900;
       events[0].steps[0].to = 900;
-    })).toStrictEqual({ ok: false, reason: "step_failed" });
+    })).toStrictEqual({ ok: false, reason: "step_failed", segment: 0 });
   });
 
   it("marks the first change of a segment committed over a conflict, and fails closed on a mark of no segment (KR-V4-RESOLUTION)", async () => {
@@ -351,7 +351,7 @@ describe("buildReplayTimeline checks every event though it compares digests toge
     expect((await build(r, reseal(r, 1, () => {}))).ok).toBe(true);
     for (const [at, n] of [[0, 0], [0, 1], [1, 0], [1, 30], [1, 31], [1, 32], [1, 98], [2, 1]] as const) {
       expect(await build(r, reseal(r, at, wrongAt(n))), `segment ${at}, event ${n}`)
-        .toStrictEqual({ ok: false, reason: "document_mismatch" });
+        .toStrictEqual({ ok: false, reason: "document_mismatch", segment: at });
     }
   });
 
@@ -361,11 +361,11 @@ describe("buildReplayTimeline checks every event though it compares digests toge
       events[2]!.steps[0]!.from = 900;
       events[2]!.steps[0]!.to = 900;
     };
-    expect(await build(r, reseal(r, 0, failing))).toStrictEqual({ ok: false, reason: "step_failed" });
+    expect(await build(r, reseal(r, 0, failing))).toStrictEqual({ ok: false, reason: "step_failed", segment: 0 });
     expect(await build(r, reseal(r, 0, (events) => {
       wrongAt(0)(events);
       failing(events);
-    }))).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    }))).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
   });
 
   it("does not run a long segment to its end before it compares", async () => {
@@ -373,22 +373,50 @@ describe("buildReplayTimeline checks every event though it compares digests toge
     let run = 0;
     const counted = { ...steps, steps: (document: PmNode, event: Parameters<typeof steps.steps>[1]) => (run++, steps.steps(document, event)) };
     const result = await buildReplayTimeline(input(r, reseal(r, 0, wrongAt(3))), counted);
-    expect(result).toStrictEqual({ ok: false, reason: "document_mismatch" });
+    expect(result).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
     expect(run).toBeLessThan(50);
   });
 
-  it("never takes the end of a segment from reused text, and refuses when reused text is wrong or refuses", async () => {
-    const r = record(start, [{ at: "10:00", events: typed(3) }, { at: "10:01", events: typed(1) }]);
-    const seen: PmNode[] = [];
-    const watched = { ...steps, canonicalText: (document: PmNode) => (seen.push(document), steps.canonicalText!(document)) };
+  it("reads whole the end of every fiftieth segment and of the record, and refuses when reused bytes are wrong or refuse", async () => {
+    const count = 2 * WHOLE_DOCUMENT_EVERY_SEGMENTS + 3;
+    const minute = (i: number) => `${String(10 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`;
+    const r = record(start, Array.from({ length: count }, (_, i) => ({ at: minute(i), events: typed(1) })));
+    const reused: string[] = [];
+    const watched = { ...steps, canonicalBytes: (document: PmNode) => (reused.push(jcs(server.load(steps.toCanonical(document)))), steps.canonicalBytes!(document)) };
     expect((await buildReplayTimeline(input(r), watched)).ok).toBe(true);
-    expect(seen).toHaveLength(2);
-    for (const end of r.ends) expect(seen.map((document) => jcs(server.load(steps.toCanonical(document))))).not.toContain(jcs(end));
+    const whole = r.ends.flatMap((end, i) => (reused.includes(jcs(end)) ? [] : [i + 1]));
+    expect(whole).toEqual([WHOLE_DOCUMENT_EVERY_SEGMENTS, 2 * WHOLE_DOCUMENT_EVERY_SEGMENTS, count]);
 
-    const wrong = { ...steps, canonicalText: (document: PmNode) => `${steps.canonicalText!(document)} ` };
-    expect(await buildReplayTimeline(input(r), wrong)).toStrictEqual({ ok: false, reason: "document_mismatch" });
-    const refusing = { ...steps, canonicalText: () => { throw new Error("invalid_document"); } };
-    expect(await buildReplayTimeline(input(r), refusing)).toStrictEqual({ ok: false, reason: "step_failed" });
+    const wrong = { ...steps, canonicalBytes: (document: PmNode) => new Uint8Array([...steps.canonicalBytes!(document), 32]) };
+    expect(await buildReplayTimeline(input(r), wrong)).toStrictEqual({ ok: false, reason: "document_mismatch", segment: 0 });
+    const refusing = { ...steps, canonicalBytes: () => { throw new Error("invalid_document"); } };
+    expect(await buildReplayTimeline(input(r), refusing)).toStrictEqual({ ok: false, reason: "step_failed", segment: 0 });
+  });
+
+  it("never takes the start or a resumed document from reused bytes", async () => {
+    const elsewhere = server.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: D, children: [text("Drugi ogledni početak rada.")] }] });
+    const r = record(start, [{ at: "10:00", events: typed(2) }, { at: "10:01", from: elsewhere, events: typed(2) }]);
+    const reused: string[] = [];
+    const watched = { ...steps, canonicalBytes: (document: PmNode) => (reused.push(jcs(server.load(steps.toCanonical(document)))), steps.canonicalBytes!(document)) };
+    const result = await buildReplayTimeline(input(r, { resumeDocuments: { [sha(jcs(elsewhere))]: jcs(elsewhere) } }), watched);
+    expect(result.ok && result.end).toBe("complete");
+    expect(reused.length).toBeGreaterThan(0);
+    for (const whole of [start, elsewhere, r.ends.at(-1)!]) expect(reused).not.toContain(jcs(whole));
+  });
+
+  it("reads whole the last document of a replay that stops at a gap", async () => {
+    const elsewhere = record(start, [{ at: "10:00", events: typed(1) }, { at: "10:01", events: typed(1) }]);
+    // The second segment begins from a document that is not the end of the first, and that document is not here.
+    const other = server.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: D, children: [text("Drugi ogledni početak rada.")] }] });
+    const r = record(start, [{ at: "10:00", events: typed(1) }, { at: "10:01", from: other, events: typed(1) }]);
+    const whole = async (from: typeof r) => {
+      let seen = 0;
+      const counted = { ...steps, toCanonical: (document: PmNode) => (seen++, steps.toCanonical(document)) };
+      const result = await buildReplayTimeline(input(from), counted);
+      return [result.ok && result.end, seen];
+    };
+    expect(await whole(r)).toEqual(["stopped", 2]);
+    expect(await whole(elsewhere)).toEqual(["complete", 2]);
   });
 });
 

@@ -10,16 +10,19 @@ import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
+import { damageWords } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
 import { n09Messages as m } from "./messages.hr";
 import StudentReplay from "./StudentReplay";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-type Reading = { show: ShowBeginning; answer: (outcome: ReplayOutcome) => void };
+type Reading = { show: ShowBeginning; progress: (done: number, total: number) => void; answer: (outcome: ReplayOutcome) => void };
 const readings = vi.hoisted(() => [] as unknown[]) as Reading[];
 vi.mock("@/client/replay", async (original) => ({
   ...(await original<typeof import("@/client/replay")>()),
-  loadReplay: vi.fn((_id: string, _current: unknown, _fetcher: unknown, show: ShowBeginning) =>
-    new Promise<ReplayOutcome>((answer) => { readings.push({ show, answer }); })),
+  loadReplay: vi.fn((_id: string, _current: unknown, _fetcher: unknown, show: ShowBeginning, progress: (done: number, total: number) => void) =>
+    new Promise<ReplayOutcome>((answer) => { readings.push({ show, progress, answer }); })),
 }));
 vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
 
@@ -50,6 +53,42 @@ function mount(): HTMLElement {
 }
 const early = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-replay-beginning]");
 const reading = () => readings.at(-1)!;
+
+describe("how much of the record is checked (REPRO-BRZINA-WEB, PR C)", () => {
+  const bar = (host: HTMLElement) => host.querySelector("progress");
+
+  it("shows the share in words and as a named bar, never announced, beside the first part", async () => {
+    const player = await playerOf();
+    const host = mount();
+    expect(bar(host)).toBeNull();
+    act(() => reading().progress(0, 250));
+    expect(bar(host)!.value).toBe(0);
+    act(() => { reading().show({ document: player.documentAt(1) }); reading().progress(101, 250); });
+    expect(bar(host)!.value).toBe(40);
+    expect(bar(host)!.getAttribute("aria-label")).toBe("Provjera zapisa");
+    expect(bar(host)!.closest("p")!.textContent).toContain("Provjereno je 40 % zapisa.");
+    expect(bar(host)!.closest("[role=status], [aria-live]")).toBeNull();
+    expect(early(host)).not.toBeNull();
+  });
+
+  it("goes away with the answer, and a word that comes after it changes nothing", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().progress(1, 2));
+    await act(async () => { reading().answer({ kind: "ok", player, sessions: [] }); });
+    act(() => reading().progress(2, 2));
+    expect(bar(host)).toBeNull();
+  });
+
+  it("a new reading does not begin with the share of the one before", async () => {
+    const host = mount();
+    act(() => reading().progress(9, 10));
+    await act(async () => { reading().answer({ kind: "unavailable" }); });
+    act(() => host.querySelector("button")!.click());
+    expect(readings).toHaveLength(2);
+    expect(bar(host)).toBeNull();
+  });
+});
 
 describe("the first part of a record while the rest is read", () => {
   it("shows the text with the note that it is not checked, and no player", async () => {
@@ -82,6 +121,30 @@ describe("the first part of a record while the rest is read", () => {
     act(() => reading().show({ document: player.documentAt(1) }));
     expect(early(host)).toBeNull();
     expect(host.textContent).not.toContain("Prva.");
+  });
+
+  it("gives way to the place of the disagreement when the record does not agree (R-73)", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().show({ document: player.documentAt(1) }));
+    await act(async () => { reading().answer({ kind: "damaged", part: 2, parts: 2 }); });
+    expect(early(host)).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain(damageWords({ kind: "damaged", part: 2, parts: 2 }));
+    expect(host.textContent).not.toContain(messagesHr.replay.unavailable);
+    expect(host.querySelector("button[data-play]")).toBeNull();
+  });
+
+  it("gives way to a lost connection, named as one, with the work still open to its student (R-203)", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().show({ document: player.documentAt(1) }));
+    await act(async () => { reading().answer({ kind: "unavailable", cause: "offline" }); });
+    expect(early(host)).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain(`${messagesHr.replay.offline} ${messagesHr.replay.unavailableStudent}`);
+    expect(host.textContent).not.toContain(messagesHr.replay.damaged);
+    expect(host.querySelector("button[data-play]")).toBeNull();
   });
 
   it("is withdrawn when the record changes while it is read", async () => {

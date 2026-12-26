@@ -1,3 +1,4 @@
+import { zagrebWall } from "@/lib/i18n/zagreb";
 import type { ReplaySession } from "@/client/replay";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -116,13 +117,13 @@ export function sessionMinutes(span: Pick<SessionSpan, "startedAt" | "endedAt">)
   return minutes >= 1 ? minutes : null;
 }
 
-/** "14. 10. 2026." from the UTC minute of the server; the date as the reader's zone shows it is not used, so every reader sees the same day. */
+/** "14. 10. 2026." in the same calendar as the columns and weeks. */
 export function sessionDate(iso: string): string {
-  return `${sessionDay(iso)} ${new Date(iso).getUTCFullYear()}.`;
+  return `${sessionDay(iso)} ${zagrebWall(Date.parse(iso)).year}.`;
 }
 
 /** "14. 10.", for a place where every date is of one year. */
 export function sessionDay(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getUTCDate()}. ${d.getUTCMonth() + 1}.`;
+  const d = zagrebWall(Date.parse(iso));
+  return `${d.day}. ${d.month}.`;
 }

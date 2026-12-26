@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV4 } from "@/editor";
 import { offerToolbarAction, type ToolbarPaletteRequest } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
-import { firstTool, toolSections, type ToolCommand } from "./all-tools-logic";
+import { toolSections, type ToolCommand } from "./all-tools-logic";
 import { withBarEntries } from "./bar-entries";
 import { EDITOR_DIALOGS, offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
@@ -25,10 +25,10 @@ const listed = withBarEntries(paletteActions(editor, () => {}, () => {}), BAR, "
 const commands = withToolNames([...listed.map((command) => ({ ...command, disabled: false })), ...OWN_TEXT]);
 afterAll(() => { withdraw.forEach((take) => take()); editor.destroy(); });
 
-const search = (query: string, from = commands) => toolSections(from, query, [], "Nedavno").flatMap((section) => section.items);
+const search = (query: string, from = commands) => toolSections(from, { query, recentTitle: "", bestTitle: "" }).flatMap((section) => section.items);
 const marked = (query: string, from = commands) => {
   const items = search(query, from);
-  return items[firstTool(items, query)]?.id;
+  return items.find((command) => !command.disabled)?.id;
 };
 
 describe("other programs' names", () => {
@@ -61,7 +61,7 @@ describe("other programs' names", () => {
     const folded = (value: string) => value.toLocaleLowerCase("hr");
     for (const command of commands.filter(({ searchOnly }) => !searchOnly)) {
       const items = search(command.label);
-      expect(folded(items[firstTool(items, command.label)]!.label), command.label).toBe(folded(command.label));
+      expect(folded(items[0]!.label), command.label).toBe(folded(command.label));
     }
     expect(marked("komentar")).toBe("comment");
     expect(marked("tablica")).toBe("table");

@@ -3,3 +3,9 @@
 /* RIT-1: the same figures the teacher sees. */
 .figures { min-width: 0; overflow-wrap: anywhere; }
 .facts.facts > div, .facts.facts > div > section { padding-inline: 0; }
+.figures + .figures { margin-block-start: 24px; }
+/* Side by side as on the teacher's page, further apart since a window has no cards. */
+.pair { display: grid; gap: 28px 44px; }
+@media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
+.all { min-width: 0; margin-block-start: 12px; }
+.all > summary { width: fit-content; min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 600; line-height: 24px; color: var(--ink); cursor: pointer; }

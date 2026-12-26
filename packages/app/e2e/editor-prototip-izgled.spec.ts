@@ -10,7 +10,7 @@ import { skipGuide } from "./fixtures/guide";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { jcs, prototipDokument } from "../test-fakes/viz-prototip";
 import { generatedServer } from "./viz/server";
-import { allTools, clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool, pressTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
@@ -505,7 +505,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     for (const width of [390, 760]) {
       await page.setViewportSize({ width, height: 844 });
       await more.click();
-      await allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first().click();
+      await pressTool(page, allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first());
       await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
       // The way out is the dock's Piši, as in the sample; no second button takes a row of its own.
       await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeHidden();
@@ -931,7 +931,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-OGL-5 (sample `sourcesPane`): the actions are a stack above the list, not buttons on the search row any more.
     const panel = page.locator("[data-panel-scroll]");
     await expect(panel.getByRole("button", { name: "Novi izvor", exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^Uvezi BibTeX/u })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Uvezi izvore", exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Dodaj izvor", exact: true })).toBeVisible();
   });
   for (const theme of ["dark", "light"] as const) {

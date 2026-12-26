@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 import { app, demoTeacherHome, webOrigin } from './stog';
-import { describePageOnFailure, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork, postFromPage as post } from './svjez-zadatak';
 
 describePageOnFailure();
@@ -49,6 +49,7 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
 
     const documentId = await test.step('Student piše odlomak, a poslužitelj potvrđuje snimku', async () => {
       const editor = student.getByRole('textbox', { name: 'Tekst rada', exact: true });
+      await dismissGuide(student);
       await editor.click();
       const [commit] = await Promise.all([
         student.waitForResponse((response) => {

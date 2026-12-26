@@ -13,8 +13,8 @@ const editorRules = (page: Page) => page.evaluate(() => {
   const walk = (rules: CSSRuleList) => {
     for (const rule of rules) {
       if (rule instanceof CSSStyleRule) {
-        // `:not([data-editor-look])` is for the other pages.
-        if (/[^(]\[data-editor-look/.test(rule.selectorText)) {
+        // A look named only inside `:not(...)`, alone or in a list, is for the other pages.
+        if (rule.selectorText.replace(/:not\([^()]*\)/g, "").includes("[data-editor-look")) {
           // States and pseudo-elements stand for the element they belong to.
           const plain = rule.selectorText.replace(/::[\w-]+(\([^)]*\))?/g, "").replace(/:(hover|active|focus-visible|focus-within|focus)\b/g, ":not(#none)");
           if (document.querySelector(plain)) found.add(rule.selectorText);
@@ -56,8 +56,8 @@ for (const width of [1440, 390]) {
     const sheet = page.getByRole("dialog", { name: "Uz predaju" });
     await expect(sheet).toBeVisible();
     await shot(page, `uz-predaju-${width}`);
-    // 690 px; on a phone from edge to edge.
-    await expect.poll(() => sheet.evaluate((box) => Math.round(box.getBoundingClientRect().width))).toBe(width === 1440 ? 690 : 390);
+    // A page of figures uses the wide sheet with a 14 px gutter on each side.
+    await expect.poll(() => sheet.evaluate((box) => Math.round(box.getBoundingClientRect().width))).toBe(Math.min(1120, width - 28));
     const close = sheet.getByRole("button", { name: "Zatvori", exact: true }).first();
     const body = sheet.locator(":scope > div");
     await body.hover();

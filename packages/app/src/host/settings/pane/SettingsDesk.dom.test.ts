@@ -106,3 +106,21 @@ it("leaves an address outside the settings alone: the open setting and the focus
   expect(shown(host)).toEqual(["postavke-izgled"]);
   expect(document.activeElement).toBe(host);
 });
+
+it.each(["before", "after"])("keeps skip-link focus when its hashchange arrives %s the next frame", async timing => {
+  const host = await mount("student");
+  host.id = "sadrzaj";
+  host.tabIndex = -1;
+  await act(async () => {
+    // Follow both links in one frame, controlling when the browser reports the second change.
+    history.replaceState(null, "", "/#postavke-izgled");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    history.replaceState(null, "", "/#sadrzaj");
+    host.focus();
+    if (timing === "before") window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (timing === "after") window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(shown(host)).toEqual(["postavke-izgled"]);
+  expect(document.activeElement).toBe(host);
+});

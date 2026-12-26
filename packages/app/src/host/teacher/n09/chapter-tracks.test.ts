@@ -1,0 +1,101 @@
+// R-7, R-44, R-116: which changes, sessions and how much of the text belong to a chapter. Every text is invented.
+import { describe, expect, it } from "vitest";
+
+import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import type { DocumentNodeV3 } from "@/domain/document";
+import { chapterRows, mainChapters } from "./chapter-tracks";
+import type { LookKind } from "./kinds";
+import { chaptersOf } from "./portions";
+import { lineageOf } from "./text-lineage";
+
+const heading = (id: string, text: string, level = 1) => ({ type: "heading", id, level, children: [{ type: "text", text, marks: [] }] });
+const paragraph = (id: string, text: string) => ({ type: "paragraph", id, children: [{ type: "text", text, marks: [] }] });
+const nodes = (...all: object[]) => all as unknown as DocumentNodeV3[];
+
+type Step = readonly [id: string, before: string, after: string];
+function rowsOf(steps: readonly (readonly Step[])[], final: DocumentNodeV3[], before: Record<number, DocumentNodeV3[]> = {}, kinds: Record<number, LookKind> = {}, after: Record<number, DocumentNodeV3[]> = {}) {
+  const histories = new Map<string, ParagraphHistoryEntry[]>();
+  steps.forEach((step, i) => step.forEach(([id, was, now]) => histories.set(id, [...(histories.get(id) ?? []),
+    { entry: "change", index: i + 1, kind: was === now ? "format" : "insert", source: "editor", before: was, after: now, removed: "", inserted: "" } as ParagraphHistoryEntry])));
+  const half = Math.ceil(steps.length / 2);
+  const read: number[] = [];
+  const rows = chapterRows({
+    nodes: final, changes: steps.map((step, i) => ({ index: i + 1, blockIds: step.map(([id]) => id) })),
+    kinds: new Map(steps.map((_, i) => [i + 1, kinds[i + 1] ?? "type"])),
+    spans: [
+      { number: 1, first: 1, last: half, startedAt: "2026-10-14T10:00:00Z", endedAt: "2026-10-14T11:00:00Z" },
+      { number: 2, first: half + 1, last: steps.length, startedAt: "2026-10-16T10:00:00Z", endedAt: "2026-10-16T11:00:00Z" },
+    ],
+    histories, lineage: lineageOf(histories, steps.length), blocksBefore: (index) => { read.push(index); return before[index] ?? null; },
+    blocksAt: (index) => after[index] ?? null,
+  });
+  return { rows, read };
+}
+
+const UVOD = heading("h1", "Uvod"), KRAJ = heading("h2", "Zaključak");
+
+describe("the chapters of a work", () => {
+  it("are its highest headings, below a title that holds them all", () => {
+    const labels = (...all: object[]) => mainChapters(chaptersOf(nodes(...all))).map((c) => c.label);
+    expect(labels(UVOD, heading("s", "Cilj", 2), KRAJ)).toEqual(["Uvod", "Zaključak"]);
+    expect(labels(heading("t", "Ogledni rad", 1), heading("a", "Uvod", 2), heading("s", "Cilj", 3), heading("b", "Zaključak", 2))).toEqual(["Uvod", "Zaključak"]);
+    expect(labels(UVOD, heading("s", "Cilj", 2))).toEqual(["Uvod"]);
+    expect(labels(paragraph("a", "Bez naslova"))).toEqual([]);
+  });
+
+  it("have their changes in the order of the record, their sessions, and say when one was begun before the one in front of it", () => {
+    const { rows, read } = rowsOf([[["b", "", "Kraj"]], [["b", "Kraj", "Kraj."]], [["a", "", "Početak"]], [["b", "Kraj.", "Kraj!"]]],
+      nodes(UVOD, paragraph("a", "Početak"), KRAJ, paragraph("b", "Kraj!")), {}, { 2: "replace" });
+    expect(rows.map((r) => [r.label, r.steps, r.sessions, r.begunBefore])).toEqual([["Uvod", [3], [2], null], ["Zaključak", [1, 2, 4], [1, 2], "Uvod"]]);
+    expect(rows[1]!.stretches).toEqual([{ kind: "type", first: 1, last: 1 }, { kind: "replace", first: 2, last: 2 }, { kind: "type", first: 4, last: 4 }]);
+    // Nothing was deleted, so no earlier state of the work is read.
+    expect(read).toEqual([]);
+  });
+
+  it("are not touched by a new paragraph next door, but by a change of formatting alone they are", () => {
+    const { rows } = rowsOf([[["a", "", "Prvi"]], [["a", "Prvi", "Prvi"], ["b", "", "Drugi"]], [["a", "Prvi", "Prvi"]]], nodes(UVOD, paragraph("a", "Prvi"), KRAJ, paragraph("b", "Drugi")));
+    expect(rows.map((r) => r.steps)).toEqual([[1, 3], [2]]);
+  });
+
+  it("keep a chapter without a change, and a change in two chapters counts in both", () => {
+    const { rows } = rowsOf([[["a", "", "Prvi"], ["b", "", "Drugi"]]], nodes(UVOD, paragraph("a", "Prvi"), KRAJ, paragraph("b", "Drugi"), heading("h3", "Prilozi")));
+    expect(rows.map((r) => [r.label, r.steps.length, r.kept])).toEqual([["Uvod", 1, 1], ["Zaključak", 1, 1], ["Prilozi", 0, null]]);
+  });
+});
+
+describe("a step that added no text", () => {
+  const was = nodes(UVOD, paragraph("a", "Prvi")), silent = [["a", "Prvi", "Prvi"]] as const;
+  const steps = (kind: string, now: DocumentNodeV3[]) => {
+    const change = (index: number, own: string, before: string, after: string) => ({ entry: "change", index, kind: own, source: "editor", before, after, removed: "", inserted: "" }) as ParagraphHistoryEntry;
+    const histories = new Map([["a", [change(1, "insert", "", "Prvi"), change(2, kind, silent[0][1], silent[0][2])]]]);
+    return chapterRows({ nodes: now, changes: [1, 2].map((index) => ({ index, blockIds: ["a"] })), kinds: new Map(), spans: [], histories, lineage: lineageOf(histories, 2),
+      blocksBefore: () => was, blocksAt: () => now })[0]!.steps;
+  };
+  it("is left out when it left the paragraph as it was, and stays when it put something in or only formatted", () => {
+    expect(steps("insert", was)).toEqual([1]);
+    expect(steps("insert", nodes(UVOD, { ...paragraph("a", "Prvi"), align: "center" }))).toEqual([1, 2]);
+    expect(steps("format", was)).toEqual([1, 2]);
+  });
+});
+
+describe("how much of the text written in a chapter stands", () => {
+  it("counts what was cut out of a paragraph and what went with a deleted one where it was written", () => {
+    const was = nodes(UVOD, paragraph("a", "12345"), paragraph("x", "12345"), KRAJ, paragraph("b", "1234567890"));
+    const { rows, read } = rowsOf([[["a", "", "1234567890"]], [["a", "1234567890", "12345"]], [["x", "", "12345"]], [["b", "", "1234567890"]], [["x", "12345", ""]]],
+      nodes(UVOD, paragraph("a", "12345"), KRAJ, paragraph("b", "1234567890")), { 5: was });
+    expect(read).toEqual([5]);
+    expect(rows.map((r) => [r.label, r.kept])).toEqual([["Uvod", 5 / 15], ["Zaključak", 1]]);
+    expect(rows[0]!.steps).toEqual([1, 2, 3, 5]);
+  });
+
+  it("puts the text of a chapter that is gone in a row of its own", () => {
+    const was = nodes(UVOD, paragraph("a", "Tu"), heading("h9", "Stari dio"), paragraph("x", "Nema"));
+    const { rows } = rowsOf([[["a", "", "Tu"]], [["x", "", "Nema"]], [["x", "Nema", ""], ["h9", "Stari dio", ""]]], nodes(UVOD, paragraph("a", "Tu")), { 3: was });
+    expect(rows.map((r) => [r.kind, r.steps, r.kept])).toEqual([["chapter", [1], 1], ["gone", [2, 3], 0]]);
+  });
+
+  it("follows text moved to another chapter, and text brought back is not lost", () => {
+    const moved = rowsOf([[["a", "", "Prvi drugi"]], [["a", "Prvi drugi", "Prvi "], ["b", "", "drugi"]]], nodes(UVOD, paragraph("a", "Prvi "), KRAJ, paragraph("b", "drugi")));
+    expect(moved.rows.map((r) => r.kept)).toEqual([1, 1]);
+  });
+});

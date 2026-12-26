@@ -6,11 +6,9 @@ import { accessLogDaysOf, type AccessLogDay } from "./days";
 /**
  * WEB-13 (S-42 over the v1 contract): the student's own access log, through the
  * contract only. The page knows the assignment; student.access-log.get wants
- * the work (documentId). The contract has no read-only route from one to the
- * other, and evidence.open.post opens the document and has side effects, so
- * it is never used for this (orchestrator, #87 c.7010793472). Until the
- * server adds that route the page shows the log as unavailable without any
- * call; readAccessLogPage is the read it will use. Another student's work,
+ * the work (documentId). useWorkDocument reads the id from the student's
+ * own works for drafts and the confirmed receipt for submissions. Never use
+ * evidence.open.post for this lookup, as it has side effects. Another student's work,
  * an unknown one and a refusal read the same "not found" (C-23).
  */
 

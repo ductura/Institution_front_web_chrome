@@ -1,0 +1,43 @@
+import type { ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import type { SubmissionEvent, Submissions } from "../submissions";
+
+type Moment = { kind: "text" | "import" | "suggestion" | "first" | "submission"; index: number };
+
+// V4 extends the older source union still declared by ReplayPlayerChange.
+const imported = (source: EvidenceSourceV4) => source === "import";
+
+export function milestones(
+  entries: readonly ReplayPlayerEntry[], texts: ReadonlyMap<number, { inserted: string }>,
+  sent: Submissions, submissions: readonly SubmissionEvent[], emptyStart: boolean,
+): Moment[] {
+  const events: Moment[] = [];
+  let firstPossible = emptyStart, sawImport = false, sawSuggestion = false;
+  for (const entry of entries) {
+    if (entry.entry === "gap") { firstPossible = false; continue; }
+    const { index, source, studio, suggestion } = entry.change;
+    if (firstPossible && texts.get(index)?.inserted.trim()) {
+      events.push({ kind: "text", index });
+      firstPossible = false;
+    }
+    if (!sawImport && imported(source) && !studio) {
+      events.push({ kind: "import", index });
+      sawImport = true;
+    }
+    if (!sawSuggestion && suggestion?.authorRole === "teacher") {
+      events.push({ kind: "suggestion", index });
+      sawSuggestion = true;
+    }
+  }
+  // With no history, the single pinned marker names a revision, not an attempt.
+  // Even the last observed submission may still be returned for another round.
+  const first = submissions.find((e) => e.kind === "submission" && e.attempt === 1);
+  const knownFirst = first && !submissions.some((e) => e.kind === "withdrawal" && e.submissionId === first.submissionId);
+  let latest = 0;
+  for (const [index, attempt] of sent) {
+    if (knownFirst && attempt === 1) events.push({ kind: "first", index });
+    else latest = Math.max(latest, index);
+  }
+  if (latest) events.push({ kind: "submission", index: latest });
+  return events.sort((a, b) => a.index - b.index);
+}

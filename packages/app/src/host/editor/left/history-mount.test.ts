@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, createElement, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LeftPanel, type LeftSections } from "@/components/editor/layout-prefs/LeftPanel";
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
+import * as timeMachine from "../../student/time-machine/client-port";
+import * as documentHistory from "../../shared/document-history/client-port";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import { restoreMessages } from "../../student/document-history/restore/messages.hr";
 import { timeMachineMessages } from "../../student/time-machine/messages.hr";
@@ -26,13 +28,29 @@ vi.mock("@/components/editor/LocalDocument", async (original) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement | null = null;
-afterEach(() => { host?.remove(); host = null; });
+const roots: Root[] = [];
+afterEach(() => {
+  act(() => roots.splice(0).forEach(root => root.unmount()));
+  vi.restoreAllMocks();
+  host?.remove();
+  host = null;
+});
 
 async function mount(node: ReactNode) {
   host = document.createElement("div");
   document.body.append(host);
-  await act(async () => { createRoot(host!).render(node); });
+  const root = createRoot(host);
+  roots.push(root);
+  await act(async () => { root.render(node); });
   return host;
+}
+
+async function toggle(section: HTMLDetailsElement) {
+  await act(async () => {
+    const changed = new Promise(resolve => section.addEventListener("toggle", resolve, { once: true }));
+    section.querySelector("summary")!.click();
+    await changed;
+  });
 }
 
 const historyLabel = editorPanelLayoutsHr.leftSections.history;
@@ -62,7 +80,43 @@ describe("Povijest dokumenta in the left panel (PIL-D7-POVIJEST, mount)", () => 
     host?.remove();
     const withHistory = await mount(createElement(LeftPanel, { layout: "a", sections: { history: createElement("p", null, "sadržaj povijesti") }, settings: null, onJump: () => undefined }));
     expect(groups(withHistory)).toContain(historyLabel);
+    const section = withHistory.querySelector<HTMLDetailsElement>('details[data-rail-section="history"]')!;
+    expect(withHistory.textContent).not.toContain("sadržaj povijesti");
+    await toggle(section);
     expect(withHistory.textContent).toContain("sadržaj povijesti");
+  });
+
+  it.each(["a", "b", "c"] as const)("layout %s reads history on first open and keeps the lists across folds", async layout => {
+    const port = fakeTimeMachinePort();
+    const importsPort = fakeDocumentHistoryPort();
+    const versions = vi.spyOn(port, "versions");
+    const imports = vi.spyOn(importsPort, "read");
+    vi.spyOn(timeMachine, "clientTimeMachinePort").mockReturnValue(port);
+    vi.spyOn(documentHistory, "clientDocumentHistoryPort").mockReturnValue(importsPort);
+    const { history } = leftSectionsFor("rad-1", "dok-1");
+    const panel = await mount(createElement(LeftPanel, { layout, sections: { history }, settings: null, onJump: () => undefined }));
+    if (layout === "a") await toggle(panel.querySelector<HTMLDetailsElement>('details[data-rail-group="history"]')!);
+    else await act(async () => {
+      panel.querySelector<HTMLElement>(layout === "b" ? '[role="tab"][id$="-history"]' : '[data-rail-open="history"]')!.click();
+    });
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(versions).not.toHaveBeenCalled();
+    expect(imports).not.toHaveBeenCalled();
+
+    const section = panel.querySelector<HTMLDetailsElement>('details[data-rail-section="history"]')!;
+    await toggle(section);
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(versions).toHaveBeenCalledWith("dok-1");
+    expect(imports).toHaveBeenCalledWith("dok-1");
+    const list = section.querySelector("[data-version-history]");
+    expect(list).not.toBeNull();
+    versions.mockClear();
+    imports.mockClear();
+    await toggle(section);
+    await toggle(section);
+    expect(section.querySelector("[data-version-history]")).toBe(list);
+    expect(versions).not.toHaveBeenCalled();
+    expect(imports).not.toHaveBeenCalled();
   });
 
   it("ED-37: the footer stands under the sections in every layout and is never a group of its own", async () => {

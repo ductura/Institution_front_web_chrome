@@ -23,3 +23,11 @@
 .fold > summary:focus-visible { outline: 1.6px solid var(--gold); outline-offset: 1.6px; }
 .foldBody { padding: 4px 6px 9px; }
 @media (prefers-reduced-motion: reduce) { .fold > summary > svg:last-child { transition: none; } }
+
+.fileSummary { min-width: 0; display: grid; gap: 7px; padding-block: 12px; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+.fileSummary strong { color: var(--text); font-weight: 540; }
+.fileSummary ol { padding-inline-start: 1.4em; margin: 0; }
+.fileSummary li { padding-block: 3px; }
+.fileSummary span { color: var(--text); }
+.fileSummary small { display: block; margin-top: 3px; color: var(--muted); }
+.fileSummary button { justify-self: start; }

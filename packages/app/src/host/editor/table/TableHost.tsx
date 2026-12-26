@@ -15,12 +15,14 @@ import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/b
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
 import { tableHr as t } from "./messages.hr.ts";
-import { insertPastedTable, insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
+import { insertPastedTable, insertTable, tableAvailability, tableInputOf, type TableAvailability } from "./table-commands.ts";
 
 export type TableHostApi = {
   availability: TableAvailability;
   /** Otvara dijalog za novu tablicu; false kad je stavka isključena. */
   open: () => boolean;
+  /** SVI-ALATI: an empty table of this size, with a head row as in the dialog. */
+  insert: (rows: number, columns: number) => boolean;
   /** ED-OGL-4 "Uredi tablicu": opens the dialog for the cell the cursor is in; false when it is in no cell. */
   edit: () => boolean;
   dialog: ReactNode;
@@ -98,5 +100,9 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={() => closeEdit()} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
-  return { availability, open, edit, dialog };
+  const insert = (rows: number, columns: number) => {
+    const input = tableInputOf({ cells: "", header: true, title: "", source: "" }, { rows, columns });
+    return available.current && input !== null && insertTable(editor, input);
+  };
+  return { availability, open, insert, edit, dialog };
 }

@@ -200,7 +200,8 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await expect(student.getByRole('complementary', { name: 'Pregled predanog rada' }).getByRole('heading', { name: 'Zatražena je dorada' })).toBeVisible({ timeout: 30_000 });
     await continueWriting(student);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText(original, { timeout: 30_000 });
-    const second = await save(student, ' Voda dotječe s krova.');
+    const addition = ' Voda dotječe s krova.';
+    const second = await save(student, addition);
     expect(second.documentId).toBe(first.documentId);
     expect(second.revision).toBeGreaterThan(first.revision);
     expect(second.artifactSha256).not.toBe(first.artifactSha256);
@@ -231,7 +232,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await student.setViewportSize({ width: 390, height: 844 });
     await student.goto(path);
     await continueWriting(student);
-    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.', { timeout: 30_000 });
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original + addition, { timeout: 30_000 });
     const secondId = await submit(student, assignmentId, second, 'stale');
     expect(secondId).not.toBe(firstId);
 
@@ -346,11 +347,18 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       });
       expect(hashes).toEqual([initial.artifactSha256, first.artifactSha256, second.artifactSha256]);
       expect(own.head.segmentHash).toBe(createHash('sha256').update(own.segments.at(-1)).digest('hex'));
-      await teacher.goto(teacherPath + '/reprodukcija');
-      await teacher.getByRole('button', { name: replayText.popOpen, exact: true }).click();
-      await expect(teacher.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(teacher.getByText(replayText.error, { exact: true })).toHaveCount(0);
-      await expect(teacher.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+      // R-104: compare both rendered documents with the accepted text, independently of the replay API.
+      const checkLastPage = async (page: Page, workPath: string) => {
+        await page.goto(workPath + '/reprodukcija');
+        await page.getByRole('button', { name: replayText.popOpen, exact: true }).click();
+        const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
+        await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
+        await player.getByRole('button', { name: replayText.last, exact: true }).click();
+        await expect(player.getByRole('document').locator('[data-node-id]')).toHaveText([original + addition]);
+        await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
+        await expect(page.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+      };
+      await Promise.all([checkLastPage(student, path), checkLastPage(teacher, teacherPath)]);
     });
   } finally {
     await teacherContext.close();

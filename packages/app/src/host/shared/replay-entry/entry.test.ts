@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { commentReplayLink, commentReturn, historyReplayLink, replayEntry, replayLink, sessionForTarget, type ReplayTarget } from "./entry";
+import { commentReplayLink, commentReturn, historyReplayLink, replayEntry, replayLink, sessionForTarget, sessionLink, type ReplayTarget } from "./entry";
 
 const work = "/aplikacija/nastavnik/rad/abc";
 const student = "/aplikacija/student/radni-prostor/zadatak";
@@ -80,6 +80,15 @@ describe("context passed to replay", () => {
     expect(replayEntry("?iz=history", student, "student").backHref).toBe(student + "?povijest=1");
     expect(replayEntry("?iz=mentor", student, "student").backHref).toBe(student + "?usporedi=1");
     expect(replayEntry("?iz=submission", student, "student").backHref).toBe(student + "/predaja/pregled");
+  });
+
+  it("opens a session of the summary at its first change, and returns to that session", () => {
+    const link = sessionLink("/r", "summary", first, 7);
+    expect(link).toBe("/r?iz=summary&promjena=7&odsesije=" + encodeURIComponent(first));
+    expect(replayEntry(query(link), work, "teacher")).toEqual({ from: "summary", target: { kind: "step", index: 7 }, backHref: work + "/sazetak?sesija=" + encodeURIComponent(first) + "#odabrana-sesija" });
+    for (const bad of ["&odsesije=//example.org", "&odsesije=2026-02-31T12:00:00.000Z"]) {
+      expect(replayEntry("?iz=summary&promjena=7" + bad, work, "teacher").backHref).toBe(work + "/sazetak");
+    }
   });
 
   it("rejects cross-role, duplicate or untrusted returns and malformed targets", () => {

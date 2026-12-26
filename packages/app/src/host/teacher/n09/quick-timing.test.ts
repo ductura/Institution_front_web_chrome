@@ -8,6 +8,13 @@ it("keeps required checkpoints and explicit stops even in a dense review", () =>
   expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(30000);
 });
 
+it.each([120, 600])("uses the full %i-second budget for a long record", (seconds) => {
+  const frames = schedule(10000, seconds, [], [], new Set());
+  expect(frames[0]?.index).toBe(1);
+  expect(frames.at(-1)?.index).toBe(10000);
+  expect(frames.reduce((sum, f) => sum + f.ms, 0)).toBeCloseTo(seconds * 1000);
+});
+
 it("does not stretch short records to three minutes", () => {
   expect(schedule(1, 180, [], [], new Set())).toEqual([{ index: 1, ms: 1200 }]);
   expect(schedule(0, 60, [], [], new Set())).toEqual([]);

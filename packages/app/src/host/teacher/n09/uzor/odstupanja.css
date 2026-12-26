@@ -17,6 +17,8 @@ body:focus{outline:0}
 
 /* What the app's own global rules add to the same class and element names. */
 h2,h3{letter-spacing:normal}
+/* A dialog that shows a sheet of paper (R-43) is as wide as the sheet. */
+dialog.s-listom{width:min(900px,calc(100vw - 24px))}
 dialog .db input{min-width:auto;max-width:none;min-height:auto;border-radius:7px}
 dialog .post input[type=checkbox]{flex-shrink:1;margin:3px 3px 3px 4px}
 .staza:focus-visible{border-radius:0}

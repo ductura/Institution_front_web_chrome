@@ -8,7 +8,12 @@ import type { RhythmBurst } from "../review/rhythm/model";
 
 /** Whether an earlier version was restored in each session; null when that cannot be known, undefined from a server that does not say. */
 export type SessionRestores = readonly boolean[] | null | undefined;
-export type TimelineWords = { readonly words: readonly (number | null)[]; readonly insertedAt: readonly string[]; readonly restores?: SessionRestores };
+export type TimelineWords = { readonly words: readonly (number | null)[];
+  /** The words taken out in each session, as the server counts them (notes and tables included). */
+  readonly removed?: readonly (number | null)[];
+  readonly insertedAt: readonly string[]; readonly restores?: SessionRestores;
+  /** The minutes of the imports and of the transfers from the assistant, each named. */
+  readonly keys?: readonly { readonly kind: "import" | "ai-transfer"; readonly at: string }[] };
 
 type Span = { readonly from: string; readonly to: string };
 /** One entry per session in the same order: two sessions may share a span, so only the order tells them apart. */
@@ -26,7 +31,7 @@ export async function readTimelineWords(documentId: string, items: readonly Span
     const { sessionWords, keyEvents, sessionRestores } = answer.body;
     if (!ofSessions(sessionWords, items)) return null;
     const restores = sessionRestores === undefined ? undefined : sessionRestores !== null && ofSessions(sessionRestores, items) ? sessionRestores.map((r) => r.restored) : null;
-    return { words: sessionWords.map((w) => w.wordsAdded ?? null), insertedAt: keyEvents.map((e) => e.at.from), restores };
+    return { words: sessionWords.map((w) => w.wordsAdded ?? null), removed: sessionWords.map((w) => w.wordsDeleted ?? null), insertedAt: keyEvents.map((e) => e.at.from), restores, keys: keyEvents.map((e) => ({ kind: e.kind, at: e.at.from })) };
   } catch {
     return null;
   }

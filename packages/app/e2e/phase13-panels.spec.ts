@@ -62,8 +62,8 @@ test("a student uses both desktop sidebars and returns to the same draft without
     await expect(tab(/^Izvori/u)).toBeFocused();
     await panel.getByRole("button", { name: "Novi izvor", exact: true }).click();
     await dismiss(page, "Novi izvor");
-    await panel.getByRole("button", { name: /^Uvezi BibTeX/u }).click();
-    await dismiss(page, "Uvezi BibTeX ili RIS");
+    await panel.getByRole("button", { name: "Uvezi izvore", exact: true }).click();
+    await dismiss(page, "Uvezi izvore");
   });
 
   await test.step("Inspect the review tools for the whole manuscript", async () => {

@@ -23,7 +23,10 @@ export const eventMessages = {
   more: (n: number) => `Još odlomaka: ${n}.`,
   noReason: "Razlog nije zabilježen.",
   /** R-61: how the claim is known, by the signed source of the change; the name the process summary uses. */
-  level: (kind: string) => `${messagesHr.summary.evidenceKind}: ${kind}.`,
+  level: (kind: keyof typeof messagesHr.summary.evidenceKinds) => {
+    const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;
+    return kind === "imported" ? `${label} U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.` : label;
+  },
   sourcesTitle: "Izvori po odlomcima završne verzije",
   sourcesLead: "Izvori su poredani kako se prvi put pojavljuju u radu. Odabir odlomka otvara njegovu zadnju zabilježenu promjenu.",
   sourcesNone: "U odlomcima završne verzije nema navoda izvora.",

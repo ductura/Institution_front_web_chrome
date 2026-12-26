@@ -6,6 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { enterTool } from "./fixtures/bar-tool";
 
 const IMPORT = "44444444-4444-4444-8444-444444444444";
 const NODE = "55555555-5555-4555-8555-555555555555";
@@ -55,7 +56,7 @@ async function fromMenu(page: Page, name: string) {
   // A phone opens the list without the keyboard (no initial focus), so the search field is focused the way a person would.
   await page.getByRole("dialog").getByRole("combobox", { name: "Pretraži naredbe" }).focus();
   await page.keyboard.type(name);
-  await page.keyboard.press("Enter");
+  await enterTool(page);
 }
 
 const file = (name: string, size = 12) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(size, 1) });
