@@ -105,6 +105,7 @@ describe("buildTex", () => {
   const tex = buildTex(doc, { title: "Ogledni rad", citations });
   it("escapes special characters and labels the headings", () => {
     expect(texEscape("a_b & 50% #1")).toBe("a\\_b \\& 50\\% \\#1");
+    expect(texEscape("ras\u00adtava i pdf\u2011a")).toBe("ras\\-tava i pdf\\mbox{-}a");
     expect(tex).toContain("\\section{Uvod \\& svrha}\\label{sec:" + id(1) + "}");
     expect(tex).toContain("50\\% \\_");
   });
