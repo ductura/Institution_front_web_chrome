@@ -3,7 +3,7 @@ export const todayMessages = {
   loading: "Učitavanje onoga što čeka…",
   unavailable: "Popis „Što danas” nije moguće učitati.",
   partial: "Dio podataka nije učitan, pa popis može biti nepotpun.",
-  retry: "Pokušaj ponovno",
+  retry: "Učitaj popis ponovno",
   empty: "Danas ništa ne čeka na Vas.",
   toGrade: "Radovi za ocjenu",
   lateCount: (n: number) => `Od toga predano nakon roka: ${n}`,
@@ -18,7 +18,7 @@ export const todayMessages = {
   conversation: "Razgovor",
   unread: (n: number) => `nepročitano: ${n}`,
   more: (n: number) => `Prikaži još ${n}`,
-  open: "Otvori rad",
+  open: "Ocijeni",
   decide: "Odluči",
   answer: "Odgovori",
 } as const;
