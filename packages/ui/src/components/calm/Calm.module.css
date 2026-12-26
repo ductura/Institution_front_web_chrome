@@ -35,15 +35,31 @@
 
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Filters: our sliding switch, each view with its count; the chosen one in the page's gold.
-   On a phone the switch scrolls sideways inside itself instead of widening the page (WCAG 1.4.10). */
+/* Filters: a row of words, each with its count, over one hairline; a gold line slides under the chosen one.
+   On a phone the row scrolls sideways inside itself instead of widening the page (WCAG 1.4.10). */
+.bar { display: flex; align-items: end; gap: 22px; min-width: 0; inline-size: 100%; border-block-end: 1px solid var(--rule-2); }
 /* The padding (taken back by the margin) leaves room for the focus ring, which the scroll box would otherwise cut at its edges. */
-.filters { max-inline-size: calc(100% + 8px); --seg-pad: 4px; margin: -4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-.filters > span[aria-hidden="true"] { background: var(--calm-gold-wash); box-shadow: inset 0 0 0 1px var(--calm-gold-rim); }
-.filters > button[aria-pressed="true"], .filters > button[aria-pressed="true"] .num { color: var(--calm-gold); }
+.bar > .filters { flex: 1 1 auto; min-width: 0; gap: 22px; --seg-pad: 4px 4px 0; --seg-h: 44px; margin: -4px -4px -1px; background: none; border-radius: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.bar > .filters > span[aria-hidden="true"] { z-index: 0; height: 2px; border-radius: 0; background: var(--calm-gold); transform: translate(var(--pad-x, 0), calc(var(--pad-y, 0px) + var(--pad-h, 44px) - 2px)); }
+.bar > .filters > button { flex: none; padding: 0; border-radius: var(--radius-sm); font: 500 calc(15px * var(--appearance-zoom, 1)) / 1.2 var(--ff-ui); }
+.bar > .filters > button[aria-pressed="true"] { background: none; color: var(--ink); }
+/* Before the line is placed (no script yet) the chosen word draws its own. */
+.bar > .filters:not([data-slide]) > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--calm-gold); }
+.end { flex: none; display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink-3); font: 400 calc(14px * var(--appearance-zoom, 1)) / 1.2 var(--ff-ui); }
+
+/* The action of a row: text in ink with the gold arrow, 44 px tall to the touch. */
+.go { display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 550 calc(14.5px * var(--appearance-zoom, 1)) / 1.3 var(--ff-ui); text-align: start; text-decoration: none; cursor: pointer; }
+.go > svg { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.go:hover { color: var(--ink); }
+.go:hover:not(:disabled, [aria-disabled]) > svg { translate: 3px 0; }
+.go:is(:disabled, [aria-disabled]) { color: var(--ink-3); cursor: default; }
+.go:is(:disabled, [aria-disabled]) > svg { stroke: currentColor; }
+.go:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+
 .num {
   display: inline-block;
-  margin-inline-start: 6px;
+  margin-inline-start: 5px;
+  font-size: 0.87em;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   counter-reset: calm-n var(--calm-n);
@@ -166,12 +182,13 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .aside b { font: 400 50px/1 var(--ff-display); letter-spacing: -1.6px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .num, .row, .chev { transition: none; }
+  .num, .row, .chev, .go > svg { transition: none; }
   .row, .details { animation: none; }
   .highlight::before { animation: none; display: none; }
 }
 
 @media (max-width: 640px) {
+  .bar, .bar > .filters { gap: 18px; }
   .row, .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "actions actions" "details details"; gap: var(--row-gap, 8px 12px); align-items: start; padding: var(--row-pad, var(--row-block, 14px) 2px); }
   .row[data-lead], .row[data-lead][data-trail] { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "lead body trail" "lead actions actions" "details details details"; }
   .actions { justify-content: start; }
@@ -187,3 +204,15 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 :global(html[data-look="Focus"]) .row { padding-block: 22px; }
 
 :global(html[data-look] [data-page="true"]) .row .title { font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }
+
+/* Look A (`line`): one line of 56 px on every width; after the looks above, so the name stays in the interface face. */
+.rows[data-line] > .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; gap: 0 16px; align-items: center; min-block-size: 56px; padding: 9px 0; background: none; }
+.rows[data-line] > .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "body trail actions" "details details details"; }
+.rows[data-line] > .row[data-lead] { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lead body actions" "details details details"; }
+.rows[data-line] > .row[data-lead][data-trail] { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "lead body trail actions" "details details details details"; }
+.rows[data-line] > .row[data-selected] { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.rows[data-line] > .row > .body { gap: 1px; }
+:global(html) .rows[data-line] > .row > .body > .title { font: 550 calc(15.5px * var(--appearance-zoom, 1)) / 1.35 var(--ff-ui); letter-spacing: 0; }
+.rows[data-line] > .row > .body > .meta { font-size: calc(13.5px * var(--appearance-zoom, 1)); line-height: 1.4; }
+.rows[data-line] > .row > .trail { font-size: calc(13.5px * var(--appearance-zoom, 1)); }
+.rows[data-line] > .row > .actions { flex-wrap: nowrap; justify-content: end; gap: 16px; }
