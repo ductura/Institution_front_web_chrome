@@ -7,7 +7,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";
-import { longWork, openInEditor } from "./fixtures/long-work";
+import { filler, openInEditor } from "./fixtures/long-work";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -354,18 +354,40 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
   });
 }
 
-test("what is typed right after Ctrl+End lands at the end of the work, not where the caret was", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const editor = await openInEditor(page, (await longWork()).document);
-  const middle = editor.locator("p", { hasText: "Odlomak 8 " });
-  const before = await middle.textContent();
-  // The browser reports the moved caret late only now and then, so jump several times.
-  for (let i = 1; i <= 6; i++) {
-    await middle.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.insertText(`Dopisano ${i}.`);
-    await expect(editor.locator("p").last()).toHaveText(`Dopisano ${i}.`);
-    expect(await middle.textContent()).toBe(before);
-  }
-});
+// The browser can report a moved caret only after the next key. A work of 200 or more blocks is also drawn in parts.
+for (const [size, paragraphs] of [["short", 24], ["long", 260]] as const) for (const width of [390, 1440]) {
+  test(`what is typed right after Ctrl+End, Ctrl+Home or a click lands there, in a ${size} work at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const texts = Array.from({ length: paragraphs }, (_, n) => filler(30, n + 1));
+    const nodes = texts.map((text, n) => ({ type: "paragraph", id: `eeeeeeee-eeee-4eee-8eee-${String(n + 1).padStart(12, "0")}`, children: [{ type: "text", text, marks: [] }] }));
+    const editor = await openInEditor(page, Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [], nodes })));
+    const starting = (text: string) => editor.locator("p", { hasText: new RegExp(`^${text}`) });
+    // The late report comes only now and then, so every move is made several times.
+    for (let i = 1; i <= 4; i++) {
+      // Enter splits the paragraph the caret is in, so the two halves show where it was.
+      const at = paragraphs / 2 + i;
+      const paragraph = editor.locator("p, .long-chapter-placeholder").nth(at + 2 * (i - 1));
+      await paragraph.click();
+      const whole = (await paragraph.textContent())!;
+      await page.keyboard.press("Control+End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Kraj ${i}.`);
+      await expect(editor.locator("p").last()).toHaveText(`Kraj ${i}.`);
+      await expect(starting(whole)).toHaveCount(1);
+
+      await paragraph.click();
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Klik ${i}.`);
+      await expect(starting(`Klik ${i}\\.`)).toHaveCount(1);
+      const [head, tail] = [(await paragraph.textContent())!, (await starting(`Klik ${i}\\.`).textContent())!];
+      expect(head + tail.replace(`Klik ${i}.`, "")).toBe(whole);
+
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("Enter");
+      await page.keyboard.insertText(`Početak ${i}.`);
+      await expect(starting(`Početak ${i}\\.`)).toHaveCount(1);
+      await expect(editor.locator("p").nth(1)).toHaveText(new RegExp(`^Početak ${i}\\.`));
+      await expect(starting(`Klik ${i}\\.`)).toHaveText(tail);
+    }
+  });
+}
