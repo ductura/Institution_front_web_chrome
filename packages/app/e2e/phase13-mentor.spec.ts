@@ -131,7 +131,7 @@ for (const width of [1440, 320]) {
     await expect(dialog(page, "Studio")).toHaveCount(0);
     await header(page).getByRole("button", { name: "Studio", exact: true }).click();
     const studio = page.frameLocator('iframe[title="Ductura Studio"]');
-    await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
+    await studio.getByRole("button", { name: "Više", exact: true }).click();
     await studio.getByRole("button", { name: "Alati aplikacije" }).click();
     const directory = dialog(page, "Studio");
     await expect(directory.getByRole("link", { name: "Reprodukcija", exact: true })).toHaveAttribute("href", work + "/reprodukcija?iz=studio");

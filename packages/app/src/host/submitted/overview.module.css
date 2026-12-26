@@ -20,12 +20,6 @@
   border: 0;
   min-width: 0;
 }
-.heading h2 {
-  margin: 0;
-  font: 500 clamp(1.6rem, 5cqi, 2.25rem)/1.15 var(--ff-display, Georgia, serif);
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
 .figure figcaption { color: var(--note); font-size: .875rem; }
 .overview h3, .stats dd { font-family: var(--ff-reading, Georgia, serif); font-weight: 550; line-height: 1.12; letter-spacing: -.025em; }
 .overview h3 { font-size: 1.55rem; margin: 18px 0; }
@@ -84,7 +78,6 @@
 }
 
 .time { display: block; margin-top: 6px; color: var(--note); font-size: .9rem; }
-.receipt { display: grid; min-width: 0; gap: 24px; scroll-margin-top: 8rem; }
 @container (max-width: 340px) {
   .figure figcaption { font-size: .79rem; }
   .session { padding: 8px; }

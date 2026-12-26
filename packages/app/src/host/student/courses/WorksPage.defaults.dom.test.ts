@@ -40,8 +40,8 @@ async function page(result: CoursesRead = ready) {
   await act(async () => root.render(h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "2026/2027" } }))));
   return host;
 }
-const order = (host: HTMLElement) => ["Zadnji esej", "Prvi esej", "Predani esej"].map((t) => [t, host.textContent?.indexOf(t) ?? -1] as const)
-  .filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1]).map(([t]) => t);
+const order = (host: HTMLElement) => [...host.querySelectorAll("li[data-return-row] strong")].map((t) => t.textContent);
+const row = (host: HTMLElement, id: string) => host.querySelector<HTMLButtonElement>(`#radovi-${id}`)!;
 
 it("opens in the person's default order and shows submitted works by default", async () => {
   defaults.sort = "naziv"; defaults.completed = true;
@@ -62,7 +62,8 @@ it("keeps an active revision in the due order with completed work hidden and lin
   }]]));
   const host = await page({ ...ready, submitted: new Map([["a3", { submittedAt: "2098-11-30T10:00:00Z", afterDeadline: false }]]) });
   expect(order(host)).toEqual(["Zadnji esej", "Predani esej", "Prvi esej"]);
-  expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3"]')?.textContent).toContain("Nastavi doradu");
+  await act(async () => row(host, "a3").click());
+  expect(host.querySelector('a[aria-label="Nastavi doradu: Predani esej"][href="/aplikacija/student/radni-prostor/a3"]')?.textContent).toContain("Nastavi doradu");
   expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3/predaja/potvrda"]')?.textContent).toContain("Prethodna predaja");
 });
 
@@ -88,11 +89,12 @@ it("restores the row, expanded filters, typed query and display choices on Back,
   root = createRoot(host);
   const draw = (session = visits) => act(async () => root.render(h(ReturnContext.Provider, { value: session },
     h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "2026/2027" } })))));
-  const toggle = () => host.querySelector<HTMLButtonElement>('[aria-controls="work-filters"]')!;
-  const search = () => host.querySelector<HTMLInputElement>('[name=q]')!;
-  const sort = () => host.querySelector<HTMLSelectElement>('[role=group] select')!;
+  const toggle = () => host.querySelector<HTMLButtonElement>('[aria-controls="radovi-prikaz"]')!;
+  const search = () => host.querySelector<HTMLInputElement>('input[type=search]')!;
+  const sort = () => host.querySelector<HTMLSelectElement>('[name=poredak]')!;
   const completed = () => host.querySelector<HTMLInputElement>('[type=checkbox]')!;
-  const state = () => host.querySelector<HTMLSelectElement>('[name=stanje]')!;
+  const views = () => [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Radovi po stanju"] button')];
+  const state = () => views().find(b => b.getAttribute("aria-pressed") === "true")!.firstChild!.textContent;
   const year = () => host.querySelector<HTMLSelectElement>('[name=godina]')!;
   const select = (el: HTMLSelectElement, next: string) => {
     el.value = next;
@@ -104,34 +106,34 @@ it("restores the row, expanded filters, typed query and display choices on Back,
     await draw();
     await act(async () => toggle().click());
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), "Novi upit");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), "esej");
       search().dispatchEvent(new Event("input", { bubbles: true }));
       select(year(), "");
-      select(state(), "zapredati");
+      views().find(b => b.textContent?.startsWith("Za predati"))!.click();
       select(sort(), "naziv");
       completed().click();
     });
-    const row = host.querySelector<HTMLElement>('[data-return-row="a2"]')!;
-    const link = row.querySelector("a")!;
+    await act(async () => row(host, "a2").click());
+    const link = host.querySelector<HTMLAnchorElement>('section[data-return-row="a2"] a[aria-label^="Nastavi pisati"]')!;
     link.addEventListener("click", event => event.preventDefault());
     await act(async () => link.click());
     await act(async () => root.render(null));
     await draw();
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    expect(search().value).toBe("Novi upit");
+    expect(search().value).toBe("esej");
     expect(year().value).toBe("");
-    expect(state().value).toBe("zapredati");
+    expect(state()).toBe("Za predati");
     expect(sort().value).toBe("naziv");
     expect(completed().checked).toBe(false);
-    expect(host.querySelector("[data-returned]")?.getAttribute("data-id")).toBe("a2");
+    expect(host.querySelector("[data-returned]")?.getAttribute("data-return-row")).toBe("a2");
     expect(scroll).toHaveBeenCalled();
-    expect(JSON.stringify(history.state)).not.toContain("Novi upit");
+    expect(JSON.stringify(history.state)).not.toContain("esej");
     await act(async () => root.render(null));
     await draw(new Map());
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(search().value).toBe("");
     expect(year().value).toBe("2026/2027");
-    expect(state().value).toBe("sve");
+    expect(state()).toBe("Svi");
     expect(sort().value).toBe("rok");
     expect(completed().checked).toBe(true);
     expect(host.querySelector("[data-returned]")).toBeNull();
@@ -160,7 +162,8 @@ it.each(["revision", "empty", "unavailable", "failure"])("restores the list only
   root = createRoot(host);
   try {
     await draw();
-    const link = host.querySelector<HTMLAnchorElement>('a[href$="a3/predaja/potvrda"]')!;
+    await act(async () => row(host, "a3").click());
+    const link = host.querySelector<HTMLAnchorElement>('a[href$="a3/predaja/potvrda"]:not([aria-hidden])')!;
     link.addEventListener("click", event => event.preventDefault());
     await act(async () => link.click());
     await act(async () => root.render(null));
@@ -174,8 +177,8 @@ it.each(["revision", "empty", "unavailable", "failure"])("restores the list only
       else resolve(outcome === "revision" ? revision : outcome === "empty" ? new Map() : null);
     });
     expect(scroll).toHaveBeenCalled();
-    expect(host.querySelector("[data-returned]")?.getAttribute("data-id")).toBe("a3");
-    expect(host.querySelector("[data-returned]")?.textContent?.includes("Prethodna predaja")).toBe(outcome === "revision");
+    expect(host.querySelector("[data-returned]")?.getAttribute("data-return-row")).toBe("a3");
+    expect(host.querySelector('section[data-return-row="a3"]')?.textContent?.includes("Prethodna predaja")).toBe(outcome === "revision");
   } finally {
     host.remove();
     history.replaceState(old, "");
@@ -198,8 +201,11 @@ it("resumes only the last open workspace in the same signed-in shell, with fresh
       h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q, year: "" } }))) : null;
   }
   root = createRoot(host);
-  const draw = (route: string, q = "", session: typeof visits | null = visits) =>
-    act(async () => root.render(h(Shell, { route, q, session })));
+  // Every address is an entry of its own in the history, as in the shell; an entry keeps its own filters.
+  const draw = (route: string, q = "", session: typeof visits | null = visits) => {
+    history.pushState(null, "");
+    return act(async () => root.render(h(Shell, { route, q, session })));
+  };
   const shortcut = () => host.querySelector<HTMLAnchorElement>("[data-resume-work]");
   vi.mocked(readCourses).mockResolvedValue(ready);
   try {
@@ -210,7 +216,7 @@ it("resumes only the last open workspace in the same signed-in shell, with fresh
     await draw(editor + "a1/predaja/potvrda");
     await draw(list);
     expect(shortcut()?.getAttribute("href")).toBe("/aplikacija" + editor + "a2");
-    expect(shortcut()?.textContent).toContain("Prvi esej");
+    expect(shortcut()?.getAttribute("aria-label")).toContain("Prvi esej");
     expect(shortcut()?.textContent).toContain("Nastavi pisati");
     expect(JSON.stringify(history.state)).not.toContain("Prvi esej");
     await draw(list, "Zadnji");

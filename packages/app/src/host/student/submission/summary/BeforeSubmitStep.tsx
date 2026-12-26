@@ -1,11 +1,11 @@
 "use client";
 
-// Step 3, E-8 "Prije predaje" (WEB-25, WEB-2108, VIZ-S4): the checks panel on the left and the process
-// summary (PD-1) on the right, as in the student prototype (`pregled`). The checks inform; only an
+// Step 3, E-8 "Prije predaje" (WEB-25, WEB-2108, VIZ-S4): the text that would be submitted with the checks beside it,
+// and the process summary (PD-1) under them. The checks inform; only an
 // unconfirmed declaration sends the student back to step 2 (C-3); pastes, gaps in the record and the form
 // check never hold the submission (PRODUCT §5 rule 11). Whether the declaration is confirmed is read from the
 // server (PIL-K-IZJAVA-VRATA), never from this browser; a failed read does not open the next step.
-import { Button, OptionGroup, StepNav, StepPanel, StepPlaces, StepSection } from "@ductura/ui";
+import { Button, OptionGroup, StepPlaces } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -28,7 +28,11 @@ import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
 import { LengthLine } from "../length/LengthNote";
 import { useRequirements, type RequirementsRead } from "../length/use-requirements";
+import { FlowDuo, FlowFoot, FlowStep } from "../steps/Flow";
+import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
+import WorkSheet from "../steps/WorkSheet";
+import type { TextNode } from "../work-read";
 import { stepsText } from "../steps/messages.hr";
 import { checksText as c } from "./messages.hr";
 import styles from "./BeforeSubmitStep.module.css";
@@ -90,6 +94,7 @@ export default function BeforeSubmitStep({
   // NF-3 PR-3: the places left for a source in the server's text; null while unread or unreadable.
   const [places, setPlaces] = useState<readonly Place[] | null | "loading">("loading");
   const [words, setWords] = useState<number | null>(null);
+  const [nodes, setNodes] = useState<readonly TextNode[] | undefined>(undefined);
   const requirements = useRequirements(assignmentId, readRequirements);
   const [attempt, setAttempt] = useState(0);
   const [notes, setNotes] = useState<NotesRead>({ kind: "loading" });
@@ -125,10 +130,11 @@ export default function BeforeSubmitStep({
     setSummary({ kind: "loading" });
     setPlaces("loading");
     setWords(null);
-    void readStepChecks(assignmentId, PORTS).then(({ summary: read, places: found, words: counted, confirmed: work }) => {
+    void readStepChecks(assignmentId, PORTS).then(({ summary: read, places: found, words: counted, confirmed: work, nodes: text }) => {
       if (!live) return;
       setPlaces(found);
       setWords(counted ?? null);
+      setNodes(text);
       setConfirmedWork(work ?? null);
       if (read.kind === "signIn") signIn.current();
       else {
@@ -209,7 +215,7 @@ export default function BeforeSubmitStep({
   const formatSentence = format.kind === "loading" ? formatWords.loading : format.kind === "noText" ? formatWords.noText
     : format.kind === "unavailable" ? formatWords.unavailable
     : linesOf(format.result).length === 0 ? formatWords.noRules : summaryOf(format.result);
-  const item = (check: Check, variant: "card" | "tile") => {
+  const item = (check: Check, variant: "row" | "word") => {
     switch (check.key) {
       case "places": return (
         <CheckItem key={check.key} check={check} variant={variant} unread={places === null}
@@ -227,7 +233,7 @@ export default function BeforeSubmitStep({
         </CheckItem>);
       case "declaration": return (
         <CheckItem key={check.key} check={check} variant={variant} sentence={declarationText} sentenceId={declarationId}
-          open={variant === "card" && (declareLabel !== null || gate.kind === "unavailable")}>
+          open={variant === "row" && (declareLabel !== null || gate.kind === "unavailable")}>
           {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
           {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
         </CheckItem>);
@@ -248,68 +254,66 @@ export default function BeforeSubmitStep({
 
   return (
     <>
-      <StepPanel title={c.title} tag={online ? timingTag(timing) ?? kind : c.offlineTag} sticky>
-        <StepNav current={3} />
-        <p className="note">{stepsText.intro}</p>
-        {late !== null && <p className="note" id="sb-late">{late}</p>}
-        {/* S-08 R8: the frame in the error colour, with no link under it. */}
-        {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
-        {!online && <p className="note" role="status" id="sb-off">{c.offline}</p>}
-        {/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): the ring, then what is worth a look as cards and what is fine as tiles. */}
-        <div className={styles.head}>
-          <svg className={styles.ring} viewBox="0 0 44 44" aria-hidden="true" data-ready={view.headline === "ready" || undefined}>
-            <circle cx="22" cy="22" r="19" className={styles.track} />
-            <circle cx="22" cy="22" r="19" className={styles.arc} pathLength={view.total}
-              strokeDasharray={`${view.ok} ${view.total}`} transform="rotate(-90 22 22)" />
-            <text x="22" y="22" dominantBaseline="central" textAnchor="middle">{`${view.ok}/${view.total}`}</text>
-          </svg>
-          <div className={styles.headText}>
-            <p className={styles.headline}>
-              <span className="visually-hidden">{c.ring.replace("{ok}", String(view.ok)).replace("{total}", String(view.total))}. </span>
-              {c.headline[view.headline]}
-            </p>
-            {/* What holds the submission, the rehearsal's words (WEB-NUZ-PREDAJA-1); the note folded under it. */}
-            <details className={styles.missing}>
-              <summary>{gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}</summary>
-              <span className="meta">{c.missingMeta}</span>
-            </details>
+      <FlowStep title={c.title} current={3} sub={stepsText.intro} tag={online ? timingTag(timing) ?? kind : c.offlineTag}>
+        <FlowDuo work paper={<WorkSheet nodes={nodes} />}>
+          {late !== null && <p id="sb-late">{late}</p>}
+          {/* S-08 R8: the frame in the error colour, with no link under it. */}
+          {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
+          {!online && <p role="status" id="sb-off">{c.offline}</p>}
+          {/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): the ring, then what is worth a look, then what is fine in one line. */}
+          <div className={styles.head}>
+            <svg className={styles.ring} viewBox="0 0 44 44" aria-hidden="true" data-ready={view.headline === "ready" || undefined}>
+              <circle cx="22" cy="22" r="20" className={styles.track} />
+              <circle cx="22" cy="22" r="20" className={styles.arc} pathLength={view.total}
+                strokeDasharray={`${view.ok} ${view.total}`} transform="rotate(-90 22 22)" />
+              <text x="22" y="22" dominantBaseline="central" textAnchor="middle">{`${view.ok}/${view.total}`}</text>
+            </svg>
+            <div>
+              <p className={styles.headline}>
+                <span className="visually-hidden">{c.ring.replace("{ok}", String(view.ok)).replace("{total}", String(view.total))}. </span>
+                {c.headline[view.headline]}
+              </p>
+              {/* What holds the submission, the rehearsal's words (WEB-NUZ-PREDAJA-1); the note folded under it. */}
+              <details className={styles.missing}>
+                <summary>{gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}</summary>
+                <span className="meta">{c.missingMeta}</span>
+              </details>
+            </div>
           </div>
-        </div>
-        {/* IDE-F3-WEB-PREDAJA-BLOK: too few or too many words, in the open and with the way to the text; "Dalje" stays open. */}
-        <LengthLine words={words} requirements={requirements} workHref={workHref} />
-        {look.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-look`}>
-          <h2 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h2>
-          <div className={styles.cards}>{look.map((check) => item(check, "card"))}</div>
-        </section>}
-        {fine.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-ok`}>
-          <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
-          <div className={styles.tiles}>{fine.map((check) => item(check, "tile"))}</div>
-        </section>}
-        {choosing && (
-          <StepSection label={submitText.newer.title}>
-            <span>{submitText.newer.text}</span>
-            <OptionGroup legend={c.newerLegend} name="sb-ver" value={version ?? ""}
-              onChange={(value) => setVersion(value as NewerChoice)}
-              options={[
-                { value: "latest", label: submitText.newer.latest },
-                { value: "confirmed", label: submitText.newer.confirmed.replace("{n}", String(confirmedWork.revision)) },
-              ]} />
-            <span className="meta">{c.newerMeta}</span>
-          </StepSection>
-        )}
-        {/* WEB-V14-SHEET-SUBMIT: a spreadsheet work shows its kind and counts; any other work shows nothing here. */}
-        <SheetSummary assignmentId={assignmentId} onSignIn={() => signIn.current()} />
-        {online && nextHint !== undefined && <p className="meta" id={hint}>{nextHint}</p>}
-        {/* Daniel 12. 12.: "Natrag" on the left, "Dalje" on the right, the note exactly between them. */}
-        <div className={styles.actions}>
-          <Button tone="quiet" className={styles.back} onClick={() => go("izjava")}>{c.back}</Button>
-          <span className={styles.note}>
+          {/* IDE-F3-WEB-PREDAJA-BLOK: too few or too many words, in the open and with the way to the text; "Dalje" stays open. */}
+          <LengthLine words={words} requirements={requirements} workHref={workHref} />
+          {look.length > 0 && <section aria-labelledby={`${hint}-look`}>
+            <h2 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h2>
+            <div className={styles.rows}>{look.map((check) => item(check, "row"))}</div>
+          </section>}
+          {fine.length > 0 && <section className={styles.fine} aria-labelledby={`${hint}-ok`}>
+            <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
+            <div className={styles.words}>{fine.map((check) => item(check, "word"))}</div>
+          </section>}
+          {choosing && (
+            <section className={flow.block} aria-labelledby={`${hint}-ver`}>
+              <h2 id={`${hint}-ver`}>{submitText.newer.title}</h2>
+              <p>{submitText.newer.text}</p>
+              <OptionGroup legend={c.newerLegend} name="sb-ver" value={version ?? ""}
+                onChange={(value) => setVersion(value as NewerChoice)}
+                options={[
+                  { value: "latest", label: submitText.newer.latest },
+                  { value: "confirmed", label: submitText.newer.confirmed.replace("{n}", String(confirmedWork.revision)) },
+                ]} />
+              <p className={flow.fine}>{c.newerMeta}</p>
+            </section>
+          )}
+          {/* WEB-V14-SHEET-SUBMIT: a spreadsheet work shows its kind and counts; any other work shows nothing here. */}
+          <SheetSummary assignmentId={assignmentId} onSignIn={() => signIn.current()} />
+          {online && nextHint !== undefined && <p className={flow.fine} id={hint}>{nextHint}</p>}
+          {/* Daniel 12. 12.: "Natrag" on the left, "Dalje" on the right, the note exactly between them. */}
+          <FlowFoot>
+            <Button tone="secondary" onClick={() => go("izjava")}>{c.back}</Button>
             <StepLink href="#sb-notes" onClick={openNote}>{c.note}<span className="visually-hidden">{c.noteOptional}</span></StepLink>
-          </span>
-          <Button ref={nextButton} className={styles.next} aria-disabled={nextClosed || undefined} aria-describedby={describedBy}
-            onClick={onward}>{c.next}</Button>
-        </div>
-      </StepPanel>
+            <Button ref={nextButton} aria-disabled={nextClosed || undefined} aria-describedby={describedBy} onClick={onward}>{c.next}</Button>
+          </FlowFoot>
+        </FlowDuo>
+      </FlowStep>
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => signIn.current()}
         onClose={() => { setDeclaring(false); readGate(); }} />
       <SummaryPanel summary={summary} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}

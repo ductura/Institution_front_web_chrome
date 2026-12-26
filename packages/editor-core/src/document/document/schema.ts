@@ -500,6 +500,7 @@ export type InlineNodeV4 =
  *   - `alt` of an image: a tidy text; `wrap`: only `true`, on a picture at a
  *     side of an upright page; `chartSource`: the table it was drawn from;
  *   - `columnWidths` of a table: one share per column (absent is equal widths);
+ *   - the look of a table (`TableLook`): its width, place, row heights and column alignment;
  *   - the `strike` mark.
  */
 export const DOCUMENT_SCHEMA_VERSION_V5 = 5;
@@ -637,7 +638,22 @@ export const MAX_FIGURE_TEXT_CODE_POINTS = 500;
 export type TableCellFill = { color: string; column: number; row: number };
 export type TableMerge = { column: number; columnSpan: number; row: number; rowSpan: number };
 
-export type TableNode = {
+/** The look of a v5 table (contract v5 §2.8 to §2.11): narrower than the text, where it then stands, rows and columns. */
+export const MIN_TABLE_WIDTH_PERCENT = 20;
+/** The narrowest column of a table with `widthPercent`, in percent of the text width. */
+export const MIN_TABLE_COLUMN_PERCENT = 5;
+export const TABLE_ALIGNS = ["center", "right"] as const;
+export const MAX_ROW_HEIGHT_PT = 400;
+export const COLUMN_ALIGNS = ["left", "center", "right"] as const;
+export const TABLE_LOOK_FIELDS = ["align", "columnAligns", "rowHeights", "widthPercent"] as const;
+export type TableLook = {
+  widthPercent?: number;
+  align?: (typeof TABLE_ALIGNS)[number];
+  rowHeights?: number[];
+  columnAligns?: (typeof COLUMN_ALIGNS)[number][];
+};
+
+export type TableNode = TableLook & {
   type: "table";
   id: NodeId;
   rows: string[][];

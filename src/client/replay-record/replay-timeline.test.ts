@@ -18,7 +18,8 @@ import {
 } from "@/domain/forensics/evidence-segment-v2";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 
-import { buildReplayTimeline, type ReplayTimelineInput } from "./replay-timeline";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import { buildReplayTimeline, evidenceKindOf, type ReplayEvidenceKind, type ReplayTimelineInput, WHOLE_DOCUMENT_EVERY_SEGMENTS } from "./replay-timeline";
 
 // Synthetic only: invented ids and filler text, no real work or person.
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -376,18 +377,46 @@ describe("buildReplayTimeline checks every event though it compares digests toge
     expect(run).toBeLessThan(50);
   });
 
-  it("never takes the end of a segment from reused text, and refuses when reused text is wrong or refuses", async () => {
-    const r = record(start, [{ at: "10:00", events: typed(3) }, { at: "10:01", events: typed(1) }]);
-    const seen: PmNode[] = [];
-    const watched = { ...steps, canonicalText: (document: PmNode) => (seen.push(document), steps.canonicalText!(document)) };
+  it("reads whole the end of every fiftieth segment and of the record, and refuses when reused bytes are wrong or refuse", async () => {
+    const count = 2 * WHOLE_DOCUMENT_EVERY_SEGMENTS + 3;
+    const minute = (i: number) => `${String(10 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`;
+    const r = record(start, Array.from({ length: count }, (_, i) => ({ at: minute(i), events: typed(1) })));
+    const reused: string[] = [];
+    const watched = { ...steps, canonicalBytes: (document: PmNode) => (reused.push(jcs(server.load(steps.toCanonical(document)))), steps.canonicalBytes!(document)) };
     expect((await buildReplayTimeline(input(r), watched)).ok).toBe(true);
-    expect(seen).toHaveLength(2);
-    for (const end of r.ends) expect(seen.map((document) => jcs(server.load(steps.toCanonical(document))))).not.toContain(jcs(end));
+    const whole = r.ends.flatMap((end, i) => (reused.includes(jcs(end)) ? [] : [i + 1]));
+    expect(whole).toEqual([WHOLE_DOCUMENT_EVERY_SEGMENTS, 2 * WHOLE_DOCUMENT_EVERY_SEGMENTS, count]);
 
-    const wrong = { ...steps, canonicalText: (document: PmNode) => `${steps.canonicalText!(document)} ` };
+    const wrong = { ...steps, canonicalBytes: (document: PmNode) => new Uint8Array([...steps.canonicalBytes!(document), 32]) };
     expect(await buildReplayTimeline(input(r), wrong)).toStrictEqual({ ok: false, reason: "document_mismatch" });
-    const refusing = { ...steps, canonicalText: () => { throw new Error("invalid_document"); } };
+    const refusing = { ...steps, canonicalBytes: () => { throw new Error("invalid_document"); } };
     expect(await buildReplayTimeline(input(r), refusing)).toStrictEqual({ ok: false, reason: "step_failed" });
+  });
+
+  it("never takes the start or a resumed document from reused bytes", async () => {
+    const elsewhere = server.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: D, children: [text("Drugi ogledni početak rada.")] }] });
+    const r = record(start, [{ at: "10:00", events: typed(2) }, { at: "10:01", from: elsewhere, events: typed(2) }]);
+    const reused: string[] = [];
+    const watched = { ...steps, canonicalBytes: (document: PmNode) => (reused.push(jcs(server.load(steps.toCanonical(document)))), steps.canonicalBytes!(document)) };
+    const result = await buildReplayTimeline(input(r, { resumeDocuments: { [sha(jcs(elsewhere))]: jcs(elsewhere) } }), watched);
+    expect(result.ok && result.end).toBe("complete");
+    expect(reused.length).toBeGreaterThan(0);
+    for (const whole of [start, elsewhere, r.ends.at(-1)!]) expect(reused).not.toContain(jcs(whole));
+  });
+
+  it("reads whole the last document of a replay that stops at a gap", async () => {
+    const elsewhere = record(start, [{ at: "10:00", events: typed(1) }, { at: "10:01", events: typed(1) }]);
+    // The second segment begins from a document that is not the end of the first, and that document is not here.
+    const other = server.load({ schemaVersion: 1, nodes: [{ type: "paragraph", id: D, children: [text("Drugi ogledni početak rada.")] }] });
+    const r = record(start, [{ at: "10:00", events: typed(1) }, { at: "10:01", from: other, events: typed(1) }]);
+    const whole = async (from: typeof r) => {
+      let seen = 0;
+      const counted = { ...steps, toCanonical: (document: PmNode) => (seen++, steps.toCanonical(document)) };
+      const result = await buildReplayTimeline(input(from), counted);
+      return [result.ok && result.end, seen];
+    };
+    expect(await whole(r)).toEqual(["stopped", 2]);
+    expect(await whole(elsewhere)).toEqual(["complete", 2]);
   });
 });
 
@@ -445,4 +474,21 @@ describe("buildReplayTimeline on a long work (ARH-R1)", () => {
       expect(history.at(-1)!.after).toBe(finalBlocks[i]?.content?.[0]?.text);
     }
   }, 60_000);
+});
+
+describe("the kind of evidence of a signed source (R-61, D-343)", () => {
+  // Every source by name: a new one does not compile until someone decides what it says.
+  const KINDS: Record<EvidenceSourceV4, ReplayEvidenceKind | null> = {
+    editor: "observed", paste: "observed", cut: "observed", drop: "observed", composition: "observed",
+    "system-replacement": "observed", "keyless-input": "observed", "citation-form": "observed",
+    import: "imported", unattributed: null, "ai-transfer": null,
+  };
+
+  it.each(Object.entries(KINDS))("%s", (source, kind) => {
+    expect(evidenceKindOf(source as EvidenceSourceV4)).toBe(kind);
+  });
+
+  it("says the same of an input without a key as of a typed one", () => {
+    expect(evidenceKindOf("keyless-input")).toBe(evidenceKindOf("editor"));
+  });
 });

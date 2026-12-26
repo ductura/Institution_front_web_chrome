@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Card, Dialog, TextField } from "@ductura/ui";
+import { Button, Dialog, TextField } from "@ductura/ui";
 
-import fields from "../../shared/form/form-fields.module.css";
+import { Pane } from "../pane/Pane";
+import pane from "../pane/settings.module.css";
 import { useRegion } from "../region/use-region";
 
 import { calendarFeedMessages as t } from "./messages.hr";
@@ -91,32 +92,36 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
   } else {
     const { active, createdAt } = read.state;
     body = (
-      <div className={fields.fields}>
-        <p>{active ? t.since(region.dateTime(createdAt)) : t.none}</p>
-        {url !== null
-          ? <TextField label={t.address} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
-          : active ? <p>{t.onlyOnce}</p> : null}
-        <div className={fields.actions}>
-          {url !== null ? <Button type="button" onClick={() => void copy()}>{t.copy}</Button> : null}
-          <Button type="button" tone={active ? "secondary" : "primary"} busy={busy === "create"} disabled={busy === "revoke"}
-            onClick={() => (active ? setConfirm("replace") : void run("create"))}>
-            {busy === "create" ? t.creating : active ? t.replace : t.create}
-          </Button>
-          {active ? (
-            <Button type="button" tone="danger" busy={busy === "revoke"} disabled={busy === "create"} onClick={() => setConfirm("revoke")}>
-              {busy === "revoke" ? t.revoking : t.revoke}
+      <div className={pane.rows}>
+        <div className={pane.own}>
+          <p>{active ? t.since(region.dateTime(createdAt)) : t.none}</p>
+          {active && url === null ? <p data-note="">{t.onlyOnce}</p> : null}
+          <div className={pane.acts}>
+            <Button type="button" tone={active ? "secondary" : "primary"} busy={busy === "create"} disabled={busy === "revoke"}
+              onClick={() => (active ? setConfirm("replace") : void run("create"))}>
+              {busy === "create" ? t.creating : active ? t.replace : t.create}
             </Button>
-          ) : null}
+            {active ? (
+              <Button type="button" tone="danger" busy={busy === "revoke"} disabled={busy === "create"} onClick={() => setConfirm("revoke")}>
+                {busy === "revoke" ? t.revoking : t.revoke}
+              </Button>
+            ) : null}
+          </div>
         </div>
+        {url === null ? null : (
+          <TextField label={t.address} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+        )}
       </div>
     );
   }
 
   return (
-    <Card level={2} title={t.heading}>
-      <p>{t.hint}</p>
+    <Pane title={t.heading} hint={t.hint}>
       {body}
-      {line === null ? null : <p role={line.tone}>{line.text}</p>}
+      <div className={pane.save}>
+        {line === null ? null : <p role={line.tone}>{line.text}</p>}
+        {url !== null ? <Button type="button" onClick={() => void copy()}>{t.copy}</Button> : null}
+      </div>
       <Dialog
         open={confirm !== null}
         title={confirm === "revoke" ? t.revokeTitle : t.replaceTitle}
@@ -133,6 +138,6 @@ export function CalendarFeedSettings({ port = REAL_PORT }: { port?: CalendarFeed
       >
         <p>{confirm === "revoke" ? t.revokeBody : t.replaceBody}</p>
       </Dialog>
-    </Card>
+    </Pane>
   );
 }

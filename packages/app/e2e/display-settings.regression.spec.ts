@@ -8,6 +8,8 @@ import { otvori } from "./viz/otvori";
 
 const DISPLAY = { textSize: "100", motion: "system", contrast: "standard", spacing: "standard" };
 const screen = (path: string, role: string): Screen => SCREENS.find((s) => s.path === path && s.role === role)!;
+/** The section of the profile that holds the display settings. */
+const display: Screen = { ...screen("/profil", "student"), path: "/profil#postavke-izgled" };
 const keep = (page: Page, prefs: Partial<typeof DISPLAY>, look?: string) => page.addInitScript(([display, appearance]) => {
   localStorage.setItem("ductura.display.v1", display!);
   if (appearance) localStorage.setItem("ductura.appearance.v1", appearance);
@@ -29,14 +31,14 @@ test("a page without the side shell opened directly follows the kept motion and 
   await expect(html).toHaveAttribute("data-display-contrast", "more");
 
   const other = await context.newPage();
-  await openScreen(other, screen("/profil", "student"));
+  await openScreen(other, display);
   await other.getByRole("main").getByRole("button", { name: "Kao sustav", exact: true }).click();
   await expect(html).not.toHaveAttribute("data-display-motion", "reduce");
   await expect(html).toHaveAttribute("data-display-contrast", "more");
 });
 
 test("less motion from the profile stops the unfolding of <details>", async ({ page }) => {
-  await otvori(page, screen("/profil", "student"), "puno");
+  await otvori(page, display, "puno");
   // A plain <details> of the page: the rule is the shared one (prototype.css), not of one component.
   const duration = () => page.evaluate(() => {
     const details = document.createElement("details");
@@ -54,7 +56,7 @@ test("less motion from the profile stops the unfolding of <details>", async ({ p
 // ARH-E5: the institution can lock the theme to the system one. The answer is stubbed in the shape of settings.personal.get.
 test("the institution's locked theme holds on a page of the signed-in host and the profile explains it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await openScreen(page, screen("/profil", "student"));
+  await openScreen(page, display);
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [
@@ -129,7 +131,7 @@ test("the wider spacing reaches the operator's shell, which has no role of its o
 test("in a very narrow view at 130 % the pressed pad covers only the chosen option of a wrapped switch", async ({ page }) => {
   await keep(page, { textSize: "130" });
   await page.setViewportSize({ width: 260, height: 740 });
-  await otvori(page, screen("/profil", "student"), "puno");
+  await otvori(page, display, "puno");
   const main = page.getByRole("main");
   let wrapped = 0;
   for (const name of ["Veličina slova", "Kretanje", "Kontrast", "Razmak redaka i slova"]) {

@@ -4,7 +4,7 @@ import { useSettledDoc } from "@/components/editor/use-editor-read";
 import type { TextAnchor } from "@/domain/collaboration";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { readEarlierPlace, type EarlierPlace } from "../../editor/comments/earlier-place";
-import { wordDiff } from "../../teacher/n11/model";
+import { wordDiff } from "../text-diff/word-diff";
 import s from "./plan.module.css";
 
 type Editor = NonNullable<HostSectionContext["editor"]>;

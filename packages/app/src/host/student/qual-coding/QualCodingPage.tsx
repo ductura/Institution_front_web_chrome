@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Card, PageFrame, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, TextArea, TextField } from "@ductura/ui";
 import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { ListSkeleton } from "../../states/ListSkeleton";
+import { LoadAlert } from "../../states/States";
+import { ICONS, LookPage } from "../look/Look";
+import look from "../look/look.module.css";
+import study from "../study/study.module.css";
+import styles from "./QualCodingPage.module.css";
+import { piecesOf } from "./pieces";
 import { readMaterial, type OneRead } from "../qual-materials/read";
 import { linesOf } from "../qual-materials/model";
 import { qualCodingText as t } from "./messages.hr";
@@ -43,6 +50,7 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
+  const [codeId, setCodeId] = useState("");
 
   const lost = useCallback((r: { kind: string }) => { if (r.kind === "signedOut") { goToSignIn(here); return true; } return false; }, [here]);
 
@@ -68,45 +76,44 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
     setCodes(c); setSegments(s);
   }
 
-  // The shared student frame: centred title and lede, the way back above, the content in cards.
   const frame = (children: ReactNode) => (
-    <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/gradivo-za-kodiranje"), label: t.back }}>{children}</PageFrame>
-    </section>
+    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/gradivo-za-kodiranje"), label: t.back }}>{children}</LookPage>
   );
+  const state = (children: ReactNode) => frame(<div className={look.state}>{children}</div>);
 
-  if (materialId === null) return frame(<Card level={2} title={t.noMaterial.title}><p>{t.noMaterial.body}</p></Card>);
-  if (material === null || codes === null || segments === null) return frame(<RouteLoading label={t.loading} />);
-  if (material.kind === "notFound" || segments.kind === "notFound") return frame(<Card level={2} title={t.gone.title}><p>{t.gone.body}</p></Card>);
+  if (materialId === null) return state(<><p><strong>{t.noMaterial.title}</strong></p><p className={look.quiet}>{t.noMaterial.body}</p></>);
+  if (material === null || codes === null || segments === null) return state(<ListSkeleton label={t.loading} />);
+  if (material.kind === "notFound" || segments.kind === "notFound") return state(<><p><strong>{t.gone.title}</strong></p><p className={look.quiet}>{t.gone.body}</p></>);
   if (material.kind !== "ok" || codes.kind !== "ok" || segments.kind !== "ok") {
-    return frame(
-      <Card level={2} title={t.textTitle}><p role="alert">{t.unavailable}</p><p><Button tone="quiet" onClick={() => { setMaterial(null); setCodes(null); setSegments(null); setAttempt((n) => n + 1); }}>{t.retry}</Button></p></Card>,
-    );
+    return state(<LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setMaterial(null); setCodes(null); setSegments(null); setAttempt((n) => n + 1); } }} />);
   }
   const lines = linesOf(material.material.text);
+  const slots: Slots = new Map(codes.codes.map((c, i) => [c.id, i % 6]));
+  const shared = { codes: codes.codes, slots, segments: segments.segments, busy, setBusy, call, setNote, lost, reconcile };
   return frame(
     <>
-      <h2>{material.material.title}</h2>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-      <Codebook
-        codes={codes.codes} busy={busy} setBusy={setBusy} call={call} setNote={setNote} lost={lost} reconcile={reconcile}
-      />
-      <Marking
-        materialId={materialId} lines={lines} codes={codes.codes} busy={busy} setBusy={setBusy} call={call} setNote={setNote} lost={lost} reconcile={reconcile}
-      />
-      <Segments
-        codes={codes.codes} segments={segments.segments} busy={busy} setBusy={setBusy} call={call} setNote={setNote} lost={lost} reconcile={reconcile}
-      />
+      {note !== null && (note.tone === "alert" ? <p role="alert" className={look.told}>{note.text}</p> : <p role="status" className={look.told}>{note.text}</p>)}
+      <div className={styles.split}>
+        <Codebook {...shared} codeId={codeId} pick={setCodeId} />
+        <div>
+          <Marking {...shared} title={material.material.title} materialId={materialId} lines={lines} codeId={codes.codes.some((c) => c.id === codeId) ? codeId : ""} />
+          <Segments {...shared} />
+        </div>
+      </div>
     </>,
   );
 }
 
+/** Which of the six colours a code has: by its place in the codebook, so the same everywhere on the page. */
+type Slots = ReadonlyMap<string, number>;
 type Shared = {
+  codes: readonly Code[]; slots: Slots; segments: SegmentsReadOk["segments"];
   busy: boolean; setBusy: (b: boolean) => void; call: () => Api; setNote: (n: Note | null) => void;
   lost: (r: { kind: string }) => boolean; reconcile: () => Promise<void>;
 };
 
-function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shared & { codes: readonly Code[] }) {
+function Codebook({ codes, slots, segments, codeId, pick, busy, setBusy, call, setNote, lost, reconcile }: Shared & { codeId: string; pick: (id: string) => void }) {
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ name: "", description: "" });
   const [error, setError] = useState<{ field: string; error: CodeError } | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string; description: string } | null>(null);
@@ -127,7 +134,7 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
     setBusy(true);
     const outcome = await addCode(call(), checked.value);
     if (lost(outcome)) { setBusy(false); return; }
-    if (outcome.kind === "saved") { setNote({ tone: "status", text: t.codeAdded }); setDraft({ name: "", description: "" }); }
+    if (outcome.kind === "saved") { setNote({ tone: "status", text: t.codeAdded }); setDraft({ name: "", description: "" }); setAdding(false); }
     else setNote({ tone: "alert", text: failure(outcome.kind) });
     await reconcile();
     setBusy(false);
@@ -177,40 +184,55 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
     setBusy(false);
   }
 
+  const code = (c: Code, index: number) => {
+    if (editing?.id === c.id) {
+      return (
+        <form className={`${study.fields} ${styles.form}`} onSubmit={(event) => void saveEdit(event)} noValidate>
+          <TextField autoFocus label={t.codeName} value={editing.name} busy={busy} error={editError === null || editError === "descriptionTooLong" || editError === "descriptionInvalid" ? undefined : t.errors[editError]}
+            onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          <TextArea rows={2} label={t.codeDescription} value={editing.description} busy={busy} error={editError === "descriptionTooLong" || editError === "descriptionInvalid" ? t.errors[editError] : undefined}
+            onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+          <div className={study.row}><button type="submit" className={look.btn} aria-disabled={busy || undefined}>{t.codeSave}</button><button type="button" className={look.link} disabled={busy} onClick={() => { setEditing(null); setEditError(null); }}>{t.codeCancel}</button></div>
+        </form>
+      );
+    }
+    const n = segments.filter((s) => s.codeId === c.id).length;
+    return (
+      <>
+        <label className={styles.code} data-slot={slots.get(c.id)}>
+          <input type="radio" name="kod" value={c.id} checked={codeId === c.id} disabled={busy} onChange={() => pick(c.id)} />
+          <span className={styles.swatch} aria-hidden="true">{ICONS.tick}</span>
+          <span><strong>{c.name}</strong>{c.description !== "" && <span className={study.fine}>{c.description}</span>}</span>
+          {n === 0 ? null : <span className={look.end}><span aria-hidden="true">{n}</span><span className={look.sr}>{countText(n, t.segmentCount)}</span></span>}
+        </label>
+        <span className={styles.tools}>
+          <button type="button" className={look.link} disabled={busy || index === 0} aria-label={t.codeUpAria.replace("{name}", c.name)} onClick={() => void move(index, -1)}>{t.codeUp}</button>
+          <button type="button" className={look.link} disabled={busy || index === codes.length - 1} aria-label={t.codeDownAria.replace("{name}", c.name)} onClick={() => void move(index, 1)}>{t.codeDown}</button>
+          <button type="button" className={look.link} disabled={busy} aria-label={t.codeRenameAria.replace("{name}", c.name)} onClick={() => { setEditing({ id: c.id, name: c.name, description: c.description }); setEditError(null); }}>{t.codeRename}</button>
+          <button type="button" className={look.link} disabled={busy} aria-label={t.codeRemoveAria.replace("{name}", c.name)} onClick={() => void remove(c, false)}>{t.codeRemove}</button>
+        </span>
+      </>
+    );
+  };
   return (
-    <Card level={2} title={t.codebookTitle}>
-      {codes.length === 0 ? <><h3>{t.noCodes.title}</h3><p>{t.noCodes.body}</p></> : (
-        <ol>
-          {codes.map((code, index) => (
-            <li key={code.id} data-testid="code">
-              {editing?.id === code.id ? (
-                <form onSubmit={(event) => void saveEdit(event)} noValidate>
-                  <TextField label={t.codeName} value={editing.name} busy={busy} error={editError === null || editError === "descriptionTooLong" || editError === "descriptionInvalid" ? undefined : t.errors[editError]}
-                    onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                  <TextArea label={t.codeDescription} value={editing.description} busy={busy} error={editError === "descriptionTooLong" || editError === "descriptionInvalid" ? t.errors[editError] : undefined}
-                    onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
-                  <p><Button type="submit" busy={busy}>{t.codeSave}</Button>{" "}<Button tone="quiet" disabled={busy} onClick={() => { setEditing(null); setEditError(null); }}>{t.codeCancel}</Button></p>
-                </form>
-              ) : (
-                <>
-                  <strong>{code.name}</strong>{code.description !== "" && <> — <span>{code.description}</span></>}
-                  <br />
-                  <Button tone="quiet" disabled={busy || index === 0} aria-label={t.codeUpAria.replace("{name}", code.name)} onClick={() => void move(index, -1)}>{t.codeUp}</Button>{" "}
-                  <Button tone="quiet" disabled={busy || index === codes.length - 1} aria-label={t.codeDownAria.replace("{name}", code.name)} onClick={() => void move(index, 1)}>{t.codeDown}</Button>{" "}
-                  <Button tone="quiet" disabled={busy} aria-label={t.codeRenameAria.replace("{name}", code.name)} onClick={() => { setEditing({ id: code.id, name: code.name, description: code.description }); setEditError(null); }}>{t.codeRename}</Button>{" "}
-                  <Button tone="quiet" disabled={busy} aria-label={t.codeRemoveAria.replace("{name}", code.name)} onClick={() => void remove(code, false)}>{t.codeRemove}</Button>
-                </>
-              )}
-            </li>
-          ))}
+    <section className={look.items} aria-label={t.codebookTitle}>
+      <h3>{t.codebookTitle}</h3>
+      {codes.length === 0 ? <div className={styles.none}><p><strong>{t.noCodes.title}</strong></p><p className={study.fine}>{t.noCodes.body}</p></div> : (
+        <ol role="radiogroup" aria-label={t.pickCode}>
+          {codes.map((c, index) => <li key={c.id} data-testid="code" className={styles.item}>{code(c, index)}</li>)}
         </ol>
       )}
-      <form onSubmit={(event) => void add(event)} noValidate>
-        {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
-        <TextField label={t.codeName} value={draft.name} busy={busy} error={fieldError("name")} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-        <TextArea label={t.codeDescription} value={draft.description} busy={busy} error={fieldError("description")} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-        <p><Button type="submit" busy={busy}>{busy ? t.codeAdding : t.codeAdd}</Button></p>
-      </form>
+      {adding || codes.length === 0 ? (
+        <form className={`${study.fields} ${styles.form}`} onSubmit={(event) => void add(event)} noValidate>
+          {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
+          <TextField autoFocus={adding} label={t.codeName} value={draft.name} busy={busy} error={fieldError("name")} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <TextArea rows={2} label={t.codeDescription} value={draft.description} busy={busy} error={fieldError("description")} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+          <div className={study.row}>
+            <button type="submit" className={look.btn} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.codeAdding : t.codeAdd}</button>
+            {codes.length === 0 ? null : <button type="button" className={look.link} disabled={busy} onClick={() => { setAdding(false); setError(null); }}>{t.codeCancel}</button>}
+          </div>
+        </form>
+      ) : <button type="button" className={`${look.btn} ${styles.add}`} onClick={() => { setNote(null); setAdding(true); }}>{ICONS.plus}{t.codeNew}</button>}
       <StudentConfirmation
         open={asking !== null} title={t.confirmCodeTitle} dismissible={!busy} onClose={() => setAsking(null)}
         actions={asking === null ? null : (
@@ -222,7 +244,7 @@ function Codebook({ codes, busy, setBusy, call, setNote, lost, reconcile }: Shar
       >
         {asking !== null && <p>{t.confirmCodeBody.replace("{name}", asking.name)}</p>}
       </StudentConfirmation>
-    </Card>
+    </section>
   );
 }
 
@@ -239,9 +261,8 @@ function lineOf(node: Node | null, root: Element): Element | null {
   return line !== null && root.contains(line) ? line : null;
 }
 
-function Marking({ materialId, lines, codes, busy, setBusy, call, setNote, lost, reconcile }: Shared & { materialId: string; lines: readonly string[]; codes: readonly Code[] }) {
+function Marking({ title, materialId, lines, codes, slots, segments, codeId, busy, setBusy, call, setNote, lost, reconcile }: Shared & { title: string; materialId: string; lines: readonly string[]; codeId: string }) {
   const root = useRef<HTMLDivElement>(null);
-  const [codeId, setCodeId] = useState("");
   const [memo, setMemo] = useState("");
   const [error, setError] = useState<MarkError | null>(null);
 
@@ -272,28 +293,46 @@ function Marking({ materialId, lines, codes, busy, setBusy, call, setNote, lost,
     setBusy(false);
   }
 
+  const picked = codes.find((c) => c.id === codeId);
+  const ordered = orderSegments(segments, codes);
+  // Each code over a piece adds its own tint and its own line under the words.
+  const marked = (text: string, over: readonly string[]): ReactNode => (over.length === 0 ? text
+    : <mark data-slot={slots.get(over[0]!)} title={codes.find((c) => c.id === over[0])?.name}>{marked(text, over.slice(1))}</mark>);
   return (
-    <Card level={2} title={t.textTitle}>
-      <p>{t.textHint}</p>
-      <Select label={t.pickCode} disabled={busy} value={codeId} error={error === "noCode" ? t.errors.noCode : undefined}
-        options={[{ value: "", label: t.pickCodeEmpty }, ...codes.map((c) => ({ value: c.id, label: c.name }))]} onChange={(e) => setCodeId(e.target.value)} />
-      <TextArea label={t.memo} busy={busy} value={memo} error={error === "memoTooLong" || error === "memoInvalid" ? t.errors[error] : undefined} onChange={(e) => setMemo(e.target.value)} />
-      {error !== null && error !== "noCode" && error !== "memoTooLong" && error !== "memoInvalid" && <p role="alert">{t.errors[error]}</p>}
-      <p><Button busy={busy} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</Button></p>
-      <div ref={root} data-testid="material-text">
-        {lines.map((line, index) => (line.trim() === "" ? null : (
-          <div key={index}>
-            <small>{t.paragraph.replace("{n}", String(index + 1))}</small>{" "}
-            <Button tone="quiet" disabled={busy} aria-label={t.markWholeAria.replace("{n}", String(index + 1))} onClick={() => void mark(wholeParagraph(lines, index))}>{t.markWhole}</Button>
-            <p data-line={index} style={{ whiteSpace: "pre-wrap" }}>{line}</p>
-          </div>
-        )))}
+    <section aria-label={t.textTitle}>
+      <div className={`${study.sheet} ${styles.sheet}`}>
+        <h2>{title}</h2>
+        <p className={study.fine}>{t.textHint}</p>
+        <div ref={root} data-testid="material-text" className={styles.text}>
+          {lines.map((line, index) => {
+            if (line.trim() === "") return null;
+            const here = ordered.filter((s) => s.paragraph === index);
+            return (
+              <div key={index} className={styles.line}>
+                <button type="button" disabled={busy} title={t.markWhole} aria-label={t.markWholeAria.replace("{n}", String(index + 1))} onClick={() => void mark(wholeParagraph(lines, index))}>{index + 1}</button>
+                <p data-line={index}>{piecesOf(line, here).map((piece, i) => <Fragment key={i}>{marked(piece.text, piece.codes)}</Fragment>)}</p>
+                {here.length === 0 ? null : (
+                  <ul aria-hidden="true">
+                    {[...new Set(here.map((s) => s.codeId))].map((id) => <li key={id} data-slot={slots.get(id)}>{codes.find((c) => c.id === id)?.name ?? t.codeGoneSegment}</li>)}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
-    </Card>
+      <div className={`${study.fields} ${styles.bar}`}>
+        <p className={styles.picked} data-slot={picked === undefined ? undefined : slots.get(picked.id)}>{picked === undefined ? t.pickCodeEmpty : picked.name}</p>
+        <TextArea rows={1} label={t.memo} busy={busy} value={memo} error={error === "memoTooLong" || error === "memoInvalid" ? t.errors[error] : undefined} onChange={(e) => setMemo(e.target.value)} />
+        {/* Pressing the button must not take the selection away. */}
+        <button type="button" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</button>
+        {error !== null && error !== "memoTooLong" && error !== "memoInvalid" && <p role="alert" className={styles.error}>{t.errors[error]}</p>}
+      </div>
+    </section>
   );
 }
 
-function Segments({ codes, segments, busy, setBusy, call, setNote, lost, reconcile }: Shared & { codes: readonly Code[]; segments: SegmentsReadOk["segments"] }) {
+function Segments({ codes, slots, segments, busy, setBusy, call, setNote, lost, reconcile }: Shared) {
   const name = (codeId: string) => codes.find((c) => c.id === codeId)?.name ?? t.codeGoneSegment;
   const ordered = orderSegments(segments, codes);
 
@@ -310,23 +349,26 @@ function Segments({ codes, segments, busy, setBusy, call, setNote, lost, reconci
   }
 
   return (
-    <Card level={2} title={t.segmentsTitle}>
-      {ordered.length === 0 ? <><h3>{t.noSegments.title}</h3><p>{t.noSegments.body}</p></> : (
+    <section className={styles.segments} aria-label={t.segmentsTitle}>
+      <h2>{t.segmentsTitle}</h2>
+      {ordered.length === 0 ? <div className={styles.none}><p><strong>{t.noSegments.title}</strong></p><p className={study.fine}>{t.noSegments.body}</p></div> : (
         <>
-          <p>{countText(ordered.length, t.segmentCount)}. {t.segmentsOrder}</p>
+          <p className={study.fine}>{countText(ordered.length, t.segmentCount)}. {t.segmentsOrder}</p>
           <ul>
             {ordered.map((s) => (
               <li key={s.id} data-testid="segment">
-                <Tag tone="accent">{name(s.codeId)}</Tag>{" "}<span>{t.segmentPlace.replace("{n}", String(s.paragraph + 1))}</span>
-                <blockquote>{s.quote}</blockquote>
-                {s.memo !== null && <p>{s.memo}</p>}
-                <Button tone="quiet" disabled={busy} aria-label={t.segmentRemoveAria.replace("{quote}", s.quote)} onClick={() => void remove(s.id)}>{t.segmentRemove}</Button>
+                <div><span className={look.course} data-slot={slots.get(s.codeId)}>{name(s.codeId)}</span><small>{t.segmentPlace.replace("{n}", String(s.paragraph + 1))}</small></div>
+                <div>
+                  <blockquote data-slot={slots.get(s.codeId)}><mark>{s.quote}</mark></blockquote>
+                  {s.memo !== null && <p className={study.fine}>{s.memo}</p>}
+                </div>
+                <button type="button" className={look.link} disabled={busy} aria-label={t.segmentRemoveAria.replace("{quote}", s.quote)} onClick={() => void remove(s.id)}>{t.segmentRemove}</button>
               </li>
             ))}
           </ul>
         </>
       )}
-    </Card>
+    </section>
   );
 }
 type SegmentsReadOk = Extract<SegmentsRead, { kind: "ok" }>;

@@ -76,7 +76,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/rich/table-image/TableBar.tsx", // WEB-10A
   "editor/triggers/TriggerPopover.tsx",
   "editor/triggers/browser/fixture.tsx",
-  "how-it-works/HowItWorks.tsx",
   "replay/ReplayView.tsx",
   "shell/SessionObserver.tsx",
   "shell/SheetFrame.tsx",

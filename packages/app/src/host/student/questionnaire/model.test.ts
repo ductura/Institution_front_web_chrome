@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSheet, checkField, MAX_TEXT, scaleValues } from "./model";
+import { answered, buildSheet, checkField, MAX_TEXT, scaleValues } from "./model";
 import type { Form } from "./read";
 
 // Invented questionnaire "Ogledno istraživanje: navike kompostiranja".
@@ -55,5 +55,12 @@ describe("buildSheet", () => {
   });
   it("names the first question whose answer the server would refuse", () => {
     expect(buildSheet(ALL, { q1: "da", q4: "x", q3: "9" })).toEqual({ ok: false, error: "scaleInvalid", questionId: "q3" });
+  });
+});
+
+describe("answered", () => {
+  it("counts a field only when something is in it", () => {
+    expect([undefined, "", "  ", []].map((field) => answered(field))).toEqual([false, false, false, false]);
+    expect(["0", "da", ["a"]].map((field) => answered(field))).toEqual([true, true, true]);
   });
 });
