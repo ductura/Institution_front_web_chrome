@@ -34,6 +34,8 @@ import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { PlainFailed, PlainSection } from "./Plain";
 import { RowAction } from "./RowAction";
+import { personActionMessages as pa } from "./users/messages.hr";
+import { PersonActionDialog, type PersonAction } from "./users/PersonActions";
 import { ActionRow, ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
 import { parsePendingTransfer } from "./mentor-transfer/transfer";
@@ -188,6 +190,9 @@ export function UsersPanel() {
   const safe = useRef<HTMLButtonElement>(null);
   // The teachers last read: the transfer keeps its choice while the lists are read again after the revocation.
   const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
+  // IDN-7: the end of a role on a set day, and a person leaving.
+  const [asked, setAsked] = useState<PersonAction | null>(null);
+  const [personLine, setPersonLine] = useState("");
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -228,6 +233,7 @@ export function UsersPanel() {
   ) : null;
   // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
   if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
+  const personFeedback = personLine === "" ? null : <p role="status">{personLine}</p>;
   const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
   const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
   const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
@@ -236,7 +242,7 @@ export function UsersPanel() {
         candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
+  if (state.kind === "loading") return <div>{feedback}{personFeedback}{transferPanel}<PlainSection title={h.loading} busy /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
@@ -256,6 +262,7 @@ export function UsersPanel() {
   return (
     <div className={styles.groups}>
       {feedback}
+      {personFeedback}
       {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
@@ -300,7 +307,11 @@ export function UsersPanel() {
                         {c.forReview ? <span>{t.review.note}</span> : null}
                       </>}
                       trail={c.forReview ? t.review.mark : undefined}
-                      actions={<RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>} />
+                      actions={<>
+                        <RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>
+                        <RowAction opens disabled={working} onClick={() => setAsked({ action: "expiry", personId: c.personId, name })}>{pa.expiryAction}</RowAction>
+                        <RowAction opens disabled={working} onClick={() => setAsked({ action: "leave", personId: c.personId, name })}>{pa.leaveAction}</RowAction>
+                      </>} />
                   );
                 })}
               </CalmRows>
@@ -335,6 +346,10 @@ export function UsersPanel() {
         ) : null}</div>
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
+      {asked ? (
+        <PersonActionDialog key={`${asked.action}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
+          onDone={(line) => { setAsked(null); setPersonLine(line); retry(); }} />
+      ) : null}
     </div>
   );
 }

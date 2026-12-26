@@ -1,0 +1,43 @@
+/** IDN-7: the texts of "Rok uloge" and "Osoba odlazi" on /ustanova/korisnici. */
+export const personActionMessages = {
+  expiryAction: "Rok uloge",
+  leaveAction: "Osoba odlazi",
+  person: "Osoba",
+  reason: "Razlog",
+  reasonOptional: "Razlog (neobavezno)",
+  reasonHint: "Najviše 500 znakova.",
+  cancel: "Odustani",
+  close: "Zatvori",
+  check: "Provjeri stanje",
+  expiry: {
+    title: "Rok nastavničke uloge",
+    day: "Uloga vrijedi do",
+    dayHint: "Do kraja odabranog dana. Već postavljeni rok ovdje se ne prikazuje; novi ga zamjenjuje.",
+    dayInvalid: "Odaberite dan od danas nadalje.",
+    set: "Postavi rok",
+    remove: "Ukloni rok",
+    setDone: "Rok uloge je postavljen.",
+    removed: "Rok uloge je uklonjen.",
+    unchanged: "Ništa se nije promijenilo.",
+  },
+  leave: {
+    title: "Osoba odlazi",
+    points: [
+      "Osobi prestaju uloge u ustanovi.",
+      "Njezine se otvorene sesije zatvaraju.",
+      "Koliko je uloga i sesija obuhvaćeno, poslužitelj javlja tek nakon potvrde.",
+    ],
+    reasonRequired: "Upišite razlog.",
+    confirm: "Potvrdi odlazak",
+    done: "Odlazak je proveden. Opozvanih uloga: {roles}. Zatvorenih sesija: {sessions}.",
+    nothing: "Nije bilo ničega za završiti. Opozvanih uloga: {roles}. Zatvorenih sesija: {sessions}.",
+  },
+  outcome: {
+    unauthorized: "Prijava je istekla. Prijavite se ponovno.",
+    forbidden: "Nemate pravo na ovu radnju.",
+    notFound: "Ta osoba ili uloga više nije dostupna.",
+    conflict: "Poslužitelj ne dopušta tu promjenu u sadašnjem stanju.",
+    invalid: "Unos nije prihvaćen. Provjerite datum i razlog.",
+    unknown: "Nije potvrđeno je li promjena provedena. Provjerite stanje popisa.",
+  },
+} as const;

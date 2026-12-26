@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+// IDN-7: "Rok uloge" and "Osoba odlazi". One request per decision, the server's own numbers after an
+// offboarding, and an unknown outcome never called a success. Invented data only.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
+import { UsersPanel } from "../InstitutionPanels";
+import { personActionMessages as t } from "./messages.hr";
+import { expiryInstant } from "./person-actions";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+
+const EVA = "33333333-3333-4333-8333-333333333333";
+const LISTS = { pending: [], confirmed: [{ personId: EVA, name: { givenName: "Eva", familyName: "Zamišljena" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false }] };
+
+let root: Root | undefined;
+let host: HTMLElement;
+let writes: { path: string; body: unknown }[] = [];
+let answer: () => Response = () => Response.json({ changed: true });
+
+async function show() {
+  writes = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      writes.push({ path: new URL(String(input), "https://ductura.example.invalid").pathname, body: JSON.parse(String(init.body)) });
+      return answer();
+    }
+    return Response.json(LISTS);
+  }));
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(UsersPanel)); });
+}
+
+const button = (label: string, within = "") => [...host.querySelectorAll<HTMLButtonElement>(`${within} button`)].find((b) => b.textContent === label)!;
+const click = (b: HTMLButtonElement) => act(async () => { b.click(); });
+async function type(selector: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(selector)!;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+const reason = 'dialog input:not([type="date"])';
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  answer = () => Response.json({ changed: true });
+});
+
+describe("expiryInstant", () => {
+  const now = new Date(2026, 11, 26, 12);
+  it("takes today or a later day, to the end of that day", () => {
+    expect(expiryInstant("2026-12-26", now)).toBe(new Date(2026, 11, 26, 23, 59, 59).toISOString());
+  });
+  it("takes no past, empty or impossible day", () => {
+    for (const day of ["2026-12-25", "", "2027-02-30"]) expect(expiryInstant(day, now)).toBeNull();
+  });
+});
+
+describe("Osoba odlazi", () => {
+  it("asks for a reason and a confirmation, then shows the server's numbers", async () => {
+    await show();
+    await click(button(t.leaveAction));
+    expect(writes).toEqual([]);
+    await click(button(t.leave.confirm, "dialog"));
+    expect(writes).toEqual([]);
+    expect(host.textContent).toContain(t.leave.reasonRequired);
+    answer = () => Response.json({ offboardingId: "55555555-5555-4555-8555-555555555555", revokedRoles: 1, closedSessions: 2 });
+    await type(reason, " Kraj ugovora ");
+    await click(button(t.leave.confirm, "dialog"));
+    expect(writes).toEqual([{ path: `/api/v1/institution/admin/people/${EVA}/offboarding`, body: { reason: "Kraj ugovora" } }]);
+    expect(host.textContent).toContain(t.leave.done.replace("{roles}", "1").replace("{sessions}", "2"));
+  });
+  it("never calls an unanswered request done", async () => {
+    await show();
+    answer = () => new Response(null, { status: 503 });
+    await click(button(t.leaveAction));
+    await type(reason, "Kraj ugovora");
+    await click(button(t.leave.confirm, "dialog"));
+    expect(host.textContent).toContain(t.outcome.unknown);
+    expect(button(t.check, "dialog")).toBeDefined();
+    expect(writes).toHaveLength(1);
+  });
+});
+
+describe("Rok uloge", () => {
+  it("removes the date with a null and no reason", async () => {
+    await show();
+    await click(button(t.expiryAction));
+    await click(button(t.expiry.remove, "dialog"));
+    expect(writes).toEqual([{ path: `/api/v1/institution/admin/people/${EVA}/roles/teacher/expiry`, body: { expiresAt: null, reason: null } }]);
+    expect(host.textContent).toContain(t.expiry.removed);
+  });
+  it("sends no request for an empty date", async () => {
+    await show();
+    await click(button(t.expiryAction));
+    await click(button(t.expiry.set, "dialog"));
+    expect(writes).toEqual([]);
+    expect(host.textContent).toContain(t.expiry.dayInvalid);
+  });
+});
+
+describe("texts", () => {
+  it("hold no forbidden term (Ductus PRODUCT §5)", () => {
+    const all = (value: unknown): string[] => typeof value === "string" ? [value] : Object.values(value as object).flatMap(all);
+    for (const text of all(t)) expect(findForbiddenTerms(text)).toEqual([]);
+  });
+});
