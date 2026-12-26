@@ -50,7 +50,6 @@
 .sheet mark mark { padding-bottom: 5px; }
 
 .bar { position: sticky; bottom: 0; z-index: 3; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; margin-top: 18px; padding: 12px 0 14px; border-top: 1px solid var(--line); background: var(--bg); }
-.bar .mark { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
 .bar textarea { height: 48px; min-height: 48px; }
 .picked { display: flex; align-items: center; gap: 9px; max-width: 200px; min-height: 48px; font-weight: 600; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
 .picked:not([data-slot]) { color: var(--ink-3); font-weight: 400; }

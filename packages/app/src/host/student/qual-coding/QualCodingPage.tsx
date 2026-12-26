@@ -391,7 +391,7 @@ function Marking({ title, materialId, lines, codes, slots, segments, codeId, bus
           ? <TextArea autoFocus rows={1} label={t.memo} busy={busy} value={memo} error={error === "memoTooLong" || error === "memoInvalid" ? t.errors[error] : undefined} onChange={(e) => setMemo(e.target.value)} />
           : <button type="button" className={styles.memoAdd} onMouseDown={(e) => e.preventDefault()} onClick={() => setNoting(true)}>{t.memoAdd}</button>}
         {/* Pressing the button must not take the selection away. */}
-        <button type="button" className={`${look.btn} ${styles.mark}`} aria-disabled={busy || undefined} aria-busy={busy || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</button>
+        <button type="button" className={`${look.btn} ${look.main} ${styles.mark}`} aria-disabled={busy || undefined} aria-busy={busy || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => void mark(selected())}>{busy ? t.marking : t.markSelected}</button>
         {error !== null && error !== "memoTooLong" && error !== "memoInvalid" && <p role="alert" className={styles.error}>{t.errors[error]}</p>}
       </div>
     </section>
