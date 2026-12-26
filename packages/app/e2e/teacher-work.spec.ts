@@ -119,7 +119,8 @@ test("draft replay remains available without entering the submitted reader", asy
   await expect(page.locator('aside[aria-label="Alati pregleda"]')).toHaveCount(0);
   await header.getByRole("link", { name: frame.linkReplay, exact: true }).click();
   await expect(page).toHaveURL(work + "/reprodukcija");
-  await expect(page.getByText(replay.empty)).toBeVisible();
+  await expect(page.locator("[data-empty-replay] article.sheet")).toBeVisible();
+  await expect(page.locator("[data-empty-replay]")).toContainText("Nema zabilježenih promjena.");
   expect(seen).toContain("/api/v1/evidence/replay");
 });
 

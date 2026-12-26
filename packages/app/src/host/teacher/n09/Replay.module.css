@@ -1181,3 +1181,7 @@
   text-align: center;
 }
 .emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+
+@media (min-width: 641px) {
+  :global(body:has(.skip-link:focus)) .views { padding-inline-end: clamp(210px, 20vw, 300px); flex-wrap: wrap; }
+}

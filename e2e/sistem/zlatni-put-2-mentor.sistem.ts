@@ -145,6 +145,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       // Daniel 9. 12.: the record's state is on "Sažetak procesa" (N-10), linked from the live work's process strip.
       await teacherPage.getByRole('link', { name: workFrameMessages.timelineMore, exact: true }).click();
       await expect(teacherPage).toHaveURL(`${workPath}/sazetak`);
+      await teacherPage.locator("summary").filter({ hasText: n10Messages.allData }).click();
       const summary = teacherPage.getByRole('region', { name: n10Messages.title });
       await expect(summary.locator('[data-record-state]')).toHaveAttribute('data-record-state', /^(complete|has_gaps)$/);
       await teacherPage.goto(workPath);

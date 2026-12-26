@@ -1,5 +1,5 @@
 /* Five figures side by side, parted by rules only; on a phone two in a row. */
-.card { min-width: 0; padding: 0; overflow: hidden; }
+.card { min-width: 0; padding: 0; }
 /* In a window the figures stand on its own surface and go by its width, not by the screen's. */
 .plain { container: glance / inline-size; min-width: 0; margin-inline: -16px; }
 .plain .more { padding-inline: 16px; }

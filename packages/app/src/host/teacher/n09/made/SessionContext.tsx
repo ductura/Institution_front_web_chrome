@@ -48,6 +48,6 @@ export function ThreadList({ session }: { session: number }) {
   const rows = threads?.get(session) ?? [];
   if (!rows.length) return <p>Uz ovu sesiju nema zabilježenih komentara.</p>;
   return <ol>{rows.map(thread => <li key={thread.id}>{thread.comments.map(comment =>
-    <p key={comment.id}><strong>{comment.role === "teacher" ? "Nastavnik" : "Student"}</strong>{" · "}{comment.body ?? "Komentar je izbrisan."}</p>
+    <p key={comment.id}><strong>{comment.role === "teacher" ? "Nastavnik" : "Student"}</strong>{" — "}{comment.body ?? "Komentar je izbrisan."}</p>
   )}</li>)}</ol>;
 }
