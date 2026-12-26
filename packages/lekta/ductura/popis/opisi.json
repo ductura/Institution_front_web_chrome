@@ -25,17 +25,6 @@
   },
   {
     "moduli": [
-      "src/core/fix.ts",
-      "src/core/heading-fix.ts"
-    ],
-    "sto": "Popravak jednog nalaza: razina naslova, razmaci, navodnici, uz točno poništavanje",
-    "gdje": "editor, gumb Popravi uz nalaz",
-    "korist": "srednja",
-    "trud": "srednji",
-    "zadatak": "DAN-1669"
-  },
-  {
-    "moduli": [
       "src/scoring/finding-scope-map.ts"
     ],
     "sto": "Za svaki nalaz kaže gdje vrijedi: svaka stranica, naslovnica, fusnote, literatura",
@@ -310,5 +299,12 @@
     ],
     "sto": "Tipovi jezgre",
     "razlog": "Ductura od tipova preuzima samo opis."
+  },
+  {
+    "moduli": [
+      "src/import/"
+    ],
+    "sto": "Pretvara ODT i PDF u .docx prije Lektine provjere",
+    "razlog": "Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz."
   }
 ]

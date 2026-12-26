@@ -2,35 +2,6 @@
 
 Lekta `4931ad6a50b1`. Ovu datoteku zapisuje `scripts/lekta-popis.mjs`; ne uređuje se rukom. Opisi su u `opisi.json`.
 
-## Bez opisa
-
-Novi moduli koje treba opisati u `opisi.json`.
-
-- `src/import/document-import.ts`
-- `src/import/latex-preamble.ts`
-- `src/import/odt/convert.ts`
-- `src/import/odt/drawing.ts`
-- `src/import/odt/index.ts`
-- `src/import/odt/math.ts`
-- `src/import/odt/numbering.ts`
-- `src/import/odt/package.ts`
-- `src/import/odt/pages.ts`
-- `src/import/odt/reader.ts`
-- `src/import/odt/styles.ts`
-- `src/import/pdf/citac.ts`
-- `src/import/pdf/docx.ts`
-- `src/import/pdf/fontovi.ts`
-- `src/import/pdf/index.ts`
-- `src/import/pdf/nemjerljivo.ts`
-- `src/import/pdf/pdf-uvoz-client.ts`
-- `src/import/pdf/pdf-uvoz.worker.ts`
-- `src/import/pdf/pdfjs.ts`
-- `src/import/pdf/raspored.ts`
-- `src/import/pdf/retci.ts`
-- `src/import/pdf/tablice.ts`
-- `src/import/pdf/tipovi.ts`
-- `src/import/upload-format.ts`
-
 ## Za uvesti (13)
 
 Redom po koristi za studenta, zatim po trudu.
@@ -51,7 +22,7 @@ Redom po koristi za studenta, zatim po trudu.
 | Prikaz naslovnice kao lista papira | alat Naslovnica | mala | mali | DAN-1635 | `src/title-pages/render-sheet.ts` |
 | Pravopis cijelog rada kao dio Lektina izvještaja | Izvještaj; editor već ima pravopis uživo s istim rječnikom | mala | srednji | DAN-1658 | `src/audits/spellcheck-hr.ts`, `src/audits/spellcheck-lekta.ts`, `src/audits/spellcheck-runner.ts` |
 
-## Ne prenosi se (16)
+## Ne prenosi se (17)
 
 | Što je | Razlog | Modula | Moduli |
 | --- | --- | --- | --- |
@@ -71,3 +42,4 @@ Redom po koristi za studenta, zatim po trudu.
 | Oglednik i prepoznavanje fakulteta za mjerenje kvalitete | Radi nad stvarnim radovima; ne prenosi se. | 14 | `src/corpus/` |
 | Obrada datoteke na Lektinu poslužitelju | Služi naplati popravka; popravak u Ducturi radi nad `repair/apply-fixers`. | 2 | `src/docx/docx-rewriter.ts`, `src/fingerprint/extract-from-docx.ts` |
 | Tipovi jezgre | Ductura od tipova preuzima samo opis. | 1 | `src/core/types.ts` |
+| Pretvara ODT i PDF u .docx prije Lektine provjere | Uvoz drugih formata iz Lekte još nije odlučen; Ductura dotad koristi svoj uvoz. | 24 | `src/import/` |
