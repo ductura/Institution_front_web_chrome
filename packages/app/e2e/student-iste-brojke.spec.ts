@@ -135,7 +135,12 @@ for (const width of [390, 1440]) {
     await expect(origin.getByRole("link")).toHaveCount(6);
     await expect(origin.getByRole("link").first()).toHaveAttribute("href", /iz=submitted&odlomak=/);
     const talk = window.getByRole("region", { name: "Za razgovor" });
-    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 24. 10.", "Zalijepljeno 900 znakovaSesija 4, 2. 11.", "Tekst iz AI pomoćnikaSesija 6, 9. 11.", "Zalijepljeno 900 znakovaSesija 9, 22. 11.", /U uvodu su bilješke s predavanja/]);
+    await expect(talk.getByRole("listitem")).toHaveText([
+      "Uvezena datotekaPotraži sesijuSesija 3, 24. 10.",
+      "Zalijepljeno 1170 znakovaPrikaži promjenuSesija 4, 2. 11.",
+      "Tekst iz AI pomoćnikaPotraži sesijuSesija 6, 9. 11.",
+      "Zalijepljeno 900 znakovaPotraži sesijuSesija 9, 22. 11.",
+      /U uvodu su bilješke s predavanja/]);
     // The rhythm is one line until it is asked for.
     await expect(window.getByText("Razmaci pri tipkanju, zapis bez ocjene.")).toBeVisible();
     await expect(window.getByText("Ritam se čuva uz rad i briše zajedno s njim.")).toBeHidden();

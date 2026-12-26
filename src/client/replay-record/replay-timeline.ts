@@ -1,7 +1,7 @@
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
-import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
+import { type ArrivalMark, replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
@@ -106,6 +106,12 @@ export type ReplayAnnotation = {
   studio?: "insert" | "continuation";
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
+  /**
+   * R-132, R-169: the change reached the server later than a live connection sends it. Both times are whole minutes: `recorded`
+   * by the clock of the device, `received` by the server's. Said only of a late change; the delay is never worked out and the
+   * order stays that of the chain.
+   */
+  late?: { recorded: string; received: string };
 };
 
 export type ReplayChange = ReplayAnnotation & {
@@ -190,6 +196,7 @@ export type ReplayTimelineInput = {
   resolutions?: Readonly<Record<string, ReplayResolution>>;
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -265,8 +272,10 @@ export async function buildReplayTimeline<TDocument>(
   const resolutions = Object.entries(resolutionsByHash);
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
+  const arrivals = Object.entries(annotations.arrivals);
   const atSegment = new Map<number, ReplayAnnotation>();
-  if (resolutions.length + restores.length + suggestions.length > 0) {
+  const lateAt = new Map<number, string>();
+  if (resolutions.length + restores.length + suggestions.length + arrivals.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
@@ -288,6 +297,11 @@ export async function buildReplayTimeline<TDocument>(
       const at = byHash.get(hash);
       if (at === undefined) return { ok: false, reason: "invalid_segment" };
       atSegment.set(at, { ...atSegment.get(at), suggestion: { beforeRevision, authorRole } });
+    }
+    for (const [hash, { receivedAt, late }] of arrivals) {
+      const at = byHash.get(hash);
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      if (late) lateAt.set(at, receivedAt);
     }
   }
 
@@ -372,6 +386,7 @@ export async function buildReplayTimeline<TDocument>(
       // The accepted suggestion binds the segment's exact initial and final
       // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
+      const received = lateAt.get(segmentIndex);
       if (annotation && !segment.events.at(-1)?.steps.length) return refused("invalid_segment");
       // ARH-R1: every event's document is still hashed and compared with its recorded hash; the digests run beside the
       // steps and are compared together, every MAX_DIGESTS_IN_FLIGHT events and at the segment's end. Nothing is given
@@ -425,6 +440,7 @@ export async function buildReplayTimeline<TDocument>(
               blockIds: [...applied.blockIds],
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
+              ...(received !== undefined && { late: { recorded: segment.observedEndedAt, received } }),
               ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
             });
           }

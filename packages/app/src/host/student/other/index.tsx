@@ -17,6 +17,7 @@ import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import { useReplayEntry } from "../../teacher/n09/useReplayEntry";
+import { ReplayOpenings } from "../access-log/ReplayOpenings";
 import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
 import { AccessLogDays, AccessLogUnavailable, lastOpening } from "../access-log/AccessLogView.tsx";
@@ -220,7 +221,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
     body = <>
-      <StudentReplay documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
+      <StudentReplay Openings={ReplayOpenings} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
         submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />
       <p className="meta"><a href={appHref(base, workPagePath(work.assignmentId, "dnevnik-pristupa"))}>{t.accessLog.title}</a></p>
     </>;

@@ -88,3 +88,28 @@ test("short quick review ends on the last verified change without modifying norm
   await expect(slider).toHaveValue("5");
   await expect(speed).toHaveText("2×");
 });
+
+for (const role of ["student", "teacher"] as const) {
+  test(role + " steps through changes by keyboard without animation and receives a live announcement", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    const { path } = await serveReplay(page, role, await annotatedReplay());
+    await page.goto(path + "?promjena=2");
+    const player = page.locator("[data-rp-window]");
+    const slider = player.getByLabel("Položaj u zapisu");
+    const status = player.getByRole("status").filter({ hasText: /Promjena \d+ od 5/ });
+    await expect(slider).toHaveValue("2");
+    await expect(status).toHaveAttribute("aria-live", "polite");
+    await slider.focus();
+    for (const [key, step] of [["ArrowRight", 3], ["ArrowLeft", 2], ["End", 5], ["Home", 1]] as const) {
+      await page.keyboard.press(key);
+      await expect(slider).toBeFocused();
+      await expect(slider).toHaveValue(String(step));
+      await expect(status).toContainText("Promjena " + step + " od 5");
+      await expect(player.locator("[data-play]")).toHaveAttribute("aria-pressed", "false");
+      const moving = await player.evaluate(element =>
+        element.getAnimations({ subtree: true }).filter(a => a.playState === "running").map(a => a.id));
+      expect(moving).toEqual([]);
+    }
+  });
+}

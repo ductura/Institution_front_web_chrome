@@ -45,7 +45,7 @@ import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { ProcessPerspective } from "@/components/summary/ProcessPerspective";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { replayStart } from "./start";
+import { replayStart, sentenceStart } from "./start";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -171,12 +171,13 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   }, [submissions, record, submitted, shownOf]);
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => {
+    if (target?.kind === "sentence") return sentenceStart(target, submitted, player);
     const steps = record.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
     const found = replayStart(target, steps, sessionSpans(sessions, steps));
     return found === null ? null : { ...found, index: shownOf(found.index) };
   });
   const [n, setN] = useState(start?.index ?? player.total);
-  const [portion, setPortion] = useState<Portion | null>(null);
+  const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [quick, setQuick] = useState(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
   // REPRODUKCIJA-IZGLED-2: a part that plays over until told otherwise. It belongs to the whole work, so any narrowing ends it.
