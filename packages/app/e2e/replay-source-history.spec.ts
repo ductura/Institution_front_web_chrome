@@ -14,9 +14,9 @@ for (const role of ["student", "teacher"] as const) {
       await page.goto(path);
       await expect(page.getByRole("button", { name: /^Dodani izvori,/ })).toHaveText("1");
       await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
-      const actions = page.getByRole("button", { name: /^Izvor 1 ·/ });
+      const actions = page.getByRole("button", { name: /^Izvor 1,/ });
       await expect(actions).toHaveCount(4);
-      await expect(actions.nth(1)).toHaveText("Izvor 1 · uklonjen · promjena 2");
+      await expect(actions.nth(1)).toHaveText("Izvor 1, uklonjen, promjena 2");
       await expect(page.getByRole("listitem").filter({ hasText: V3_SOURCE.title })).toHaveCount(4);
       await actions.nth(1).click();
       await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("2");
@@ -33,7 +33,7 @@ test("the verified source step remains reachable without a list of sessions", as
   await page.goto(path);
   await expect(page.locator("[data-session-panel]")).toHaveCount(0);
   await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
-  await page.getByRole("button", { name: "Izvor 1 · dodan · promjena 1" }).click();
+  await page.getByRole("button", { name: "Izvor 1, dodan, promjena 1" }).click();
   await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("1");
 });
 
@@ -50,8 +50,8 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path);
     await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
     const row = page.getByRole("listitem").filter({ hasText: "Broj navoda prije promjene 0, poslije 1" });
-    await expect(row).toContainText("Ogledni autor, 1982, cit. prema " + V3_SOURCE.title + " · str. 42");
-    await row.getByRole("button", { name: "Izvor 1 · navod · promjena 2" }).click();
+    await expect(row).toContainText("Ogledni autor, 1982, cit. prema " + V3_SOURCE.title + ", str. 42");
+    await row.getByRole("button", { name: "Izvor 1, navod, promjena 2" }).click();
     await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("2");
   });
 }
