@@ -30,6 +30,8 @@ export function ReplayDialog({ id, title, onClose, initialFocus, sheet = false, 
       if (from?.isConnected) from.focus();
     };
   }, [initialFocus]);
+  // A text selection that ends outside the dialog also clicks its backdrop: only a press begun there closes it.
+  const pressedOutside = useRef(true);
   const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
     e.stopPropagation();
     if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
@@ -46,7 +48,8 @@ export function ReplayDialog({ id, title, onClose, initialFocus, sheet = false, 
   };
   return (
     <dialog ref={ref} id={id} className={sheet ? "s-listom" : undefined} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
-      onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      onCancel={(e) => { e.preventDefault(); onClose(); }} onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) onClose(); }}>
       <div className="dh">
         <h2 id={name}>{title}</h2>
         <button type="button" className="q" aria-label={tm.dialogClose} onClick={onClose}><KindIcon name="close" /></button>

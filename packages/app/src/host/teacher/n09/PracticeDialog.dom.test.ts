@@ -85,6 +85,21 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   expect(write).not.toHaveBeenCalled();
 });
 
+it("keeps the text when a selection is let go beside the dialog, and closes on a press begun there", () => {
+  act(() => root.render(h(N09Player, { ...props, player })));
+  open();
+  const dialog = host.querySelector<HTMLElement>("#rp-practice")!;
+  const press = (from: HTMLElement) => act(() => {
+    from.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    dialog.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  field().value = "Vježba";
+  press(field());
+  expect(field().value).toBe("Vježba");
+  press(dialog);
+  expect(field()).toBeNull();
+});
+
 it("does not offer practice in another role, a live or interrupted record, a gap, comparison or before view", () => {
   const render = (over: Partial<Parameters<typeof N09Player>[0]>) => act(() => root.render(h(N09Player, { ...props, player, ...over })));
   render({ perspective: "teacher" });
