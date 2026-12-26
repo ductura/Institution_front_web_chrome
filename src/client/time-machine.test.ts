@@ -74,6 +74,11 @@ describe("time machine client", () => {
     expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("ogledni rad/1")}/compare?from=1&to=2`);
     expect(init?.method).toBe("GET");
   });
+  it.each([[2, 3], [1, 2], [2, 4]])("rejects blocks for revisions %i to %i when 1 to 3 were requested", async (from, to) => {
+    const blocks = [{ kind: "paragraph", change: "added", text: "Druga verzija" }];
+    const api = createApi({ baseUrl, fetchImpl: answering({ from, to, blocks }) });
+    await expect(readTimeMachineComparison("d", 1, 3, api)).resolves.toEqual({ kind: "unavailable" });
+  });
   it("sends older first and refuses a same or reversed pair without a call", async () => {
     const fetchImpl = answering({ from: 1, to: 3, blocks: [] });
     const api = createApi({ baseUrl, fetchImpl });
