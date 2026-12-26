@@ -2,12 +2,12 @@ import { useId } from "react";
 import styles from "./WritingView.module.css";
 
 const symbols = [
-  ["·", "Točka u sredini", "Razmak"],
-  ["°", "Kružić", "Neprekidivi razmak"],
-  ["→", "Strelica udesno", "Tabulator"],
-  ["¶", "Znak odlomka", "Kraj odlomka"],
-  ["¬", "Crtica s kukicom", "Meki rastavnik"],
-  ["⌄", "Kvačica prema dolje", "Razmak nulte širine"],
+  ["space", "Točka u sredini", "Razmak"],
+  ["fixed", "Kružić", "Neprekidivi razmak"],
+  ["tab", "Strelica udesno", "Tabulator"],
+  ["end", "Znak odlomka", "Kraj odlomka"],
+  ["soft-hyphen", "Crtica s kukicom", "Meki rastavnik"],
+  ["zero-width", "Kvačica prema dolje", "Razmak nulte širine"],
 ] as const;
 
 export function WritingMarksLegend() {
@@ -18,7 +18,7 @@ export function WritingMarksLegend() {
       <dl>
         {symbols.map(([symbol, name, meaning]) => (
           <div key={symbol}>
-            <dt><span role="img" aria-label={name}>{symbol}</span></dt>
+            <dt><span role="img" aria-label={name} data-mark-example={symbol} /></dt>
             <dd>{meaning}</dd>
           </div>
         ))}

@@ -11,11 +11,16 @@
     font-style: normal;
     font-size: .82em;
   }
+  .legend [data-mark-example="space"]::before,
   .marks [data-writing-space="space"]::before { content: "·" / ""; }
+  .legend [data-mark-example="fixed"]::before,
   .marks [data-writing-space="fixed"]::before { content: "°" / ""; }
+  .legend [data-mark-example="tab"]::before,
   .marks [data-writing-space="tab"]::before { content: "→" / ""; }
   /* These characters occupy no space. Paint above the boundary, away from the adjacent letters. */
+  .legend [data-mark-example="soft-hyphen"]::before,
   .marks [data-writing-space="soft-hyphen"]::before { content: "¬" / ""; }
+  .legend [data-mark-example="zero-width"]::before,
   .marks [data-writing-space="zero-width"]::before { content: "⌄" / ""; }
   .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"])::before {
     line-height: 1;
@@ -24,7 +29,9 @@
   .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
     translate: 50% -55%;
   }
-  .marks [data-writing-end]::after { content: "¶" / ""; margin-inline-start: .12em; }
+  .legend [data-mark-example="end"]::before,
+  .marks [data-writing-end]::after { content: "¶" / ""; }
+  .marks [data-writing-end]::after { margin-inline-start: .12em; }
   .compact[data-pages] :global(.ductura-page-gap:not([data-end])) {
     height: 12px;
     cursor: row-resize;

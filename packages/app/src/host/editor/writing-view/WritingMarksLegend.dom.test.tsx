@@ -35,7 +35,7 @@ it("explains all six symbols in the marks dialog only while formatting marks are
     const legend = open().querySelector('section[aria-labelledby]')!;
     expect(legend.querySelector("h3")?.textContent).toBe("Znakovi oblikovanja");
     const icons = [...legend.querySelectorAll('[role="img"]')];
-    expect(icons.map(icon => icon.textContent)).toEqual(["·", "°", "→", "¶", "¬", "⌄"]);
+    expect(icons.map(icon => icon.getAttribute("data-mark-example"))).toEqual(["space", "fixed", "tab", "end", "soft-hyphen", "zero-width"]);
     expect(icons.every(icon => icon.getAttribute("aria-label"))).toBe(true);
     expect(legend.textContent).toContain("Razmak nulte širine");
     expect(editor.getJSON()).toEqual(before);
