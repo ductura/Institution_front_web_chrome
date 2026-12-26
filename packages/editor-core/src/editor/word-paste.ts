@@ -79,9 +79,10 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   }
   // With an empty destination keep the first block's style. In the middle of
   // a sentence retain the ordinary open slice, so surrounding text stays put.
+  // The end stays open: a closed one sends the cursor on into the next block.
   const first = outside("p, h1, h2, h3")[0];
   if (emptyParagraph && first && !root.querySelector("ul, ol, blockquote")) {
-    first.setAttribute("data-pm-slice", "0 0 []");
+    first.setAttribute("data-pm-slice", "0 1 []");
   }
   return template.innerHTML;
 }
