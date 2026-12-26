@@ -7,6 +7,7 @@ import {
   buildReplayTimeline,
   type ReplayAnnotation,
   type ReplayChangeKind,
+  type ReplaySourceChanges,
   type ReplayEvidenceKind,
   type ReplayResolution,
   type ReplayStepReplayer,
@@ -52,6 +53,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: as the timeline's change. */
   pasteExternal?: EvidencePasteExternalV4;
+  /** Verified source membership changes only. A removed id can enter again at a later index. */
+  sourceChanges?: ReplaySourceChanges;
   /** R-61: as the timeline's change. */
   evidenceKind?: ReplayEvidenceKind;
   blockIds: readonly string[];
@@ -171,13 +174,14 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, sourceChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
       kind,
       source,
       ...(pasteExternal && { pasteExternal }),
+      ...(sourceChanges && { sourceChanges }),
       ...(evidenceKind && { evidenceKind }),
       blockIds: [...blockIds],
       segment,

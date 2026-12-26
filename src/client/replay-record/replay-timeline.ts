@@ -81,6 +81,12 @@ export interface ReplayStepReplayer<TDocument> {
   blockText(document: TDocument, blockId: string): string | null;
 }
 
+/** Source ids entering or leaving the work at this verified step, never a start or resume snapshot. */
+export type ReplaySourceChanges = {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+};
+
 export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "structure";
 
 export type ReplayEvidenceKind = "observed" | "imported";
@@ -122,6 +128,8 @@ export type ReplayChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
   pasteExternal?: EvidencePasteExternalV4;
+  /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
+  sourceChanges?: ReplaySourceChanges;
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -220,6 +228,14 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   if (transactionFormat === EDIT_STEP_FORMAT_V4) return REVISION_ZERO_V4_SHA256;
   if (transactionFormat === EDIT_STEP_FORMAT_V5) return REVISION_ZERO_V5_SHA256;
   return null;
+}
+
+function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplaySourceChanges | undefined {
+  // applySourceStep has verified the old source hash for every replacement or removal.
+  // Only a new id can pass sourceSet without that hash. No document scan is needed.
+  if (step.stepType === "sourceSet" && !("removedSha256" in step)) return { added: [step.source.id], removed: [] };
+  if (step.stepType === "sourceRemove") return { added: [], removed: [step.sourceId] };
+  return undefined;
 }
 
 function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
@@ -414,6 +430,7 @@ export async function buildReplayTimeline<TDocument>(
             const recorded = parsed.steps[step];
             if (recorded === undefined) return await settle(refused("step_failed"));
             step++;
+            const sourceChanges = sourceChangesOf(recorded);
             const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
             const studioPart: boolean = assigningStudioIds && (
               (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
@@ -432,6 +449,7 @@ export async function buildReplayTimeline<TDocument>(
               index: changes.length + 1,
               sequence: event.sequence,
               kind: kindOf(recorded),
+              ...(sourceChanges && { sourceChanges }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
