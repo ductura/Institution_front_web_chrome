@@ -11,7 +11,7 @@ import type { Histories } from "./video";
 
 it("restores the exact step within a group, coalesces a drag and keeps player moves out of view history", () => {
   const changes = [1, 2, 3].map(index => ({
-    index, kind: "insert" as const, source: "editor" as const, blockIds: ["a"], segment: 0,
+    index, evidenceKind: "observed" as const, kind: "insert" as const, source: "editor" as const, blockIds: ["a"], segment: 0,
   }));
   const histories: Histories = new Map([["a", changes.map(change => ({
     ...change, entry: "change" as const, before: "a".repeat(change.index - 1), after: "a".repeat(change.index),
@@ -30,6 +30,7 @@ it("restores the exact step within a group, coalesces a drag and keeps player mo
   const range = () => host.querySelector<HTMLInputElement>('input[type="range"]')!;
   try {
     show("first", null);
+    expect(host.querySelector('[aria-label="Rezultati pretrage"] [data-evidence]')?.textContent).toBe("Vrsta dokaza: opaženo.");
     for (const step of [3, 2]) act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range(), String(step));
       range().dispatchEvent(new Event("input", { bubbles: true }));
@@ -60,5 +61,29 @@ it("restores the exact step within a group, coalesces a drag and keeps player mo
   } finally {
     act(() => root.unmount());
     host.remove();
+  }
+});
+
+it("labels neighbouring changes independently and does not infer a label from the neighbouring source", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const histories: Histories = new Map();
+  const changes = [1, 2, 3].map(index => ({
+    index, kind: "insert" as const, source: "paste" as const, blockIds: [String(index)], segment: 0,
+    ...(index === 1 ? { evidenceKind: "imported" as const } : {}),
+  }));
+  try {
+    act(() => root.render(h(Explore, {
+      changes, histories, spans: [], initial: 2, cursor: null, searchIndex: buildSearchIndex(histories, 3),
+      bookmarks: { items: [], has: () => false, add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
+      work: { nodes: [], sources: [] }, onSelection: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(),
+    })));
+    for (const selector of ['[aria-label="Rezultati pretrage"]', '[aria-labelledby="rp-around-title"]']) {
+      const labels = host.querySelectorAll(selector + " [data-evidence]");
+      expect(labels).toHaveLength(1);
+      expect(labels[0]?.textContent).toContain("prije uvoza.");
+    }
+  } finally {
+    act(() => root.unmount());
   }
 });
