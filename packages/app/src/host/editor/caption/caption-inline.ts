@@ -1,5 +1,7 @@
 // The title and the source of a table are written on the sheet itself: a click on the line turns its words (never the
 // number or "Izvor:", which the sheet writes) into a field. Enter, Tab or a click elsewhere keeps them, Esc gives up.
+// While they are written they go into the work after each short pause and when the page is left, so that a reload or a
+// flat battery takes no more of a title than it takes of the text.
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
@@ -12,6 +14,9 @@ import { captionHr as t } from "./messages.hr";
 
 export type InlineField = "title" | "source";
 export const isInlineField = (node: PmNode, field: string): field is InlineField => node.type.name === "table" && (field === "title" || field === "source");
+
+/** The pause after which the letters go into the work; the work itself is saved after the same one. */
+const PAUSE_MS = 400;
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -79,18 +84,39 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", field === "title" ? t.title.table : t.source);
   };
   let done = false;
+  /** What the work holds of this line: the words as last written into it, and the stored text they became. */
+  let written = words, kept: string | null = null;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  const leaving = new AbortController();
+  /** Writes the words as they are now into the work, if they are not there yet; false when it does not take them. */
+  const write = (text: string): boolean => {
+    // Words that went away with their table are not in the work any more.
+    if (text.trim() === written.trim()) return kept === null || table() !== null;
+    const now = table();
+    if (!now || !saveCaption(editor, now, { ...captionValues(last), [field]: text.trim() === words.trim() ? stored : text })) return false;
+    written = text;
+    kept = captionValues(table()?.node ?? last)[field] ?? "";
+    return true;
+  };
+  const writeSoFar = () => { clearTimeout(pause); if (!done && !editor.isDestroyed) write(line.textContent ?? ""); };
+  const stop = () => { clearTimeout(pause); leaving.abort(); editor.off("transaction", follow); editor.off("destroy", stop); };
   /** Ends the writing; the words go into the work unless they are the ones that stood there. */
   const end = (keep: boolean): boolean => {
     if (done) return true;
     done = true;
-    editor.off("transaction", follow);
+    stop();
     const text = line.textContent ?? "";
     // First the line as it was: the sheet draws the new words itself.
     if (place.contains(line) && !editor.isDestroyed) showAgain();
-    if (!keep || text.trim() === words.trim() || editor.isDestroyed) return true;
-    const now = table();
-    const values = { ...captionValues(last), [field]: text };
-    if (now && saveCaption(editor, now, values)) return true;
+    if (editor.isDestroyed) return true;
+    if (!keep) {
+      // Giving up takes back what the pauses have written, unless another hand has changed it since.
+      const now = table();
+      if (now && kept !== null && captionValues(now.node)[field] === kept) saveCaption(editor, now, { ...captionValues(now.node), [field]: stored });
+      return true;
+    }
+    if (write(text)) return true;
+    const now = table(), values = { ...captionValues(last), [field]: text };
     // Without its table the words belong nowhere: the end of the work is no block, so the window can write them into none.
     refused(values, now?.pos ?? editor.state.doc.content.size, last);
     return false;
@@ -98,6 +124,11 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   /** The table is gone, or drawn anew without this field: the writing ends with the words kept. */
   const follow = () => { if (table() === null || !line.isConnected) end(true); };
   editor.on("transaction", follow);
+  editor.on("destroy", stop);
+  // Before the work's own listeners, which save what it holds and ask whether to leave.
+  for (const name of ["beforeunload", "pagehide"]) page.defaultView?.addEventListener(name, writeSoFar, { capture: true, signal: leaving.signal });
+  page.addEventListener("visibilitychange", () => { if (page.visibilityState === "hidden") writeSoFar(); }, { capture: true, signal: leaving.signal });
+  const soon = () => { clearTimeout(pause); pause = setTimeout(writeSoFar, PAUSE_MS); };
   const leave = (back: boolean) => {
     const cells = block.querySelectorAll<HTMLElement>("[data-row]");
     // The title leads into the table and the source into the text after it; Shift+Tab the other way.
@@ -119,6 +150,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
       if (!(joins && letters)) past.push(stood);
       ahead.length = 0;
       stood = text;
+      soon();
     }
     letters = joins;
     empty();
@@ -130,6 +162,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     line.textContent = stood = text;
     letters = false;
     empty();
+    soon();
     caretInto(line, null);
   };
   const undo = () => step(past, ahead), redo = () => step(ahead, past);

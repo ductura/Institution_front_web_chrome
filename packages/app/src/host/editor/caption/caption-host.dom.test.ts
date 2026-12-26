@@ -297,4 +297,73 @@ describe("CaptionHost", () => {
     await key("Enter");
     expect(editor.getJSON().content!.filter((node) => node.type === "table").map((node) => node.attrs!.title)).toEqual(["Druga", "Moje riječi"]);
   });
+
+  /** Letters as the browser reports them: the text changes, then the event comes. */
+  const write = (text: string) => act(async () => { line()!.textContent = text; line()!.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "x" })); });
+  const wait = (ms: number) => act(async () => { await new Promise((done) => setTimeout(done, ms)); });
+
+  it("writes the words into the work after a pause while the writing goes on, and Esc still gives the old ones back", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    const field = line();
+    await write("Novi");
+    expect(attrs("table").title).toBe("Stari naslov");
+    await wait(450);
+    expect(attrs("table").title).toBe("Novi");
+    expect(line()).toBe(field);
+    expect(document.activeElement).toBe(field);
+    await write("Novi naslov");
+    await wait(450);
+    await write("Stari naslov");
+    await wait(450);
+    expect(attrs("table").title).toBe("Stari naslov");
+    await write("Treći");
+    await wait(450);
+    await write("Treći naslov");
+    await key("Escape");
+    expect(line()).toBeNull();
+    expect(attrs("table").title).toBe("Stari naslov");
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Stari naslov");
+    await wait(450);
+    expect(attrs("table").title).toBe("Stari naslov");
+  });
+
+  it("Esc leaves what another hand has written after the pause", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Moje");
+    await wait(450);
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, title: "Tuđi naslov" })); });
+    await key("Escape");
+    expect(attrs("table").title).toBe("Tuđi naslov");
+  });
+
+  it("keeps the written words in the window also when their table goes away after the pause", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Moje riječi");
+    await wait(450);
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.view.dispatch(editor.state.tr.delete(pos, pos + editor.state.doc.nodeAt(pos)!.nodeSize)); });
+    expect(inputs()[0]!.value).toBe("Moje riječi");
+  });
+
+  it.each(["beforeunload", "pagehide"])("has the words in the work before anyone else hears %s, and listens no more after the end", async (name) => {
+    await render();
+    let heard: unknown;
+    const others = () => { heard = attrs("table").source; };
+    window.addEventListener(name, others);
+    await click("[data-table-source]");
+    await write("vlastito");
+    window.dispatchEvent(new Event(name));
+    expect(heard).toBe("vlastito");
+    await key("Enter");
+    const after = editor.state.doc;
+    window.dispatchEvent(new Event(name));
+    window.removeEventListener(name, others);
+    expect(editor.state.doc).toBe(after);
+  });
 });
