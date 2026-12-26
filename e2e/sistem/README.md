@@ -51,6 +51,8 @@ Koja datoteka radi u kojem dijelu piše samo u `scripts/ci/sistem-dijelovi.mjs`.
 | 2/3 | `citiranje-bibliografija` 105, `dvije-kartice-odjava` 14, `k4-puni-tok` 10, `mreza-kaos` 77, `naslovi-navigacija` 4, `prijedlozi-rokova` 4 | 214 | Canonical server responses |
 | 3/3 | `navigacija-odredista` 99, `perf-budzet` 72, `reprodukcija-prijedlog-vracanje` 51 | 222 | Proračun brzine |
 
+U dio 3/3 nakon mjerenja dodan je `reprodukcija-uvoz` (R-48). Na svježem zadatku s dopuštenim uvozom student unosi tekst, uvozi ogledni DOCX iz `tests/fixtures/docx-corpus/01-clean.docx` poslužiteljskog repozitorija i odmah dopisuje tekst. Test provjerava točku prije uvoza, zaseban događaj za oba odlomka i isti položaj u reprodukciji studenta i nastavnika nakon osvježavanja. Potvrda pregleda zasad ne veže događaj uz manifest. Pokretanje je `pnpm test:sistem reprodukcija-uvoz`.
+
 Što mora ostati zajedno:
 
 - `zlatni-put-1-student` i `zlatni-put-2-mentor`, tim redom: INT-04 čita predaju iz INT-03 na istoj bazi. Playwright datoteke jednog dijela pokreće po imenu.

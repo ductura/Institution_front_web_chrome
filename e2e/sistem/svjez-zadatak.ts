@@ -30,6 +30,7 @@ export type FreshAssignmentInput = {
   workType?: string;
   aiPolicy?: 'prohibited' | 'partially_allowed' | 'allowed';
   aiPurposes?: string[];
+  importAllowed?: boolean;
 };
 
 /** The signed-in teacher (`teacher`) creates the course, the assignment and a code for enrolment. */
@@ -47,7 +48,7 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
     opensAt: new Date(now - 3_600_000).toISOString(),
     dueAt: new Date(now + 30 * 86_400_000).toISOString(),
     aiPolicy: input.aiPolicy ?? 'prohibited', aiPurposes: input.aiPurposes ?? [], evidenceProfile: 'basic',
-    importAllowed: false, wordMin: null, wordMax: null,
+    importAllowed: input.importAllowed ?? false, wordMin: null, wordMax: null,
   });
   expect(assignment.status, 'Izrada zadatka').toBe(201);
 
