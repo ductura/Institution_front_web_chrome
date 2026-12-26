@@ -2,8 +2,11 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-// No-break space, figure space and narrow no-break space.
-const nonbreaking = new Set(["\u00a0", "\u2007", "\u202f"]);
+// Never decorate joiners or non-joiners: they shape scripts and emoji.
+const special = new Map([
+  ["\t", "tab"], ["\u00ad", "soft-hyphen"], ["\u200b", "zero-width"],
+  ["\u00a0", "fixed"], ["\u2007", "fixed"], ["\u202f", "fixed"],
+]);
 
 export const marksKey = new PluginKey<DecorationSet>("ductura-writing-marks");
 
@@ -18,9 +21,9 @@ function scan(doc: PmNode, from = 0, to = doc.content.size) {
     }
     node.forEach((child, offset) => {
       if (!child.isText || !child.text) return;
-      for (const match of child.text.matchAll(/[\t\p{Zs}]/gu)) {
+      for (const match of child.text.matchAll(/[\t\u00ad\u200b\p{Zs}]/gu)) {
         const at = pos + 1 + offset + match.index;
-        const kind = match[0] === "\t" ? "tab" : nonbreaking.has(match[0]) ? "fixed" : "space";
+        const kind = special.get(match[0]) ?? "space";
         marks.push(Decoration.inline(at, at + 1, { "data-writing-space": kind }));
       }
     });

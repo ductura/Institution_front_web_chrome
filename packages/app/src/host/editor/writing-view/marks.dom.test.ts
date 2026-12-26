@@ -5,8 +5,7 @@ import { expect, it } from "vitest";
 import { createEditorExtensionsV5 } from "@/editor";
 import { marksKey, writingMarks } from "./marks";
 
-it("shows each ordinary or nonbreaking separator without changing the saved text or selection", () => {
-  const text = "🍎  10\u202f000\u00a0kg\u2007A\u2009B\u2003C\tD";
+function mount(text: string) {
   const editor = new Editor({
     element: document.createElement("div"),
     extensions: createEditorExtensionsV5(),
@@ -17,6 +16,12 @@ it("shows each ordinary or nonbreaking separator without changing the saved text
   });
   const marks = () => [...editor.view.dom.querySelectorAll("[data-writing-space]")]
     .map(node => [node.textContent, node.getAttribute("data-writing-space")]);
+  return { editor, marks };
+}
+
+it("shows each ordinary or nonbreaking separator without changing the saved text or selection", () => {
+  const text = "🍎  10\u202f000\u00a0kg\u2007A\u2009B\u2003C\tD";
+  const { editor, marks } = mount(text);
   try {
     editor.commands.setTextSelection({ from: 3, to: 8 });
     const selection = editor.state.selection;
@@ -37,6 +42,29 @@ it("shows each ordinary or nonbreaking separator without changing the saved text
     expect(marks()).toEqual([]);
     expect(editor.view.dom.querySelector("[data-writing-end]")).toBeNull();
     expect(editor.getJSON()).toEqual(changed);
+  } finally {
+    editor.destroy();
+  }
+});
+
+it("distinguishes discretionary hyphens and zero-width spaces without splitting joining characters", () => {
+  const text = "👩\u200d💻co\u00adoperateภาษา\u200bไทยمی\u200cنویسمالعربية";
+  const { editor, marks } = mount(text);
+  try {
+    editor.commands.setTextSelection({ from: 1, to: text.length + 1 });
+    const selection = editor.state.selection;
+    const saved = editor.getJSON();
+    editor.registerPlugin(writingMarks());
+    expect(marks()).toEqual([["\u00ad", "soft-hyphen"], ["\u200b", "zero-width"]]);
+    expect(editor.state.selection.eq(selection)).toBe(true);
+    expect(editor.view.dom.textContent).toBe(text);
+    expect(editor.getJSON()).toEqual(saved);
+    const at = text.indexOf("\u00ad") + 1;
+    editor.view.dispatch(editor.state.tr.delete(at, at + 1));
+    expect(marks()).toEqual([["\u200b", "zero-width"]]);
+    editor.unregisterPlugin(marksKey);
+    expect(marks()).toEqual([]);
+    expect(editor.view.dom.textContent).toBe(text.replace("\u00ad", ""));
   } finally {
     editor.destroy();
   }

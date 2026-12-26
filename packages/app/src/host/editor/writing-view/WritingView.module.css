@@ -14,6 +14,16 @@
   .marks [data-writing-space="space"]::before { content: "·" / ""; }
   .marks [data-writing-space="fixed"]::before { content: "°" / ""; }
   .marks [data-writing-space="tab"]::before { content: "→" / ""; }
+  /* These characters occupy no space. Paint above the boundary, away from the adjacent letters. */
+  .marks [data-writing-space="soft-hyphen"]::before { content: "¬" / ""; }
+  .marks [data-writing-space="zero-width"]::before { content: "⌄" / ""; }
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"])::before {
+    line-height: 1;
+    translate: -50% -55%;
+  }
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
+    translate: 50% -55%;
+  }
   .marks [data-writing-end]::after { content: "¶" / ""; margin-inline-start: .12em; }
   .compact[data-pages] :global(.ductura-page-gap:not([data-end])) {
     height: 12px;
