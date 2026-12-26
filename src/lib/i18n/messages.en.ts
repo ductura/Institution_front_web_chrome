@@ -1601,6 +1601,7 @@ const en = {
       keepBoth: "Keep both versions",
       keepBothHelp: "The work goes on with the text from this device, and the version from the server stays in the work history. The teacher sees it too, and in team work the team members.",
       serverCopyName: "Version from the server",
+      notHolder: "In this work only the team member under whose name it is kept can keep both versions. Nothing has changed. Choose one of the two options above.",
       working: "Working…",
       refused: "The decision was not applied. The text is as it was. Try again.",
       failed: "The decision was not applied because the server does not answer. The text is as it was.",

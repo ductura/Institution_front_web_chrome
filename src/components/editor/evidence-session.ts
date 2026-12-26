@@ -50,7 +50,7 @@ import type { EditBoundary } from "./isolated-edit";
 
 export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered">
   /** PIL-K-V3-OPORAVAK: the way out of a sticky state and its kept copies; without them `adoptServer` and `salvage` do nothing. */
-  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage">>
+  & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage" | "readKept" | "reopenConflict">>
   /** Queued rows the server refuses for good, in a form it takes; without it they stay as they are. */
   & Partial<Pick<AtomicDexieJournal, "replaceQueuedSegments">>
   /** PIL-K-V3-BEZ-MREZE: the stored verified opening; without it a v3 work opens only with the server's answer. */
@@ -283,6 +283,8 @@ export class EvidenceSession {
   private readonly commitListeners = new Set<(receipt: { revision: number; segmentHash: string }) => void>();
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
+  /** ED-POB-16: the text of this device the author kept, still to go into the loaded sheet. */
+  private kept: { document: SheetDocument; over?: number } | null = null;
   private readonly id: string;
   private readonly now: () => Date;
   private readonly clock: () => number;
@@ -360,6 +362,12 @@ export class EvidenceSession {
     if (opened.status === "opened") {
       if (opened.work.documentId !== this.id) return this.haltLoad("unavailable");
       this.work = opened.work;
+      try {
+        if (await this.reopenMoved(opened.work)) contents = await this.readJournal();
+      } catch (error) {
+        return this.haltLoad(failureOf(error));
+      }
+      if (this.closed) return { kind: "unavailable" };
       const meta = contents.meta;
       if (contents.pending.length === 0 && meta?.evidenceStopped === undefined && !STICKY.has(meta?.state as SyncState)) {
         try {
@@ -399,6 +407,15 @@ export class EvidenceSession {
     this.stopped = meta.evidenceStopped ?? null;
     this.profile = this.work?.evidenceProfileId ?? this.deps.storedProfile?.(meta) ?? null;
     this.loadedAt = contents.pending.length === 0 ? snapshot.revision : null;
+    try {
+      const kept = await this.readKept();
+      const valid = kept && (this.verified ? validAs(this.verified.schemaVersion, kept.document) : validateDocument(kept.document));
+      this.kept = kept && valid?.ok && kept.revision === this.loadedAt
+        ? { document: valid.doc, ...(kept.over === undefined ? {} : { over: kept.over }) } : null;
+    } catch (error) {
+      return this.haltLoad(failureOf(error));
+    }
+    if (this.closed) return { kind: "unavailable" };
     this.loaded = true;
     void this.retryRestores();
     if (this.work?.submitted) {
@@ -436,6 +453,26 @@ export class EvidenceSession {
     this.emit();
     this.kick();
     return { kind: "ready", document: document.doc };
+  }
+
+  /**
+   * ED-POB-16: the text the author kept over exactly the version now loaded, or null. The journal gives it at every
+   * load until it is saved into the work, so a closed page or a failed load does not lose it.
+   */
+  keptText(): { document: SheetDocument; over?: number } | null {
+    return this.kept;
+  }
+
+  private async readKept() {
+    return await this.deps.journal.readKept?.(this.id, this.verified ?? undefined) ?? null;
+  }
+
+  /** ED-POB-16: a kept text whose version the server has moved past goes back to the author's decision. True when it did. */
+  private async reopenMoved(work: OpenedWork): Promise<boolean> {
+    const kept = await this.readKept();
+    if (!kept || work.submitted || work.currentRevision <= kept.revision || !this.deps.journal.reopenConflict) return false;
+    await this.deps.journal.reopenConflict(this.id, work.currentRevision, this.now().toISOString(), this.verified ?? undefined);
+    return true;
   }
 
   /**
@@ -1038,8 +1075,10 @@ export class EvidenceSession {
    * past the one verified at load. `confirmed` is the author's word. With
    * `only`, a server that holds another revision by now is refused and nothing
    * is written (ED-POB-16: the version kept by name is the one replaced).
+   * `keep` is the text of this device the author keeps over it; the journal
+   * holds it with the take until it is in the work (`keptText`).
    */
-  async adoptServer(confirmed: boolean, only?: number): Promise<AdoptResult> {
+  async adoptServer(confirmed: boolean, only?: number, keep?: SheetDocument): Promise<AdoptResult> {
     const { journal } = this.deps;
     if (this.closed || this.adopting || !journal.adoptServerEvidence) return { kind: "unavailable" };
     // Review c.7099383404: a write the take overtook would fail on the sequence
@@ -1081,7 +1120,10 @@ export class EvidenceSession {
             before.snapshot.revision < opened.work.currentRevision) {
           keptOver = before.snapshot.revision;
         }
-        meta = fresh
+        meta = keep
+          ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh ?? undefined,
+            { document: keep as VersionedDocument, ...(keptOver === undefined ? {} : { over: keptOver }) })
+          : fresh
           ? await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq, fresh)
           : await journal.adoptServerEvidence(this.id, opened.work, confirmed, decidedAt, this.seq);
       } catch (error) {

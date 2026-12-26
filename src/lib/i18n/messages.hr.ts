@@ -1747,6 +1747,7 @@ export const hr = {
       keepBoth: "Zadrži obje verzije",
       keepBothHelp: "Rad se nastavlja s tekstom s ovog uređaja, a verzija s poslužitelja ostaje u Povijesti rada. Vidi je i nastavnik, a u timskom radu i članovi tima.",
       serverCopyName: "Verzija s poslužitelja",
+      notHolder: "Obje verzije u ovom radu može zadržati samo član tima na čije se ime rad vodi. Ništa se nije promijenilo. Odaberite jednu od dvije mogućnosti iznad.",
       working: "Radim…",
       refused: "Odluka nije primijenjena. Tekst je ostao kakav je bio. Pokušajte ponovno.",
       failed: "Odluka nije primijenjena jer poslužitelj ne odgovara. Tekst je ostao kakav je bio.",

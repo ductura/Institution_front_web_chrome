@@ -292,6 +292,70 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
     session.close();
   });
 
+  describe.each([1, 3] as const)("ED-POB-16: the kept text of a v%i work outlives the page", (version) => {
+    async function taken() {
+      const conflicted = await inConflict(version);
+      const { session } = sessionFor(conflicted.journal, version, [opened(conflicted.serverWork)]);
+      expect((await session.load()).kind).toBe("recovery");
+      expect(await session.adoptServer(true, 2, conflicted.local)).toMatchObject({ kind: "adopted", keptOver: 0 });
+      return conflicted;
+    }
+    const kept = (local: SheetDocument) => ({ document: local, over: 0 });
+
+    it("every load of the same version gives it until it is saved into the work", async () => {
+      const { journal, local, serverWork } = await taken();
+      // The page closed right after the take, twice; the third load writes.
+      for (let load = 0; load < 2; load += 1) {
+        const { session } = sessionFor(journal, version, [opened(serverWork)]);
+        expect((await session.load()).kind).toBe("ready");
+        expect(session.keptText()).toEqual(kept(local));
+        session.close();
+      }
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      expect((await session.load()).kind).toBe("ready");
+      expect(session.keptText()).toBeNull();
+      session.close();
+    });
+
+    it("a load that fails because the sign-in ended keeps it for the next one", async () => {
+      const { journal, local, serverWork } = await taken();
+      const failed = sessionFor(journal, version, [{ status: "unauthenticated" }]).session;
+      await failed.load();
+      failed.close();
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      expect((await session.load()).kind).toBe("ready");
+      expect(session.keptText()).toEqual(kept(local));
+      session.close();
+    });
+
+    it("a version the author has not decided about is not replaced: the work is in CONFLICT with it", async () => {
+      const { journal, local, serverWork } = await taken();
+      const newer = { ...serverWork, currentRevision: 3 };
+      const { session } = sessionFor(journal, version, [opened(newer)]);
+      expect(await session.load()).toEqual({ kind: "recovery", reason: "sticky", document: local });
+      expect(session.snapshot().state).toBe("CONFLICT");
+      expect(session.keptText()).toBeNull();
+      // Deciding again takes that version, and the text goes over it.
+      expect(await session.adoptServer(true, 3, local)).toMatchObject({ kind: "adopted", keptOver: 0 });
+      const next = sessionFor(journal, version, [opened(newer)]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toEqual(kept(local));
+      next.close();
+    });
+
+    it("taking the server's version keeps nothing over it", async () => {
+      const { journal, serverWork } = await inConflict(version);
+      const { session } = sessionFor(journal, version, [opened(serverWork)]);
+      await session.load();
+      await session.adoptServer(true);
+      const next = sessionFor(journal, version, [opened(serverWork)]).session;
+      expect((await next.load()).kind).toBe("ready");
+      expect(next.keptText()).toBeNull();
+      next.close();
+    });
+  });
+
   it("the journal's own refusals come back as codes and write nothing", async () => {
     const { journal, serverWork } = await inConflict(3);
     // A server version behind the revision the refusal named.

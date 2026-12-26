@@ -13,7 +13,8 @@
  *    existing evidence route (`evidence.commit.post`). No new route.
  *
  * 3. "Zadrži obje verzije" (ED-POB-16): the server's version is named as a point
- *    of the work's history (`work.checkpoints.post`), then 2 follows.
+ *    of the work's history (`work.checkpoints.post`), then 2 follows. Not
+ *    offered once the server said this person cannot name a version of the work.
  *
  * All choices need the server's version, so they are offered only once it
  * was read; a failed read says so honestly and offers another try. Nothing
@@ -79,7 +80,8 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
     }
     setWorking(false);
     if (outcome === "done") setOpen(false);
-    else setError(outcomeMessage(outcome, t));
+    // "not-holder" is said in the place of the choice it takes away.
+    else if (outcome !== "not-holder") setError(outcomeMessage(outcome, t));
   };
 
   const ready = shown.kind === "ready";
@@ -135,7 +137,9 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         {/* ED-86: the choices stay visible, and cannot be made, until the server's version is read. */}
         <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={working || !ready} />
         <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
-        <OglEntry icon="Columns2" title={t.keepBoth} small={t.keepBothHelp} onClick={() => void choose("both")} disabled={working || !ready} />
+        {offer.bothOffered
+          ? <OglEntry icon="Columns2" title={t.keepBoth} small={t.keepBothHelp} onClick={() => void choose("both")} disabled={working || !ready} />
+          : <p role="alert" className={oglStyles.note}>{t.notHolder}</p>}
         {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
         {/* The sheet's own "Zatvori" in its head closes the dialog (not while a choice is being made); a second one in the foot would repeat it. */}

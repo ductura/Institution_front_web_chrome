@@ -13,6 +13,7 @@ import { generatedServer } from "./viz/server";
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const MINE = "Rečenica s ovog uređaja";
 const OTHER = "Rečenica s drugog uređaja";
+const NEWER = "Još novija rečenica s drugog uređaja";
 const HEAD = "b".repeat(64);
 
 const version = (first: string) => {
@@ -23,20 +24,23 @@ const version = (first: string) => {
 
 const hashOf = (document: string) => createHash("sha256").update(Buffer.from(document, "base64")).digest("hex");
 
-type Server = { newer: boolean; pointAnswer: number; calls: { path: string; body: Record<string, unknown> }[] };
+/** What the open that follows the take answers: nothing at all, an ended sign-in, or a version newer than the one taken. */
+type NextOpen = "hang" | "signed-out" | "moved";
+type Server = { newer: boolean; revision: number; pointAnswer: number; holder: boolean; takeThen: NextOpen | null; waiting: number; calls: { path: string; body: Record<string, unknown> }[] };
 
 async function serve(page: Page): Promise<Server> {
-  const state: Server = { newer: false, pointAnswer: 200, calls: [] };
+  const state: Server = { newer: false, revision: 1, pointAnswer: 200, holder: true, takeThen: null, waiting: 0, calls: [] };
   const fake = generatedServer("puno");
   let base = 0;
   let sequence = 0;
+  let opens = 0;
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.startsWith("/api/v1/evidence/commit")) {
       const body = request.postDataJSON() as Record<string, unknown>;
       state.calls.push({ path: "commit", body });
-      if (body.baseRevision !== base) return; // The new version's receipt is not part of this test.
+      if (body.baseRevision !== base || state.newer) return; // The new version's receipt is not part of this test.
       state.newer = true;
       return route.fulfill({ status: 409, json: {
         status: "stale_base", currentRevision: base + 1, documentHash: hashOf(version(OTHER)), headSegmentHash: HEAD, lastSequenceTo: sequence + 1,
@@ -45,20 +49,29 @@ async function serve(page: Page): Promise<Server> {
     if (path.endsWith("/checkpoints") && request.method() === "POST") {
       state.calls.push({ path: "point", body: request.postDataJSON() as Record<string, unknown> });
       if (state.pointAnswer !== 200) return route.fulfill({ status: state.pointAnswer, json: { status: "unavailable" } });
-      return route.fulfill({ json: { outcome: "saved", revision: base + 1 } });
+      return route.fulfill({ json: state.holder ? { outcome: "saved", revision: base + state.revision } : { outcome: "no_saved_revision" } });
     }
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
+    // The first open after the choice belongs to the take, the second to the load that follows it.
+    if (state.takeThen !== null && (opens += 1) > 1) {
+      const then = state.takeThen;
+      state.waiting += 1;
+      if (then === "hang") return;
+      state.takeThen = null;
+      if (then === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
+      state.revision += 1;
+    }
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
     base = result.currentRevision;
     sequence = result.lastSequenceTo;
-    const document = version(state.newer ? OTHER : "Zajednički početak");
+    const document = version(state.revision > 1 ? NEWER : state.newer ? OTHER : "Zajednički početak");
     return route.fulfill({ json: {
       ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, document,
       documentHash: hashOf(document),
-      ...(state.newer ? { currentRevision: base + 1, headSegmentHash: HEAD, lastSequenceTo: result.lastSequenceTo + 1 } : {}),
+      ...(state.newer ? { currentRevision: base + state.revision, headSegmentHash: HEAD, lastSequenceTo: result.lastSequenceTo + state.revision } : {}),
     } });
   });
   return state;
@@ -105,6 +118,67 @@ test("when the server's version cannot be named, nothing changes and the student
   await expect(both).toBeEnabled();
   expect(server.calls.slice(before).map(({ path }) => path)).toEqual(["point"]);
   await expect(page.locator(".ProseMirror").first()).toContainText(MINE);
+});
+
+for (const [choice, path] of [["Zadrži obje verzije", ["point", "commit"]], ["Zadrži tekst s ovog uređaja", ["commit"]]] as const) {
+  test(`„${choice}”: the text returns to the work after a refresh right after the choice`, async ({ page }) => {
+    const server = await serve(page);
+    await toDecision(page);
+    const before = server.calls.length;
+    server.takeThen = "hang";
+    await dialogOf(page).getByRole("button", { name: choice }).click();
+    await expect.poll(() => server.waiting, { timeout: 20_000 }).toBeGreaterThan(0);
+    server.takeThen = null;
+    await page.reload();
+    await expect(editorOf(page)).toContainText(MINE, { timeout: 20_000 });
+    await expect(editorOf(page)).not.toContainText(OTHER);
+    await expect.poll(() => server.calls.slice(before).map((call) => call.path), { timeout: 20_000 }).toEqual(path);
+  });
+
+  test(`„${choice}”: the text returns to the work when the sign-in ended right after the choice`, async ({ page }) => {
+    const server = await serve(page);
+    await toDecision(page);
+    const before = server.calls.length;
+    server.takeThen = "signed-out";
+    await dialogOf(page).getByRole("button", { name: choice }).click();
+    await expect.poll(() => server.waiting, { timeout: 20_000 }).toBe(1);
+    await expect(editorOf(page)).toHaveCount(0);
+    await page.reload();
+    await expect(editorOf(page)).toContainText(MINE, { timeout: 20_000 });
+    await expect.poll(() => server.calls.slice(before).at(-1)?.path, { timeout: 20_000 }).toBe("commit");
+  });
+
+  test(`„${choice}”: a version that came after the choice is not replaced, the student decides again`, async ({ page }) => {
+    const server = await serve(page);
+    await toDecision(page);
+    const before = server.calls.length;
+    server.takeThen = "moved";
+    await dialogOf(page).getByRole("button", { name: choice }).click();
+    await expect.poll(() => server.waiting, { timeout: 20_000 }).toBe(1);
+    await expect(dialogOf(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Odluči o razlici" }).click({ timeout: 20_000 });
+    await expect(dialogOf(page)).toContainText("novija");
+    await expect(page.locator(".ProseMirror").first()).toContainText(MINE);
+    expect(server.calls.slice(before).filter((call) => call.path === "commit")).toEqual([]);
+    await dialogOf(page).getByRole("button", { name: choice }).click();
+    const sent = () => server.calls.slice(before).filter((call) => call.path === "commit").map((call) => call.body.baseRevision);
+    await expect.poll(sent, { timeout: 20_000 }).toEqual([(server.calls[0]!.body.baseRevision as number) + 2]);
+  });
+}
+
+test("a member of a team who is not its holder is told why both versions cannot stay, and the other choices do", async ({ page }) => {
+  const server = await serve(page);
+  const both = await toDecision(page);
+  server.holder = false;
+  const before = server.calls.length;
+  await both.click();
+  await expect(dialogOf(page).getByRole("alert")).toContainText("samo član tima na čije se ime rad vodi");
+  await expect(both).toHaveCount(0);
+  await expect(dialogOf(page)).not.toContainText("ne odgovara");
+  expect(server.calls.slice(before).map(({ path }) => path)).toEqual(["point"]);
+  await axe(page, test.info(), "sukob-obje-verzije-nije-nositelj");
+  await dialogOf(page).getByRole("button", { name: "Zadrži tekst s ovog uređaja" }).click();
+  await expect.poll(() => server.calls.at(-1)?.path, { timeout: 20_000 }).toBe("commit");
 });
 
 for (const width of [390, 1440]) {

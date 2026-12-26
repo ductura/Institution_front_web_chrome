@@ -135,9 +135,9 @@ describe("the dialog's two choices", () => {
   it("is mounted from the sheet only while the notice says conflict, and sends through the session", () => {
     const sheet = source("LocalDocument.tsx");
     expect(sheet).toContain("{value.conflict && notice === \"conflict\" ? <ConflictDialog offer={value.conflict} /> : null}");
-    // Every choice takes the server's version first; "mine" types the kept text in as an ordinary change.
-    expect(sheet).toContain("evidence.adoptServer(true, only)");
-    expect(sheet).toContain("applyKeptDocument(editor, keep, sheet)");
+    // Every choice takes the server's version first; the kept text is typed in after the load as an ordinary change.
+    expect(sheet).toContain("evidence.adoptServer(true, only, keep ?? undefined)");
+    expect(sheet).toContain("applyKeptDocument(editor, keep.document, sheet)");
     // A sticky load holds the lock and the session (review c.4712144263), or the dialog could read nothing.
     expect(sheet).toMatch(/if \(sticky\) \{\s+await new Promise<void>\(\(resolve\) => \{\s+release = resolve;/);
     const dialog = source("ConflictDialog.tsx");
@@ -205,37 +205,40 @@ describe("ED-POB-16: resolveConflict, the order of a choice", () => {
     return { order, adopt, keepServer, deps: { local: () => local, keepServer, adopt } };
   };
 
-  it("both: names the server's version first, then takes exactly that revision and hands the local text back", async () => {
+  it("both: names the server's version first, then takes exactly that revision together with the local text", async () => {
     for (const kind of ["saved", "alreadySaved"] as const) {
       const { order, adopt, deps } = run({ kind, revision: 7 });
-      expect(await resolveConflict("both", deps)).toEqual({ outcome: "done", keep: mine, over: 3 });
+      expect(await resolveConflict("both", deps)).toBe("done");
       expect(order).toEqual(["point", "adopt"]);
-      expect(adopt).toHaveBeenCalledWith(7);
+      expect(adopt).toHaveBeenCalledWith(mine, 7);
     }
   });
 
-  it("both: without a confirmed point nothing is taken", async () => {
-    for (const [kind, outcome] of [["signedOut", "signed-out"], ["unavailable", "unavailable"], ["noSavedRevision", "unavailable"]] as const) {
+  it("both: without a confirmed point nothing is taken, and a member who is not the holder is told so", async () => {
+    for (const [kind, outcome] of [["signedOut", "signed-out"], ["unavailable", "unavailable"], ["noSavedRevision", "not-holder"]] as const) {
       const { adopt, deps } = run({ kind });
-      expect(await resolveConflict("both", deps)).toEqual({ outcome });
+      expect(await resolveConflict("both", deps)).toBe(outcome);
       expect(adopt).not.toHaveBeenCalled();
     }
+    const t = messagesHr.editor.conflictDialog;
+    expect(outcomeMessage("not-holder", t)).toBe(t.notHolder);
+    expect(t.notHolder).not.toMatch(/poslužitelj ne odgovara/);
   });
 
-  it("both: an unreadable sheet makes no point, and a refused take hands no text back", async () => {
+  it("both: an unreadable sheet makes no point, and a refused take stays refused", async () => {
     const unread = run({ kind: "saved", revision: 7 }, null);
-    expect(await resolveConflict("both", unread.deps)).toEqual({ outcome: "unavailable" });
+    expect(await resolveConflict("both", unread.deps)).toBe("unavailable");
     expect(unread.order).toEqual([]);
     const { deps } = run({ kind: "saved", revision: 7 });
-    expect(await resolveConflict("both", { ...deps, adopt: async () => ({ kind: "refused", code: "other_revision" }) })).toEqual({ outcome: "refused" });
+    expect(await resolveConflict("both", { ...deps, adopt: async () => ({ kind: "refused", code: "other_revision" }) })).toBe("refused");
   });
 
   it("one side: no point is made, any newest revision is taken, and only \"mine\" keeps the local text", async () => {
-    for (const [choice, keep, over] of [["mine", mine, 3], ["server", null, undefined]] as const) {
+    for (const [choice, keep] of [["mine", mine], ["server", null]] as const) {
       const { order, adopt, deps } = run({ kind: "saved", revision: 7 });
-      expect(await resolveConflict(choice, deps)).toEqual({ outcome: "done", keep, over });
+      expect(await resolveConflict(choice, deps)).toBe("done");
       expect(order).toEqual(["adopt"]);
-      expect(adopt).toHaveBeenCalledWith(undefined);
+      expect(adopt).toHaveBeenCalledWith(keep, undefined);
     }
   });
 });
