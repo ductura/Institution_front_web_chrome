@@ -80,6 +80,13 @@ const props = (over: Partial<SummaryPanelProps> = {}): SummaryPanelProps => ({
 const render = (over?: Partial<SummaryPanelProps>) => renderToStaticMarkup(h(SummaryPanel, props(over)));
 
 describe("SummaryPanel", () => {
+  it("explains the limits before and after submission, even without the figures", () => {
+    for (const html of [render(), render({ submitted: true }), render({ summary: { kind: "unavailable" } })]) {
+      expect(html.match(/data-record-limits/g)).toHaveLength(1);
+      expect(html).toContain("tko je sjedio za uređajem");
+    }
+  });
+
   it("shows all eleven sections, each source marked", () => {
     const html = render();
     for (const title of [t.period.title, t.sessions.title, t.editing.title, t.versions.title, t.pastes.title, t.assistant.title,

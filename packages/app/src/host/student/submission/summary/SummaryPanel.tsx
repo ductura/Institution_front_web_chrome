@@ -5,6 +5,7 @@
 import { Button, StepDetails, StepKv, StepLoading, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
 import { createApi } from "../../../../../../../src/client/api.ts";
 
 import type { EventDisputesPort } from "../../../../../../../src/client/event-disputes.ts";
@@ -165,6 +166,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         </>}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
         {summary.kind !== "loading" && <Notes {...props} />}
+        {summary.kind !== "loading" && <RecordLimits />}
       </FlowPart>
     );
   }
@@ -270,6 +272,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
     <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
       {disputes === undefined ? body
         : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
+      <RecordLimits />
     </FlowPart>
   );
 }
