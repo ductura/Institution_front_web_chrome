@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { chipOf, editorOf, SYNCED } from './mreza-pomocnici';
 import { app, demoTeacherHome, serverRoot, webOrigin } from './stog';
 import { expectDemoSession, signInThroughPreloader, signInUnenrolledStudent } from './student';
 import { createFreshAssignment, enrolFirstCourseAndStartWork } from './svjez-zadatak';
 
-// The server's synthetic corpus, reviewed through the normal DOCX route.
+// The two lines of the server's synthetic DOCX corpus, also printed by Chromium.
 const imported = [
   'Ovo je izmišljeni ulomak o sintetičkom istraživanju.',
   'Drugi odlomak, također izmišljen, bez stvarnih podataka.',
@@ -39,7 +39,25 @@ async function read(page: Page, documentId: string) {
   return reply.body;
 }
 
-test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reprodukcije', async ({ browser }) => {
+async function inputFile(browser: Browser, format: 'docx' | 'pdf') {
+  if (format === 'docx') return join(serverRoot(), 'tests/fixtures/docx-corpus/01-clean.docx');
+  const page = await browser.newPage();
+  try {
+    await page.setContent('<style>p { font: 14px sans-serif; white-space: nowrap; }</style>'
+      + imported.map(line => '<p>' + line + '</p>').join(''));
+    return { name: 'ogledni.pdf', mimeType: 'application/pdf', buffer: await page.pdf({ format: 'A4' }) };
+  } finally {
+    await page.close();
+  }
+}
+
+for (const format of ['docx', 'pdf'] as const) {
+  test(`R-48: običan ${format.toUpperCase()} ima zaseban događaj bez oznake Studija u obje reprodukcije`, async ({ browser }) => {
+    await checkImport(browser, format);
+  });
+}
+
+async function checkImport(browser: Browser, format: 'docx' | 'pdf') {
   test.setTimeout(240_000);
   const id = randomUUID().slice(0, 8);
   const before = 'Ogledni početak ' + id + '.';
@@ -85,14 +103,15 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
     await dialog.getByRole('combobox', { name: 'Pretraži naredbe' }).focus();
     await student.keyboard.type('Uvezi Word ili tekst');
     await student.keyboard.press('Enter');
-    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(join(serverRoot(), 'tests/fixtures/docx-corpus/01-clean.docx'));
+    await dialog.getByLabel('Datoteka (.docx ili .pdf, do 2 MB)').setInputFiles(await inputFile(browser, format));
     const [preview] = await Promise.all([
       post('/imports'), dialog.getByRole('button', { name: 'Pregledaj uvoz' }).click(),
     ]);
     expect(preview.status()).toBe(201);
-    const { importId, manifestSha256, baseRevision, content } = await preview.json();
+    const { importId, manifestSha256, baseRevision, content, fileFormat } = await preview.json();
+    expect(fileFormat).toBe(format);
     expect(baseRevision).toBe(revision);
-    expect(content.nodes).toMatchObject(imported.map(text => ({ type: 'paragraph', children: [{ text }] })));
+    expect(content.nodes).toMatchObject(imported.map(text => ({ type: 'paragraph', children: [{ text, marks: [] }] })));
     await expect(dialog.getByRole('heading', { name: 'Pregled uvoza' })).toBeVisible();
     await expect(editorOf(student)).not.toContainText(imported[0]);
     const [checkpoint, confirmation] = await Promise.all([
@@ -175,4 +194,4 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
   } finally {
     await Promise.all([teacherContext.close(), studentContext.close()]);
   }
-});
+}

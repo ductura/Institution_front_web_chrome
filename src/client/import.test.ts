@@ -109,7 +109,7 @@ describe("confirmImport", () => {
   });
 });
 
-describe("ordinary DOCX confirmation", () => {
+describe("ordinary DOCX and PDF confirmation", () => {
   const marker = `m8-v1:${SHA}`;
   const confirmed = { kind: "confirmed", eventId: "e-1" };
   const accepted = { importId: I, eventId: "e-1" };
@@ -139,6 +139,31 @@ describe("ordinary DOCX confirmation", () => {
       ...confirmed, confirmedImport: { documentId: D, importId: I, manifestSha256: SHA, baseRevision, content: original.content },
     });
     expect(confirm.calls).toEqual([{ base: String(baseRevision), body: { importId: I, manifestSha256: SHA } }]);
+  });
+  it("binds plain PDF lines only to the same keyed preview and server receipt", async () => {
+    const content = { schemaVersion: 2, sources: [], nodes: [
+      { type: "paragraph", id: "00000000-0000-4000-8000-000000000001", children: [text("Prvi redak.")] },
+      { type: "paragraph", id: "00000000-0000-4000-8000-000000000002", children: [text("Drugi redak.")] },
+    ] };
+    const pdf = { ...PREVIEW_BODY, fileFormat: "pdf", fileName: "rad.pdf", content };
+    const prepare = exchange(null, pdf, 201);
+    const result = await previewImport(D, file(pdf.fileName), prepare.client);
+    if (result.kind !== "preview") throw new Error(result.kind);
+    expect(prepare.calls).toEqual([{ base: null, body: expect.objectContaining({ requestKey: expect.any(String) }) }]);
+    const confirm = exchange(marker);
+    expect(await confirmImport(D, result.preview, confirm.client)).toEqual({
+      ...confirmed, confirmedImport: { documentId: D, importId: I, manifestSha256: SHA, baseRevision: 3, content },
+    });
+    expect(confirm.calls).toEqual([{ base: "3", body: { importId: I, manifestSha256: SHA } }]);
+    for (const header of [null, "m8-v1:" + "b".repeat(64)]) {
+      expect(await confirmImport(D, result.preview, exchange(header).client)).toEqual(confirmed);
+    }
+    for (const children of [[text(" ")], [text("Drugi redak.", ["bold"])], [text("Drugi "), text("redak.")]]) {
+      const nodes = [content.nodes[0], { ...content.nodes[1], children }];
+      const preview = await prepared({ ...pdf, content: { ...content, nodes } }, pdf.fileName);
+      expect(preview.ordinary).toBeUndefined();
+      expect(await confirmImport(D, preview, exchange(marker).client)).toEqual(confirmed);
+    }
   });
   it.each([null, "", "m8-v1:" + "b".repeat(64), marker + ", " + marker, "m8-v2:" + SHA, marker.toUpperCase()])(
     "leaves a successful import unbound for %s", async header => {

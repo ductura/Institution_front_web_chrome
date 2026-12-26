@@ -76,9 +76,13 @@ export async function fileBase64(file: Blob): Promise<string> {
   return btoa(binary);
 }
 
-function eligible({ content, baseRevision }: Pick<ConfirmedImport, "content" | "baseRevision">) {
+function eligible(format: ImportFormat, { content, baseRevision }: Pick<ConfirmedImport, "content" | "baseRevision">) {
   return Number.isSafeInteger(baseRevision) && baseRevision >= 0 && content.schemaVersion === 2
-    && content.sources?.length === 0 && content.nodes.length > 0;
+    && content.sources?.length === 0 && content.nodes.length > 0
+    // The PDF reader emits one plain run per line. Never bind a filtered or formatted preview.
+    && (format === "docx" || (format === "pdf" && content.nodes.every(node =>
+      node.type === "paragraph" && node.children.length === 1 && node.children[0]?.type === "text"
+      && node.children[0].marks.length === 0 && node.children[0].text.trim() !== "")));
 }
 
 export async function previewImport(documentId: string, file: File, api: Api = createApi()): Promise<PreviewResult> {
@@ -113,7 +117,7 @@ export async function previewImport(documentId: string, file: File, api: Api = c
       kind: "preview",
       preview: {
         importId, manifestSha256, format, fileName: body.fileName,
-        ...(format === "docx" && eligible(body)
+        ...(eligible(format, body)
           ? { ordinary: { documentId, importId, manifestSha256, baseRevision, content: body.content } } : {}),
         blocks, words: countWords(blocks), expiresAt: body.expiresAt,
       },
@@ -142,8 +146,8 @@ export async function reviewDocxImport(documentId: string, file: File, api: Api 
 export async function confirmImport(documentId: string, preview: ImportPreview, client: Api = createApi()): Promise<ConfirmResult> {
   try {
     const { ordinary, importId, manifestSha256 } = preview;
-    const candidate = preview.format === "docx" && ordinary?.documentId === documentId
-      && ordinary.importId === importId && ordinary.manifestSha256 === manifestSha256 && eligible(ordinary)
+    const candidate = ordinary?.documentId === documentId
+      && ordinary.importId === importId && ordinary.manifestSha256 === manifestSha256 && eligible(preview.format, ordinary)
       ? ordinary : undefined;
     const input = {
       params: { documentId, importId }, query: undefined,
