@@ -9,6 +9,7 @@ import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
@@ -319,6 +320,7 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   return <>
     <SheetTocBox depth={depth} onSettings={(list, at) => setMenu({ list, at })} itemPage={(pos) => pageOf(placeOf(pos))} band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
     onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />
-    <ContextMenu anchor={menu?.at ?? null} entries={menu ? entries : []} label={t.settingsLabel} onSelect={choose} onClose={closeMenu} />
+    {/* Outside the sheet: inside it the menu would take the paper's colours and type. */}
+    {createPortal(<ContextMenu anchor={menu?.at ?? null} entries={menu ? entries : []} label={t.settingsLabel} onSelect={choose} onClose={closeMenu} />, document.body)}
   </>;
 }
