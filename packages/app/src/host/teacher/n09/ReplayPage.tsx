@@ -24,6 +24,8 @@ import { Legend } from "./Legend";
 import { Explore } from "./Explore";
 import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
+import { Story } from "./Story";
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
@@ -1558,6 +1560,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {/* The line of all changes, out of the window since the prototype has no place for them: always within reach under it. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
+        <Story player={record} sessions={sessions} work={work} />
+        <RecordLimits />
         <Fold id="rp-timeline" title={tm.timeline}>
           {rail}
           {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
