@@ -2233,7 +2233,7 @@ export const hr = {
   // rule 5, §7). Thresholds stand next to the numbers they decide (rule 12).
   summary: {
     title: "Sažetak procesa",
-    sameForEveryone: "Isti sažetak vide student i nastavnik.",
+    sameForEveryone: "Oba pogleda koriste učitani sažetak.",
     timeNote: "Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
     evidenceKind: "Vrsta dokaza",
     evidenceKinds: { observed: "opaženo", imported: "uvezeno", declared: "izjavljeno" },

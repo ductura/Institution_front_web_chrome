@@ -2,7 +2,7 @@ export const overviewHr = {
   perspective: "Pogled na podatke o procesu",
   student: "Pogled studenta",
   teacher: "Pogled nastavnika",
-  scope: "Promjena pogleda ne skriva nijedno polje učitanog zapisa. Vaše se ovlasti ne mijenjaju. Pristup drugog računa nije provjeren.",
+  scope: "Ovo je lokalni pregled učitanih podataka. Mijenja se uvod. Komentari, bilješke i dostupne radnje ostaju vezani uz Vaš račun.",
   summaryCaptions: {
     student: "Pregledajte kako je zabilježen Vaš rad.",
     teacher: "Pregledajte kako je zabilježen rad studenta.",

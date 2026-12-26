@@ -152125,5 +152125,168 @@
         "unavailable"
       ]
     }
+  },
+  "work.page-shape.get": {
+    "path": "/api/v1/works/{documentId}/page-shape",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "versionId": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the shape of the page, or null",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "page"
+              ],
+              "properties": {
+                "page": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "font",
+                        "size",
+                        "spacing",
+                        "margins",
+                        "numberStart",
+                        "numberPosition",
+                        "romanFront"
+                      ],
+                      "properties": {
+                        "font": {
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "size": {
+                          "minimum": 8,
+                          "maximum": 24,
+                          "type": "number"
+                        },
+                        "spacing": {
+                          "minimum": 1,
+                          "maximum": 3,
+                          "type": "number"
+                        },
+                        "margins": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "top",
+                            "right",
+                            "bottom",
+                            "left"
+                          ],
+                          "properties": {
+                            "top": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "right": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "bottom": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "left": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "numberStart": {
+                          "anyOf": [
+                            {
+                              "const": "intro",
+                              "type": "string"
+                            },
+                            {
+                              "const": "all",
+                              "type": "string"
+                            },
+                            {
+                              "const": "body",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "numberPosition": {
+                          "anyOf": [
+                            {
+                              "const": "center",
+                              "type": "string"
+                            },
+                            {
+                              "const": "right",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "romanFront": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
