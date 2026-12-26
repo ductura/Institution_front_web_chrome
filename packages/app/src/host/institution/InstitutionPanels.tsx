@@ -325,9 +325,9 @@ export function UsersPanel() {
                       trail={c.forReview ? t.review.mark : undefined}
                       actions={<RowMore label={pa.more} name={pa.moreFor.replace("{name}", name)} disabled={working} actions={[
                         { label: t.revokeAction, danger: true, run: () => ask("revoke", c.personId, name) },
-                        { label: pa.leaveAction, danger: true, run: () => setAsked({ action: "leave", personId: c.personId, name }) },
+                        { label: pa.leaveAction, danger: true, run: () => setAsked({ kind: "leave", personId: c.personId, name }) },
                       ]}>
-                        <RowAction opens disabled={working} onClick={() => setAsked({ action: "expiry", personId: c.personId, name })}>{pa.expiryAction}</RowAction>
+                        <RowAction opens disabled={working} onClick={() => setAsked({ kind: "expiry", personId: c.personId, name })}>{pa.expiryAction}</RowAction>
                       </RowMore>} />
                   );
                 })}
@@ -364,7 +364,7 @@ export function UsersPanel() {
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
       {asked ? (
-        <PersonActionDialog key={`${asked.action}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
+        <PersonActionDialog key={`${asked.kind}:${asked.personId}`} asked={asked} onClose={() => setAsked(null)}
           onDone={(line, left, onlyIfGone = false) => {
             setAsked(null);
             setPersonDone({ line });

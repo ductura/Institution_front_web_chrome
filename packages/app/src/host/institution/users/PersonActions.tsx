@@ -10,7 +10,7 @@ import { RowAction } from "../RowAction";
 import { personActionMessages as t } from "./messages.hr";
 import { expiryInstant, MAX_REASON, offboardPerson, setRoleExpiry, type Refusal } from "./person-actions";
 
-export type PersonAction = { readonly action: "expiry" | "leave"; readonly personId: string; readonly name: string };
+export type PersonAction = { readonly kind: "expiry" | "leave"; readonly personId: string; readonly name: string };
 
 type Props = {
   readonly asked: PersonAction;
@@ -40,7 +40,7 @@ function Duties({ held, leaving }: { held: PendingTransfer | null | undefined; l
 
 /** The one dialog of both actions. Nothing is shown as done before the server says so. */
 export function PersonActionDialog({ asked, onClose, onDone }: Props) {
-  const leaving = asked.action === "leave";
+  const leaving = asked.kind === "leave";
   const [day, setDay] = useState("");
   const [reason, setReason] = useState("");
   const [working, setWorking] = useState(false);
