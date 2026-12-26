@@ -6,8 +6,8 @@ export function chapterSourceIds(doc: PmNode, pos: number): string[] {
   const headings: { at: number; level: number }[] = [];
   doc.forEach((node, at) => { if (node.type.name === "heading") headings.push({ at, level: Number(node.attrs.level) || 1 }); });
   // A chapter starts at a heading of the highest level the work uses.
-  const top = Math.min(...headings.map((h) => h.level));
-  const starts = headings.filter((h) => h.level === top).map((h) => h.at);
+  const shallowest = Math.min(...headings.map((h) => h.level));
+  const starts = headings.filter((h) => h.level === shallowest).map((h) => h.at);
   if (starts.length === 0) return [];
   const from = starts.filter((at) => at <= pos).at(-1) ?? 0;
   const to = starts.find((at) => at > pos) ?? doc.content.size;
