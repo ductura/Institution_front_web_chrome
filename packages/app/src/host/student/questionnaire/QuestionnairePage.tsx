@@ -321,7 +321,7 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
         <div>
           <p>{t.answered.replace("{n}", String(done)).replace("{total}", String(total))}</p>
           <div className={look.bar} aria-hidden="true"><i ref={bar} /></div>
-          {review === null ? null : <button type="button" className={look.link} disabled={busy} onClick={() => { setReview(null); setError(null); }}>{t.edit}</button>}
+          {review === null ? null : <button type="button" className={`${look.link} ${styles.edit}`} disabled={busy} onClick={() => { setReview(null); setError(null); }}>{t.edit}</button>}
           <button type="button" className={look.link} disabled={busy} onClick={onClose}>{t.close}</button>
         </div>
         <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : review === null ? t.review : t.submit}</button>
