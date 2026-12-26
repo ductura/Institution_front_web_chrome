@@ -43,7 +43,7 @@ function paragraph(p: HTMLElement) {
 }
 
 /** The bytes of a picture written into the page itself. They are never read here and must not count as its length. */
-const PICTURE_BYTES = /(\ssrc\s*=\s*)(?:"data:image\/[^"]*"|'data:image\/[^']*')/giu;
+const PICTURE_BYTES = /(\ssrc\s*=\s*)(["'])data:image\/[^]*?\2/giu;
 
 /** Word's page, parsed and without what never comes into the work; null for a page that is not Word's. */
 function wordPage(html: string): HTMLTemplateElement | null {
@@ -71,12 +71,12 @@ export type WordPicture = { readonly label: string; readonly src: string; readon
 export function wordPictures(html: string): { readonly pictures: readonly WordPicture[]; readonly alone: boolean } {
   const sources: string[] = [];
   // The bytes stay out of the parsed page as they do in `wordPaste`, so both read the same page.
-  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"data:${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
+  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"kept-picture-${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
   const root = wordPage(light)?.content;
   if (!root) return { pictures: [], alone: false };
   const found = pictures(root).map((image) => {
     const src = image.getAttribute("src") ?? "";
-    const kept = /^data:(\d+)$/u.exec(src);
+    const kept = /^kept-picture-(\d+)$/u.exec(src);
     return { label: pictureLabel(image), src: kept ? sources[Number(kept[1])] ?? "" : src, inTable: image.closest("table") !== null };
   });
   pictures(root).forEach((image) => image.remove());
@@ -87,7 +87,7 @@ export function wordPictures(html: string): { readonly pictures: readonly WordPi
 /** Normalise Word's clipboard dialect before the normal schema, id and source
  * checks. Never dispatch a second edit or interpret Office objects as work ids. */
 export function wordPaste(html: string, emptyParagraph: boolean): string {
-  const template = wordPage(html.replace(PICTURE_BYTES, '$1"data:"'));
+  const template = wordPage(html.replace(PICTURE_BYTES, '$1""'));
   if (!template) return html;
   const root = template.content;
   // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
