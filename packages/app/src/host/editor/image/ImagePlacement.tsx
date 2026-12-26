@@ -14,6 +14,8 @@ import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/b
 import { askForCaption } from "../caption/caption-edit";
 import { captionHr } from "../caption/messages.hr";
 import { imageHostHr as t } from "./messages.hr";
+import { tableHr } from "../table/messages.hr";
+import { chartSourceTable, useTableChart } from "../table/useTableChart";
 import type { DragAlign } from "./resize-width";
 import styles from "./ImagePlacement.module.css";
 
@@ -94,7 +96,19 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
   </Dialog>;
 }
 
-export function ImagePlacement({ editor }: { editor: Editor }) {
+/** A picture drawn from a table offers its kind where it was clicked; each choice draws it anew from that table. */
+function ChartChoice({ editor, selection, workId, version }: { editor: Editor; selection: NodeSelection; workId: string; version: number | undefined }) {
+  const makeChart = useTableChart(editor, workId, version);
+  const table = chartSourceTable(editor.state.doc, selection.node.attrs.source);
+  if (!table) return null;
+  return <span role="group" aria-label={tableHr.chartKind(table.number)}>
+    {(["bar", "line"] as const).map((kind) => <Button key={kind} tone="quiet" onPointerDown={(e) => e.preventDefault()}
+      onClick={() => void makeChart(kind, table.id, { node: selection.node, at: selection.from })}>
+      {kind === "bar" ? tableHr.chartRefreshBar : tableHr.chartRefreshLine}</Button>)}
+  </span>;
+}
+
+export function ImagePlacement({ editor, workId = "", version }: { editor: Editor; workId?: string; version?: number }) {
   const selected = useSyncExternalStore((sync) => {
     editor.on("transaction", sync); editor.on("update", sync);
     return () => { editor.off("transaction", sync); editor.off("update", sync); };
@@ -106,6 +120,7 @@ export function ImagePlacement({ editor }: { editor: Editor }) {
     <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setTarget(selected)}>{t.placement}</Button>
     {selected?.node.attrs.attachmentId && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => setCropping(selected)}>{tableImageMessages.crop}</Button>}
     {selected && <Button tone="quiet" aria-haspopup="dialog" onPointerDown={(e) => e.preventDefault()} onClick={() => askForCaption(editor.view.dom, { pos: selected.from })}>{captionHr.open}</Button>}
+    {selected && workId !== "" && <ChartChoice editor={editor} selection={selected} workId={workId} version={version} />}
     {target && <Placement editor={editor} selection={target} close={() => setTarget(null)} />}
     {cropping && <Crop editor={editor} selection={cropping} close={() => setCropping(null)} />}
   </BelowBar>;

@@ -1,11 +1,12 @@
 import { useRef } from "react";
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 
 import { createApi } from "@/client/api";
 import { tableImageMessages } from "@/components/editor/rich/table-image/messages.hr";
-import { blockAtomToAttrs } from "../../../../../editor-core/src/editor/interop-v4";
+import { blockAtomToAttrs, fittingAttrs } from "../../../../../editor-core/src/editor/interop-v4";
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { imageAvailability } from "../image/image-view";
@@ -43,12 +44,37 @@ function findTable(doc: PmNode, nodeId: string): { node: PmNode; at: number; num
   return null;
 }
 
+/** The number of the table a chart picture says it was drawn from ("... prema Tablici 2"); null for any other source. */
+export function chartTableNumber(source: unknown): number | null {
+  if (typeof source !== "string") return null;
+  const found = /(\d+)$/u.exec(source);
+  return found && source === t.chartSource(Number(found[1])) ? Number(found[1]) : null;
+}
+
+function tableNumbered(doc: PmNode, number: number): string | null {
+  let seen = 0;
+  for (let index = 0; index < doc.childCount; index += 1) {
+    const node = doc.child(index);
+    if (node.type.name === "table" && ++seen === number) return node.attrs.nodeId as string | null;
+  }
+  return null;
+}
+
+/** The picture with these bytes, at `at` when it still stands there. */
+function findPicture(doc: PmNode, picture: PmNode, at: number): number | null {
+  if (at < doc.content.size && doc.nodeAt(at)?.eq(picture)) return at;
+  let found: number | null = null;
+  doc.forEach((node, pos) => { if (found === null && node.eq(picture)) found = pos; });
+  return found;
+}
+
 export function useTableChart(editor: Editor, workId: string, version: number | undefined) {
   const toast = useStudentToast();
   const inFlight = useRef(new Set<string>());
   const attachmentClient = useRef<ReturnType<typeof createApi> | null>(null);
 
-  return async (kind: ChartKind, tableId: string) => {
+  /** Draws the chart of a table: a new picture after it, or `replace` (an earlier chart of it) drawn anew in its place. */
+  return async (kind: ChartKind, tableId: string, replace?: { node: PmNode; at: number }) => {
     if (editor.isDestroyed || inFlight.current.has(tableId) ||
         !imageAvailability(editor.schema, version, editor.isEditable, workId !== "").enabled) return;
     const table = findTable(editor.state.doc, tableId);
@@ -82,9 +108,23 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       const current = findTable(editor.state.doc, tableId);
       if (!current || !current.node.eq(table.node)) return toast(t.chartChanged, "error");
 
+      const named = kind === "bar" ? t.chartBar : t.chartLine;
+      if (replace) {
+        const pos = findPicture(editor.state.doc, replace.node, replace.at);
+        if (pos === null) return toast(t.chartChanged, "error");
+        const was = replace.node.attrs;
+        // The person's own caption stays; the default one follows the kind. The crop belonged to the old picture.
+        const title = was.title === t.chartBar || was.title === t.chartLine ? named : was.title;
+        const redrawn = closeHistory(editor.state.tr);
+        redrawn.setNodeMarkup(pos, undefined, fittingAttrs({ ...was, ...stored.value, title, crop: null }));
+        if (!movedOn) redrawn.setSelection(NodeSelection.create(redrawn.doc, pos));
+        editor.view.dispatch(redrawn);
+        return toast(t.chartRedrawn);
+      }
+
       const figure = validBlockAtom("image", {
         ...stored.value,
-        title: current.node.attrs.title || (kind === "bar" ? t.chartBar : t.chartLine),
+        title: current.node.attrs.title || named,
         source: t.chartSource(current.number),
         widthPercent: 90, align: "center", landscape: false,
       });
@@ -107,4 +147,11 @@ export function useTableChart(editor: Editor, workId: string, version: number | 
       inFlight.current.delete(tableId);
     }
   };
+}
+
+/** The table an earlier chart picture names as its source, when the work still has it. */
+export function chartSourceTable(doc: PmNode, source: unknown): { id: string; number: number } | null {
+  const number = chartTableNumber(source);
+  const id = number === null ? null : tableNumbered(doc, number);
+  return id === null || number === null ? null : { id, number };
 }

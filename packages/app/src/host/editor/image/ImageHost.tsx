@@ -75,7 +75,7 @@ export function useImageHost(editor: Editor | null, schemaVersion: number | unde
 
   const ui = (
     <>
-      {editor && supported && <ImagePlacement editor={editor} />}
+      {editor && supported && <ImagePlacement editor={editor} workId={assignmentId ?? ""} version={schemaVersion} />}
       <input ref={picker} type="file" hidden tabIndex={-1} accept={ACCEPTED_TYPES.join(",")} aria-label={t.pickerLabel} data-image-picker=""
         onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; void onFile(file); }} />
       <span data-image-message="" role={message?.alert ? "alert" : "status"} aria-live={message?.alert ? "assertive" : "polite"}>{message?.text ?? ""}</span>
