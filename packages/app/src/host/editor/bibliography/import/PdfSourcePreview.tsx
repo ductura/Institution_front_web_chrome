@@ -1,9 +1,12 @@
-import { Button, FileInput } from "@ductura/ui";
+import { FileInput, RowAction } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { pdfReaderHr as reader } from "../../pdf-reader/messages.hr";
 import { inspectPdf, type PdfChoice } from "./pdf-source";
 import { literatureIoHr as t } from "./messages.hr";
 import styles from "./LiteratureIo.module.css";
+
+// The panel frames its buttons; these are text with an arrow (look A).
+const bare = { "data-bare": "" };
 
 // Load pdf.js only after checking the file. No lookup is requested here.
 async function open(bytes: ArrayBuffer, signal: AbortSignal) {
@@ -69,12 +72,12 @@ export function PdfSourcePreview({ choose }: { choose: (value: string, file: Fil
       <p role="status">{message}</p>
       {preview?.choices.map(({ kind, value }) => <div key={kind + value}>
         <p>{value}</p>
-        <Button tone="quiet" aria-label={kind === "doi" ? `${t.pdfUseDoi} ${value}` : undefined}
+        <RowAction marks={bare} label={kind === "doi" ? `${t.pdfUseDoi} ${value}` : undefined}
           onClick={() => { clear(); choose(value, preview.file); }}>
           {kind === "title" ? t.pdfUseTitle : t.pdfUseDoi}
-        </Button>
+        </RowAction>
       </div>)}
-      {message && <Button tone="quiet" onClick={() => clear()}>{t.pdfClear}</Button>}
+      {message && <div><RowAction marks={bare} onClick={() => clear()}>{t.pdfClear}</RowAction></div>}
     </div>
   </details>;
 }
