@@ -1,11 +1,14 @@
 /**
- * "Uvoz literature" (INVENTAR-editor §2.2 app.js): BibTeX and RIS text become
+ * "Uvoz literature" (INVENTAR-editor §2.2 app.js): BibTeX, RIS, CSL JSON and EndNote XML become
  * document sources. A record that cannot satisfy the document schema for its
  * type is not imported (counted apart); a double (same year and first 30
  * characters of the title) is skipped, as in the prototype.
  */
+import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { validateSources } from "@/domain/document/validate-sources";
 import type { ValidationError } from "@/domain/document/validate";
+import { endNoteToCsl } from "../import/endnote";
+import { parseCslJson } from "../import/parse-csl";
 import { decodeLatex } from "./lekta-latex.mjs";
 
 export type Author = { kind: "person"; family: string; given: string } | { kind: "organization"; name: string };
@@ -275,7 +278,7 @@ const dedupKey = (title: string, y: unknown) => `${y}|${title.normalize("NFC").t
 
 /** Document source ready for `docAttr sources`, or null when the schema would refuse it. */
 export function toDocumentSource(rec: RefRecord, id: string, accessed: string): Record<string, unknown> | null {
-  if (!rec.title || rec.year === undefined || rec.authors.length === 0) return null;
+  if (rec.type === "unsupported" || !rec.title || rec.year === undefined || rec.authors.length === 0) return null;
   const base = { id, type: rec.type, authors: rec.authors, year: rec.year, title: rec.title };
   const pick = (keys: string[]) => Object.fromEntries(keys.filter((k) => rec[k]).map((k) => [k, rec[k]]));
   const extra = rec.type === "book" ? pick(["place", "publisher"])
@@ -295,17 +298,29 @@ export type ImportResult = {
   incomplete: number;
 };
 
+// Only the local dialog infers the format. Never retry malformed JSON/XML as embedded BibTeX.
+export function localReferences(text: string): RefRecord[] {
+  const input = text.trimStart();
+  if (!input.startsWith("<") && !input.startsWith("[") && !input.startsWith("{")) return parseReferences(text);
+  const csl = input.startsWith("<") ? endNoteToCsl(input, MAX_DOCUMENT_SOURCES).text : input;
+  if (!csl) return [];
+  const records = parseCslJson(csl, true);
+  return records && records.length <= MAX_DOCUMENT_SOURCES ? records : [];
+}
+
 /** What the import adds to `existing` sources; nothing is written here. */
 export function planImport(text: string, existing: readonly Record<string, unknown>[], newId: () => string, accessed: string): ImportResult {
-  const records = parseReferences(text);
+  const records = localReferences(text);
   if (records.length === 0) return { kind: "none", added: [], skippedDuplicates: 0, incomplete: 0 };
   const seen = new Set(existing.map((s) => dedupKey(String(s.title ?? ""), s.year)));
   const added: Record<string, unknown>[] = [];
   let skippedDuplicates = 0;
   let incomplete = 0;
   for (const rec of records) {
+    if (rec.type === "unsupported") { incomplete += 1; continue; }
     const key = dedupKey(rec.title ?? "", rec.year);
     if (rec.title && seen.has(key)) { skippedDuplicates += 1; continue; }
+    if (existing.length + added.length >= MAX_DOCUMENT_SOURCES) { incomplete += 1; continue; }
     const source = toDocumentSource(rec, newId(), accessed);
     if (!source) { incomplete += 1; continue; }
     seen.add(key);

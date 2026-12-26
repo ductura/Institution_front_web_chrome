@@ -1,12 +1,36 @@
 /** ED-POB-111. Only bibliographic fields cross the existing CSL-JSON boundary.
  * EndNote attachments, database identifiers, notes and file paths stay local. */
-const kinds = new Map([
-  ["journal article", "article-journal"], ["magazine article", "article-magazine"],
-  ["newspaper article", "article-newspaper"], ["book", "book"], ["book section", "chapter"],
-  ["conference paper", "paper-conference"], ["web page", "webpage"], ["electronic article", "article-journal"],
-  ["thesis", "thesis"], ["report", "report"],
-]);
-const numbers = new Map([["17", "article-journal"], ["6", "book"], ["5", "chapter"], ["12", "webpage"]]);
+// EndNote XML reference numbers differ from the tagged text format.
+// Keep the label and number together so both exports use the same CSL type.
+const types = [
+  ["5", "book section", "chapter"], ["6", "book", "book"], ["12", "web page", "webpage"],
+  ["17", "journal article", "article-journal"], ["19", "magazine article", "article-magazine"],
+  ["23", "newspaper article", "article-newspaper"], ["27", "report", "report"], ["32", "thesis", "thesis"],
+  ["43", "electronic article", "article-journal"], ["44", "electronic book", "book"],
+  ["47", "conference paper", "paper-conference"], ["60", "electronic book section", "chapter"],
+] as const;
+
+function webUrl(record: Element) {
+  for (const node of record.querySelectorAll(":scope > urls > related-urls > url")) {
+    const value = node.textContent?.trim();
+    if (!value || !/^https?:\/\/[^\s\\]+$/i.test(value)) continue;
+    try {
+      const url = new URL(value);
+      if (!url.username && !url.password) return value;
+    } catch { /* A later related URL may still be usable. */ }
+  }
+  return undefined;
+}
+
+function accessDate(value: string | undefined) {
+  const match = value?.match(/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/);
+  if (!match) return undefined;
+  const parts = [Number(match[1]), Number(match[3]), Number(match[4])] as const;
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  if (date.getUTCFullYear() === parts[0] && date.getUTCMonth() + 1 === parts[1] && date.getUTCDate() === parts[2])
+    return { "date-parts": [parts] };
+  return undefined;
+}
 
 function person(name: string) {
   const comma = name.indexOf(",");
@@ -14,9 +38,11 @@ function person(name: string) {
     const words = name.split(/\s+/);
     return words.length === 1 ? { literal: name } : { family: words.at(-1)!, given: words.slice(0, -1).join(" ") };
   }
-  if (name.endsWith(",")) return { literal: name.slice(0, -1).trim() };
+  // EndNote escapes the first internal comma of a corporate name by doubling it.
+  if (name.includes(",,") || name.endsWith(",")) return { literal: name.replace(/,$/, "").replace(",,", ",").trim() };
   const family = name.slice(0, comma).trim();
-  return { family, given: name.slice(comma + 1).trim() };
+  const [given, ...suffix] = name.slice(comma + 1).split(",");
+  return { family, given: given!.trim(), suffix: suffix.join(",").trim() || undefined };
 }
 
 function item(record: Element) {
@@ -24,22 +50,25 @@ function item(record: Element) {
   const people = (path: string) => Array.from(record.querySelectorAll(":scope > contributors > " + path))
     .map(node => node.textContent?.trim()).filter((name): name is string => !!name).map(person);
   const label = record.querySelector(":scope > ref-type")?.getAttribute("name")?.trim().toLowerCase();
-  const type = kinds.get(label ?? "") ?? numbers.get(field("ref-type") ?? "");
+  const number = field("ref-type");
+  const type = types.find(([id, name]) => label ? name === label : id === number)?.[2];
   if (!type) return null;
-  const year = field("dates > year");
-  const url = field("urls > related-urls > url");
+  const year = field("dates > year") ?? field("dates > pub-dates > date")?.match(/^\d{4}(?=$|[-/])/)?.[0];
+  const url = webUrl(record);
+  const doi = field("electronic-resource-num")?.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "");
   const secondary = field("titles > secondary-title");
-  const accessed = field("access-date");
+  // For a book the secondary contributor is a series editor, not the book editor.
+  const editor = type === "book" ? people("tertiary-authors > author") : people("secondary-authors > author");
   return {
     type, title: field("titles > title"), author: people("authors > author"),
-    editor: people("secondary-authors > author"), "container-title": secondary ?? field("periodical > full-title"),
+    editor, "container-title": secondary ?? field("periodical > full-title"),
     issued: year && /^\d{4}$/.test(year) ? { "date-parts": [[Number(year)]] } : undefined,
-    accessed: accessed && /^\d{4}-\d{2}-\d{2}$/.test(accessed) ? { "date-parts": [accessed.split("-").map(Number)] } : undefined,
+    accessed: accessDate(field("access-date")),
     volume: field("volume"), issue: field("number"), page: field("pages"),
     publisher: field("publisher"), "publisher-place": field("pub-location"),
-    DOI: field("electronic-resource-num")?.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, ""),
+    DOI: doi && /^10\.\d{4,9}\/\S+$/.test(doi) ? doi : undefined,
     ISBN: type === "book" || type === "chapter" ? field("isbn") : undefined,
-    URL: url && /^https?:\/\//i.test(url) ? url : undefined,
+    URL: url,
   };
 }
 
@@ -52,6 +81,7 @@ export function endNoteToCsl(xml: string, limit: number) {
     return { error: "invalid" } as const;
   const records = groups[0]!.children;
   if (records.length > limit) return { error: "limit" } as const;
+  if (root.querySelectorAll("record").length !== records.length) return { error: "invalid" } as const;
   const rows = [];
   for (const record of Array.from(records)) {
     if (record.tagName !== "record") return { error: "invalid" } as const;
