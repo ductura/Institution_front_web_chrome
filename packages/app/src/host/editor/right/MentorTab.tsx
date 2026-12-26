@@ -28,7 +28,7 @@ const w = mentorWindowsHr;
 export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
-  const [counts, setCounts] = useState({ open: 0, solved: 0 });
+  const [counts, setCounts] = useState({ open: 0, solved: 0, failed: false });
   const [at, setAt] = useState("");
   const [planOpen, setPlanOpen] = useState(false);
   useDialogRequest("plan", () => setPlanOpen(true), onOpenPlan !== undefined);
@@ -41,12 +41,13 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
     const read = () => {
       const cards = el.querySelectorAll("[data-cid]");
       const solved = el.querySelectorAll("[data-cid][data-resolved]").length;
-      setCounts((prev) => (prev.open === cards.length - solved && prev.solved === solved ? prev : { open: cards.length - solved, solved }));
+      const failed = el.querySelector("[data-comments-failed]") !== null;
+      setCounts((prev) => (prev.open === cards.length - solved && prev.solved === solved && prev.failed === failed ? prev : { open: cards.length - solved, solved, failed }));
       setAt(el.querySelector('[data-view="current"] [data-card-chapter]')?.textContent ?? "");
     };
     read();
     const watch = new MutationObserver(read);
-    watch.observe(el, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ["data-resolved", "data-view"] });
+    watch.observe(el, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ["data-resolved", "data-view", "data-comments-failed"] });
     return () => watch.disconnect();
   }, []);
 
@@ -66,9 +67,9 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
         <StudentPanelIcon name="more" size={16} />
       </button>
     </div>
-    <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
+    {!counts.failed && <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
-    </div>
+    </div>}
     {total > 0 && visible === 0 && (show === "open"
       ? <div className="mentor-tab__done" role="status"><b>{w.allSolved}</b><p>{w.allSolvedNote}</p></div>
       : <p className="rail-empty" role="status">{w.emptyView}</p>)}
@@ -76,7 +77,7 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
     <div className="mentor-tab__group" role="group" aria-label={w.withMentor}>
       <p className="mentor-tab__title">{w.withMentor}</p>
       {onOpenPlan && <button type="button" className="mentor-tab__row mentor-tab__plan" aria-haspopup="dialog" onClick={() => setPlanOpen(true)} title={m.planOpen}>
-        <StudentPanelIcon name="plan" /><span>{m.plan}</span><b>{counts.open}</b><StudentPanelIcon name="go" size={16} />
+        <StudentPanelIcon name="plan" /><span>{m.plan}</span>{!counts.failed && <b>{counts.open}</b>}<StudentPanelIcon name="go" size={16} />
       </button>}
       <button type="button" className="mentor-tab__row mentor-tab__consult" onClick={() => consult("slots")}>
         <StudentPanelIcon name="people" /><span>{w.consult.title}</span><StudentPanelIcon name="go" size={16} />
@@ -85,18 +86,18 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
         <StudentPanelIcon name="write" /><span>{w.consult.minutes}</span><StudentPanelIcon name="go" size={16} />
       </button>
     </div>
-    <div className="mentor-tab__foot">
-      <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
+    {!counts.failed && <div className="mentor-tab__foot" data-empty={total === 0 ? "" : undefined}>
+      {total > 0 && <><button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
         <StudentPanelIcon name="prev" />
       </button>
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.next} onClick={() => requestCommentStep(1)}>
         <StudentPanelIcon name="next" />
       </button>
-      <span>{m.topics(visible)}</span>
+      <span>{m.topics(visible)}</span></>}
       <button type="button" className="mentor-tab__ask" disabled={!canAsk} onClick={() => askComment("")}>
         <StudentPanelIcon name="ask" />{m.ask}
       </button>
-    </div>
+    </div>}
     {onOpenPlan && planOpen && <PlanWindow open onClose={() => setPlanOpen(false)} openCount={counts.open} solvedCount={counts.solved} onOpenWork={onOpenPlan} />}
   </div>;
 }

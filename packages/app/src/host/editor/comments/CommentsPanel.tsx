@@ -309,9 +309,9 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   if (load.kind === "loading") return <p role="status" className={styles.muted}>{t.loading}</p>;
   if (load.kind !== "ready") {
     return (
-      <div className={styles.root}>
-        <p role="alert" className={styles.error}>{load.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
-        {load.kind !== "signedOut" && <Button tone="quiet" onClick={() => void read()}>{t.refresh}</Button>}
+      <div className={styles.failed} data-comments-root="" data-comments-failed="">
+        <p role="alert">{load.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
+        {load.kind !== "signedOut" && <button type="button" className={styles.retry} onClick={() => void read()}>{t.refresh}</button>}
       </div>
     );
   }
@@ -537,7 +537,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
           onSkip={() => setWalk((w) => (w === null ? w : { ...w, i: w.i + 1 }))}
           onEnd={() => setWalk(null)} onCopy={(s) => void copyWalk(s)} />
       )}
-      {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : t.empty}</p>}
+      {walk === null && shown.length === 0 && <p className={styles.empty}>{byChapter ? t.emptyHere : live.length === 0 && role === "student" && !submitted ? t.emptyAsk : t.empty}</p>}
       {walk === null && shown.length > 1 && (
         <div className={styles.actions} role="group" aria-label={t.stepGroup}>
           <Button tone="ghost" size="dense" onClick={() => step(-1)}>{t.prevComment}</Button>
