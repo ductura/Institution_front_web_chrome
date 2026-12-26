@@ -20,7 +20,7 @@
 .requestPanel:focus-visible, .requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .requestAction[aria-busy] { color: var(--ink-2); cursor: progress; }
 /* The same arrow as the other row actions (RowAction in packages/ui), drawn here because this one is not a CalmRow action. */
-.requestAction[data-opens]::after { content: ""; flex: none; inline-size: 16px; block-size: 16px; margin-inline-start: -1px; background: var(--request-gold); clip-path: polygon(2px 7.2px, 11.8px 7.2px, 8.2px 3.6px, 9.4px 2.4px, 15px 8px, 9.4px 13.6px, 8.2px 12.4px, 11.8px 8.8px, 2px 8.8px); }
+.requestAction[data-opens]::after { content: ""; flex: none; inline-size: 16px; block-size: 16px; margin-inline-start: -1px; background: var(--request-gold); clip-path: polygon(3px 7.25px, 11.15px 7.25px, 8.45px 4.55px, 9.5px 3.5px, 14px 8px, 9.5px 12.5px, 8.45px 11.45px, 11.15px 8.75px, 3px 8.75px); }
 .requestForm { display: grid; gap: 10px; }
 /* The look gives every button the page's ink; the gold one keeps its own. */
 .requestField { display: grid; gap: 4px; max-inline-size: 22rem; }
