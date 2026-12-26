@@ -180,3 +180,5 @@
 @media (max-width: 640.98px) {
   :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
 }
+/* "Odobri" lies flat: no glow under it. */
+.destination button { box-shadow: none; }

@@ -1,3 +1,8 @@
 /* The actions under the centred title: one centred row. */
 .acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); }
 .acts[data-align="start"] { justify-content: flex-start; }
+/* The page title at the size of the student's pages (as on "Radovi uz mentora"). */
+:global(html[data-look] [data-page="true"]) .compact header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); line-height: 1.12; }
+@media (max-width: 640.98px) {
+  :global(html[data-look] [data-page="true"]) .compact header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+}

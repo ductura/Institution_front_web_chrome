@@ -85,7 +85,7 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
   const assignmentId = asked ?? (tasks?.[0]?.value ?? null);
   if (assignmentId === null) {
     return (
-      <TeacherFrame align="start" title={t.title} lead={t.lead}>
+      <TeacherFrame compact align="start" title={t.title} lead={t.lead}>
         <section className="card"><p className="note" role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
       </TeacherFrame>
     );
@@ -108,7 +108,7 @@ function AssignmentFastPath({ assignmentId, student, read, chooser }: {
     retry();
   }, [assignmentId, retry]);
   return (
-    <TeacherPage align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
+    <TeacherPage compact align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
       notice={chooser} ready={(students) => <FastPathBody key={assignmentId} assignmentId={assignmentId} student={student} students={students} hrefOf={(path) => appHref(base, path)} />} />
   );
 }
@@ -210,8 +210,9 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
 
 function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   const text = (
+    <>
+    <p className={styles.byline}>{fp.textLabel}, {fullName(student)}</p>
     <article className={styles.document} aria-label={fp.textLabel}>
-      <div className={styles.byline}>{fp.textLabel}, {fullName(student)}</div>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
@@ -219,6 +220,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
         return <p key={i}>{run.texts[0]}</p>;
       })}
     </article>
+    </>
   );
   // The shared tabs (Daniel 4 Dec 2026): the open tab's pill slides, as everywhere else in the app.
   const summary = (

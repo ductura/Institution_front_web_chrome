@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalmFilters, PageState, RowAction, Select } from "@ductura/ui";
+import { CalmFilters, LinkArrow, PageState, RowAction, Select } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -26,13 +26,15 @@ function zagrebToday(): string {
 }
 
 /** A plain notice of the weeks in which deadlines of several courses meet; it follows the period, not the filters. */
-function BusyWeeks({ items }: { items: readonly CalendarItem[] }) {
+function BusyWeeks({ items, current }: { items: readonly CalendarItem[]; current: string }) {
   const weeks = busyWeeks(items);
   if (weeks.length === 0) return null;
+  const lines = weeks.map(w => ({ key: w.from, text: w.from === current ? t.busy.current(w.courses.join(", "))
+    : t.busy.week(dayText(w.from), dayText(w.to), w.courses.join(", ")) }));
   return (
     <section className={styles.busy} aria-labelledby="calendar-busy">
       <h2 id="calendar-busy">{t.busy.heading}</h2>
-      <ul>{weeks.map(w => <li key={w.from}>{t.busy.week(dayText(w.from), dayText(w.to), w.courses.join(", "))}</li>)}</ul>
+      {lines.length === 1 ? <p>{lines[0]!.text}</p> : <ul>{lines.map(line => <li key={line.key}>{line.text}</li>)}</ul>}
     </section>
   );
 }
@@ -97,15 +99,6 @@ function Week({ items, anchor, today, selected, onSelect }: {
           {visible.length ? <Days items={visible} key={selected} /> : <p className={styles.empty}>{items.length ? t.emptyDay : t.empty}</p>}
         </div>
       </section>
-      {items.length > 0 && <section className={styles.summary} aria-labelledby="calendar-summary">
-        <div className={styles.head}><h2 id="calendar-summary">{t.summary}</h2></div>
-        {days.map(({ day, count, label, props }) => (
-          <button type="button" key={day} {...props}
-            aria-label={`${label} ${count}, ${dayText(day)} ${t.resultCount(count)}`}>
-            {label}{" "}<span>{count}</span>
-          </button>
-        ))}
-      </section>}
     </div>
   );
 }
@@ -175,16 +168,16 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   else body = <><p className={styles.count} role="status">{t.resultCount(shown.length)}</p><Days items={shown} /></>;
 
   return (
-    <TeacherFrame title={t.title} lead={heading} align="start">
+    <TeacherFrame compact title={t.title} lead={heading} align="start">
       <div className={styles.calendar}>
         <CalmFilters label={t.views.label} value={mode}
           filters={[{ value: "week", label: t.views.week }, { value: "list", label: t.views.list }]}
           onChange={(value) => { selectDay(""); setMode(value === "week" ? "week" : "list"); }}
           end={
             <span className={styles.period} role="group" aria-label={t.nav.label}>
-              <button type="button" className={styles.previous} onClick={() => step(-1)}><span className={styles.hidden}>{t.nav.previous}</span></button>
+              <button type="button" className={styles.previous} onClick={() => step(-1)}><LinkArrow /><span className={styles.hidden}>{t.nav.previous}</span></button>
               <button type="button" aria-pressed={anchor === current} onClick={() => step(0)}>{t.nav.today}</button>
-              <button type="button" className={styles.next} onClick={() => step(1)}><span className={styles.hidden}>{t.nav.next}</span></button>
+              <button type="button" className={styles.next} onClick={() => step(1)}><LinkArrow /><span className={styles.hidden}>{t.nav.next}</span></button>
             </span>
           } />
 
@@ -194,7 +187,7 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
           <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
             placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
-        {read?.kind === "ready" && <BusyWeeks items={items} />}
+        {read?.kind === "ready" && <BusyWeeks items={items} current={current} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>
       </div>
     </TeacherFrame>

@@ -43,7 +43,7 @@
 .roster a[aria-current] strong { font-weight: 700; }
 .roster a[aria-current]:hover { background: none; }
 .roster .arrow { display: flex; flex: none; width: 1em; color: var(--highlight); }
-/* The editor's sheet (shell/prototype-look.css, `main > .sheet`): its surface, lift, corners and margins, in the app's theme. */
+/* The editor's sheet (shell/prototype-look.css, `main > .sheet`): its surface, lift and margins, in the app's theme; a page has sharp edges. */
 .reader .document {
   box-sizing: border-box;
   width: 100%;
@@ -51,18 +51,19 @@
   padding: 56px 50px 48px;
   background: var(--sheet);
   color: var(--ink);
-  border-radius: var(--radius);
+  border-radius: 0;
   box-shadow: var(--lift);
   text-align: start;
-  font: 400 clamp(1.09rem, 2.77cqi, 1.32rem)/1.67 Newsreader, Georgia, serif;
+  font: 400 1.09rem/1.67 Newsreader, Georgia, serif;
   overflow-wrap: anywhere;
 }
 .document > * { max-inline-size: 66ch; margin: 0; }
 .document > * + * { margin-block-start: 1em; }
+.document h3:first-child { margin-block-start: 0; }
 .document h3 {
-  font: 500 clamp(1.75rem, 3vw, 2.35rem)/1.13 Newsreader, Georgia, serif;
+  font: 600 1.35rem/1.25 Newsreader, Georgia, serif;
   text-wrap: balance;
-  margin-block-start: .7em;
+  margin-block-start: 1.4em;
 }
 .document :is(p, li) {
   font: inherit;
@@ -89,6 +90,7 @@
 .reader { container-type: inline-size; }
 .reader .document { max-inline-size: 820px; margin-inline: auto; }
 .byline {
+  margin: 0 0 10px;
   color: var(--highlight);
   font: 600 var(--fs-sm)/1.4 var(--ff-ui);
 }

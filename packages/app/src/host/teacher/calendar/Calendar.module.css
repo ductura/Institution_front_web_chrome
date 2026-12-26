@@ -26,8 +26,8 @@
 .period button[aria-pressed="true"] { color: var(--ink); }
 .period button:hover { color: var(--gold); }
 .period button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.previous::before { content: "←"; }
-.next::before { content: "→"; }
+.period button:is(.previous, .next) { display: inline-flex; align-items: center; justify-content: center; color: var(--gold); font-size: 1.25rem; }
+.previous svg { transform: rotate(180deg); }
 .hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .filters > * { min-width: 0; }
 .filters select { min-width: 0; max-width: 100%; min-height: 44px; text-overflow: ellipsis; font-size: 16px; }
@@ -133,33 +133,6 @@
 .week .agenda section { grid-template-columns: minmax(0,1fr); gap: 12px; }
 .week .agenda h3 time { display: inline; margin-inline-start: 6px; }
 .empty { color: var(--ink-2); margin: 12px 0; }
-.summary { display: none; }
-@container calendar (min-width: 670px) {
-  .week {
-    grid-template-columns: minmax(0, 1.8fr) minmax(215px, 1fr);
-    gap: clamp(24px, 5cqi, 56px);
-    padding-top: 24px;
-  }
-  .summary {
-    display: block;
-    padding-inline-start: clamp(24px, 4cqi, 46px);
-    border-inline-start: 1px solid var(--rule-2);
-  }
-  .summary .head { margin-bottom: 10px; }
-  .summary button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding-block: 16px;
-    border-top: 1px solid var(--rule-2);
-    font-size: .95rem;
-  }
-  .summary button span { color: var(--gold); }
-  .summary button[aria-pressed="true"], .summary button:hover { color: var(--gold); }
-  .summary button[aria-pressed="true"] { box-shadow: inset 0 -1px var(--gold); }
-  .dates button small { display: none; }
-}
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) .week button {
     transition: color 220ms ease, background-color 280ms ease;
@@ -168,4 +141,5 @@
 
 .calendar .busy { margin: 0 0 12px; color: var(--ink); font: 400 var(--fs-ui)/1.45 var(--ff-ui); }
 .calendar .busy h2 { margin: 0 0 4px; font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy p { margin: 0; }
 .calendar .busy ul { margin: 0; padding-left: 18px; }

@@ -4,7 +4,6 @@ export const calendarText = {
   schedule: "Raspored",
   chooseDay: "Odaberi dan",
   wholeWeek: "Cijeli tjedan",
-  summary: "Po danima",
   emptyDay: "Za ovaj dan nema stavki.",
   loading: "Učitavam kalendar…",
   unavailable: "Kalendar trenutačno nije dostupan. Pokušajte ponovno.",
@@ -35,7 +34,8 @@ export const calendarText = {
   itemsHeading: "Stavke",
   busy: {
     heading: "Rokovi više kolegija u istom tjednu",
-    week: (from: string, to: string, courses: string): string => `Tjedan ${from} do ${to}: ${courses}.`,
+    week: (from: string, to: string, courses: string): string => `Od ${from} do ${to} rokove imaju: ${courses}.`,
+    current: (courses: string): string => `Ovaj tjedan rokove imaju: ${courses}.`,
   },
   resultCount: (n: number): string => (n === 1 ? "1 stavka" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? `${n} stavke` : `${n} stavki`),
 } as const;
