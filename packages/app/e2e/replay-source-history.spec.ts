@@ -23,3 +23,16 @@ for (const role of ["student", "teacher"] as const) {
     });
   }
 }
+
+test("the verified source step remains reachable without a list of sessions", async ({ page }) => {
+  const { segments, head } = await buildRecordV3([[
+    s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
+  ]]);
+  const { path } = await serveReplay(page, "student", { workId: V3_DOCUMENT_ID, total: 1, sessions: [],
+    record: { startDocument: V3_START_JCS, segments, head, resumeDocuments: {} } });
+  await page.goto(path);
+  await expect(page.locator("[data-session-panel]")).toHaveCount(0);
+  await page.getByText("Dodavanje i uklanjanje izvora", { exact: true }).click();
+  await page.getByRole("button", { name: "Izvor 1 · dodan · promjena 1" }).click();
+  await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("1");
+});

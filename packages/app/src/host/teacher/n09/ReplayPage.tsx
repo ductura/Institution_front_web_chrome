@@ -1313,6 +1313,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </button>
     </section>
   );
+  const sourceHistory = <SourceHistory record={record} events={sourceLog}
+          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   return (
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? (navigation ? "navigation" : "wide") : undefined} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
@@ -1326,9 +1328,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
         </button>}
       </div>
-      {spans.length === 0 ? opening : (
-        <Made sourceHistory={<SourceHistory record={record} events={sourceLog}
-          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
+      {spans.length === 0 ? <>{opening}{sourceHistory}</> : (
+        <Made sourceHistory={sourceHistory}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
