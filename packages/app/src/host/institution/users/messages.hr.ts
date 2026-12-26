@@ -7,6 +7,8 @@ export const personActionMessages = {
   reasonOptional: "Razlog (neobavezno)",
   reasonHint: "Najviše 500 znakova.",
   cancel: "Odustani",
+  more: "Više",
+  moreFor: "Više za {name}",
   close: "Zatvori",
   check: "Provjeri stanje",
   expiry: {
@@ -25,7 +27,7 @@ export const personActionMessages = {
     points: [
       "Osobi prestaju uloge u ustanovi.",
       "Njezine se otvorene sesije zatvaraju.",
-      "Koliko je uloga i sesija obuhvaćeno, poslužitelj javlja tek nakon potvrde.",
+      "Broj ugašenih uloga i sesija vidjet ćete nakon potvrde.",
     ],
     reasonRequired: "Upišite razlog.",
     confirm: "Potvrdi odlazak",
@@ -36,7 +38,7 @@ export const personActionMessages = {
     unauthorized: "Prijava je istekla. Prijavite se ponovno.",
     forbidden: "Nemate pravo na ovu radnju.",
     notFound: "Ta osoba ili uloga više nije dostupna.",
-    conflict: "Poslužitelj ne dopušta tu promjenu u sadašnjem stanju.",
+    conflict: "Ta promjena nije moguća u sadašnjem stanju.",
     invalid: "Unos nije prihvaćen. Provjerite datum i razlog.",
     unknown: "Nije potvrđeno je li promjena provedena. Provjerite stanje popisa.",
   },

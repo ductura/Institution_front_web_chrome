@@ -55,12 +55,19 @@ afterEach(() => {
 });
 
 describe("expiryInstant", () => {
-  const now = new Date(2026, 11, 26, 12);
-  it("takes today or a later day, to the end of that day", () => {
-    expect(expiryInstant("2026-12-26", now)).toBe(new Date(2026, 11, 26, 23, 59, 59).toISOString());
+  const now = new Date("2026-10-01T10:00:00.000Z");
+  it("ends the day on Zagreb's clock, on both sides of each clock change", () => {
+    expect(expiryInstant("2026-10-24", now)).toBe("2026-10-24T21:59:59.000Z");
+    expect(expiryInstant("2026-10-25", now)).toBe("2026-10-25T22:59:59.000Z");
+    expect(expiryInstant("2027-03-27", now)).toBe("2027-03-27T22:59:59.000Z");
+    expect(expiryInstant("2027-03-28", now)).toBe("2027-03-28T21:59:59.000Z");
+  });
+  it("takes today until Zagreb's day is over", () => {
+    expect(expiryInstant("2026-12-26", new Date("2026-12-26T22:59:00.000Z"))).toBe("2026-12-26T22:59:59.000Z");
+    expect(expiryInstant("2026-12-26", new Date("2026-12-26T23:00:00.000Z"))).toBeNull();
   });
   it("takes no past, empty or impossible day", () => {
-    for (const day of ["2026-12-25", "", "2027-02-30"]) expect(expiryInstant(day, now)).toBeNull();
+    for (const day of ["2026-09-30", "", "2027-02-30"]) expect(expiryInstant(day, now)).toBeNull();
   });
 });
 

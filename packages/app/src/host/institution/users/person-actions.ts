@@ -3,6 +3,7 @@
 //   institution.person-offboarding.post {reason} -> {offboardingId | null, revokedRoles, closedSessions}
 // Neither route has a preview or a read of the dates already set. One attempt per call and never a retry.
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
+import { zagrebInstant } from "@/lib/i18n/zagreb";
 
 import { settleWrite } from "../../shared/actions/write-outcome";
 import { invalidInput, type UserRoleName } from "../reads";
@@ -16,14 +17,12 @@ export const MAX_REASON = 500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The end of the chosen day on this device's clock, as the route reads it; null for anything but a day ahead of `now`. */
+/** The end of the chosen day in Europe/Zagreb, whatever zone the browser is in; null for anything but a day ahead of `now`. */
 export function expiryInstant(day: string, now: Date = new Date()): string | null {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!parts) return null;
-  const [y, m, d] = [Number(parts[1]), Number(parts[2]), Number(parts[3])];
-  const end = new Date(y, m - 1, d, 23, 59, 59, 0);
-  if (end.getFullYear() !== y || end.getMonth() !== m - 1 || end.getDate() !== d) return null;
-  return end.getTime() > now.getTime() ? end.toISOString() : null;
+  const minute = zagrebInstant(`${day}T23:59`);
+  if (minute === null) return null;
+  const end = Date.parse(minute) + 59_000;
+  return end > now.getTime() ? new Date(end).toISOString() : null;
 }
 
 function refusal(status: number): Refusal {

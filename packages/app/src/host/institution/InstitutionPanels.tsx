@@ -3,6 +3,7 @@
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
 import { useReturnScroll, useReturnState } from "../shared/return-state";
+import { RowMore } from "../shared/RowMore";
 import { SearchField, searchMatcher, SegmentedControl, Button, CalmRow, CalmRows, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -307,11 +308,12 @@ export function UsersPanel() {
                         {c.forReview ? <span>{t.review.note}</span> : null}
                       </>}
                       trail={c.forReview ? t.review.mark : undefined}
-                      actions={<>
-                        <RowAction opens disabled={working} onClick={() => ask("revoke", c.personId, name)}>{t.revokeAction}</RowAction>
+                      actions={<RowMore label={pa.more} name={pa.moreFor.replace("{name}", name)} disabled={working} actions={[
+                        { label: t.revokeAction, danger: true, run: () => ask("revoke", c.personId, name) },
+                        { label: pa.leaveAction, danger: true, run: () => setAsked({ action: "leave", personId: c.personId, name }) },
+                      ]}>
                         <RowAction opens disabled={working} onClick={() => setAsked({ action: "expiry", personId: c.personId, name })}>{pa.expiryAction}</RowAction>
-                        <RowAction opens disabled={working} onClick={() => setAsked({ action: "leave", personId: c.personId, name })}>{pa.leaveAction}</RowAction>
-                      </>} />
+                      </RowMore>} />
                   );
                 })}
               </CalmRows>

@@ -3,6 +3,8 @@
 import { Button, Dialog, TextField } from "@ductura/ui";
 import { useRef, useState } from "react";
 
+import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
+
 import { RowAction } from "../RowAction";
 import { personActionMessages as t } from "./messages.hr";
 import { expiryInstant, MAX_REASON, offboardPerson, setRoleExpiry, type Refusal } from "./person-actions";
@@ -17,8 +19,7 @@ type Props = {
   readonly onDone: (line: string) => void;
 };
 
-const today = (now = new Date()): string =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const today = (): string => zagrebLocalMinute(new Date().toISOString()).slice(0, 10);
 
 /** The one dialog of both actions. Nothing is shown as done before the server says so. */
 export function PersonActionDialog({ asked, onClose, onDone }: Props) {
