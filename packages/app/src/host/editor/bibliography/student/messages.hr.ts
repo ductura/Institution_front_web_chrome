@@ -81,7 +81,7 @@ export const bibliographyStudentHr = {
   listLimit: "Provjerite najviše 500 redaka odjednom.",
   listRejected: "Uređivač nije prihvatio popis. Odabir je sačuvan. Pokušajte ponovno.",
   listStale: "Rad je promijenjen. Ponovno provjerite popis.",
-  listNote: "Označite izvore za uvoz. Primjeri navoda su (Primjer, 2022), (Primjer i Uzorak, 2023: 9), (Primjer i sur., 2024: 3–4), (Primjer et al., 2024) i [1] ako je popis numeriran. Tekst rada i navodi ostaju nepromijenjeni.",
+  listNote: "Označite izvore za uvoz. Primjeri navoda su (Primjer, 2022), (Primjer i Uzorak, 2023: 9), (Primjer i sur., 2024: 3–4), (Primjer et al., 2024), Primjer (2022), koji se samo pokazuje, i [1] ako je popis numeriran. Tekst rada i navodi ostaju nepromijenjeni.",
   listProblem: {
     duplicate: "Naslov i godina već postoje u radu ili na popisu.",
     unrecognized: "Provjerite oblik zapisa prema primjerima.",
