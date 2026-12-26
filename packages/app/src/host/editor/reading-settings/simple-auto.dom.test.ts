@@ -79,3 +79,36 @@ it("does not turn a temporary slowdown into a saved preference for the next edit
   expect(simpleView()).toBe(false);
   expect(localStorage.getItem(SIMPLE_VIEW_KEY)).toBeNull();
 });
+
+it("reads the current device choice for the next work after a temporary slowdown", () => {
+  const { input, tick } = mount();
+  for (let i = 0; i < 3; i++) { input(); tick(150); }
+  expect(simpleView()).toBe(true);
+  close?.();
+  expect(document.documentElement.hasAttribute("data-editor-simple")).toBe(false);
+
+  // The student changed the device setting in a different tab between works.
+  localStorage.setItem(SIMPLE_VIEW_KEY, "1");
+  close = followSimpleView(document.documentElement);
+  expect(document.documentElement.hasAttribute("data-editor-simple")).toBe(true);
+  close?.();
+  localStorage.removeItem(SIMPLE_VIEW_KEY);
+  close = followSimpleView(document.documentElement);
+  expect(document.documentElement.hasAttribute("data-editor-simple")).toBe(false);
+});
+
+it("keeps a manual choice across works if the browser refuses to save it", () => {
+  const { input, tick, pending } = mount();
+  input(); tick(150);
+  input(); tick(150);
+  input();
+  expect(pending()).toBe(true);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+  setSimpleView(true);
+  expect(pending()).toBe(false);
+  close?.();
+  close = followSimpleView(document.documentElement);
+  expect(document.documentElement.hasAttribute("data-editor-simple")).toBe(true);
+  setSimpleView(false);
+  expect(document.documentElement.hasAttribute("data-editor-simple")).toBe(false);
+});

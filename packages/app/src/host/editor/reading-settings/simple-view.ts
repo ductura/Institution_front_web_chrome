@@ -2,6 +2,7 @@
 export const SIMPLE_VIEW_KEY = "ductura.editor.simple-view.v1";
 let automatic = false;
 let current: boolean | undefined;
+let unsaved = false;
 const listeners = new Set<() => void>();
 
 export function simpleView(): boolean {
@@ -16,7 +17,8 @@ export function setSimpleView(on: boolean) {
   try {
     if (on) localStorage.setItem(SIMPLE_VIEW_KEY, "1");
     else localStorage.removeItem(SIMPLE_VIEW_KEY);
-  } catch { /* The choice still holds for this visit. */ }
+    unsaved = false;
+  } catch { unsaved = true; }
   for (const listener of listeners) listener();
 }
 
@@ -71,6 +73,9 @@ export function followSimpleView(root: HTMLElement) {
     unsubscribe();
     stop();
     automatic = false;
+    // Another tab can change the device setting between works. Only a choice
+    // we could not save needs to stay in memory for the next editor.
+    if (!unsaved) current = undefined;
     root.removeAttribute("data-editor-simple");
   };
 }
