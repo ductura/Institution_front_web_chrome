@@ -22,6 +22,7 @@ import type { PageFormat } from "@/components/editor/pages/page-format";
 import { SessionBar, SessionRows, type Loop } from "./SessionBar";
 import { MoreDialog, SettingsDialog } from "./Settings";
 import { Legend } from "./Legend";
+import { Essentials, type CurrentWork } from "./Essentials";
 import { Explore } from "./Explore";
 import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
@@ -149,7 +150,8 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+  currentWork?: CurrentWork | undefined;
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; perspective?: "teacher" | "student"; intro?: string; pasteAbove?: number | null;
   /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
   submitted?: number | null;
@@ -1364,6 +1366,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
         </button>}
       </div>
+      <Essentials player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+        work={submitted === null && record.end === "complete" ? currentWork : undefined}
+        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />
       {spans.length === 0 ? <>{opening}{sourceHistory}</> : (
         <Made sourceHistory={sourceHistory}
           sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
@@ -1684,7 +1689,7 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
         <>
           <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={false} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
+            <N09Player currentWork={{ target: { role: "teacher", documentId }, current }} key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} perspective="teacher" format={format}
             pasteAbove={pasteAbove} submitted={entry.submittedRevision ?? null} submissions={submissions} work={crumb ?? null}
             exit={{ href: entry.backHref, label: entry.label ?? m.backToWork }} />
           </SessionContext>
