@@ -39,6 +39,8 @@ const removed = {
   5: "02d601f6057d3d925e9be17f31b3ad5a5662d8c810e920a51f0775be2f29cce6",
 };
 
+const importMarks = new Set(["", "bold", "italic", "bold,italic"]);
+
 /** Content only. The caller checks server support, confirmation, base revision and segment boundary. */
 export function matchesOrdinaryImport({ before, steps, content }: Input): boolean {
   try {
@@ -61,16 +63,28 @@ export function matchesOrdinaryImport({ before, steps, content }: Input): boolea
     const assignments = [];
     let pos = fresh ? 0 : from + 1;
     for (const [index, node] of nodes.entries()) {
-      if (node.type !== "paragraph" || node.children.length !== 1) return false;
-      const run = node.children[0];
-      if (!run || run.type !== "text" || run.marks.length || !run.text.trim()) return false;
+      if (node.type !== "paragraph") return false;
+      const runs = [];
+      let previousMarks: string | undefined;
+      let textLength = 0;
+      let hasText = false;
+      for (const run of node.children) {
+        if (run.type !== "text" || !run.text.length) return false;
+        const key = run.marks.join(",");
+        if (!importMarks.has(key) || key === previousMarks) return false;
+        previousMarks = key;
+        textLength += run.text.length;
+        hasText ||= run.text.trim() !== "";
+        runs.push({ type: "text", text: run.text, ...(run.marks.length > 0 && { marks: run.marks.map(type => ({ type })) }) });
+      }
+      if (!hasText) return false;
       const assign = steps[index + offset];
       if (typeof assign !== "object" || assign === null || !("value" in assign) ||
           !isNodeId(assign.value) || ids.has(assign.value.toLowerCase())) return false;
       ids.add(assign.value.toLowerCase());
-      blocks.push({ type: "paragraph", attrs: attrs(null), content: [{ type: "text", text: run.text }] });
+      blocks.push({ type: "paragraph", attrs: attrs(null), content: runs });
       assignments.push({ stepType: "attr", attr: "nodeId", pos, value: assign.value });
-      pos += run.text.length + 2;
+      pos += textLength + 2;
     }
     const slice = fresh ? { content: blocks } : { content: blocks, openStart: 1, openEnd: 1 };
     const expected: unknown[] = [{ stepType: "replace", from, to: from, slice }];

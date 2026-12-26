@@ -58,6 +58,34 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
     expect(matchesOrdinaryImport({ before: base, content: { ...preview, nodes: [...preview.nodes].reverse() }, steps: appended })).toBe(false);
   });
 
+  it("matches four canonical mark combinations in one paragraph in a fresh work and an append", async () => {
+    const children = [
+      { type: "text", text: "📚 ", marks: [] },
+      { type: "text", text: "Ža", marks: ["bold"] },
+      { type: "text", text: " ", marks: ["italic"] },
+      { type: "text", text: "ba.", marks: ["bold", "italic"] },
+    ];
+    const rich = { ...content.nodes[0]!, children };
+    const richBlock: JcsJsonValue = { ...block, content: [
+      { type: "text", text: "📚 " },
+      { type: "text", text: "Ža", marks: [{ type: "bold" }] },
+      { type: "text", text: " ", marks: [{ type: "italic" }] },
+      { type: "text", text: "ba.", marks: [{ type: "bold" }, { type: "italic" }] },
+    ] };
+    // The rich paragraph contributes nine UTF-16 units and two block boundaries.
+    const richSteps = [{ ...insert, slice: { content: [richBlock] } }, { ...remove, from: 11, to: 13 }, assign];
+    expect(await replay(before, richSteps)).toEqual({ ...before, nodes: [{ ...rich, id: assigned }] });
+    expect(matchesOrdinaryImport({ before, content: { ...content, nodes: [rich] }, steps: richSteps })).toBe(true);
+
+    const richAppend = { ...append, slice: { ...append.slice, content: [append.slice.content[0]!, richBlock, append.slice.content[2]!] } };
+    const richPreview = { ...preview, nodes: [rich, preview.nodes[1]!] };
+    const changes = [richAppend, one, { ...two, pos: 15 }];
+    expect(await replay(base, changes)).toEqual({ ...base, nodes: [...base.nodes, { ...rich, id: assigned }, paragraph(another, "Kraj.")] });
+    expect(matchesOrdinaryImport({ before: base, content: richPreview, steps: changes })).toBe(true);
+    expect(matchesOrdinaryImport({ before: base, content: richPreview, steps: [richAppend, one, { ...two, pos: 14 }] })).toBe(false);
+    expect(matchesOrdinaryImport({ before, content: { ...content, nodes: [rich] }, steps })).toBe(false);
+  });
+
   it("keeps a styled heading, an earlier paragraph and all marks at the UTF-16 append boundary", async () => {
     const heading = { type: "heading", level: 1, id: first, children: [{ type: "text", text: "Uvod", marks: ["bold"] }] };
     const earlier = { ...paragraph(second, "I."), ...(version === 5 && { align: "center", indent: 1 }) };
@@ -101,7 +129,7 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
     ]) expect(matchesOrdinaryImport({ before: base, content: preview, steps: invalid })).toBe(false);
   });
 
-  it("rejects filtered, normalized, formatted and malformed previews", () => {
+  it("rejects filtered, normalized and malformed previews", () => {
     for (const invalid of [
       null, { ...content, nodes: [] }, { ...content, schemaVersion: 4 }, { ...content, sources: [{}] },
       { ...content, nodes: [...content.nodes, { type: "paragraph", id: second, children: [] }] },
@@ -115,6 +143,26 @@ describe.each([4, 5] as const)("ordinary M8 preview and v%i event", version => {
       { ...content, nodes: [{ ...content.nodes[0], type: "quote" }] },
       { ...content, nodes: [{ ...content.nodes[0], children: [{ type: "text", text: "Žaba.", marks: ["bold"] }] }] },
     ]) expect(matchesOrdinaryImport({ before, content: invalid, steps })).toBe(false);
+  });
+
+  it("rejects invalid runs even when the proposed slice contains the same runs", () => {
+    for (const runs of [
+      [{ text: "", marks: ["bold"] }, { text: "Žaba.", marks: [] }],
+      [{ text: " ", marks: ["bold"] }, { text: " ", marks: ["italic"] }],
+      [{ text: "Ža", marks: ["bold"] }, { text: "ba.", marks: ["bold"] }],
+      [{ text: "Žaba.", marks: ["italic", "bold"] }],
+      [{ text: "Žaba.", marks: ["bold", "bold"] }],
+      [{ text: "Žaba.", marks: ["underline"] }],
+    ]) {
+      const children = runs.map(run => ({ type: "text", ...run }));
+      const proposed = runs.map(({ text, marks }) => ({ type: "text", text, ...(marks.length && { marks: marks.map(type => ({ type })) }) }));
+      const end = runs.reduce((length, run) => length + run.text.length, 2);
+      expect(matchesOrdinaryImport({
+        before,
+        content: { ...content, nodes: [{ ...content.nodes[0], children }] },
+        steps: [{ ...insert, slice: { content: [{ ...block, content: proposed }] } }, { ...remove, from: end, to: end + 2 }, assign],
+      })).toBe(false);
+    }
   });
 
   it("rejects a different empty paragraph or an aligned final paragraph", () => {
