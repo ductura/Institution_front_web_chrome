@@ -118,20 +118,24 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         const rows = node.rows.map((row, r) => `<tr${(node.rowHeights?.[r] ?? 0) > 0 ? ` style="height:${node.rowHeights![r]}pt"` : ""}>${row.map((cell, c) => {
           const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
           if (merge && (merge.row !== r || merge.column !== c) && cell === "") return "";
-          const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color ?? (node.header && r === 0 ? node.headerFill : undefined);
+          const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color ?? (node.header && r === 0 ? node.headerFill : undefined)
+            ?? (node.stripes && r % 2 === (node.header ? 0 : 1) && r > 0 ? "#f2f2f2" : undefined);
           const tag = node.header && r === 0 ? "th" : "td";
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
           const align = node.columnAligns?.[merge?.column ?? c];
           const styles = [fill ? `background:${esc(fill)}` : "", align && align !== "left" ? `text-align:${align}` : ""].filter(Boolean).join(";");
           return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}</${tag}>`;
-        }).join("")}</tr>`).join("");
+        }).join("")}</tr>`);
         const margin = node.align === "center" ? "0 auto" : node.align === "right" ? "0 0 0 auto" : "0 auto 0 0";
         const style = node.widthPercent !== undefined ? ` style="width:${percent(node.widthPercent)};margin:${margin};table-layout:fixed;overflow-wrap:anywhere"`
           : node.columnWidths ? ' style="table-layout:fixed;overflow-wrap:anywhere"' : "";
         const widths = node.columnWidths;
         const total = widths?.reduce((sum, width) => sum + width, 0);
         const cols = widths && total ? `<colgroup>${widths.map((width) => `<col style="width:${percent(width / total * 100)}">`).join("")}</colgroup>` : "";
-        const title = captionOf(t.table, node.id, node.title), grid = `<table${style}>${cols}${rows}</table>`;
+        // The heading row is written again on every page, unless a merged area ties it to the row below.
+        const heads = node.header && !node.merges?.some((m) => m.row === 0 && m.rowSpan > 1) ? 1 : 0;
+        const head = heads ? `<thead>${rows[0]}</thead>` : "";
+        const title = captionOf(t.table, node.id, node.title), grid = `<table${style}>${cols}${head}<tbody>${rows.slice(heads).join("")}</tbody></table>`;
         return `${captions.table === "below" ? grid + title : title + grid}${sourceOf(node.source)}`;
       }
       case "image": {
@@ -190,7 +194,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
   const css = `${LIST_CSS}@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
     + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}.caption{font-size:10pt;line-height:1.2;margin:4pt 0}'
-    + "table{border-collapse:collapse;width:100%;border:solid #000;border-width:1px 0}th,td{padding:2pt 4pt;text-align:left;vertical-align:" + CELL_ALIGN + "}" + (captions.tableLines === "three" ? "th{border-bottom:1px solid #000}" : "th,td{border:1px solid #000}") + ".box{border:1px solid #000;padding:0 8pt}"
+    + "table{border-collapse:collapse;width:100%;border:solid #000;border-width:1px 0}th,td{padding:2pt 4pt;text-align:left;vertical-align:" + CELL_ALIGN + "}" + (captions.tableLines === "three" ? "th{border-bottom:1px solid #000}" : "th,td{border:1px solid #000}") + "tr{break-inside:avoid}.caption:has(+table),table:has(+.caption){break-after:avoid}.box{border:1px solid #000;padding:0 8pt}"
     + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";
   const html = `<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(title)}</title><style>${css}</style></head><body>${cover}${body}${titled ? list + notesList : notesList + list}</body></html>`;
   return { ok: true, html, notes: [...notes].sort() };
