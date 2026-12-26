@@ -2,15 +2,15 @@
    #modal h3, .entry, .note, .preview), drawn with the sample colours the dialog scope sets (ogl-dialog.module.css).
    VersionComparison and DiffView keep their own markup; here only their surface is brought to the sample. */
 .sheet {
-  font-size: 15.04px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
   color: var(--sub);
 }
 
 .sheet h3 {
   margin: 15px 0 8px;
-  font-size: 16.48px;
-  font-weight: 540;
+  font-size: var(--fs-ui);
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -59,8 +59,8 @@
 
 /* The sample's .grid2 fields (editor.css input rule, #modal overrides): 15.2 px, 10 px 12 px, 9 px radius, the sample's field colours. */
 .versions label {
-  font-size: 13.92px;
-  font-weight: 550;
+  font-size: var(--fs-ui);
+  font-weight: 500;
   color: var(--pk-note, #63645b);
 }
 
@@ -70,12 +70,12 @@
   border: 1px solid var(--pk-edge, #d4d2c9);
   border-radius: 9px;
   background-color: var(--pk-field, #f4f3ef);
-  font-size: 15.2px;
+  font-size: var(--fs-ui);
   line-height: 1.45;
 }
 
 .versions > [role="status"] {
-  font-size: 13.68px;
+  font-size: var(--fs-ui);
   color: var(--pk-note, #63645b);
 }
 .unchangedText {
@@ -85,7 +85,7 @@
 
 .unchangedCount {
   margin: 8px 0;
-  font-size: 13.68px;
+  font-size: var(--fs-ui);
   color: var(--muted);
 }
 
@@ -140,7 +140,7 @@
 
 .sideHead h2 {
   margin: 0;
-  font-size: 18.4px;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text, #f1efe8);
 }
@@ -157,7 +157,7 @@
 
 .sideLabels {
   margin-bottom: 8px;
-  font-size: 13.68px;
+  font-size: var(--fs-ui);
   color: var(--sub, #c9c6bb);
 }
 
@@ -258,12 +258,12 @@
 
 .sheet > section > h3 {
   margin: 0 0 4px;
-  font-size: 15.04px;
+  font-size: var(--fs-ui);
 }
 
 .sheet > section > p {
   margin: 0;
-  font-size: 13.68px;
+  font-size: var(--fs-ui);
   line-height: 1.35;
   color: var(--muted);
 }
@@ -319,7 +319,7 @@
   min-height: 40px;
   padding: 4px 10px;
   font: inherit;
-  font-weight: 550;
+  font-weight: 500;
   border-radius: 8px;
   background: transparent;
   color: var(--sub);

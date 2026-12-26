@@ -39,12 +39,12 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-  font: 400 .9rem/1.45 "Ductura UI", sans-serif;
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui);
 }
 :global([data-tool="mentor"]) .state {
   padding: 0 0 8px;
   border: 0;
   border-bottom: 1px solid var(--rule-2);
 }
-:global([data-tool="mentor"]) .state h3 { font: 500 .85rem/1.4 "Ductura UI", sans-serif; color: var(--ink-2); }
+:global([data-tool="mentor"]) .state h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
 :global([data-tool="mentor"]) .actions > button { max-width: 100%; white-space: normal; }

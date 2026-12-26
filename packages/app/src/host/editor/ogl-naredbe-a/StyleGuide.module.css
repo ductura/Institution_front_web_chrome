@@ -6,7 +6,7 @@
   justify-content: space-between;
   gap: 4px 12px;
   color: var(--sub);
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.5;
 }
 .help strong { color: var(--text); font-weight: 600; }
@@ -20,7 +20,7 @@
 :global(:root[data-editor-look]) .choices.choices button[aria-current="true"] {
   color: var(--gold);
 }
-:global(:root[data-editor-look]) .choices.choices button[aria-current="true"] b { color: var(--gold); font-weight: 700; }
+:global(:root[data-editor-look]) .choices.choices button[aria-current="true"] b { color: var(--gold); font-weight: 600; }
 @media (forced-colors: active) {
   .choices button[aria-current="true"] b { text-decoration: underline; }
 }

@@ -53,7 +53,7 @@ export function SheetTabs({ sheets, activeId, panelId, readOnly = false, onSelec
             aria-controls={panelId}
             tabIndex={sheet.id === activeId ? 0 : -1}
             data-sheet-tab={sheet.id}
-            style={{ fontWeight: sheet.id === activeId ? 700 : 400, textDecoration: sheet.id === activeId ? "underline" : "none" }}
+            style={{ fontWeight: sheet.id === activeId ? 600 : 400, textDecoration: sheet.id === activeId ? "underline" : "none" }}
             onClick={() => onSelect(sheet.id)}
           >
             {sheet.name}

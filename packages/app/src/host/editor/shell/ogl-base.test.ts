@@ -12,7 +12,7 @@ describe("editor chrome base", () => {
     expect(SAMPLE).toContain("--ui:Instrument,'Segoe UI',sans-serif");
     expect(BASE).toContain('--ff-ui: Instrument, "Segoe UI", sans-serif;');
     expect(BASE).toContain("--ff-display: var(--ff-ui);");
-    expect(BASE).toContain("body { font: 400 15px/1.48 var(--ff-ui); }");
+    expect(BASE).toContain("body { font: 400 var(--fs-ui)/1.48 var(--ff-ui); }");
   });
   it("keeps the serif for the paper only", () => {
     expect(LOOK).toContain("--ff-manuscript:");

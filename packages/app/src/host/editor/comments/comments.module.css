@@ -1,6 +1,6 @@
 /* Comments card in the editor side panel (prototype editor.css: .card, .meta, .q, .reply, .rptools, .c2*). VIZ-E4. */
-.root { display: block; font: 400 13.5px / 1.5 var(--ff-ui); color: var(--ink); }
-.ptitle { margin: 0 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.root { display: block; font: 400 var(--fs-ui) / 1.5 var(--ff-ui); color: var(--ink); }
+.ptitle { margin: 0 6px 8px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-3); }
 .list { list-style: none; margin: 0; padding: 0; counter-reset: thread; }
 /* A row over a thin line, not a card (Daniel, 22 Dec 2026); with focus inside, its menu comes forward. */
 .card {
@@ -10,28 +10,28 @@
 .active { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .quote { font-family: var(--ff-display); font-size: 14px; color: var(--ink-2); margin: 6px 0; padding: 4px 8px; background: var(--well); border-radius: var(--radius-sm); }
 .quote.jump { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; }
-.body { margin: 0; white-space: pre-wrap; font-size: .95rem; line-height: 1.51; font-weight: 440; }
+.body { margin: 0; white-space: pre-wrap; font-size: var(--fs-ui); line-height: 1.51; font-weight: 400; }
 /* A reply is a line of text under its author, not a box (Daniel, 22 Dec 2026: no cards); the mentor's name is gold, the student's green. */
 .reply { margin: 8px 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.who { display: block; color: var(--accent); font-size: .8rem; font-weight: 500; }
+.who { display: block; color: var(--accent); font-size: var(--fs-sm); font-weight: 500; }
 .reply[data-role="student"] .who { color: #89c7ac; }
 :global(:root[data-theme="light"]) .reply[data-role="student"] .who { color: #2d7153; }
 .also { margin-top: 8px; }
-.sub { font-size: 11.5px; color: var(--ink-3); margin: 8px 0 3px; }
+.sub { font-size: var(--fs-xs); color: var(--ink-3); margin: 8px 0 3px; }
 .actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .actions[data-reply-actions] { scroll-margin-block-end: 84px; }
-.muted { color: var(--ink-3); font-size: 12px; margin: 0 0 8px; }
+.muted { color: var(--ink-3); font-size: var(--fs-sm); margin: 0 0 8px; }
 .empty { color: var(--ink-3); text-align: center; text-wrap: balance; margin: 0; padding: 28px 10px; }
 /* The comments could not be read: one calm line in the flow of the text, with the way on as text and an arrow. */
-.failed { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-block: 8px; font: 400 .95rem/1.45 var(--ff-ui); color: var(--ink-2); }
+.failed { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-block: 8px; font: 400 var(--fs-ui)/1.45 var(--ff-ui); color: var(--ink-2); }
 .failed p { margin: 0; }
-.retry { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 550 .95rem/1.28 var(--ff-ui); cursor: pointer; }
+.retry { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-ui)/1.28 var(--ff-ui); cursor: pointer; }
 .retry > svg { color: var(--accent); }
 .retry:hover { color: var(--accent); }
-.error { color: var(--error); background: var(--error-soft); border-radius: var(--radius-sm); padding: 6px 8px; margin: 0 0 8px; font-size: 12.5px; }
-.field { display: block; width: 100%; font: inherit; font-size: 13px; line-height: 1.45; min-height: 64px; resize: vertical; padding: 7px 9px; background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); color: var(--ink); }
+.error { color: var(--error); background: var(--error-soft); border-radius: var(--radius-sm); padding: 6px 8px; margin: 0 0 8px; font-size: var(--fs-sm); }
+.field { display: block; width: 100%; font: inherit; font-size: var(--fs-ui); line-height: 1.45; min-height: 64px; resize: vertical; padding: 7px 9px; background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control); color: var(--ink); }
 .field::placeholder { color: var(--field-placeholder); }
-.label { display: block; font-size: 12px; color: var(--ink-2); margin: 8px 0 3px; }
+.label { display: block; font-size: var(--fs-sm); color: var(--ink-2); margin: 8px 0 3px; }
 .note p { margin: 4px 0 6px; color: var(--ink-2); }
 .praise { border-style: dashed; }
 .print { border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 12px 14px; max-height: calc(54vh / var(--editor-scale, 1)); overflow: auto; background: var(--card); }
@@ -40,7 +40,7 @@
 .printItem blockquote { margin: 6px 0; padding: 4px 10px; font-family: var(--ff-display); background: var(--well); border-radius: var(--radius-sm); }
 .printItem p { margin: 4px 0; }
 .kind { display: flex; background: var(--well); border-radius: var(--radius); padding: 2px; margin-bottom: 6px; flex-wrap: wrap; }
-.kind button { flex: 1; height: 30px; padding: 0 6px; border: 0; background: none; border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.kind button { flex: 1; height: 30px; padding: 0 6px; border: 0; background: none; border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--ink-2); cursor: pointer; }
 .kind button[aria-pressed="true"] { background: var(--chrome); color: var(--ink); font-weight: 500; }
 /* ED-78: "Riješi redom" (prototype .rpwalk). */
 .walk { margin-top: 8px; }
@@ -50,7 +50,7 @@
 .grow { flex: 1; }
 @media (max-width: 640px) { .kind button { height: 38px; } .actions button { min-height: 34px; } }
 /* ED-98: the comment card on a phone (prototype #t2card), fixed at the bottom, above the text. */
-.card2 { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 37; max-height: calc(46vh / var(--editor-scale, 1)); display: flex; flex-direction: column; background: var(--raised); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius-lg); box-shadow: var(--lift); font-size: 13.5px; }
+.card2 { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 37; max-height: calc(46vh / var(--editor-scale, 1)); display: flex; flex-direction: column; background: var(--raised); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius-lg); box-shadow: var(--lift); font-size: var(--fs-ui); }
 .card2Head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 12px; }
 .card2Head .muted { margin: 0; }
 .card2Body { overflow: auto; padding: 0 12px; overflow-wrap: anywhere; }
@@ -61,17 +61,17 @@
 @media print { .card2 { display: none !important; } }
 
 /* ED-97: the link to the other chapters (.rpmore); the scope itself is in the "⋯" window (MoreWindow). */
-.moreLink { display: block; margin: 8px 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.moreLink { display: block; margin: 8px 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .moreLink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ED-D-PRIJEDLOG: the teacher's proposed text with the comment (prototype editor.css .sugg). */
-.sugg { margin: 8px 0; padding: 8px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); font-family: var(--ff-display); font-size: 14px; }
+.sugg { margin: 8px 0; padding: 8px; border: 1px dashed var(--rule); border-radius: var(--radius-sm); font-family: var(--ff-display); font-size: var(--fs-ui); }
 .root .list [data-view="current"] > .sugg[data-suggestion="pending"] { margin: 0; padding: 0; border: 0; }
 /* An accepted suggestion's old expression, found elsewhere: a quiet note above the cards. */
 .same { margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.same p { margin: 0 0 6px; font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; }
+.same p { margin: 0 0 6px; font-size: var(--fs-ui); line-height: 1.45; overflow-wrap: anywhere; }
 .same > div { display: flex; gap: 4px; margin-inline-start: -8px; }
-.waiting { list-style: none; margin: 18px 0 4px; padding-inline: 2px; font: 500 .86rem/1.28 var(--ff-ui); color: var(--ink-3); }
+.waiting { list-style: none; margin: 18px 0 4px; padding-inline: 2px; font: 500 var(--fs-ui)/1.28 var(--ff-ui); color: var(--ink-3); }
 :global([data-mentor-tab]:not([data-show="open"])) .waiting { display: none; }
 .sugg del { color: var(--ink-3); }
 .sugg ins { text-decoration: none; background: var(--cmt-bg); }
@@ -80,10 +80,10 @@
 .rehearsal { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-block: 8px; }
 .rehearsal > svg { width: 30px; height: 30px; transform: rotate(-90deg); fill: none; stroke: var(--rule-2); stroke-width: 3px; }
 .rehearsal circle + circle { stroke: var(--accent); stroke-linecap: round; }
-.rehearsal > span { font-size: 1rem; font-weight: 600; letter-spacing: -.02em; margin-right: auto; font-variant-numeric: tabular-nums; }
+.rehearsal > span { font-size: var(--fs-ui); font-weight: 600; letter-spacing: -.02em; margin-right: auto; font-variant-numeric: tabular-nums; }
 
-.plan { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font: 400 .92rem/1.5 var(--ff-ui); margin-block: 12px; }
-.plan h3 { margin: 0; font: 600 1.15rem/1.4 var(--ff-display); }
+.plan { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font: 400 var(--fs-ui)/1.5 var(--ff-ui); margin-block: 12px; }
+.plan h3 { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-display); }
 .plan p { margin-block: 6px 12px; white-space: pre-wrap; }
 .plan .taskToggle {
   display: flex; justify-content: space-between; gap: 12px; align-items: center;
@@ -94,23 +94,23 @@
 .plan .field { font-size: 1rem; box-sizing: border-box; }
 .plan .meta { margin-bottom: 5px; }
 .plan .card > button:not(.taskToggle) { margin-top: 8px; }
-.plan .label { font-size: .9rem; margin-block: 10px 4px; }
+.plan .label { font-size: var(--fs-ui); margin-block: 10px 4px; }
 .plan button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The answer stays in its thread. Match the sample's field and actions without
    changing the labels and controls used elsewhere by the revision plan. */
-.root [data-reply-draft] { margin-block: 10px 0; font-size: .85rem; color: var(--accent); overflow-wrap: anywhere; }
+.root [data-reply-draft] { margin-block: 10px 0; font-size: var(--fs-ui); color: var(--accent); overflow-wrap: anywhere; }
 .root button[data-reply-draft] { max-inline-size: 100%; block-size: auto; white-space: normal; text-align: start; padding-block: 7px; }
-.root [data-reply-editor] .label { font-size: .87rem; font-weight: 550; color: var(--ink); margin-block: 14px 0; }
+.root [data-reply-editor] .label { font-size: var(--fs-ui); font-weight: 500; color: var(--ink); margin-block: 14px 0; }
 .root [data-reply-editor] .field {
   box-sizing: border-box; margin-block-start: 7px; padding: 10px 12px; min-height: 85px;
   min-inline-size: 0; max-inline-size: 100%; border-radius: 9px;
-  font: 400 .95rem/1.45 Instrument, "Segoe UI", sans-serif;
+  font: 400 var(--fs-ui)/1.45 var(--ff-ui);
 }
 .root [data-reply-editor] > .actions:last-child { justify-content: flex-end; gap: 9px; margin-block-start: 14px; }
 :global(:root[data-editor-look]) .root [data-reply-editor] > .actions:last-child > button {
   min-block-size: 38px; block-size: auto; max-inline-size: 100%; padding: 7px 12px; margin-inline-end: 0;
-  font: 550 .9rem/1.28 Instrument, "Segoe UI", sans-serif; white-space: normal; overflow-wrap: anywhere; border-radius: 8px;
+  font: 500 var(--fs-ui)/1.28 var(--ff-ui); white-space: normal; overflow-wrap: anywhere; border-radius: 8px;
 }
 :global(:root[data-editor-look]) .root [data-reply-editor] > .actions:last-child > button:first-child {
   background: var(--ogl-btn); color: var(--accent-ink);
@@ -125,11 +125,11 @@
 .root [data-reply-recovery] {
   margin-block-start: 10px; padding: 10px 12px; color: var(--ink);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border-radius: 9px; font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere;
+  border-radius: 9px; font-size: var(--fs-ui); line-height: 1.45; overflow-wrap: anywhere;
 }
 .root [data-reply-recovery] p { margin: 0; }
 .root [data-reply-recovery] button {
   min-block-size: 44px; margin-block-start: 6px; padding: 6px 10px; max-inline-size: 100%;
   color: var(--accent); background: transparent; border: 1px solid var(--rule-2);
-  border-radius: 8px; white-space: normal; font-size: .88rem;
+  border-radius: 8px; white-space: normal; font-size: var(--fs-ui);
 }

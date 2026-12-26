@@ -11,7 +11,7 @@
   padding: 13px 6px;
   border-block-end: 1px solid var(--rule-2);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 
@@ -43,7 +43,7 @@
   border-radius: 999px;
   background: var(--well);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -66,7 +66,7 @@
 .hint,
 .live {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--ink-3);
 }
@@ -81,7 +81,7 @@
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -111,7 +111,7 @@
   border-radius: 5px;
   background: var(--cta-fill, var(--accent));
   color: var(--cta-fill-ink, var(--accent-ink));
-  font: 600 12.5px/1 var(--ff-ui);
+  font: 600 var(--fs-sm)/1 var(--ff-ui);
   cursor: pointer;
 }
 
@@ -133,7 +133,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -155,7 +155,7 @@
 
 .error {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink);
 }
 
@@ -170,7 +170,7 @@
   .btn,
   .link,
   .error {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 
   .btn,

@@ -39,7 +39,7 @@
 /* The sample's placeholder is muted, the app's default is full ink. */
 :global([data-editor-look]) .section input::placeholder { color: var(--muted); opacity: 0.75; }
 
-.saveNote { margin: 10px 0 0; font-size: 13.68px; line-height: 1.52; }
+.saveNote { margin: 10px 0 0; font-size: var(--fs-ui); line-height: 1.52; }
 
 .section { display: block; margin: 0; }
 
@@ -47,7 +47,7 @@
 .section h3 {
   margin: 15px 0 8px;
   font-family: inherit;
-  font-size: 16.48px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   line-height: 1.48;
   letter-spacing: normal;

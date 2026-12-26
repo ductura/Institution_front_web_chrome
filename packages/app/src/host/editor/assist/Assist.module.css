@@ -1,17 +1,17 @@
 .card { display: grid; gap: var(--space-2, 0.5rem); }
 .next { text-align: left; font: inherit; color: var(--ink); background: var(--paper-2, transparent); border: 1px solid var(--rule, currentColor); border-radius: var(--radius-1, 4px); padding: 0.5rem 0.75rem; cursor: pointer; }
 .nextMain { font-weight: 600; }
-.label { font-size: 0.8125rem; color: var(--ink-soft, inherit); }
+.label { font-size: var(--fs-ui); color: var(--ink-soft, inherit); }
 .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.chip { font: inherit; font-size: 0.8125rem; color: var(--ink); background: transparent; border: 1px solid var(--rule, currentColor); border-radius: 999px; padding: 0.125rem 0.625rem; cursor: pointer; }
+.chip { font: inherit; font-size: var(--fs-ui); color: var(--ink); background: transparent; border: 1px solid var(--rule, currentColor); border-radius: 999px; padding: 0.125rem 0.625rem; cursor: pointer; }
 .bar { position: relative; display: block; height: 0.5rem; background: var(--paper-2, transparent); border: 1px solid var(--rule, currentColor); border-radius: 2px; }
 .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--gold-soft, currentColor); }
 .bar > i[data-over] { background: var(--warn-soft, currentColor); }
 .bar > b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
 .row { display: grid; gap: 0.25rem; text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; padding: 0.25rem 0; cursor: pointer; }
-.muted { color: var(--ink-soft, inherit); font-size: 0.875rem; }
-.table { border-collapse: collapse; font-size: 0.875rem; }
+.muted { color: var(--ink-soft, inherit); font-size: var(--fs-ui); }
+.table { border-collapse: collapse; font-size: var(--fs-ui); }
 .table th, .table td { border: 1px solid var(--rule, currentColor); padding: 0.25rem 0.5rem; text-align: center; }
 .done { text-decoration: line-through; }
 
@@ -23,7 +23,7 @@
 .help > details { border: 0; border-block-start: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
 .help > details > summary { padding-inline: 0; gap: 6px; border: 0; list-style: none; font-weight: 500; }
 .help > details > summary::-webkit-details-marker { display: none; }
-.help > details > summary::before { content: "▸"; inline-size: 10px; font-size: 10px; }
+.help > details > summary::before { content: "▸"; inline-size: 10px; font-size: var(--fs-2xs); }
 .help > details[open] > summary::before { content: "▾"; }
 .help > details > div { padding: 0 0 var(--space-2h); }
 
@@ -33,10 +33,10 @@
 .help > p, .help > ul, .help > details > div > p, .help > details > div > ul { margin: 0; }
 .help > details { padding-block-start: var(--space-1, 4px); }
 /* "Pregledaj poglavlje": the quiet text button of the sample (underlined, no box), with a visible focus ring. */
-.help [data-chapter-review] { justify-self: start; margin: 0; padding: 4px 0; border: 0; border-radius: var(--radius-control, 6px); background: transparent; font: inherit; font-size: 12.5px; color: var(--ink-2, inherit); text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px; cursor: pointer; text-align: start; }
+.help [data-chapter-review] { justify-self: start; margin: 0; padding: 4px 0; border: 0; border-radius: var(--radius-control, 6px); background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--ink-2, inherit); text-decoration: underline; text-decoration-color: var(--link-rule, currentColor); text-underline-offset: 3px; cursor: pointer; text-align: start; }
 .help [data-chapter-review]:hover { color: var(--ink, inherit); }
 .help [data-chapter-review]:focus-visible { outline: 2px solid var(--focus, var(--accent, currentColor)); outline-offset: 2px; }
 /* Label and text of the mentor line: the label on its own line, the text under it. */
 .help [data-chapter-mentor] { display: grid; gap: 2px; }
-.help [data-chapter-mentor] > b { display: block; font-weight: 600; font-size: 11.5px; color: var(--ink-3, var(--ink-soft, inherit)); }
+.help [data-chapter-mentor] > b { display: block; font-weight: 600; font-size: var(--fs-xs); color: var(--ink-3, var(--ink-soft, inherit)); }
 .help [data-chapter-mentor] > span { display: block; color: var(--ink-2, inherit); }

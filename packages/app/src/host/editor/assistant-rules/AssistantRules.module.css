@@ -1,6 +1,6 @@
 /* ED-09: prototype editor.css .ptitle, .card, .nf2-pur, .nf2-y, .nf2-n, .btn.sm, .sr, .muted. */
 .rules { margin-top: 16px; }
-.title { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.title { font-size: var(--fs-ui); font-weight: 600; color: var(--muted); margin: 0 0 8px; }
 .card { padding: 0 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; color: var(--text); }
 .policy { margin: 0 0 6px; }
 .none { margin: 0; color: var(--muted); }
@@ -11,9 +11,9 @@
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--muted); margin: 0 0 8px; }
 .links { display: flex; flex-wrap: wrap; gap: 6px; }
-.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 9px; border-radius: var(--radius-control); border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; height: 28px; padding: 0 9px; border-radius: var(--radius-control); border: 1px solid var(--line); color: var(--text); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; text-decoration: none; }
 .btn:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
 @media (max-width: 640px) { .btn { height: 34px; } }
 .instructions { white-space: pre-line; margin: 8px 0 0; }
 /* ED-D-SVRHE: prototype editor.css .aiwhy, the teacher's reason under a purpose that is not allowed. */
-.why { display: block; margin-top: 4px; font-size: 11.5px; color: var(--sub); font-style: italic; }
+.why { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--sub); font-style: italic; }

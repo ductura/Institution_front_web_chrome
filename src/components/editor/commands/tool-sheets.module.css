@@ -13,14 +13,14 @@
 .page table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .page :is(th, td) { padding: 3px 8px; border: 1px solid currentColor; text-align: start; }
 .bar { display: block; height: 5px; margin-block: 3px; border-radius: 3px; background: var(--faint); }
-.hit { color: #7a5c1e; font-style: normal; font-weight: 700; }
+.hit { color: #7a5c1e; font-style: normal; font-weight: 600; }
 .link { color: #7a5c1e; }
-.caption { font-size: 13.5px; }
+.caption { font-size: var(--fs-ui); }
 .picture { display: block; width: 100%; height: 118px; fill: color-mix(in srgb, currentColor 30%, transparent); stroke: none; }
 .picture path { fill: none; stroke: currentColor; }
-.note { position: relative; margin-top: 12px; padding-top: 8px; font-size: 13px; line-height: 1.4; }
+.note { position: relative; margin-top: 12px; padding-top: 8px; font-size: var(--fs-ui); line-height: 1.4; }
 .note::before { content: ""; position: absolute; top: 0; left: 0; width: 34%; border-top: 1px solid currentColor; }
-.formula { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-block: 6px; font-size: 17px; text-align: center; }
+.formula { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-block: 6px; font-size: var(--fs-title-sm); text-align: center; }
 .fraction { display: inline-grid; vertical-align: middle; }
 .fraction i:first-child { border-bottom: 1px solid currentColor; }
 .fraction i { padding-inline: 4px; line-height: 1.25; }
