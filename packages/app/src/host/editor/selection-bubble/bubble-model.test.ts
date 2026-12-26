@@ -48,3 +48,31 @@ describe("selection bubble text", () => {
     expect(findForbiddenTerms(JSON.stringify(selectionBubbleHr))).toEqual([]);
   });
 });
+
+describe("bubbleActions by what is selected (ED-POB-01)", () => {
+  const base = { editable: true, text: "izmišljeni tekst", inQuote: false, footnote: true } as const;
+  const general = ["bold", "italic", "cite", "stash", "clipboard", "comment"];
+
+  it("puts the link's own actions first, without opening an address that may not be followed", () => {
+    expect(bubbleActions({ ...base, link: { opens: true } })).toEqual(["openLink", "removeLink", ...general]);
+    expect(bubbleActions({ ...base, link: { opens: false } })).toEqual(["removeLink", ...general]);
+  });
+
+  it("offers the other heading level and no styling in a heading", () => {
+    expect(bubbleActions({ ...base, place: "heading2" })).toEqual(["heading.level3", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading3" })).toEqual(["heading.level2", "clipboard", "comment"]);
+    expect(bubbleActions({ ...base, place: "heading1" })).toEqual(["clipboard", "comment"]);
+  });
+
+  it("offers the way out of a quote and of a list", () => {
+    expect(bubbleActions({ ...base, place: "quote" })).toEqual(["quote.back", ...general]);
+    expect(bubbleActions({ ...base, place: "list" })).toEqual(["list.leave", ...general]);
+  });
+
+  it("stands over a chosen object with its actions only, and never in a locked work", () => {
+    const object = { opens: true, table: false };
+    expect(bubbleActions({ ...base, text: "", object })).toEqual(["openObject", "removeObject"]);
+    expect(bubbleActions({ ...base, text: "", object: { opens: false, table: true } })).toEqual(["tableToText", "removeObject"]);
+    expect(bubbleActions({ ...base, editable: false, object })).toBeNull();
+  });
+});
