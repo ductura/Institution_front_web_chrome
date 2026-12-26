@@ -1,0 +1,24 @@
+/* ED-POB-95: the small field beside a formula; the colours and the frame of the editor's bubble (SelectionBubble). */
+.field {
+  position: fixed; z-index: 38; box-sizing: border-box; display: grid; gap: 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto;
+  padding: 12px; background: var(--menu-ground); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  box-shadow: var(--lift); font-family: var(--ff-ui); font-size: var(--fs-ui); line-height: var(--lh-ui, 1.4);
+}
+.preview { --formula-error: var(--error); min-height: 44px; max-height: 160px; overflow: auto; display: grid; align-items: center; justify-items: center; text-align: center; }
+.field textarea {
+  box-sizing: border-box; width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: var(--fs-ui);
+}
+.message { margin: 0; color: var(--ink-2); }
+.message:empty { display: none; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.actions button { min-height: 32px; padding: 0 9px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.actions button:hover:not(:disabled) { background: var(--hover); }
+.actions button:disabled { opacity: .45; cursor: default; }
+.actions .apply { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.actions span[role="status"] { color: var(--ink-2); }
+.field :is(button, textarea):focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
+@media (max-width: 760px) {
+  .field textarea { font-size: 16px; }
+  .actions button { min-height: 44px; }
+}

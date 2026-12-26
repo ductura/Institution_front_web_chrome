@@ -111,3 +111,65 @@ describe("useFormulaHost", () => {
     expect(api().openChem()).toBe(false);
   });
 });
+
+// ED-POB-95: the small field beside a formula that was clicked.
+describe("small formula field", () => {
+  const clickFormula = async () => {
+    let pos = -1;
+    editor!.state.doc.descendants((node, at) => { if (node.type.name === "formula") pos = at; });
+    const node = editor!.state.doc.nodeAt(pos)!;
+    await act(async () => {
+      editor!.view.someProp("handleClickOn", (f) => f(editor!.view, pos, node, pos, { button: 0 } as never, true));
+    });
+  };
+  const small = () => document.querySelector<HTMLElement>("[data-formula-field]");
+  const input = () => small()!.querySelector("textarea")!;
+  const write = async (value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input(), value);
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const key = async (name: string) => { await act(async () => { input().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); }); };
+  const tex = () => { let found = ""; editor!.state.doc.descendants((node) => { if (node.type.name === "formula") found = node.attrs.tex; }); return found; };
+  const setUp = async () => {
+    const { api } = await render(4, ["formula"]);
+    await act(async () => { editor!.commands.insertFormula("x^2"); });
+    await clickFormula();
+    return api;
+  };
+
+  it("draws while typing and writes only when confirmed", async () => {
+    await setUp();
+    await write("x^3");
+    expect(small()!.querySelector("math")!.textContent).toContain("3");
+    expect(tex()).toBe("x^2");
+    await key("Enter");
+    expect(tex()).toBe("x^3");
+    expect(small()).toBeNull();
+  });
+
+  it("Escape leaves the formula as it was", async () => {
+    await setUp();
+    await write("y");
+    await key("Escape");
+    expect(tex()).toBe("x^2");
+    expect(small()).toBeNull();
+  });
+
+  it("says what is wrong and keeps the text", async () => {
+    await setUp();
+    await write("\\frac{1}{");
+    await key("Enter");
+    expect(small()!.textContent).toContain("Nedostaje zatvorena vitičasta zagrada }.");
+    expect(tex()).toBe("x^2");
+  });
+
+  it("hands what was begun over to the window", async () => {
+    await setUp();
+    await write("a+b");
+    await act(async () => { button("Otvori u prozoru")!.click(); });
+    expect(small()).toBeNull();
+    expect(document.querySelector<HTMLTextAreaElement>("dialog textarea")!.value).toBe("a+b");
+  });
+});

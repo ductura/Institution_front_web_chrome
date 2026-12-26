@@ -107,7 +107,9 @@ function formulaNumbers(doc: PmNode): DecorationSet {
 }
 
 /** Draws the formula atoms with KaTeX; `onOpen` runs on a double click of one (never in a read-only editor). */
-export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEdit: () => boolean): Plugin {
+export function formulaViewPlugin(
+  onOpen: (target: FormulaTarget) => void, canEdit: () => boolean, onQuick?: (target: FormulaTarget) => void,
+): Plugin {
   return new Plugin({
     key: formulaViewKey,
     openFormula: (target: FormulaTarget, run: boolean) => {
@@ -120,6 +122,13 @@ export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEd
       nodeViews: {
         [FORMULA_NODE.block]: (node) => drawFormula(node, "block"),
         [FORMULA_NODE.inline]: (node) => drawFormula(node, "inline"),
+      },
+      // ED-POB-95: a plain click opens the small field. The click still selects the formula, as before.
+      handleClickOn: (view, _pos, node, nodePos, event) => {
+        if (!onQuick || !canEdit() || !view.editable || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
+        const target = formulaAt(view.state.doc, nodePos);
+        if (target && target.tex === String(node.attrs.tex)) onQuick(target);
+        return false;
       },
       handleDoubleClickOn: (view, _pos, node, nodePos) => {
         if (!canEdit() || !view.editable) return false;
