@@ -46,7 +46,7 @@ describe("published results through the real client", () => {
     expect(await readResults(answer(RESULTS), HEAD.id)).toEqual({ kind: "ok", results: RESULTS });
   });
   it("never takes an answer that carries a sheet or a text", async () => {
-    expect(await readResults(answer({ ...RESULTS, questions: [{ ...QUESTION, texts: ["izmišljeno"] }] }), HEAD.id)).toEqual({ kind: "unavailable" });
+    expect(await readResults(answer({ ...RESULTS, questions: [{ ...QUESTION, texts: ["ogledni odgovor"] }] }), HEAD.id)).toEqual({ kind: "unavailable" });
     expect(await readPublished(answer({ items: [] }))).toEqual({ kind: "unavailable" });
   });
 });
