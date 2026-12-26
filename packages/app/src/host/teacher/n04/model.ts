@@ -182,7 +182,6 @@ export function visibleStudents(students: readonly RosterStudent[], group: strin
 // nothing here ranks students by a figure; the order by state is the order of what needs the teacher first.
 export type StateFilter = "" | "notStarted" | "writing" | "submitted" | "late" | "revision";
 export type StudentOrder = "surname" | "state";
-export const STATE_FILTERS: readonly Exclude<StateFilter, "">[] = ["notStarted", "writing", "submitted", "late", "revision"];
 
 /** Whether one work is in the state; "late" is a submitted work the server marked after the deadline. */
 export function workInState(work: RosterWork, filter: Exclude<StateFilter, "">): boolean {
@@ -199,18 +198,18 @@ export function workInState(work: RosterWork, filter: Exclude<StateFilter, "">):
 const inState = (student: RosterStudent, filter: StateFilter): boolean =>
   filter === "" || student.works.some((work) => workInState(work, filter));
 
-/** "Svi (n)" and one option per state with the number of students in it; a state nobody is in stays listed with 0, an unread one says so. */
-export function stateOptions(students: readonly RosterStudent[], unread: readonly UnreadState[] = []): readonly GroupOption[] {
-  return [
-    { value: "", label: `${text.allStates} (${students.length})` },
-    ...STATE_FILTERS.map((value) => ({ value, label: unread.some((u) => u === value) ? text.stateUnread(text.stateFilter[value])
-      : `${text.stateFilter[value]} (${students.filter((s) => inState(s, value)).length})` })),
-  ];
-}
+export type StateFilterOption = { readonly value: StateFilter; readonly label: string; readonly count?: number };
 
-/** "Nije započelo n": the students with at least one work not started. */
-export function notStartedCount(students: readonly RosterStudent[]): number {
-  return students.filter((s) => inState(s, "notStarted")).length;
+/** "Svi" and one filter per state with the number of students in it; a state nobody is in stays listed with 0, an unread one says so instead. */
+export function stateFilters(students: readonly RosterStudent[], unread: readonly UnreadState[] = []): readonly StateFilterOption[] {
+  return [
+    { value: "", label: text.allGroups, count: students.length },
+    ...(["submitted", "writing", "notStarted", "late", "revision"] as const).map((value) => {
+      const label = value === "writing" ? text.writing : text.stateFilter[value];
+      return unread.some((u) => u === value) ? { value, label: text.stateUnread(label) }
+        : { value, label, count: students.filter((s) => inState(s, value)).length };
+    }),
+  ];
 }
 
 const surnameKey = (name: string): [string, string] => {
