@@ -351,6 +351,72 @@ describe("CaptionHost", () => {
     expect(inputs()[0]!.value).toBe("Moje riječi");
   });
 
+  const tableAt = () => { let pos = 0; editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; }); return pos; };
+  const byAnother = (attributes: object) => { const pos = tableAt(); editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...attributes })); };
+
+  it.each([
+    ["a click on a picture's caption", () => click("figure[data-image] figcaption")],
+    ["the table's own button", ask],
+  ])("keeps refused words when the click that leaves the line is %s", async (_name, leave) => {
+    await render();
+    await click("[data-table-source]");
+    await write("vlastito\u202e istraživanje");
+    // The press moves the focus away first, then the click comes.
+    await act(async () => { line()!.blur(); });
+    await leave();
+    expect(windowOf()!.getAttribute("aria-label")).toBe("Natpis tablice");
+    expect(inputs().map((input) => input.value)).toEqual(["Stari naslov", "vlastito\u202e istraživanje"]);
+    expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
+    // Given up, it holds nothing back any more.
+    await press("Odustani");
+    await click("figure[data-image] figcaption");
+    expect(windowOf()!.getAttribute("aria-label")).not.toBe("Natpis tablice");
+  });
+
+  it("shows in the line what Undo from the bar has done to it, so Enter keeps what the student sees", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Novi");
+    await wait(450);
+    await act(async () => { editor.commands.undo(); });
+    expect(line()!.textContent).toBe("Stari naslov");
+    await write("Stari naslov grada");
+    await key("Enter");
+    expect(attrs("table").title).toBe("Stari naslov grada");
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Stari naslov grada");
+  });
+
+  it("puts the last letters into the work when the editor goes away with the line open", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Novi naslov");
+    editor.emit("destroy", undefined as never);
+    expect(attrs("table").title).toBe("Novi naslov");
+  });
+
+  it("ends the writing when the work is closed for writing, and keeps the words in the window", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Novi naslov");
+    await act(async () => { editor.setEditable(false); });
+    expect(line()).toBeNull();
+    expect(attrs("table").title).toBe("Stari naslov");
+    expect(inputs()[0]!.value).toBe("Novi naslov");
+  });
+
+  it("shows the written source also when the table is drawn anew under it", async () => {
+    await render();
+    await click("[data-table-source]");
+    await write("vlastito");
+    const block = editor.view.dom.querySelector<HTMLElement>('[data-atom="table"]')!, replace = block.replaceChildren.bind(block);
+    // Chromium reports the focused line as left while it is being taken out; jsdom does not.
+    block.replaceChildren = (...nodes) => { line()?.blur(); replace(...nodes); };
+    await act(async () => { byAnother({ rows: [...table.attrs.rows, ["Split", "3"]] }); });
+    expect(attrs("table")).toMatchObject({ source: "vlastito", rows: [...table.attrs.rows, ["Split", "3"]] });
+    expect(block.querySelectorAll("tr")).toHaveLength(3);
+    expect(block.querySelector("[data-table-source]")!.textContent).toBe("Izvor: vlastito");
+  });
+
   it.each(["beforeunload", "pagehide"])("has the words in the work before anyone else hears %s, and listens no more after the end", async (name) => {
     await render();
     let heard: unknown;

@@ -154,6 +154,10 @@ export function createTableView(deps: TableViewDeps) {
 
     // The browser reports the focused cell as left when it is taken out: its old text must not be written into the new grid.
     let drawing = false;
+    // Nor may a title or source written in place go into the work in the middle of the redraw; its writer sees the line gone once the change is done.
+    dom.addEventListener("focusout", (event) => {
+      if (drawing && event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`)) event.stopPropagation();
+    }, true);
     function draw(): void {
       drawing = true;
       try { drawGrid(); } finally { drawing = false; }

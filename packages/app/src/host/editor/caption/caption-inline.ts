@@ -47,8 +47,9 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const place = captionPlace(editor, pos, field), block = editor.view.nodeDOM(pos);
   if (!node || !isInlineField(node, field) || !place || !(block instanceof HTMLElement) || !place.matches(field === "title" ? "caption" : "[data-table-source]")) return false;
   if (place.querySelector(`[${CAPTION_EDIT}]`)) return true;
-  const page = place.ownerDocument, shown = place.textContent ?? "", stored = captionValues(node)[field] ?? "";
-  const { before, words } = partsOf(place, field, stored);
+  const page = place.ownerDocument, shown = place.textContent ?? "", first = captionValues(node)[field] ?? "";
+  // The words the line started from and the stored text they stand for; another hand can change both.
+  let stored = first, { before, words } = partsOf(place, field, stored);
   const line = page.createElement("span");
   line.setAttribute(CAPTION_EDIT, "");
   line.setAttribute(WORK_TEXT_FIELD, "");
@@ -79,27 +80,35 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const showAgain = () => {
     const now = captionValues(table()?.node ?? last)[field] ?? "";
     const number = (line.previousSibling?.textContent ?? "").trimEnd();
-    if (now === stored) { place.textContent = field === "source" ? shown : shown.replace(before.trimEnd(), () => number); return; }
+    if (now === first) { place.textContent = field === "source" ? shown : shown.replace(before.trimEnd(), () => number); return; }
     place.textContent = field === "source" ? now && sourceLine(now) : `${number} ${now}`.trim();
     if (now) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", field === "title" ? t.title.table : t.source);
   };
   let done = false;
   /** What the work holds of this line: the words as last written into it, and the stored text they became. */
   let written = words, kept: string | null = null;
+  let writing = false;
   let pause: ReturnType<typeof setTimeout> | undefined;
   const leaving = new AbortController();
+  const holds = (one: PmNode) => captionValues(one)[field] ?? "";
   /** Writes the words as they are now into the work, if they are not there yet; false when it does not take them. */
   const write = (text: string): boolean => {
-    // Words that went away with their table are not in the work any more.
-    if (text.trim() === written.trim()) return kept === null || table() !== null;
     const now = table();
-    if (!now || !saveCaption(editor, now, { ...captionValues(last), [field]: text.trim() === words.trim() ? stored : text })) return false;
+    // Words that went away with their table are not in the work any more, nor are those another hand has replaced.
+    if (text.trim() === written.trim() && (now ? holds(now.node) === (kept ?? stored) : kept === null)) return true;
+    if (!now) return false;
+    writing = true;
+    try {
+      if (!saveCaption(editor, now, { ...captionValues(last), [field]: text.trim() === words.trim() ? stored : text })) return false;
+    } finally { writing = false; }
     written = text;
     kept = captionValues(table()?.node ?? last)[field] ?? "";
     return true;
   };
   const writeSoFar = () => { clearTimeout(pause); if (!done && !editor.isDestroyed) write(line.textContent ?? ""); };
-  const stop = () => { clearTimeout(pause); leaving.abort(); editor.off("transaction", follow); editor.off("destroy", stop); };
+  const stop = () => { clearTimeout(pause); leaving.abort(); editor.off("transaction", follow); editor.off("update", follow); editor.off("destroy", closing); };
+  /** The editor goes away with the line open (another page of the app): the letters since the last pause go in first. */
+  const closing = () => { writeSoFar(); stop(); };
   /** Ends the writing; the words go into the work unless they are the ones that stood there. */
   const end = (keep: boolean): boolean => {
     if (done) return true;
@@ -121,10 +130,29 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     refused(values, now?.pos ?? editor.state.doc.content.size, last);
     return false;
   };
-  /** The table is gone, or drawn anew without this field: the writing ends with the words kept. */
-  const follow = () => { if (table() === null || !line.isConnected) end(true); };
+  /**
+   * The table is gone, drawn anew without this field, or the work is closed for writing: the writing ends with the words
+   * kept. A change by another hand (or Undo) shows in the line, unless it has words that are not in the work yet.
+   */
+  const follow = () => {
+    const now = table();
+    if (now === null || !line.isConnected || !editor.isEditable) { end(true); return; }
+    const text = line.textContent ?? "", value = holds(now.node);
+    if (writing || value === (kept ?? stored) || text.trim() !== written.trim()) return;
+    stored = value;
+    kept = null;
+    words = written = partsOf(place, field, value).words;
+    if (stood !== words) past.push(stood);
+    ahead.length = 0;
+    line.textContent = stood = words;
+    letters = false;
+    empty();
+    if (page.activeElement === line) caretInto(line, null);
+  };
   editor.on("transaction", follow);
-  editor.on("destroy", stop);
+  // Tiptap's setEditable announces "update", not a transaction.
+  editor.on("update", follow);
+  editor.on("destroy", closing);
   // Before the work's own listeners, which save what it holds and ask whether to leave.
   for (const name of ["beforeunload", "pagehide"]) page.defaultView?.addEventListener(name, writeSoFar, { capture: true, signal: leaving.signal });
   page.addEventListener("visibilitychange", () => { if (page.visibilityState === "hidden") writeSoFar(); }, { capture: true, signal: leaving.signal });

@@ -32,14 +32,17 @@ type Open = {
 
 export function CaptionHost({ editor }: { editor: Editor | null }) {
   const [open, setOpen] = useState<Open | null>(null);
+  /** Refused words live only in their window: the click that brought it up must not open another over it. */
+  const holds = useRef(false);
+  const close = () => { holds.current = false; setOpen(null); };
   useEffect(() => {
     if (!editor || editor.isDestroyed) return undefined;
     const dom = editor.view.dom;
     const show = (pos: number, field: CaptionField | undefined, left: number | null, at: { x: number; y: number } | null = null) => {
-      const node = editor.isEditable ? editor.state.doc.nodeAt(pos) : null;
+      const node = editor.isEditable && !holds.current ? editor.state.doc.nodeAt(pos) : null;
       if (!node || !isCaptionKind(node.type.name)) return;
       // A table's title and source are written on the sheet; the window is for the rest (where the text mentions it).
-      if (field && isInlineField(node, field) && writeCaptionInPlace(editor, pos, field, at, (refused, where, table) => setOpen({ pos: where, node: table, field, left, refused }))) return;
+      if (field && isInlineField(node, field) && writeCaptionInPlace(editor, pos, field, at, (refused, where, table) => { holds.current = true; setOpen({ pos: where, node: table, field, left, refused }); })) return;
       setOpen({ pos, node, field: field ?? captionFields(node)[0]!, left });
     };
     const onClick = (event: MouseEvent) => {
@@ -57,7 +60,7 @@ export function CaptionHost({ editor }: { editor: Editor | null }) {
     return () => { dom.removeEventListener("click", onClick); dom.removeEventListener(CAPTION_EVENT, onAsk); };
   }, [editor]);
   if (!editor || editor.isDestroyed || !open) return null;
-  return <CaptionWindow key={`${open.pos}:${open.field}`} editor={editor} open={open} onClose={() => setOpen(null)} />;
+  return <CaptionWindow key={`${open.pos}:${open.field}`} editor={editor} open={open} onClose={close} />;
 }
 
 function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; onClose: () => void }) {
