@@ -68,8 +68,9 @@
 }
 @media (pointer: fine) and (min-width: 1051px) {
   :root[data-editor-look] { --target: var(--target-dense); }
-  /* `.btn` in the prototype is medium weight; the 600 of @ductura/ui reads as a call to action. */
-  :root[data-editor-look] [data-tone="quiet"],
+  /* `.btn` in the prototype is medium weight; the 600 of @ductura/ui reads as a call to action. The left column's rows
+     (LeftRailLayouts.module.css .row) have the sample's own weight. */
+  :root[data-editor-look] [data-tone="quiet"]:not(:where([data-rail-open], [data-rail-back])),
   :root[data-editor-look] [data-tone="secondary"] { font-weight: 500; }
 }
 
