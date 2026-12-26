@@ -94,6 +94,7 @@ export async function readTimeMachineComparison(documentId: string, from: number
     if (!result.ok) {
       return { kind: result.status === 401 ? "signedOut" : result.status === 404 ? "notFound" : "unavailable" };
     }
+    if (result.body.from !== from || result.body.to !== to) return { kind: "unavailable" };
     return {
       kind: "ready",
       blocks: result.body.blocks.map((block) => ({
