@@ -61,6 +61,24 @@ export const bibliographyStudentHr = {
   // Import.
   importTitle: "Uvoz literature",
   importIntro: "Zalijepite zapise ili odaberite datoteku u obliku BibTeX, RIS, CSL JSON ili EndNote XML.",
+  plainList: "Zalijepljeni popis literature",
+  backToFile: "Povratak na uvoz datoteke",
+  listHelp: "Za svaku knjigu ili članak jednog autora unesite zaseban redak. Primjeri su „Primjer, A. (2022). Naslov. Grad: Nakladnik.” i „Primjer, A. (2023). Naslov. Časopis, 4(2), 5–9.”",
+  checkList: "Provjeri popis",
+  listLimit: "Provjerite najviše 500 redaka odjednom.",
+  listStale: "Rad je promijenjen. Ponovno provjerite popis.",
+  listNote: "Označite izvore za uvoz. Broj mogućih navoda temelji se na obliku (Prezime, godina). Tekst rada i navodi ostaju nepromijenjeni.",
+  listProblem: {
+    duplicate: "Naslov i godina već postoje u radu ili na popisu.",
+    unrecognized: "Provjerite oblik zapisa prema primjerima.",
+    invalid: "Provjerite podatke o izvoru.",
+  },
+  listHint: (book: boolean, n: number, ambiguous: boolean) =>
+    (book ? "Knjiga. " : "Članak. ") + "Mogućih navoda u tekstu: " + n + "." +
+    (n && ambiguous ? " Više izvora ima isto prezime i godinu. Provjerite navode zasebno." : ""),
+  listCapacity: (n: number) => `Preostali broj izvora koje možete dodati: ${n}.`,
+  listAdded: (n: number) => `Dodano izvora: ${n}. Tekst rada ostao je nepromijenjen.`,
+  addSelected: (n: number) => `Uvezi označeno (${n})`,
   importText: "Zapisi izvora",
   importFile: "Datoteka s izvorima",
   importClear: "Ukloni datoteku",
