@@ -16,6 +16,7 @@ import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
+import type { ReplaySession } from "@/client/replay";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
@@ -24,7 +25,7 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-export default function StudentReplay({ documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: { /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
+export default function StudentReplay({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -47,6 +48,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   return (
     <>
       {body}
+      {outcome.kind === "ok" && Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>
