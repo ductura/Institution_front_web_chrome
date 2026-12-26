@@ -121982,6 +121982,70 @@
     }
   },
   {
+    "route": "student.qual-code.patch",
+    "name": "moved-with-parent",
+    "request": {
+      "params": {
+        "id": "00000000-0000-4000-8000-00000000c102"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "parentId": "00000000-0000-4000-8000-00000000c101"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "id": "00000000-0000-4000-8000-00000000c102",
+        "name": "Odnos s mentoricom",
+        "description": "Odlomci o odnosu s mentorom.",
+        "order": 2,
+        "parentId": "00000000-0000-4000-8000-00000000c101"
+      }
+    }
+  },
+  {
+    "route": "student.qual-code.patch",
+    "name": "moved-without-parent-null",
+    "request": {
+      "params": {
+        "id": "00000000-0000-4000-8000-00000000c102"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "parentId": null
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "id": "00000000-0000-4000-8000-00000000c102",
+        "name": "Odnos s mentoricom",
+        "description": "Odlomci o odnosu s mentorom.",
+        "order": 2,
+        "parentId": null
+      }
+    }
+  },
+  {
     "route": "student.qual-codes.get",
     "name": "listed",
     "request": {
@@ -122067,6 +122131,72 @@
         "messageKey": "errors.unavailable",
         "status": 503,
         "requestId": "00000000-0000-4000-8000-000000007101"
+      }
+    }
+  },
+  {
+    "route": "student.qual-codes.get",
+    "name": "listed-with-parent",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "codes": [
+          {
+            "id": "00000000-0000-4000-8000-00000000c101",
+            "name": "Odnos prema mentoru",
+            "description": "Odlomci o odnosu s mentorom.",
+            "order": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000c102",
+            "name": "Vrijeme i rokovi",
+            "description": "",
+            "order": 2,
+            "parentId": "00000000-0000-4000-8000-00000000c101"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "student.qual-codes.get",
+    "name": "listed-without-parent-null",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "codes": [
+          {
+            "id": "00000000-0000-4000-8000-00000000c101",
+            "name": "Odnos prema mentoru",
+            "description": "Odlomci o odnosu s mentorom.",
+            "order": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000c102",
+            "name": "Vrijeme i rokovi",
+            "description": "",
+            "order": 2,
+            "parentId": null
+          }
+        ]
       }
     }
   },
@@ -122614,6 +122744,66 @@
         "messageKey": "errors.conflict",
         "status": 409,
         "requestId": "00000000-0000-4000-8000-000000007114"
+      }
+    }
+  },
+  {
+    "route": "student.qual-codes.post",
+    "name": "created-with-parent",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "name": "Vrijeme i rokovi",
+        "parentId": "00000000-0000-4000-8000-00000000c101"
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "id": "00000000-0000-4000-8000-00000000c102",
+        "name": "Vrijeme i rokovi",
+        "description": "",
+        "order": 2,
+        "parentId": "00000000-0000-4000-8000-00000000c101"
+      }
+    }
+  },
+  {
+    "route": "student.qual-codes.post",
+    "name": "created-without-parent-null",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-studenta-kodiranje-0000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "name": "Vrijeme i rokovi",
+        "parentId": null
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "id": "00000000-0000-4000-8000-00000000c102",
+        "name": "Vrijeme i rokovi",
+        "description": "",
+        "order": 2,
+        "parentId": null
       }
     }
   },
