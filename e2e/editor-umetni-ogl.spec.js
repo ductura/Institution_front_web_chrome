@@ -10,11 +10,11 @@ import { app, webOrigin } from './sistem/stog';
 import { dismissGuide, openDemoAssignment, signInThroughPreloader } from './sistem/student';
 
 const editorOf = (page) => page.getByRole('textbox', { name: 'Tekst rada', exact: true });
-const toolbarOf = (page) => page.getByRole('toolbar', { name: 'Oblikovanje teksta' });
+import { clickBarTool } from '../packages/app/e2e/fixtures/bar-tool';
 
 /** Umetni is the sample's palette dialog: its commands are buttons. */
 async function chooseInsert(page, item) {
-  await toolbarOf(page).getByRole('button', { name: 'Umetni', exact: true }).click();
+  await clickBarTool(page, 'insert', /^Umetni\b/u);
   await page.getByRole('dialog', { name: 'Umetni', exact: true }).getByRole('button', { name: item }).click();
 }
 

@@ -87,6 +87,8 @@ export function createTableView(deps: TableViewDeps) {
       else if (!fields().title) table.caption.setAttribute("data-empty-caption", EMPTY_TITLE);
       if (dom.querySelector("[data-table-source]")) return;
       const source = place("p", EMPTY_SOURCE);
+      // Keep focus within the table between pressing the empty source and opening its editor.
+      source.tabIndex = -1;
       source.setAttribute("data-table-source", "");
       table.after(source);
     }
