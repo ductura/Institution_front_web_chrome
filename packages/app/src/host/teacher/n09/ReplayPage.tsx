@@ -1600,7 +1600,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   const crumb = useTaskCrumb(documentId, readCrumb);
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} checking={outcome.checking} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")

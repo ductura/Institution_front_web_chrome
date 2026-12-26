@@ -2681,6 +2681,8 @@ export const hr = {
     purpose: "Služi razgovoru o radu, ne ocjeni.",
     sameView: "Isti prikaz vidi i Vaš mentor.",
     loading: "Učitavam promjene rada.",
+    checkedLabel: "Provjera zapisa",
+    checked: "Provjereno je {percent} % zapisa.",
     empty: "Nema zabilježenih promjena.",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     offline: "Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.",

@@ -7,6 +7,7 @@ import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
 import { runReplay } from "./replay-run";
+import type { ReplayProgress } from "./replay-timeline";
 
 export type SubmittedReplayTarget = {
   assignmentId: string;
@@ -38,7 +39,7 @@ export async function loadSubmittedReplay(
 export async function loadTeacherReceiptReplay(
   documentId: string, revision: number, current: () => boolean,
   fetchImpl: typeof browserTransport = browserTransport, opened?: SubmittedReplayTarget,
-  showBeginning?: ShowBeginning,
+  showBeginning?: ShowBeginning, progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -51,7 +52,7 @@ export async function loadTeacherReceiptReplay(
     if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId)) return unavailable;
     return await loadSubmittedVersion(documentId, revision, receipt,
       { role: "teacher", assignmentId: work.assignmentId, studentId: work.studentId },
-      current, fetchImpl, showBeginning, opened?.document);
+      current, fetchImpl, showBeginning, opened?.document, progress);
   } catch {
     return unavailable;
   }
@@ -64,7 +65,7 @@ export async function loadTeacherReceiptReplay(
  */
 export async function loadSubmittedVersion(
   documentId: string, revision: number, receipt: SubmissionReceipt, scope: HistoryScope, current: () => boolean,
-  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string,
+  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string, progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -78,7 +79,7 @@ export async function loadSubmittedVersion(
       chosen = read.receipt;
     }
     if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
-    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier);
+    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
   } catch {
     return unavailable;
   }
@@ -88,7 +89,7 @@ export async function loadSubmittedVersion(
  * `earlier` says that the record may go on after that head; what follows it is left out. */
 async function loadReceiptReplay(
   documentId: string, revision: number, receipt: SubmissionReceipt, current: () => boolean,
-  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean,
+  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean, progress: ReplayProgress | undefined,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -102,7 +103,7 @@ async function loadReceiptReplay(
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
     if (record.head?.segmentHash !== head) return unavailable;
-    const player = await runReplay(record);
+    const player = await runReplay(record, progress);
     if (!current()) return ended;
     if (!player.ok) return refusalOf(player, record);
     if (player.end !== "complete") return unavailable;
