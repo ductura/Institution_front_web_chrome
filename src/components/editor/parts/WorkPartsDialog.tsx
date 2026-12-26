@@ -4,8 +4,9 @@ import { useRef, useState } from "react";
 
 // ED-PARITET-STUDENT: the sample's window and its rows of "Struktura rada".
 import { OglPick } from "../../../../packages/app/src/host/editor/ogl-naredbe-b/OglRow";
-import { OglButton, OglField, OglFoot, OglModal, OglNote, oglStyles } from "../ogl-modal/OglModal";
+import { OglButton, OglEntry, OglField, OglFoot, OglModal, OglNote, oglStyles } from "../ogl-modal/OglModal";
 import { workPartsMessages as t } from "./messages.hr";
+import { notationHr } from "../../../../packages/app/src/host/editor/notation/messages.hr";
 
 type TextPart = { readonly enabled: boolean; readonly text: string };
 export type WorkTextPart = "declaration" | "acknowledgments" | "biography";
@@ -26,11 +27,13 @@ type WorkPartsDialogProps = {
   initialPart?: ContextualWorkPart | null;
   requiresConfirmation?: (parts: WorkParts) => boolean;
   onApply: (parts: WorkParts) => boolean;
+  /** TEH-7: opens "Popis oznaka" over this window. */
+  onOpenNotation?: () => void;
   onClose: () => void;
 };
 
 /** Mount on opening. Edits remain a draft until the work accepts the whole change. */
-export function WorkPartsDialog({ value, declarationTemplate, initialPart, requiresConfirmation, onApply, onClose }: WorkPartsDialogProps) {
+export function WorkPartsDialog({ value, declarationTemplate, initialPart, requiresConfirmation, onApply, onOpenNotation, onClose }: WorkPartsDialogProps) {
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
@@ -78,6 +81,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
       {textPart("acknowledgments", t.acknowledgments, t.acknowledgmentsText)}
       {toggle("abbreviations")}
+      {onOpenNotation && <OglEntry icon="Hash" title={notationHr.title} small={notationHr.entry} onClick={onOpenNotation} />}
       {toggle("romanNumerals")}
       <h3>{t.back}</h3>
       {toggle("endnotes")}
