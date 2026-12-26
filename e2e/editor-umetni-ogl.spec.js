@@ -42,10 +42,11 @@ if (process.env.DUCTURA_STOG === '1') {
       await typeParagraph(page, 'Ogledni odlomak prije tablice');
       await chooseInsert(page, /^Tablica/);
       const insert = page.getByRole('dialog', { name: 'Tablica', exact: true });
-      await insert.getByLabel(/^Broj redaka/).fill('2');
-      await insert.getByLabel(/^Broj stupaca/).fill('2');
-      await insert.getByRole('button', { name: 'Dodaj tablicu', exact: true }).click();
+      await insert.locator('[data-square="2,2"]').click();
+      await expect(insert).toHaveCount(0);
       const table = editorOf(page).locator('table').last();
+      await expect(table.locator('th').first()).toBeFocused();
+      await expect(table.locator('tr').first().locator('th, td')).toHaveCount(2);
       await expect(table.locator('tr')).toHaveCount(2);
 
       await table.locator('td, th').first().click();
