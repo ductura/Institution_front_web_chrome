@@ -23,7 +23,7 @@ import { selectedRange, selectInBlock } from "@/components/teacher/selection";
 import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
 import { commentDrafts } from "../comments/comment-drafts";
-import { useUnsentSource } from "../unsent/unsent-source";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
