@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { RowAction } from "../calm";
+import { RowAction, besideRetry } from "../calm";
 import { EmptyState } from "../empty-state";
 import styles from "./PageState.module.css";
 
@@ -30,7 +30,7 @@ export function PageState(props: PageStateProps) {
   }
   return (
     <div className={styles.failed}>
-      <p role="alert" className={styles.text}>{props.text}</p>
+      <p role="alert" className={styles.text}>{besideRetry(props.text)}</p>
       <RowAction onClick={props.onRetry}>{props.retryLabel}</RowAction>
     </div>
   );

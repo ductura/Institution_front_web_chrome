@@ -42,6 +42,13 @@ describe("LoadAlert (A2)", () => {
     expect(html).toMatch(/<a class="[^"]+" href="\/aplikacija\/radovi">Pokušaj ponovno<svg [^>]*aria-hidden="true".*<\/svg><\/a>/);
   });
 
+  it("leaves the closing 'Pokušajte ponovno.' to the action beside it, and keeps it where there is none", () => {
+    const body = "Popis trenutačno nije dostupan. Pokušajte ponovno.";
+    const withRetry = renderToStaticMarkup(createElement(LoadAlert, { body, retry: { label: "Pokušaj ponovno", onRetry: () => undefined } }));
+    expect(withRetry).toContain("<p>Popis trenutačno nije dostupan.</p>");
+    expect(renderToStaticMarkup(createElement(LoadAlert, { body }))).toContain(`<p>${body}</p>`);
+  });
+
   it("reads again through a button styled as the same link when the caller passes a callback", () => {
     const html = renderToStaticMarkup(createElement(LoadAlert, { body: "Nije moguće učitati.", retry: { label: "Pokušaj ponovno", onRetry: () => undefined } }));
     expect(html).toMatch(/<button type="button" class="[^"]+">Pokušaj ponovno<svg [^>]*aria-hidden="true".*<\/svg><\/button>/);

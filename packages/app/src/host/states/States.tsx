@@ -1,7 +1,7 @@
 // WEB-DIZ-S-ZAJEDNICKO (Ductus#2059 c.7214951129, dio A): the shared states the student screens
 // (WEB-DIZ-S02-S05, S06-S42, S08) take over. Only the foundation: no page uses them yet.
 // Every text comes from the caller's catalogue, so the states carry no wording of their own.
-import { RowAction } from "@ductura/ui";
+import { RowAction, besideRetry } from "@ductura/ui";
 import { createElement as h, type ReactNode } from "react";
 
 import styles from "./States.module.css";
@@ -26,7 +26,7 @@ export type LoadAlertProps = {
  * form or a save, so it keeps the error colour. Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
  */
 export function LoadAlert({ title, body, retry }: LoadAlertProps) {
-  const says = [title === undefined ? null : h("p", { key: "title", className: styles.title }, title), h("p", { key: "body" }, body)];
+  const says = [title === undefined ? null : h("p", { key: "title", className: styles.title }, title), h("p", { key: "body" }, retry === undefined ? body : besideRetry(body))];
   if (retry === undefined) return h("div", { role: "alert", className: styles.alert }, says);
   const busy = "href" in retry ? undefined : retry.busy;
   // The key makes a new alert of every failure, so a repeated one is announced again.

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -65,7 +66,7 @@ describe("N-14 teacher interview page (WEB-DIZ-B-N14)", () => {
   it("a load error is a role=alert frame with the retry link; 404 and 401 are not read errors", async () => {
     const fail = (kind: "unavailable" | "notFound" | "signedOut"): InterviewTeacherPort => ({ ...fakeTeacherPort(), read: async () => ({ kind }) });
     const unavailable = await mount(fail("unavailable"));
-    expect(unavailable.querySelector('[role="alert"]')?.textContent).toContain(text.unavailable);
+    expect(unavailable.querySelector('[role="alert"]')?.textContent).toContain(besideRetry(text.unavailable));
     expect(button(unavailable, text.retry)).toBeDefined();
     act(() => root?.unmount()); document.body.innerHTML = "";
     const missing = await mount(fail("notFound"));
