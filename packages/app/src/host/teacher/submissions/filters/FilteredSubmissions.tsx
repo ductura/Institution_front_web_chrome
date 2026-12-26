@@ -6,6 +6,7 @@ import { Button, SegmentedControl, Select } from "@ductura/ui";
 import type { SubmittedRow, TeacherSubmissionsPort } from "../../../../../../../src/client/teacher-submissions";
 import { filtersMessages as text } from "./messages.hr";
 import type { FilterFacts, ReadFacts } from "./port";
+import styles from "./filters.module.css";
 
 export type Filter = "submitted" | "late" | "missing" | "graded";
 export type Order = "oldest" | "newest";
@@ -74,8 +75,10 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
   return (
     <>
       <div role="group" aria-label={text.group} data-testid="predaje-filtri">
-        <SegmentedControl label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)}
-          options={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: label(value) }))} />
+        <div className={styles.bar}>
+          <SegmentedControl label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)}
+            options={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: label(value) }))} />
+        </div>
         <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
           options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
       </div>

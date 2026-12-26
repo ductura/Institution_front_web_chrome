@@ -2,3 +2,6 @@
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding-block: 6px; border-block-end: 1px solid var(--rule-2); }
 .row > span { min-width: 0; overflow-wrap: anywhere; }
 .row > a { min-block-size: 44px; align-content: center; }
+.today { display: grid; gap: 12px; margin-block-end: 16px; }
+.today h2, .today h3, .today p { margin: 0; }
+.today > button { justify-self: start; }

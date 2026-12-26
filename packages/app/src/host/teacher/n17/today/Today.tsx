@@ -86,7 +86,7 @@ export default function Today({ port }: { port: TodayPort }) {
     );
   }
   return (
-    <section aria-label={text.title} data-testid="today">
+    <section className={styles.today} aria-label={text.title} data-testid="today">
       <h2>{text.title}</h2>
       {body}
     </section>
