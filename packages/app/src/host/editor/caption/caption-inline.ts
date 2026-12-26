@@ -9,7 +9,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { CAPTION_EDIT, chooseText } from "../../../../../editor-core/src/editor/table-view";
 import { WORK_TEXT_FIELD } from "../../../../../editor-core/src/editor/paste-claim";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
-import { captionPlace, captionValues, saveCaption, type CaptionValues } from "./caption-edit";
+import { captionPlace, captionValues, isSheetCleared, saveCaption, type CaptionValues } from "./caption-edit";
 import { captionHr as t } from "./messages.hr";
 
 export type InlineField = "title" | "source";
@@ -87,7 +87,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   let done = false;
   /** What the work holds of this line: the words as last written into it, and the stored text they became. */
   let written = words, kept: string | null = null;
-  let writing = false;
+  let writing = false, composing = false;
   let pause: ReturnType<typeof setTimeout> | undefined;
   const leaving = new AbortController();
   const holds = (one: PmNode) => captionValues(one)[field] ?? "";
@@ -95,7 +95,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
   const write = (text: string): boolean => {
     const now = table();
     // Words that went away with their table are not in the work any more, nor are those another hand has replaced.
-    if (text.trim() === written.trim() && (now ? holds(now.node) === (kept ?? stored) : kept === null)) return true;
+    if (text.trim() === written.trim() && (kept === null || (now !== null && holds(now.node) === kept))) return true;
     if (!now) return false;
     writing = true;
     try {
@@ -106,7 +106,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     return true;
   };
   const writeSoFar = () => { clearTimeout(pause); if (!done && !editor.isDestroyed) write(line.textContent ?? ""); };
-  const stop = () => { clearTimeout(pause); leaving.abort(); editor.off("transaction", follow); editor.off("update", follow); editor.off("destroy", closing); };
+  const stop = () => { clearTimeout(pause); leaving.abort(); editor.off("transaction", follow); editor.off("update", follow); editor.off("destroy", closing); locked.disconnect(); };
   /** The editor goes away with the line open (another page of the app): the letters since the last pause go in first. */
   const closing = () => { writeSoFar(); stop(); };
   /** Ends the writing; the words go into the work unless they are the ones that stood there. */
@@ -114,6 +114,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     if (done) return true;
     done = true;
     stop();
+    if (isSheetCleared(editor)) return true;
     const text = line.textContent ?? "";
     // First the line as it was: the sheet draws the new words itself.
     if (place.contains(line) && !editor.isDestroyed) showAgain();
@@ -138,7 +139,7 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     const now = table();
     if (now === null || !line.isConnected || !editor.isEditable) { end(true); return; }
     const text = line.textContent ?? "", value = holds(now.node);
-    if (writing || value === (kept ?? stored) || text.trim() !== written.trim()) return;
+    if (writing || composing || value === (kept ?? stored) || text.trim() !== written.trim()) return;
     stored = value;
     kept = null;
     words = written = partsOf(place, field, value).words;
@@ -149,9 +150,11 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     empty();
     if (page.activeElement === line) caretInto(line, null);
   };
+  const locked = new MutationObserver(() => { if (!done && !editor.isDestroyed) follow(); });
   editor.on("transaction", follow);
-  // Tiptap's setEditable announces "update", not a transaction.
+  // Tiptap's setEditable announces "update", or nothing at all (the lock of the work): then only its attribute tells.
   editor.on("update", follow);
+  locked.observe(editor.view.dom, { attributes: true, attributeFilter: ["contenteditable"] });
   editor.on("destroy", closing);
   // Before the work's own listeners, which save what it holds and ask whether to leave.
   for (const name of ["beforeunload", "pagehide"]) page.defaultView?.addEventListener(name, writeSoFar, { capture: true, signal: leaving.signal });
@@ -194,6 +197,8 @@ export function writeCaptionInPlace(editor: Editor, pos: number, field: InlineFi
     caretInto(line, null);
   };
   const undo = () => step(past, ahead), redo = () => step(ahead, past);
+  line.addEventListener("compositionstart", () => { composing = true; });
+  line.addEventListener("compositionend", () => { composing = false; });
   // Letters of one word are one step, as in the work itself.
   line.addEventListener("input", (event) => changed(event instanceof InputEvent && event.inputType === "insertText" && /\S/u.test(event.data ?? "")));
   // The page's own menu asks the browser for it.

@@ -13,6 +13,7 @@ import { imageViewPlugin } from "../image/image-view";
 import { goBack, goForward } from "@/components/editor/crossref/jump-trail";
 import { CaptionHost } from "./CaptionHost";
 import { askForCaption } from "./caption-edit";
+import { startFreshHistory } from "../../../../../editor-core/src/editor/history";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame = (cb) => { cb(); return 0; };
@@ -394,14 +395,37 @@ describe("CaptionHost", () => {
     expect(attrs("table").title).toBe("Novi naslov");
   });
 
-  it("ends the writing when the work is closed for writing, and keeps the words in the window", async () => {
+  it.each([["with an event", true], ["silently, as the lock of the work does", false]])("ends the writing when the work is closed for writing %s, and keeps the words in the window", async (_name, announced) => {
     await render();
     await click('[data-atom="table"] caption');
     await write("Novi naslov");
-    await act(async () => { editor.setEditable(false); });
+    await act(async () => { editor.setEditable(false, announced); });
     expect(line()).toBeNull();
     expect(attrs("table").title).toBe("Stari naslov");
     expect(inputs()[0]!.value).toBe("Novi naslov");
+  });
+
+  it.each([["the line", "Moje riječi"], ["the window with refused words", "Moje\u202e riječi"]])("shows nothing of the work once the session has ended with %s open", async (_name, words) => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write(words);
+    if (words.includes("\u202e")) { await key("Enter"); expect(windowOf()).not.toBeNull(); }
+    // What the provider does when the session ends, also in another tab.
+    await act(async () => { editor.setEditable(false, false); startFreshHistory(editor.view, "empty"); });
+    expect(windowOf()).toBeNull();
+    expect(document.body.textContent).not.toContain("riječi");
+    expect(document.body.querySelectorAll("input")).toHaveLength(0);
+  });
+
+  it("does not put the old title over another hand's when a letter was typed and taken away", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await write("Stari naslovi");
+    await act(async () => { byAnother({ title: "Tuđi naslov" }); });
+    await write("Stari naslov");
+    await key("Enter");
+    expect(attrs("table").title).toBe("Tuđi naslov");
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Tuđi naslov");
   });
 
   it("shows the written source also when the table is drawn anew under it", async () => {

@@ -16,7 +16,7 @@ import marks from "../marks/Marks.module.css";
 import { Foot } from "../shell/sample-parts";
 import sheet from "../shell/ogl-dialog.module.css";
 import {
-  CAPTION_EVENT, captionAt, captionFields, captionLimit, captionPlace, captionValues, isCaptionKind, saveCaption,
+  CAPTION_EVENT, captionAt, captionFields, captionLimit, captionPlace, captionValues, isCaptionKind, isSheetCleared, saveCaption,
   type CaptionEventDetail, type CaptionField, type CaptionKind, type CaptionValues,
 } from "./caption-edit";
 import { isInlineField, writeCaptionInPlace } from "./caption-inline";
@@ -55,12 +55,14 @@ export function CaptionHost({ editor }: { editor: Editor | null }) {
       const { pos, field } = (event as CustomEvent<CaptionEventDetail>).detail;
       show(pos, field, null);
     };
+    const onTransaction = () => { if (isSheetCleared(editor)) { holds.current = false; setOpen(null); } };
+    editor.on("transaction", onTransaction);
     dom.addEventListener("click", onClick);
     dom.addEventListener(CAPTION_EVENT, onAsk);
-    return () => { dom.removeEventListener("click", onClick); dom.removeEventListener(CAPTION_EVENT, onAsk); };
+    return () => { editor.off("transaction", onTransaction); dom.removeEventListener("click", onClick); dom.removeEventListener(CAPTION_EVENT, onAsk); };
   }, [editor]);
   if (!editor || editor.isDestroyed || !open) return null;
-  return <CaptionWindow key={`${open.pos}:${open.field}`} editor={editor} open={open} onClose={close} />;
+  return <CaptionWindow key={`${open.pos}:${open.field}:${open.refused ? "refused" : ""}`} editor={editor} open={open} onClose={close} />;
 }
 
 function CaptionWindow({ editor, open, onClose }: { editor: Editor; open: Open; onClose: () => void }) {
