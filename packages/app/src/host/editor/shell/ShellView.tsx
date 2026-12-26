@@ -9,6 +9,7 @@ import { TopBarButton, TopBarSlot, TopBarToolsSlot } from "../../../../../../src
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { EditorShortcutListHost } from "../shortcuts/EditorShortcutListHost";
+import { followSimpleView } from "../reading-settings/simple-view";
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "./outline-only";
 import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
@@ -44,12 +45,14 @@ export function ShellView({ children, editable = true, historyAvailable = true }
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
   useEffect(() => {
     const clearEditorLook = markEditorLook(document.documentElement);
+    const stopSimpleView = followSimpleView(document.documentElement);
     const stopScale = followEditorScale();
     const shellClass = prototype.proto;
     if (shellClass) document.body.classList.add(shellClass);
     return () => {
       if (shellClass) document.body.classList.remove(shellClass);
       stopScale();
+      stopSimpleView();
       clearEditorLook();
     };
   }, []);
