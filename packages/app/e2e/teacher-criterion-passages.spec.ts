@@ -3,12 +3,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import type { TestInfo } from "@playwright/test";
+
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { axe, setTheme } from "./a11y/check";
 import { openWorkFolds } from "./fixtures/folds";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 
 const SHOTS = process.env.CRITERION_SHOTS;
 const vectors = JSON.parse(readFileSync(new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8")) as typeof ContractVectors;
@@ -25,10 +27,14 @@ const snapshot = canonicalizeJcs(manuscript as never);
 const etag = `"${createHash("sha256").update(snapshot).digest("hex")}"`;
 const LEVELS = ["Slabo", "Dobro", "Izvrsno"].map((label) => ({ label, descriptor: "Ogledni opis." }));
 
+// Linked paragraphs that have left the work, as many as a criterion takes.
+const gone = Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-0000000006${10 + i}`);
+
+// Three tests a width, not one: each opens the work anew, and together they came to the 30 s limit on a slow runner.
 for (const width of [1440, 360]) {
-  test(`the teacher links paragraphs to a criterion, ${width} px`, async ({ page }, info) => {
+  const prepare = async (page: Page, info: TestInfo, linked: string[] = []) => {
     await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
-    let passages: string[] = [];
+    let passages = linked;
     let down = false;
     const aid = () => ({ criterionId: "tema", passages, examples: [] });
     const puts: string[][] = [];
@@ -62,9 +68,15 @@ for (const width of [1440, 360]) {
       if (width === 360) await page.getByRole("navigation", { name: "Dijelovi radnog prostora" }).getByRole("button", { name: "Provjera" }).click();
       await openWorkFolds(page);
     };
+    const dialog = page.getByRole("dialog", { name: "Odlomci uz kriterij Tema rada" });
+    const list = page.getByRole("list", { name: "Odlomci uz kriterij Tema rada" });
+    return { check, open, dialog, list, puts, setDown: (value: boolean) => { down = value; } };
+  };
+
+  test(`the teacher links paragraphs to a criterion, ${width} px`, async ({ page }, info) => {
+    const { check, open, dialog, list, puts } = await prepare(page, info);
     await open();
     await page.getByRole("button", { name: "Dodaj odlomke uz kriterij Tema rada" }).press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Odlomci uz kriterij Tema rada" });
     await dialog.getByRole("checkbox", { name: `3. ${TEXTS[2]}` }).press("Space");
     await dialog.getByLabel("Pronađi odlomak").fill("UVOD");
     await expect(dialog.getByRole("checkbox")).toHaveCount(1);
@@ -78,16 +90,16 @@ for (const width of [1440, 360]) {
     await expect(dialog).toHaveCount(0);
     expect(puts).toEqual([[ids[2], ids[0]]]);
     await open();
-    const list = page.getByRole("list", { name: "Odlomci uz kriterij Tema rada" });
     // In the order of the work, not of the choosing.
     await expect(list.getByRole("listitem")).toHaveText([new RegExp(TEXTS[0]!), new RegExp(TEXTS[2]!)]);
     await list.scrollIntoViewIfNeeded();
     await check("oc50-popis");
     await expect(list.getByRole("link", { name: "Nastanak odlomka 3" })).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${WORK}/reprodukcija?odlomak=${ids[2]}`);
+  });
 
-    // A linked paragraph that has left the work: found by no search, still listed, and with a full list still taken off.
-    const gone = Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-0000000006${10 + i}`);
-    passages = gone;
+  // Found by no search, still listed, and with a full list still taken off.
+  test(`a linked paragraph that has left the work can be taken off, ${width} px`, async ({ page }, info) => {
+    const { check, open, dialog, puts } = await prepare(page, info, gone);
     await open();
     await page.getByRole("button", { name: "Uredi odlomke uz kriterij Tema rada" }).press("Enter");
     await dialog.getByLabel("Pronađi odlomak").fill("nema ga");
@@ -98,15 +110,17 @@ for (const width of [1440, 360]) {
     await check("oc50-nestali");
     await dialog.getByRole("button", { name: "Spremi" }).press("Enter");
     await expect(dialog).toHaveCount(0);
-    expect(puts.at(-1)).toEqual([...gone.slice(1), ids[1]]);
+    expect(puts).toEqual([[...gone.slice(1), ids[1]]]);
+  });
 
-    // A failed read says so and can be tried again.
-    down = true;
+  test(`a failed read of the paragraphs says so and can be tried again, ${width} px`, async ({ page }, info) => {
+    const { open, list, setDown } = await prepare(page, info, gone);
+    setDown(true);
     await open();
     const failed = page.getByRole("status").filter({ hasText: "Odlomci uz kriterije trenutačno nisu dostupni." });
     await expect(failed).toBeVisible();
-    down = false;
+    setDown(false);
     await failed.getByRole("button", { name: "Pokušaj ponovno" }).press("Enter");
-    await expect(page.getByRole("list", { name: "Odlomci uz kriterij Tema rada" }).getByRole("listitem")).toHaveCount(20);
+    await expect(list.getByRole("listitem")).toHaveCount(20);
   });
 }
