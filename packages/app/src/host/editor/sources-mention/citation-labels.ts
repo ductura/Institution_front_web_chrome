@@ -43,7 +43,7 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
 
 export const citationLabelKey = new PluginKey("citationLabels");
 
-type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
+export type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
 
 /** What a citation put at `range` would read as in the text, with the style the sheet shows; null when that is not known. */
 export function citationPreview(state: EditorState, range: NonNullable<ReturnType<typeof citationRange>>, sourceId: string, page: string, via: string): { text: string; styleName: string | null } | null {
