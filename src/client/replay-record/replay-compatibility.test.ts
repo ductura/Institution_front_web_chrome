@@ -54,8 +54,8 @@ it.each([
   const nodeId = "00000000-0000-4000-8000-000000000000";
   const evidence = { evidenceKind: "observed", blockIds: [nodeId] };
   expect(player.entries).toEqual([
-    { entry: "change", change: { ...evidence, index: 1, kind: "insert", source, segment: 0 } },
-    { entry: "change", change: { ...evidence, index: 2, kind: "format", source: "editor", segment: version === 4 ? 1 : 0 } },
+    { entry: "change", change: { ...evidence, index: 1, sequence: 1, kind: "insert", source, segment: 0 } },
+    { entry: "change", change: { ...evidence, index: 2, sequence: 2, kind: "format", source: "editor", segment: version === 4 ? 1 : 0 } },
   ]);
   const attrs = { nodeId, ...(version >= 4 && { variantGroup: null }), ...(version === 5 && { align: null, indent: null }) };
   const word = { type: "text", text };
