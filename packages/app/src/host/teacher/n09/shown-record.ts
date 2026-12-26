@@ -75,7 +75,10 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
   for (const c of changes) {
     if (joined.has(c.index)) {
       const lead = shownChanges[shownChanges.length - 1]!;
-      shownChanges[shownChanges.length - 1] = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      const combined = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      // The label describes all steps shown together, including those that only assign an identifier.
+      if (combined.evidenceKind !== c.evidenceKind) delete combined.evidenceKind;
+      shownChanges[shownChanges.length - 1] = combined;
       last[last.length - 1] = c.index;
     } else {
       shownChanges.push({ ...c, index: shownChanges.length + 1 });
