@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 // WEB-GDOCS: the buttons and dialogs over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown>, signedOut: false }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
 const insert = vi.hoisted(() => vi.fn(() => true));
 vi.mock("../import/insert-imported", () => ({ insertImported: insert }));
 
@@ -39,7 +39,7 @@ const all = () => [...document.body.querySelectorAll("button")];
 const button = (text: string) => all().find((b) => b.textContent === text) ?? all().find((b) => b.textContent?.startsWith(text));
 async function mount(answers: Record<string, unknown>) {
   const calls: { id: string; input: unknown }[] = [];
-  const api = (async (id: string, input: unknown) => { calls.push({ id, input }); return answers[id]; }) as never;
+  const api = (async (id: string, input: unknown) => { calls.push({ id, input }); return ({ "work.checkpoints.post": ok({ outcome: "saved", revision: 1 }), ...answers })[id]; }) as never;
   act(() => root.render(h(GdocsHost, { documentId: D, call: api })));
   await settle();
   return calls;
@@ -157,6 +157,7 @@ describe("GdocsHost", () => {
       "gdocs.status.get": status(true, true),
       "work.cloud-imports.versions.get": VERSIONS,
       "work.cloud-imports.versions.post": PREVIEW,
+      "work.checkpoints.post": ok({ outcome: "saved", revision: 1 }),
     };
     const api = (async (id: string) => (id === "work.imports.confirm.post" ? pending : answers[id])) as never;
     act(() => root.render(h(GdocsHost, { documentId: D, call: api })));
@@ -183,6 +184,7 @@ describe("GdocsHost", () => {
       "gdocs.status.get": status(true, true),
       "work.cloud-imports.versions.get": VERSIONS,
       "work.cloud-imports.versions.post": PREVIEW,
+      "work.checkpoints.post": ok({ outcome: "saved", revision: 1 }),
     };
     const api = (async (id: string) => (id === "work.imports.confirm.post" ? pending : answers[id])) as never;
     const render = () => act(() => root.render(h(GdocsHost, { documentId: D, call: api })));

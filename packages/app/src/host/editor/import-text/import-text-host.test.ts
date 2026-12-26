@@ -11,7 +11,9 @@ import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../
 import { requestImportText } from "./import-text-request";
 
 let current: Editor | null = null;
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => current, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+const point = vi.hoisted(() => ({ save: vi.fn(async (): Promise<unknown> => ({ kind: "saved", revision: 1 })) }));
+vi.mock("@/client/time-machine", () => ({ postTimeMachineCheckpoint: point.save }));
 const toasts: string[] = [];
 vi.mock("../../student/toast/StudentToasts", () => ({ useStudentToast: () => (text: string) => { toasts.push(text); } }));
 const { ImportTextHost } = await import("./ImportTextHost");
@@ -57,6 +59,19 @@ describe("ImportTextHost", () => {
     expect(current!.getText()).toContain("Drugi odlomak.");
     expect(JSON.stringify(current!.getJSON())).toContain('"type":"imported"');
     expect(toasts[0]).toContain("4");
+  });
+
+  it("inserts nothing when the earlier state could not be kept, and says why (R-139)", async () => {
+    await render(true);
+    requestImportText();
+    await act(async () => {});
+    const area = document.querySelector("textarea")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Prvi odlomak."); area.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    point.save.mockResolvedValueOnce({ kind: "unavailable" });
+    await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Umetni tekst"))!.click(); });
+    expect(current!.getText()).toBe("Moj tekst.");
+    expect(document.querySelector("dialog")!.textContent).toContain("Nismo uspjeli sačuvati stanje prije uvoza");
   });
 
   it("does not open for a work that cannot be edited", async () => {

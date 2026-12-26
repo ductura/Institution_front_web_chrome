@@ -6,7 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 // ED-20 (NF2-P19): the dialog over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value }));
+const unsent = vi.hoisted(() => ({ value: false }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => unsent.value, edits: () => 0 }) }));
 
 import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { ImportHost } from "./ImportHost";
@@ -53,7 +54,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const fakeApi = (answers: Record<string, unknown>) =>
-  (async (id: string) => answers[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+  (async (id: string) => ({ "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } }, ...answers })[id]) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
 function deferredDocxReview() {
   let resolve!: (answer: unknown) => void;
   const pending = new Promise((finish) => { resolve = finish; });
@@ -120,6 +121,7 @@ describe("ImportHost", () => {
     const answers: Record<string, unknown> = {
       "work.imports.post": { ok: true, status: 201, body: BODY },
       "work.imports.preview.post": { ok: true, status: 200, body: DOCX_REVIEW_BODY },
+      "work.checkpoints.post": { ok: true, status: 200, body: { outcome: "saved", revision: 1 } },
       "work.imports.confirm.post": { ok: true, status: 200, body: { importId: I, eventId: "e-1" } },
     };
     const call = vi.fn(async (id: string, _input: unknown) => answers[id]);
@@ -244,9 +246,12 @@ describe("ImportHost", () => {
     await settle();
   }
 
-  it("reads a notebook in the browser without any call, previews it and inserts only after Potvrdi uvoz", async () => {
-    let calls = 0;
-    const api = (async (id: string) => { if (!id.startsWith("cloud-imports.")) calls += 1; return {}; }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+  it("reads a notebook in the browser without sending it, previews it and inserts only after Potvrdi uvoz", async () => {
+    const calls: { id: string; body?: unknown }[] = [];
+    const api = (async (id: string, input: { body?: unknown }) => {
+      if (!id.startsWith("cloud-imports.")) calls.push({ id, body: input.body });
+      return { ok: true, status: 200, body: { outcome: "saved", revision: 1 } };
+    }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
     (editor.value as Record<string, unknown>).schema = { nodes: { codeBlock: {} }, marks: { imported: {} } };
     act(() => root.render(h(ImportHost, { documentId: D, api })));
     act(() => { requestDialog("import"); });
@@ -256,10 +261,68 @@ describe("ImportHost", () => {
     expect(dialog.textContent).not.toContain("<b>");
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
-    expect(calls).toBe(0);
+    // Only the name of the state before it goes out (R-139), nothing of the notebook.
+    expect(calls).toEqual([{ id: "work.checkpoints.post", body: { name: "Prije uvoza" } }]);
     expect(inserted).toHaveLength(1);
     expect(JSON.stringify(inserted[0])).toContain('"imported"');
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno blokova: 3, označeno kao uvezeno. Odbačeno izlaza: 1.");
+  });
+
+  describe("the state before the import (R-139)", () => {
+    const CONFIRMED = { ok: true, status: 200, body: { importId: I, eventId: "e-1" } };
+    async function preview(answers: Record<string, unknown>) {
+      const calls: string[] = [];
+      const answer = fakeApi({ "work.imports.post": { ok: true, status: 201, body: BODY }, "work.imports.confirm.post": CONFIRMED, ...answers }) as unknown as (id: string) => Promise<unknown>;
+      const api = ((id: string) => { calls.push(id); return answer(id); }) as unknown as NonNullable<Parameters<typeof ImportHost>[0]["api"]>;
+      act(() => root.render(h(ImportHost, { documentId: D, api })));
+      act(() => { requestDialog("import"); });
+      await choose("rad.docx");
+      calls.length = 0;
+      return calls;
+    }
+    afterEach(() => { unsent.value = false; });
+
+    it("is named only once everything written is on the server, and the text comes after it", async () => {
+      const calls = await preview({});
+      unsent.value = true;
+      await act(async () => button("Potvrdi uvoz").click());
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+      expect(calls).toEqual([]);
+      expect(inserted).toEqual([]);
+      unsent.value = false;
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+      expect(calls).toEqual(["work.checkpoints.post", "work.imports.confirm.post"]);
+      expect(inserted).toHaveLength(1);
+    });
+
+    it("stops the import when the server refuses it, and the student can try again", async () => {
+      const calls = await preview({ "work.checkpoints.post": { ok: false, status: 503 } });
+      await act(async () => button("Potvrdi uvoz").click());
+      await settle();
+      expect(calls).toEqual(["work.checkpoints.post"]);
+      expect(inserted).toEqual([]);
+      expect([...document.querySelectorAll("[role=alert]")].at(-1)?.textContent).toBe("Nismo uspjeli sačuvati stanje prije uvoza, pa tekst nije uvezen. Pokušajte ponovno.");
+      expect(button("Potvrdi uvoz").disabled).toBe(false);
+    });
+
+    it("gives the import up when the student closes the dialog meanwhile", async () => {
+      let answer!: (value: unknown) => void;
+      const calls = await preview({ "work.checkpoints.post": new Promise((resolve) => { answer = resolve; }) });
+      await act(async () => button("Potvrdi uvoz").click());
+      await act(async () => button("Odustani").click());
+      await act(async () => answer({ ok: true, status: 200, body: { outcome: "saved", revision: 1 } }));
+      expect(calls).toEqual(["work.checkpoints.post"]);
+      expect(inserted).toEqual([]);
+    });
+
+    it("imports once when the button is pressed twice", async () => {
+      const calls = await preview({});
+      const confirm = button("Potvrdi uvoz");
+      await act(async () => { confirm.click(); confirm.click(); });
+      await settle();
+      expect(calls).toEqual(["work.checkpoints.post", "work.imports.confirm.post"]);
+      expect(inserted).toHaveLength(1);
+    });
   });
 
   it("refuses a broken notebook with a message, and inserts nothing when the editor has no code blocks", async () => {
