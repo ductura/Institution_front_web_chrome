@@ -12,7 +12,7 @@ export type MyWork = {
 };
 
 /** One page of versions, as work.versions.get gives it (newest first). */
-export type VersionsPage = { readonly savedMinutes: readonly string[]; readonly more: boolean };
+export type VersionsPage = { readonly versions: readonly { readonly revision: number; readonly savedMinute: string }[]; readonly more: boolean };
 export type Milestones = { readonly done: number; readonly total: number };
 
 /** `null` where that read did not answer: never shown as zero. */
@@ -41,11 +41,13 @@ export function daysToDeadline(dueAt: string, now: Date, state: MyWork["state"])
   return Math.round((a - b) / DAY_MS);
 }
 
-export function numbersOf(work: MyWork, versions: VersionsPage | null, milestones: Milestones | null, now: Date): WorkNumbers {
+export function numbersOf(work: MyWork, page: VersionsPage | null, milestones: Milestones | null, now: Date): WorkNumbers {
+  // EF-232: a submission and its checkpoint can be on different days, but they describe one
+  // revision. The API never splits a revision across pages. Counts belong to this document only.
   return {
     work,
-    versions: versions === null ? null : { count: versions.savedMinutes.length, more: versions.more },
-    days: versions === null ? null : { count: distinctDays(versions.savedMinutes), more: versions.more },
+    versions: page === null ? null : { count: new Set(page.versions.map(v => v.revision)).size, more: page.more },
+    days: page === null ? null : { count: distinctDays(page.versions.map(v => v.savedMinute)), more: page.more },
     daysLeft: daysToDeadline(work.dueAt, now, work.state),
     milestones,
   };
