@@ -108,6 +108,9 @@ test("a new comment takes what is typed, and the text of the work stays", async 
   await newLine(page);
   await page.keyboard.type("Ogledna tvrdnja");
   await page.keyboard.press("Control+Shift+ArrowLeft");
+  // Wait for the browser selection to reach the editor before invoking the comment command.
+  await expect.poll(() => page.evaluate(() => String(getSelection()).trim())).toBe("tvrdnja");
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   await page.keyboard.press("Control+Alt+m");
   const field = page.getByRole("dialog", { name: "Novi komentar" }).getByRole("textbox");
   await expect(field).toBeFocused();
