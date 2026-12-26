@@ -2,7 +2,7 @@ import { shellShortcut, type ShellShortcutSettings } from "../../../../packages/
 import { shortcutDialogGroups } from "./shortcut-definitions";
 import { currentShortcutSettings } from "./shortcut-settings";
 
-const onMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export const onMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function editorShortcut(event: KeyboardEvent, settings: ShellShortcutSettings = currentShortcutSettings()) {
   if (event.defaultPrevented || event.isComposing || event.repeat) return null;

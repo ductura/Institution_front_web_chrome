@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
-import { allTools } from "./fixtures/bar-tool";
+import { allTools, pressTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -87,7 +87,7 @@ for (const width of [1440, 400]) {
         await page.getByRole("navigation", { name: "Način rada" }).getByRole("button", { name: "Čitanje" }).click();
       } else {
         await more(page).click();
-        await allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first().click();
+        await pressTool(page, allTools(page).list.getByRole("option", { name: /^Čitanje\b/u }).first());
         await expect(allTools(page).dialog).toBeHidden();
       }
       await expect(text).toHaveAttribute("contenteditable", "false");

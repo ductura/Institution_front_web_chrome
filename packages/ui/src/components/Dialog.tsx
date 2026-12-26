@@ -27,6 +27,8 @@ export type DialogProps = {
   page?: boolean;
   /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
   sheet?: boolean;
+  /** The black window of the editor whose content draws its own head and edges (PickWindow): the title is for assistive technology alone. */
+  bare?: boolean;
   /** The close X's accessible name; required wording of the caller when `sheet` is set. */
   closeLabel?: string;
   /** A weighty confirmation with content of its own: more room inside and a larger title. The editor look keeps its own measures. */
@@ -40,7 +42,7 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, page = false, sheet = false, closeLabel = "Zatvori", roomy = false,
+  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, page = false, sheet = false, bare = false, closeLabel = "Zatvori", roomy = false,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -96,7 +98,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", page ? styles.page : "", sheet ? styles.sheet : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", page ? styles.page : "", sheet || bare ? styles.sheet : "", bare ? styles.bare : "", roomy ? styles.roomy : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
       {sheet ? (
@@ -107,8 +109,8 @@ export function Dialog({
           </button>
         </header>
       ) : null}
-      <div className={styles.body}>
-        {sheet ? null : <h2 id={titleId} className={styles.title}>{title}</h2>}
+      <div className={bare ? styles.bareBody : styles.body}>
+        {bare ? <h2 id={titleId} className="visually-hidden">{title}</h2> : sheet ? null : <h2 id={titleId} className={styles.title}>{title}</h2>}
         {children}
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       </div>

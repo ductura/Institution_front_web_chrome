@@ -14,6 +14,7 @@ export { fold, visibleCommands, type Command } from "./components/command-palett
 export { DEFAULT_SHORTCUT_GROUPS, ShortcutsDialog, type Shortcut, type ShortcutGroup, type ShortcutsDialogProps } from "./components/shortcuts-dialog/ShortcutsDialog";
 export { Details, type DetailsProps } from "./components/Details";
 export { Dialog, type DialogProps } from "./components/Dialog";
+export { PickWindow, type PickDetail, type PickItem, type PickLabels, type PickSection, type PickTab, type PickWindowProps } from "./components/pick-window";
 export { DiffView, type DiffPart, type DiffViewProps } from "./components/diff-view/DiffView";
 export { Drawer, type DrawerProps, type DrawerSide } from "./components/drawer";
 export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./components/entry/EntryScreen";
