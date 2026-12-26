@@ -26,6 +26,8 @@ import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { readGutter, watchGutter } from "./gutter-pref";
+import { marksKey } from "../writing-view/marks";
+import { WritingMarksLegend } from "../writing-view/WritingMarksLegend";
 import { PAGED_KEY } from "../paged/paged-plugin";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
@@ -562,6 +564,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
       ) : null}
       {linkEdit && linkFields ? (fitsBesideText() ? <LinkPop anchor={anchor} rect={linkEdit.rect} {...linkFields} /> : <LinkDialog {...linkFields} />) : null}
       <Dialog sheet open={legend} title={t.legend.title} onClose={() => setLegend(false)}>
+        {legend && marksKey.getState(editor.state) && <WritingMarksLegend />}
         <p>{t.legend.intro}</p>
         {t.legend.groups.map((g) => (
           <section key={g.name}>
