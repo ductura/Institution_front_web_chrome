@@ -7,6 +7,7 @@ import { captionText } from "../../editor/toc/caption-text";
 import { tocHr } from "../../editor/toc/messages.hr";
 import { v4ViewMessages as text } from "./messages.hr";
 import "../../editor/table/table-sheet.css";
+import type { TableChange, Words } from "./table-changes";
 import styles from "./RichSheet.module.css";
 
 const Formula = lazy(async () => ({ default: (await import("./Formula")).Formula }));
@@ -30,8 +31,20 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
   return out;
 }
 
+/** What stood there and what stands there now, in the marks of the text. */
+function Both({ was, now }: { was: string | null; now: string | null }) {
+  if (was === now) return now;
+  return <>{was ? <del data-diff="removed">{was}</del> : null}{was && now ? " " : null}{now ? <ins data-diff="added">{now}</ins> : null}</>;
+}
+/** The words round the title stay as the sheet has them. */
+function titled(number: number, title: Words): ReactNode {
+  const shown = (text: string) => captionText(tocHr.sheetTable, { n: number, title: text });
+  const label = shown("\u0000").split("\u0000")[0]!;
+  return <>{label}<Both was={shown(title.was).slice(label.length)} now={shown(title.now).slice(label.length)} /></>;
+}
+
 /** The editor's own elements (editor-core `drawTable`), so that one look draws both sheets. */
-function Grid({ node, number }: { node: TableNode; number: number }) {
+function Grid({ node, number, change }: { node: TableNode; number: number; change: TableChange | undefined }) {
   const key = (r: number, c: number) => r * node.rows[0]!.length + c;
   const fills = new Map(node.cellFills?.map(cell => [key(cell.row, cell.column), cell.color]));
   const spans = new Map<number, {rowSpan: number; colSpan: number} | null>();
@@ -41,9 +54,13 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
     spans.set(key(cell.row, cell.column), {rowSpan:cell.rowSpan, colSpan:cell.columnSpan});
   }
   return <><table data-stripes={node.stripes}>
-    <caption>{captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
+    <caption>{change && change.title.was !== change.title.now ? titled(number, change.title) : captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
     {node.columnWidths && <colgroup>{node.columnWidths.map((width, c, all) => <col key={c} style={{ width: `${width / all.length}%` }} />)}</colgroup>}
-    <tbody>{node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
+    <tbody>{change ? change.rows.map(({ header, cells }, r) => <tr key={r}>{cells.map(({ row, column, was, now }, c) => {
+      const Cell = header ? "th" : "td";
+      const fill = row < 0 || column < 0 ? undefined : fills.get(key(row, column)) ?? (header ? node.headerFill : undefined);
+      return <Cell key={c} scope={header ? "col" : undefined} style={fill ? { backgroundColor: fill, color: "#191917" } : undefined}><Both was={was} now={now} /></Cell>;
+    })}</tr>) : node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
       if (span === null) return null;
       const header = r === 0 && node.header;
@@ -52,14 +69,14 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
       return <Cell key={c} {...span} scope={header ? "col" : undefined} style={fill ? {backgroundColor:fill,color:"#191917"} : undefined}>{value}</Cell>;
     })}</tr>)}</tbody>
   </table>
-  {node.source && <p data-table-source="">{sourceLine(node.source)}</p>}</>;
+  {(node.source || change?.source.was) && <p data-table-source="">{change ? <Both {...change.source} /> : node.source ? sourceLine(node.source) : null}</p>}</>;
 }
 
-export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[]) {
+export function richContent(node: DocumentNodeV4, figure: number, children: ReactNode[], table?: TableChange) {
   switch (node.type) {
     case "image": return <Suspense fallback={<span>{text.imageLabel}{figure > 0 && ` ${figure}`}</span>}><ImageBlock node={node} number={figure} /></Suspense>;
     case "formula": return <Equation tex={node.tex} display />;
-    case "table": return <Grid node={node} number={figure} />;
+    case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;
     case "box": {

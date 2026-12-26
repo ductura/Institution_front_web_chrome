@@ -22,7 +22,7 @@ export function commitFixWithPoint(editor: Editor | null, id: string | undefined
       const point = await save(id, t.name);
       if ((point.kind !== "saved" && point.kind !== "alreadySaved") || point.revision !== context.before.revision) return false;
       return valid() && context.current() && context.apply(transaction);
-    });
+    }, { wanted: valid });
     if (result.kind === "confirmed" && result.value) return { applied: true };
     if (result.kind === "unchanged") return stopped;
     if (result.kind === "pending" || result.kind === "confirmed" || result.applied) return { applied: true, message: t.check };

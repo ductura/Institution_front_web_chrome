@@ -38,6 +38,6 @@ describe("the name beside the mark", () => {
     ["the public header", "../../../app/src/host/public/landing/SiteHeader.module.css", ".home"],
     ["the public footer", "../../../app/src/host/public/landing/Download.module.css", ".home"],
   ])("is written once, in the side rail's size and weight, in %s", (_, path, selector) => {
-    expect(fonts(path, selector)).toEqual(["font: 500 24px / 1 var(--ff-brand)"]);
+    expect(fonts(path, selector)).toEqual(["font: 500 var(--fs-display-sm) / 1 var(--ff-brand)"]);
   });
 });

@@ -60,13 +60,13 @@
   background: none;
   border: 0;
   cursor: pointer;
-  font: 550 var(--fs-ui)/1.35 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.35 var(--ff-ui);
   color: var(--ink-2);
 }
 .journalLink, .rows .open { color: var(--ink); padding-inline: 0; }
 .journalLink > svg, .rows .open > svg { color: var(--mentor-mark); }
 .actions button { color: var(--mentor-mark); padding-inline: 0; }
-.actions button::before { content: "+"; font-size: 1.15em; }
+.actions button::before { content: "+"; font-size: var(--fs-md); }
 .actions button[aria-expanded=true]::before { content: "−"; }
 .actions button:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--ink); }
 .journalLink:is(:hover,:focus-visible), .rows .open:is(:hover,:focus-visible) {
@@ -92,7 +92,7 @@
   padding: 18px 0;
   border-top: 1px solid var(--rule-2);
 }
-.student h3 { font: 590 var(--fs-md)/1.4 var(--ff-ui); }
+.student h3 { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block-start: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
 .meta > span:first-child { flex-basis: 100%; }
 .meta > span[data-tone=near] { color: var(--mentor-mark); }
@@ -109,7 +109,7 @@
   min-height: 48px;
   list-style: none;
   cursor: pointer;
-  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   color: var(--ink);
   padding-inline: 3px 10px;
 }
@@ -143,7 +143,7 @@
   color: var(--mentor-mark);
   font-variant-numeric: tabular-nums;
 }
-.journal section[aria-label] > h3 { margin-block: 4px 10px; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
+.journal section[aria-label] > h3 { margin-block: 4px 10px; font: 500 var(--fs-ui)/1.4 var(--ff-ui); }
 .stack > section > form, .journal > section > form {
   display: grid;
   gap: 16px;
@@ -176,9 +176,9 @@
 /* The tab already says "Moji studenti": the card's heading stays for a screen reader only. */
 .stack .mine h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The page title at the size of the student's pages. */
-:global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); line-height: 1.12; }
+:global(html[data-look] [data-page="true"]) .page header h1 { font-size: var(--fs-title-lg); line-height: 1.12; }
 @media (max-width: 640.98px) {
-  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: var(--fs-title-lg); }
 }
 /* "Odobri" lies flat: no glow under it. */
 .destination button { box-shadow: none; }

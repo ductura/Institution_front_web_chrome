@@ -1,18 +1,18 @@
 .reader { min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
 .controls, .step { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.controls { flex-wrap: wrap; margin-bottom: 12px; font: 550 .9375rem/1.35 var(--ff-ui, system-ui); white-space: normal; }
+.controls { flex-wrap: wrap; margin-bottom: 12px; font: 500 var(--fs-ui)/1.35 var(--ff-ui); white-space: normal; }
 .controls button {
   min-height: 44px; min-width: 44px; color: inherit; background: transparent; padding: 6px 12px;
   font: inherit; border: 1px solid var(--line2, var(--rule)); border-radius: 9px; cursor: pointer;
 }
 .controls button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .controls button:enabled:hover, .controls button[data-single=true] { background: var(--selection, var(--accent-soft)); }
-.step button { font-size: 1.4rem; }
+.step button { font-size: var(--fs-title-lg); }
 .step button:disabled { opacity: .42; cursor: default; }
 .step span { text-align: center; font-variant-numeric: tabular-nums; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .passage + .passage { border-inline-start: 1px solid currentColor; padding-inline-start: 18px; }
-.passage strong { display: block; font: 600 .9375rem/1.4 var(--ff-ui, system-ui); margin-bottom: 8px; }
+.passage strong { display: block; font: 600 var(--fs-ui)/1.4 var(--ff-ui); margin-bottom: 8px; }
 .plain, .passage p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .passage ins { background: var(--accent-soft); text-decoration: underline; text-underline-offset: .15em; }
 .passage del { background: var(--error-soft); text-decoration: line-through; }

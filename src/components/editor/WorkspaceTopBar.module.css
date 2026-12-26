@@ -8,7 +8,7 @@
  */
 .bar.bar.bar { flex-grow: 999; }
 .mark {
-  flex: none; font-family: var(--ff-ui); font-size: 19px; font-weight: 600; letter-spacing: -.01em;
+  flex: none; font-family: var(--ff-ui); font-size: var(--fs-title-sm); font-weight: 600; letter-spacing: -.01em;
   color: var(--ink); text-decoration: none; border-radius: var(--radius-sm);
 }
 .mark b { font-weight: 600; color: var(--accent); }
@@ -20,8 +20,8 @@
 .bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 20px; }
 .lead { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .meta, .title { font-family: var(--ff-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.meta { min-width: 0; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.title { min-width: 0; max-width: calc(46vw / var(--editor-scale, 1)); color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
+.meta { min-width: 0; color: var(--ink-2); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
+.title { min-width: 0; max-width: calc(46vw / var(--editor-scale, 1)); color: var(--ink); font-size: var(--fs-md); font-weight: 500; letter-spacing: -.005em; text-align: center; }
 /* ED-DIZ: the title in the mark's ink, a shade toward the accent; the course line's date in the ink, the rest quieter. */
 .title { color: color-mix(in oklab, var(--ink) 88%, var(--accent)); }
 .due { font-weight: 500; color: var(--ink); }
@@ -29,8 +29,8 @@
    outside the title's box, so the title keeps the middle of the bar. */
 .heading { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .stack { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.3; }
-.stack > .meta { font-family: var(--ff-ui); font-size: 12px; }
-.saved { position: absolute; left: 100%; display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.stack > .meta { font-family: var(--ff-ui); font-size: var(--fs-sm); }
+.saved { position: absolute; left: 100%; display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--ink-3); font-size: var(--fs-sm); white-space: nowrap; }
 .savedDot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
 .saved[data-save-dot="ok"] .savedDot { background: var(--synced); }
 .saved[data-save-dot="err"] .savedDot { background: var(--error); }
@@ -48,7 +48,7 @@
 .slot.slot.slot [role="group"] { gap: 0; padding: 2px; background: var(--well); border-radius: var(--radius); }
 .slot.slot.slot [role="group"] > :is(button, a) {
   box-sizing: border-box; height: 30px; min-height: 0; padding: 0 12px; border-radius: var(--radius-sm); background: transparent;
-  color: var(--ink-2); font: 400 12.5px / normal var(--ff-ui);
+  color: var(--ink-2); font: 400 var(--fs-sm) / normal var(--ff-ui);
 }
 .slot.slot.slot [role="group"] > :is(button, a)[aria-pressed="true"] { background: var(--chrome); color: var(--ink); font-weight: 500; }
 .slot.slot.slot [role="group"] > :is(button, a):hover:not(:disabled, [aria-pressed="true"]) { color: var(--ink-2); }
@@ -67,7 +67,7 @@
 .btn {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 10px;
   border: 1px solid var(--rule); border-radius: var(--radius-control); background: none; color: var(--ink);
-  font: 500 13px / normal var(--ff-ui); white-space: nowrap; text-decoration: none; cursor: pointer;
+  font: 500 var(--fs-ui) / normal var(--ff-ui); white-space: nowrap; text-decoration: none; cursor: pointer;
 }
 .btn:hover { background: var(--hover); }
 .btn:disabled { opacity: .6; cursor: default; }
@@ -80,16 +80,16 @@
 .pri:hover { background: var(--cta-fill-hover, var(--accent-hover)); border-color: var(--cta-fill-hover, var(--accent-hover)); color: var(--cta-fill-ink, var(--accent-ink)); }
 .pri:disabled:hover { background: var(--cta-fill, var(--accent)); border-color: var(--cta-fill, var(--accent)); }
 .submit { display: flex; align-items: center; gap: 8px; }
-.note { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.note { color: var(--ink-2); font-size: var(--fs-sm); white-space: nowrap; }
 /* ED-DIZ: "1 stvar prije predaje" repeats the count on the button, whose name already says it; the offline note stays. */
 .submit > .note[aria-hidden="true"] { display: none; }
 /* Prototype `.nf2n`: the count beside "Predaja rada". */
 .count, .countN {
   display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--sheet); color: var(--ink);
-  font-size: 11.5px; font-weight: 600; text-align: center; line-height: 18px;
+  font-size: var(--fs-xs); font-weight: 600; text-align: center; line-height: 18px;
 }
 /* ED-DIZ: on the accent button the count is a solid chip in the accent's ink, readable on both sheets. */
-.pri .count, .pri .countN { background: var(--cta-fill-ink, var(--accent-ink)); color: var(--cta-fill, var(--accent)); font-weight: 700; }
+.pri .count, .pri .countN { background: var(--cta-fill-ink, var(--accent-ink)); color: var(--cta-fill, var(--accent)); font-weight: 600; }
 .narrow { display: none; }
 .countN { display: none; }
 .countN::after { content: attr(data-count); }
@@ -100,7 +100,7 @@
    notes are hidden (prototype v0.20); up to 640 px the title too. */
 @media (max-width: 1050px) {
   .bar { display: flex; gap: 12px; } .lead { flex: none; } .meta { display: none; }
-  .heading { flex: 0 100 auto; justify-content: flex-start; } .title { max-width: calc(38vw / var(--editor-scale, 1)); font-size: 15px; text-align: left; } .saved { display: none; }
+  .heading { flex: 0 100 auto; justify-content: flex-start; } .title { max-width: calc(38vw / var(--editor-scale, 1)); font-size: var(--fs-md); text-align: left; } .saved { display: none; }
   .stack { align-items: flex-start; } .stack > .meta { display: block; max-width: calc(38vw / var(--editor-scale, 1)); }
   .group { flex: 0 1 auto; margin-left: auto; } .opt, .note { display: none; }
 }
@@ -111,7 +111,7 @@
   .wide { display: none; } .narrow { display: inline; }
   .count { display: none; } .countN { display: inline-block; }
 }
-@media (max-width: 480px) { .bar { gap: 4px; } .slot.slot.slot [role="group"] > :is(button, a) { padding: 0 7px; } .mark { font-size: 15px; } .btn { padding: 0 9px; } .count, .countN { margin-left: 4px; } }
+@media (max-width: 480px) { .bar { gap: 4px; } .slot.slot.slot [role="group"] > :is(button, a) { padding: 0 7px; } .mark { font-size: var(--fs-ui); } .btn { padding: 0 9px; } .count, .countN { margin-left: 4px; } }
 /* ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar. The mark and the title with the whole deadline under it on the left,
    the editing tools in the middle (they fold into "Više" by the middle's width), Fokus and "Predaja rada" on the right.
    Always one row at every width (Daniel 12. 12.): what the middle has no room for folds into "Više", the editing group last. */
@@ -128,7 +128,7 @@
 .bar.one:has(> .center:empty) .named { grid-area: center; }
 @media (min-width: 1024px) {
   .bar.one:has(> .center:empty) .named { justify-self: center; align-items: center; text-align: center; }
-  .bar.one:has(> .center:empty) .title { max-width: 60ch; font-size: 16px; text-align: center; }
+  .bar.one:has(> .center:empty) .title { max-width: 60ch; font-size: var(--fs-md); text-align: center; }
 }
 .one > .lead { grid-area: lead; min-width: 0; }
 .one > .group { grid-area: group; }
@@ -138,8 +138,8 @@
 /* ED-TRAKA-GORE: while writing, the one bar has no view switch (the mentor's view is in Prikaz); its link stays in the page
    for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
 .one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
-.one .title { max-width: 26ch; font-size: 15px; text-align: left; }
-.one .meta { font-family: var(--ff-ui); font-size: 12px; }
+.one .title { max-width: 26ch; font-size: var(--fs-md); text-align: left; }
+.one .meta { font-family: var(--ff-ui); font-size: var(--fs-sm); }
 /* The deadline near (under 24 hours) or past: said in words and in the colour of a warning; never only by colour. */
 .dueLine[data-due="soon"], .dueLine[data-due="soon"] .due { color: var(--warn); }
 .dueLine[data-due="passed"], .dueLine[data-due="passed"] .due { color: var(--error); }
@@ -222,7 +222,7 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 var(--ff-brand); }
+.brand { gap: 8px; min-height: 40px; font: 500 var(--fs-page) / 1 var(--ff-brand); }
 .wordmark { padding-top: 4px; letter-spacing: -.048em; }
 @media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }
@@ -230,7 +230,7 @@
 .bar.one:has(> .center:empty) > .tabs { display: flex; grid-area: tabs; align-self: stretch; align-items: stretch; gap: 30px; height: 100%; }
 .tab {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
-  color: var(--ink-2); font: 520 .935rem / 1 var(--ff-ui); cursor: pointer;
+  color: var(--ink-2); font: 500 var(--fs-ui) / 1 var(--ff-ui); cursor: pointer;
 }
 .tab:hover:not(:disabled) { color: var(--ink); }
 .tab:disabled { opacity: .55; cursor: default; }
@@ -243,7 +243,7 @@
 .tabEnd { display: flex; align-items: stretch; }
 .tabEnd > a {
   position: relative; display: inline-flex; align-items: center; gap: 8px; width: auto; height: 100%; min-height: 0; padding: 0; border: 0;
-  border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font: 520 .935rem / 1 var(--ff-ui); letter-spacing: normal;
+  border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font: 500 var(--fs-ui) / 1 var(--ff-ui); letter-spacing: normal;
 }
 .tabEnd > a:hover { background: none; color: var(--ink); }
 .tabEnd > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -252,7 +252,7 @@
 .endNarrow { display: contents; }
 .bar.one:has(> .center:empty) .endNarrow { display: none; }
 @media (max-width: 760px) { .bar.one:has(> .center:empty) .endNarrow { display: contents; } }
-.savedChip { display: inline-flex; align-items: center; gap: 7px; padding-inline: 7px; color: var(--ink-3); font: 470 .84rem / 1 var(--ff-ui); white-space: nowrap; }
+.savedChip { display: inline-flex; align-items: center; gap: 7px; padding-inline: 7px; color: var(--ink-3); font: 500 var(--fs-ui) / 1 var(--ff-ui); white-space: nowrap; }
 .savedChip svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--synced, currentColor); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .savedChip[data-save="err"] svg { stroke: var(--error); }
 .rule { display: block; width: 1px; height: 17px; margin: 0 6px; background: var(--rule-2); }
@@ -265,11 +265,11 @@
 }
 .tabCount {
   display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
-  font: 700 11.5px / 18px var(--ff-ui); text-align: center;
+  font: 600 var(--fs-xs) / 18px var(--ff-ui); text-align: center;
 }
 .pri svg { width: 16px; height: 16px; flex: none; margin-right: 8px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .one .acts { gap: 13px; }
-.one .pri { min-height: 39px; height: auto; padding: 10px 18px; font-size: .906rem; font-weight: 620; box-shadow: var(--editor-primary-shadow, inset 0 1px 0 #fff2, 0 1px 4px #0001); }
+.one .pri { min-height: 39px; height: auto; padding: 10px 18px; font-size: var(--fs-ui); font-weight: 600; box-shadow: var(--editor-primary-shadow, inset 0 1px 0 #fff2, 0 1px 4px #0001); }
 @media (max-width: 1200px) {
   .bar.one:has(> .center:empty) { column-gap: 20px; }
   .bar.one:has(> .center:empty) > .tabs { gap: 20px; }
@@ -295,7 +295,7 @@
   .one .group, .one .acts { gap: 5px; }
 }
 @media (max-width: 430px) {
-  .one:has([data-student-replay="work"]) .brand .wordmark { font-size: 1.32rem; }
+  .one:has([data-student-replay="work"]) .brand .wordmark { font-size: var(--fs-title-lg); }
 }
 @media (max-width: 389px) {
   .one:has([data-student-replay="work"]) .brand .wordmark { display: none; }
@@ -322,13 +322,13 @@
   .one .roleBtn { height: 39px; border: 0; }
 }
 @media (min-width: 921px) {
-  .one .roleBtn { gap: 8px; font: 550 .906rem / 1.28 var(--ff-ui); }
+  .one .roleBtn { gap: 8px; font: 500 var(--fs-ui) / 1.28 var(--ff-ui); }
 }
 @media (min-width: 921px) and (max-width: 1090px) {
   .one .roleBtn { padding-inline: 6px; }
 }
 @media (max-width: 760px) {
-  .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
+  .one .acts .pri { padding: 8px 11px; font-size: var(--fs-ui); }
 }
 @media (max-width: 640px) {
   /* Keep the tap area at 44px around the sample's 37px gold button (mobile.css 22). */
@@ -373,10 +373,10 @@
 .chipBtn:hover { color: var(--ink, inherit); }
 .chipBtn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
 /* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */
-@media (max-width: 1090px) { .one .wordmark { font-size: 1.55rem; } }
-@media (max-width: 640px) { .one .wordmark { font-size: 1.5rem; } }
+@media (max-width: 1090px) { .one .wordmark { font-size: var(--fs-display-sm); } }
+@media (max-width: 640px) { .one .wordmark { font-size: var(--fs-display-sm); } }
 @media (max-width: 920px) { .one .roleBtn > span { display: none; } .one .roleBtn { padding-inline: 7px; } }
-@media (max-width: 382px) { .one .wordmark { font-size: 1.32rem; } }
+@media (max-width: 382px) { .one .wordmark { font-size: var(--fs-title-lg); } }
 
 /* Both roles use the same replay target when the tabs fold away. */
 @media (max-width: 760px) {
@@ -393,7 +393,7 @@
   .one .tabEnd > a {
     align-self: center; height: 36px; border-radius: 9px; padding-inline: 12px;
     background: color-mix(in srgb, currentColor 6%, transparent); color: var(--ink);
-    text-decoration: none; font-size: .875rem;
+    text-decoration: none; font-size: var(--fs-ui);
   }
   .one .tabEnd > a svg { color: var(--accent); }
   .one .tabEnd > a:hover { background: color-mix(in srgb, currentColor 11%, transparent); }

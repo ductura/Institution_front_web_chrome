@@ -7,17 +7,21 @@
 // heading. It is not part of the text: nothing here edits the work.
 import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ContextMenu, type MenuEntry } from "@ductura/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
+import { useEscLayer } from "@/components/editor/esc-layers";
+
 import { PageBand } from "../paged/PageBand";
 import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
 import { captionText } from "./caption-text";
 import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
-import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
+import { readSheetToc, readTocDepth, setSheetToc, setTocDepth, sheetTocKey, subscribeSheetToc, type TocDepth } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
 
 export type SheetTocLine = { readonly key: string; readonly number: string; readonly title: string; readonly level: number };
@@ -98,7 +102,7 @@ export const PRIKAZI_IDLE_MS = 300;
  * retitled) reads the text at once. Typing plain text cannot change them, only move them, so a keystroke does not walk
  * the whole text (ZEL-WEB-EDITOR-LATENCIJA): their places are mapped through the typing until it pauses, then read anew.
  */
-function usePrikazi(editor: TocEditor | null, listVisible: boolean): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
+function usePrikazi(editor: TocEditor | null, listVisible: boolean, refreshed: number): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
   const [prikazi, setPrikazi] = useState<SheetTocPrikazi>(NO_PRIKAZI);
   const typedSince = useRef(new Mapping());
   useEffect(() => {
@@ -132,7 +136,7 @@ function usePrikazi(editor: TocEditor | null, listVisible: boolean): { prikazi: 
       editor.off("transaction", onTransaction);
       if (pending !== undefined) clearTimeout(pending);
     };
-  }, [editor, listVisible]);
+  }, [editor, listVisible, refreshed]);
   return { prikazi, placeOf: (pos) => typedSince.current.map(pos) };
 }
 
@@ -173,7 +177,7 @@ type TocDoc = PrikazDoc & { forEach: (visit: (node: { type: { name: string }; at
 type PagedEditor = TocEditor & { on: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void; off: (event: "transaction", fn: (e: { transaction: { getMeta: (key: unknown) => unknown } }) => void) => void };
 
 /** The page numbers of the paged sheet, read again only when the sheet draws its pages anew (not on every key). */
-function usePages(editor: TocEditor | null) {
+function usePages(editor: TocEditor | null, refreshed: number) {
   const [pages, setPages] = useState<{ pageOf: PageOf; headings: Map<string, number>; band?: Drawn }>({ pageOf: NO_PAGES, headings: new Map() });
   useEffect(() => {
     const ed = editor as PagedEditor | null;
@@ -188,7 +192,7 @@ function usePages(editor: TocEditor | null) {
     read();
     ed.on("transaction", onTransaction);
     return () => { ed.off("transaction", onTransaction); };
-  }, [editor]);
+  }, [editor, refreshed]);
   return pages;
 }
 
@@ -202,11 +206,25 @@ function TocLine({ className = "", onClick, children, page }: { className?: stri
   );
 }
 
-function PrikazList({ title, label, items, onJump, pageOf }: { title: string; label: string; items: readonly SheetTocPrikaz[]; onJump: (pos: number) => void; pageOf: PageOf }) {
+/** Where a click on a list's title opens that list's settings. */
+export type OpenTocSettings = (list: "toc" | "prikazi", at: { x: number; y: number }) => void;
+
+/** A list's title; when the list has settings, a click on it opens them there. */
+function ListTitle({ title, list, onSettings }: { title: string; list: "toc" | "prikazi"; onSettings?: OpenTocSettings }) {
+  if (!onSettings) return <h2 className={styles.title}>{title}</h2>;
+  return (
+    <h2 className={styles.title}>
+      <button type="button" className={styles.settings} aria-haspopup="menu" title={t.settings(title)}
+        onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); onSettings(list, { x: box.left, y: box.bottom }); }}>{title}</button>
+    </h2>
+  );
+}
+
+function PrikazList({ title, label, items, onJump, pageOf, onSettings }: { title: string; label: string; items: readonly SheetTocPrikaz[]; onJump: (pos: number) => void; pageOf: PageOf; onSettings?: OpenTocSettings }) {
   if (items.length === 0) return null;
   return (
     <>
-      <h2 className={styles.title}>{title}</h2>
+      <ListTitle title={title} list="prikazi" onSettings={onSettings} />
       <ol className={styles.list}>
         {items.map((item) => (
           <li key={item.pos}>
@@ -234,8 +252,8 @@ function jumpToLiterature() {
  * (Daniel 7. 12.): no frame, caption or note, the sheet's own type, each line ending in a dot leader and its page
  * number when the sheet is paged.
  */
-export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, itemPage = pageOf, headingAt = () => undefined, band }: {
-  band?: Drawn;
+export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, itemPage = pageOf, headingAt = () => undefined, band, depth = 3, onSettings }: {
+  band?: Drawn; depth?: TocDepth; onSettings?: OpenTocSettings;
   lines: readonly SheetTocLine[]; onSelect: (key: string) => void; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
   pageOf?: PageOf; itemPage?: PageOf; headingAt?: (key: string) => number | undefined;
 }) {
@@ -243,10 +261,10 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
   return (
     <>
     <nav className={styles.box} aria-label={t.sheetLabel} data-sheet-toc="">
-      <h2 className={styles.title}>{t.sheetTitle}</h2>
+      <ListTitle title={t.sheetTitle} list="toc" onSettings={onSettings} />
       {lines.length === 0 ? <p className={styles.empty}>{t.sheetEmpty}</p> : (
         <ol className={styles.list}>
-          {lines.map((line) => (
+          {lines.filter((line) => line.level <= depth).map((line) => (
             <li key={line.key}>
               <TocLine className={line.level >= 3 ? styles.l3 : line.level === 2 ? styles.l2 : styles.l1}
                 onClick={() => onSelect(line.key)} page={pageOfKey(line.key)}>
@@ -258,9 +276,9 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
         </ol>
       )}
       <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{bibliographyLinkLabel(lines)}</span></TocLine>
-      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} />
-      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} />
-      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} />
+      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
+      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} onSettings={onSettings} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand label={String(band?.toc ?? "")} align={band?.align} />
@@ -272,16 +290,37 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
 export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | null; scope: string; documentId: string }) {
   const key = sheetTocKey(scope, documentId);
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
-  const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
+  const depth = useSyncExternalStore(subscribeSheetToc, () => readTocDepth(key), () => 3 as const);
+  const [refreshed, setRefreshed] = useState(0);
+  const [menu, setMenu] = useState<{ list: "toc" | "prikazi"; at: { x: number; y: number } } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  useEscLayer(menu !== null, closeMenu);
+  const store = useMemo(() => createTocStore(on ? editor : null), [editor, on, refreshed]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
-  const { prikazi, placeOf } = usePrikazi(editor, on);
-  const { pageOf, headings, band } = usePages(on ? editor : null);
+  const { prikazi, placeOf } = usePrikazi(editor, on, refreshed);
+  const { pageOf, headings, band } = usePages(on ? editor : null, refreshed);
   if (!on) return null;
   const jump = (pos: number) => {
     if (!editor || editor.isDestroyed) return;
     editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
   // Pagination may finish before the delayed list refresh. Use the same mapped position as a jump.
-  return <SheetTocBox itemPage={(pos) => pageOf(placeOf(pos))} band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
-    onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
+  const entries: MenuEntry[] = [
+    ...(menu?.list === "toc" ? [{ kind: "heading", label: t.depth } as const,
+      ...([1, 2, 3] as const).map((level) => ({ kind: "item", id: `depth${level}`, label: t.depthTo(level), checked: depth === level }) as const),
+      { kind: "separator" } as const] : []),
+    { kind: "item", id: "refresh", label: t.refresh },
+    { kind: "item", id: "hide", label: t.hide },
+  ];
+  const choose = (id: string) => {
+    if (id === "refresh") setRefreshed((n) => n + 1);
+    else if (id === "hide") setSheetToc(key, false);
+    else setTocDepth(key, Number(id.slice("depth".length)) as TocDepth);
+  };
+  return <>
+    <SheetTocBox depth={depth} onSettings={(list, at) => setMenu({ list, at })} itemPage={(pos) => pageOf(placeOf(pos))} band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
+    onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />
+    {/* Outside the sheet: inside it the menu would take the paper's colours and type. */}
+    {createPortal(<ContextMenu anchor={menu?.at ?? null} entries={menu ? entries : []} label={t.settingsLabel} onSelect={choose} onClose={closeMenu} />, document.body)}
+  </>;
 }

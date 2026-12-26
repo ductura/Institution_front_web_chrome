@@ -322,7 +322,7 @@ function Grid({ doc, onChange, getWorkingDocument = () => doc, readOnly, newShee
                           style={{ width: "100%", boxSizing: "border-box" }}
                         />
                       ) : shown.error ? (
-                        <span style={{ color: "var(--color-error)", fontWeight: 700 }}>{shown.text}</span>
+                        <span style={{ color: "var(--color-error)", fontWeight: 600 }}>{shown.text}</span>
                       ) : (
                         shown.text
                       )}

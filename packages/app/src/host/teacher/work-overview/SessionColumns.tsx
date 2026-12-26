@@ -18,9 +18,11 @@ const ICON: Record<MixKind, KindIconName> = { type: "type", replace: "replace", 
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-export default function SessionColumns({ columns, by, chosen, onChoose, length, unit = "session", total = columns.length, under, children }: {
+export default function SessionColumns({ columns, by, chosen, current = null, onChoose, length, unit = "session", total = columns.length, under, children }: {
   columns: readonly Column[]; by: "words" | "minutes"; chosen: number | null; onChoose: (index: number | null) => void;
   length: (minutes: number) => string;
+  /** The period of what is shown beside the chart, marked where the columns are periods. */
+  current?: number | null;
   /** What one column is; a period opens its sessions instead of being chosen. */
   unit?: GroupUnit;
   /** The sessions of the whole work, when only some of them are drawn. */
@@ -64,6 +66,7 @@ export default function SessionColumns({ columns, by, chosen, onChoose, length, 
         <div className={styles.chart} style={{ "--n": n } as CSSProperties} data-density={n > 24 ? "high" : n > 11 ? "mid" : undefined} data-unit={unit}>
           {columns.map((c, i) => (
             <button key={c.index} type="button" className={styles.column} disabled={c.sessions === 0} aria-pressed={unit === "session" ? c === open : undefined} aria-haspopup={unit === "session" ? undefined : "dialog"}
+              data-current={c.index === current || undefined} aria-current={c.index === current ? "true" : undefined}
               onClick={() => onChoose(c === open ? null : c.index)}>
               <span className="visually-hidden">{label(c)}</span>
               <span className={styles.up} aria-hidden="true">

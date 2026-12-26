@@ -10,4 +10,4 @@
 .pair { display: grid; gap: 28px 44px; }
 @media (min-width: 1200px) { .pair { grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); } }
 .all { min-width: 0; margin-block-start: 12px; }
-.all > summary { width: fit-content; min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 600; line-height: 24px; color: var(--ink); cursor: pointer; }
+.all > summary { width: fit-content; min-height: 44px; padding: 10px 0; font-size: var(--fs-ui); font-weight: 600; line-height: 24px; color: var(--ink); cursor: pointer; }

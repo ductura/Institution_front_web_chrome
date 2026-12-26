@@ -10,7 +10,7 @@ import { publishedDocumentIdOf } from "./published-document";
 import { notFound, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Card, PageFrame } from "@ductura/ui";
+import { Card, PageFrame, LinkArrow } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components/editor/EditorPage.read.ts";
@@ -264,7 +264,7 @@ function ReadyReplay({ id, session, entry }: { id: string; session: SessionMark;
     body = <>
       <StudentReplay assignmentId={work.assignmentId} Openings={ReplayOpenings} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
         submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />
-      <p className="meta"><a href={appHref(base, workPagePath(work.assignmentId, "dnevnik-pristupa"))}>{t.accessLog.title}</a></p>
+      <p className="meta"><a href={appHref(base, workPagePath(work.assignmentId, "dnevnik-pristupa"))}>{t.accessLog.title}<LinkArrow /></a></p>
     </>;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;

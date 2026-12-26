@@ -36,7 +36,7 @@
   margin-bottom: 28px;
   padding: 0 12px;
   font-family: var(--ff-brand);
-  font-size: 27px;
+  font-size: var(--fs-page);
   letter-spacing: -1px;
   line-height: 1;
   color: var(--ink);
@@ -55,9 +55,7 @@
   margin: 6px 0 10px;
   padding: 0 12px;
   font-family: var(--ff-mono);
-  font-size: 12px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  font-size: var(--fs-ui);
   color: var(--ink-3);
 }
 
@@ -75,7 +73,7 @@
   min-height: 44px;
   padding: 12px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-2);
   text-decoration: none;
 }
@@ -106,7 +104,7 @@
   padding: 0 12px;
   border-radius: var(--radius-sm);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-decoration: none;
 }
 
@@ -128,7 +126,7 @@
   padding: 14px 12px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--ink-3);
 }
@@ -147,7 +145,7 @@
 }
 
 .who {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -171,7 +169,7 @@
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -219,7 +217,7 @@
 .institution {
   max-width: 32ch;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-2);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -232,7 +230,7 @@
 }
 
 .demo {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -331,7 +329,7 @@
   .shell:not(.drawerShell) .infoLink {
     justify-content: center;
     padding: 6px 2px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     line-height: 1.2;
     text-align: center;
     overflow-wrap: anywhere;
@@ -364,7 +362,7 @@
     width: 100%;
     min-width: 0;
     padding: 6px 2px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
   }
 
   .shell:not(.drawerShell) .area {
@@ -445,7 +443,7 @@
   .crumbs,
   .who,
   .infoLink {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 }
 
@@ -510,7 +508,7 @@ button.infoLink {
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }

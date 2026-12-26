@@ -1,11 +1,11 @@
 /* The help under a chapter's row (docs/design/uredjivac-paneli): on the row's own ground, no frame, opened by height. */
 .coach { flex: 0 0 100%; min-inline-size: 0; display: grid; grid-template-rows: 1fr; transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), opacity .3s; }
 @starting-style { .coach { grid-template-rows: 0fr; opacity: 0; } }
-.inner { min-block-size: 0; overflow: hidden; padding: 0 10px 6px; font-size: .9rem; line-height: 1.4; color: var(--ink-2); }
+.inner { min-block-size: 0; overflow: hidden; padding: 0 10px 6px; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
 :where(.inner) :is(p, ul) { margin: 0; padding: 0; list-style: none; }
 :where(.inner) button { display: block; min-inline-size: 0; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .inner :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; border-radius: 6px; }
-.facts { font-size: .8rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.facts { font-size: var(--fs-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tabs { display: flex; gap: 16px; margin-block: 4px 6px; border-block-end: 1px solid var(--rule-2); }
 .tabs > button { position: relative; min-block-size: max(36px, var(--target, 0px)); color: var(--ink-3); transition: color .2s; }
 .tabs > button:hover, .tabs > button[aria-selected="true"] { color: var(--ink); }
@@ -23,19 +23,19 @@
 .tick:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("../shell/tool-icons/check-done.svg"); }
 .how { grid-column: 2; display: grid; gap: 6px; padding-inline: 4px 10px; animation: in .3s cubic-bezier(.22, 1, .36, 1); }
 .question, .link { color: var(--accent); }
-.link { align-self: start; justify-self: start; min-block-size: max(28px, var(--target, 0px)); font-weight: 550; }
+.link { align-self: start; justify-self: start; min-block-size: max(28px, var(--target, 0px)); font-weight: 500; }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .asked { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
 .asked > small { display: block; color: var(--ink-3); }
-.look > b, .head { display: block; font-weight: 550; color: var(--ink); }
+.look > b, .head { display: block; font-weight: 500; color: var(--ink); }
 .look li { padding-block: 3px; }
-.note { font-size: .8rem; color: var(--ink-3); }
-.role { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8rem; color: var(--ink-3); }
+.note { font-size: var(--fs-sm); color: var(--ink-3); }
+.role { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); color: var(--ink-3); }
 .role > select { min-inline-size: 0; max-inline-size: 62%; }
-.field { display: grid; gap: 5px; font-size: .8rem; color: var(--ink-3); }
+.field { display: grid; gap: 5px; font-size: var(--fs-sm); color: var(--ink-3); }
 .field > :is(input, textarea), .add, .role > select {
   box-sizing: border-box; inline-size: 100%; min-block-size: 36px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px;
-  background: var(--chrome); color: var(--ink); font: inherit; font-size: .9rem; resize: none;
+  background: var(--chrome); color: var(--ink); font: inherit; font-size: var(--fs-ui); resize: none;
 }
 .field > :is(input, textarea):focus, .add:focus { border-color: var(--accent); }
 .items > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; padding-block: 4px; }
@@ -49,7 +49,7 @@
 .actions { display: flex; margin-block-start: 8px; padding-block-start: 4px; border-block-start: 1px solid var(--rule-2); }
 .actions > button { flex: 1; display: grid; place-items: center; block-size: max(34px, var(--target, 0px)); border-radius: 8px; color: var(--ink-3); transition: color .2s, background .2s; }
 .actions > button:hover { background: var(--hover); color: var(--ink); }
-.status { font-size: .8rem; color: var(--ink-3); }
+.status { font-size: var(--fs-sm); color: var(--ink-3); }
 /* 16 px keeps a phone from zooming into the field. */
 @media (pointer: coarse) { .field > :is(input, textarea), .add { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .coach, .body, .how, .tabs > button::after { transition: none; animation: none; } }

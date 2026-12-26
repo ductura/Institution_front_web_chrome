@@ -18,6 +18,8 @@ export type TableState = {
   headerFill?: string;
   cellFills?: TableCellFill[];
   merges?: TableMerge[];
+  /** v5: one share per column; the caller keeps them in step with the columns (host/editor/table/table-edit.ts). */
+  columnWidths?: number[];
 };
 
 export type Cell = { row: number; column: number };
@@ -106,6 +108,14 @@ function removeAt(t: TableState, axis: Axis, at: number): TableState {
   const next =
     axis === "row" ? rows.filter((_, i) => i !== at) : rows.map((r) => r.filter((_, i) => i !== at));
   return tidied({ ...t, rows: next }, merges, keptFills);
+}
+
+/** Lines in another order (`order[new] = old`); a merge moves whole, so its lines must stand together in it. */
+export function reorderLines(t: TableState, axis: Axis, order: readonly number[]): TableState {
+  const place = new Map(order.map((old, now) => [old, now]));
+  const rows = axis === "row" ? order.map((old) => t.rows[old]!) : t.rows.map((r) => order.map((old) => r[old]!));
+  const moved = <T extends Cell>(item: T): T => ({ ...item, [axis]: place.get(item[axis])! });
+  return tidied({ ...t, rows }, (t.merges ?? []).map(moved), (t.cellFills ?? []).map(moved));
 }
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));

@@ -10,7 +10,7 @@
 .tone[data-tone="bad"] { color: var(--error); }
 
 .mark {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1;
 }
 
@@ -23,7 +23,7 @@
 .plainState { color: var(--ink-2); font-weight: 600; }
 
 /* A fact's value: on the right, at most half a line long, so the name always keeps its room; on a phone it goes under the name. */
-.fact { max-inline-size: 32rem; color: var(--ink-2); font-size: 0.875rem; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fact { max-inline-size: 32rem; color: var(--ink-2); font-size: var(--fs-ui); text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .fact { text-align: start; } }
 
 /* A version warning is its own row: the sentence and, beside it, "Osvježi". */
@@ -54,9 +54,9 @@
 .part + .part { border-block-start: 1px solid var(--rule-2); }
 .part > svg { margin-block-start: 3px; }
 .partName { margin: 0; color: var(--ink); font-weight: 600; }
-.partState { margin: 0; color: var(--ink-3); font-size: 0.875rem; white-space: nowrap; }
+.partState { margin: 0; color: var(--ink-3); font-size: var(--fs-ui); white-space: nowrap; }
 .part[data-status="down"] .partState { color: var(--ink); font-weight: 600; }
-.partNeeds { grid-column: 2 / -1; margin: 0; color: var(--ink-3); font-size: 0.875rem; }
+.partNeeds { grid-column: 2 / -1; margin: 0; color: var(--ink-3); font-size: var(--fs-ui); }
 
 .data { margin-block-start: var(--space-4, 16px); }
 .data > summary {
@@ -72,4 +72,4 @@
 .data > summary:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 .data[open] > summary { margin-block-end: var(--space-3, 12px); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
-.checked { margin: 0; color: var(--ink-2, var(--ink)); font-size: var(--text-sm, 0.875rem); font-variant-numeric: tabular-nums; }
+.checked { margin: 0; color: var(--ink-2, var(--ink)); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }

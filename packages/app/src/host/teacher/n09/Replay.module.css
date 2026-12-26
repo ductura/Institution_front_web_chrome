@@ -870,8 +870,12 @@
 
 /* The same way in, inside the head of the card of the sessions. */
 .popIn > div:empty { display: none; }
-.popIn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-@media (max-width: 720px) { .popIn { flex: 1 1 100%; } .popIn > * { flex: 1 1 100%; }  .popIn > button { justify-content: center; } }
+.popIn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.popIn > div:not(:empty) { order: 1; }
+.popIn > :global(.btn) { order: 2; }
+.popIn .resumePosition svg { inline-size: 16px; block-size: 16px; margin-inline-start: 7px; color: var(--accent); vertical-align: -3px; }
+@media (min-width: 1100px) { .popIn { margin-top: -30px; } }
+@media (max-width: 720px) { .popIn { flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 10px; } .popIn > :global(.btn) { order: -1; width: 100%; justify-content: center; min-height: 46px; } }
 .popCard {
   display: flex;
   flex-wrap: wrap;
@@ -954,9 +958,7 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  font: 550 14.5px/1.45 var(--ff-ui);
   cursor: pointer;
 }
 
@@ -1073,102 +1075,67 @@
   overflow: visible;
 }
 
-/* The overview has a single reading width for its heading, chart and session sheet. */
-.navigation { display: none; }
-:global([data-page="true"]):has(.video[data-overview]) {
-  max-width: 1224px;
-  padding-top: 30px;
-}
-:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) {
-  max-inline-size: 1176px;
-  gap: 14px;
-}
-:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1 {
-  font-size: clamp(32px, 3vw, 42px);
-  font-weight: 400;
-  letter-spacing: -.02em;
-}
-:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header p {
-  margin-block-start: 0;
-  font-size: 14px;
-}
-.video[data-overview] {
-  display: grid;
-  width: 100%; margin-inline: 0; gap: 20px; grid-template-columns: minmax(0, 1fr);
-}
-.video[data-overview] > .head { margin: 0; }
+/* The page of the replay (approved sample, izgled A): one ground, rules between its parts, no cards. */
+:global([data-page="true"]):has(.video[data-overview]) { max-width: 1224px; padding-top: 30px; }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) { max-inline-size: 1176px; gap: 0; }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1,
+.overviewPage > header h1 { margin: 0; font: 500 36px/1.12 var(--ff-display); letter-spacing: -.012em; color: var(--ink); }
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header p { margin-block-start: 0; font-size: 14px; }
+.video[data-overview] { --rule: color-mix(in srgb, var(--ink) 16%, transparent); --rule-strong: color-mix(in srgb, var(--ink) 28%, transparent); display: grid; width: 100%; margin-inline: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
+.video[data-overview] > .head { margin: 8px 0 0; }
 .video[data-overview] > .head p { font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
-.video[data-overview] > :is([data-made], [data-session-panel], ol) {
-  margin: 0;
-  border-radius: 12px;
-  border: 1px solid var(--rule-2);
-  background: var(--card);
-  box-shadow: none;
-}
 .video[data-overview] > :is([hidden], :global(.rp-izvan):empty) { display: none; }
 .video[data-overview] > :global(.visually-hidden) { position: absolute; }
-.video[data-overview] .folds > details {
-  border: 0; border-top: 1px solid var(--rule-2); border-radius: 0;
-  background: transparent; box-shadow: none;
-}
-.video[data-overview] .folds > details > summary {
-  padding-inline: 0; min-height: 48px; font: 550 14px/1.5 var(--ff-ui);
-  justify-content: space-between;
-}
-.video[data-overview] .folds > details > summary::after { content: "+"; font-size: 18px; font-weight: 400; }
-.video[data-overview] .folds > details[open] > summary::after { content: "−"; }
-@media (min-width: 1100px) {
-  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) > :is(aside, [role="separator"]) { display: none; }
-  :global([data-shell][data-mode="desktop"]) .video[data-overview] .navigation {
-    display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 6px;
-    background: transparent; color: var(--ink-2); padding: 8px 12px; font: 500 13px/1.35 var(--ff-ui); cursor: pointer;
-  }
-  .navigation:hover { color: var(--ink); text-decoration: underline; }
-}
+/* The facts of the work stand under the title, and the two views and perspectives under the facts. */
+.top { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+.top > [data-made] { grid-area: 1 / 1 / 4 / 1; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); }
+.top > [data-made] > header { grid-row: 1; }
+.top > [data-made] > div { grid-row: 3; }
+.top > .caps { grid-area: 2 / 1; position: relative; }
+.caps { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 26px; margin-top: 18px; border-bottom: 1px solid var(--rule); }
+.caps > div { display: contents; }
+.caps > div > div { margin-inline-start: auto; gap: 26px; }
+.views { display: flex; gap: 26px; }
+div.caps :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-2); text-decoration: none; font: 500 14.5px/1.45 var(--ff-ui); cursor: pointer; }
+div.caps :is(a[aria-current], button[aria-pressed="true"]) { color: var(--ink); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
+div.caps :is(a, button):hover { color: var(--ink); }
+.video[data-overview] > ol { margin: 44px 0 0; border: 0; border-top: 1px solid var(--rule-strong); }
+.video[data-overview] .folds { gap: 0; }
+.video[data-overview] > ol + :global(*), .video[data-overview] .folds > details { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; box-shadow: none; }
+.video[data-overview] .folds > details:last-child { border-bottom: 1px solid var(--rule); }
+.video[data-overview] .folds > details > summary { padding-inline: 0; min-height: 56px; font: 550 15.5px/1.5 var(--ff-ui); justify-content: space-between; }
+.video[data-overview] .folds > details > summary::after { content: "+" / ""; font-size: 20px; font-weight: 400; color: var(--accent); }
+.video[data-overview] .folds > details[open] > summary::after { content: "−" / ""; }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])):has(.video[data-overview]),
 :global(html[data-theme="dark"]:not([data-display-contrast="more"])) :is(body, [data-shell], [data-page="true"]):has(.video[data-overview]) {
-  background: #000;
+  background: #191a1a;
 }
 :global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
-:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel], ol) {
-  --card: #141414;
-  --accent: #e8c589;
-  --rule-2: #41413f;
-  color: #f3f1ec;
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] {
+  --accent: #e3c285; --rule: #393a38; --rule-strong: #555652; --card: #191a1a; --rule-2: #393a38;
+  color: #f4f2ec;
 }
-:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel]) :global(.btn):not(:global(.secondary)) {
-  background: #e8c589; color: #231d13;
-}
-@media (max-width: 720px) {
-  .video[data-overview] { gap: 14px; }
-  :global([data-page="true"]):has(.video[data-overview]) { padding-top: 16px; }
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] :global(.btn):not(:global(.secondary)) {
+  background: #e3c285; color: #1d1c1a;
 }
 
 .overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
-.overviewPage > header h1 { margin: 0; font: 400 42px/1.16 var(--ff-display); color: var(--ink); }
-.views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 4px 2px; }
-.views a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 19px; border: 1px solid var(--rule-2); border-radius: 7px; color: var(--ink-2); text-decoration: none; font: 400 14px/1.4 var(--ff-ui); }
-.views a[aria-current], .views a:hover { color: var(--ink); border-color: var(--accent); }
-.views .returnWork { margin-inline-start: auto; border-color: transparent; padding-inline: 4px; }
-.overviewPage > header + .video[data-overview] { margin-top: -2px; }
-.overviewPage .video[data-overview] > .head { align-items: baseline; }
-.overviewPage .video[data-overview] > .head .navigation { padding: 2px 6px; border: none; }
-@media (max-width: 720px) {
-  .views a { padding-inline: 9px; font-size: 13px; }
-  .views .returnWork { margin-inline-start: 0; }
-}
-
-/* The page heading and its navigation share a single hover and focus area. */
-@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
-  .overviewPage:has(.video[data-overview="wide"]) :is(.returnWork, .navigation) { opacity: 0; }
-  .overviewPage:has(.video[data-overview="wide"]):has(:is(.views, header, .head):is(:hover, :focus-within)) :is(.returnWork, .navigation) { opacity: 1; }
-  .overviewPage .returnWork:focus-visible, .overviewPage .navigation:focus-visible { opacity: 1; }
-}
+.crumb { display: inline-flex; align-items: center; min-height: 32px; margin-bottom: 6px; color: var(--ink-2); font: 400 14px/1.45 var(--ff-ui); text-decoration: none; }
+.crumb svg { inline-size: 16px; block-size: 16px; margin: 0 8px 0 0; vertical-align: -3px; color: var(--accent); transform: scaleX(-1); }
+.crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
-.overviewPage > :global(.meta) { margin-top: 0; font-size: 13px; }
+.overviewPage > :global(.meta) { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+.video[data-overview] .top > [data-made] > header li { border: 0; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global([data-page-back]) a { text-decoration: none; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) { margin-top: 18px; }
+/* The student's way to the list of openings is one more row, as the folds above it. */
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink); font: 550 15.5px/1.5 var(--ff-ui); text-decoration: none; }
+:global([data-page="true"]) div:has(> .video[data-overview]) > :global(p.meta) a svg { inline-size: 16px; block-size: 16px; color: var(--accent); }
+@media (max-width: 720px) {
+  :global([data-page="true"]):has(.video[data-overview]) { padding-top: 14px; }
+  :global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1, .overviewPage > header h1 { font-size: 29px; }
+  .caps > div > div { margin-inline-start: 0; width: 100%; }
+}
 
 .emptyChart {
   display: grid;
@@ -1182,6 +1149,4 @@
 }
 .emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
 
-@media (min-width: 641px) {
-  :global(body:has(.skip-link:focus)) .views { padding-inline-end: clamp(210px, 20vw, 300px); flex-wrap: wrap; }
-}
+

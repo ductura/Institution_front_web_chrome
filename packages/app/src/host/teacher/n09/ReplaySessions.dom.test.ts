@@ -46,7 +46,8 @@ async function mount(sessions: readonly ReplaySession[], target: ReplayTarget | 
 }
 // jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  // A phone opens the chart by weeks; these tests walk the sessions.
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query !== "(max-width: 720px)" }));
   Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
 });
 afterEach(() => {
@@ -104,7 +105,7 @@ describe("N09Player mobile and desktop controls", () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
     expect(host.querySelector("[data-made]")!.closest("[role=dialog], [hidden], details")).toBeNull();
     // R-201: a view made from the record says so.
-    expect(host.querySelector("[data-made]")!.textContent).toContain(madeMessages.derived);
+    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(madeMessages.derived);
     expect(columns(host).map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(columns(host)[0]!.textContent).toContain("Sesija 1 od 2, 14. 10.");
     clickOn(columns(host)[1]!);

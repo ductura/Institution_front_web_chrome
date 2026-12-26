@@ -16,8 +16,8 @@
 }
 .toolbar p { margin: 0; }
 .identity { min-width: 0; flex: 1 1 16rem; }
-.identity span { display: block; color: var(--ink-2); font: 450 var(--fs-sm)/1.45 var(--ff-ui); }
-.identity strong { display: block; margin-top: 3px; font: 550 1.1rem/1.35 var(--ff-ui); }
+.identity span { display: block; color: var(--ink-2); font: 400 var(--fs-sm)/1.45 var(--ff-ui); }
+.identity strong { display: block; margin-top: 3px; font: 500 var(--fs-title-sm)/1.35 var(--ff-ui); }
 .jump { border-block: 1px solid var(--rule-2); }
 .jump summary {
   display: flex;
@@ -28,10 +28,10 @@
   cursor: pointer;
   list-style: none;
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 .jump summary::-webkit-details-marker { display: none; }
-.jump summary::after { content: "+"; color: var(--accent); font-size: 1.2rem; }
+.jump summary::after { content: "+"; color: var(--accent); font-size: var(--fs-title-sm); }
 .jump[open] summary::after { content: "−"; }
 .jump nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: 0 16px; padding-block-end: 8px; }
 .jump a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); text-decoration: none; }
@@ -47,7 +47,7 @@
 .editor > form > aside { position: static; }
 .editor :is(section,aside) > h2, .notice h2 {
   margin: 0 0 12px;
-  font: var(--fw-heading, 480) 1.6rem/1.18 var(--ff-display);
+  font: 600 var(--fs-title-sm)/1.18 var(--ff-display);
   letter-spacing: -.025em;
 }
 .editor section > p { margin: 0 0 18px; color: var(--ink-2); }
@@ -77,11 +77,11 @@
   list-style: none;
   gap: 12px;
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
 }
 .settings > details > summary::-webkit-details-marker { display: none; }
-.settings > details > summary::after { content: "+" / ""; font: 500 1.25rem var(--ff-ui); color: var(--accent); }
+.settings > details > summary::after { content: "+" / ""; font: 500 var(--fs-title) var(--ff-ui); color: var(--accent); }
 .settings > details[open] > summary::after { content: "−" / ""; }
 .settings > details > div { padding-block: 12px 24px; }
 .toolbar > p { color: var(--ink-2); }
@@ -89,8 +89,8 @@
 .version summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .editor > form > section { border-bottom: 0; padding-bottom: 0; }
 .editor > form > aside { border-bottom: 0; }
-.editor > form > section > h2 { font-size: 1.3rem; margin-bottom: 6px; }
-.editor > form > section > fieldset > :is(label, div > label) { font-weight: 450; }
+.editor > form > section > h2 { font-size: var(--fs-title-sm); margin-bottom: 6px; }
+.editor > form > section > fieldset > :is(label, div > label) { font-weight: 400; }
 .editor > form > section > fieldset > label textarea { min-height: 72px; }
 .editor fieldset > p { margin: 0; }
 .editor details fieldset { gap: 12px; }

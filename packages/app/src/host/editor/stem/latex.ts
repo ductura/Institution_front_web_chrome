@@ -7,7 +7,7 @@ import type {
 
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
-import { blockCitations } from "../sources-mention/citation-text";
+import { blockCitations, withVia } from "../sources-mention/citation-text";
 import { stemHr as m } from "./messages.hr";
 
 /**
@@ -116,7 +116,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
     const source = ctx.sources.get(c.sourceId);
     if (source === undefined) return null;
     ctx.cited.add(c.sourceId);
-    return ctx.citations.inText(source, c.locator);
+    return withVia(ctx.citations.inText(source, c.locator), "via" in c ? (c.via as string | undefined) : undefined);
   });
   return children.map((c) => {
     switch (c.type) {

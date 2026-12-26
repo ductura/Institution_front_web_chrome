@@ -302,7 +302,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     setStepAsk(null);
     stepRef.current?.(stepAsk);
   }, [stepAsk, load.kind]);
-  useEffect(() => () => { onSeen?.(); }, [onSeen]);
+  useEffect(() => { if (load.kind === "ready") onSeen?.(); }, [load, onSeen]);
   // ED-38 (P2-7): the count beside the card's tab, the same open comments the print lists.
   useReportOpenComments(openForPrint(comments).length);
 

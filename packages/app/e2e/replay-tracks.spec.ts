@@ -9,6 +9,8 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path);
     const panel = page.locator("[data-session-panel]");
     const columns = page.locator("[data-made] button[aria-pressed]");
+    // A phone opens the chart by weeks; this walk is about sessions.
+    await page.locator("[data-made]").getByText("Sesije", { exact: true }).click();
     await expect(columns).toHaveCount(3);
     await panel.getByLabel("Brzina puštanja").selectOption("0.5");
     await panel.getByRole("button", {name:"Pusti sesiju ovdje"}).tap();
@@ -63,6 +65,7 @@ test("the overview compares adjacent sessions and opens an exact search result",
   await expect(controls.getByLabel("Druga verzija")).toHaveValue("2");
   await page.keyboard.press("Escape");
   await expect(compare).toBeFocused();
+  await overview.getByRole("button", { name: "Nađi riječ", exact: true }).click();
   const field = overview.getByRole("searchbox", { name: "Nađi riječ u zapisu" });
   await field.fill("zavrsni");
   await field.press("Enter");

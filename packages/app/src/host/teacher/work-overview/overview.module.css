@@ -2,15 +2,15 @@
 .card { padding: 20px 24px; }
 .card, .plain { min-width: 0; display: grid; gap: 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.head h2 { margin: 0; font: var(--fw-heading, 400) var(--fs-h4)/1.15 var(--ff-display); color: var(--ink); }
-.totals { flex: 1 1 260px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.head h2 { margin: 0; font: 600 var(--fs-title-sm)/1.15 var(--ff-display); color: var(--ink); }
+.totals { flex: 1 1 260px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.quiet { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
 .more { flex: 1 1 100%; }
-.more > summary { width: fit-content; min-height: 28px; font-size: 13.5px; line-height: 28px; color: var(--ink-2); cursor: pointer; }
+.more > summary { width: fit-content; min-height: 28px; font-size: var(--fs-ui); line-height: 28px; color: var(--ink-2); cursor: pointer; }
 .more > ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .session { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-.sessionLine { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-width: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.sessionLine h3 { margin: 0; font: 600 15px/1.5 var(--ff-ui); color: var(--ink); }
+.sessionLine { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-width: 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sessionLine h3 { margin: 0; font: 600 var(--fs-ui)/1.5 var(--ff-ui); color: var(--ink); }
 @media (max-width: 640px) {
   .card { padding: 16px; }
   .totals { order: 1; flex-basis: 100%; }

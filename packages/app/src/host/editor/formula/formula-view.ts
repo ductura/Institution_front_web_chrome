@@ -4,7 +4,9 @@
 // drawn formula asks the host to open the dialog; the plugin never changes the document.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import type { EditorView, NodeView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
+
+import { crossReferenceTargets } from "../../../../../editor-core/src/editor/cross-references.ts";
 
 import type { ToolKey } from "../rules/profiles.ts";
 import type { FormulaKind } from "./limits.ts";
@@ -92,6 +94,18 @@ function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
   };
 }
 
+// TEH-3: the number beside a block formula is the one a cross reference to it shows, so both change together.
+const drawnNumbers = new WeakMap<PmNode, DecorationSet>();
+function formulaNumbers(doc: PmNode): DecorationSet {
+  let set = drawnNumbers.get(doc);
+  if (!set) {
+    set = DecorationSet.create(doc, crossReferenceTargets(doc).filter((target) => target.group === "equations")
+      .map(({ pos, text }) => Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { "data-number": text })));
+    drawnNumbers.set(doc, set);
+  }
+  return set;
+}
+
 /** Draws the formula atoms with KaTeX; `onOpen` runs on a double click of one (never in a read-only editor). */
 export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEdit: () => boolean): Plugin {
   return new Plugin({
@@ -102,6 +116,7 @@ export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEd
       return true;
     },
     props: {
+      decorations: (state) => formulaNumbers(state.doc),
       nodeViews: {
         [FORMULA_NODE.block]: (node) => drawFormula(node, "block"),
         [FORMULA_NODE.inline]: (node) => drawFormula(node, "inline"),

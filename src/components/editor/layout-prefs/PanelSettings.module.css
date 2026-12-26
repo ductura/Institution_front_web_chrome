@@ -1,12 +1,12 @@
 /* ED-PRIKAZ: the inside of "Prilagodi panel" as the sample's "Prilagodi panele" (public/ogledni-rad/tools.js myPanels / showPanelConfig):
    .field selects in .grid2, h3 group heads, .settingLine rows (a .check and two .ib.tiny arrows, 30 px, icon 16 px, hairline under),
    a note and the .foot. The field, check, group, note, foot and button rules are ogl-dialog's; only the rows and arrows are here. */
-.settings { display: grid; gap: 0; font-family: Instrument, "Segoe UI", sans-serif; }
+.settings { display: grid; gap: 0; font-family: var(--ff-ui); }
 .set { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
 .set > legend { padding: 0; }
-.hint { display: block; margin: -4px 0 8px 27px; font-size: 12.88px; line-height: 1.35; color: var(--muted, var(--ink-3)); }
-.fieldHint { display: block; margin-top: 6px; font-size: 12.88px; line-height: 1.35; color: var(--muted, var(--ink-3)); }
-.line { display: flex; align-items: center; gap: 3px; border-block-end: 1px solid var(--line, var(--rule-2)); font-size: 14.72px; }
+.hint { display: block; margin: -4px 0 8px 27px; font-size: var(--fs-sm); line-height: 1.35; color: var(--muted, var(--ink-3)); }
+.fieldHint { display: block; margin-top: 6px; font-size: var(--fs-sm); line-height: 1.35; color: var(--muted, var(--ink-3)); }
+.line { display: flex; align-items: center; gap: 3px; border-block-end: 1px solid var(--line, var(--rule-2)); font-size: var(--fs-ui); }
 .line > :first-child { flex: 1; min-inline-size: 0; }
 .line label { margin: 0; }
 .ib.ib {

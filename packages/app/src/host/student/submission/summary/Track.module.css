@@ -3,7 +3,7 @@
    neutral ink and dashed: a gap is only a place without a record, never a sign of anything (PRODUCT §5 rule 3),
    so it differs from the rest by its shape and never takes the colour of "act". */
 .figure { display: grid; gap: 8px; margin: 0; min-width: 0; }
-.title { font: 600 13.5px/1.4 var(--ff-ui); color: var(--ink); }
+.title { font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
 .ground {
   --paste: #d19a2a; --gap: #c9c5bb;
   position: relative; height: 56px; border-radius: 10px; background: #242422;
@@ -21,8 +21,8 @@
 .paste, .gap { position: absolute; top: -3px; bottom: -3px; width: 0; pointer-events: none; }
 .paste { border-left: 3px solid var(--paste); transform: translateX(-1.5px); border-radius: 2px; }
 .gap { border-left: 2px dashed var(--gap); transform: translateX(-1px); }
-.caption { margin: 0; min-height: 1.4em; font: 400 13px/1.4 var(--ff-ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font: 400 12.5px/1.4 var(--ff-ui); color: var(--ink-2); }
+.caption { margin: 0; min-height: 1.4em; font: 400 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font: 400 var(--fs-sm)/1.4 var(--ff-ui); color: var(--ink-2); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend li::before { content: ""; flex: none; }
 .legend li[data-kind="session"]::before { width: 18px; height: 8px; border-radius: 3px; background: linear-gradient(90deg, #6f9f86 0 50%, #8b7fd0 50%); }

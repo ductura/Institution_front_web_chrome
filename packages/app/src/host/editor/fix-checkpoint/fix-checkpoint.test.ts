@@ -35,6 +35,15 @@ describe("R-139 saving a correction boundary", () => {
     expect(apply).toHaveBeenCalledExactlyOnceWith(transaction);
   });
 
+  it("tells the held edit when the correction is no longer wanted", async () => {
+    const { commit, transaction, current, run } = setup();
+    await commit(transaction, current);
+    const { wanted } = (run.mock.calls[0] as unknown as [unknown, { wanted: () => boolean }])[1];
+    expect(wanted()).toBe(true);
+    current.mockReturnValue(false);
+    expect(wanted()).toBe(false);
+  });
+
   it.each<CheckpointResult>([
     { kind: "noSavedRevision" }, { kind: "unavailable" }, { kind: "signedOut" },
     { kind: "saved", revision: 4 }, { kind: "alreadySaved", revision: 2 },

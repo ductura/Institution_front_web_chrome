@@ -69,8 +69,10 @@ for (const role of ["student", "teacher"] as const) {
   test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
     const made = await open(page, role);
     await setTheme(page, "dark");
-    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await expect(made).toHaveCSS("background-color", "rgb(20, 20, 20)");
+    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(25, 26, 26)");
+    // The chart stands on the page itself: no card around it.
+    await expect(made).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(made).toHaveCSS("border-top-width", "0px");
     await expect(made.getByRole("rowheader")).toHaveText(["Uvod", "Teorijski okvir", "Metodologija", "Rezultati", "Rasprava", "Zaključak"]);
     await expect(made.locator("header li")).toContainText(["11 dana", "11 sesija", "73 promjene"]);
     // The words are the same for both roles.
@@ -107,6 +109,8 @@ test("a chapter is replayed alone, its text is opened at the heading, and a cell
 
 test("the keyboard walks from cell to cell and through the sessions, on a phone without a fault in both themes", async ({ page }, info) => {
   const made = await open(page, "student", 360);
+  // A phone opens the chart by weeks; this walk is about sessions.
+  await made.getByText("Sesije", { exact: true }).click();
   const first = made.getByRole("button", { name: /^Uvod, Sesija 3:/ });
   await made.getByRole("button", { name: "Uvod", exact: true }).focus();
   await page.keyboard.press("Tab");
@@ -150,27 +154,14 @@ test("calendar weeks keep the selected session and the expanded chapter", async 
   await expect(theory).toHaveAttribute("aria-expanded", "true");
 });
 
-test("the teacher can bring back the menu without leaving the selected session", async ({ page }) => {
+test("the menu and one way back stay beside the selected session", async ({ page }) => {
   const made = await open(page, "teacher");
   await made.locator("button[aria-pressed]").nth(3).click();
-  const menu = page.locator("[data-shell] > aside").first();
-  await expect(menu).toBeHidden();
-  const toggle = page.getByRole("button", { name: "Prikaži izbornik", exact: true });
-  const back = page.locator("nav[aria-label='Prikazi rada'] a").last();
-  await page.mouse.move(0, 0);
-  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
-    await expect(toggle).toHaveCSS("opacity", "0");
-    await expect(back).toHaveCSS("opacity", "0");
-    await page.locator("#rp-title").hover();
-    await expect(back).toHaveCSS("opacity", "1");
-    await page.mouse.move(0, 0);
-  }
-  await toggle.focus();
-  await expect(toggle).toHaveCSS("opacity", "1");
-  await toggle.press("Enter");
-  await expect(menu).toBeVisible();
-  await page.getByRole("button", { name: "Sakrij izbornik", exact: true }).click();
-  await expect(menu).toBeHidden();
+  await expect(page.locator("[data-shell] > aside").first()).toBeVisible();
+  const back = page.locator("a:has(+ h1)");
+  await expect(back).toHaveCount(1);
+  await expect(back).toBeVisible();
+  await expect(page.getByRole("button", { name: /izbornik/ })).toHaveCount(0);
   await expect(page.locator("#rp-session")).toHaveText("Sesija 4");
 });
 
@@ -179,6 +170,7 @@ test("the student saves a note on the chosen session and sees it after reloading
   const panel = page.locator("[data-session-panel]");
   const note = "Razrađujem primjer za raspravu.";
   async function fourth() {
+    await made.getByText("Sesije", { exact: true }).click();
     await made.locator("button[aria-pressed]").nth(3).click();
     await panel.getByRole("tab", { name: "Bilješka" }).click();
   }

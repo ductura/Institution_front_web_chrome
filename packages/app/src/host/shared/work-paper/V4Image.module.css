@@ -3,12 +3,12 @@
   padding: 10px 12px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
-  font: 13.5px/1.5 var(--ff-ui);
+  font: var(--fs-ui)/1.5 var(--ff-ui);
   overflow-wrap: anywhere;
 }
 
 .figure figcaption { margin-block-end: 8px; line-height: 1.7; }
-.figure small { display: block; margin-block-start: 8px; color: var(--ink-2); font-size: 12.5px; }
+.figure small { display: block; margin-block-start: 8px; color: var(--ink-2); font-size: var(--fs-sm); }
 
 .media[data-align="right"] { margin-inline-start: auto; }
 .media[data-align="center"] { margin-inline: auto; }

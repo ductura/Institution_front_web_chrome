@@ -82,6 +82,7 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { EditHoldNotice } from "./EditHoldNotice";
 import { keepStorage } from "./durable-storage";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
@@ -100,6 +101,8 @@ import { trackManuscriptEntry } from "./manuscript-entry";
 
 /** Quiet time after the last change before a candidate is proposed. */
 const DEBOUNCE_MS = 400;
+/** A hold shorter than this is not said. */
+const HOLD_SAID_MS = 500;
 const EXPORT_FILE_NAME = "ductus-rad.txt";
 
 /** Nothing to subscribe to: only the server and browser snapshots differ. */
@@ -135,6 +138,8 @@ type LocalDocumentValue = {
   documentId: string;
   editor: Editor | null;
   isolatedEdit: IsolatedEdit;
+  /** A special edit waits for the server and the sheet takes no typing; not said for the first moments. */
+  editHeld: boolean;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
@@ -510,7 +515,15 @@ export function LocalDocumentProvider({
     await saved;
   });
 
+  const [editHeld, setEditHeld] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const [isolatedEdit] = useState(() => createIsolatedEdit({
+    onHold: (held) => {
+      clearTimeout(holdTimer.current);
+      if (held) holdTimer.current = setTimeout(() => setEditHeld(true), HOLD_SAID_MS);
+      else setEditHeld(false);
+    },
     read: () => {
       const currentEditor = editorRef.current;
       const evidence = evidenceRef.current;
@@ -1089,7 +1102,7 @@ export function LocalDocumentProvider({
     },
   } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, isolatedEdit, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, editHeld, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1196,6 +1209,7 @@ export function LocalEditor({ lang = null, lastSignedAt }: {
           : liveRejectedText(phase, value.liveRejected) ? <p>{liveRejectedText(phase, value.liveRejected)}</p>
           : null}
       </div>
+      <EditHoldNotice held={value.editHeld} />
       {/* F4-EDI-R05: the decision between the server's version and the text of this device. */}
       {value.conflict && notice === "conflict" ? <ConflictDialog offer={value.conflict} /> : null}
       {canExport ? (

@@ -1,13 +1,13 @@
 /* STUD-3 (package #bottom, editor.css `.micro`/`.tiny`): words and profile at the left, text size, theme and export at the right. */
 .bar {
   flex: 1; min-width: 0; min-height: 29px; display: flex; align-items: center; gap: 5px; box-sizing: border-box;
-  font-family: var(--ff-ui); font-size: 12px; color: var(--ink-3); white-space: nowrap; position: relative;
+  font-family: var(--ff-ui); font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; position: relative;
 }
 .statText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .stat {
   display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto;
   min-width: 30px; min-height: 28px; padding: 4px; background: none; border: 0;
-  border-radius: var(--radius-control); font: 490 .8rem/1.28 var(--ff-ui); color: inherit;
+  border-radius: var(--radius-control); font: 500 var(--fs-sm)/1.28 var(--ff-ui); color: inherit;
 }
 .stat svg { flex: none; }
 .rule + .stat svg { color: var(--accent); }

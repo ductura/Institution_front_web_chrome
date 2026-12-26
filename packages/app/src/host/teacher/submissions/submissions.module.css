@@ -18,11 +18,11 @@
 .dock.dock > button:hover:enabled:not([data-tone="primary"]) { text-decoration: underline; text-underline-offset: 3px; }
 .dock.dock > button:disabled { color: var(--ink-2); }
 .dock.dock > button[data-clear] { min-inline-size: 44px; font-size: var(--fs-md); }
-:global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); }
+:global(html[data-look] [data-page="true"]) .page header h1 { font-size: var(--fs-title-lg); }
 /* The way back is in the phone's header already. There the bar is as tight as two rows of words allow. */
 @media (max-width: 640px) {
   .page [data-page-back] { display: none; }
-  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: var(--fs-title-lg); }
   .dock[data-active] { inline-size: calc(100% - 20px); justify-content: space-between; }
   /* Two rows: the count, the cross and publishing; under them the actions, side by side. */
   .dock[data-active] { column-gap: var(--space-2); justify-content: flex-start; }
@@ -85,7 +85,7 @@
 .list.list [data-submission-row] { min-block-size: 56px; padding-block: var(--space-2); }
 /* The rule that closes the list sits as close under the last row as the rules between rows. */
 .main.main section { padding-block-end: 0; }
-.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-md); font-weight: 550; }
+.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-md); font-weight: 500; }
 .list.list [data-submission-row] > div:first-child > span:last-child { font-size: var(--fs-sm); }
 /* Beside the side column there is still room for the name and the time on one line. */
 @container (min-width: 480.01px) {
@@ -115,7 +115,7 @@
 .aside.aside section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .aside :is(section, article) { padding: 0; border: 0; background: none; box-shadow: none; }
 .aside > :not(:first-child) { border-block-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-block-start: var(--space-4); }
-.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
+.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-title-sm); font-weight: 600; }
 /* Its actions are words with the arrow. */
 .aside.aside button:not([aria-pressed], [role="radio"], [role="tab"]) {
   inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); justify-self: start; text-align: start;

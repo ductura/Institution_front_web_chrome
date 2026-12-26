@@ -81,6 +81,8 @@ for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, await annotatedReplay());
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     await page.goto(path);
+    // A phone opens the chart by weeks; the columns checked below are sessions.
+    await page.locator("[data-made]").getByText("Sesije", { exact: true }).click();
     const player = page.locator("[data-rp-window]");
     const tracks = page.locator("[data-session-panel]");
     await tracks.getByRole("button", { name: "Pusti sesiju ovdje" }).tap();
