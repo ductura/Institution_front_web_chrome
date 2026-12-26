@@ -33,10 +33,15 @@ function RequestRow({ request, who, decide, disabled }: {
   // The reason the student named (N-13; both kinds have one) is offered as the approval's reason; the teacher may change it.
   const [reasonId, setReasonId] = useState<string>(request.reasonId ?? "");
   const [response, setResponse] = useState("");
+  // The request comes first: a field appears only for the decision it belongs to.
+  const [mode, setMode] = useState<"approve" | "decline" | null>(null);
+  const [wantsNote, setWantsNote] = useState(false);
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const late = request.kind === "late_exception";
   const tooLong = response.trim().length > 500;
+
+  const choose = (next: "approve" | "decline") => { setProblem(null); setMode(next); };
 
   async function send(decision: "approve" | "decline") {
     if (busy !== null || disabled) return;
@@ -67,14 +72,22 @@ function RequestRow({ request, who, decide, disabled }: {
           <p>{text.proposed} {momentHr(request.proposedAt)}</p>
           <p className="meta">{text.reasonOf}: {REASONS.find((r) => r.value === request.reasonId)?.label}{request.reasonId ? ". " : ""}{request.reason}</p>
           <p className="meta">{late ? text.proposedHintLate : text.proposedHint} {text.privacy}</p>
-          <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
-            onChange={(e) => setReasonId(e.target.value)} />
-          <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />
-          {problem !== null && <p className="note" role="alert">{problem}</p>}
-          <div className="sb-acts">
-            <Button onClick={() => void send("approve")} busy={busy === "approve"}>{busy === "approve" ? text.deciding : text.approve}</Button>
-            <Action onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Action>
+          <div className={styles.choice}>
+            <Action opens={mode !== "approve"} aria-pressed={mode === "approve"} disabled={busy !== null} onClick={() => choose("approve")}>{text.approve}</Action>
+            <Action opens={mode !== "decline"} aria-pressed={mode === "decline"} disabled={busy !== null} onClick={() => choose("decline")}>{text.decline}</Action>
           </div>
+          {mode === "approve" && <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId}
+            options={REASONS.map((r) => ({ ...r }))} onChange={(e) => setReasonId(e.target.value)} />}
+          {mode === "approve" && !wantsNote && response === "" &&
+            <div><Action opens onClick={() => setWantsNote(true)}>{text.addNote}</Action></div>}
+          {(mode === "decline" || (mode === "approve" && (wantsNote || response !== ""))) &&
+            <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />}
+          {problem !== null && <p className="note" role="alert">{problem}</p>}
+          {mode !== null && <div>
+            <Action opens busy={busy !== null} onClick={() => void send(mode)}>
+              {busy !== null ? text.deciding : mode === "approve" ? text.confirmApprove : text.confirmDecline}
+            </Action>
+          </div>}
       </div>
     </li>
   );
@@ -101,7 +114,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
           <>
             <p className="note" role="alert">{text.unavailable}</p>
-            <div className="sb-acts"><Action onClick={onRetry}>{t.retry}</Action></div>
+            <div className="sb-acts"><Action opens onClick={onRetry}>{t.retry}</Action></div>
           </>
         ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
           <ul className={styles.rows} aria-label={text.title}>

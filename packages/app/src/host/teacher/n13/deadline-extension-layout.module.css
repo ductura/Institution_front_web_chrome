@@ -46,6 +46,9 @@
 }
 .requestAction:hover { text-decoration: underline; text-underline-offset: 3px; }
 .requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.requestAction[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 6px; }
+.requestAction:disabled { color: var(--ink-2); cursor: default; }
+.choice { display: flex; flex-wrap: wrap; column-gap: 24px; }
 .requestAction[aria-busy] { color: var(--ink-2); cursor: progress; }
 .requestAction[data-opens]::after {
   content: ""; inline-size: 7px; block-size: 7px; margin-inline: 2px 4px; border: solid var(--deadline-gold); border-width: 2px 2px 0 0;
