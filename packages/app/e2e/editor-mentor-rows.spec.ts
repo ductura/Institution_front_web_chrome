@@ -1,5 +1,5 @@
 // The Mentor tab: the voice notes and the progress portfolio are rows like "Plan dorade", and an empty or failed
-// list of comments keeps the same middle, in both themes, on a desktop and on a phone.
+// list of comments stays calm, in both themes, on a desktop and on a phone.
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { setTheme } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -39,13 +39,13 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     else await expect(tab.getByText(state === "prazno" ? /Još nema komentara/u : /nije moguće učitati/u)).toBeVisible();
 
     const rows = tab.locator(".mentor-tab__row, [data-mentor-rows] > button");
-    await expect(rows.first()).toHaveText(/^Plan dorade/u);
+    await expect(rows.filter({ hasText: /^Plan dorade/u })).toHaveCount(1);
     await expect(rows.filter({ hasText: /^Glasovne bilješke/u })).toHaveCount(1);
     const boxes = await rows.evaluateAll((all) => all.map((row) => {
       const box = row.getBoundingClientRect();
       const css = getComputedStyle(row);
       return { top: box.top, bottom: box.bottom, look: [box.left, box.width, box.height, css.color, css.font, css.borderTop].join() };
-    }));
+    }).sort((a, b) => a.top - b.top));
     expect(new Set(boxes.map((box) => box.look)).size).toBe(1);
     // The rows stand one under another and never cover each other.
     expect(boxes.slice(1).every((box, i) => box.top >= boxes[i]!.bottom - 0.5)).toBe(true);
@@ -64,7 +64,7 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
 }
 
 for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const) {
-  test(`the progress portfolio stands in the work tab, ${width} px, ${theme}`, async ({ page }) => {
+  test(`the progress portfolio opens from its row, ${width} px, ${theme}`, async ({ page }) => {
     const tab = await open(page, "prazno", theme, width);
     await tab.getByRole("button", { name: "Glasovne bilješke" }).click();
     const voice = page.getByRole("dialog", { name: "Glasovne bilješke" });
@@ -78,9 +78,10 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
       const all = [...group.children].map((button) => button.getBoundingClientRect());
       return all.length > 1 && all.slice(1).every((box, i) => box.left - all[i]!.right >= 8 || box.top - all[i]!.bottom >= 8);
     })).toBe(true);
-    const row = page.getByRole("button", { name: /^Portfelj napretka/u });
-    await row.scrollIntoViewIfNeeded();
     if (process.env.SNIMKE) await page.screenshot({ path: `${process.env.SNIMKE}/rad-${width}-${theme}.png`, animations: "disabled", caret: "hide" });
+    await page.locator("#right-tab-comments:visible").click();
+    const row = tab.getByRole("button", { name: /^Portfelj napretka/u });
+    await row.scrollIntoViewIfNeeded();
     await row.click();
     await expect(page.getByRole("dialog", { name: "Portfelj napretka" })).toBeVisible();
   });

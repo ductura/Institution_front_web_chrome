@@ -311,7 +311,7 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     return (
       <div className={styles.failed} data-comments-root="" data-comments-failed="">
         <p role="alert">{load.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
-        {load.kind !== "signedOut" && <button type="button" className={styles.retry} onClick={() => void read()}>{t.refresh}</button>}
+        {load.kind !== "signedOut" && <button type="button" className={styles.retry} onClick={() => void read()}>{t.refresh}<StudentPanelIcon name="go" size={16} /></button>}
       </div>
     );
   }
