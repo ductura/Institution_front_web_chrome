@@ -1,0 +1,100 @@
+/*
+ * UREDIVAC-CRNO (Daniel, 26 Dec 2026): in the dark theme the whole editor stands on one near-black ground (--menu-ground):
+ * the rail, the panels, the fields and every window. Parts are told apart by a thin line, never by a grey fill. An action is
+ * text with a gold arrow; the main action is the gold button. Only colours, lines and the arrow; the order, the sizes to
+ * touch and every name stay as they were. The four fills --card, --well, --field and --hover are set in prototype-look.css.
+ */
+
+/* The windows' own colour names (Dialog `sheet`, ogl-dialog) take the same ground. */
+:root[data-editor-look]:not([data-theme="light"]) dialog[aria-modal="true"][aria-modal="true"][aria-modal="true"] {
+  --pk-field: var(--menu-ground);
+  --pk-soft: var(--menu-ground);
+  --exercise-card: var(--menu-ground);
+  --exercise-field: var(--menu-ground);
+  --exercise-raised: var(--menu-ground);
+}
+
+/* The rail: the next step is text under a line, the open chapter lies between two lines. */
+:root[data-editor-look]:not([data-theme="light"]) button[data-rail-lead] {
+  padding-inline: 10px; border-block-end: 1px solid var(--rule-2); border-radius: 0; background: none;
+}
+:root[data-editor-look]:not([data-theme="light"]) button[data-rail-lead]:hover { color: var(--accent); }
+:root[data-editor-look]:not([data-theme="light"]) .outline__item[data-coached] {
+  border-block: 1px solid var(--rule-2); border-radius: 0; background: none;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-rail-crest] { background: none; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-rail-faculty] { border-radius: 0; }
+
+/* Actions: text and a gold arrow. A button with its own icon keeps that icon instead of the arrow; a row of four or more is a
+   choice (special characters, phrases) and the foot of a window holds "cancel" or "close", so neither has arrows. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(button, a)[class*="soft"]:not([aria-pressed="true"], [aria-selected="true"]),
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside) button:is([data-tone="secondary"], [data-tone="quiet"]):not([data-mentor-rows] > button, [aria-pressed="true"], [aria-selected="true"]),
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-panel-scroll] .mentor-tab__ask.mentor-tab__ask {
+  border-color: transparent; background: none; box-shadow: none;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside) button:is([data-tone="secondary"], [data-tone="quiet"], [class*="soft"]):not(:disabled, [aria-pressed="true"]):hover { color: var(--accent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) .mentor-tab__ask > svg { color: var(--accent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(
+  button[data-rail-lead],
+  button[data-start-wizard],
+  dialog:not([data-drawer-side]) :not(footer, [class*="actions"], [class*="foot"], :has(> button:nth-of-type(4))) > :is(button:is([data-tone="secondary"], [data-tone="quiet"], [class*="soft"]), a[class*="soft"]):not(:has(svg), :disabled, [aria-label], [aria-pressed], [aria-haspopup], [aria-expanded])
+)::after {
+  content: ""; flex: none; inline-size: 15px; block-size: 15px; margin-inline-start: 6px; background: var(--accent);
+  -webkit-mask: url("./tool-icons/rail-next.svg") center / 15px no-repeat; mask: url("./tool-icons/rail-next.svg") center / 15px no-repeat;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) button[data-rail-lead]::after { align-self: center; margin-inline-start: auto; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) button[data-start-wizard] { padding-inline: 10px; }
+
+/* Counts and key caps: a thin line instead of a grey plate. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) .outline__item.outline__item > .outline__link small[data-fix],
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog :is([role="option"], button, [class*="head"], [class*="foot"]) kbd,
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-panel-scroll] :is(.mentor-tab__row b, .mentor-tab__filters small) {
+  background: none; box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+/* "Svi alati" and the segmented choices: the same ground, the chosen part in gold. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog aside[class*="side"], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-work-text], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog blockquote[class*="excerpt"], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="fileButton"], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-table-size] button:not([data-in]) { background: var(--menu-ground); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [role="option"]:hover:not([aria-selected="true"]) { background: var(--hover); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="_seg"] { background: none; box-shadow: inset 0 0 0 1px var(--rule-2); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class*="_seg"] > [aria-pressed="true"] { background: var(--hover); color: var(--accent); }
+
+/* An empty tick box or radio: the browser's grey square becomes the ground with the edge of a field. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog:not([data-drawer-side]) input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
+  appearance: none; min-inline-size: 13px; min-block-size: 13px; border: 1px solid var(--field-rule); border-radius: 3px; background: var(--menu-ground);
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog:not([data-drawer-side]) input[type="radio"]:not(:checked) { border-radius: 50%; }
+
+/* One opaque black: no blur, shine or shadow under the bar, the tools, the panels, the drawers and the windows. The blur took
+   in the colours beside it, so the panels were never quite the same black. */
+:root[data-editor-look]:not([data-theme="light"]) {
+  --glass-blur: none; --glass-sheen: 0 0 transparent; --glass-float: 0 0 transparent; --editor-primary-shadow: none;
+  --part-line: #555652; /* the lines between the parts; the lines inside a part stay --rule-2 */
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is([data-editor-chrome], aside, dialog[data-drawer-side], [data-student-dock], [data-card-quote]) { box-shadow: none; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > [data-editor-chrome]::after { background: var(--part-line); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] :is(aside, [data-above-sheet], [data-student-dock], .right-tabs__list, .mentor-tab__foot, dialog[data-drawer-side]) { border-color: var(--part-line); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > div:has([data-status-bar]) { border-block-start: 1px solid var(--part-line); }
+
+/* The sheet: a second black with a thin line, and a citation in a tint of the gold (the well is darker than the sheet). */
+@media screen {
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-scroll] > article.sheet[data-sheet-theme="dark"] { box-shadow: inset 0 0 0 1px var(--work-paper-edge); }
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) article.sheet[data-sheet-theme="dark"] .ductura-page-gap__g { box-sizing: border-box; border-block: 1px solid var(--work-paper-edge); }
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) article.sheet[data-sheet-theme="dark"] .ProseMirror .cite:not(.cite-fn) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+}
+
+/* A field on the same black is seen by its edge alone, so every field in a window takes the strong one (over 3:1). */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):not(:focus, [aria-invalid="true"]) { border-color: var(--field-rule); }
+
+/* A passage of the work in a panel or a window (Daniel, 26 Dec 2026): the same black, line and ink as the dark sheet, whatever
+   sheet is chosen for the work, so nothing white is left. No shadow and no line beside it. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside), :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme] {
+  --work-paper: var(--work-paper-dark); --work-ink: #f3efe6; --work-muted: #c9c6bb; --work-etch: #d4b270; --work-hairline: #4c4c45; --work-caption: #e7c489;
+  --quote-paper: var(--work-paper); --quote-ink: var(--work-ink); --quote-edge: var(--work-paper-edge);
+  --tool-mark: color-mix(in srgb, var(--accent) 24%, transparent); --tool-gold: #e7c489;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote][data-card-quote] { border: 1px solid var(--work-paper-edge); background: var(--work-paper-dark); color: #f3efe6; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote] del { color: #c9c6bb; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote] ins { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme="light"] ins { text-decoration-color: #7fd69c; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class$="_sheet"][aria-hidden] { box-shadow: inset 0 0 0 1px var(--work-paper-edge); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog [class*="_excerpt"], aside button[class*="_quote"]:not(:hover, [data-card-quote])) { border-color: var(--work-paper-edge); }

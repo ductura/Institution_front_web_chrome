@@ -618,9 +618,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content starts where the paper does, as the sample's #bottom (no side padding).
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
-    // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // ED-OGL-1: the sample's #bottom keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
+    // UREDIVAC-CRNO (Daniel, 26 Dec 2026): on the one black ground a line stands above it, against the sample.
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["0px", "0px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).

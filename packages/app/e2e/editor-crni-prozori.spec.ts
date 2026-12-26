@@ -1,16 +1,19 @@
 // CRNI-DIJALOZI (Daniel, 25 Dec 2026): in the dark theme every window of the editor stands on the one near-black ground
 // (--menu-ground), never on grey. The test runs every command of "Svi alati", so a new window is measured without being
-// named here; one that takes its own colour fails. Every value is invented.
+// named here; one that takes its own colour fails. UREDIVAC-CRNO (26 Dec 2026): the parts inside the windows, the rail and
+// the panels are measured too, so a grey card, field or button fails as well. Every value is invented.
 import { SCREENS } from "./a11y/screens";
+import { greySurfaces } from "./fixtures/grey-surfaces";
 import { skipGuide } from "./fixtures/guide";
+import { pixels } from "./fixtures/pixels";
 import { expect, test, type Page } from "./fixtures/test";
 import { otvori } from "./viz/otvori";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const PARTS = 6;
 
-async function openWork(page: Page) {
-  await otvori(page, work, "puno");
+async function openWork(page: Page, scenario: "puno" | "prototip" = "puno") {
+  await otvori(page, work, scenario);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 }
@@ -50,6 +53,8 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
   const seen = new Map<string, string>();
   const grey: string[] = [];
   const measure = async (command: string) => {
+    // A command may lead to another page; only the editor and its windows are measured here.
+    if (page.url().includes(work.path)) grey.push(...(await greySurfaces(page)).map((part) => `${command}: ${part}`));
     for (const found of await windows(page)) {
       if (process.env.POPIS) seen.set(found.name, `${found.colour} ${found.image.slice(0, 60)} <- ${command}`);
       if (!found.black) grey.push(`${command}: ${found.name} ${found.colour} ${found.image}`);
@@ -77,6 +82,28 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
   expect([...new Set(grey)]).toEqual([]);
 });
 
+test("no part of the editor is grey in the dark theme: the rail, the bar and the right panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWork(page);
+  const right = page.getByRole("complementary").last();
+  for (const name of ["Mentor", "Izvori", "Pregled", "Rad", "Pomoćnik"]) {
+    await right.getByRole("tab", { name: new RegExp(`^${name}`, "u") }).click();
+    expect(await greySurfaces(page), name).toEqual([]);
+  }
+  // The measure itself: a grey card in the rail is found.
+  await page.locator("button[data-rail-lead], [data-rail-faculty]").first().evaluate((el) => { el.style.transition = "none"; el.style.background = "#262726"; });
+  expect(await greySurfaces(page)).toHaveLength(1);
+});
+
+test("a tool's own step on a phone has no grey: the size of a table", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWork(page, "prototip");
+  await openTools(page);
+  await page.getByRole("dialog", { name: "Svi alati" }).getByRole("option").filter({ hasText: /^Tablica/u }).first().click();
+  await expect(page.locator("[data-table-size] button").first()).toBeVisible();
+  expect(await greySurfaces(page)).toEqual([]);
+});
+
 test("the panels of a phone stand on the same black, their feet too", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWork(page);
@@ -85,6 +112,7 @@ test("the panels of a phone stand on the same black, their feet too", async ({ p
     const panel = page.locator("dialog[data-drawer-side][open]");
     await expect(panel, name).toBeVisible();
     expect((await windows(page)).filter((found) => !found.black), name).toEqual([]);
+    expect(await greySurfaces(page), name).toEqual([]);
     // A head or a foot of the panel: a part as wide as the panel, with its own ground.
     const own = await panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")]
       .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > el.getBoundingClientRect().width * 0.95)
@@ -93,4 +121,72 @@ test("the panels of a phone stand on the same black, their feet too", async ({ p
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
   }
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`every part of the editor is the same black on the screen, and the sheet another (${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => localStorage.setItem("ductus.sheetTheme", "dark"));
+  await openWork(page, "prototip");
+  const shell = page.locator("[data-work-experience]");
+  const phone = width === 390;
+  const parts = {
+    header: shell.locator("> [data-editor-chrome]").first(),
+    tools: page.locator("[data-above-sheet]"),
+    bottom: phone ? page.locator("[data-student-dock]") : shell.locator("> div").filter({ has: page.locator("[data-status-bar]") }),
+    ...(phone ? {} : { left: page.locator("aside").first(), right: page.locator("aside").last(), stage: page.locator("[data-work-scroll]") }),
+  };
+  const line = "1px solid rgb(85, 86, 82)";
+  for (const [name, part] of Object.entries(parts)) {
+    // The sheet lies on the space round it, so that space is measured in the gap on its left.
+    if (name === "stage") {
+      const [space, sheet] = [(await part.boundingBox())!, (await page.locator("article.sheet").boundingBox())!];
+      const gap = await page.evaluateHandle((box) => {
+        const el = document.body.appendChild(document.createElement("i"));
+        el.id = "gap";
+        el.style.cssText = `position:fixed;pointer-events:none;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
+        return el;
+      }, { x: space.x, y: space.y, width: sheet.x - space.x, height: space.height });
+      expect(await pixels(page, page.locator("#gap")), name).toEqual({ main: "rgb(25, 26, 26)", tints: 0 });
+      await gap.evaluate((el) => el.remove());
+      continue;
+    }
+    const { main, tints } = await pixels(page, part);
+    expect(main, name).toBe("rgb(25, 26, 26)");
+    // Only the soft edges of letters and icons may be near the ground; a blur or a shadow tints far more.
+    expect(tints, name).toBeLessThan(0.02);
+  }
+  expect((await pixels(page, page.locator("article.sheet h1, article.sheet .ProseMirror p").first())).main).toBe("rgb(34, 35, 35)");
+  // The lines between the parts are one colour; a hidden panel takes its line with it.
+  await expect(parts.tools).toHaveCSS("border-bottom", line);
+  await expect(parts.bottom).toHaveCSS("border-top", line);
+  if (phone) return;
+  await expect(parts.left!).toHaveCSS("border-right", line);
+  await expect(parts.right!).toHaveCSS("border-left", line);
+  await page.locator('[data-side-toggle="right"]').click();
+  await expect(parts.right!).toBeHidden();
+});
+
+for (const sheet of ["dark", "light"] as const) for (const width of [1440, 390]) test(`the quote in Mentor is as black as the dark sheet (${width}, ${sheet} sheet)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.addInitScript((value) => localStorage.setItem("ductus.sheetTheme", value), sheet);
+  await openWork(page, "prototip");
+  if (width === 390) await page.getByRole("button", { name: "Mentor", exact: true }).last().click();
+  const quote = page.locator("[data-card-quote]:visible").first();
+  const look = async () => {
+    await expect(quote).toHaveCSS("background-color", "rgb(34, 35, 35)");
+    await expect(quote).toHaveCSS("color", "rgb(243, 239, 230)");
+    await expect(quote).toHaveCSS("box-shadow", "none");
+    // One thin line all round, so none stands beside the quote.
+    for (const side of ["top", "right", "bottom", "left"]) await expect(quote).toHaveCSS(`border-${side}`, "1px solid rgb(71, 72, 68)");
+  };
+  await look();
+  await quote.evaluate((el) => el.scrollIntoView({ block: "center" })); // clear of the foot of the panel
+  // On a phone the panel slides in first.
+  await expect.poll(async () => (await pixels(page, quote)).main).toBe("rgb(34, 35, 35)");
+  await quote.hover();
+  await look();
+  expect(await greySurfaces(page)).toEqual([]);
+  // The measure itself: a quote on light paper is found.
+  await quote.evaluate((el) => { el.style.transition = "none"; el.style.setProperty("background", "#fdfcf8", "important"); });
+  expect(await greySurfaces(page)).toHaveLength(1);
 });

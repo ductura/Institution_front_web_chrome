@@ -7,14 +7,14 @@
 .page blockquote { padding-inline: 26px; font-size: 14px; }
 .page pre { padding: 9px 12px; border: 1px solid var(--faint); font: 12.5px/1.5 ui-monospace, monospace; }
 .page hr { width: 100%; margin: 7px 0; border: 0; border-top: 1px dashed color-mix(in srgb, currentColor 55%, transparent); }
-.page mark { padding: 0; background: #f3dd9a; color: inherit; }
+.page mark { padding: 0; background: var(--tool-mark, #f3dd9a); color: inherit; }
 .page mark[data-comment] { border-bottom: 2px solid #b8862a; background: #b8862a26; }
 .page :is(sub, sup) { font-size: .72em; line-height: 0; }
 .page table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .page :is(th, td) { padding: 3px 8px; border: 1px solid currentColor; text-align: start; }
 .bar { display: block; height: 5px; margin-block: 3px; border-radius: 3px; background: var(--faint); }
-.hit { color: #7a5c1e; font-style: normal; font-weight: 700; }
-.link { color: #7a5c1e; }
+.hit { color: var(--tool-gold, #7a5c1e); font-style: normal; font-weight: 700; }
+.link { color: var(--tool-gold, #7a5c1e); }
 .caption { font-size: 13.5px; }
 .picture { display: block; width: 100%; height: 118px; fill: color-mix(in srgb, currentColor 30%, transparent); stroke: none; }
 .picture path { fill: none; stroke: currentColor; }
