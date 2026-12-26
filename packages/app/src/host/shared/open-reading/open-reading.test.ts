@@ -7,17 +7,25 @@ import { openFactOf, OpenReading } from "./OpenReading";
 
 describe("explanations beside a fact of the record", () => {
   const paste = { source: "paste", kind: "insert" } as const;
-  const text = [{ inserted: "Tekst" }];
+  const text = [{ removed: "", inserted: "Tekst" }];
 
   it("requires a named transfer and a text insertion in that change", () => {
     expect(openFactOf(paste, text)).toBe("paste");
-    expect(openFactOf({ source: "import", kind: "replace" }, [{ inserted: "" }, ...text])).toBe("import");
+    expect(openFactOf({ source: "import", kind: "replace" }, [{ removed: "", inserted: "" }, ...text])).toBe("import");
     expect(openFactOf({ source: "ai-transfer", kind: "insert" }, text)).toBe("assistant");
     for (const kind of ["delete", "format", "structure"] as const) {
       expect(openFactOf({ ...paste, kind }, text)).toBeNull();
     }
     expect(openFactOf(paste, [])).toBeNull();
-    expect(openFactOf(paste, [{ inserted: "  " }])).toBeNull();
+    expect(openFactOf(paste, [{ removed: "", inserted: "  " }])).toBeNull();
+  });
+
+  it("does not treat a moved suffix as new text in a multi-block change", () => {
+    const split = [{ removed: "kraj", inserted: "" }, { removed: "", inserted: "kraj" }];
+    expect(openFactOf(paste, split)).toBeNull();
+    expect(openFactOf(paste, [...split, { removed: "", inserted: " " }])).toBeNull();
+    expect(openFactOf(paste, [...split, { removed: "", inserted: "k" }])).toBe("paste");
+    expect(openFactOf(paste, [...split, { removed: "", inserted: "novi" }])).toBe("paste");
   });
 
   it("does not reinterpret other sources or changes with a known operation", () => {
