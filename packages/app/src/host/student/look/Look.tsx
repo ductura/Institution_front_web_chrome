@@ -39,7 +39,7 @@ export type LookPageProps = {
   /** One quiet line under the title. */
   readonly sub?: ReactNode;
   /** Where the page was opened from. */
-  readonly back?: { readonly href: string; readonly label: string } | undefined;
+  readonly back?: { readonly href: string; readonly label: string; /** The phone's top bar has an arrow to the same page, so this one is left out there. */ readonly inBar?: true } | undefined;
   /** The search field and the page's own buttons, right of the title (on a phone below it). */
   readonly actions?: ReactNode;
   /** "narrow": one column of text or a form. */
@@ -54,7 +54,7 @@ export function LookPage({ title, sub, back, actions, width = "wide", plain = fa
   return (
     <div className={styles.root} data-width={width} data-plain={plain ? "" : undefined}>
       <div className={styles.mz}>
-        {back === undefined ? null : <a className={styles.back} href={back.href}>{ICONS.back}{back.label}</a>}
+        {back === undefined ? null : <a className={styles.back} data-in-bar={back.inBar} href={back.href}>{ICONS.back}{back.label}</a>}
         <header>
           <div><h1>{title}</h1>{sub === undefined || sub === null ? null : <p className={styles.quiet}>{sub}</p>}</div>
           {actions}

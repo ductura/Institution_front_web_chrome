@@ -25,35 +25,46 @@
 .mz>header div{flex:1 1 240px}
 /* The focused skip link stands in the top right corner; the page's controls make room for it (as TeachingDesk does). */
 @media(min-width:641px){:global(body:has(.skip-link:focus)) .mz>header{padding-inline-end:clamp(210px,20vw,300px)}}
-.mz h1{font:500 32px/1.1 var(--head);letter-spacing:-.025em}
+.mz h1{font:500 36px/1.12 var(--head);letter-spacing:-.025em}
 :global([data-theme=light]) :is(.mz h1,.panel h2){font-weight:560}
 .quiet{color:var(--ink-3)}
 .mz>header p{margin-top:4px;font-size:14px}
-.find{flex:0 1 230px;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--lift)}
+.find{flex:0 1 230px;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none}
 .find:focus-within{outline:2px solid var(--focus-ring);outline-offset:1px}
 .find input{flex:1;width:100%;min-width:0;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:14px}
 .find input::placeholder{color:var(--ink-3)}
 .find svg,.btn svg,.step svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:var(--lift);font-weight:600;font-size:14px;white-space:nowrap}
-.btn:hover{background:var(--hover)}
-.btn.main{border-color:transparent;background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px}
+/* Look A: an ordinary button is text in ink, and its arrow is gold; only the main one is filled. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0;border:0;border-radius:8px;background:none;font-weight:550;font-size:14.5px;white-space:nowrap}
+.btn:not(.main) svg{stroke:var(--accent)}
+.btn:not(.main):hover{text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
+.btn[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--accent)}
+.btn:disabled{color:var(--ink-3);cursor:default}
+/* The shared Button follows the same rule on these pages: the side actions are text, only the main one is filled. */
+.root button:is([data-tone=secondary],[data-tone=quiet]){padding-inline:0;border-color:transparent;background:none;font-weight:550}
+.root button:is([data-tone=secondary],[data-tone=quiet]):hover:not(:disabled,[aria-disabled=true]){border-color:transparent;background:none;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
+.root button:is([data-tone=secondary],[data-tone=quiet])[aria-pressed=true]{border-radius:0;box-shadow:inset 0 -2px 0 var(--accent)}
+.btn.main{background:var(--main-btn);color:var(--main-btn-ink);padding:0 22px;font-weight:600}
 .btn.main:hover{background:var(--main-btn-h)}
 
 /* Popis i list odabranog zadatka */
-.desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;margin-top:12px;align-items:start}
+.desk{--gap:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--side,1fr));gap:var(--gap);margin-top:20px;align-items:start}
+.desk>.panel{position:relative}
+.desk>.panel::before{content:"";position:absolute;inset:0 auto 0 calc(var(--gap)/-2);border-left:1px solid var(--line)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs button{min-height:44px;padding:0 var(--tab-pad,12px);border:0;background:none;color:var(--ink-3);font-weight:500;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button:first-child{padding-left:10px}
 .tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
 .tabs span{margin-left:5px;color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
 .items>:is(h3,h2:not(.sr)){padding:9px 10px 2px;color:var(--ink-3);font:500 13px/1.5 var(--ff-ui);letter-spacing:0}
-.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,52px);padding:6px 10px;border:0;border-radius:10px;background:none;text-align:left}
-.row:hover{background:var(--lift)}
-.row[aria-expanded=true]{background:var(--picked);box-shadow:0 1px 3px #0002}
+.row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,56px);padding:8px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}
+.row:hover strong{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.25em}
+/* The chosen one has a gold line at its edge, not a surface of its own (look A). */
+.row[aria-expanded=true]{box-shadow:inset 2px 0 0 var(--accent)}
 .day{text-align:center;line-height:1.1}
 .day b{display:block;font:500 22px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 .day small{font-size:12px;color:var(--ink-3)}
-.row strong{display:block;font-weight:600;font-size:14.5px;line-height:1.3;text-wrap:pretty}
+.row strong{display:block;font-weight:550;font-size:15.5px;line-height:1.3;text-wrap:pretty}
 .course{display:flex;align-items:center;gap:7px;margin-top:2px;color:var(--ink-3);font-size:13px}
 .planned{display:block;margin-top:3px;color:var(--accent);font-size:13px;overflow-wrap:anywhere}
 .course::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
@@ -106,18 +117,21 @@
 
 /* Uže: zadatak se otvara u popisu, ispod svog retka */
 @media(max-width:899.98px){
-.desk{grid-template-columns:minmax(0,1fr)}
-.list .panel{padding:14px 10px 24px}
+.desk{--gap:32px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+.desk>.panel::before{display:none}
+.list .panel{padding:14px 10px 24px;border-bottom:1px solid var(--line)}
 .list .panel h2,.list .panel .top .course{display:none}
 .list .panel .top{margin-bottom:10px}.list .panel .top{justify-content:flex-start;gap:0}.list .panel .when{flex:1;min-width:0;text-align:left}.list .panel .when b{display:inline;margin-right:8px}
 }
 @media(max-width:640.98px){
 .mz{padding:0}
 .mz h1{font-size:29px}
+.mz>header>div:first-child{flex-basis:100%}
 .mz>header .find{flex:1 1 190px;order:2}.mz>header .btn{order:3}
 .find input{font-size:16px}
 .paper .in,.paper.from-top .in{padding-left:28px;padding-right:28px}
-.paper .cover{inset:26px 24px 22px}
+.paper{height:176px}
+.paper .cover{inset:20px 24px 18px}
 .paper.noted .in{padding-right:28px;padding-bottom:104px}
 .paper.noted{height:316px}
 .note{right:12px;left:12px;width:auto;top:auto!important;bottom:12px}
@@ -130,8 +144,9 @@
 
 /* What the prototype did not have: real states of a task, its own steps and requests. The same type and spacing. */
 .root [data-slot="0"]{--c:var(--c1)}.root [data-slot="1"]{--c:var(--c2)}.root [data-slot="2"]{--c:var(--c3)}.root [data-slot="3"]{--c:var(--c4)}.root [data-slot="4"]{--c:var(--c5)}.root [data-slot="5"]{--c:var(--c6)}.root [data-slot="draft"]{--c:var(--ink-3)}
-/* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty. */
-:global([data-recovery-offer]:empty)+.root{margin-top:calc(-1*var(--main-gap))}
+/* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty.
+   Only inside the shell's `main`: a page outside it (the submission) has no such gap to take back. */
+:global(main>[data-recovery-offer]:empty)+:is(.root,:has(>.root)){margin-top:calc(-1*var(--main-gap))}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .find button{display:grid;place-items:center;width:32px;height:40px;margin-right:-10px;padding:0;border:0;background:none;color:var(--ink-3)}
 a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn-ink)}
@@ -139,6 +154,7 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 .root .notice{margin-top:14px}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-bottom:2px;color:var(--ink-3);font-size:13.5px;text-decoration:none}
 .back:hover{color:var(--ink)}
+@media(max-width:640.98px){.back[data-in-bar]{display:none}}
 .back svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .link{min-height:34px;padding:3px 0;border:0;background:none;color:var(--ink-3);font-size:13.5px;text-align:left;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
 .link:hover{color:var(--ink)}
