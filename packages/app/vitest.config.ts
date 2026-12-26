@@ -48,6 +48,8 @@ const forksOnly = [
   // The document check wants realm-local plain objects; structuredClone of a table's merges gives foreign ones in a VM context.
   "src/host/editor/table/edit-table.dom.test.ts",
   "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
+  // The sheet's blocks go through the same plain-object document check.
+  "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",
   "src/host/slides/sync/slides-saver.test.ts",
