@@ -8,33 +8,37 @@ import styles from "./States.module.css";
 /** "Pokušaj ponovno": a link to the same address, or a callback that reads again. */
 export type Retry =
   | { readonly label: string; readonly href: string }
-  | { readonly label: string; readonly onRetry: () => void };
+  /** `busy`: what the row says while the callback reads again. The row then stays, and so does the focus on its button. */
+  | { readonly label: string; readonly onRetry: () => void; readonly busy?: string | undefined };
 
 export type LoadAlertProps = {
-  /** The first line in the frame (e.g. "Prikaz trenutačno nije dostupan."); absent when the body says it all. */
+  /** The start of the sentence, a little stronger (e.g. "Prikaz trenutačno nije dostupan."); absent when the body says it all. */
   readonly title?: string;
   readonly body: ReactNode;
-  /** The link under the frame; absent when the screen has its own button (e.g. "Učitaj ponovno"). */
+  /** The action beside the sentence; absent when the screen has its own. */
   readonly retry?: Retry;
 };
 
+/** Drawn in gold beside the words of the action; it turns while the read runs. */
+const AGAIN = h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d: "M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" }));
+
 /**
- * A2: "nije dostupno / nije moguće učitati". One role=alert frame, 1 px edge and text in the error
- * colour, radius 4, padding 10/12, no fill; "Pokušaj ponovno" is an underlined link under it.
- * Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
+ * A2: "nije dostupno / nije moguće učitati" (Daniel 26. 12. 2026.: no frame, no lone button): one calm row in the text, a
+ * short sentence and beside it the action as text with the gold sign. Without an action it is the error of a form or a
+ * save, so it keeps the error colour. Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
  */
 export function LoadAlert({ title, body, retry }: LoadAlertProps) {
-  const frame = h(
-    "div",
-    { role: "alert", className: styles.alert },
-    title === undefined ? null : h("p", { className: styles.title }, title),
-    h("p", null, body),
-  );
-  if (retry === undefined) return frame;
-  const link = "href" in retry
-    ? h("a", { className: styles.link, href: retry.href }, retry.label)
-    : h("button", { type: "button", className: styles.link, onClick: retry.onRetry }, retry.label);
-  return h("div", null, frame, h("p", { className: styles.retry }, link));
+  const says = [title === undefined ? null : h("p", { key: "title", className: styles.title }, title), h("p", { key: "body" }, body)];
+  if (retry === undefined) return h("div", { role: "alert", className: styles.alert }, says);
+  const busy = "href" in retry ? undefined : retry.busy;
+  // The key makes a new alert of every failure, so a repeated one is announced again.
+  const text = busy === undefined
+    ? h("div", { key: "failed", role: "alert", className: styles.says }, says)
+    : h("div", { key: "busy", role: "status", className: styles.says }, h("p", null, busy));
+  const action = "href" in retry
+    ? h("a", { className: styles.link, href: retry.href }, retry.label, AGAIN)
+    : h("button", { type: "button", className: styles.link, "aria-disabled": busy === undefined ? undefined : true, onClick: busy === undefined ? retry.onRetry : undefined }, retry.label, AGAIN);
+  return h("div", { className: styles.row, "aria-busy": busy === undefined ? undefined : true }, text, action);
 }
 
 export type DeniedStateProps = {
