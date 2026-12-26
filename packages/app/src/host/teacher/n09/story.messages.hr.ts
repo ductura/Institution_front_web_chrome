@@ -19,5 +19,8 @@ export const storyMessages = {
     place === null ? kindMessages.notInFinal : `Odlomak\u00a0${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
   removed: "Izbrisano:",
   inserted: "Dodano:",
+  changes: (first: number, last: number): string => first === last ? `Promjena ${first}.` : `Promjene od ${first} do ${last}.`,
+  proseTitle: "Nastanak rada",
+  prose: "Čitaj i ispiši kao tekst bez tablice",
   print: "Ispiši",
 };
