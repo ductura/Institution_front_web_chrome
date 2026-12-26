@@ -30,7 +30,7 @@
   font-weight: 600;
   letter-spacing: -0.015em;
   /* J-01: title 20 on the scale. */
-  font-size: var(--fs-md);
+  font-size: var(--fs-title-sm);
   margin: 0;
 }
 

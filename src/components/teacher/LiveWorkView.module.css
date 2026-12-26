@@ -64,7 +64,7 @@
 
 .limits h2 {
   margin: 0 0 10px;
-  font-size: var(--fs-md);
+  font-size: var(--fs-title-sm);
 }
 
 .limits h3 {
@@ -140,7 +140,7 @@
 
 .summaryState h2 {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-title-sm);
 }
 
 /* WEB-34: the previous and the next work in the N-06 frame; each link is a

@@ -87,7 +87,7 @@
 .sectionTitle {
   margin: 20px 0 16px;
   font-family: var(--ff-display);
-  font-size: var(--fs-title-lg);
+  font-size: var(--fs-title-sm);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.025em;
@@ -156,6 +156,6 @@
   }
 
   .sectionTitle {
-    font-size: var(--fs-title-lg);
+    font-size: var(--fs-title-sm);
   }
 }
