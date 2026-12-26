@@ -1,33 +1,38 @@
-/* Lekta's tools: what goes in on the left, a sheet of paper with the result on the right. The rest is the look's. */
-.work{display:grid;grid-template-columns:minmax(0,372px) minmax(0,1fr);gap:48px;align-items:start;margin-top:22px}
+/* Lekta's tools in look A: what goes in on the left, the result behind a thin line on the right, both on the page's own
+   ground. White paper (.leaf, .page) is only for text that goes into the student's work. The rest is the look's. */
+.work{display:grid;grid-template-columns:minmax(0,372px) minmax(0,1fr);gap:32px;align-items:start;margin-top:22px}
+.work>div+div{min-height:100%;padding-left:32px;border-left:1px solid var(--line)}
 .form{display:grid;gap:20px}
 .form>div{display:grid;gap:12px}
-.form h2{font:600 15.5px/1.4 var(--ff-ui);letter-spacing:0}
+.form h2,.work .sheet h3{color:var(--ink-3);font:600 13px/1.4 var(--ff-ui);letter-spacing:0}
 .form select{width:100%;max-width:100%}
-.file{display:grid;gap:8px;padding:16px;border:1px dashed var(--ink-3);border-radius:10px}
+.file{display:grid;gap:8px}
 .file>label{font-weight:600;font-size:14.5px}
 .file>p,.private{color:var(--ink-3);font-size:13px;line-height:1.5}
 .run{grid-template-columns:auto auto 1fr;align-items:center}
 .run>button:disabled{opacity:.55;cursor:default}
 .run>p{grid-column:1/-1;font-size:14px}
 .run>p:empty{display:none}
+/* Only the main button fills the form on a phone; the other actions stay text at its left edge. */
+.form>.after{display:flex}
+.run>button:not([class*=main]){justify-self:start}
 
-.sheet,.blank{border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade)}
+.sheet{font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
 /* On paper the names of the colours stay, their values are the paper's in both themes. */
-.sheet{--ink:var(--paper-ink);--ink-2:var(--paper-ink);--ink-3:var(--paper-2);--line:var(--paper-rule);padding:36px 44px 38px;font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
-.sheet+.sheet{margin-top:24px}
-.sheet h2{font:500 26px/1.2 var(--serif);letter-spacing:-.018em}
-.work .sheet h3{margin-top:26px;font:600 15.5px/1.4 var(--ff-ui);letter-spacing:0}
+.leaf{--ink:var(--paper-ink);--ink-2:var(--paper-ink);--ink-3:var(--paper-2);--line:var(--paper-rule);padding:36px 44px 38px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade)}
+.sheet h2{font:500 26px/1.2 var(--head);letter-spacing:-.018em}
+.leaf h2{font-family:var(--serif)}
+.work .sheet h3{margin-top:26px}
 .sheet h2+p{margin-top:4px;color:var(--ink-3);font-size:13.5px}
 .sheet .say{margin-top:8px}
 .sheet .end{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink-3);font-size:13px}
-.blank{display:grid;place-items:center;min-height:372px;padding:32px}
-.blank svg{width:min(100%,430px)}
-:is(.blank,.entries) svg{fill:none;stroke:var(--paper-rule);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-:is(.blank,.entries) :is([data-ink],[data-dot]){stroke:#8d897d}
-:is(.blank,.entries) [data-dot]{fill:var(--paper)}
-:is(.blank,.entries) [data-mark]{stroke:#f1dfb6;stroke-linecap:butt}
-:is(.blank,.entries) [data-note]{fill:#f6ecd8;stroke:none}
+/* Until there is a result: what the tool does, drawn in lines. */
+.blank{padding:8px 0}
+.blank svg{display:block;width:min(100%,260px);fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.blank :is([data-ink],[data-dot]){stroke:var(--ink-3)}
+.blank [data-dot]{fill:var(--ground)}
+.blank [data-mark]{stroke:color-mix(in srgb,var(--accent) 40%,transparent);stroke-linecap:butt}
+.blank [data-note]{fill:var(--line);stroke:none}
 
 /* The measure: one large figure beside its parts. */
 .measure{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 40px;margin-top:24px;padding:22px 0;border:solid var(--line);border-width:1px 0}
@@ -38,7 +43,7 @@
 .parts>li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;min-height:30px;font-size:14px}
 .parts i{height:5px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--part,0%) 100% no-repeat var(--line)}
 .parts span:last-child{white-space:nowrap;color:var(--ink-3);font-size:13.5px;font-variant-numeric:tabular-nums;text-align:right}
-.stats{display:flex;flex-wrap:wrap;gap:12px 30px;margin:14px 0 0}
+.stats{display:flex;flex-wrap:wrap;gap:12px 22px;margin:14px 0 0}
 .stats div{display:flex;flex-direction:column-reverse}
 .stats dt{color:var(--ink-3);font-size:13px}
 .stats dd{margin:0;font:500 22px/1.25 var(--serif);font-variant-numeric:lining-nums tabular-nums}
@@ -47,13 +52,21 @@
 .found>li{padding:10px 0;border-top:1px solid var(--line)}
 .found>li>strong{display:block}
 .found small{display:block;color:var(--ink-3);font-size:13px}
-.found mark{padding:1px 0;background:#f6e8c6;color:inherit;font:15px/1.6 var(--serif)}
-.sheet h4{display:flex;align-items:center;gap:9px;margin:16px 0 0;font:600 14px/1.4 var(--ff-ui)}
-.sheet h4[data-severity]::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--paper-2)}
-.sheet h4[data-severity=error]::before{background:#a5402f}
-.sheet h4[data-severity=warning]::before{background:#c08a2e}
-.sheet details{margin-top:22px;border-top:1px solid var(--line)}
-.sheet summary{min-height:46px;padding:12px 0;font-weight:600;cursor:pointer}
+.found mark{padding:1px 0;background:#f6e8c6;color:#242422;font:15px/1.6 var(--serif)}
+.sheet h4{display:flex;align-items:center;gap:9px;margin:0;font:550 15px/1.4 var(--ff-ui)}
+.sheet h4 span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
+.sheet h4[data-severity]::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
+.sheet h4[data-severity=error]::before{background:var(--error)}
+.sheet h4[data-severity=warning]::before{background:var(--warn)}
+/* What folds is a row: its name, how many, and the gold arrow that turns when it opens. */
+.sheet details{border-bottom:1px solid var(--line)}
+.sheet :is(h3,.found)+details{margin-top:6px;border-top:1px solid var(--line)}
+.sheet summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-weight:550;font-size:15px;list-style:none;cursor:pointer}
+.sheet summary::-webkit-details-marker{display:none}
+.sheet summary>svg{flex:none;width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;rotate:90deg;transition:rotate .2s ease}
+.sheet details[open]>summary>svg{rotate:-90deg}
+.sheet details .found{margin:0 0 10px}
+.checks{margin-top:26px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .table{width:100%;border-collapse:collapse;font-size:13.5px;overflow-wrap:normal}
 .table :is(th,td){padding:9px 12px;border:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
@@ -64,7 +77,8 @@
 /* A line whose figures are the point: before and after a repair. */
 .turn{margin-top:18px;font-size:15px}
 .turn b{margin-left:6px;font:500 46px/1.1 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums}
-.warn{margin-top:18px;padding:14px 18px;border-radius:6px;background:#f7e3dc;color:#5b2015}
+.warn{margin-top:18px;padding:10px 0;border-block:1px solid var(--line)}
+p.warn,.warn>p{color:var(--error)}
 .sheet .plain{margin-top:8px}
 .plain>li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;padding:6px 0}
 .plain>li::before{content:"";width:6px;height:6px;margin:8px 0 0 4px;border-radius:50%;background:var(--ink-3)}
@@ -75,10 +89,10 @@
 .carry h2{font:500 21px/1.25 var(--head);letter-spacing:-.015em}
 
 /* The measure through the versions. */
-.path{display:block;width:100%;margin-top:14px;fill:none;stroke:var(--paper-ink);stroke-width:2;stroke-linejoin:round;overflow:visible}
+.path{display:block;width:100%;margin-top:14px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;overflow:visible}
 .path line{stroke:var(--line);stroke-width:1}
-.path circle{fill:var(--paper)}
-.path text{fill:var(--paper-ink);stroke:none;font:500 19px var(--serif);text-anchor:middle;font-variant-numeric:lining-nums}
+.path circle{fill:var(--ground)}
+.path text{fill:var(--ink);stroke:none;font:500 19px var(--serif);text-anchor:middle;font-variant-numeric:lining-nums}
 .sheet .versions{margin-top:10px}
 .versions>li{padding:7px 0;border-bottom:1px solid var(--line)}
 .groups{display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
@@ -87,35 +101,38 @@
 .groups li{padding:6px 0;border-top:1px solid var(--line)}
 .groups ul{margin-top:8px}
 
-/* The mentor's comments as tasks: the note on its paper, the state and the button beside it. */
+/* The mentor's comments as tasks: the note, the state and the button under it, a line between two. */
 .under{margin-top:44px;padding-top:26px;border-top:1px solid var(--line)}
 .under>h2{font:500 23px/1.25 var(--head);letter-spacing:-.016em}
 .under>p{margin-top:4px;max-width:78ch;color:var(--ink-3);font-size:14px}
-.tasks{display:grid;gap:12px}
-.tasks>li{padding:16px 18px;border-radius:6px;background:#f6ecd8;color:#3a3020;overflow-wrap:anywhere}
+.tasks>li{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.tasks>li:first-child{padding-top:0}
 .tasks>li>p:first-child{font:17px/1.5 var(--serif)}
-.tasks small{display:block;margin-top:5px;color:#6a5c40;font-size:13px}
-.tasks>li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:12px}
-.tasks button{min-height:44px;padding:0 16px;border:1px solid #3a302055;border-radius:10px;background:none;font-weight:600;font-size:14px}
-.tasks button:hover{background:#3a302012}
+.tasks small{display:block;margin-top:4px;color:var(--ink-3);font-size:13px}
+.tasks>li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;margin-top:4px}
+.tasks strong{font-weight:550}
 
-/* All the tools: the four that read a file, each on its own small sheet. */
-.entries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px}
-.entries a{display:block;color:inherit;text-decoration:none;border-radius:4px}
-.entries a>span{display:grid;place-items:center;padding:16px 12px;border-radius:3px;background:var(--paper);box-shadow:var(--shade);transition:transform .16s ease}
-.entries a:hover>span{transform:translateY(-3px)}
-.entries svg{width:100%;max-width:210px}
-.entries strong{display:block;margin-top:14px;font:500 17px/1.3 var(--head);letter-spacing:-.01em;text-wrap:balance}
-.entries a:hover strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
-.entries small{display:block;margin-top:3px;color:var(--ink-3);font-size:13.5px;line-height:1.45}
-.tools{margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
-.tools :global(.panel-tabs__list){flex-wrap:wrap;height:auto}
+/* The four tools that read a file, each a row: its name, one line of what it gives, the gold arrow. */
+.entries{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;margin-top:18px}
+.entries a{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:60px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.entries strong{display:block;font-weight:550;font-size:15.5px;line-height:1.3}
+.entries small{display:block;margin-top:2px;color:var(--ink-3);font-size:13px;line-height:1.45}
+.entries svg{flex:none;margin-top:2px;width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:translate .2s ease}
+.entries a:hover svg{translate:3px 0}
+.tools{margin-top:26px}
+/* The five tools as one row of words with a gold line under the open one; on a phone the row scrolls. */
+.tools :global(.panel-tabs__list){position:static;flex-wrap:nowrap;gap:22px;height:auto;padding:0;overflow-x:auto;border-bottom:1px solid var(--line);background:none;scrollbar-width:none}
+.tools :global(.panel-tabs__tab){min-height:44px;padding:0;border-radius:0;background:none;font-size:15px}
+.tools :global(.panel-tabs__tab[aria-selected=true]){background:none;font-weight:550;box-shadow:inset 0 -2px 0 var(--accent)}
+.tools :global(.panel-tabs__tab):focus-visible{outline-offset:-2px}
+.tools :global(.panel-tabs__panel){padding:0 0 28px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .fields>[data-wide]{grid-column:1/-1}
+.fields>:not([data-wide]){align-self:end}
 .form .doi{grid-template-columns:minmax(0,1fr) auto;align-items:start}
 .doi>button{margin-top:26px}
 .doi>p{grid-column:1/-1;font-size:14px}.doi>p:empty{display:none}
-.sheet .cite{margin-top:18px;padding-left:1.8em;font:18px/1.6 var(--serif);text-indent:-1.8em}
+.sheet .cite{margin-top:18px;color:var(--ink);padding-left:1.8em;font:18px/1.6 var(--serif);text-indent:-1.8em}
 .sheet ol.cite{padding:0;text-indent:0;font-size:16px}.sheet ol.cite>li{padding:0 0 10px 1.8em;text-indent:-1.8em}.cite small{color:#8a4a12;font:13px/1.4 var(--ff-ui)}
 /* Two pages of a work: set as they stand in print. */
 .page{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:600px;margin-top:0;padding:52px 56px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:16px/1.5 var(--serif);text-align:center;overflow-wrap:anywhere}
@@ -134,19 +151,18 @@
 .count td{font:500 19px/1.3 var(--serif);text-align:right;font-variant-numeric:lining-nums tabular-nums}
 .count tr:first-child td{font-size:54px;line-height:1}
 
-@media(max-width:1099.98px){.entries{grid-template-columns:1fr 1fr}}
 @media(max-width:899.98px){
 .work{grid-template-columns:minmax(0,1fr);gap:24px}
+.work>div+div{padding-left:0;border-left:0}
+.entries{grid-template-columns:minmax(0,1fr)}
 .blank{display:none}
 }
 @media(max-width:640.98px){
-.sheet{padding:26px 20px}
-.entries{gap:22px 16px}
-.entries strong{font-size:16px}
+.leaf{padding:26px 20px}
 .measure{grid-template-columns:minmax(0,1fr)}
 .groups{grid-template-columns:minmax(0,1fr)}
 .run{grid-template-columns:minmax(0,1fr)}
-.fields{grid-template-columns:minmax(0,1fr)}
+.fields{gap:12px}
 .form :is(input,select,textarea){font-size:16px}
 .page{min-height:460px;padding:36px 24px}
 .page>[data-role=title]{font-size:21px}
@@ -159,5 +175,6 @@
 @media print{
   :global(body):has(.printable) *:not(:has(.printable),.printable,.printable *),.save{display:none!important}
   :global(body):has(.printable),:global(body) :has(.printable),.printable{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:none!important;transform:none!important;translate:none!important;animation:none!important;transition:none!important}
-  .printable .sheet{padding:0;box-shadow:none}
+  .printable .sheet{--ink:var(--paper-ink);--ink-2:var(--paper-ink);--ink-3:var(--paper-2);--line:var(--paper-rule);--error:#a5402f;--warn:#c08a2e;color:var(--paper-ink)}
+  .printable summary>svg{display:none}
 }

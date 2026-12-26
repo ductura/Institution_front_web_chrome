@@ -139,7 +139,7 @@
 /* What the prototype did not have: real states of a task, its own steps and requests. The same type and spacing. */
 .root [data-slot="0"]{--c:var(--c1)}.root [data-slot="1"]{--c:var(--c2)}.root [data-slot="2"]{--c:var(--c3)}.root [data-slot="3"]{--c:var(--c4)}.root [data-slot="4"]{--c:var(--c5)}.root [data-slot="5"]{--c:var(--c6)}.root [data-slot="draft"]{--c:var(--ink-3)}
 /* The shell keeps an empty row for the recovery notice; the page starts at the top as long as it is empty. */
-:global([data-recovery-offer]:empty)+.root{margin-top:calc(-1*var(--main-gap))}
+:global([data-recovery-offer]:empty)+:is(.root,:has(>.root)){margin-top:calc(-1*var(--main-gap))}
 .sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .find button{display:grid;place-items:center;width:32px;height:40px;margin-right:-10px;padding:0;border:0;background:none;color:var(--ink-3)}
 a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn-ink)}
