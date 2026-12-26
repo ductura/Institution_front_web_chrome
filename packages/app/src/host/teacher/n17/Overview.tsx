@@ -5,7 +5,7 @@ import step from "../n04/FirstStep.module.css";
 import { useReturnState } from "../../shared/return-state";
 import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DataTable, LinkArrow, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
 
@@ -29,7 +29,8 @@ import styles from "./overview.module.css";
  * N-17 "Zbirni pregled" (WEB-2149): one card per assignment with a meta line and a task card per student,
  * sorted by surname, no ranking and no grade. A failed read says so with a button, never an empty list.
  */
-export default function N17Overview({ port = unavailablePort, initialView = "list" }: { port?: N17Port; initialView?: "table" | "list" }) {
+/** `today` (NTE-PLO-1) stands above the table, in every state of the page. */
+export default function N17Overview({ port = unavailablePort, initialView = "list", today }: { port?: N17Port; initialView?: "table" | "list"; today?: ReactNode }) {
   const [view, setView] = useReturnState<string>("overview:view", initialView);
   const { base } = useHost();
   const [read, setRead] = useState<N17Read | null>(null);
@@ -68,7 +69,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   ) : null;
   return (
     <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
-      unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
+      unavailable={text.unavailable} retryLabel={text.retry} notice={today ? <>{scope}{today}</> : scope}
       ready={(cards) => cards.length === 0 ? (
         <section className={step.start} aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>

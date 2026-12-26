@@ -44,3 +44,9 @@ input.answer { height: 44px; max-width: 180px; border-bottom: 1px solid var(--fi
   .cover { min-height: 280px; padding: 32px 22px; }
   .options label, .scale label { min-height: 44px; }
 }
+.review{display:grid;gap:14px;margin:16px 0 0}
+.review>div{padding-top:12px;border-top:1px solid var(--paper-rule)}
+.review dt{font-weight:600}
+.review dd{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.review dd[data-empty]{font-style:italic}
+.edit{margin-right:20px}

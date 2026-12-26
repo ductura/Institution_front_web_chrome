@@ -1,4 +1,6 @@
 // WEB-2113: the student host's own copy of src/components/student/AccessLogView.tsx, on the host catalogue.
+import { useState } from "react";
+
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
 import { LoadAlert } from "../../states/States";
 import { ICONS } from "../look/Look";
@@ -13,7 +15,8 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
  * log as the server read it. Each stored opening is one row of five minutes
  * under its Zagreb day, the newest first; nothing is summed, counted or timed
  * (D-274 MQ10, PRODUCT §5 rule 17). A reader without a name pair is shown by
- * role alone. No state of its own: the caller gives it the days of one page (readAccessLogPage).
+ * role alone. The caller gives it the days of one page (readAccessLogPage); the only state is
+ * STE-RP-2's filter, which narrows that page and never the server's log.
  */
 
 const a = t.accessLog;
@@ -47,7 +50,13 @@ function Row({ row }: { row: AccessLogRow }) {
     <li>
       <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
       {readerLabel(row)}
-      <span>{a.surfaces[row.surface]}</span>
+      <div className={styles.what}>
+        <span>{a.surfaces[row.surface]}</span>
+        <details>
+          <summary>{a.explain}<span className={look.sr}>: {a.surfaces[row.surface]}, {row.from}</span></summary>
+          <p>{a.explanations[row.surface]}</p>
+        </details>
+      </div>
     </li>
   );
 }
@@ -57,14 +66,31 @@ function Row({ row }: { row: AccessLogRow }) {
  * a continuation, which leads back to the newest days and, when empty, says no
  * older openings exist rather than that the log is empty.
  */
+/** "Samo nastavnik": the course teacher and the seminar group's teacher, not a mentor or another role. */
+export function teacherDays(days: readonly AccessLogDay[]): AccessLogDay[] {
+  return days.map((day) => ({ ...day, entries: day.entries.filter((row) => row.role === "teacher" || row.role === "seminar_teacher") }))
+    .filter((day) => day.entries.length > 0);
+}
+
 export function AccessLogDays({ days, olderHref, newestHref = null }: { days: AccessLogDay[]; olderHref: string | null; newestHref?: string | null }) {
+  const [teacherOnly, setTeacherOnly] = useState(false);
   const newest = newestHref === null ? null : <a className={look.btn} href={newestHref}>{a.newest}</a>;
   if (days.length === 0) {
     return newest === null ? <p className={look.state}>{a.empty}</p> : <><p className={look.state}>{a.noOlder}</p><p className={sheet.gap}>{newest}</p></>;
   }
+  const shown = teacherOnly ? teacherDays(days) : days;
   return (
     <>
-      {days.map((day) => (
+      <div role="group" aria-label={a.filter} className={`${sheet.wrap} ${styles.filter}`}>
+        {[false, true].map((only) => (
+          <button key={String(only)} type="button" className={look.btn} aria-pressed={teacherOnly === only} onClick={() => setTeacherOnly(only)}>
+            {only ? a.filterTeacher : a.filterAll}
+          </button>
+        ))}
+        {teacherOnly && <span className={look.quiet}>{a.filterNote}</span>}
+      </div>
+      {teacherOnly && shown.length === 0 && <p role="status" className={look.state}>{a.noTeacher}</p>}
+      {shown.map((day) => (
         <section key={day.key} className={styles.day}>
           <h2>
             <span className={look.sr}>{dayHeading(day)}</span>

@@ -121,11 +121,31 @@ export const MAX_STASH = 50;
 export function parseStash(raw: unknown): StashItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item): StashItem[] => isRecord(item) && typeof item.id === "string" && typeof item.text === "string" && typeof item.at === "string" && item.text !== ""
-    ? [{ id: item.id, text: item.text.slice(0, 20_000), at: item.at }] : []).slice(0, MAX_STASH);
+    ? [{ id: item.id, text: item.text, at: item.at }] : []).slice(0, MAX_STASH);
 }
 export function stashAdd(items: readonly StashItem[], text: string, id: string, at: string): StashItem[] {
   return text.trim() === "" ? [...items] : [{ id, text, at }, ...items].slice(0, MAX_STASH);
 }
+/** A replacement must keep the original in full, without evicting any earlier snippet.
+ * Read at the point of replacement: the dialog can outlive a change in another tab. */
+export function keepVariant(store: Store, key: string, original: StashItem): "kept" | "full" | "notKept" {
+  try {
+    const saved = store.getItem(key);
+    const raw: unknown = saved === null ? [] : JSON.parse(saved);
+    if (!Array.isArray(raw)) return "notKept";
+    if (raw.length >= MAX_STASH) return "full";
+    const items = parseStash(raw);
+    if (items.length !== raw.length || original.text.trim() === "") return "notKept";
+    const next = [original, ...items];
+    if (!writeJson(store, key, [original, ...raw])) return "notKept";
+    const read = readJson(store, key, parseStash, []);
+    return read.length === next.length && read.every(({ id, text, at }, i) =>
+      id === next[i]!.id && text === next[i]!.text && at === next[i]!.at) ? "kept" : "notKept";
+  } catch {
+    return "notKept";
+  }
+}
+
 export const stashRemove = (items: readonly StashItem[], id: string): StashItem[] => items.filter((item) => item.id !== id);
 
 /** The first words of a stashed text, for the list. */

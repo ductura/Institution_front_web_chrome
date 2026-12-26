@@ -3,6 +3,7 @@
 import { Button, Details, Highlight, Tag, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { replayLink } from "../../shared/replay-entry/entry";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
@@ -245,5 +246,8 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
       </>
     );
   }
-  return <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb} full={full}>{body}</WorkPage>;
+  return <WorkPage back={workHref} backLabel={text.backToWork} crumb={crumb} full={full}>
+    {body}
+    {read !== null && read.kind !== "signedOut" && read.kind !== "notFound" && <RecordLimits />}
+  </WorkPage>;
 }
