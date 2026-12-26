@@ -101,6 +101,10 @@ export const editorCommandsHr = {
   },
   // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
   allTools: {
+    sentence: "Za rečenicu u kojoj ste",
+    workHits: "U radu",
+    jumpToHit: "Idi na mjesto u radu",
+    insertFailed: "Umetanje nije uspjelo. Provjerite položaj kursora i možete li uređivati rad.",
     title: "Svi alati",
     search: "Pretraži naredbe",
     placeholder: "Što želite napraviti?",

@@ -2,7 +2,9 @@
 // SVI-ALATI: the size of a table and the text of a footnote are entered in the window itself.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { Editor } from "@tiptap/react";
+import { Editor } from "@tiptap/core";
+import { createEditorExtensionsV4 } from "@/editor";
+import { V4_CORE_EXTENSIONS } from "@/editor/extensions-v4";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AllToolsDialog } from "./AllTools";
@@ -12,8 +14,8 @@ import { offerToolForms, sizeText } from "./tool-forms";
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
-const insertTable = vi.fn(() => true);
-const insert = vi.fn(() => true);
+const insertTable = vi.fn(() => editor.commands.insertContent("x"));
+const insert = vi.fn(() => editor.commands.insertContent("x"));
 const onRun = vi.fn();
 let fits = true;
 let root: Root;
@@ -30,14 +32,15 @@ const go = () => act(() => document.querySelector<HTMLButtonElement>("[data-pick
 const aside = () => document.querySelector("aside")!;
 const cells = () => [...document.querySelectorAll<HTMLButtonElement>("[data-table-size] button")];
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear(); vi.clearAllMocks(); fits = true;
   commands = [{ id: "table", label: "Tablica", group: "Umetanje" }, { id: "footnote", label: "Fusnota", group: "Umetanje" }];
-  editor = { isDestroyed: false, state: { doc: null }, view: { dom: document.createElement("div") } } as unknown as Editor;
+  editor = new Editor({ extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content: "<p>Primjer teksta.</p>" });
+  await wait();
   offerToolForms(editor, { insertTable, footnote: { fits: () => fits, insert } });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); });
+afterEach(() => { act(() => root.unmount()); editor.destroy(); document.body.replaceChildren(); });
 
 it("inserts a table of three by three, or of the size chosen by a press and the arrows", async () => {
   render();
@@ -97,4 +100,36 @@ it("opens the tool's own dialog where a footnote cannot stand, and draws no entr
 
 it("counts rows and columns in Croatian", () => {
   expect([[1, 1], [2, 4], [4, 5]].map(([rows, columns]) => sizeText({ rows: rows!, columns: columns! }))).toEqual(["1 redak, 1 stupac", "2 retka, 4 stupca", "4 retka, 5 stupaca"]);
+});
+
+it("retains the draft when the command reports success without inserting", () => {
+  render();
+  search("fusnota");
+  write(document.querySelector("textarea")!, "Bilješka");
+  insert.mockReturnValueOnce(true);
+  go();
+  expect(document.querySelector("textarea")!.value).toBe("Bilješka");
+  expect(document.querySelector('[role="alert"]')).toBeTruthy();
+  expect(localStorage.length).toBe(0);
+});
+
+it("does not insert at a different caret after the window opened", () => {
+  render();
+  search("tablica");
+  editor.commands.setTextSelection(4);
+  go();
+  expect(insertTable).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')).toBeTruthy();
+});
+
+it("offers the footnote once and keeps work hits out of recent commands", () => {
+  render();
+  const options = () => [...document.querySelectorAll('[role="option"]')];
+  expect(options().filter(item => item.textContent?.includes("Fusnota"))).toHaveLength(1);
+  search("Primjer");
+  expect(options()[0]?.textContent).toContain("Primjer teksta.");
+  go();
+  expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to)).toBe("Primjer");
+  expect(onRun).not.toHaveBeenCalled();
+  expect(localStorage.length).toBe(0);
 });

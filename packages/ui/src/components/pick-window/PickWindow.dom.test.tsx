@@ -75,3 +75,16 @@ it("leads into an entry that is still empty, and takes the item from it once it 
   expect(onRun).toHaveBeenCalledExactlyOnceWith("b");
   expect(host.querySelector("aside")!.textContent).toContain("BetaUz kursor");
 });
+it("a delayed pointer preview cannot override a newer keyboard choice", () => {
+  vi.useFakeTimers();
+  try {
+    render({ sections: [{ title: "Alati", items: ["a","b","c"].map(id => ({ id, label: id })) }] });
+    const move = new MouseEvent("pointermove", { bubbles: true });
+    Object.defineProperties(move, { pointerType: { value: "mouse" }, movementX: { value: 1 } });
+    act(() => { host.querySelector('[role="option"]')!.dispatchEvent(move); });
+    press("ArrowDown");
+    act(() => { vi.advanceTimersByTime(100); });
+    press("Enter");
+    expect(onRun).toHaveBeenCalledWith("c");
+  } finally { vi.useRealTimers(); }
+});

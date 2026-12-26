@@ -47,6 +47,8 @@ export type PickWindowProps = {
   /** The item Enter runs while the person has chosen none. */
   first?: string;
   detail: (id: string) => PickDetail;
+  /** A rejected form stays open so the user can correct or copy the entry. */
+  beforeRun?: (id: string) => boolean;
   /** Runs the item; the window closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -81,7 +83,7 @@ export function PickWindow(props: PickWindowProps) {
   return props.open ? <Opened {...props} /> : null;
 }
 
-function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections, first, detail, onRun, onClose }: PickWindowProps) {
+function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections, first, detail, beforeRun, onRun, onClose }: PickWindowProps) {
   const narrow = useNarrow();
   const id = useId();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -108,7 +110,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   const showTabs = tabs.length > 0 && !typed && !second;
   const about = item && (!narrow || second) ? detail(item.id) : null;
 
-  const enterForm = () => form.current?.querySelector<HTMLElement>("textarea, input, button")?.focus();
+  const enterForm = () => form.current?.querySelector<HTMLElement>('textarea, input, button:not([tabindex="-1"])')?.focus();
 
   // On a phone the field would bring up the keyboard over half of the tools.
   useLayoutEffect(() => { start.current = narrow ? shut.current : field.current; }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,6 +135,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   }, [tab, showTabs]);
 
   const choose = (at: number) => {
+    clearTimeout(resting.current);
     const next = flat[at];
     if (!next) return;
     setChosen(next.id);
@@ -146,6 +149,7 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
       setTimeout(enterForm, 0);
       return;
     }
+    if (beforeRun && !beforeRun(one.id)) return;
     onClose();
     onRun(one.id);
   };
@@ -163,8 +167,8 @@ function Opened({ title, labels, query, onQuery, tabs = [], tab, onTab, sections
   // The sheet follows the pointer only where it rests: on the way to the gold button it crosses other items.
   // Nor does it leave an entry the person is writing in.
   const rest = (to: string) => { clearTimeout(resting.current); if (to !== item?.id && !form.current?.contains(document.activeElement)) resting.current = setTimeout(() => setChosen(to), 70); };
-  const change = (next: string) => { setChosen(null); onQuery(next); if (list.current) list.current.scrollTop = 0; };
-  const openTab = (next: string) => { setChosen(null); onTab?.(next); if (list.current) list.current.scrollTop = 0; };
+  const change = (next: string) => { clearTimeout(resting.current); setChosen(null); onQuery(next); if (list.current) list.current.scrollTop = 0; };
+  const openTab = (next: string) => { clearTimeout(resting.current); setChosen(null); onTab?.(next); if (list.current) list.current.scrollTop = 0; };
 
   const onFieldKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;

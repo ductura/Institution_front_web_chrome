@@ -323,3 +323,24 @@ for (const width of [1440, 360]) {
     await expect.poll(() => editor.locator("[data-table-grid], table").count()).toBeGreaterThan(tables);
   });
 }
+
+for (const width of [1440, 360]) {
+  test(`Svi alati finds a passage and selects it in the work at ${width}px`, async ({ page }) => {
+    const editor = await newLine(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.keyboard.insertText("Uredništvo prati vodostaj rijeke.");
+    await expect(editor).toContainText("vodostaj");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Svi alati" });
+    await dialog.getByRole("combobox").fill("vodostaj");
+    const passage = dialog.getByRole("option").filter({ hasText: "vodostaj" });
+    await expect(passage).toHaveCount(1);
+    await passage.click();
+    if (width === 360) await dialog.getByRole("button", { name: /Idi na mjesto u radu/u }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => editor.evaluate((el) => {
+      const selection = getSelection();
+      return selection && el.contains(selection.anchorNode) ? selection.toString() : "";
+    })).toBe("vodostaj");
+  });
+}
