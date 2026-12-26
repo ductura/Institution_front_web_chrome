@@ -515,6 +515,8 @@ export function resolve(
     return admits(page, accounts) ? { kind: "page", page } : { kind: "redirect", to: NO_ACCESS };
   }
   if (page.roles.length === 0 || (role !== null && page.roles.includes(role))) return { kind: "page", page };
+  // IDN-17: a person without the student role joins a course as a student from their own space; the server decides who may.
+  if (page.path === "/student/upis-u-kolegij" && role !== null && !accounts.includes("student")) return { kind: "page", page };
   return role === null ? { kind: "redirect", to: "/" } : { kind: "redirect", to: home };
 }
 

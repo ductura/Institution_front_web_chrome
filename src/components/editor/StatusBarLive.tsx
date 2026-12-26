@@ -84,9 +84,10 @@ function useLevelAnnouncement(level: SaveLevel | null, writing: boolean, localOn
       setSaid(null);
       return;
     }
-    // A failed attempt is news even when the previous attempt also failed.
-    const text = wasWriting.current && level === "error"
-      ? t.workspace.saveLevel.error
+    // Writing is silent, but losing the connection during it is a transition,
+    // even before the first completed write or on a second disconnect.
+    const text = wasWriting.current && (level === "error" || level === "offline")
+      ? t.workspace.saveLevel[level]
       : levelAnnouncement(lastRef.current, level);
     wasWriting.current = false;
     lastRef.current = level;

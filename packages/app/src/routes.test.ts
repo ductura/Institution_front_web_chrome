@@ -95,6 +95,15 @@ describe("resolve", () => {
     expect(resolve("/nastavnik/brz-put", "teacher")).toMatchObject({ kind: "page", page: { kind: "pending" } });
   });
 
+  it("IDN-17: opens the enrolment to a person without the student role, and no other student page", () => {
+    for (const [role, account] of [["teacher", "teacher"], ["admin", "institution_admin"]] as const) {
+      expect(resolve("/student/upis-u-kolegij", role, [account])).toMatchObject({ kind: "page" });
+      expect(resolve("/student/moji-kolegiji", role, [account])).toMatchObject({ kind: "redirect" });
+    }
+    // With both roles the page stays the student's: a direct link switches the space, as for any student page.
+    expect(resolve("/student/upis-u-kolegij", "teacher", ["teacher", "student"])).toMatchObject({ kind: "redirect" });
+  });
+
   it("sends a page of another role back to the role's own home", () => {
     expect(resolve("/ustanova/pregled", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve("/student/moji-zadaci", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
