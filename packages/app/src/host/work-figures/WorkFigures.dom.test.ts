@@ -6,13 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const summaryRead = vi.hoisted(() => vi.fn());
 const notesRead = vi.hoisted(() => vi.fn());
+const thresholdsRead = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (operation: string, input: { params?: { assignmentId?: string }; body?: { documentId?: string } }) =>
     operation === "projection.process-summary.post" ? summaryRead(input.body?.documentId)
+      : operation === "work.origin-thresholds-second.get" && thresholdsRead.getMockImplementation() ? thresholdsRead()
       : operation === "student.submission-notes.get" && notesRead.getMockImplementation() ? notesRead(input.params?.assignmentId) : { ok: false, status: 404, code: "not_found" },
 }));
 
+import { n10Messages } from "../teacher/n10/messages.hr";
 import { originMessages } from "../teacher/work-origin/messages.hr";
 import { DraftFigures, SubmittedFigures } from "./WorkFigures";
 
@@ -49,6 +52,30 @@ describe("how the submitted work came about", () => {
     // Origin, versions, sessions, submission and inserts: each part says so for itself.
     expect(host.textContent!.split("Trenutačno nije dostupno.")).toHaveLength(6);
     expect(host.textContent).not.toContain("Još nema sesija.");
+  });
+
+  it("R-155: tells the student, as the teacher, that the rules of the submission hold, or that they are not known", async () => {
+    const facts = () => host.querySelector('section[aria-label="Činjenice o radu"]')!.textContent;
+    summaryRead.mockResolvedValue(summary(431));
+    const row = { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 };
+    thresholdsRead.mockImplementation(async () => ({ ok: true, status: 200, body: { comparison: [row], rules: { basis: "submission", changedSince: true } } }));
+    await show("rad-1");
+    expect(facts()).toContain(`${n10Messages.rulesAtSubmission} ${n10Messages.rulesChangedSince}`);
+    thresholdsRead.mockImplementation(async () => ({ ok: true, status: 200, body: { comparison: [], rules: { basis: "unknown" } } }));
+    await show("rad-2");
+    expect(facts()).toContain(n10Messages.rulesUnknown);
+    expect(facts()).not.toContain(n10Messages.rulesAtSubmission);
+  });
+
+  it("ends with what the record does not show, while the work is written and after it is submitted", async () => {
+    summaryRead.mockResolvedValue(summary(431));
+    await show("rad-1");
+    const limits = () => host.querySelectorAll("details[data-record-limits]");
+    expect(limits()).toHaveLength(1);
+    expect(host.lastElementChild!.contains(limits()[0]!)).toBe(true);
+    await act(async () => root.render(createElement(DraftFigures, { documentId: "rad-1", assignmentId: null, replayHref: null })));
+    expect(limits()).toHaveLength(1);
+    expect(host.lastElementChild!.contains(limits()[0]!)).toBe(true);
   });
 
   it("drops the figures of the previous work while the next one is read", async () => {

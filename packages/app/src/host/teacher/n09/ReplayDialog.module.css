@@ -1,0 +1,4 @@
+/* The question before a dialog with unsaved words closes: one row under its head, on the dialog's own surface. */
+.unsaved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 0.75rem 0.5rem 1.375rem; border-bottom: 1px solid var(--line); }
+.unsaved :global(.izb) { flex-wrap: wrap; margin-left: -0.625rem; }
+.unsaved :global(.izb) button:first-child { color: var(--text); font-weight: 650; }

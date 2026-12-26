@@ -53,6 +53,7 @@
 .switcher input:checked + span { background: color-mix(in srgb, var(--ink) 13%, var(--card)); color: var(--ink); }
 .switcher input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .chart { min-width: 0; }
+.derived { margin: 0; max-width: 80ch; font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
 /* Keep the icon, the tooltip and the full accessible name on the column. */
 .chart [data-unit] > button [title]:has(svg) { height: 28px; padding-inline: 5px; background: var(--card); }
 .chart [data-unit] > button [title] > span { display: none; }

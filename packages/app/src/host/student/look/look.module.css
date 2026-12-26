@@ -157,7 +157,7 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 @media(max-width:640.98px){.back[data-in-bar]{display:none}}
 .back svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .link{min-height:34px;padding:3px 0;border:0;background:none;color:var(--ink-3);font-size:var(--fs-ui);text-align:left;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
-.link:hover{color:var(--ink)}
+.link:hover{background:none;color:var(--ink)}
 .under{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
 .paper .over,.paper .over:hover{position:absolute;inset:0;z-index:3;background:none}
 .note p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;overflow-wrap:anywhere}

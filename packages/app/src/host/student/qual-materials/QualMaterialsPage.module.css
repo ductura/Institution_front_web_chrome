@@ -10,7 +10,7 @@
 .sheet h2 { font: 500 24px/1.25 var(--serif); letter-spacing: -.015em; }
 .fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr); gap: 12px; align-items: start; }
 .sheet textarea { font: 16px/1.65 var(--serif); }
-.text { font: var(--fs-md)/1.7 var(--serif); }
+.text { font: 16.5px/1.7 var(--serif); }
 .text p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .text p + p { margin-top: .7em; }
 .remove { margin-top: 12px; }

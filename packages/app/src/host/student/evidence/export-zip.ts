@@ -25,8 +25,12 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Every file of the ZIP by name, or null when the bytes are not a stored ZIP of plain, unique, intact files. */
-export function readStoredZip(bytes: Uint8Array): Map<string, Uint8Array> | null {
+/**
+ * Every file of the ZIP by name, or null when the bytes are not a stored ZIP of plain, unique, intact files.
+ * `maxEntries` is the most files the caller's format holds. No content is read before every entry is known
+ * to be a stretch of the archive of its own.
+ */
+export function readStoredZip(bytes: Uint8Array, maxEntries: number = MAX_EXPORT_ZIP_ENTRIES): Map<string, Uint8Array> | null {
   if (bytes.byteLength < 22 || bytes.byteLength > MAX_EXPORT_ZIP_BYTES) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The server writes no archive comment, so the end record is the last 22 bytes.
@@ -36,9 +40,10 @@ export function readStoredZip(bytes: Uint8Array): Map<string, Uint8Array> | null
   const size = view.getUint32(end + 12, true);
   const start = view.getUint32(end + 16, true);
   if (view.getUint16(end + 4, true) !== 0 || view.getUint16(end + 6, true) !== 0 || view.getUint16(end + 8, true) !== count) return null;
-  if (count === 0 || count > MAX_EXPORT_ZIP_ENTRIES || start + size !== end) return null;
+  if (count === 0 || count > maxEntries || start + size !== end) return null;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const files = new Map<string, Uint8Array>();
+  const entries: { offset: number; to: number; crc: number; data: Uint8Array }[] = [];
   let at = start;
   try {
     for (let i = 0; i < count; i += 1) {
@@ -69,9 +74,12 @@ export function readStoredZip(bytes: Uint8Array): Map<string, Uint8Array> | null
       const from = offset + 30 + localName + localExtra;
       if (from + plain > start) return null;
       const data = bytes.subarray(from, from + plain);
-      if (crc32(data) !== crc) return null;
+      entries.push({ offset, to: from + plain, crc, data });
       files.set(name, data);
     }
+    entries.sort((a, b) => a.offset - b.offset);
+    if (entries.some((entry, i) => i > 0 && entry.offset < entries[i - 1]!.to)) return null;
+    if (entries.some((entry) => crc32(entry.data) !== entry.crc)) return null;
   } catch {
     return null;
   }

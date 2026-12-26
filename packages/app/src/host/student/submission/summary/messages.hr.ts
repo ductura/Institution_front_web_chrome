@@ -33,7 +33,7 @@ export const summaryText = {
     title: "Aktivno vrijeme uređivanja",
     label: "Zbroj trajanja {n}",
     forms: { one: "sesije", few: "sesije", many: "sesija" },
-    note: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",
+    note: "Vrijeme uređivanja izvedeno je iz vremena sesija i nije mjera truda ni vremena razmišljanja.",
   },
   versions: {
     title: "Verzije",

@@ -46,6 +46,7 @@ const NOTES = [
   "ductura.editor.abbreviations:rad-1",
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
+  "ductura.editor.source-held:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
@@ -276,7 +277,6 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
-  "ductura.editor.edit-place.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",
@@ -312,8 +312,9 @@ const REMOVED_AT_SIGN_OUT = [
 // `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 // The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
-// extract (migration-contract-types.generated.ts) now carries as response types.
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1"];
+// extract (migration-contract-types.generated.ts) now carries as response types, and for the manifest of the record ZIP
+// that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1"];
 
 const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 

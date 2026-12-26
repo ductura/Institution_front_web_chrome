@@ -1,25 +1,43 @@
 /* ED-IZGLED-TABLICE: how a table looks on every sheet: the student's own ([data-atom]), and wherever a work is shown on
-   paper ([data-rich]). As wide as the text, with the three strong lines of the Word file and of print (above, under the
-   heading row, below; export/local-docx.ts and local-print.ts), which FFZG, FFST, KIFOS and UNIZD ask for. */
+   paper ([data-rich]). As wide as the text, with a line around every cell, as in the Word file and in print
+   (export/local-docx.ts and local-print.ts). The lines between cells are drawn in the background of each cell, before and
+   above it, so they take no room and move no page break. */
 :is(.ProseMirror [data-atom="table"], [data-rich="table"]) {
   margin-block: 8pt;
-  & table { inline-size: 100%; border-collapse: collapse; border-block: 1px solid currentColor; background: var(--grid) 100% 0 / 1px 100% no-repeat; }
-  & :is(td, th) { padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2; }
-  & th { border-block-end: 1px solid currentColor; }
+  --line: currentColor;
+  & table { --above: 1px; --after: 0px; inline-size: 100%; table-layout: fixed; overflow-wrap: anywhere; border-collapse: collapse; border-block: 1px solid currentColor; background: linear-gradient(var(--line) 0 0) 100% 0 / 1px 100% no-repeat; }
+  & :is(td, th) {
+    padding: 2pt 4pt; text-align: start; vertical-align: top; line-height: 1.2;
+    background: linear-gradient(var(--line) 0 0) 0 0 / 1px 100% no-repeat, linear-gradient(var(--line) 0 0) 0 0 / 100% var(--above) no-repeat, linear-gradient(var(--line) 0 0) 100% 0 / var(--after) 100% no-repeat;
+  }
+  /* An empty cell is as high as a written one. */
+  & :is(td, th):empty::before { content: "\200b"; }
+  /* The table's own line stands above its first row. */
+  & :is(thead, tbody:not(thead + tbody)) > tr:first-child { --above: 0px; }
+  /* The last line of a row is the table's; the cells repeat it over their colours, unless a cell merged downwards ends the rows below it. */
+  & table:not(:has([rowspan]:not([rowspan="1"]):last-child)) :is(td, th):last-child { --after: 1px; }
   & :is(caption, [data-table-source]) { margin: 0; text-align: start; text-indent: 0; font-size: 0.8333em; line-height: 1.2; }
   & caption { padding-block-end: 4pt; }
   & [data-table-source] { padding-block-start: 4pt; }
   /* The cell colours are light ones, so their text stays dark on the dark sheet too. */
   & :is(td, th)[style*="background-color"] { color: #191917; }
-  /* Faint lines around every cell, as "View gridlines" in Word: only on the screen, never in a file or in print. They are
-     drawn in the background, so they take no room and move no page break. Each cell draws the line before and above it. */
-  --grid: linear-gradient(color-mix(in srgb, currentColor 38%, transparent) 0 0);
-  & :is(td, th) { background: var(--grid) 0 0 / 1px 100% no-repeat, var(--grid) 0 0 / 100% 1px no-repeat; }
-  /* The last line of a row is the table's; the cells repeat it over their colours, unless a cell merged downwards ends the rows below it. */
-  & table:not(:has([rowspan]:not([rowspan="1"]):last-child)) :is(td, th):last-child {
-    background: var(--grid) 0 0 / 1px 100% no-repeat, var(--grid) 0 0 / 100% 1px no-repeat, var(--grid) 100% 0 / 1px 100% no-repeat;
-  }
 }
+/* Where the faculty asks for three lines only (caption-places.ts): above, under the heading row and below.
+   The others stay faint, as "View gridlines" in Word, and never reach a file or print. */
+[data-table-lines="three"] .ProseMirror [data-atom="table"] {
+  --line: color-mix(in srgb, currentColor 38%, transparent);
+  & th { border-block-end: 1px solid currentColor; }
+  & tr:has(> th) + tr { --above: 0px; }
+}
+/* TABLICA-IZRADA: the pale places of the title and the source, on the screen only: they are not in the document, so print
+   and the exports never have them. */
+/* An inactive table must use the same space as in the read-only replay. */
+.ProseMirror [data-atom="table"]:not(:focus-within) [data-table-source][data-empty-caption]:empty:not(:active, :hover) { display: none; }
+@media screen {
+  .ProseMirror [data-atom="table"] [data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
+  .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty, :has([data-caption-edit]))::after { margin-inline-start: 0.3em; }
+}
+@media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
 [data-table-title="below"] .ProseMirror [data-atom="table"] caption { caption-side: bottom; padding-block: 4pt 0; }
 [data-figure-title="above"] .ProseMirror figure[data-image] { display: flex; flex-direction: column; }

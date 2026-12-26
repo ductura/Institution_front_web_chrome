@@ -25,8 +25,6 @@
 }
 .overview > section::before, .overview > section::after { content: none; }
 .overview h2 { font: 600 var(--fs-md)/1.2 var(--ff-display); letter-spacing: -.025em; }
-.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); }
-.back:is(:hover,:focus-visible) { color: var(--accent); }
 .table li[data-measure] {
   grid-template-columns: minmax(0, 1fr) auto;
   translate: none;
@@ -45,7 +43,6 @@
   .table .quiet { max-width: 13ch; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .back { transition: color 260ms ease; }
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .composition { animation: revealShare 320ms ease-out; }
   @keyframes revealShare { from { opacity: 0; } }
 }

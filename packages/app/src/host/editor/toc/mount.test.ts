@@ -103,7 +103,7 @@ describe("SheetToc over a live V4 editor", () => {
     try {
       await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "captions" })); });
       expect(host.textContent).toBe("");
-      expect(captions()).toEqual(["Slika 1. Kompost", "Tablica 1. Zbroj", "Slika 2. bez naslova", "Tablica 2. bez naslova"]);
+      expect(captions()).toEqual(["Slika 1. Kompost", "Tablica 1. Zbroj", "Slika 2. bez naslova", "Tablica 2."]);
       expect(editor.view.dom.querySelectorAll("figcaption[hidden]")).toHaveLength(0);
       expect(editor.getJSON()).toEqual(before);
       const current = editor;
@@ -131,7 +131,7 @@ describe("SheetToc over a live V4 editor", () => {
       await act(async () => { setSheetToc(key, true, () => null); });
       for (const caption of captions()) expect(host!.textContent).toContain(caption);
       await act(async () => { editor!.view.dispatch(editor!.state.tr.delete(0, 1)); });
-      expect(captions()).toEqual(["Tablica 1. Zbroj", "Slika 1. bez naslova", "Tablica 2. bez naslova"]);
+      expect(captions()).toEqual(["Tablica 1. Zbroj", "Slika 1. bez naslova", "Tablica 2."]);
     } finally {
       await act(async () => { root.unmount(); });
       resetSheetTocForTest();

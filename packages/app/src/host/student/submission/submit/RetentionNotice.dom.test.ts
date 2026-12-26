@@ -3,10 +3,12 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { readArchive, type ArchiveWork } from "../../../../../../../src/client/student-archive";
+import { readWorkRetention, type WorkRetention } from "../../../../../../../src/client/work-retention";
 import { RetentionNotice } from "./RetentionNotice";
 import { submitText } from "./messages.hr";
 
 vi.mock("../../../../../../../src/client/student-archive", () => ({ readArchive: vi.fn() }));
+vi.mock("../../../../../../../src/client/work-retention", () => ({ readWorkRetention: vi.fn() }));
 
 const t = submitText.retention;
 const sample: ArchiveWork = {
@@ -18,6 +20,7 @@ it("reads only on demand, matches both identifiers, and distinguishes missing, u
   const host = document.createElement("div");
   const root = createRoot(host);
   const api = vi.mocked(readArchive);
+  const rule = vi.mocked(readWorkRetention).mockResolvedValue(null);
   await act(async () => root.render(h(RetentionNotice, { assignmentId: sample.assignmentId, documentId: sample.workId })));
   const fold = host.querySelector("details")!;
   const toggle = async (open: boolean) => act(async () => {
@@ -25,6 +28,7 @@ it("reads only on demand, matches both identifiers, and distinguishes missing, u
     fold.dispatchEvent(new Event("toggle"));
   });
   expect(api).not.toHaveBeenCalled();
+  expect(rule).not.toHaveBeenCalled();
   expect(fold.textContent).toContain(t.partial);
   expect(fold.textContent).toContain(t.versions);
   for (const [result, line] of [
@@ -37,9 +41,71 @@ it("reads only on demand, matches both identifiers, and distinguishes missing, u
   ] as const) {
     api.mockResolvedValueOnce(result);
     await toggle(true);
-    expect(fold.querySelector('[role="status"]')?.textContent).toBe(line);
+    expect([...fold.querySelectorAll('[role="status"]')].map(p => p.textContent)).toEqual([t.missing, line]);
     await toggle(false);
     expect(fold.querySelector('[role="status"]')).toBeNull();
   }
   await act(async () => root.unmount());
+});
+
+const source = { state: "bound", listName: "Ogledni popis", listMark: "8.1.3.3" } as const;
+
+async function show() {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const render = async (documentId: string) => act(async () => root.render(h(RetentionNotice, { assignmentId: sample.assignmentId, documentId })));
+  const toggle = async (open: boolean) => act(async () => {
+    const fold = host.querySelector("details")!;
+    fold.open = open;
+    fold.dispatchEvent(new Event("toggle"));
+  });
+  await render(sample.workId);
+  return { host, render, toggle, close: () => act(async () => root.unmount()) };
+}
+
+it("separates the rule of the last submission from an absent archive date and a future submission", async () => {
+  vi.mocked(readArchive).mockResolvedValue({ kind: "ok", works: [{ ...sample, deletesOn: null }] });
+  const { host, toggle, close } = await show();
+  for (const [rule, words] of [
+    [{ state: "not_submitted" }, t.notSubmitted],
+    [{ state: "not_set" }, t.notSet],
+    [{ ...source, kind: "permanent" }, t.permanent],
+    [{ ...source, kind: "until_graduation" }, t.until_graduation],
+    [{ ...source, kind: "until_academic_year_end" }, t.until_academic_year_end],
+    [{ ...source, kind: "years", years: 1, starts: "created" }, "1 godinu. " + t.starts.created],
+    [{ ...source, kind: "years", years: 2, starts: "closed" }, "2 godine. " + t.starts.closed],
+    [{ ...source, kind: "years", years: 15, starts: "not_stated" }, "15 godina. " + t.starts.not_stated],
+  ] as const) {
+    vi.mocked(readWorkRetention).mockResolvedValueOnce(rule);
+    await toggle(true);
+    expect(readWorkRetention).toHaveBeenLastCalledWith(sample.workId);
+    expect(host.textContent).toContain(words);
+    expect(host.textContent).toContain(t.undecided);
+    expect(host.textContent?.includes(t.next)).toBe(rule.state !== "not_submitted");
+    for (const text of [t.previous, source.listName, source.listMark, t.noDeletion])
+      expect(host.textContent?.includes(text)).toBe(rule.state === "bound");
+    await toggle(false);
+  }
+  await close();
+});
+
+it("discards a late reply on work change and keeps a rule readable if the archive fails", async () => {
+  let resolve!: (rule: WorkRetention) => void;
+  const late = new Promise<WorkRetention>(done => { resolve = done; });
+  vi.mocked(readWorkRetention).mockClear().mockReturnValueOnce(late)
+    .mockResolvedValueOnce({ ...source, kind: "permanent", listMark: null });
+  vi.mocked(readArchive).mockResolvedValue({ kind: "unavailable" });
+  const { host, render, toggle, close } = await show();
+  await toggle(true);
+  expect(host.textContent).toContain(t.checking);
+  await render("another");
+  expect(host.querySelector("details")?.open).toBe(false);
+  expect(readWorkRetention).toHaveBeenCalledTimes(1);
+  await toggle(true);
+  await act(async () => resolve({ ...source, listName: "Drugi popis", kind: "until_graduation" }));
+  expect(readWorkRetention).toHaveBeenLastCalledWith("another");
+  expect(host.textContent).toContain(t.list(source.listName, null));
+  expect(host.textContent).not.toContain("Drugi popis");
+  expect(host.textContent).toContain(t.unavailable);
+  await close();
 });

@@ -11,7 +11,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { insertCitation, type citationRange } from "@/components/editor/citations/citation-document";
 import { styledLiterature } from "../bibliography/student/styled-entries";
-import { joinedCitations } from "./citation-text";
+import { drawnCitations, joinedCitations } from "./citation-text";
 
 export type CitationLabel = { readonly pos: number; readonly size: number; readonly text: string; readonly missing: boolean };
 
@@ -43,7 +43,7 @@ export function citationLabels(doc: PmNode, style: CitationStyle, footnote = fal
 
 export const citationLabelKey = new PluginKey("citationLabels");
 
-type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
+export type LabelStyle = { readonly style: CitationStyle; readonly footnote: boolean; readonly name: string | null };
 
 /** What a citation put at `range` would read as in the text, with the style the sheet shows; null when that is not known. */
 export function citationPreview(state: EditorState, range: NonNullable<ReturnType<typeof citationRange>>, sourceId: string, page: string, via: string): { text: string; styleName: string | null } | null {
@@ -74,8 +74,10 @@ export function citationLabelPlugin(getStyle: () => CitationStyle, getFootnote: 
         lastDoc = state.doc;
         lastStyle = style;
         lastFootnote = footnote;
-        last = DecorationSet.create(state.doc, citationLabels(state.doc, style, footnote).map((l) =>
-          Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": l.text })));
+        const labels = citationLabels(state.doc, style, footnote);
+        const drawn = drawnCitations(labels.map((l) => l.text));
+        last = DecorationSet.create(state.doc, labels.map((l, i) =>
+          Decoration.node(l.pos, l.pos + l.size, { class: footnote ? "cite cite-fn" : l.missing ? "cite cite-missing" : "cite", "data-cite-label": drawn[i]! })));
         return last;
       },
     },

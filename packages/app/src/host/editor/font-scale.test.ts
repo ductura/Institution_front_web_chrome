@@ -23,6 +23,16 @@ const SHEET_IN_SHARED_FILES = /(prototype-look\.css|EditorPage\.module\.css)$/u;
 /** Text set in the face of the work; the editor also shows the work in a plain serif. */
 const DOCUMENT_FONT = /ff-manuscript|ff-reading|ff-mono|Times|--pg|cqw|--tz/u;
 const EDITOR_DOCUMENT_FONT = /Newsreader|(?<!sans-)serif\b/u;
+/** Screens that show a work, a transcript or an answer as its own page keep the letters of that page. */
+const WORK_TEXT: [RegExp, RegExp][] = [
+  [/submission\/steps\/flow\.module\.css$/u, /\.work(?![-\w])|\.work(Course|Title)\b/u],
+  [/teacher\/n05\/fast\.module\.css$/u, /\.document\b/u],
+  [/student\/sheet\/sheet\.module\.css$/u, /\.plain\b/u],
+  [/lekta\/tool\/tool\.module\.css$/u, /\.work \.page/u],
+  [/qual-coding\/QualCodingPage\.module\.css$/u, /\.line p\b/u],
+  [/qual-materials\/QualMaterialsPage\.module\.css$/u, /(^|\s)\.text$/u],
+  [/questionnaire\/QuestionnairePage\.module\.css$/u, /(^|\s)\.answer$/u],
+];
 /** A field under 16 px makes iOS zoom the page on focus. */
 const IOS_FIELD = /^(16px|1rem|max\((1rem, ?16px|16px, ?1rem|16px, ?var\(--fs-[\w-]+\))\))$/u;
 const FIELD = /input|textarea|select|\.field\b|\.note\b|\.step(Day|Input)\b/u;
@@ -55,6 +65,7 @@ function offScale(file: string, css: string): string[] {
     if (SHEET_FILES.test(file) || SHEET_SELECTOR.test(selector) || DOCUMENT_FONT.test(family)) continue;
     if (EDITOR.test(file) && EDITOR_DOCUMENT_FONT.test(family)) continue;
     if (SHEET_IN_SHARED_FILES.test(file) && /\.sheet(?![-\w])/u.test(selector)) continue;
+    if (WORK_TEXT.some(([inFile, rule]) => inFile.test(file) && rule.test(selector))) continue;
     for (const [, property, raw] of body.matchAll(/(?<![\w-])(font(?:-size|-weight|-family)?)\s*:\s*([^;}]+)/gu)) {
       const value = raw!.replace("!important", "").trim();
       if (LANDING.test(file) && /(clamp|min)\(/u.test(value)) continue;

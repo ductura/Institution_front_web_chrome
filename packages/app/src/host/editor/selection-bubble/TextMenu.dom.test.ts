@@ -76,6 +76,21 @@ describe("TextMenu", () => {
     expect(notes).toEqual(["rečenica"]);
   });
 
+  it("offers at the caret what the heading or the quote there takes, and runs it (NAR-5)", async () => {
+    await mount();
+    act(() => { editor!.chain().setTextSelection(3).setNode("heading", { level: 2 }).run(); });
+    await rightClick();
+    expect(item("Poglavlje")).toBeUndefined();
+    await act(async () => { item("Podnaslov")!.click(); });
+    expect(editor!.state.doc.firstChild!.attrs.level).toBe(3);
+    act(() => { editor!.chain().setNode("quote").run(); });
+    await rightClick();
+    await act(async () => { item("Vrati u odlomak")!.click(); });
+    expect(editor!.state.doc.firstChild!.type.name).toBe("paragraph");
+    await rightClick();
+    expect(item("Vrati u odlomak")).toBeUndefined();
+  });
+
   it("puts a mark to come back to at the caret", async () => {
     await mount();
     select(12, 12);

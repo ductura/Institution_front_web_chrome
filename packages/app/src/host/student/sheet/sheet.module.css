@@ -10,10 +10,13 @@
 /* On the paper the ink is dark in both themes, so the app's own text colours follow it there. */
 .sheet{--ink:var(--paper-ink);--ink-2:#4b4a45;--ink-3:var(--paper-2);--rule:var(--paper-rule);--rule-2:var(--paper-rule);--line:var(--paper-rule);--focus-ring:#355b81;
 container-type:inline-size;padding:52px 60px 56px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:15px/1.65 var(--serif);overflow-wrap:anywhere}
-.sheet h2{font:600 17px/1.35 var(--serif);letter-spacing:0}
-.sheet h3{font:600 15px/1.4 var(--serif);letter-spacing:0}
-.sheet .title{font-weight:500;font-size:27px;line-height:1.22;letter-spacing:-.015em;text-wrap:balance}
-.sheet .over{color:var(--paper-2);font:13.5px/1.5 var(--ff-ui)}
+/* The same text without the paper: white paper is only for what the student wrote (look A). */
+.plain{container-type:inline-size;min-width:0;font:15px/1.65 var(--serif);overflow-wrap:anywhere}
+.split>.plain{grid-column:1}
+:is(.sheet,.plain) h2{font:600 17px/1.35 var(--serif);letter-spacing:0}
+:is(.sheet,.plain) h3{font:600 15px/1.4 var(--serif);letter-spacing:0}
+:is(.sheet,.plain) .title{font-weight:500;font-size:27px;line-height:1.22;letter-spacing:-.015em;text-wrap:balance}
+:is(.sheet,.plain) .over{color:var(--ink-3);font:13.5px/1.5 var(--ff-ui)}
 
 .part{padding-top:18px;border-top:1px solid var(--line)}
 .part>h2,.head{font:500 var(--fs-title-sm)/1.25 var(--head);letter-spacing:-.01em}
@@ -41,12 +44,12 @@ container-type:inline-size;padding:52px 60px 56px;border-radius:3px;background:v
 
 @media(max-width:899.98px){
 .split{grid-template:none/minmax(0,1fr);gap:22px}
-.split>.sheet,.side{grid-column:1}
+.split>:is(.sheet,.plain),.side{grid-column:1}
 .stick{position:static}
 }
 @media(max-width:640.98px){
 .sheet{padding:30px 22px 34px}
-.sheet .title{font-size:23px}
+:is(.sheet,.plain) .title{font-size:23px}
 .field :is(select,textarea,input){font-size:16px}
 }
 

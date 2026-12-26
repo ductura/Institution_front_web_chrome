@@ -3,7 +3,7 @@
 .state > .heading { font-weight: 600; }
 .kv { display: flex; justify-content: space-between; gap: 12px; }
 .kv b { font: 500 var(--fs-ui) / 1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
-.entry { display: grid; gap: 2px; padding: 6px 10px; border-radius: var(--radius-control); background: color-mix(in oklch, var(--ink) 5%, transparent); }
+.entry { display: grid; gap: 2px; padding-block: 8px; border-block-end: 1px solid var(--rule-2); }
 .entry .who { font-size: var(--fs-sm); color: var(--ink-3); }
 .entry p, .state p { margin: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }

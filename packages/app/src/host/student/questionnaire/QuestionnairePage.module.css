@@ -5,7 +5,12 @@
 .item[data-from-notification]:focus-visible { border-radius: 10px; }
 .item .row { grid-template-columns: minmax(0, 1fr) auto; }
 .does { display: inline-flex; align-items: center; gap: 7px; font: 500 var(--fs-ui)/1.3 var(--ff-ui); white-space: nowrap; }
-.row[aria-expanded="true"] .does { visibility: hidden; }
+/* The picked row is bold with the gold arrow; the shared upright line beside it is left out here. */
+.item .row strong { font-weight: 400; }
+li.item .row[aria-expanded="true"] strong { font-weight: 600; }
+li.item.item .row[aria-expanded="true"] { box-shadow: none; }
+.row[aria-expanded="false"] .pick { visibility: hidden; }
+.row[aria-expanded="true"] .word { display: none; }
 .does svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
 .title { font: 500 var(--fs-title-lg)/1.25 var(--head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -35,7 +40,7 @@
 .scale::before { content: ""; position: absolute; left: 12px; right: 12px; bottom: 21px; height: 1px; background: var(--field-rule); opacity: .6; }
 .scale label { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 24px; padding-bottom: 11px; font: 500 var(--fs-ui)/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
 .scale [type="radio"] { background: var(--ground); }
-.answer { display: block; width: 100%; margin-top: 6px; padding: 0 2px; border: 0; border-radius: 0; background: repeating-linear-gradient(transparent 0 31px, #8b887e99 31px 32px) local; color: var(--ink); font: var(--fs-md)/32px var(--serif); }
+.answer { display: block; width: 100%; margin-top: 6px; padding: 0 2px; border: 0; border-radius: 0; background: repeating-linear-gradient(transparent 0 31px, #8b887e99 31px 32px) local; color: var(--ink); font: 16px/32px var(--serif); }
 textarea.answer { min-height: 96px; resize: vertical; }
 input.answer { height: 44px; max-width: 180px; border-bottom: 1px solid var(--field-rule); background: none; font-variant-numeric: lining-nums tabular-nums; }
 .hint { margin-top: 6px; color: var(--ink-3); font-size: var(--fs-ui); line-height: 1.45; }
@@ -49,3 +54,10 @@ input.answer { height: 44px; max-width: 180px; border-bottom: 1px solid var(--fi
 .review dd{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .review dd[data-empty]{font-style:italic}
 .edit{margin-right:20px}
+/* The published totals: an answer on the left, its count on the right, under them a gold line for its share of the question's answers. */
+.counts{margin:6px 0 0}
+.counts>div{position:relative;display:flex;justify-content:space-between;gap:16px;padding:6px 0 9px}
+.counts dt{overflow-wrap:anywhere}
+.counts dd{margin:0;font-variant-numeric:lining-nums tabular-nums}
+.counts i{position:absolute;left:0;bottom:2px;border-top:2px solid var(--accent)}
+.published{margin-top:22px}
