@@ -4,6 +4,7 @@ import { replayBlocks, replaySources } from "@/components/replay/replay-view";
 import type { SessionSpan } from "../model";
 import type { ChapterActions } from "./ChapterGrid";
 import { madeMessages as m } from "./messages.hr";
+import styles from "./SourceHistory.module.css";
 
 type RecordPlayer = Extract<ReplayPlayer, { ok: true }>;
 type Citation = NonNullable<ReplayPlayerChange["citationChanges"]>[number];
@@ -59,14 +60,14 @@ export function SourceHistory({ record, events, onOpen }: {
   const [limit, setLimit] = useState(30);
   const rows = useMemo(() => open ? events.slice(0, limit).map(e => ({ ...e, title: titleOf(record, e) })) : [], [events, record, open, limit]);
   if (!events.length) return null;
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className={styles.history} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{m.sourceHistory}</summary>
     {open && <>
       <p>{m.sourceScope}</p>
       <ol>{rows.map((e, i) => <li key={i}>
         <button type="button" className="btn secondary" onClick={event => onOpen(event.currentTarget, e.index)}>
           {e.citation ? m.citationAction(e.number, e.index) : m.sourceAction(e.number, e.added, e.index)}
-        </button>{" "}{e.title}
+        </button><span>{e.title}</span>
       </li>)}</ol>
       {limit < events.length && <button type="button" className="btn secondary" onClick={() => setLimit(limit + 30)}>{m.more(events.length - limit)}</button>}
     </>}

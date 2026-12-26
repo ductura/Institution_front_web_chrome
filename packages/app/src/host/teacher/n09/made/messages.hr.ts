@@ -25,7 +25,7 @@ export const madeMessages = {
   openHere: "Otvori u reprodukciji",
   openChange: (title: string, change: number): string => `Otvori u reprodukciji: ${title}, promjena ${change}`,
   sourceHistory: "Izvori i navodi kroz vrijeme",
-  sourceScope: "Prikazane su zabilježene promjene popisa izvora i broja jednakih navoda u zahvaćenom dijelu rada. Broj se može promijeniti i pri podjeli ili spajanju odlomaka. Broj u stupcu označava različite izvore dodane u tom razdoblju. Redni broj izvora u ovom pregledu prati prvo pojavljivanje među promjenama.",
+  sourceScope: "Stupac broji različite izvore dodane u razdoblju. Ovdje su izvori označeni redom kojim se pojavljuju u promjenama. Broj jednakih navoda u dijelu rada može se promijeniti i pri podjeli ili spajanju odlomaka.",
   indirectCitation: (via: string, title: string) => `${via}, cit. prema ${title}`,
   citationPage: (page: string) => /^\d+(?:\s*[-–—]\s*\d+)?$/u.test(page) ? `str. ${page}` : page,
   citationPlace: (position: number) => position ? `Dio rada na mjestu ${position}` : "Položaj nije potvrđen",
