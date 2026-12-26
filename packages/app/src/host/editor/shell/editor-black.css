@@ -84,3 +84,17 @@
 
 /* A field on the same black is seen by its edge alone, so every field in a window takes the strong one (over 3:1). */
 :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):not(:focus, [aria-invalid="true"]) { border-color: var(--field-rule); }
+
+/* A passage of the work in a panel or a window (Daniel, 26 Dec 2026): the same black, line and ink as the dark sheet, whatever
+   sheet is chosen for the work, so nothing white is left. No shadow and no line beside it. */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog, aside), :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme] {
+  --work-paper: var(--work-paper-dark); --work-ink: #f3efe6; --work-muted: #c9c6bb; --work-etch: #d4b270; --work-hairline: #4c4c45; --work-caption: #e7c489;
+  --quote-paper: var(--work-paper); --quote-ink: var(--work-ink); --quote-edge: var(--work-paper-edge);
+  --tool-mark: color-mix(in srgb, var(--accent) 24%, transparent); --tool-gold: #e7c489;
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote][data-card-quote] { border: 1px solid var(--work-paper-edge); background: var(--work-paper-dark); color: #f3efe6; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote] del { color: #c9c6bb; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-card-quote] ins { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme="light"] ins { text-decoration-color: #7fd69c; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [data-sheet-theme], :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog [class$="_sheet"][aria-hidden] { box-shadow: inset 0 0 0 1px var(--work-paper-edge); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is(dialog [class*="_excerpt"], aside button[class*="_quote"]:not(:hover, [data-card-quote])) { border-color: var(--work-paper-edge); }

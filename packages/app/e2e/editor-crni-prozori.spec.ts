@@ -165,3 +165,28 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`every pa
   await page.locator('[data-side-toggle="right"]').click();
   await expect(parts.right!).toBeHidden();
 });
+
+for (const sheet of ["dark", "light"] as const) for (const width of [1440, 390]) test(`the quote in Mentor is as black as the dark sheet (${width}, ${sheet} sheet)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.addInitScript((value) => localStorage.setItem("ductus.sheetTheme", value), sheet);
+  await openWork(page, "prototip");
+  if (width === 390) await page.getByRole("button", { name: "Mentor", exact: true }).last().click();
+  const quote = page.locator("[data-card-quote]:visible").first();
+  const look = async () => {
+    await expect(quote).toHaveCSS("background-color", "rgb(34, 35, 35)");
+    await expect(quote).toHaveCSS("color", "rgb(243, 239, 230)");
+    await expect(quote).toHaveCSS("box-shadow", "none");
+    // One thin line all round, so none stands beside the quote.
+    for (const side of ["top", "right", "bottom", "left"]) await expect(quote).toHaveCSS(`border-${side}`, "1px solid rgb(71, 72, 68)");
+  };
+  await look();
+  await quote.evaluate((el) => el.scrollIntoView({ block: "center" })); // clear of the foot of the panel
+  // On a phone the panel slides in first.
+  await expect.poll(async () => (await pixels(page, quote)).main).toBe("rgb(34, 35, 35)");
+  await quote.hover();
+  await look();
+  expect(await greySurfaces(page)).toEqual([]);
+  // The measure itself: a quote on light paper is found.
+  await quote.evaluate((el) => { el.style.transition = "none"; el.style.setProperty("background", "#fdfcf8", "important"); });
+  expect(await greySurfaces(page)).toHaveLength(1);
+});
