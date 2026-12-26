@@ -43,7 +43,7 @@ import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
 import { cellOfEvent, completesCell, plain, putsIn, removesOnePart, spacesAtEnd, spacesKept, tableChangeOf, type SeenCell, type TableChange } from "./cell-source";
 import { pasteClaimOf, type PasteClaim } from "./paste-claim";
-import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type CapturedChange } from "./capture";
+import { changeOf, type AiTransferBinding, type EvidenceRecorder, type StudioImportBinding, type OrdinaryImportBinding, type CapturedChange } from "./capture";
 import { isForeign } from "./foreign-change";
 
 /*
@@ -54,13 +54,12 @@ import { isForeign } from "./foreign-change";
  */
 const citationForms = new WeakSet<Transaction>();
 const findReplaces = new WeakSet<Transaction>();
-const ordinaryImports = new WeakSet<Transaction>();
+const ordinaryImports = new WeakMap<Transaction, OrdinaryImportBinding | null>();
 const studioImports = new WeakMap<Transaction, StudioImportBinding>();
 
-/** R-48: an ordinary import needs its own event. This marks only the boundary,
- * never the source or a receipt. A Studio import uses its own binding below. */
-export function asOrdinaryImport<T extends Transaction>(tr: T): T {
-  ordinaryImports.add(tr);
+/** A receipt is only a candidate. The recorder checks the base and every step before attribution. */
+export function asOrdinaryImport<T extends Transaction>(tr: T, receipt?: OrdinaryImportBinding): T {
+  ordinaryImports.set(tr, receipt ? Object.freeze({ ...receipt }) : null);
   return tr;
 }
 
@@ -716,8 +715,14 @@ export function changeOrigin(transactions: readonly Transaction[], observation: 
 
 function recordOwn(recorder: EvidenceRecorder, transactions: readonly Transaction[], observation: SourceObservation, at: number): EvidenceSource {
   const { alone, ...origin } = changeOrigin(transactions, observation, at);
-  if (alone) recorder.close();
-  recorder.record({ ...changeOf(transactions, origin.source, at), ...origin });
-  if (alone) recorder.close();
+  const candidate = ordinaryImports.get(transactions[0]!);
+  const boundary = () => {
+    if (candidate) recorder.sealSegment();
+    else if (alone) recorder.close();
+  };
+  boundary();
+  recorder.record({ ...changeOf(transactions, origin.source, at), ...origin,
+    ...(candidate && { ordinaryImport: candidate }) });
+  boundary();
   return origin.source;
 }

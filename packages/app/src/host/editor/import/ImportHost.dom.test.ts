@@ -282,6 +282,18 @@ describe("ImportHost", () => {
     }
     afterEach(() => { unsent.value = false; });
 
+    it("does not apply the preview over a change while confirmation is pending", async () => {
+      let finish!: (value: unknown) => void;
+      const calls = await preview({ "work.imports.confirm.post": new Promise(resolve => { finish = resolve; }) });
+      await act(async () => button("Potvrdi uvoz").click());
+      await settle();
+      expect(calls.at(-1)).toBe("work.imports.confirm.post");
+      unsent.value = true;
+      await act(async () => finish(CONFIRMED));
+      expect(inserted).toEqual([]);
+      expect(document.querySelector("dialog")?.textContent).toContain("tekst nije umetnut");
+    });
+
     it("is named only once everything written is on the server, and the text comes after it", async () => {
       const calls = await preview({});
       unsent.value = true;

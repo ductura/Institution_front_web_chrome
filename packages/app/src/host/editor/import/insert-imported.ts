@@ -6,9 +6,9 @@ import { asOrdinaryImport } from "@/editor";
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
 /** Puts `content` at the end of the work as imported text; false when the editor refuses it. */
-export function insertImported(editor: Editor, content: Content): boolean {
+export function insertImported(editor: Editor, content: Content, receipt?: Parameters<typeof asOrdinaryImport>[1]): boolean {
   return editor.chain().focus("end").insertContent(content).command(({ tr }) => {
-    if (tr.docChanged) asAppChange(asOrdinaryImport(tr), "imported_file");
+    if (tr.docChanged) asAppChange(asOrdinaryImport(tr, receipt), "imported_file");
     return true;
   }).run();
 }

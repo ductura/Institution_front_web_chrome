@@ -22,6 +22,7 @@
  *   step 3d-1b, DAN-282; contract #476 `issuecomment-6383232090`).
  */
 
+import { matchesOrdinaryImport } from "./ordinary-import";
 import { Slice, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { Step } from "@tiptap/pm/transform";
@@ -81,7 +82,13 @@ export type CapturedChange = {
   paste?: PasteClaim;
   /** A verified Studio receipt. Only the binding is written, never private Studio history. */
   studioImport?: StudioImportBinding;
+  ordinaryImport?: OrdinaryImportBinding;
 };
+
+/** Kept locally until the steps are checked. Never include a preview in the signed bytes. */
+export type OrdinaryImportBinding = Readonly<{
+  documentId: string; baseRevision: number; importId: string; manifestSha256: string; content: unknown;
+}>;
 
 export type StudioImportBinding = { readonly importId: string; readonly importManifestSha256: string };
 
@@ -111,6 +118,8 @@ export type BuiltSegment = {
 };
 
 export type SegmentContext = {
+  /** Absent while another local segment is pending or during conflict resolution. */
+  importBaseRevision?: number;
   documentId: string;
   sessionId: string;
   segmentId: string;
@@ -699,7 +708,16 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
         beforeDocumentHash: before.sha256,
         afterDocumentHash: after.sha256,
       };
-      if (event.studioImport) {
+      const receipt = event.changes[0]?.ordinaryImport;
+      if (receipt && raw.length === 1 && event.changes.length === 1 && event.source === "unattributed" &&
+          !event.studioImport && !event.aiTransfer && !event.paste && (version === 4 || version === 5) &&
+          receipt.documentId === context.documentId && receipt.baseRevision === context.importBaseRevision &&
+          Number.isSafeInteger(receipt.baseRevision) && receipt.baseRevision >= 0 &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.importId) &&
+          /^[0-9a-f]{64}$/.test(receipt.manifestSha256) &&
+          matchesOrdinaryImport({ before: JSON.parse(before.canonical), steps: parsed.steps, content: receipt.content })) {
+        events.push({ ...base, source: "import", importId: receipt.importId, importManifestSha256: receipt.manifestSha256 });
+      } else if (event.studioImport) {
         if (event.aiTransfer) throw new CaptureError("unsupported_step");
         const { importId, importManifestSha256 } = event.studioImport;
         events.push({ ...base, source: "import", importId, importManifestSha256 });

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, FileInput } from "@ductura/ui";
 
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalEditor, useLocalUnconfirmed } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { confirmImport, previewImport, reviewDocxImport, type ImportPreview } from "../../../../../../src/client/import.ts";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 
@@ -60,6 +60,7 @@ type Props = { documentId: string; studentId?: string; assignmentId?: string; ap
 
 export function ImportHost({ documentId, studentId, assignmentId, api: client }: Props) {
   const editor = useLocalEditor();
+  const { now, edits } = useLocalUnconfirmed();
   const point = useImportPoint(documentId, client);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
@@ -116,11 +117,13 @@ export function ImportHost({ documentId, studentId, assignmentId, api: client }:
     if (mine !== latest.current) return;
     if (stopped) return setState({ step: "preview", preview: state.preview, error: stopped });
     if (editor.isDestroyed || !editor.isEditable) return setState({ ...state, error: importPointHr.readOnly });
+    const beforeConfirm = edits();
     const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
-      if (editor.isDestroyed || !editor.isEditable || !insertImported(editor, editorContent(state.preview.blocks))) {
+      if (editor.isDestroyed || !editor.isEditable || now() || beforeConfirm !== edits() ||
+          !insertImported(editor, editorContent(state.preview.blocks), result.kind === "confirmed" ? result.confirmedImport : undefined)) {
         return setState({ ...state, error: importPointHr.notInserted });
       }
       setDone(t.done(next.words));

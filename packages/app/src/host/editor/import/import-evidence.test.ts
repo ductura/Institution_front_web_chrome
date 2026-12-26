@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // R-48: an ordinary import is one event, apart from the program changes beside it.
-// Its local kind is imported_file. Only the Studio path binds a receipt to the event.
+// Its local kind is imported_file. Unconfirmed previews never bind a receipt.
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -38,10 +38,10 @@ function recorded(strict = false) {
     if (recordWithSource(recorder, change, NO_OBSERVATION, clock.at) === null) return;
     kinds.push(originOfChange(change, sourceOfChange(change, NO_OBSERVATION)));
   });
-  const events = async () => {
+  const events = async (importBaseRevision?: number) => {
     recorder.close();
     const built = await recorder.takeSegment({
-      documentId: "rad", sessionId: "sesija", segmentId: "odsjecak", evidenceProfileId: "standard-v1", sequenceFrom: 1, predecessorSegmentHash: null,
+      ...(importBaseRevision !== undefined && { importBaseRevision }), documentId: "rad", sessionId: "sesija", segmentId: "odsjecak", evidenceProfileId: "standard-v1", sequenceFrom: 1, predecessorSegmentHash: null,
     });
     return built?.segment.events ?? [];
   };
@@ -95,5 +95,34 @@ describe("ordinary imports in the signed writing record", () => {
     const all = await events();
     expect(all.map((event) => event.source)).toEqual(["unattributed", "import"]);
     expect(all[1]).toMatchObject(link);
+  });
+});
+
+describe("confirmed M8 insertion", () => {
+  const block = { type: "paragraph" as const, children: [{ type: "text" as const, text: TEXT, marks: [] }] };
+  const receipt = {
+    importId: "00000000-0000-4000-8000-0000000000a2", manifestSha256: "a".repeat(64), documentId: "rad", baseRevision: 0,
+    content: { schemaVersion: 2, sources: [], nodes: [{ ...block, id: "00000000-0000-4000-8000-0000000000b1" }] },
+  };
+  it("isolates the insertion and writes only the signed binding", async () => {
+    const { editor, events } = recorded();
+    expect(insertImported(editor, editorContent([block]), receipt)).toBe(true);
+    editor.view.dispatch(editor.state.tr.insertText("Poslije.", 1));
+    const own = await events(0);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({ source: "import", importId: receipt.importId, importManifestSha256: receipt.manifestSha256 });
+    expect(JSON.stringify(own)).not.toContain(receipt.content.nodes[0]!.id);
+    expect((await events())[0]?.source).toBe("unattributed");
+  });
+  it.each([
+    { revision: undefined }, { revision: 1 }, { revision: 0, documentId: "drugi" },
+    { revision: 0, text: "Zamjena" }, { revision: 0, manifestSha256: "x" },
+  ])("keeps saving without a link on mismatch %j", async ({ revision, text, ...changes }) => {
+    const { editor, events } = recorded();
+    const paragraph = { ...block, children: [{ ...block.children[0]!, text: text ?? TEXT }] };
+    expect(insertImported(editor, editorContent([paragraph]), { ...receipt, ...changes })).toBe(true);
+    const [event] = await events(revision);
+    expect(event?.source).toBe("unattributed");
+    expect(event).not.toHaveProperty("importId");
   });
 });

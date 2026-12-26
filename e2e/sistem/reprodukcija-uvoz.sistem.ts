@@ -102,9 +102,11 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
     expect(responses).toEqual(['/imports', '/checkpoints', '/imports/' + importId + '/confirm']);
     expect(checkpoint.status()).toBe(200);
     expect(confirmation.status()).toBe(200);
+    expect(confirmation.request().headers()['ductus-import-base']).toBe(String(revision));
+    expect(confirmation.headers()['ductus-import-evidence']).toBe('m8-v1:' + manifestSha256);
     expect(confirmation.request().postDataJSON()).toEqual({ importId, manifestSha256 });
     await expect(editorOf(student)).toContainText(imported[1]);
-    // Do not wait for a save between insertion and the following edit. They may share a segment.
+    // Do not wait for a save between insertion and the following edit. The receipt must still have its own segment.
     await editorOf(student).focus();
     await student.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
     const [last] = await Promise.all([waitForSave(student, after.trim()), student.keyboard.insertText(after)]);
@@ -141,9 +143,9 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
     expect(position(before)).toBeLessThan(at);
     expect(position(after.trim())).toBeGreaterThan(at);
     const insertion = events[at]!;
-    expect(insertion.source).toBe('unattributed');
-    expect(insertion).not.toHaveProperty('importId');
-    expect(insertion).not.toHaveProperty('importManifestSha256');
+    expect(insertion).toMatchObject({ source: 'import', importId, importManifestSha256: manifestSha256 });
+    expect(events.filter(event => event.source === 'import')).toEqual([insertion]);
+    expect(JSON.parse(segments[1]!).events).toEqual([insertion]);
     // Deep links address raw steps, not event sequence numbers or displayed change numbers.
     const step = events.slice(0, at + 1).reduce((total, e) => total + e.steps.length, 0);
 
@@ -161,9 +163,9 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
         for (const part of [before, ...imported]) await expect(sheet).toContainText(part);
         await expect(sheet).not.toContainText(after.trim());
         const source = player.locator('[role=status]').filter({ hasText: 'izvor ove promjene' });
-        await expect(source).toContainText('izvor nije opažen');
+        await expect(source).toContainText('izvor ove promjene: uvezeno');
         await expect(source).not.toContainText('Iz Studija');
-        await expect(source).not.toContainText('Vrsta dokaza: uvezeno');
+        await expect(source).toContainText('Vrsta dokaza: uvezeno');
       }
       await player.getByLabel('Položaj u zapisu').press('End');
       for (const part of [before, ...imported, after.trim()]) await expect(sheet).toContainText(part);

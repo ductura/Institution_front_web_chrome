@@ -738,6 +738,7 @@ export class EvidenceSession {
       if (built === null) {
         try {
           built = await recorder.takeSegment({
+            ...(!tail && this.resolution === null && this.restoreFromRevision === null && { importBaseRevision: snapshot.revision }),
             documentId: this.id, sessionId: this.sessionId, segmentId: this.newId(),
             evidenceProfileId: this.profile!, sequenceFrom: head.lastSequenceTo + 1,
             predecessorSegmentHash: head.segmentHash,
