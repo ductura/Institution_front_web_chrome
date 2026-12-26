@@ -134,3 +134,34 @@ it("keeps each work's earlier snippets when the panel changes work before a cut"
     expect(localStorage.getItem(key)).toBe(JSON.stringify([old]));
   } finally { localStorage.removeItem(otherKey); }
 });
+
+it.each(["restore", "remove"] as const)("preserves a newer snippet on %s before the other tab's storage event", async (action) => {
+  const { editor, host } = await mount([para(text("ab"))], 2, 2);
+  const newer = { id: "new", text: "Noviji", at: "2026-01-02", extra: true };
+  const button = [...host.querySelectorAll<HTMLButtonElement>("li button")].find((b) => b.textContent === t.stash[action])!;
+  localStorage.setItem(key, JSON.stringify([newer, old]));
+  await act(async () => { button.click(); });
+  expect(editor.state.doc.textContent).toBe(action === "restore" ? `a${old.text}b` : "ab");
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([newer]);
+  expect(host.querySelector("li span")?.textContent).toBe(newer.text);
+});
+
+it("does not restore stale text or remove its replacement with the same id", async () => {
+  const { editor, host } = await mount([para(text("ab"))], 2, 2);
+  const changed = { ...old, text: "Izmijenjeno" };
+  localStorage.setItem(key, JSON.stringify([changed]));
+  await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
+  expect(editor.state.doc.textContent).toBe("ab");
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([changed]);
+  expect(host.querySelector("li span")?.textContent).toBe(changed.text);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(t.stash.unavailable);
+});
+
+it("rechecks the list if restoring text triggers another save", async () => {
+  const { editor, host } = await mount([para(text("ab"))], 2, 2);
+  const added = { ...old, id: "another" };
+  editor.on("update", () => { localStorage.setItem(key, JSON.stringify([added, old])); });
+  await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
+  expect(editor.state.doc.textContent).toBe(`a${old.text}b`);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([added]);
+});

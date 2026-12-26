@@ -34,11 +34,11 @@ import { WorkPlanner } from "../chapter-length/WorkPlanner";
 import { useChapterTargets } from "../chapter-length/use-chapter-targets";
 import {
   addDeadline, daysUntil, EMPTY_THREAD, goalStatus, MAX_HYPOTHESES, pagesOf, parseDeadlines, parseStash, parseThread, preview,
-  progressRatio, stashRemove, zagrebDay, type OwnDeadline,
+  progressRatio, zagrebDay, type OwnDeadline, type StashItem,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { leftHr as t } from "./messages.hr";
-import { announceDeviceChange, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
+import { announceDeviceChange, consumeStashItem, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
@@ -251,7 +251,7 @@ function useStashCount(workId: string): number {
 function Stash({ workId }: Props) {
   const editor = useLocalEditor();
   const editable = useEditorRead(editor, (e) => e.isEditable, false);
-  const [items, setItems] = useDeviceValue("stash", workId, parseStash, [], "discard");
+  const [items] = useDeviceValue("stash", workId, parseStash, [], "discard");
   const [message, setMessage] = useState("");
   const live = Boolean(editor && !editor.isDestroyed && editable);
   const stashSelection = () => {
@@ -261,11 +261,10 @@ function Stash({ workId }: Props) {
     editor.chain().deleteSelection().focus().run();
     setMessage(t.stash.stashed);
   };
-  const restore = (text: string, id: string) => {
-    if (!editor || !live || !editor.isEditable) return;
-    if (!restoreStashed(editor, text)) return setMessage(t.stash.restoreFailed);
-    setItems(stashRemove(items, id));
-    setMessage(t.stash.restored);
+  const consume = (item: StashItem, restore: boolean) => {
+    if (restore && (!editor || !live || !editor.isEditable)) return;
+    const result = consumeStashItem(workId, item, restore && editor ? () => restoreStashed(editor, item.text) : undefined);
+    setMessage(result ? t.stash[result] : "");
   };
   return (
     <div className={styles.stack}>
@@ -276,8 +275,8 @@ function Stash({ workId }: Props) {
             <li key={item.id} className={styles.item}>
               <span>{preview(item.text)}</span>
               <span>
-                <Button tone="quiet" disabled={!live} onClick={() => restore(item.text, item.id)}>{t.stash.restore}</Button>
-                <Button tone="quiet" onClick={() => setItems(stashRemove(items, item.id))}>{t.stash.remove}</Button>
+                <Button tone="quiet" disabled={!live} onClick={() => consume(item, true)}>{t.stash.restore}</Button>
+                <Button tone="quiet" onClick={() => consume(item, false)}>{t.stash.remove}</Button>
               </span>
             </li>
           ))}

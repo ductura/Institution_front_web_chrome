@@ -10,7 +10,7 @@ import { useLocalEditor } from "../../../../../../src/components/editor/LocalDoc
 import { TEXT_READ_DELAY_MS, useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { readStashRange, readStashSelection } from "./stash-selection";
 import { chapterHoles, chapterWords } from "./word-counts";
-import { keepVariant, readJson, storageKey, writeJson } from "./left-model";
+import { keepVariant, parseStash, readJson, storageKey, writeJson, type StashItem } from "./left-model";
 
 export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string };
 
@@ -96,6 +96,33 @@ export function keepStashText(workId: string, text: string) {
   const result = keepVariant(store, key, { text, id, at: new Date().toISOString() });
   if (result === "kept") announceDeviceChange(key);
   return result;
+}
+
+// A storage event can arrive after the click. Match the displayed snippet
+// against the current list and preserve every other entry, including extra fields.
+export function consumeStashItem(workId: string, item: StashItem, restore?: () => boolean) {
+  const key = storageKey("stash", workId);
+  const store = storage();
+  const current = () => {
+    const raw = readJson<unknown>(store, key, (value) => value, null);
+    if (!Array.isArray(raw)) return null;
+    const items = parseStash(raw);
+    if (items.length !== raw.length) return null;
+    const index = items.findIndex((entry) => entry.id === item.id && entry.text === item.text && entry.at === item.at);
+    return index < 0 ? null : raw.filter((_, i) => i !== index);
+  };
+  const remaining = current();
+  if (!remaining) {
+    announceDeviceChange(key);
+    return "unavailable";
+  }
+  if (restore && !restore()) return "restoreFailed";
+  // Insertion dispatches editor callbacks that can themselves change storage.
+  const next = restore ? current() : remaining;
+  const removed = next !== null && writeJson(store, key, next);
+  announceDeviceChange(key);
+  if (restore) return removed ? "restored" : "restoredOnly";
+  return removed ? null : "unavailable";
 }
 
 const DEVICE_EVENT = "ductura:device-value";

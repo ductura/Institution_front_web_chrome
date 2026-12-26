@@ -151,6 +151,8 @@ export const leftHr = {
     embedded: "Isječak može sadržavati samo tekst. Odaberite tekst bez umetaka.",
     notKept: "Tekst nije moguće odložiti na ovom uređaju.",
     restored: "Tekst je vraćen na kursor.",
+    restoredOnly: "Tekst je vraćen, ali brisanje isječka nije potvrđeno.",
+    unavailable: "Isječak nije dostupan ili ga nije moguće ukloniti.",
     hint: "Odloženo stoji samo na ovom uređaju i nije dio rada.",
   },
   progress: {
