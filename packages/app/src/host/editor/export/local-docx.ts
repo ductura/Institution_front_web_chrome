@@ -133,8 +133,8 @@ function caption(name: string, number: number, title: string | undefined, keepNe
 }
 const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
 
-/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
-const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
+/** A line around every cell, or the three a faculty asks for, as on the sheet (table-sheet.css). */
+const line = (side: string): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
@@ -152,6 +152,7 @@ function table(node: TableNode, ctx: Ctx): string {
       })
     : Array<number>(columns).fill(Math.floor(tableWidth / columns));
   const gridWidth = (from: number, span: number) => gridWidths.slice(from, from + span).reduce((sum, width) => sum + width, 0);
+  const three = ctx.captions.tableLines === "three";
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
@@ -165,7 +166,7 @@ function table(node: TableNode, ctx: Ctx): string {
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       // A merged heading cell carries the line in the last row it reaches.
-      const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
       cells += `<w:tc><w:tcPr><w:tcW w:w="${gridWidth(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
         + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : "")}</w:tc>`;
@@ -175,11 +176,13 @@ function table(node: TableNode, ctx: Ctx): string {
     const props = (minHeight > 0 ? `<w:trHeight w:val="${minHeight * 20}" w:hRule="atLeast"/>` : "") + (node.header && r === 0 ? "<w:tblHeader/>" : "");
     return `<w:tr>${props ? `<w:trPr>${props}</w:trPr>` : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = line("top") + line("bottom");
+  const borders = (three ? ["top", "bottom"] : ["top", "left", "bottom", "right", "insideH", "insideV"]).map(line).join("");
   const grid = gridWidths.map((width) => `<w:gridCol w:w="${width}"/>`).join("");
+  // Widths the student set stay as set, as on the printed page; without this Word refits the columns to their text.
+  const fixed = node.columnWidths || node.widthPercent !== undefined ? '<w:tblLayout w:type="fixed"/>' : "";
   const below = ctx.captions.table === "below";
   const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
-  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders>${fixed}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {

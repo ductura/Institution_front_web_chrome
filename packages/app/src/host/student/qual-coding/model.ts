@@ -87,3 +87,33 @@ export function countText(n: number, forms: { one: string; few: string; many: st
   const form = mod10 === 1 && mod100 !== 11 ? forms.one : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? forms.few : forms.many;
   return form.replace("{n}", String(n));
 }
+
+export type CodeRow = { readonly code: Code; readonly depth: number };
+
+/** The codebook as a tree: each code under its parent, siblings in the codebook's order. A code whose parent is gone, or that would close a circle, stands at the top: none is ever hidden. */
+export function codeTree(codes: readonly Code[]): readonly CodeRow[] {
+  const known = new Set(codes.map((c) => c.id));
+  const rows: CodeRow[] = [];
+  const seen = new Set<string>();
+  const put = (code: Code, depth: number) => {
+    if (seen.has(code.id)) return;
+    seen.add(code.id);
+    rows.push({ code, depth });
+    for (const child of codes) if (child.parentId === code.id) put(child, depth + 1);
+  };
+  for (const c of codes) if (c.parentId == null || !known.has(c.parentId)) put(c, 0);
+  for (const c of codes) put(c, 0);
+  return rows;
+}
+
+/** Whether `id` may go under `parentId`: a known code, not itself and not one of its own subcodes. */
+export function canNest(codes: readonly Code[], id: string, parentId: string): boolean {
+  const byId = new Map(codes.map((c) => [c.id, c]));
+  if (!byId.has(parentId)) return false;
+  const seen = new Set<string>();
+  for (let at: string | null | undefined = parentId; at != null && !seen.has(at); at = byId.get(at)?.parentId) {
+    if (at === id) return false;
+    seen.add(at);
+  }
+  return true;
+}

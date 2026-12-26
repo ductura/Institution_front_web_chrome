@@ -14,7 +14,7 @@ import { appearanceOpen, openAppearance, useAppearanceOpen, useReplayDisplay } f
 import { changesBetween, numberHighlights } from "./compare-numbers";
 import { changeLink } from "./copy-link";
 import { shownRecord } from "./shown-record";
-import { lookKinds, type LookKind } from "./kinds";
+import { lookKinds, lookOfPin, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { LinkDialog, RepeatDialog, ScopeDialog, type ScopeChoice } from "./PartDialogs";
 import { usePageShape } from "../../editor/page-format/use-page-shape";
@@ -33,7 +33,9 @@ import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
+import { practiceMoments } from "./practice-moments";
 import { PracticeDialog } from "./PracticeDialog";
+import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -1283,10 +1285,24 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   // Use the very same documentAt(n) projection as the displayed sheet, including grouped steps.
   const practice = perspective === "student" && submitted !== null && practiceCurrent && record.end === "complete"
     && popOpen && change !== null && !held && !compare && !peek && !preview && !here.length && nodes !== null;
+  // Build examples only on request, from the visible part of this receipt-bound record.
+  const examples = () => dialog === "practice" && practice
+    ? practiceMoments(player, spans, sent, trackSteps.filter(step => {
+        if (step > n || (onlySpan && (step < onlySpan.first || step > onlySpan.last))) return false;
+        if (!filter.size) return true;
+        const group = groups[groupIndexAt(groups, step)];
+        return !!group && filter.has(kinds.get(group.first) ?? lookOfPin(group));
+      }))
+    : [];
+  const readPractice = (step: number) => {
+    const document_ = player.documentAt(step), blocks = replayBlocks(document_);
+    return blocks && practiceText(blocks, replaySources(document_));
+  };
   const dialogs = (
     <>
       {dialog === "practice" && practice && (
-        <PracticeDialog key={n} step={n} text={nodes.map(nodeText).join("\n")} onClose={closeDialog} />
+        <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
+          readStep={readPractice} onClose={closeDialog} />
       )}
       {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
