@@ -70,6 +70,7 @@ export const bibliographyStudentHr = {
   listHelp: "Za svaku knjigu ili članak unesite zaseban redak. Navedite sve autore. Primjeri su „Primjer, A. (2022). Naslov. Grad: Nakladnik.” i „Primjer, A. i Uzorak, B. (2023). Naslov. Časopis, 4(2), 5–9.”",
   checkList: "Provjeri popis",
   listLimit: "Provjerite najviše 500 redaka odjednom.",
+  listRejected: "Uređivač nije prihvatio popis. Odabir je sačuvan. Pokušajte ponovno.",
   listStale: "Rad je promijenjen. Ponovno provjerite popis.",
   listNote: "Označite izvore za uvoz. Primjeri navoda su (Primjer, 2022), (Primjer i Uzorak, 2023: 9) i (Primjer i sur., 2024: 3–4). Tekst rada i navodi ostaju nepromijenjeni.",
   listProblem: {

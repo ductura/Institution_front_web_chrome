@@ -45,6 +45,10 @@ export function PastedList({ editor, text, limit }: { editor: Editor; text: stri
     const sources = [...review.doc.attrs.sources, ...add];
     editor.view.dispatch(editor.state.tr.setDocAttribute("sources", sources));
     const doc = editor.state.doc;
+    // A temporary editing lock may silently filter the transaction. Keep the
+    // checked rows for retry and never suggest citations for missing sources.
+    const applied = new Set((doc.attrs.sources as { id: string }[]).map((source) => source.id));
+    if (!add.every((source) => applied.has(String(source.id)))) return setMessage(t.listRejected);
     if (doc.content.eq(review.doc.content)) {
       const hits = review.rows.flatMap((row, i) => {
         if (!("source" in row) || !selected.includes(i) || row.ambiguous) return [];

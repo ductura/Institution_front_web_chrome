@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
@@ -287,4 +289,66 @@ it("refuses a selection containing an embedded citation instead of silently drop
   expect(host.textContent).toContain(t.selectionObjects);
   expect(host.querySelector("textarea")?.value).toBe("");
   expect(editor.state).toBe(state);
+});
+
+it("keeps the selection and checked list for retry when an editor lock rejects the import", async () => {
+  const { editor, host, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: book }] },
+  ] }, false);
+  let locked = true;
+  editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !locked || !tr.docChanged }));
+  const to = editor.state.doc.content.size - 1;
+  editor.commands.setTextSelection({ from: to - book.length, to });
+  const { doc, selection } = editor.state;
+  await click(t.plainList);
+  await click(t.takeSelection);
+  await click(t.checkList);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc).toBe(doc);
+  expect(host.textContent).not.toContain(t.listAdded(1));
+  expect(host.textContent).toContain(t.listRejected);
+  expect(host.querySelector("mark")).toBeNull();
+  expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(true);
+  expect(host.querySelector("textarea")?.value).toBe(book);
+  locked = false;
+  await click(t.addSelected(1));
+  expect(host.textContent).toContain(t.listAdded(1));
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  expect(editor.state.doc.attrs.sources).toHaveLength(1);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  expect(host.querySelector("input[type=checkbox]")).toBeNull();
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(editor.state.doc.content.eq(doc.content)).toBe(true);
+});
+
+it("adds only the last available source and blocks a second import at the document limit", async () => {
+  const sources = Array.from({ length: MAX_DOCUMENT_SOURCES - 1 }, (_, i) => ({
+    id: uuid(), type: "book", year: 2000, title: "Ogled " + i, publisher: "Naklada", place: "Grad",
+    authors: [{ kind: "organization", name: "Udruga" }],
+  }));
+  const { editor, host, click } = await mount({ type: "doc", attrs: { sources }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] },
+  ] });
+  const { doc } = editor.state;
+  const [first, second] = host.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+  await act(async () => first!.click());
+  await act(async () => second!.click());
+  expect(host.textContent).toContain(t.listCapacity(1));
+  await click(t.addSelected(2));
+  expect(editor.state.doc).toBe(doc);
+  await act(async () => second!.click());
+  await click(t.addSelected(1));
+  const full = editor.state.doc;
+  expect(full.attrs.sources).toHaveLength(MAX_DOCUMENT_SOURCES);
+  expect(full.attrs.sources.slice(0, -1)).toEqual(sources);
+  expect(full.content.eq(doc.content)).toBe(true);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  expect(host.textContent).toContain(t.listCapacity(0));
+  await click(t.addSelected(1));
+  expect(editor.state.doc).toBe(full);
 });
