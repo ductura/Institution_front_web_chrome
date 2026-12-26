@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import styles from "../submissions.module.css";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
 import { useRequestKey } from "../../../shared/actions/request-key";
@@ -232,6 +233,8 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
     <section aria-label={text.barLabel} className="acts" data-testid="skupno-bar">
       <Checkbox label={text.selectAll} checked={allSelected(selection, subjects)} disabled={listBlocked || subjects.length === 0}
         onChange={(e) => onSelection(e.target.checked ? new Set(subjects.map((s) => s.key)) : new Set())} />
+      {/* With somebody chosen the count and the actions stand together in one bar at the bottom. */}
+      <div className={styles.dock} data-active={selection.size > 0 ? "" : undefined}>
       <p role="status" data-testid="skupno-count">{tooMany ? text.tooMany(SKUPNO_MAX) : text.selected(selection.size)}</p>
       {children}
       {/* The actions over the selection appear once somebody is chosen. */}
@@ -244,6 +247,7 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       {!none && !ids && op === null && port.targets && current?.targets === null &&
         <Button tone="secondary" size="small" onClick={refresh}>{text.retryTargets}</Button>}
       {selection.size > 0 && <Button tone="quiet" size="small" disabled={listBlocked} onClick={() => onSelection(new Set())}>{text.clear}</Button>}
+      </div>
       <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
         title={op === null ? "" : text.dialogTitle(op)} error={isNew ? (unsure ? text.newSubmissionUnsure(op) : text.newSubmission(op)) : changed || conflict ? (unsure ? text.conflictUnsure : text.conflict) : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? (

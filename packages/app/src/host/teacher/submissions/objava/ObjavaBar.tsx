@@ -116,7 +116,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished, los
 
   return (
     <section aria-label={text.barLabel} className="acts" data-testid="objava-bar">
-      {people.length > 0 && <Button tone="secondary" size="small" onClick={start}>{text.publish}</Button>}
+      {people.length > 0 && <Button tone="primary" size="small" onClick={start}>{text.publish}</Button>}
       <Dialog open={open} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe} title={text.dialogTitle}
         error={changed.length > 0 && view.phase !== "sending" && view.phase !== "result" ? (unsure ? text.newSubmissionUnsure : text.newSubmission) : conflict && unsure ? text.conflictUnsure : view.phase === "failed" ? view.message : undefined}
         actions={view.phase === "result" ? <Button ref={safe} tone="primary" onClick={() => setOpen(false)}>{text.close}</Button> : (

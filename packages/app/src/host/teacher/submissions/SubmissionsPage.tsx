@@ -14,7 +14,7 @@ import { TeacherFrame } from "../shell/TeacherPage";
 import BulkDownload from "./bulk/BulkDownload";
 import ExportActions from "../n17/ExportActions";
 import FilteredSubmissions from "./filters/FilteredSubmissions";
-import { factsReader } from "./filters/port";
+import { factsReader, type Task } from "./filters/port";
 import type { BulkCall } from "./bulk/contract";
 import { GradeGate, PracticeNotice, useGradeRead } from "./grade/GradeGate";
 import { gradeSlot, type GradeCall } from "./grade/contract";
@@ -26,6 +26,7 @@ import { clientSubmissionsPort, signInReturn, workHref } from "./port";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useAssignmentNames } from "./names";
 import GradingSwitch from "../anonymous-grading/GradingSwitch";
+import WithdrawalSwitch from "./history/WithdrawalSwitch";
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
@@ -51,15 +52,24 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
   const grade = useGradeRead(call, assignmentId, signIn);
   const practice = gradeSlot(grade.read) === "practice";
+  // The page is named by its assignment once that is read; the way back leads to the course's overview.
+  const [task, setTask] = useState<Task | null>(null);
   return (
-    <TeacherFrame title={text.pageTitle} lead={text.pageLead}>
-      <GradingSwitch call={call} assignmentId={assignmentId} submitted={submitted} onChanged={changed} onSignedOut={signIn} />
+    <div className={styles.page}>
+    <TeacherFrame align="start" title={task?.title ?? text.pageTitle} lead={task ? undefined : text.pageLead}
+      back={task ? { href: appHref(base, `/nastavnik/zbirni-pregled?kolegij=${encodeURIComponent(task.courseId)}`), label: task.course } : undefined}>
       {practice && <PracticeNotice />}
-      <FilteredSubmissions key={`filtri-${reload}`} port={port} assignmentId={assignmentId} names={names} readFacts={readFacts}>
+      <div className={styles.columns}>
+      <div className={styles.main}>
+      <FilteredSubmissions key={`filtri-${reload}`} port={port} assignmentId={assignmentId} names={names} readFacts={readFacts} onTask={setTask}>
         {(filtered, view) => (
-          <TeacherSubmissions key={`predaje-${reload}-${view}`} port={filtered} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} />
+          <TeacherSubmissions key={`predaje-${reload}-${view}`} port={filtered} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} workStyle={workStyle} withdrawalSwitch={false} />
         )}
       </FilteredSubmissions>
+      </div>
+      <aside className={styles.aside} aria-label={text.side}>
+      <WithdrawalSwitch call={history} assignmentId={assignmentId} onSignedOut={signIn} />
+      <GradingSwitch call={call} assignmentId={assignmentId} submitted={submitted} onChanged={changed} onSignedOut={signIn} />
       {!practice && (
         <GradeGate read={grade.read} onRetry={grade.retry}>
           <BulkDownload key={`zip-${reload}`} namesHidden={hidden} call={call} assignmentId={assignmentId} onSignedOut={signIn}>
@@ -72,6 +82,9 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
       )}
       {/* NF-N-PRIGOVOR-WEB: the objections to the published assessments of this assignment; answered in the review of the work. */}
       <ObjectionsList key={`prigovori-${reload}`} call={call as RubricCall} assignmentId={assignmentId} names={names} workHref={workLink} onSignedOut={signIn} />
+      </aside>
+      </div>
     </TeacherFrame>
+    </div>
   );
 }

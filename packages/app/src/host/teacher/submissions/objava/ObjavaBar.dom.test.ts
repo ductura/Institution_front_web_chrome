@@ -56,9 +56,11 @@ describe("Objavi pripremljeno on the submissions screen", () => {
     const states = () => [...host.querySelectorAll("[data-testid=objava-state]")].map((e) => e.textContent);
     const note = () => [...host.querySelectorAll("[data-testid=objava-napomena]")].map((e) => e.textContent);
     expect(states()).toEqual([]);
-    expect(note()).toEqual([t.stateNote]);
+    // The note stands beside publishing: it shows once somebody is chosen.
+    expect(note()).toEqual([]);
     expect(button(t.publish)).toBeUndefined();
     await click(box("Ana Kovač"));
+    expect(note()).toEqual([t.stateNote]);
     await click(button(t.publish));
     expect([...document.querySelectorAll("[data-testid=objava-names] li")].map((l) => l.textContent)).toEqual(["Ana Kovač"]);
     expect(publish).not.toHaveBeenCalled();
