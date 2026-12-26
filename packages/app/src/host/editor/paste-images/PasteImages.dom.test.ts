@@ -214,15 +214,21 @@ describe("the pictures of a paste from Word", () => {
     expect(shape()).toEqual(["Uvod.", "#1", "Slika 1. Ranije Iza."]);
   });
 
-  it("leaves a caption the student changed while the picture was on its way", async () => {
+  it.each([
+    ["changed", () => editor.commands.insertContentAt(editor.state.doc.content.size - 7, " u Zagrebu"), ["Slika 1. Cijene u Zagrebu"]],
+    ["split", () => editor.chain().setTextSelection(editor.state.doc.content.size - 9).splitBlock().run(), ["Slika 1. Cije", "ne"]],
+    ["deleted", () => editor.commands.deleteRange({ from: editor.state.doc.content.size - 22, to: editor.state.doc.content.size - 6 }), [""]],
+  ] as const)("takes no title from a caption the student %s while the picture was on its way", async (_, change, left) => {
     await mount();
     let release!: (r: UploadResult) => void;
     answer = () => new Promise((resolve) => { release = resolve; });
     await paste(p(img()) + p("Slika 1. Cijene"), { "text/rtf": rtf(pict("0a01")) });
-    await act(async () => { editor.commands.insertContentAt(editor.state.doc.content.size - 7, " u Zagrebu"); });
+    await act(async () => { change(); });
     await act(async () => { release({ ok: true, value: { attachmentId: id(1), attachmentSha256: "a".repeat(64) } }); });
     await settle();
-    expect(shape()).toEqual(["Uvod.", "#1", "Slika 1. Cijene u Zagrebu", "Iza."]);
+    expect(shape()).toEqual(["Uvod.", "#1", ...left, "Iza."]);
+    expect(titles()).toEqual([null]);
+    await replays();
   });
 
   it("reads a title only from a caption", () => {

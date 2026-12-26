@@ -134,26 +134,30 @@ function standsAt(doc: PmNode, mark: string, from: number): boolean {
 /**
  * The picture in the place of its mark, as an undo step of its own: Poništi brings the mark back and keeps the pasted
  * text. Null when the mark is gone or its place takes no picture; the text then stays as it is.
- * With a title, Word's caption under the mark goes with it: its text is the title now, and would stand there twice.
+ * Without a title given, Word's caption under the mark becomes it, unless the student changed it meanwhile. With a title
+ * that caption goes: its text would stand there twice.
  */
 export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to" | "caption">, picture: { attachmentId: string; attachmentSha256: string; title?: string }): Transaction | null {
   if (!standsAt(state.doc, at.mark, at.from)) return null;
   const { image, paragraph } = state.schema.nodes;
-  const fields = validBlockAtom("image", { widthPercent: 100, align: "center", landscape: false, ...picture });
   const $from = state.doc.resolve(at.from);
   const { depth } = $from;
-  if (!image || !paragraph || !fields || depth === 0) return null;
+  if (!image || !paragraph || depth === 0) return null;
   const holder = $from.node(depth - 1);
   const index = $from.index(depth - 1);
   if (!holder.canReplaceWith(index, index, image)) return null;
-  const node = image.create(blockAtomToAttrs(fields));
   const text = textOf($from.parent);
   const before = text.slice(0, $from.parentOffset).trim() !== "";
   const after = text.slice($from.parentOffset + at.mark.length).trim() !== "";
   const end = $from.after();
   const under = state.doc.resolve(end).nodeAfter;
   // One the student has changed meanwhile is theirs and stays.
-  const caption = !after && fields.type === "image" && fields.title && at.caption !== null && captionOf(under) === at.caption ? under : null;
+  const intact = !after && at.caption !== null && captionOf(under) === at.caption;
+  const { title = intact ? captionTitle(at.caption) : "", ...file } = picture;
+  const fields = validBlockAtom("image", { widthPercent: 100, align: "center", landscape: false, ...file, ...(title ? { title } : {}) });
+  if (!fields) return null;
+  const node = image.create(blockAtomToAttrs(fields));
+  const caption = intact && title ? under : null;
   // Whoever stands in the caption, as right after a paste that ends with it, gets its line, empty, under the picture.
   const inside = caption !== null && state.selection.from > end && state.selection.to < end + caption.nodeSize;
   const next = caption && !inside ? state.doc.resolve(end + caption.nodeSize).nodeAfter : under;

@@ -49,8 +49,8 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
   const close = () => { show([]); setNote(null); };
   useEscLayer(shown.length > 0 && !busy && picked === null, close, { background: true });
 
-  /** Uploads `file` and puts it in the place of its mark. The answer is what to say, or null when the student took the mark away meanwhile. */
-  const add = useCallback(async (id: number, file: File, title: string): Promise<Note> => {
+  /** Uploads `file` and puts it in the place of its mark, with the student's title or, without one, the caption that stands under it then. The answer is what to say, or null when the student took the mark away meanwhile. */
+  const add = useCallback(async (id: number, file: File, title?: string): Promise<Note> => {
     const result = await uploadRef.current(file);
     const now = editor.isDestroyed ? undefined : missing.current.find((m) => m.id === id);
     if (!now) return null;
@@ -59,7 +59,7 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
       show(missing.current.map((m) => (m.id === id ? { ...m, file: result.reason === "send" ? file : null } : m)));
       return { text: tableImageMessages.failed[result.reason], alert: true };
     }
-    const tr = editor.isEditable ? placePicture(editor.state, now, { ...result.value, ...(title ? { title } : {}) }) : null;
+    const tr = editor.isEditable ? placePicture(editor.state, now, { ...result.value, ...(title === undefined ? {} : { title }) }) : null;
     show(missing.current.filter((m) => m.id !== id));
     if (!tr) return { text: t.refused, alert: true };
     own.current = true;
@@ -75,7 +75,7 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
     setNote(null);
     let said: Note = null;
     for (let next = missing.current.find((m) => m.file); next?.file; next = missing.current.find((m) => m.file)) {
-      const answer = await add(next.id, next.file, captionTitle(next.caption));
+      const answer = await add(next.id, next.file);
       if (answer) said = answer;
       if (missing.current.find((m) => m.id === next!.id)?.file) break;
     }
