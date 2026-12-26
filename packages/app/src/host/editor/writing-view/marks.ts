@@ -2,6 +2,9 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
+// No-break space, figure space and narrow no-break space.
+const nonbreaking = new Set(["\u00a0", "\u2007", "\u202f"]);
+
 export const marksKey = new PluginKey<DecorationSet>("ductura-writing-marks");
 
 // Display only. Never put characters or extra cursor stops in the document.
@@ -15,9 +18,9 @@ function scan(doc: PmNode, from = 0, to = doc.content.size) {
     }
     node.forEach((child, offset) => {
       if (!child.isText || !child.text) return;
-      for (const match of child.text.matchAll(/[ \t\u00a0]/gu)) {
+      for (const match of child.text.matchAll(/[\t\p{Zs}]/gu)) {
         const at = pos + 1 + offset + match.index;
-        const kind = match[0] === "\t" ? "tab" : match[0] === " " ? "space" : "fixed";
+        const kind = match[0] === "\t" ? "tab" : nonbreaking.has(match[0]) ? "fixed" : "space";
         marks.push(Decoration.inline(at, at + 1, { "data-writing-space": kind }));
       }
     });
