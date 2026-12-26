@@ -6,10 +6,11 @@ const ascending = (a: number, b: number) => a - b;
 export function quickPlan(
   total: number, seconds: number,
   events: readonly { index: number; weight: number }[], ends: readonly number[],
+  captions?: { maxFrames: number; priority: readonly number[] },
 ): Frame[] {
   const duration = Math.round(seconds * 1000);
   if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(duration) || duration < Math.min(total, 2)) return [];
-  const count = Math.min(total, Math.max(2, Math.floor(duration / 200)));
+  const count = Math.min(total, captions?.maxFrames ?? Math.max(2, Math.floor(duration / 200)));
   const valid = (i: number) => Number.isInteger(i) && i >= 1 && i <= total;
   const boundaries = new Set(ends.filter(valid));
   const importance = new Map<number, number>();
@@ -19,6 +20,10 @@ export function quickPlan(
   }
 
   const chosen = new Set([1, total]);
+  for (const index of captions?.priority ?? []) {
+    if (chosen.size >= count) break;
+    if (valid(index)) chosen.add(index);
+  }
   const groups: number[][] = Array.from({ length: 6 }, () => []);
   for (const [index, weight] of importance) {
     if (!chosen.has(index)) groups[weight]!.push(index);

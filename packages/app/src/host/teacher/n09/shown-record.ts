@@ -24,7 +24,8 @@ export type ShownRecord = {
 /** Whether what is said about the step is said about the change before it as well; what a mark of its own names stays apart. */
 const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean =>
   step.restore === undefined && step.resolution === undefined && step.pasteExternal === undefined
-  && step.late?.received === lead.late?.received && step.late?.recorded === lead.late?.recorded
+  && step.arrival?.late === lead.arrival?.late && step.arrival?.received === lead.arrival?.received
+  && step.arrival?.recorded === lead.arrival?.recorded
   && (step.studio === undefined || lead.studio !== undefined)
   && (step.suggestion === undefined || (step.suggestion.beforeRevision === lead.suggestion?.beforeRevision && step.suggestion.authorRole === lead.suggestion.authorRole));
 
@@ -75,7 +76,10 @@ export function shownRecord(record: Player, sessions: readonly ReplaySession[]):
   for (const c of changes) {
     if (joined.has(c.index)) {
       const lead = shownChanges[shownChanges.length - 1]!;
-      shownChanges[shownChanges.length - 1] = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      const combined = { ...lead, blockIds: [...new Set([...lead.blockIds, ...c.blockIds])] };
+      // The label describes all steps shown together, including those that only assign an identifier.
+      if (combined.evidenceKind !== c.evidenceKind) delete combined.evidenceKind;
+      shownChanges[shownChanges.length - 1] = combined;
       last[last.length - 1] = c.index;
     } else {
       shownChanges.push({ ...c, index: shownChanges.length + 1 });

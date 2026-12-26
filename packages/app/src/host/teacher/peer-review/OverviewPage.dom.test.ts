@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V19-RECENZIJA-NASTAVNIK: the page mounted in jsdom with a test double for the client. Invented text only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,7 +112,7 @@ describe("the teacher's peer-review page in the browser", () => {
     });
     it("a failed read is an error with a retry, not an empty form; 404 reads as gone; 401 goes to sign-in", async () => {
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => fail(503, "unavailable"), ...idle }).call }));
-      expect(text()).toContain(t.round.unavailable);
+      expect(text()).toContain(besideRetry(t.round.unavailable));
       expect(host.querySelector("form")).toBeNull();
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => fail(404, "not_found"), "peer-review.teacher-overview.get": () => fail(404, "not_found") }).call }));
       expect(text()).toContain(t.gone);
@@ -348,7 +349,7 @@ describe("the teacher's peer-review page in the browser", () => {
       expect(host.querySelector("[data-testid=overview-none]")).not.toBeNull();
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => roundView("not_allocated"), "peer-review.teacher-overview.get": () => fail(503, "unavailable") }).call }));
       expect(host.querySelector("[data-testid=overview-none]")).toBeNull();
-      expect(text()).toContain(t.unavailable);
+      expect(text()).toContain(besideRetry(t.unavailable));
     });
     it("another course's assignment is the same 'gone' as an unknown one", async () => {
       await render(h(OverviewPage, { assignmentId: A, call: apiOf({ "peer-review.round.get": () => roundView("open"), "peer-review.teacher-overview.get": () => fail(404, "not_found") }).call }));

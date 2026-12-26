@@ -91,14 +91,16 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await expect(rows(page)).toHaveCount(2);
   await expect(inbox(page)).toContainText("Otvorenih zahtjeva: 2");
   await expect(rows(page).first()).toContainText("Ana Oglednić");
-  await expect(rows(page).first()).toContainText("Predloženi datum 20. 12. 2099. u 23:59");
+  await expect(rows(page).first()).toContainText("do 20. 12. 2099. u 23:59");
   await expect(rows(page).first()).toContainText("Ogledni razlog zahtjeva 51.");
 
   const first = rows(page).first();
   await first.getByRole("button", { name: "Pregledaj" }).click();
+  await first.getByRole("button", { name: "Odobri", exact: true }).click();
   await first.getByLabel("Razlog odobrenja").selectOption("justified");
-  await first.getByLabel("Odgovor studentu (neobavezno)").fill("Dogovoreno.");
-  await first.getByRole("button", { name: "Odobri" }).click();
+  await first.getByRole("button", { name: "Dodaj poruku studentu" }).click();
+  await first.getByLabel("Odgovor studentu").fill("Dogovoreno.");
+  await first.getByRole("button", { name: "Potvrdi odobrenje" }).click();
 
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
   await expect(rows(page)).toHaveCount(1);
@@ -114,8 +116,9 @@ test("decline: nothing is added to the extensions and the response goes with the
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const second = rows(page).nth(1);
   await second.getByRole("button", { name: "Pregledaj" }).click();
-  await second.getByLabel("Odgovor studentu (neobavezno)").fill("Rok ostaje.");
-  await second.getByRole("button", { name: "Odbij" }).click();
+  await second.getByRole("button", { name: "Odbij", exact: true }).click();
+  await second.getByLabel("Odgovor studentu").fill("Rok ostaje.");
+  await second.getByRole("button", { name: "Pošalji odbijanje" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odbijen.");
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Produljeni rokovi" })).toContainText("Nijedan rok nije produljen.");
@@ -130,8 +133,9 @@ test("both kinds stand apart in the closed row, and a late submission is approve
   await expect(late).toContainText("Predaja nakon roka, do 22. 12. 2099. u 23:59");
   await late.getByRole("button", { name: "Pregledaj" }).click();
   expect(await axe(page)).toEqual([]);
+  await late.getByRole("button", { name: "Odobri", exact: true }).click();
   await late.getByLabel("Razlog odobrenja").selectOption("agreement");
-  await late.getByRole("button", { name: "Odobri" }).click();
+  await late.getByRole("button", { name: "Potvrdi odobrenje" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
   await expect(rows(page)).toHaveCount(1);
   // A late exception moves no deadline, so the list of extensions stays empty.
@@ -144,11 +148,12 @@ test("a refused approval keeps the request open and says why; approving needs a 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const first = rows(page).first();
   await first.getByRole("button", { name: "Pregledaj" }).click();
-  await first.getByRole("button", { name: "Odobri" }).click();
+  await first.getByRole("button", { name: "Odobri", exact: true }).click();
+  await first.getByRole("button", { name: "Potvrdi odobrenje" }).click();
   await expect(first.getByRole("alert")).toHaveText("Za odobrenje odaberite razlog.");
   expect(state.decisions).toEqual([]);
   await first.getByLabel("Razlog odobrenja").selectOption("technical");
-  await first.getByRole("button", { name: "Odobri" }).click();
+  await first.getByRole("button", { name: "Potvrdi odobrenje" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Odluka nije zabilježena.");
   await expect(rows(page)).toHaveCount(2);
 });
@@ -163,18 +168,21 @@ test("the task card of 'Moji kolegiji' says the open count of the task, and no f
   await expect(page).toHaveURL(new RegExp(`/nastavnik/zadatak/${A1}/produljenje$`));
 });
 
-test("by keyboard: the reason, the response and both buttons are reached in order", async ({ page }) => {
+test("by keyboard: the two decisions, then the field of the chosen one and its confirmation", async ({ page }) => {
   await server(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
-  await rows(page).first().getByRole("button", { name: "Pregledaj" }).press("Enter");
+  const first = rows(page).first();
+  const button = (name: string) => first.getByRole("button", { name, exact: true });
+  await first.getByRole("button", { name: "Pregledaj" }).press("Enter");
   await page.keyboard.press("Tab");
-  await expect(rows(page).first().getByLabel("Razlog odobrenja")).toBeFocused();
+  await expect(button("Odobri")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(rows(page).first().getByLabel("Odgovor studentu (neobavezno)")).toBeFocused();
+  await expect(button("Odbij")).toBeFocused();
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(rows(page).first().getByRole("button", { name: "Odobri" })).toBeFocused();
+  await expect(first.getByLabel("Odgovor studentu")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(rows(page).first().getByRole("button", { name: "Odbij" })).toBeFocused();
+  await expect(button("Pošalji odbijanje")).toBeFocused();
 });
 
 for (const width of [390, 1280]) {
@@ -187,9 +195,9 @@ for (const width of [390, 1280]) {
       await expect(rows(page)).toHaveCount(2);
       expect(await axe(page)).toEqual([]);
       const first = rows(page).first();
-      await expect(first.getByRole("button", { name: "Odobri" })).toBeHidden();
+      await expect(first.getByRole("button", { name: "Odobri", exact: true })).toBeHidden();
       await first.getByRole("button", { name: "Pregledaj" }).click();
-      await expect(first.getByRole("button", { name: "Odobri" })).toBeVisible();
+      await expect(first.getByRole("button", { name: "Odobri", exact: true })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       expect(await hiddenFocus(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

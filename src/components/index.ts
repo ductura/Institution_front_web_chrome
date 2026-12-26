@@ -1,3 +1,4 @@
+export { ProcessPerspective } from "./summary/ProcessPerspective";
 export { default as AppShell, type AppShellProps } from "./shell/AppShell";
 export { default as LoadAlert, type LoadAlertProps, type Retry } from "./shell/LoadAlert";
 export { default as SignOutNotice } from "./shell/SignOutNotice";

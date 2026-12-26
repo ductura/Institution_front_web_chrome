@@ -1,33 +1,42 @@
 /* What "Moji radovi" adds to the look (../look): the line that opens the display choices, and
    the sample work. Colours are the look's variables. */
-.places{display:flex;gap:12px}
-.tabs{--tab-pad:9px;overflow-x:auto;scrollbar-width:none}
+.places{display:flex;flex-wrap:wrap;gap:0 18px}
+.places a,.open{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--ink);font-weight:550;font-size:14.5px;white-space:nowrap;text-decoration:none}
+:is(.places a,.open):hover{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.25em}
+:is(.places a,.open) svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* The views and, at the end of the same line, how the list is shown. */
+.side{--side:420px}
+.line{display:flex;flex-wrap:wrap;gap:0 16px;border-bottom:1px solid var(--line)}
+.line .tabs{border-bottom:0}
+.tabs{--tab-pad:9px;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
 .tabs button{white-space:nowrap}
-.display{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-top:4px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink-3);font-size:13px;text-align:left}
+.display{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0;border:0;border-radius:8px;background:none;color:var(--ink-3);font-size:14px;text-align:left}
 .display:hover{color:var(--ink)}
 .display svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .display[aria-expanded=true] svg{rotate:180deg}
 .prefs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:6px 10px 12px;border-bottom:1px solid var(--line)}
 .prefs[hidden]{display:none}
 .prefs label{color:var(--ink-3);font-size:13px}
-.prefs select{display:block;width:100%;height:40px;margin-top:3px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--lift);color:var(--ink);font:inherit;font-size:14px}
+.prefs select{display:block;width:100%;height:40px;margin-top:3px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px}
 .prefs .check{display:flex;align-items:center;gap:8px;min-height:34px;color:var(--ink);font-size:13.5px}
 .check input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .prefs p{grid-column:2/-1;align-self:center}
 .enrol{padding-top:12px}
-.sample{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:34px;padding:16px 10px;border-block:1px solid var(--line)}
+.sample{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:22px;padding:8px 10px;border-block:1px solid var(--line)}
 .sample h2{font:600 14.5px/1.3 var(--ff-ui);letter-spacing:0}
 .sample p{margin-top:3px;line-height:1.5;text-wrap:pretty}
 @media(max-width:640.98px){
-.places{order:3;flex:1 1 100%}.places a{flex:1}
+.places{order:3;flex:1 1 100%;margin-block:-10px -14px}
 .tabs{--tab-pad:8px}
-.display{min-height:44px}
+.line{border-bottom:0}
+.line .tabs{flex:1 1 100%;border-bottom:1px solid var(--line)}
+.display{margin-left:0;padding-left:10px}
 .prefs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .prefs select{height:44px;font-size:max(16px,1rem)}
 .prefs .check{min-height:44px;align-self:end}
 .prefs p{grid-column:1/-1}
-.sample{grid-template-columns:38px minmax(0,1fr)}
-.sample .open{grid-column:1/-1}
+.sample{grid-template-columns:38px minmax(0,1fr);gap:2px 12px}
+.sample .open{grid-column:2;margin-top:-6px}
 }
 @media (prefers-reduced-motion: no-preference) {
 :global(html:not([data-display-motion="reduce"],[data-animation="off"],[data-animation="less"],[data-look="Focus"])) .display svg{transition:rotate var(--motion-feedback) var(--motion-ease)}
@@ -35,10 +44,11 @@
 
 /* STE-RAD-1: own tags, in the row as one quiet line and in the chosen work. */
 .rowTags { display: block; color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
-.tagBox { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tagBox { display: grid; gap: 4px; margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
+.tagHead { display: flex; align-items: center; justify-content: space-between; gap: 0 16px; min-height: 44px; }
 .tagBox h3 { font: 600 13.5px/1.5 var(--ff-ui); letter-spacing: 0; }
 .tagBox ul { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .tagBox li { display: inline-flex; align-items: center; overflow-wrap: anywhere; }
 .tagBox li button { min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--ink-3); }
 .tagBox form { display: flex; align-items: center; gap: 12px; }
-.tagBox input { flex: 0 1 240px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--lift); color: inherit; font: inherit; }
+.tagBox input { flex: 0 1 240px; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; }

@@ -1,3 +1,4 @@
+import { besideRetry } from "@ductura/ui";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -51,7 +52,7 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     const out = html(read);
     expect(out.toLowerCase()).toContain("razgovor još nije zakazan");
     expect(out).not.toContain('role="alert"');
-    expect(out).not.toContain(text.unavailable);
+    expect(out).not.toContain(besideRetry(text.unavailable));
     for (const word of ["optuž", "sumnj", "sankcij", "prekrš", "varanj", "plagij"]) expect(out.toLowerCase()).not.toContain(word);
   });
 

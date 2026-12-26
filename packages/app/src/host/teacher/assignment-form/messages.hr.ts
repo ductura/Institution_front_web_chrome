@@ -169,6 +169,8 @@ export const declarationQuestionHr = {
 } as const;
 
 /** WEB-V17-TEMPLATE-PICK: the faculty template switch of the form and the outline shown under it. */
+export const previewExtrasHr = { sections: "Odjeljci rada", criteria: "Kriteriji vrednovanja" } as const;
+
 export const templateFieldHr = {
   label: "Koristi fakultetski predložak rada",
   off: "Student počinje s praznim radom.",

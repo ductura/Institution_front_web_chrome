@@ -75,7 +75,7 @@ describe("bulk actions over a selection", () => {
   it("keeps the actions off until somebody is chosen; the count is announced", async () => {
     const { port } = skupno(done);
     await mountSubmissions(port);
-    expect(button(t.extend)?.disabled).toBe(true);
+    expect(button(t.extend)).toBeUndefined();
     expect(document.querySelector("[data-testid=skupno-count]")?.getAttribute("role")).toBe("status");
     expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(0));
     await click(box(t.selectOne("Ana Kovač")));

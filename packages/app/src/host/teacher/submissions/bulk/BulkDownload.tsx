@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Button, Card, SegmentedControl } from "@ductura/ui";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Button, Card } from "@ductura/ui";
 
 import { useRegion } from "../../../settings/region/use-region";
 import { BULK_FORMATS, type BulkCall, type BulkFormat, type BulkLink } from "./contract";
@@ -25,6 +25,7 @@ export default function BulkDownload(
 ) {
   const port = useMemo(() => bulkPort(call, () => onSignedOut?.()), [call, onSignedOut]);
   const region = useRegion("hr");
+  const id = useId();
   const [format, setFormat] = useState<BulkFormat>("pdf");
   const [state, setState] = useState<{ assignmentId: string; link: BulkLink; started: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,11 +109,17 @@ export default function BulkDownload(
     <Card level={2} title={t.title}>
       <p>{namesHidden ? t.idleHidden : t.idle}</p>
       <div className={styles.formats}>
-        <span className={styles.legend}>{t.formatLegend}</span>
-        <SegmentedControl slide label={t.formatLegend} value={format} onChange={(value) => choose(value as BulkFormat)}
-          options={BULK_FORMATS.map((value) => ({ value, label: FORMAT_LABEL[value], disabled: busy }))} />
+        <fieldset className={styles.choice} disabled={busy}>
+          <legend>{t.formatLegend}</legend>
+          {BULK_FORMATS.map((value) => (
+            <label key={value}>
+              <input type="radio" name={`${id}-format`} value={value} checked={value === format} onChange={() => choose(value)} />
+              <span>{FORMAT_LABEL[value]}</span>
+            </label>
+          ))}
+        </fieldset>
         {view?.kind !== "ready" && (
-          <Button ref={buttonRef} onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
+          <Button ref={buttonRef} tone="quiet" onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
         )}
       </div>
       <p role="status" className={styles.live}>{status}</p>

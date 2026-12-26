@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { openFactOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
@@ -21,6 +22,8 @@ type Props = {
 
 /** R-79: one change in five questions, and the way each source runs through paragraphs into the last verified state. */
 export function EventFacts({ change, edits, histories, onPick, session, what, work }: Props) {
+  const fact = openFactOf(change, edits);
+  const { sequence, arrival } = change;
   const places = useMemo(() => placesOf(work.nodes), [work]);
   const uses = useMemo(() => sourceUses(work, histories), [work, histories]);
   const { added, removed } = changedCharacters(edits);
@@ -35,7 +38,11 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
       <summary>{em.title}</summary>
       <dl>
         <div><dt>{em.what}</dt><dd>{what}. {em.characters(added, removed)}</dd></div>
-        <div><dt>{em.when}</dt><dd><p>{em.moment(session, change.index)}</p>{change.late && <p>{em.late(formatDateTimeHr(change.late.recorded), formatDateTimeHr(change.late.received))}</p>}</dd></div>
+        <div><dt>{em.when}</dt><dd>
+          <p>{em.moment(session, change.index)}</p>
+          {sequence !== undefined && <p>{em.firstStep(sequence, change.segment + 1)}</p>}
+          {arrival && <p>{em.arrival(formatDateTimeHr(arrival.recorded), formatDateTimeHr(arrival.received), arrival.late)}</p>}
+        </dd></div>
         <div><dt>{em.where}</dt><dd>
           {kept.slice(0, shown).map((place) => <p key={place.ordinal}>{em.place(place)}</p>)}
           {kept.length > shown && <p>{em.more(kept.length - shown)}</p>}
@@ -51,6 +58,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
         </dd></div>}
       </dl>
     </details>
+    {fact && <OpenReading key={change.index} fact={fact} className={css.facts} />}
     <details className={css.facts}>
       <summary>{em.sourcesTitle}</summary>
       <p>{!readable ? em.sourcesUnavailable : uses.length ? em.sourcesLead : em.sourcesNone} {em.sourcesLimit}</p>

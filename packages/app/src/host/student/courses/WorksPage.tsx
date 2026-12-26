@@ -110,8 +110,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         <>
           {find}
           <span className={styles.places}>
-            <a className={look.btn} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}</a>
-            <a className={look.btn} href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}</a>
+            <a href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}{ICONS.arrow}</a>
+            <a href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}{ICONS.arrow}</a>
             <span className={look.sr} id="archive-hint">{w.archiveHint}</span>
             <span className={look.sr} id="deletion-hint">{deletionText.linkHint}</span>
           </span>
@@ -232,7 +232,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
       <WorkPanel work={chosen} slot={slots.get(chosen.item.courseName)} now={now} base={base} reader={reader} last={chosen === last}
         figures={!written ? null : <><NumbersStatus read={numbers} />{n === undefined ? null : <NumbersStrip n={n} />}</>}
         tags={<WorkTags workId={chosen.id} tags={marks.tags[chosen.id] ?? []} />}
-        stages={!written || (s === undefined && stages.notice === null && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
+        stages={!written || (s === undefined && stages.notice === null && !stages.again && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
     </section>
   );
   const groupModes = GROUP_MODES.filter((one) => one !== "year" || years.length > 1 || mode === "year");
@@ -242,9 +242,10 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
     .filter(({ key, size }) => size > 0 || key === state || key === "sve" || key === "zapredati" || key === "predano");
   return (
     <>{frame(<Find value={q} onChange={(next) => change({ q: next })} label={w.find} />, (
-      <div className={look.desk}>
+      <div className={`${look.desk} ${styles.side}`}>
         <section className={look.list} aria-labelledby="radovi-popis">
           <h2 id="radovi-popis" className={look.sr}>{w.list}</h2>
+          <div className={styles.line}>
           <div className={`${look.tabs} ${styles.tabs}`} role="group" aria-label={w.tabsLabel}>
             {tabs.map(({ key, size }) => <button key={key} type="button" aria-pressed={key === state} onClick={() => change({ state: key })}>{w.tabs[key]}<span>{size}</span></button>)}
           </div>
@@ -253,6 +254,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
             {[w.groups[mode], order === "rok" ? t.sortByDue.toLowerCase() : t.sortByTitle.toLowerCase(), year === "" ? null : yearLabel(year), ofCourse || null, ofTag || null].filter((part) => part !== null).join(", ")}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
+          </div>
           <div id={DISPLAY} className={styles.prefs} role="group" aria-label={t.listControls} hidden={!open}>
             <Choice label={shared.year} name="godina" value={year} onChange={(next) => change({ year: next })}
               options={[["", shared.allYears], ...years.map((one) => [one, yearLabel(one)] as const)]} />
@@ -337,7 +339,7 @@ function Sample({ href }: { href: string }) {
         <h2 id="sample-work-heading">{w.sample.heading}</h2>
         <p>{w.sample.title}. <span className={look.quiet}>{w.sample.note}</span></p>
       </div>
-      <a className={`${look.btn} ${styles.open}`} href={href} target="_blank" rel="noopener noreferrer">{w.sample.open}{ICONS.arrow}</a>
+      <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">{w.sample.open}{ICONS.arrow}</a>
     </section>
   );
 }
