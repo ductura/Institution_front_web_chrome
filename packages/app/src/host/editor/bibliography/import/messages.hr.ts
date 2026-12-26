@@ -7,7 +7,7 @@ export const literatureIoHr = {
   format: "Oblik datoteke",
   formatAuto: (name: string) => `Prepoznato: ${name}`,
   formatNames: { bibtex: "BibTeX", ris: "RIS", "csl-json": "CSL-JSON" },
-  endNoteDetected: "EndNote XML · Provjerite zapise prije uvoza. Bilješke i privitci ostaju u datoteci.",
+  endNoteDetected: "Prepoznat je EndNote XML. Provjerite zapise prije uvoza. Bilješke i privitci ostaju u datoteci.",
   invalidEndNote: "Datoteka nije ispravan EndNote XML. Izvezite zapise iz EndNotea u obliku XML.",
   unsupportedEndNote: (index: number) => `Zapis broj ${index} ima nepodržanu vrstu izvora. Izdvojite ga i ponovite uvoz. Ništa nije uvezeno.`,
   endNoteLimit: (limit: number) => `Odaberite datoteku s najviše ${limit} zapisa.`,

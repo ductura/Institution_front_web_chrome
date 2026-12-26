@@ -447,7 +447,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         <strong role="status">{t.importCount(fileRows.length)}</strong>
         <ol>{fileRows.slice(0, 5).map((record, i) => <li key={i}>
           <span>{record.title || literatureIoHr.noTitle}</span>
-          <small>{record.authors.map((a) => a.kind === "person" ? [a.given, a.family].filter(Boolean).join(" ") : a.name).join("; ") || literatureIoHr.noAuthor} · {record.year ?? literatureIoHr.noYear}</small>
+          <small>{record.authors.map((a) => a.kind === "person" ? [a.given, a.family].filter(Boolean).join(" ") : a.name).join("; ") || literatureIoHr.noAuthor}, {record.year ?? literatureIoHr.noYear}</small>
         </li>)}</ol>
         {fileRows.length > 5 && <small>{t.importMore(fileRows.length - 5)}</small>}
         <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
