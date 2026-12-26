@@ -9,7 +9,9 @@ import { LoadAlert } from "../../states/States";
 import { paperReader } from "../read/paper";
 import { NEW_SKICA, skicaHref } from "../skica/links";
 import type { Skica, Skice } from "../skica/use-skice";
+import { Arrange } from "./Arrange";
 import { courseSlots, taskMatcher } from "./desk";
+import { hiddenLine, hideDone, inOwnOrder, newIds, ofThisWeek, readOrder, readSeen, weekOnly, withoutDone, writeOrder, writeSeen } from "./desk-extras";
 import { leafDate, todayLine, weekdayOf, wholeNumber } from "./format";
 import { daysTo, grouped, groupOf, ordered, tabOf, type Tab } from "./groups";
 import { Guide } from "./Guide";
@@ -18,6 +20,7 @@ import type { NextStep, TaskRow } from "./model";
 import { usePlan } from "./PlanParts";
 import { DraftPanel, draftTitle, TaskPanel } from "./TaskPanel";
 import { Timeline } from "./Timeline";
+import { zagrebDayOf } from "./week";
 import { Find, ICONS, LookPage } from "../look/Look";
 import styles from "../look/look.module.css";
 
@@ -47,6 +50,14 @@ function Pips({ id }: { id: string }) {
   );
 }
 
+/** The step of the plan for today, so the list says what to do without opening the week. */
+function PlanToday({ id, now }: { id: string; now: number }) {
+  const { steps } = usePlan(id);
+  const today = zagrebDayOf(now);
+  const step = steps.find((one) => !one.done && one.day === today);
+  return step === undefined ? null : <span className={styles.planned}>{m.planToday.replace("{step}", step.text)}</span>;
+}
+
 function End({ row, now }: { row: TaskRow; now: number }) {
   if (row.kind === "predano") return <span className={styles.end}>{m.stamp}</span>;
   const days = daysTo(row.dueAt, now);
@@ -60,7 +71,7 @@ function End({ row, now }: { row: TaskRow; now: number }) {
   );
 }
 
-function RowText({ item, now }: { item: Item; now: number }) {
+function RowText({ item, now, fresh }: { item: Item; now: number; fresh: boolean }) {
   if ("draft" in item) {
     return (
       <>
@@ -75,7 +86,7 @@ function RowText({ item, now }: { item: Item; now: number }) {
   return (
     <>
       <span className={styles.day}>{date === null ? null : <><b>{date.day}.</b><small>{weekdayOf(row.dueAt)?.short}</small></>}</span>
-      <span><strong>{row.title}</strong><span className={styles.course}>{row.course}</span></span>
+      <span><strong>{row.title}{fresh ? <em className={styles.fresh}>{t.desk.fresh}</em> : null}</strong><span className={styles.course}>{row.course}</span>{row.kind === "rad" || row.kind === "zadatak" ? <PlanToday id={row.id} now={now} /> : null}</span>
       <End row={row} now={now} />
     </>
   );
@@ -112,13 +123,33 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
   const slots = useMemo(() => courseSlots(rows.map((row) => row.course)), [rows]);
   const searching = query.trim() !== "";
 
+  // What this browser had shown before this visit: read once, so "Novo" stays for the whole visit.
+  const [seen] = useState(() => readSeen());
+  const fresh = useMemo(() => newIds(rows, seen), [rows, seen]);
+  const [onlyWeek, setOnlyWeek] = useState(() => weekOnly.read());
+  const [noDone, setNoDone] = useState(() => hideDone.read());
+  const [order, setOrder] = useState(() => readOrder());
+  const [arranging, setArranging] = useState(false);
+  useEffect(() => { if (instead === undefined && rows.length > 0) writeSeen(rows); }, [rows, instead]);
+
   const items = useMemo((): Record<Tab, Item[]> => {
     const match = searchMatcher(query);
     const mine = rows.filter(taskMatcher(query));
     const of = (one: Tab) => ordered(mine, one).map((row): Item => ({ id: row.id, row }));
     return { open: of("open"), sent: of("sent"), draft: skice.items.filter((draft) => match(draftTitle(draft))).map((draft) => ({ id: draft.id, draft })) };
   }, [rows, skice.items, query]);
-  const shown = items[tab];
+  // The filter, the hidden works and the own order change what the list shows; a search looks through everything.
+  const open = useMemo(() => inOwnOrder(items.open, order), [items.open, order]);
+  const all = items[tab];
+  const shown = searching || now === null ? all
+    : tab === "open" ? (onlyWeek ? open.filter((item) => "row" in item && ofThisWeek(item.row, now)) : open)
+    : tab === "sent" && noDone ? [] : all;
+  const hidden = tab === "sent" && noDone && !searching ? hiddenLine(all.length) : null;
+  const own = tab === "open" && !searching && order.length > 0;
+  const arrange = tab === "open" && arranging && !searching;
+  const keep = (next: readonly string[]) => { setOrder(next); writeOrder(next); };
+  const filterWeek = (on: boolean) => { setOnlyWeek(on); weekOnly.write(on); };
+  const toggleDone = (on: boolean) => { setNoDone(on); hideDone.write(on); };
   const suggested = tab === "open" && !searching ? shown.find((item) => item.id === step?.row?.id) : undefined;
   const chosen = shown.find((item) => item.id === picked)
     ?? (picked === null && narrow ? undefined : tab === "open" && checking && !searching ? undefined : suggested ?? shown[0]);
@@ -134,12 +165,17 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
 
   const pick = (item: Item, from: "row" | "axis" | "keys") => {
     const next = "row" in item ? tabOf(item.row) : "draft";
-    if (next !== tab || !shown.some((one) => one.id === item.id)) { setTab(next); setQuery(""); }
+    if (next !== tab || !shown.some((one) => one.id === item.id)) {
+      setTab(next); setQuery(""); setArranging(false);
+      // A task picked on the semester line is shown even when the filter of this week would leave it out.
+      if (next === "open" && onlyWeek && "row" in item && now !== null && !ofThisWeek(item.row, now)) filterWeek(false);
+      if (next === "sent" && noDone) toggleDone(false);
+    }
     const close = narrow && from === "row" && chosen?.id === item.id;
     setPicked(close ? null : item.id);
     focus.current = { id: item.id, scroll: narrow && !close };
   };
-  const choose = (next: Tab) => { setTab(next); setPicked(narrow ? null : undefined); };
+  const choose = (next: Tab) => { setTab(next); setArranging(false); setPicked(narrow ? null : undefined); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const at = shown.findIndex((item) => rowId(item.id) === (event.target as HTMLElement).id);
@@ -153,25 +189,26 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
 
   const panel = chosen === undefined || now === null ? null : (
     <section className={styles.panel} id={PANEL} key={chosen.id} aria-label={m.chosen} data-return-row={narrow ? undefined : chosen.id}>
-      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} />
-        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} />}
+      {"draft" in chosen ? <DraftPanel draft={chosen.draft} base={base} onRemove={skice.remove} compact={narrow} />
+        : <TaskPanel row={chosen.row} slot={slots.get(chosen.row.course)} now={now} base={base} reader={reader} reason={chosen.id === step?.row?.id ? step.reason : undefined} compact={narrow} />}
     </section>
   );
-  const groups = now === null ? [] : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
+  const groups = now === null ? [] : own && shown.length > 0 ? [{ heading: t.desk.ownOrder, items: shown }]
+    : grouped(shown, (item) => ("draft" in item ? m.draftsGroup : groupOf(item.row, now)));
   const elsewhere = searching ? TABS.find((one) => one !== tab && items[one].length > 0) : undefined;
   const hasList = instead === undefined || skice.items.length > 0;
   const replaced = instead !== undefined && tab !== "draft";
   return (
-    <LookPage title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
+    <LookPage plain title={t.heading} sub={now === null ? null : todayLine(now)} actions={(
       <>
         {hasList ? <Find value={query} onChange={setQuery} label={m.find} /> : null}
-        {canStart ? <a className={styles.btn} href={skicaHref(base, NEW_SKICA)}>{ICONS.plus}{m.newWork}</a> : null}
+        {canStart ? <a className={styles.go} href={skicaHref(base, NEW_SKICA)}>{m.newWork}{ICONS.arrow}</a> : null}
       </>
     )}>
       <Suspense fallback={null}><Guide /></Suspense>
       {onRetryStates === undefined ? null : <div className={styles.notice}><LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} /></div>}
       {skice.problem === null ? null : <p className={styles.notice} role="alert">{skice.problem}</p>}
-      {now === null || instead !== undefined ? null : <Timeline rows={rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}
+      {now === null || instead !== undefined ? null : <Timeline rows={withoutDone(rows, noDone).rows} now={now} picked={chosen?.id ?? null} onPick={(row) => pick({ id: row.id, row }, "axis")} />}
       {hasList ? (
         <div className={replaced ? undefined : styles.desk}>
           <section className={styles.list} aria-labelledby="mz-popis">
@@ -179,7 +216,27 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
             <div className={styles.tabs} role="group" aria-label={m.tabsLabel}>
               {TABS.map((one) => <button key={one} type="button" aria-pressed={one === tab} onClick={() => choose(one)}>{m.tabs[one]}<span>{items[one].length}</span></button>)}
             </div>
-            {replaced ? null : (
+            {replaced || now === null || searching || tab === "draft" || all.length === 0 ? null : tab === "sent" ? (
+              noDone ? null : <div className={styles.tools}><button type="button" className={styles.link} onClick={() => toggleDone(true)}>{t.desk.hideDone}</button></div>
+            ) : (
+              <div className={styles.tools}>
+                {arrange ? <p className={styles.quiet}>{t.desk.arrangeHint}</p> : (
+                  <div className={styles.seg} role="group" aria-label={t.desk.filterLabel}>
+                    <button type="button" aria-pressed={onlyWeek} onClick={() => filterWeek(true)}>{t.desk.thisWeek}</button>
+                    <button type="button" aria-pressed={!onlyWeek} onClick={() => filterWeek(false)}>{t.desk.every}</button>
+                  </div>
+                )}
+                <span>
+                  {own && !arrange ? <button type="button" className={styles.link} onClick={() => keep([])}>{t.desk.byDue}</button> : null}
+                  {all.length < 2 ? null : <button type="button" className={styles.go} onClick={() => setArranging(!arranging)}>{arrange ? t.desk.arranged : t.desk.arrange}{ICONS.arrow}</button>}
+                </span>
+              </div>
+            )}
+            {replaced ? null : arrange ? (
+              <Arrange rows={open.flatMap((item) => ("row" in item ? [item.row] : []))} order={order} onOrder={keep} />
+            ) : hidden !== null ? (
+              <div className={styles.tools}><span className={styles.quiet}>{hidden}</span><button type="button" className={styles.go} onClick={() => toggleDone(false)}>{t.desk.showDone}{ICONS.arrow}</button></div>
+            ) : (
               <div className={styles.items} onKeyDown={keys}>
                 {groups.map((group) => (
                   <Group key={group.heading} heading={group.heading}>
@@ -187,14 +244,19 @@ export function Desk({ rows, now, base, skice, instead, step = null, checking = 
                     {group.items.map((item) => (
                       <li key={item.id} data-return-row={!narrow && item.id === chosen?.id ? undefined : item.id} data-slot={"draft" in item ? "draft" : slots.get(item.row.course)} data-kind={"draft" in item ? "skica" : item.row.kind}>
                         <button type="button" className={styles.row} id={rowId(item.id)} aria-expanded={item.id === chosen?.id} aria-controls={item.id === chosen?.id ? PANEL : undefined} onClick={() => pick(item, "row")}>
-                          <RowText item={item} now={now!} />
+                          <RowText item={item} now={now!} fresh={fresh.has(item.id)} />
                         </button>
                         {narrow && item.id === chosen?.id ? panel : null}
                       </li>
                     ))}
                   </Group>
                 ))}
-                {shown.length > 0 || now === null ? null : (
+                {shown.length > 0 || now === null ? null : tab === "open" && onlyWeek && !searching && all.length > 0 ? (
+                  <div className={styles.none}>
+                    <p role="status">{t.desk.noneThisWeek}</p>
+                    <button type="button" className={styles.go} onClick={() => filterWeek(false)}>{t.desk.showEvery}{ICONS.arrow}</button>
+                  </div>
+                ) : (
                   <div className={styles.none}>
                     <p role="status">{searching ? (elsewhere === undefined ? m.noneFound : m.elsewhere.replace("{tab}", m.tabs[elsewhere])) : tab === "open" && rows.length > 0 && !checking ? m.allSent : m.none}</p>
                     {elsewhere === undefined ? null : <button type="button" className={styles.link} onClick={() => choose(elsewhere)}>{t.desk.showMatches.replace("{count}", String(items[elsewhere].length))}</button>}

@@ -2078,7 +2078,7 @@ const en = {
   // rule 5, §7). Thresholds stand next to the numbers they decide (rule 12).
   summary: {
     title: "Process summary",
-    sameForEveryone: "The student and the teacher see the same summary.",
+    sameForEveryone: "Both views use the loaded summary.",
     timeNote: "Times are in Zagreb time, rounded to the minute.",
     evidenceKind: "Kind of evidence",
     evidenceKinds: { observed: "observed", imported: "imported", declared: "declared" },
@@ -2566,8 +2566,8 @@ const en = {
     gapStoppedStart: "The record breaks before the first recorded change. The reason for the gap and what happened next are not known.",
     gapStoppedNote: "The rest of the record is not replayed: there is no verified text to continue from.",
     resolutionTitle: "Version conflict resolved",
-    resolutionText: "This change kept the text of a device that wrote on an older version of the work.",
-    resolutionNote: "The changes from the other device stay in the record before this change; nothing was removed.",
+    resolutionText: "The text from the session based on an earlier version of the work was kept.",
+    resolutionNote: "Previously confirmed changes from the other session remain in the record.",
     goTo: "Go to change {n}",
     historyTitle: "History of paragraph {k}",
     historyTitleDeleted: "History of a deleted paragraph",

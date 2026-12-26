@@ -13,6 +13,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
 }) {
   const changed = chapters.filter((c) => c.changed);
   const shown = chapter ? [chapter] : chapters;
+  const formulas = shown.flatMap(c => chapter ? c.formulas.filter(f => f.sameChapter) : c.formulas);
   const added = shown.reduce((sum, c) => sum + c.added, 0);
   const removed = shown.reduce((sum, c) => sum + c.removed, 0);
   const cover = coverChanged && chapter === null;
@@ -58,7 +59,18 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
         </label>
       </>}
       <p role="status">{status}</p>
-      {first !== null && <p>{m.explanation}</p>}
+      {first !== null && second !== null && <p>{m.explanation}</p>}
+      {formulas.length > 0 && <details className={styles.formulas}>
+        <summary>{m.formulaChanges}</summary>
+        <ol tabIndex={0} aria-label={m.formulaChanges}>
+          {formulas.map(({ id, first, second }) => <li key={id}>
+            <dl>
+              <dt>{m.earlier}</dt><dd><code>{firstLater ? second : first}</code></dd>
+              <dt>{m.later}</dt><dd><code>{firstLater ? first : second}</code></dd>
+            </dl>
+          </li>)}
+        </ol>
+      </details>}
     </div>
   );
 }

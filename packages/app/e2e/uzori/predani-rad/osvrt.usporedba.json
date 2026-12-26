@@ -1,0 +1,199 @@
+{
+  "uzor": {
+    "adresa": "../uzori/editor-student-predano/dist/predaja/student.html?stanje=osvrt",
+    "izvor": {
+      "repo": "ductura/.github",
+      "commit": "35b3386b2b6656383099b9cffdf5d4da3e7bc539",
+      "putanja": "prototipovi/editor-student-predano"
+    },
+    "cekaj": "#material [data-p]",
+    "priprema": "packages/app/e2e/uzori/predani-rad/uzor.mjs"
+  },
+  "nas": {
+    "adresa": "/aplikacija/student/radni-prostor/00000000-0000-4000-8000-0000000000a1",
+    "cekaj": "[data-predani-rad] #material [data-p]",
+    "priprema": "packages/app/e2e/uzori/predani-rad/osvrt.mjs"
+  },
+  "korijeni": [
+    [
+      "body",
+      "[data-predani-tijelo]"
+    ]
+  ],
+  "kljuc": "predaja",
+  "vrijeme": "2026-12-24T10:00:00.000Z",
+  "probniPodaci": false,
+  "odstupanja": [
+    {
+      "selektor": "body",
+      "svojstvo": "oznaka",
+      "razlog": "zaslon stoji unutar aplikacije, pa korijen nije body, a #reading nije main jer ga ljuska već ima"
+    },
+    {
+      "selektor": "[aria-busy=true], [data-ulaz]",
+      "svojstvo": "pokret",
+      "razlog": "učitavanje aplikacije prije nego što se rad otvori"
+    },
+    {
+      "selektor": "#reading",
+      "svojstvo": "aria-label",
+      "razlog": "ime odjeljka jer nije main"
+    },
+    {
+      "selektor": ".fr-logo",
+      "svojstvo": "aria-label",
+      "razlog": "pristupačno ime počinje vidljivim tekstom (WCAG 2.5.3)"
+    },
+    {
+      "selektor": ".fr-logo",
+      "svojstvo": "title",
+      "razlog": "pristupačno ime počinje vidljivim tekstom (WCAG 2.5.3)"
+    },
+    {
+      "selektor": ".fr-logo img, .fr-colophon img",
+      "svojstvo": "src",
+      "razlog": "naš logo (Danielova pravila za prijenos uzora)"
+    },
+    {
+      "selektor": ".fr-logo img, .fr-colophon img",
+      "svojstvo": "slika",
+      "razlog": "naš logo (Danielova pravila za prijenos uzora)"
+    },
+    {
+      "selektor": ".fr-logo img, .fr-colophon img",
+      "svojstvo": "filter",
+      "razlog": "naš logo (Danielova pravila za prijenos uzora)"
+    },
+    {
+      "selektor": ".fr-logo img, .fr-colophon img",
+      "svojstvo": "polozaj",
+      "razlog": "naš logo (Danielova pravila za prijenos uzora)"
+    },
+    {
+      "selektor": ".fr-metabar",
+      "svojstvo": "tekst",
+      "razlog": "broj riječi je isti kao u editoru, s naslovima; na zasebnom je elementu"
+    },
+    {
+      "selektor": ".fr-metabar",
+      "svojstvo": "element",
+      "razlog": "broj riječi je isti kao u editoru, s naslovima; na zasebnom je elementu"
+    },
+    {
+      "selektor": ".fr-metabar",
+      "svojstvo": "polozaj",
+      "razlog": "broj riječi je isti kao u editoru, s naslovima; na zasebnom je elementu"
+    },
+    {
+      "selektor": ".fr-inkprint",
+      "svojstvo": "element",
+      "razlog": "bez crteža (Daniel, 22. 12.)"
+    },
+    {
+      "selektor": ".fr-break",
+      "svojstvo": "element",
+      "razlog": "stvarni naslov nema ručni prijelom"
+    },
+    {
+      "selektor": ".fr-monogram",
+      "svojstvo": "aria-hidden",
+      "razlog": "inicijali ponavljaju ime koje piše uz njih"
+    },
+    {
+      "selektor": "#veil",
+      "svojstvo": "type",
+      "razlog": "gumb izvan obrasca"
+    },
+    {
+      "selektor": ".fr-timeline button",
+      "svojstvo": "aria-label",
+      "razlog": "pristupačno ime počinje vidljivim tekstom (WCAG 2.5.3)"
+    },
+    {
+      "selektor": ".fr-timeline button",
+      "svojstvo": "title",
+      "razlog": "pristupačno ime počinje vidljivim tekstom (WCAG 2.5.3)"
+    },
+    {
+      "selektor": ".fr-pin",
+      "svojstvo": "title",
+      "razlog": "prototip broji i odlomak kojeg u predanoj verziji više nema; mi brojimo samo postojeće"
+    },
+    {
+      "selektor": ".st-link",
+      "svojstvo": "href",
+      "razlog": "adresa stvarne reprodukcije u aplikaciji"
+    },
+    {
+      "selektor": ".fr-brand i",
+      "svojstvo": "background-color",
+      "razlog": "ista crta 1 px kao pozadina, bez lijevog obruba (host/submitted/uzor/odstupanja.css)"
+    },
+    {
+      "selektor": ".fr-brand i",
+      "svojstvo": "border-color",
+      "razlog": "ista crta 1 px kao pozadina, bez lijevog obruba (host/submitted/uzor/odstupanja.css)"
+    },
+    {
+      "selektor": ".fr-brand i",
+      "svojstvo": "border-style",
+      "razlog": "ista crta 1 px kao pozadina, bez lijevog obruba (host/submitted/uzor/odstupanja.css)"
+    },
+    {
+      "selektor": ".fr-brand i",
+      "svojstvo": "border-width",
+      "razlog": "ista crta 1 px kao pozadina, bez lijevog obruba (host/submitted/uzor/odstupanja.css)"
+    },
+    {
+      "selektor": "#flow",
+      "svojstvo": "overflow-x",
+      "razlog": "margina strši 8 px, pa bi se list pomicao u stranu (host/submitted/uzor/odstupanja.css)"
+    },
+    {
+      "selektor": ".fr-mainact",
+      "svojstvo": "background-color",
+      "razlog": "svijetla tema: glavni gumb nije zlatan (#2914)"
+    },
+    {
+      "selektor": ".fr-mainact",
+      "svojstvo": "color",
+      "razlog": "svijetla tema: glavni gumb nije zlatan (#2914)"
+    },
+    {
+      "selektor": ".fr-status",
+      "svojstvo": "color",
+      "razlog": "kontrast u svijetloj temi ispod 4,5 : 1 (WCAG 1.4.3)"
+    },
+    {
+      "selektor": ".st-pismo b",
+      "svojstvo": "tekst",
+      "razlog": "poslužitelj uz osvrt ne šalje ime nastavnika"
+    },
+    {
+      "selektor": "#rail .fr-stack, #rail .fr-last",
+      "svojstvo": "element",
+      "razlog": "stavke osvrta čekaju ED-PREDANO-OSVRT-STAVKE-SRV (docs/uzori/predani-rad/STUDENTSKI-ZASLON.md)"
+    },
+    {
+      "selektor": "#rail .fr-stack, #rail .fr-last",
+      "svojstvo": "polozaj",
+      "razlog": "stavke osvrta čekaju ED-PREDANO-OSVRT-STAVKE-SRV (docs/uzori/predani-rad/STUDENTSKI-ZASLON.md)"
+    },
+    {
+      "selektor": "#rail .fr-stack, #rail .fr-last",
+      "svojstvo": "gap",
+      "razlog": "stavke osvrta čekaju ED-PREDANO-OSVRT-STAVKE-SRV (docs/uzori/predani-rad/STUDENTSKI-ZASLON.md)"
+    },
+    {
+      "selektor": "#rail .fr-stack, #rail .fr-last",
+      "svojstvo": "grid-template-rows",
+      "razlog": "stavke osvrta čekaju ED-PREDANO-OSVRT-STAVKE-SRV (docs/uzori/predani-rad/STUDENTSKI-ZASLON.md)"
+    }
+  ],
+  "omotaci": [
+    {
+      "selektor": "#standing",
+      "razlog": "redak za obavijest; prazan se ne prikazuje"
+    }
+  ]
+}

@@ -8,7 +8,9 @@ const editor = vi.hoisted(() => ({ isDestroyed: false, isEditable: true }));
 const api = vi.hoisted(() => ({
   read: vi.fn(), confirm: vi.fn(), plan: vi.fn(), insert: vi.fn(), capture: vi.fn(),
 }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor, useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+const point = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("../../../../../../src/client/time-machine.ts", () => ({ postTimeMachineCheckpoint: point.save }));
 vi.mock("./studio-package", () => ({ readStudioFile: api.read }));
 vi.mock("./studio-client", () => ({ confirmStudioImport: api.confirm }));
 vi.mock("./studio-insert", () => ({ captureStudioTarget: api.capture, preflightStudio: api.plan, insertStudio: api.insert }));
@@ -41,6 +43,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  point.save.mockResolvedValue({ kind: "saved", revision: 1 });
   api.read.mockResolvedValue([block, code]);
   api.capture.mockReturnValue(target);
   api.plan.mockReturnValue(ok);
@@ -60,6 +63,36 @@ async function choose(name = "rad.ductura", direct = false) {
 }
 
 describe("Studio import into the open work", () => {
+  it("keeps the earlier state first, and sends nothing when it cannot (R-139)", async () => {
+    await choose();
+    await click(checks()[0]!);
+    point.save.mockResolvedValueOnce({ kind: "unavailable" });
+    await click(button("Potvrdi uvoz"));
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain("Nismo uspjeli sačuvati stanje prije uvoza");
+    expect(api.confirm).not.toHaveBeenCalled();
+    expect(api.insert).not.toHaveBeenCalled();
+    await click(button("Potvrdi uvoz"));
+    expect(point.save).toHaveBeenLastCalledWith("work", "Prije uvoza", undefined);
+    expect(point.save.mock.invocationCallOrder.at(-1)!).toBeLessThan(api.confirm.mock.invocationCallOrder[0]!);
+  });
+
+  it.each(["checkpoint", "confirmation"])("stops when the editor becomes read-only during %s", async step => {
+    await choose();
+    await click(checks()[0]!);
+    let release!: (answer: unknown) => void;
+    const pending = new Promise(resolve => { release = resolve; });
+    const request = step === "checkpoint" ? point.save : api.confirm;
+    request.mockReturnValueOnce(pending);
+    await click(button("Potvrdi uvoz"));
+    expect(request).toHaveBeenCalledOnce();
+    editor.isEditable = false;
+    try {
+      await act(async () => release(step === "checkpoint" ? { kind: "saved", revision: 1 } : receipt));
+      expect(api.confirm).toHaveBeenCalledTimes(step === "checkpoint" ? 0 : 1);
+      expect(api.insert).not.toHaveBeenCalled();
+    } finally { editor.isEditable = true; }
+  });
+
   it("shows what is stated about an AI tool before anything is sent, as plain text", async () => {
     const picture = { id: "krug", kind: "image", title: "Krug", assets: [], history: null, data: { ai: [
       { tool: "<b>Primjer alata</b>", at: "2026-12-22T10:15:00.000Z", prompt: "Prvi redak\n<img src=x> https://primjer.hr" },
@@ -134,6 +167,10 @@ describe("Studio import into the open work", () => {
     await click(button("Potvrdi uvoz"));
     expect(api.confirm).toHaveBeenCalledWith("work", [block], true, "assignment", undefined, expect.any(Object));
     expect(checks()).toHaveLength(0);
+    point.save.mockResolvedValueOnce({ kind: "unavailable" });
+    await click(button("Umetni u rad"));
+    expect(api.insert).toHaveBeenCalledTimes(1);
+    expect(by('[role="alert"]').textContent).toContain("Nismo uspjeli sačuvati stanje");
     await click(button("Umetni u rad"));
     expect(api.confirm).toHaveBeenCalledTimes(1);
     expect(api.insert).toHaveBeenLastCalledWith(editor, target, "cursor", [block], receipt);

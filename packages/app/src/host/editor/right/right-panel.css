@@ -75,7 +75,7 @@
 :is(.mentor-tab__row, [data-mentor-rows] > button) > svg { flex: none; color: var(--ink-3); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
 :is(.mentor-tab__row, [data-mentor-rows] > button):hover > svg:last-child { transform: translateX(3px); }
 :is(.mentor-tab__row, [data-mentor-rows] > button) > span { flex: 1; min-inline-size: 0; }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row b,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
   min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 .775rem var(--ff-ui);
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -120,6 +120,9 @@
 
 /* Text actions with icons: "Odgovori" and "Doradi" stay on the card; the rest is the "⋯" menu (it opens as a list under them). */
 /* "N povezana mjesta": a gold link with an icon. */
+
+/* "Osvježi komentare" is text in the line of the sentence, not a panel button. */
+:root[data-editor-look] [data-panel-scroll] [data-comments-failed] > button { min-block-size: 44px; padding: 0; font: 550 .95rem/1.28 var(--ff-ui); }
 
 /* Foot: arrows, count, "Pitaj mentora". */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot {
@@ -195,7 +198,8 @@
   }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { padding: 10px 0; gap: 9px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter { min-block-size: 44px; padding-block: 0; }
-  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 7px; }
+  /* On a phone the panel itself scrolls, with its own space at the end: the row stands at the edge, not above that space. */
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { inset-block-end: calc(-1 * var(--mentor-bottom)); padding-block: 7px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
 }

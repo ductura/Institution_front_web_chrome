@@ -1,0 +1,51 @@
+import { createApi } from "@/client/api";
+import { createDeclarationSession, readStudentState, readTeacherDeclarationState } from "@/client/declaration";
+
+export type DeclarationTarget =
+  | { role: "student"; assignmentId: string; documentId: string }
+  | { role: "teacher"; documentId: string };
+
+type Status = "used" | "unused" | "pending" | "unavailable" | "signedOut" | "withheld";
+
+function declared(use: unknown): Status {
+  return use === "used" ? "used" : use === "not_used" ? "unused" : "unavailable";
+}
+
+// Current submission only. Neither route identifies a historical attempt.
+// Do not look at conversations, tools or recorded transfers to infer a declaration.
+export async function readCurrentDeclaration(target: DeclarationTarget, current: () => boolean): Promise<Status> {
+  if (!current()) return "signedOut";
+  const { documentId } = target;
+  if (!documentId.trim()) return "unavailable";
+  try {
+    const call = createApi();
+    if (target.role === "student") {
+      const { assignmentId } = target;
+      if (!assignmentId.trim()) return "unavailable";
+      const result = await readStudentState(call, createDeclarationSession(), assignmentId);
+      if (!current()) return "signedOut";
+      if (result.kind !== "ok") return result.kind;
+      const { state, submitted, payload, currentRevision, declarationSha256 } = result.state;
+      if (state === "none" && !payload) return "pending";
+      if (!submitted || state !== "bound" || !payload || !declarationSha256 || payload.documentId !== documentId ||
+          payload.assignmentId !== assignmentId || payload.revision !== currentRevision) return "unavailable";
+      return declared(payload.ai.use);
+    }
+    const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
+    if (!current() || work.status === 401) return "signedOut";
+    if (!work.ok || work.body.documentId !== documentId) return "unavailable";
+    const { state, assignmentId, studentId } = work.body;
+    if (state !== "predano" && state !== "nakon_roka") return "unavailable";
+    const result = await readTeacherDeclarationState(call, { assignmentId, studentId }, current);
+    if (!current()) return "signedOut";
+    if (result.kind !== "ok") return result.kind;
+    const body = result.body;
+    if (body.state === "none") return "pending";
+    if (body.payload.assignmentId !== assignmentId) return "unavailable";
+    if (body.state === "withheld") return "withheld";
+    if (body.payload.documentId !== documentId || body.payload.principalId !== studentId) return "unavailable";
+    return declared(body.payload.ai.use);
+  } catch {
+    return current() ? "unavailable" : "signedOut";
+  }
+}
