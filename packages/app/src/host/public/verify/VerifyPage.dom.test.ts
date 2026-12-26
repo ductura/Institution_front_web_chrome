@@ -41,13 +41,38 @@ describe("/provjera while it is open", () => {
     const verify = (code: VerificationCode) => new Promise<VerificationResult>((answer) => { asked.push({ code, answer }); });
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(VerifyPage, { verify }))); });
   };
-  /** Another QR code scanned into the same tab. */
-  const scan = (code: VerificationCode) => act(async () => {
-    window.history.replaceState(null, "", fragment(code));
+  const navigate = (hash: string) => act(async () => {
+    window.history.replaceState(null, "", window.location.pathname + hash);
     window.dispatchEvent(new Event("hashchange"));
   });
+  const scan = (code: VerificationCode) => navigate(fragment(code));
   const answer = (index: number, result: VerificationResult) => act(async () => { asked[index]!.answer(result); });
   const fields = () => [...host.querySelectorAll("input")].map((input) => input.value);
+
+  it("clears a completed check on return to the plain page, but keeps it for the skip link", async () => {
+    await open(fragment(FIRST));
+    await answer(0, MATCHED);
+    await navigate("#sadrzaj");
+    expect(fields()).toEqual([FIRST.receiptId, FIRST.fingerprint]);
+    expect(host.textContent).toContain(t.matched);
+    await navigate("");
+    expect(fields()).toEqual(["", ""]);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe("");
+    expect(host.querySelector("time")).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
+  it("discards a pending code check when the fragment is removed", async () => {
+    await open(`#k=${PRINTED}`);
+    expect(host.textContent).toContain(t.pending);
+    await navigate("");
+    expect(fields()).toEqual(["", ""]);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe("");
+    await answer(0, { ...MATCHED, kind: "matchedByCode" });
+    expect(host.querySelector('[role="status"]')!.textContent).toBe("");
+    expect(host.querySelector("time")).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
 
   it("checks a manually typed confirmation code only when the fingerprint is blank", async () => {
     await open("#");
@@ -85,10 +110,7 @@ describe("/provjera while it is open", () => {
 
   it("never sends a mixed fragment or lets the previous code's result replace the error", async () => {
     await open(`#k=${PRINTED}`);
-    await act(async () => {
-      window.history.replaceState(null, "", `${fragment(FIRST)}&k=${PRINTED}`);
-      window.dispatchEvent(new Event("hashchange"));
-    });
+    await navigate(`${fragment(FIRST)}&k=${PRINTED}`);
     await answer(0, { ...MATCHED, kind: "matchedByCode" });
     expect(asked).toHaveLength(1);
     expect(fields()).toEqual(["", ""]);

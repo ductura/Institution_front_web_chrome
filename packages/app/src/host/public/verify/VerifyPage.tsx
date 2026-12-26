@@ -39,7 +39,14 @@ export default function VerifyPage({ verify = verifyReceipt }: { verify?: Verify
       if (hash === lastFragment.current) return;
       lastFragment.current = hash;
       const asked = fragmentCode(hash);
-      if (asked === null) return;
+      if (asked === null) {
+        if (hash === "#sadrzaj") return;
+        // Back to the plain page: forget both the receipt and any pending reply.
+        request.current += 1;
+        setCode(EMPTY_CODE);
+        setState({ kind: "idle" });
+        return;
+      }
       setCode(asked.code ?? EMPTY_CODE);
       void check(asked.code);
     };
