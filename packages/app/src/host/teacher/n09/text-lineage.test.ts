@@ -76,6 +76,34 @@ describe("where the finished text came in", () => {
     expect(changesWith(lineageOf(record(["a", null, "Isto"], ["a", "Isto", null], ["a", null, "Isto"]), 3), "discarded")).toEqual([1]);
   });
 
+  it("discards a return once its text is gone, even if a later return brings it back", () => {
+    for (const extra of [{ source: "unattributed" }, { restore: { revision: 3, restoredFromRevision: 1 } }]) {
+      const history = record(
+        ["a", null, "A"], ["a", "A", null], ["a", null, "A", extra], ["a", "A", null],
+        ["a", null, "B"], ["a", "B", "A", { restore: { revision: 6, restoredFromRevision: 1 } }],
+      );
+      const gone = lineageOf(history, 5);
+      expect(changesWith(gone, "kept")).toEqual([5]);
+      expect(changesWith(gone, "discarded")).toEqual([1, 3]);
+      const again = lineageOf(history, 6);
+      expect(changesWith(again, "kept")).toEqual([1, 6]);
+      expect(changesWith(again, "discarded")).toEqual([3, 5]);
+      expect(pieces(again, "a", "A")).toEqual(["1:A"]);
+      expect([...again.brought.keys()]).toEqual([1, 5]);
+    }
+  });
+
+  it("tracks only the restored part through a split, even when its original change still stands", () => {
+    const history = record(
+      ["a", null, "ABC"], ["a", "ABC", "A"], ["a", "A", "ABC", { source: "unattributed" }],
+      [["a", "ABC", "A"], ["b", null, "BC"]], ["b", "BC", "B"], ["b", "B", null],
+    );
+    expect(changesWith(lineageOf(history, 5), "kept")).toEqual([1, 3]);
+    const gone = lineageOf(history, 6);
+    expect(changesWith(gone, "kept")).toEqual([1]);
+    expect(changesWith(gone, "discarded")).toEqual([3]);
+  });
+
   it("names no change for text that came in before the record or inside a break of it", () => {
     const lineage = lineageOf(record(["a", "Prije zapisa", "Prije zapisa i"], ["a", "Prije zapisa i rupa", "Prije zapisa i rupa."]), 2);
     expect(pieces(lineage, "a", "Prije zapisa i rupa.")).toEqual(["0:Prije zapisa", "1: i", "0: rupa", "2:."]);
