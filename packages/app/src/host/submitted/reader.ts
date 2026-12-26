@@ -6,7 +6,7 @@
 import { sentenceLink, sentenceReturn } from "../shared/replay-entry/entry";
 import { sentenceRanges } from "../teacher/n09/sentence-history";
 import { GLYPHS, type Glyph } from "./glyphs";
-import { changed, counted, esc, quoted, shortDate, timeOf, diffMarkup, words, type Anchor, type ReaderComment, type ReaderData, type ReaderMark } from "./reader-model";
+import { placesOf, changed, counted, esc, quoted, shortDate, timeOf, diffMarkup, words, type Anchor, type ReaderComment, type ReaderData, type ReaderMark } from "./reader-model";
 
 export type Mode = "read" | "diff" | "receipt";
 export type Look = { paper: "light" | "dark"; sans: boolean; size: number };
@@ -124,7 +124,9 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   const chapterName = (id?: string | null) => plain((id && data.chapters[chapterOf(id)]?.title) || "") || "Cijeli rad";
   const validAnchor = (a: Anchor | null | undefined): a is Anchor => !!a && a.start >= 0 && a.end > a.start && content(a.block).slice(a.start, a.end) === a.quote;
   const unresolved = () => data.comments.filter((x) => !x.resolved);
-  const linked = (id: string) => unresolved().filter((c) => c.anchor?.block === id && validAnchor(c.anchor));
+  const linked = (id: string) => unresolved().filter((c) => placesOf(c).some((a) => a.block === id && validAnchor(a)));
+  /** Counted through the whole work, as the prototype does; it tells apart two marks of one chapter. */
+  const blockNumber = (id: string) => data.chapters.flatMap((c) => c.blocks).indexOf(id) + 1;
   const paraOf = (id: string) => all("#material .fr-para").find((x) => x.querySelector<HTMLElement>("[data-p]")?.dataset.p === id);
   const paragraph = (id: string) => quoted(id, content(id), 0, content(id).length);
   const wordCount = (v = data.revision) => counted(words(versionOf(v)?.text), "riječ", "riječi", "riječi");
@@ -358,7 +360,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
  ${btn("jump:" + i, `<span class="fr-num">${c.title.trim().toLocaleLowerCase("hr") === "literatura" ? I("BookMarked", 15) : short(i + 1)}</span><span>${h(plain(c.title) || "Početak rada")}</span>`, "fr-chlink", "", i === active ? 'aria-current="location"' : "")}${P.tocTools(i)}</div>`).join("")}</div>${P.tocFoot()}`;
   }
   function commentBox(c: ReaderComment) {
-    const a = validAnchor(c.anchor) ? c.anchor : null;
+    const a = placesOf(c).find(validAnchor);
     return `<section class="fr-record"><div class="fr-between"><span class="fr-tag">${I(c.resolved ? "CheckCheck" : "MessagesSquare", 15)} ${h(chapterName(c.anchor?.block))}, ${c.resolved ? "riješeno" : "otvoreno"}</span></div>
  ${a ? btn("remark:" + c.id, h(a.quote), "fr-quote") : ""}<p>${h(c.body)}</p>
  ${c.replies.map((r) => `<p class="fr-reply"><strong>${h(r.who)}</strong> ${h(r.text)}</p>`).join("")}${P.commentNote(c)}
@@ -576,7 +578,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
       case "result": locateAnchor(found[i]); break;
       case "passage": locateAnchor(paragraph(k)); break;
       case "filter": filter = k === "all" ? "all" : "open"; renderSide(); break;
-      case "remark": locateAnchor(data.comments.find((x) => x.id === k)?.anchor); break;
+      case "remark": { const c = data.comments.find((x) => x.id === k); if (c) locateAnchor(placesOf(c).find(validAnchor)); break; }
       case "at": P.atBlock(k); break;
       case "dismiss": popup.close(); break;
       case "proof": popup.close(); ports.onReceipt?.(); break;
@@ -604,7 +606,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     mainAction: () => "",
     para: (id) => {
       const n = linked(id).length;
-      return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}">${holder(id)}${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari uz odlomak, " + chapterName(id))}</div>` : ""}</div>`;
+      return `<div class="fr-para${highlight?.block === id ? " targeted" : ""}">${holder(id)}${n ? `<div class="fr-margin">${btn("at:" + id, I("MessageSquareText", 16) + (n > 1 ? "<span>" + n + "</span>" : ""), "fr-pin is-voice", "Komentari, " + chapterName(id) + ", odlomak " + blockNumber(id))}</div>` : ""}</div>`;
     },
     beforeSheet: () => "", endChapter: () => "", chapterTools: () => "", marks: () => [], barTools: () => "", tocTools: () => "", tocFoot: () => "", commentTools: () => "", commentNote: () => "", key: () => false, input: () => {}, receiptCard, commentBox, panelBody, pills, foot: () => "", selectionTools: () => "", atBlock,
     menuFirst: () => "", menuOptions: () => "", downloadOptions: () => "", perform: () => {},

@@ -23,8 +23,12 @@
 :global(article[data-pages]) .gap { display: block; }
 /* ED-PAPIR-WORD: a cut between two lines of one paragraph, a line-wide inline box at the top of its own line. */
 :global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
-/* Out of the text while the pages are measured (block-measure.ts `withoutCuts`). */
-:global(article[data-pages][data-measuring]) .gap[data-inline] { display: none; }
+/* Without size while the pages are measured (block-measure.ts `withoutCuts`) or the paragraphs' heights remembered
+   (long-chapter-window.ts). Not `display: none`: a page can end before a space, and there the line may break only at the gap. */
+:global(article[data-pages][data-measuring]) .gap[data-inline],
+:global(article[data-pages] [data-long-chapter-reading]) .gap[data-inline] { width: 0; height: 0; margin: 0; padding: 0 !important; border: 0; overflow: hidden; }
+:global(article[data-pages][data-measuring]) .gap[data-inline] > span,
+:global(article[data-pages] [data-long-chapter-reading]) .gap[data-inline] > span { display: none; }
 .gap > span { display: block; }
 .gap > :global(.ductura-page-gap__f) {
   display: flex;

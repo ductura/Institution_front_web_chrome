@@ -76,6 +76,7 @@ export function readerDataOf(work: AfterSubmission, texts: Texts, order: readonl
       const [first, ...replies] = t.comments;
       return {
         id: t.id, resolved: t.state === "resolved", body: first?.body ?? "Komentar je obrisan.", anchor: placeOf(t.anchor, text),
+        also: (t.also ?? []).flatMap((place) => placeOf(place, text) ?? []),
         replies: replies.map((r) => ({ who: r.role === "student" ? "Ti" : "Nastavnik", text: r.body ?? "Odgovor je obrisan." })),
       };
     }),
