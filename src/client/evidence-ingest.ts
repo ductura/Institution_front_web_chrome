@@ -23,9 +23,8 @@
  *   row stays held and the same key is sent again, never SYNCED. A server
  *   that does not take "2" answers 426 before reading the body, so the same
  *   request is sent once more under "1" and that tab stays on "1".
- * - ED-D-VEZA: a segment of ductus-evidence-segment-v4 (an AI transfer) goes
- *   to `evidence.commit-four.post`, the same commit with the same answers
- *   (`commitRouteFor`); every other segment goes where it always went.
+ * - For v4 evidence, the source of a paste and an isolated plain M8 import
+ *   each have their own route. Studio and AI transfers use the v4 route.
  */
 
 import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
@@ -34,6 +33,7 @@ import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/docu
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
 import {
   EVIDENCE_SEGMENT_SCHEMA_V4,
+  isEvidenceSegment,
   isEvidenceProfileIdV2,
 } from "../../packages/editor-core/src/document/forensics/evidence-segment-v2";
 import {
@@ -233,25 +233,53 @@ async function enterProtocol(protocol: CommitProtocol): Promise<(() => void) | n
  */
 type Answer = { readonly http: number; readonly body: unknown } | "lost" | "not_sent";
 
-type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post" | "evidence.commit-paste.post";
+type ExtendedCommit = "evidence.commit-paste.post" | "evidence.commit-import.post";
+type CommitRoute = "evidence.commit.post" | "evidence.commit-four.post" | ExtendedCommit;
 
 /** PASTE-IZVOR: whether an event names the source of a paste, which only the paste route takes. */
 const namesPasteSource = (event: unknown): boolean =>
   isObject(event) && (Object.hasOwn(event, "pasteExternal") ||
     (isObject(event.pasteOrigin) && event.pasteOrigin.kind === "ductura-document"));
 
-/**
- * ED-D-VEZA: the route a segment goes to. Only `evidence.commit-four.post`
- * (SRV #1314) takes a segment of ductus-evidence-segment-v4, the one with an AI
- * transfer event; every other segment goes, as before, to `evidence.commit.post`.
- * The schema is read from the bytes that are sent, so the route can never
- * disagree with the segment. Bytes that are not a JSON object go to the old
- * route, which refuses them as it always has.
- */
+// A persisted segment has no preview beside it. M8 inserts plain paragraphs in
+// one event. Studio always includes a marked stamp. The server verifies the
+// receipt and the full replay against the original preview on the M8 route.
+function plainImport(segment: Record<string, unknown>): boolean {
+  const events = segment.events;
+  if (!Array.isArray(events) || events.length !== 1 || !isObject(events[0]) || events[0].source !== "import") return false;
+  const format = isObject(segment.captureContext) && segment.captureContext.transactionFormat;
+  if ((format !== "ductus-edit-steps-v4" && format !== "ductus-edit-steps-v5") || !isEvidenceSegment(segment, format)) return false;
+  const steps = segment.events[0]!.steps;
+  const insert = steps[0];
+  if (!insert || insert.stepType !== "replace" || insert.from !== insert.to || !isObject(insert.slice)) return false;
+  const blocks = insert.slice.content;
+  if (!Array.isArray(blocks) || !blocks.every(block =>
+    isObject(block) && block.type === "paragraph" && isObject(block.attrs) && block.attrs.variantGroup === null &&
+    (format === "ductus-edit-steps-v4" || (block.attrs.align === null && block.attrs.indent === null)))) return false;
+  // Appending opens the last paragraph. Starting at zero removes the initial empty paragraph.
+  const fresh = insert.from === 0;
+  if (fresh) {
+    const remove = steps[1];
+    if (!remove || remove.stepType !== "replace" || remove.slice !== undefined) return false;
+  } else if (insert.slice.openStart !== 1 || insert.slice.openEnd !== 1 ||
+      !isObject(blocks[0]) || blocks[0].content !== undefined) return false;
+  const paragraphs = fresh ? blocks : blocks.slice(1);
+  const assignments = steps.slice(fresh ? 2 : 1);
+  return paragraphs.length > 0 && assignments.length === paragraphs.length &&
+    assignments.every(step => step.stepType === "attr" && step.attr === "nodeId") &&
+    paragraphs.every(block => {
+      if (!isObject(block) || !Array.isArray(block.content) || block.content.length !== 1) return false;
+      const run = block.content[0];
+      return isObject(run) && run.type === "text" && run.marks === undefined && typeof run.text === "string" && run.text.trim() !== "";
+    });
+}
+
+/** Read the route from the immutable bytes, including when resending a queued segment after a reload. */
 export function commitRouteFor(segment: Uint8Array): CommitRoute {
   try {
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(segment));
     if (!isObject(parsed) || parsed.evidenceSchema !== EVIDENCE_SEGMENT_SCHEMA_V4) return "evidence.commit.post";
+    if (plainImport(parsed)) return "evidence.commit-import.post";
     return Array.isArray(parsed.events) && parsed.events.some(namesPasteSource)
       ? "evidence.commit-paste.post"
       : "evidence.commit-four.post";
@@ -261,13 +289,13 @@ export function commitRouteFor(segment: Uint8Array): CommitRoute {
 }
 
 /**
- * PASTE-IZVOR: `evidence.commit-paste.post` answers as `evidence.commit.post`
- * ("the same body, guards, protocols and answers"). createApi does not yet list
- * it among its protocol routes, so the header is added to its transport here
+ * The paste and import routes answer as `evidence.commit.post`. createApi does
+ * not list them among its protocol routes, so the header is added here
  * and an error body is kept only when it is exactly one the commit declares for
  * the status, as createApi does for the v4 route.
  */
-async function sendPasteCommit(
+async function sendExtendedCommit(
+  id: ExtendedCommit,
   body: { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string },
   fetchImpl: FetchLike | undefined,
   protocol: ProtocolVersion,
@@ -283,7 +311,7 @@ async function sendPasteCommit(
       return response;
     },
   });
-  const result = await api("evidence.commit-paste.post", { params: undefined, query: undefined, body });
+  const result = await api(id, { params: undefined, query: undefined, body });
   if (result.ok) return { http: result.status, body: result.body };
   if (result.status === 0) return result.code === "client_rejected" ? "not_sent" : { http: 0, body: undefined };
   const schema = RESPONSES.get("evidence.commit.post")?.[String(result.status)]?.content?.["application/json"]?.schema;
@@ -309,8 +337,8 @@ async function send(
     protocol,
   };
   try {
-    if (id === "evidence.commit-paste.post") {
-      return await sendPasteCommit(body as Parameters<typeof sendPasteCommit>[0], fetchImpl, protocol);
+    if (id === "evidence.commit-paste.post" || id === "evidence.commit-import.post") {
+      return await sendExtendedCommit(id, body as Parameters<typeof sendExtendedCommit>[1], fetchImpl, protocol);
     }
     const api = createApi(options);
     const commitBody = body as { documentId: string; clientTransactionId: string; baseRevision: number; segments: string[]; document: string };
