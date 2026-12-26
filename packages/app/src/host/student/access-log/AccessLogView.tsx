@@ -3,7 +3,6 @@ import { useState } from "react";
 
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
 import { LoadAlert } from "../../states/States";
-import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import type { AccessLogDay, AccessLogRow } from "./days";
@@ -52,10 +51,7 @@ function Row({ row }: { row: AccessLogRow }) {
       {readerLabel(row)}
       <div className={styles.what}>
         <span>{a.surfaces[row.surface]}</span>
-        <details>
-          <summary>{a.explain}<span className={look.sr}>: {a.surfaces[row.surface]}, {row.from}</span></summary>
-          <p>{a.explanations[row.surface]}</p>
-        </details>
+        <small>{a.explanations[row.surface]}</small>
       </div>
     </li>
   );
@@ -74,28 +70,25 @@ export function teacherDays(days: readonly AccessLogDay[]): AccessLogDay[] {
 
 export function AccessLogDays({ days, olderHref, newestHref = null }: { days: AccessLogDay[]; olderHref: string | null; newestHref?: string | null }) {
   const [teacherOnly, setTeacherOnly] = useState(false);
-  const newest = newestHref === null ? null : <a className={look.btn} href={newestHref}>{a.newest}</a>;
+  const newest = newestHref === null ? null : <a className={styles.act} data-opens href={newestHref}>{a.newest}</a>;
   if (days.length === 0) {
     return newest === null ? <p className={look.state}>{a.empty}</p> : <><p className={look.state}>{a.noOlder}</p><p className={sheet.gap}>{newest}</p></>;
   }
   const shown = teacherOnly ? teacherDays(days) : days;
   return (
     <>
-      <div role="group" aria-label={a.filter} className={`${sheet.wrap} ${styles.filter}`}>
+      <div role="group" aria-label={a.filter} className={`${look.tabs} ${styles.filter}`}>
         {[false, true].map((only) => (
-          <button key={String(only)} type="button" className={look.btn} aria-pressed={teacherOnly === only} onClick={() => setTeacherOnly(only)}>
+          <button key={String(only)} type="button" aria-pressed={teacherOnly === only} onClick={() => setTeacherOnly(only)}>
             {only ? a.filterTeacher : a.filterAll}
           </button>
         ))}
-        {teacherOnly && <span className={look.quiet}>{a.filterNote}</span>}
       </div>
+      {teacherOnly && <p className={`${look.quiet} ${styles.note}`}>{a.filterNote}</p>}
       {teacherOnly && shown.length === 0 && <p role="status" className={look.state}>{a.noTeacher}</p>}
       {shown.map((day) => (
         <section key={day.key} className={styles.day}>
-          <h2>
-            <span className={look.sr}>{dayHeading(day)}</span>
-            <span className={sheet.big} aria-hidden="true"><b>{day.day}</b><span><strong>{MONTHS_GENITIVE_HR[day.month - 1]} {day.year}.</strong>{a.weekdays[day.weekday]}</span></span>
-          </h2>
+          <h2>{dayHeading(day)}</h2>
           <ul>
             {day.entries.map((row) => <Row key={row.id} row={row} />)}
           </ul>
@@ -104,7 +97,7 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
       {/* Plain links read on the server; the older one carries the cursor of the oldest row shown. */}
       {(olderHref !== null || newest !== null) && (
         <p className={`${sheet.wrap} ${styles.more}`}>
-          {olderHref !== null && <a className={look.btn} href={olderHref}>{a.older}{ICONS.arrow}</a>}
+          {olderHref !== null && <a className={styles.act} data-opens href={olderHref}>{a.older}</a>}
           {newest}
         </p>
       )}
@@ -112,7 +105,7 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
   );
 }
 
-/** S-42: the frame in the error colour with "Pokušaj ponovno" under it (the shared LoadAlert). */
+/** S-42: the frame in the error colour with "Pokušaj ponovno" as a text action in it (the shared LoadAlert). */
 export function AccessLogUnavailable({ onRetry }: { onRetry: () => void }) {
-  return <LoadAlert body={a.unavailable} retry={{ label: a.retry, onRetry }} />;
+  return <LoadAlert body={<>{a.unavailable} <button type="button" className={styles.act} onClick={onRetry}>{a.retry}</button></>} />;
 }

@@ -14,6 +14,7 @@ export const interviewMessages = {
   slotAt: "Dogovoren termin",
   chooseSlot: "Odaberi termin",
   explanationsTitle: "Vaša objašnjenja",
+  explain: "Napiši objašnjenje",
   explanationLabel: "Objašnjenje",
   explanationGeneral: "Opće objašnjenje (nije vezano uz pitanje)",
   attachNote: "Priloži bilješke",

@@ -39,13 +39,14 @@ describe("StudentInterview in the browser", () => {
 
   const render = async (node: ReturnType<typeof h>) => { await act(async () => { root?.render(node); }); };
   const type = async (value: string) => {
+    if (!host.querySelector("textarea")) await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
     const area = host.querySelector("textarea") as HTMLTextAreaElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const sendButton = () => [...host.querySelectorAll("button")].find((b) => /objašnjenj/.test(b.textContent ?? "")) as HTMLButtonElement;
+  const sendButton = () => [...host.querySelectorAll("button")].find((b) => !b.hasAttribute("aria-expanded") && /objašnjenj/.test(b.textContent ?? "")) as HTMLButtonElement;
 
   it("keeps the clicked button focusable and busy while the server has not answered, then announces the outcome", async () => {
     let answer!: (w: InterviewWrite) => void;
@@ -65,6 +66,19 @@ describe("StudentInterview in the browser", () => {
     expect(host.querySelector('[role="status"]')).toBe(status);
     expect(status?.textContent).toBe(text.sent);
     expect(host.textContent).toContain(DRAFT);
+  });
+
+  it("opens one explanation field at a time on touch and keeps the draft of a closed one", async () => {
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    await render(h(StudentInterview, { port, documentId: "doc-1" }));
+    const rows = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+    expect(host.querySelector("textarea")).toBeNull();
+    await type(DRAFT);
+    await act(async () => { rows()[1]!.click(); });
+    expect(host.querySelectorAll("textarea")).toHaveLength(1);
+    expect(rows()[0]!.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => { rows()[0]!.click(); });
+    expect(host.querySelector("textarea")!.value).toBe(DRAFT);
   });
 
   it("a send answered 401 goes to sign-in, 404 to not found, and 403 reads the talk again", async () => {
