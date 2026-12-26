@@ -12,6 +12,11 @@ export function orderedQuestions(questions: readonly InterviewQuestion[]): Inter
   return [...questions].sort((a, b) => Number(a.paragraphRef !== null) - Number(b.paragraphRef !== null));
 }
 
+/** Keep non-numeric references exactly as supplied with the invitation. */
+export function paragraphLabel(ref: string | null): string {
+  return ref === null ? text.generalQuestion : /^\d+$/.test(ref) ? text.paragraphQuestion(ref) : ref;
+}
+
 export function explanationError(value: string): string | null {
   const trimmed = value.trim();
   if (trimmed === "") return text.errors.empty;
