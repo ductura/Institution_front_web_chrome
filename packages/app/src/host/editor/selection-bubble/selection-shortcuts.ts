@@ -83,19 +83,20 @@ export function selectionShortcuts() {
             !event.shiftKey || event.altKey || event.defaultPrevented) return false;
         const selection = view.state.selection;
         if (selection.$head.parent.type.spec.code) return false;
+        // A selected formula or footnote occupies a sentence position just like
+        // a text selection. Block atoms must keep their own keyboard handling.
+        const inlineAtom = selection instanceof NodeSelection && selection.node.isInline &&
+          selection.node.isAtom && !selection.node.isText;
         if (event.metaKey || event.ctrlKey) {
-          if (!(selection instanceof TextSelection) || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return false;
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
+          if (!inlineAtom && !(selection instanceof TextSelection)) return false;
           const range = widen(view.state);
           if (!range) return false;
           return event.key === "ArrowUp" ? select(view, range.to, range.from) : select(view, range.from, range.to);
         }
         // Inline atoms occupy a single document unit, even if their rendered label is longer.
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return false;
-        if (selection instanceof NodeSelection) {
-          if (!selection.node.isInline || !selection.node.isAtom) return false;
-        } else if (!(selection instanceof TextSelection) || selection.$head.textOffset) {
-          return false;
-        }
+        if (!inlineAtom && (!(selection instanceof TextSelection) || selection.$head.textOffset)) return false;
         if (!selection.$head.parent.isTextblock) return false;
         const block = view.nodeDOM(selection.$head.before());
         const rtl = block instanceof Element && getComputedStyle(block).direction === "rtl";

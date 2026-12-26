@@ -120,3 +120,48 @@ it("does not jump over a block formula when extending an inline selection", () =
   press("ArrowRight");
   expect(editor.state.selection).toBe(selected);
 });
+
+it("widens a selected inline atom to its sentence and paragraph without skipping adjacent atoms", () => {
+  open();
+  editor.commands.setContent({ type: "doc", content: [
+    { type: "paragraph", content: [
+      { type: "text", text: "Izraz " }, { type: "inlineFormula", attrs: { tex: "x" } }, footnote,
+      { type: "text", text: " vrijedi. Druga rečenica." },
+    ] },
+  ] });
+  editor.commands.setNodeSelection(7);
+  const doc = editor.state.doc;
+  const pressMod = (up: boolean) => {
+    const event = new KeyboardEvent("keydown", {
+      key: up ? "ArrowUp" : "ArrowDown", keyCode: up ? 38 : 40,
+      ctrlKey: up, metaKey: !up, shiftKey: true, bubbles: true, cancelable: true,
+    });
+    editor.view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  pressMod(true);
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to, "", "|")).toBe("Izraz || vrijedi.");
+  expect(editor.state.selection.head).toBe(from);
+  pressMod(false);
+  expect(editor.state.selection).toMatchObject({ anchor: 1, head: doc.content.size - 1 });
+  expect(editor.state.doc).toBe(doc);
+});
+
+it("leaves a pending IME key and a block selection alone", () => {
+  const plugin = open();
+  const key = (init: KeyboardEventInit) => plugin.props.handleKeyDown!.call(plugin, editor.view,
+    new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true, ctrlKey: true, ...init }));
+  const selected = editor.state.selection;
+  expect(key({ keyCode: 229 })).toBe(false);
+  expect(key({ isComposing: true })).toBe(false);
+  expect(editor.state.selection).toBe(selected);
+  editor.commands.setContent({ type: "doc", content: [
+    { type: "paragraph", content: [footnote] },
+    { type: "formula", attrs: { tex: "x" } },
+  ] });
+  editor.commands.setNodeSelection(3);
+  const block = editor.state.selection;
+  expect(key({})).toBe(false);
+  expect(editor.state.selection).toBe(block);
+});
