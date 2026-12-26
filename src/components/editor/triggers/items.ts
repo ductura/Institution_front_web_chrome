@@ -3,6 +3,7 @@ import type { ResolvedPos } from "@tiptap/pm/model";
 
 import { canBeHeading } from "../../../../packages/editor-core/src/editor/citation";
 import { crossReferenceTargets, type CrossReferenceGroup } from "../../../../packages/editor-core/src/editor/cross-references";
+import { TOOL_NAMES } from "../commands/tool-names";
 import { appChange } from "../origin/origin-tracker";
 import { editorTriggersHr as t } from "./messages.hr";
 
@@ -69,12 +70,26 @@ export function triggerAt(before: string, to: number): Trigger | null {
 /** NAR-3: what is typed and what is searched, without case and signs: "biljeska" finds "bilješka", "dj" finds "đ". */
 const folded = (text: string): string => text.toLocaleLowerCase("hr").replace(/đ/gu, "dj").normalize("NFD").replace(/\p{M}/gu, "");
 
+/** The tools of "Svi alati" each command answers for, so both find it by the same other names (tool-names.ts). */
+const TOOLS_OF: Partial<Record<Command, readonly string[]>> = {
+  navod: ["cite", "sample:bibliography"], fraza: ["phrase"], naslov: ["heading1"], poglavlje: ["heading2"], potpoglavlje: ["heading3"],
+  citat: ["quote"], tekst: ["paragraph"], numerirano: ["numberedList"], popis: ["bulletItem"], tablica: ["table"], slika: ["image"],
+  fusnota: ["footnote"], ref: ["xref"], poveznica: ["sample:link"], formula: ["sample:math"], uretku: ["sample:inline"],
+  kemija: ["sample:chem"], kôd: ["sample:code"], znak: ["specialChar"], prijelom: ["sample:pageBreak"], sadržaj: ["sheetToc"],
+  dijelovi: ["sample:part"], naslovnica: ["sample:cover"], predaje: ["compare"],
+};
+/** Words of a tool's other names that say what to do, not which tool: "/umetni" must not list every insert. */
+const VERBS: ReadonlySet<string> = new Set(["umetni", "umetanje", "dodaj", "insert", "add"]);
+const otherWords = (id: Command): string[] => [
+  ...(id in t.aliases ? t.aliases[id as keyof typeof t.aliases] : []).map(folded),
+  ...(TOOLS_OF[id] ?? []).flatMap((tool) => folded(TOOL_NAMES[tool] ?? "").split(/[\s,-]+/u)).filter((word) => word.length > 1 && !VERBS.has(word)),
+];
+
 /** How well a command answers the query: 0 by its own name, 1 by another word of its label or an alias; null not at all. */
 function commandRank(id: Command, query: string): 0 | 1 | null {
   const label = folded(t.command[id][0]);
   if (folded(id).startsWith(query) || label.startsWith(query)) return 0;
-  const aliases: readonly string[] = id in t.aliases ? t.aliases[id as keyof typeof t.aliases] : [];
-  return [...label.split(" "), ...aliases.map(folded)].some((word) => word.startsWith(query)) ? 1 : null;
+  return [...label.split(" "), ...otherWords(id)].some((word) => word.startsWith(query)) ? 1 : null;
 }
 
 const PLACE_WORDS: Partial<Record<CrossReferenceGroup, string>> = { chapters: "poglavlje naslov", equations: "formula jednadžba", listings: "ispis kod" };
