@@ -3,6 +3,7 @@ export const unsentHr = {
   offer: "Prijava je završila dok ste pisali. Tekst se čuva na ovom uređaju sedam dana i vidite ga samo Vi.",
   kept: "Tekst koji ste upisali čuva se na ovom uređaju. Dobit ćete ga natrag kad se ponovno prijavite.",
   lost: "Tekst koji ste upisali nije bilo moguće sačuvati na ovom uređaju.",
+  barred: "Tekst koji ste upisali na ovoj stranici ne sprema se na uređaj.",
   field: "Tekst",
   comment: "Komentari uz rad",
   restore: "Vrati u polja",
