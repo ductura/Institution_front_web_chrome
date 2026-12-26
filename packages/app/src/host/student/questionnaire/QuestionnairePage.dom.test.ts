@@ -105,8 +105,14 @@ describe("QuestionnairePage in the browser", () => {
   it("marks a filled questionnaire and offers no form for it", async () => {
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_B] }) }).call);
     expect(text()).toContain(t.filled);
-    expect(button(t.fillAria.replace("{title}", ROW_B.title))).toBeUndefined();
+    expect(text()).not.toContain(t.fill);
     expect(rowOf(ROW_B.title)).toBeUndefined();
+  });
+
+  it("offers one action for one open questionnaire: the row, not the row and a button beside it", async () => {
+    await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A, ROW_B] }) }).call);
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent?.includes(t.fill))).toEqual([rowOf(ROW_A.title)]);
+    expect(text()).toContain(t.optionalNote);
   });
 
   it("shows the answers for review before sending, and lets the student go back to them (STE-UPI-1)", async () => {

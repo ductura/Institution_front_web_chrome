@@ -83,7 +83,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   if (list === null || list.kind === "signedOut") return frame(<div className={look.state}><ListSkeleton label={t.loading} /></div>);
   if (list.kind === "unavailable") return frame(<div className={look.state}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} /></div>);
   const rows = list.questionnaires;
-  const next = rows.find((row) => !row.participated);
+  const waiting = rows.some((row) => !row.participated);
   const opened = rows.find((row) => row.id === openId && !row.participated);
   const open = (row: Row) => { setNote(null); setOpenId(row.id); };
   return frame(
@@ -135,9 +135,9 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
               />
             ) : (
               <div className={styles.cover}>
-                <p className={styles.title}>{next?.title ?? t.allFilled}</p>
-                <p>{next === undefined ? t.filledHint : t.optionalNote}</p>
-                {next === undefined ? null : <button type="button" className={`${look.btn} ${look.main}`} disabled={sending} aria-label={t.fillAria.replace("{title}", next.title)} onClick={() => open(next)}>{t.fill}{ICONS.arrow}</button>}
+                {/* The row carries the one action "Ispuni"; here is only what to know before it. */}
+                {waiting ? null : <p className={styles.title}>{t.allFilled}</p>}
+                <p>{waiting ? t.optionalNote : t.filledHint}</p>
               </div>
             )}
           </section>

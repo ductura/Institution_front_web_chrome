@@ -12,7 +12,6 @@
 .title:focus { outline: 0; }
 .cover { display: grid; justify-items: start; gap: 8px; font: 14.5px/1.6 var(--ff-ui); }
 .cover > p:not(.title) { max-width: 42ch; color: var(--ink-3); }
-.cover button { margin-top: 8px; }
 
 .lead { margin-top: 6px; color: var(--ink-3); }
 .question { margin: 26px 0 0; padding: 0 0 0 30px; border: 0; }

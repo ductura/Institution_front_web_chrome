@@ -18,7 +18,6 @@ export const questionnaireText = {
   filled: "Već ispunjeno",
   filledHint: "Hvala, ovaj upitnik je ispunjen i ne može se ispuniti ponovno.",
   fill: "Ispuni",
-  fillAria: "Ispuni upitnik: {title}",
   formTitle: "Upitnik: {title}",
   close: "Zatvori obrazac",
   hintSingle: "Odaberite jedan odgovor.",
