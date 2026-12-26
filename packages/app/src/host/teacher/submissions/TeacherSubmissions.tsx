@@ -253,7 +253,8 @@ function SubmittedVersionView(
           {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
             <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}
               target={{ assignmentId, studentId: row.studentId, documentId: row.documentId,
-                revision: row.revision, document: version.version.document }} />
+                revision: row.revision, document: version.version.document }}
+              work={`${text.versionTitle}: ${student}, ${text.revision} ${row.revision}`} />
           )}
         </div>
         <p>{text.versionNote}</p>

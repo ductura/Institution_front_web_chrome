@@ -172,6 +172,13 @@ describe("the submitted revision shares the verified replay's paste threshold", 
     expect(reads.player.mock.lastCall![0].submitted).toBe(7);
   });
 
+  it("ends an opened record with what it does not see, as the student's replay does (R-32)", async () => {
+    mount();
+    expect(document.querySelector("[data-record-limits]")).toBeNull();
+    await open();
+    expect(document.querySelectorAll("details[data-record-limits]:not([open])")).toHaveLength(1);
+  });
+
   it("keeps the verified player usable when the optional summary is unavailable", async () => {
     reads.summary.mockResolvedValue({ kind: "unavailable" });
     mount(); await open();
