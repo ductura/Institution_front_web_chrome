@@ -1,19 +1,20 @@
 import { useMemo } from "react";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { nodeText, replayBlocks } from "@/components/replay/replay-view";
+import { EventIcon } from "../../work-overview/EventIcon";
 import { KindIcon } from "../KindIcon";
-import { sessionAt, sessionDate, type SessionSpan } from "../model";
+import { sessionAt, sessionDate, sessionDay, type SessionSpan } from "../model";
 import type { SubmissionEvent, Submissions } from "../submissions";
 import { milestones } from "./milestone-events";
 import { madeMessages } from "./messages.hr";
 import styles from "./Milestones.module.css";
 
 const labels = {
-  text: ["replace", "Prvi tekst"],
+  text: ["type", "Prvi tekst"],
   import: ["work", "Uvezen sadržaj"],
-  suggestion: ["suggestion", "Prihvaćen prijedlog nastavnika"],
-  first: ["send", "Prva predaja"],
-  submission: ["send", "Predaja rada"],
+  suggestion: ["replace", "Prihvaćen prijedlog nastavnika"],
+  first: ["check", "Prva predaja"],
+  submission: ["check", "Predaja rada"],
 } as const;
 
 export function Milestones({ player, spans, texts, sent, submissions, onOpen }: {
@@ -37,9 +38,9 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
         return (
           <li key={kind}>
             <button type="button" data-moment={kind} onClick={(event) => onOpen(event.currentTarget, index)}>
-              <KindIcon name={icon} />
+              {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
               <strong>{label}</strong>
-              <span>{span ? `${madeMessages.session(span.number)}, ${sessionDate(span.startedAt)}` : `Promjena ${index}`}</span>
+              <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
             </button>
           </li>
         );

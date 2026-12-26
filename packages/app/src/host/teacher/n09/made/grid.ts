@@ -2,6 +2,7 @@
 // chapter. Pure. The words are counted by the rule of the overview (`wordsBySegment`), so both pages show the same figures.
 // Counts of recorded changes only (D-317): nothing here is a share, a rank or a verdict.
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
 
 import { numbersOf, type SessionGroup, type SessionGroups } from "../../../shared/session-groups/groups";
 import { periodColumns, rescaled, topOf, type Column, type EventKind } from "../../work-overview/columns";
@@ -48,6 +49,20 @@ export type MadeInput = {
   /** The versions sent, by the change they were sent at. */
   readonly sent: ReadonlyMap<number, number>;
 };
+
+/** Counts Zagreb calendar dates, including both ends of the writing period. */
+export function activityDays(spans: readonly SessionSpan[]): { active: number; elapsed: number } {
+  const day = (instant: string) => Date.parse(zagrebLocalMinute(instant).slice(0, 10));
+  const starts = spans.map((span) => day(span.startedAt));
+  const active = new Set(starts.filter(Number.isFinite)).size;
+  const first = starts[0];
+  const last = spans.at(-1);
+  if (first === undefined || last === undefined) return { active, elapsed: active };
+  const started = starts.at(-1)!;
+  const ended = day(last.endedAt);
+  const end = Number.isFinite(ended) ? Math.max(started, ended) : started;
+  return { active, elapsed: end >= first ? (end - first) / 86_400_000 + 1 : active };
+}
 
 /** One column for each session. The number is the one the session has everywhere in the replay. */
 export function sessionColumns({ changes, spans, kinds, histories, sent }: MadeInput, groups: readonly SessionGroup[]): readonly Column[] {

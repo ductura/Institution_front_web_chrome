@@ -155,7 +155,19 @@ test("the teacher can bring back the menu without leaving the selected session",
   await made.locator("button[aria-pressed]").nth(3).click();
   const menu = page.locator("[data-shell] > aside").first();
   await expect(menu).toBeHidden();
-  await page.getByRole("button", { name: "Prikaži izbornik", exact: true }).click();
+  const toggle = page.getByRole("button", { name: "Prikaži izbornik", exact: true });
+  const back = page.locator("nav[aria-label='Prikazi rada'] a").last();
+  await page.mouse.move(0, 0);
+  if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+    await expect(toggle).toHaveCSS("opacity", "0");
+    await expect(back).toHaveCSS("opacity", "0");
+    await page.locator("#rp-title").hover();
+    await expect(back).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+  }
+  await toggle.focus();
+  await expect(toggle).toHaveCSS("opacity", "1");
+  await toggle.press("Enter");
   await expect(menu).toBeVisible();
   await page.getByRole("button", { name: "Sakrij izbornik", exact: true }).click();
   await expect(menu).toBeHidden();

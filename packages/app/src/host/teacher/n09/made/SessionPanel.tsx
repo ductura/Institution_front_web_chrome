@@ -17,10 +17,11 @@ import { lookOfPin, type LookKind } from "../kinds";
 import { sessionDate, sessionMinutes, type SessionSpan } from "../model";
 import { brief, type ChangeGroup } from "../panel-model";
 import { groupTitle } from "../PanelChanges";
+import { sessionWords } from "../session-words";
 import type { Histories } from "../video";
 import { groupWords, type ChangedParagraph } from "../whole-word";
 import { madeMessages as m } from "./messages.hr";
-import { sessionSheet, stopsOf, stripOf } from "./session-panel";
+import { nearestStop, passageAt, sessionSheet, stopsOf, stripOf, wordStops } from "./session-panel";
 import { SessionNote, SessionNotesState } from "../SessionNotes";
 import { ThreadList, useThreads } from "./SessionContext";
 import styles from "./SessionPanel.module.css";
@@ -90,10 +91,12 @@ export function SessionPanel(props: SessionPanelProps) {
 }
 
 function Session({ player, changes, place, current, blocked, groups: all, kinds, histories, texts, paragraphs, chapterOf, onPlaySession, onOpen, onParagraph, onLocalPlay, span }: SessionPanelProps & { span: SessionSpan }) {
-  const { first, last } = span;
+  const { first, last, number } = span;
   const groups = useMemo(() => all.filter((g) => g.first >= first && g.last <= last), [all, first, last]);
   const stops = useMemo(() => stopsOf({ first, last }, groups, texts), [first, last, groups, texts]);
-  const strip = useMemo(() => stripOf(stops, kinds), [stops, kinds]);
+  const words = useMemo(() => sessionWords(number, first, last, changes, paragraphs), [number, first, last, changes, paragraphs]);
+  const wordPositions = useMemo(() => wordStops(stops, words), [stops, words]);
+  const strip = useMemo(() => stripOf(stops, kinds, wordPositions), [stops, kinds, wordPositions]);
   // 0 is the work as the session found it. The session opens at its end, with everything it did on the sheet.
   const placeOf = (change: number) => stops.findIndex((stop) => stop >= change) + 1;
   const opened = () => (current <= first || current > last ? stops.length : placeOf(current));
@@ -106,6 +109,8 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
   const count = threads instanceof Map ? threads.get(span.number)?.length ?? 0 : undefined;
   const [tab, setTab] = useState("text");
   const stop = at === 0 ? null : stops[at - 1]!;
+  const word = wordPositions[at - 1];
+  const changeLabel = stop === null ? m.start : m.changeOf(stop - first + 1, last - first + 1);
 
   useEffect(() => {
     if (!playing) return;
@@ -121,21 +126,23 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
     return () => document.removeEventListener("visibilitychange", pause);
   }, []);
 
-  const touched = useMemo(() => new Set(changes.slice(first - 1, last).flatMap((c) => c.blockIds)), [changes, first, last]);
+  const shown = stop === null ? null : groups.find((g) => stop >= g.first && stop <= g.last) ?? null;
+  const passage = useMemo(() => passageAt(changes, { first, last }, stop, shown), [changes, first, last, stop, shown]);
   const before = useMemo(() => replayBlocks(player.documentBefore(first)) ?? [], [player, first]);
   const document_ = useMemo(() => (stop === null ? player.documentBefore(first) : player.documentAt(stop)), [player, first, stop]);
-  const sheet = useMemo(() => sessionSheet(before, replayBlocks(document_) ?? [], first - 1, stop ?? first - 1, touched, histories, kinds), [before, document_, first, stop, touched, histories, kinds]);
-  const shown = stop === null ? null : groups.find((g) => stop >= g.first && stop <= g.last) ?? null;
+  const sheet = useMemo(() => sessionSheet(before, replayBlocks(document_) ?? [], first - 1, stop ?? first - 1, passage, histories, kinds), [before, document_, first, stop, passage, histories, kinds]);
   const here = useMemo(() => new Set(shown?.blockId == null ? [] : [shown.blockId]), [shown]);
 
   // The sheet follows the writing inside its own frame; the page stays where it is.
   const frame = useRef<HTMLDivElement>(null);
+  const passageStart = passage.values().next().value;
+  useEffect(() => { if (frame.current) frame.current.scrollTop = 0; }, [passageStart]);
   useEffect(() => {
     const box = frame.current, block = shown?.blockId == null ? null : box?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(shown.blockId)}"]`);
-    if (!box || !block || at === stops.length) return;
+    if (!box || !block) return;
     const top = block.getBoundingClientRect().top - box.getBoundingClientRect().top;
     if (top < 0 || top + Math.min(block.offsetHeight, box.clientHeight) > box.clientHeight) box.scrollTop += top - box.clientHeight / 3;
-  }, [shown, at, stops]);
+  }, [shown, at]);
 
   const go = (to: number) => { setPlaying(false); setAt(to); };
   const toggle = () => {
@@ -154,7 +161,7 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
         <>
           <div ref={frame} className={`${styles.frame} ${manuscript.frame}`} tabIndex={0} role="region" aria-label={m.sheet(span.number)}>
             <div className={paper.wrap} data-work-scroll="">
-              {touched.size === 0 ? <p className={styles.none}>{m.noText}</p> : (
+              {passage.size === 0 ? <p className={styles.none}>{m.noText}</p> : (
                 <PaperSheet whole notesAtFoot label={m.sheet(span.number)} nodes={sheet.nodes} highlights={sheet.marks} atoms={sheet.atoms} blocks={sheet.blocks} gone={sheet.gone} omitted={sheet.omitted}
                   sources={replaySources(document_)} touched={here} playing={playing} openHint={() => m.paragraph}
                   onOpenParagraph={(id) => { const from = frame.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`); if (from) onParagraph(from, id, stop ?? first); }} />
@@ -163,12 +170,16 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
           </div>
           <div className={styles.bar}>
             <button type="button" className={`btn ${styles.play}`} aria-label={playing ? m.pause : m.play} aria-pressed={playing} onClick={toggle}><KindIcon name={playing ? "pause" : "play"} size={18} /></button>
-            <div className={styles.strip} style={{ "--at": `${(at / stops.length) * 100}%` } as CSSProperties}>
-              <span aria-hidden="true">{strip.map((part, i) => <i key={i} data-tone={part.kind} style={{ flexGrow: part.stops }} />)}</span>
-              <input type="range" min={0} max={stops.length} value={at} aria-label={m.position} aria-valuetext={at === 0 ? m.start : m.changeOf((stop ?? first) - first + 1, last - first + 1)}
-                onChange={(event) => go(Number(event.target.value))} />
+            <div className={styles.strip} style={{ "--at": `${(strip.ticks[at]! / strip.total) * 100}%` } as CSSProperties}>
+              <span aria-hidden="true">{strip.parts.map((part, i) => <i key={i} data-tone={part.kind} style={{ flexGrow: part.width }} />)}</span>
+              <input type="range" min={0} max={strip.total} value={strip.ticks[at]} aria-label={m.position} aria-valuetext={changeLabel}
+                onKeyDown={(event) => {
+                  const delta = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
+                  if (delta) { event.preventDefault(); go(Math.max(0, Math.min(stops.length, at + delta))); }
+                }}
+                onChange={(event) => go(nearestStop(strip.ticks, Number(event.target.value)))} />
             </div>
-            <span className={styles.count}>{at === 0 ? m.start : m.changeOf((stop ?? first) - first + 1, last - first + 1)}</span>
+            <span className={styles.count}>{word == null ? changeLabel : `Riječ ${word} od ${words.count}`}</span>
             <div className={styles.playbackActions}>
               <select aria-label={m.speed} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
                 {SPEEDS.map((v) => <option key={v} value={v}>{`${String(v).replace(".", ",")}×`}</option>)}
@@ -184,7 +195,7 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
       { id: "removed", label: m.removed, count: { value: removed.length, label: m.changes(removed.length) }, content: list(removed, m.noneRemoved, "removed") },
       { id: "pasted", label: m.pasted, count: { value: pasted.length, label: m.changes(pasted.length) }, content: list(pasted, m.nonePasted, "both") },
       ...(threads === null ? [] : [
-        { id: "comments", label: "Komentari", ...(count === undefined ? {} : { count: { value: count, label: `Broj rasprava: ${count}` } }), content: <ThreadList session={span.number} /> },
+        { id: "comments", label: count === 0 ? "Komentari 0" : "Komentari", ...(count ? { count: { value: count, label: `Broj rasprava: ${count}` } } : {}), content: <ThreadList session={span.number} /> },
         { id: "note", label: "Bilješka", content: <><SessionNotesState /><SessionNote session={span.number} /></> },
       ]),
     ]} />

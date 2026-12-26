@@ -150,6 +150,7 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await page.keyboard.press('Escape');
   await expect(player).toBeHidden();
   // Opening the timeline now exposes the annotated rail and its legend directly.
+  await page.locator('[data-replay-story] > summary').click();
   await page.getByRole('heading', { name: trackMessages.timeline, exact: true }).click();
   await expect(page.getByRole('group', { name: railMessages.legendLabel, exact: true })).toBeVisible();
 

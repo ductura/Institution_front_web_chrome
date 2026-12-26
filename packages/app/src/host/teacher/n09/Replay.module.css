@@ -1159,3 +1159,12 @@
   .views a { padding-inline: 9px; font-size: 13px; }
   .views .returnWork { margin-inline-start: 0; }
 }
+
+/* The page heading and its navigation share a single hover and focus area. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .overviewPage:has(.video[data-overview="wide"]) :is(.returnWork, .navigation) { opacity: 0; }
+  .overviewPage:has(.video[data-overview="wide"]):has(:is(.views, header, .head):is(:hover, :focus-within)) :is(.returnWork, .navigation) { opacity: 1; }
+  .overviewPage .returnWork:focus-visible, .overviewPage .navigation:focus-visible { opacity: 1; }
+}
+.video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
+.overviewPage > :global(.meta) { margin-top: 0; font-size: 13px; }

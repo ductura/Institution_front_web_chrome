@@ -56,15 +56,17 @@
 /* Replace the selected column's key with the key for all sessions. */
 .chart [aria-live="polite"] + ul { display: none; }
 .chart div:has(> [aria-live="polite"]:empty) { display: none; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; list-style: none; margin: 0; padding: 0; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; list-style: none; margin: 0; padding: 0; }
 .legend li { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font: 400 13px/1.5 var(--ff-ui); }
-.legend svg { color: var(--k); }
+.legend svg { flex: none; width: 14px; height: 14px; color: var(--k); }
 @media (forced-colors: active) { .switcher input:checked + span { outline: 2px solid Highlight; } }
 .events { display: grid; border-bottom: 1px solid var(--rule-2); }
 .events > span { align-self: center; font: 400 14px/1.4 var(--ff-ui); color: var(--ink-2); }
-.events > div { display: grid; place-items: center; min-height: 36px; }
+.events > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-height: 36px; padding-block: 4px; }
 .events > div[data-chosen] { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .events button { display: grid; place-items: center; background: var(--accent); color: var(--card); border: none; border-radius: 50%; width: 26px; height: 26px; padding: 0; cursor: pointer; }
+.events button[data-kind="import"] { background: transparent; color: var(--ink-3); }
+.events button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .events button svg { width: 15px; height: 15px; }
 @media (min-width: 721px) {
   .chart { margin-top: 26px; }
@@ -76,8 +78,8 @@
   .chart [data-unit] > button[aria-pressed="true"] { background: transparent; }
   .head button, .cell { min-height: 36px; }
   .cell span { height: 18px; }
-  .legend { padding: 10px 10px 14px; gap: 10px 26px; }
-  .card { gap: 18px; }
+  .legend { padding: 8px 10px 12px; gap: 6px 22px; }
+  .card { gap: 22px; }
 }
 @media (max-width: 720px) {
   .events > span { grid-column: 1 / -1; padding-block: 6px; }

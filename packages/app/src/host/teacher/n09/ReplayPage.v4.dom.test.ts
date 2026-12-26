@@ -287,7 +287,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
     expect(story.querySelector("table")).toBeNull();
     await toggle(story);
-    const days = [...story.querySelectorAll("details")];
+    const days = [...story.querySelectorAll("details")].filter(day => !day.querySelector("#rp-timeline"));
+    expect(story.querySelector("#rp-timeline")).not.toBeNull();
     expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
     await toggle(days[0]!);
     expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);

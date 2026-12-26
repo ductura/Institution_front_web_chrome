@@ -6,7 +6,7 @@ import type { DocumentNodeV3 } from "@/domain/document";
 import { groupSessions } from "../../../shared/session-groups/groups";
 import { chapterHomes, chapterRows } from "../chapter-tracks";
 import type { LookKind } from "../kinds";
-import { chartColumns, gridRows, sessionColumns } from "./grid";
+import { activityDays, chartColumns, gridRows, sessionColumns } from "./grid";
 
 const nodes = [["h1", "Uvod"], ["a", ""], ["h2", "Kraj"], ["b", ""]].map(([id, text]) => ({ type: text ? "heading" : "paragraph", id, ...(text && { level: 1 }), children: [{ type: "text", text: text || "x", marks: [] }] })) as unknown as DocumentNodeV3[];
 type Step = { source?: string; studio?: boolean; id: string; before: string; after: string; kind: LookKind; day?: string };
@@ -31,6 +31,15 @@ const WORK: readonly Step[] = [
 ];
 
 describe("the columns of the replay's page", () => {
+  it("counts the Zagreb calendar span across the autumn clock change separately from active days", () => {
+    const spans = [
+      { number: 1, first: 1, last: 1, startedAt: "2026-10-18T22:30:00Z", endedAt: "2026-10-18T23:00:00Z" },
+      { number: 2, first: 2, last: 2, startedAt: "2026-11-25T22:55:00Z", endedAt: "2026-11-25T23:30:00Z" },
+    ];
+    expect(activityDays(spans)).toEqual({ active: 2, elapsed: 39 });
+    expect(activityDays([])).toEqual({ active: 0, elapsed: 0 });
+  });
+
   it("distinguishes an imported file from a Studio capture and from a paste", () => {
     const { columns } = made([{ ...WORK[0]!, source: "import" }, { ...WORK[0]!, source: "import", studio: true }, WORK[1]!]);
     expect(columns.map(c => c.events)).toEqual([["import"], [], ["paste"]]);

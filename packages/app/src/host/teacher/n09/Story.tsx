@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details } from "@ductura/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { ReplaySession } from "@/client/replay";
@@ -68,7 +68,7 @@ function Days({ player, sessions, work = null }: Props) {
 }
 
 /** Closed until asked for; the record is read into text only then. */
-export function Story(props: Props) {
+export function Story({ children, ...props }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}</Details>;
+  return <Details summary={t.title} data-replay-story="" onToggle={(e) => setOpen(e.currentTarget.open)}>{open && <Days {...props} />}{children}</Details>;
 }

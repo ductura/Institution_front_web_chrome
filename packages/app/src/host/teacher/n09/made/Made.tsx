@@ -7,7 +7,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { calendarWeeks, groupSessions } from "../../../shared/session-groups/groups";
 import { duration } from "../../n10/model";
 import type { DocumentNodeV3 } from "@/domain/document";
-import type { Column } from "../../work-overview/columns";
+import type { Column, EventKind } from "../../work-overview/columns";
 import { EventIcon } from "../../work-overview/EventIcon";
 import palette from "../../work-overview/kinds.module.css";
 import { overviewMessages as overview } from "../../work-overview/messages.hr";
@@ -19,25 +19,27 @@ import { chapterHomes, chapterRows, type ChapterInput } from "../chapter-tracks"
 import { KindIcon } from "../KindIcon";
 import { lineageOf } from "../text-lineage";
 import { ChapterGrid, type ChapterActions } from "./ChapterGrid";
-import { chartColumns, gridRows, sessionColumns, type MadeInput } from "./grid";
+import { activityDays, chartColumns, gridRows, sessionColumns, type MadeInput } from "./grid";
 import { madeMessages as m } from "./messages.hr";
 import { useThreads } from "./SessionContext";
 import styles from "./Made.module.css";
+
+const DELIVERY_KINDS: ReadonlySet<EventKind> = new Set(["import", "review", "submitted"]);
 
 /** The key describes the whole chart, even while one session is selected. */
 function ChartLegend({ columns }: { columns: readonly Column[] }) {
   const icons = { type: "type", replace: "replace", suggestion: "suggestion", paste: "paste", other: "add" } as const;
   const kinds = MIX_KINDS.filter((kind) => columns.some((c) => c.parts?.some((part) => part.kind === kind)));
   const removed = columns.some((c) => c.removed > 0);
-  const events = [...new Set(columns.flatMap((c) => c.events))].filter((kind) => kind !== "paste" || !kinds.includes("paste"));
-  if (!kinds.length && !removed && !events.length) return null;
+  const imported = columns.some((c) => c.events.includes("import"));
+  if (!kinds.length && !removed && !imported) return null;
   return (
     <ul className={`${styles.legend} ${palette.kinds}`}>
       {kinds.map((kind) => <li key={kind} data-kind={kind} title={kind === "other" ? overview.otherTitle : undefined}>
         <KindIcon name={icons[kind]} size={16} />{overview.kind[kind]}
       </li>)}
       {removed && <li data-kind="removed"><KindIcon name="delete" size={16} />{overview.removed}</li>}
-      {events.map((kind) => <li key={kind} data-kind={kind}><EventIcon kind={kind} />{overview.events[kind]}</li>)}
+      {imported && <li data-kind="import"><EventIcon kind="import" />{overview.events.import}</li>}
     </ul>
   );
 }
@@ -62,9 +64,15 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
   const starts = useMemo(() => spans.map((s) => s.startedAt), [spans]);
   const periods = useMemo(() => weekly ? calendarWeeks(starts) : groupSessions(starts, most.sessions, most.periods), [starts, weekly, most]);
   const days = useMemo(() => groupSessions(starts, Infinity).groups, [starts]);
+  const dayCounts = useMemo(() => activityDays(spans), [spans]);
   const input = useMemo(() => ({ changes, spans, kinds, histories, sent }), [changes, spans, kinds, histories, sent]);
   const columns = useMemo(() => sessionColumns(input, days), [input, days]);
   const chart = useMemo(() => chartColumns(columns, periods), [columns, periods]);
+  const plot = useMemo(() => chart.map((c) => ({
+    ...c,
+    events: c.events.filter((event) => !DELIVERY_KINDS.has(event)),
+    counts: c.counts.filter((_, i) => !DELIVERY_KINDS.has(c.events[i]!)),
+  })), [chart]);
   const chapterInput = useMemo<ChapterInput>(() => ({ nodes, changes, kinds, spans, histories, blocksBefore, blocksAt }), [nodes, changes, kinds, spans, histories, blocksBefore, blocksAt]);
   const homes = useMemo(() => chapterHomes(chapterInput), [chapterInput]);
   const rows = useMemo(() => gridRows(input, chapterRows(chapterInput, homes), homes.rowOf, periods.groups), [input, chapterInput, homes, periods]);
@@ -77,6 +85,9 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
   const mentorCounts = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum +
     (threads instanceof Map ? threads.get(spans[i]!.number)?.filter(t => t.comments[0]?.role === "teacher").length ?? 0 : 0), 0)), [periods, threads, spans]);
   const addedSources = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum + (sourceCounts[i] ?? 0), 0)), [periods, sourceCounts]);
+  const deliveries = chart.some((c) => c.events.some((event) => DELIVERY_KINDS.has(event)));
+  const countRows = ([["Komentari mentora", mentorCounts], ["Dodani izvori", addedSources]] as const).filter(([, counts]) => counts.some(Boolean));
+  const under = rows.length > 0 || deliveries || countRows.length > 0;
   const bySession = periods.unit === "session";
   const session = chosen === null ? null : columns[chosen] ?? null;
   const minutes = columns.reduce((n, c) => n + c.minutes, 0);
@@ -99,7 +110,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
       <header className={styles.top}>
         <h2 id="rp-made">{m.title}</h2>
         <ul>
-          <li>{m.days(new Set(days.map((d) => d.label)).size)}</li>
+          <li title={minutes > 0 ? `${m.days(dayCounts.active)} sa sesijama` : undefined}>{m.days(minutes > 0 ? dayCounts.elapsed : dayCounts.active)}</li>
           <li>{m.sessions(spans.length)}</li>
           <li className={minutes > 0 ? "visually-hidden" : undefined}>{m.changes(total)}</li>
           {minutes > 0 && <li>{duration(minutes)}</li>}
@@ -119,24 +130,25 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
         {toolbar}
       </div>
       <div className={styles.chart}>
-        <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
-          {...(rows.length === 0 ? {} : { under: (
+        <SessionColumns columns={plot} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
+          {...(under ? { under: (
             <>
-            <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
-              kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
-            {chart.some(c => c.events.some(e => e === "review" || e === "submitted" || e === "import" || e === "restore")) && (
+            {rows.length > 0 && <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
+              kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />}
+            {deliveries && (
               <div className={styles.events} style={{ gridTemplateColumns: `var(--lead) repeat(${chart.length}, minmax(24px, 1fr))` }}>
                 <span>Predaje i uvoz</span>
-                {chart.map(c => {
-                  const event = c.events.find(e => e === "submitted" || e === "review" || e === "import" || e === "restore");
-                  return <div key={c.index} data-chosen={c.index === column || undefined}>
-                    {event && <button type="button" aria-label={overview.events[event] + ", " + c.label}
-                      onClick={() => bySession ? onChoose(c.index) : setPeriod(c.index)}><EventIcon kind={event} /></button>}
-                  </div>;
-                })}
+                {chart.map((c) => <div key={c.index} data-chosen={c.index === column || undefined}>
+                  {c.events.map((event, i) => {
+                    if (!DELIVERY_KINDS.has(event)) return null;
+                    const label = overview.times(overview.events[event], c.counts[i]!);
+                    return <button key={event} type="button" data-kind={event} title={label} aria-label={label + ", " + c.label}
+                      onClick={() => bySession ? onChoose(c.index) : setPeriod(c.index)}><EventIcon kind={event === "import" ? "import" : "submitted"} /></button>;
+                  })}
+                </div>)}
               </div>
             )}
-            {([["Komentari mentora", mentorCounts], ["Dodani izvori", addedSources]] as const).map(([name, counts]) => counts.some(Boolean) && (
+            {countRows.map(([name, counts]) => (
               <div key={name} className={styles.events} style={{ gridTemplateColumns: `var(--lead) repeat(${chart.length}, minmax(24px, 1fr))` }}>
                 <span>{name}</span>
                 {chart.map((c, i) => <div key={c.index} data-chosen={c.index === column || undefined}>
@@ -146,7 +158,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
               </div>
             ))}
             </>
-          ) })} />
+          ) } : {})} />
       </div>
       <ChartLegend columns={columns} />
       {period !== null && !bySession && periods.groups[period] && (

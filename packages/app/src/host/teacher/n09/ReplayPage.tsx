@@ -1585,15 +1585,16 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </div>
       </details>
       </div>
-      {/* The line of all changes, out of the window since the prototype has no place for them: always within reach under it. */}
+      {/* Announce changes even when the record and its timeline are collapsed. */}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       <div className={styles.folds}>
-        <Story player={record} sessions={sessions} work={work} />
+        <Story player={record} sessions={sessions} work={work}>
+          <Fold id="rp-timeline" title={tm.timeline}>
+            {rail}
+            {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
+          </Fold>
+        </Story>
         <RecordLimits />
-        <Fold id="rp-timeline" title={tm.timeline}>
-          {rail}
-          {n > 0 && <button type="button" className="btn secondary" onClick={(e) => showPop(e.currentTarget)}>{tm.timelineOpen(n)}</button>}
-        </Fold>
       </div>
     </div>
   );

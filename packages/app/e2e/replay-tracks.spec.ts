@@ -78,6 +78,7 @@ test("the overview compares adjacent sessions and opens an exact search result",
 test("the open timeline lets the pointer reach the legend picker above its edge", async ({ page }) => {
   const { path } = await serveReplay(page, "teacher", await annotatedReplay());
   await page.goto(path);
+  await page.locator("details[data-replay-story] > summary").click();
   const timeline = page.getByRole("heading", { name: "Crta promjena s oznakama" });
   await timeline.click();
   await page.getByRole("group", { name: "Vrste oznaka" }).getByRole("button", { name: "Lijepljenje" }).click();

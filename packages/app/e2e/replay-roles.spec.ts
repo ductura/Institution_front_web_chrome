@@ -117,6 +117,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Reproduciraj cijeli rad" })).toBeVisible();
     // The line of all changes with the marks stands on the page. Its SVG is redrawn by ResizeObserver after rotation.
+    await page.locator("details[data-replay-story] > summary").click();
     await page.getByRole("heading", { name: "Crta promjena s oznakama", exact: true }).click();
     for (const [width, height] of [[390, 844], [844, 390], [320, 568], [1440, 900]] as const) {
       await page.setViewportSize({ width, height });

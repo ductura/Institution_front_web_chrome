@@ -35,5 +35,5 @@
 .strip span { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .strip svg { width: 16px; height: 16px; color: var(--ink-2); margin-bottom: 3px; }
 .strip [data-moment="text"] svg { color: var(--rp-k-type, var(--accent)); }
-.strip [data-moment="suggestion"] svg { color: var(--rp-k-paste, var(--accent)); }
+.strip [data-moment="suggestion"] svg { color: var(--rp-k-replace, var(--accent)); }
 .strip [data-moment="first"] svg, .strip [data-moment="submission"] svg { color: var(--rp-accent, var(--accent)); }
