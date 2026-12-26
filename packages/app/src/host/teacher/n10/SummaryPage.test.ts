@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { FAKE_COMPLETE, FAKE_EMPTY, fakeN10Port } from "./fake-port";
 import type { N10Port } from "./model";
 import SummaryPage from "./SummaryPage";
@@ -28,6 +29,26 @@ afterEach(() => {
 });
 
 describe("N-10 SummaryPage", () => {
+  it("R-27: says of a figure whether it is observed, derived or declared", async () => {
+    const host = await show(fakeN10Port());
+    const basis = Object.fromEntries([...host.querySelectorAll("section > div")].flatMap((row) => {
+      const title = row.querySelector("h2");
+      return title && title.nextElementSibling ? [[title.textContent, title.nextElementSibling.textContent]] : [];
+    }));
+    expect(basis).toMatchObject({ Sesije: "opaženo", "Aktivno vrijeme uređivanja": "izvedeno" });
+  });
+
+  it("R-1: the other reading changes only the caption", async () => {
+    const host = await show(fakeN10Port());
+    const facts = () => [...host.querySelectorAll("section")].filter((s) => s.querySelector("h2")).map((s) => s.textContent).join("|").replace(caption().textContent!, "");
+    const caption = () => host.querySelector(`[aria-label="${overviewHr.perspective}"]`)!.parentElement!.querySelector("p")!;
+    const before = facts();
+    expect(caption().textContent).not.toContain(overviewHr.scope);
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === overviewHr.student)!.click());
+    expect(caption().textContent).toContain(overviewHr.scope);
+    expect(facts()).toBe(before);
+  });
+
   it("keeps the limits outside the folded data", async () => {
     const host = await show(fakeN10Port());
     const limits = host.querySelector("details[data-record-limits]");

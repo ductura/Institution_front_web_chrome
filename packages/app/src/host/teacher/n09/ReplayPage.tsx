@@ -57,6 +57,7 @@ import { usePasteThreshold } from "./usePasteThreshold";
 import { useRecordWithheld } from "./useRecordWithheld";
 import { chapterDifferences, type ChapterDifference } from "./chapter-differences";
 import { comparePages, comparisonBeat } from "../../shared/work-paper/comparison";
+import { rowEvidence } from "./made/session-panel";
 import { CompareControls } from "./CompareControls";
 import { compareMessages } from "./compare.messages.hr";
 import { alignReading, scrollToBlock, showFirstDifference } from "./reading-alignment";
@@ -780,6 +781,9 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     return step?.index === event.index && step.source === event.source && step.evidenceKind
       ? eventMessages.level(step.evidenceKind) : null;
   };
+  const comparedKind = compare && referenceAt !== comparedAt
+    ? rowEvidence(allChanges, { first: Math.min(referenceAt, comparedAt) + 1, last: Math.max(referenceAt, comparedAt) }) : undefined;
+  const comparedLevel = comparedKind && eventMessages.level(comparedKind);
   const historyLevel = (text: string | null) => text && <span>{text}</span>;
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
@@ -974,7 +978,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
     else seek(steps[steps.length - 1] ?? null);
   };
   const caption = typeof quick === "number" || !change ? undefined : peeking ? compareMessages.before(n)
-    : captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0);
+    : [captionOf(quick, change, kinds.get(n), hereSession?.number, here.length > 0), change.evidenceKind && eventMessages.level(change.evidenceKind)].filter(Boolean).join(" ");
   const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
@@ -1315,7 +1319,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
       {paragraphId !== null && (
         <ParagraphDialog key={paragraphId} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
           links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph }}
-          trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
+          trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "", levelOf }}
           without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
           onOnly={() => { choose(paragraphId); closeDialog(); }} onWhole={() => { choose(null); closeDialog(); }}
@@ -1377,7 +1381,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           teacher: sessions.length > 0 ? m.introSessions : m.intro,
         }}>
           {checked && <span data-replay-boundary="">{checked}</span>}
-          {format === null && <> {m.shapeUnavailable}</>}
+          {format === null && <> {m.shapeUnavailable}</>} {m.noHidden}
         </ProcessPerspective> : (intro !== undefined || checked !== null) && <p className={replayStyles.meta}>
           {intro}{intro && checked && " "}{checked && <span data-replay-boundary="">{checked}</span>}
         </p>}
@@ -1455,7 +1459,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
           if (on && chosenChapter && !chosenChapter.changed) setChapterKey("");
         }}
         coverChanged={coverChanged} firstLater={referenceAt > comparedAt}
-        gap={comparisonGap} />}
+        gap={comparisonGap} level={comparedLevel} />}
       {compare && <section className={display.version} aria-label="Referentna verzija">
         <Stage stageRef={beforeRef} style={sheetStyle}>
           {referenceNodes ? <Text whole zoom={zoom} {...pageFormat} omitted={omitted} caption={referenceLabel} hidden="Na lijevoj stranici je uklonjeno precrtano, a na desnoj je novo označeno bojom vrste promjene." highlights={differences?.left} onChange={jumpFromPanel} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}

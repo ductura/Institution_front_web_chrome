@@ -36,6 +36,8 @@ export const n09Messages = {
   intro: "Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi i bez trajanja.",
   /** For a record that carries sessions: the sessions show the day and the minutes the server took them, nothing finer. */
   introSessions: "Nastanak rada, promjenu po promjenu.",
+  /** R-1: true because both roles open this same component with the same record. */
+  noHidden: "Skrivenih polja nema: nastavnik u reprodukciji o nastanku rada ne vidi ništa što student ne vidi.",
   shapeUnavailable: "Oblik lista nije dostupan. Prikazan je uobičajeni list.",
   foot: "Reprodukciju smijete gledati i prije predaje. Student to zna iz obavijesti o zadatku.",
   loading: "Učitavam promjene rada…",

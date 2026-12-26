@@ -103,6 +103,8 @@ describe("N09Player mobile and desktop controls", () => {
   it("moves across the sessions from their columns and arrows, on the page and outside anything closed", async () => {
     const host = await mount(SESSIONS, { kind: "step", index: 1 });
     expect(host.querySelector("[data-made]")!.closest("[role=dialog], [hidden], details")).toBeNull();
+    // R-201: a view made from the record says so.
+    expect(host.querySelector("[data-made]")!.textContent).toContain(madeMessages.derived);
     expect(columns(host).map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     expect(columns(host)[0]!.textContent).toContain("Sesija 1 od 2, 14. 10.");
     clickOn(columns(host)[1]!);
