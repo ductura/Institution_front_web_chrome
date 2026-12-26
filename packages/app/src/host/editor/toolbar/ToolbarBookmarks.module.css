@@ -64,6 +64,10 @@
 @media (prefers-reduced-motion: reduce) {
   .flashing { animation: none; outline: 2px solid var(--rule); }
 }
+/* A jump still identifies its destination when the local switch stops the flash. */
+@media screen {
+  :global(:root[data-editor-look][data-editor-simple]) .flashing { outline: 2px solid var(--accent); }
+}
 @media print {
   .marked::after { display: none; }
   .flashing { animation: none; outline: none; }
