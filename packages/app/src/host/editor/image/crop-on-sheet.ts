@@ -11,10 +11,10 @@ export type SheetCrop = { value: () => ImageCrop; reset: () => void; stop: () =>
 type Side = keyof ImageCrop;
 /** Which arrow moves an edge inward, and which outward. */
 const KEYS: Record<Side, [string, string]> = {
-  left: ["ArrowRight", "ArrowLeft"], right: ["ArrowLeft", "ArrowRight"],
   top: ["ArrowDown", "ArrowUp"], bottom: ["ArrowUp", "ArrowDown"],
+  left: ["ArrowRight", "ArrowLeft"], right: ["ArrowLeft", "ArrowRight"],
 };
-const LABELS: Record<Side, string> = { left: t.cropLeft, right: t.cropRight, top: t.cropTop, bottom: t.cropBottom };
+const LABELS: Record<Side, string> = { top: t.cropTop, bottom: t.cropBottom, left: t.cropLeft, right: t.cropRight };
 
 /** `block` is the node view of the chosen picture. Null when the picture is not drawn yet. */
 export function startCropOnSheet(block: Node | null, initial: ImageCrop | null, cancel: () => void): SheetCrop | null {
@@ -66,7 +66,7 @@ export function startCropOnSheet(block: Node | null, initial: ImageCrop | null, 
       down.preventDefault();
       handle.setPointerCapture?.(down.pointerId);
       const start = crop[side];
-      const sign = side === "left" || side === "top" ? 1 : -1;
+      const sign = side === "right" || side === "bottom" ? -1 : 1;
       const move = (e: PointerEvent) => {
         if (e.pointerId === down.pointerId) set(side, start + (sign * 100 * (across ? e.clientX - down.clientX : e.clientY - down.clientY)) / size);
       };
