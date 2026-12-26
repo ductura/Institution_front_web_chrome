@@ -9,6 +9,8 @@ import { HostContext, type HostValue } from "../../../context";
 import type { MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import type { ProvenanceCall } from "../../../shared/provenance/read";
+import { n10Messages } from "../../n10/messages.hr";
+import type { FacultyComparison } from "../../n10/model";
 import type { Outcome } from "./model";
 import type { HeaderRead, ReviewReads } from "./read";
 import type { ReviewExtras } from "./extras";
@@ -108,6 +110,22 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     expect(el.querySelector("[data-review-print]")).not.toBeNull();
     expect(el.textContent).not.toContain(t.awaitingReceipt);
     expect(el.textContent).not.toContain("Student A");
+  });
+
+  it("R-155: names the rules the submitted work is compared with, or says they are not known", async () => {
+    const row = { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12, thresholdPercent: 10 } as const;
+    const rules = async (value: FacultyComparison) => {
+      const el = await mount(reads({ thresholds: () => ok(value) }));
+      const said = el.querySelector('[data-part="pg-rules"]')!.textContent;
+      act(() => root?.unmount());
+      return said;
+    };
+    expect(await rules({ rows: [row] })).not.toContain(n10Messages.rulesAtSubmission);
+    expect(await rules({ rows: [row], rules: { basis: "submission", changedSince: false } })).toContain(n10Messages.rulesAtSubmission);
+    const unknown = await rules({ rows: [], rules: { basis: "unknown" } });
+    expect(unknown).toContain(n10Messages.rulesUnknown);
+    expect(unknown).not.toContain(t.rulesNone);
+    expect(await rules({ rows: [] })).toContain(t.rulesNone);
   });
 
   it("never starts the next work’s readers under the previous document's receipt", async () => {

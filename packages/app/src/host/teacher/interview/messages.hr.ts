@@ -46,7 +46,7 @@ export const interviewMessages = {
   addQuestion: "Dodaj opće pitanje",
   questionLabel: "Pitanje",
   paragraphLabel: "Broj odlomka (nije obavezan)",
-  paragraphHint: "Odlomak se dodaje i radnjom „Dodaj u razgovor” u radu; ovdje se može upisati samo njegov broj.",
+  paragraphHint: "Upišite broj odlomka u radu na koji se pitanje odnosi.",
   paragraphInvalid: "Upišite samo broj odlomka.",
   saveQuestion: "Spremi pitanje",
   cancel: "Odustani",

@@ -10,6 +10,7 @@
 }
 :global(:root[data-editor-look]) .row > kbd { font: 500 var(--fs-xs)/1.5 var(--ff-ui); color: var(--ink); overflow-wrap: anywhere; }
 :global(:root[data-editor-look]) .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:global(:root[data-editor-look]) .search { margin-bottom: 18px; }
 :global(:root[data-editor-look]) .empty { margin: 0; color: var(--ink-3); }
 @media (max-width: 480px) {
   :global(:root[data-editor-look]) .row { grid-template-columns: minmax(0, 1fr); }

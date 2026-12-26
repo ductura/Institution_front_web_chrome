@@ -10,8 +10,9 @@ import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps"
 import { ENDED_KEY } from "@/client/session-marks";
 import { readReceiptReplay } from "@/components/replay/receipt-read";
 import { N09Player } from "./ReplayPage";
+import { PracticeDialog } from "./PracticeDialog";
 import StudentReplay from "./StudentReplay";
-import { n09Messages as m, panelMessages as pm } from "./messages.hr";
+import { n09Messages as m, panelMessages as pm, trackMessages as tm } from "./messages.hr";
 import { practiceMessages as t } from "./practice.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -72,7 +73,16 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   field().dispatchEvent(new Event("input", { bubbles: true }));
   act(() => root.render(h(N09Player, { ...props, player, work: "Naslov" })));
   expect(field().value).toBe("Vježba");
-  act(() => { field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  const escape = () => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("#rp-practice button")].find(b => b.textContent === label);
+  escape();
+  expect(field().value).toBe("Vježba");
+  expect(document.activeElement).toBe(button(tm.dialogGoOn));
+  escape();
+  expect(button(tm.dialogGoOn)).toBeUndefined();
+  expect(document.activeElement).toBe(field());
+  escape();
+  act(() => button(tm.dialogDiscard)!.click());
   expect(field()).toBeNull();
   open();
   expect(field().value).toBe("Prvi");
@@ -82,6 +92,22 @@ it("pauses and edits only the displayed change, discards on Escape and on leavin
   expect(JSON.stringify(player.documentAt(2))).toBe(original);
   expect(fetcher).not.toHaveBeenCalled();
   expect(write).not.toHaveBeenCalled();
+});
+
+it("keeps the text when a selection is let go beside the dialog, and closes on a press begun there", () => {
+  act(() => root.render(h(N09Player, { ...props, player })));
+  open();
+  const dialog = host.querySelector<HTMLElement>("#rp-practice")!;
+  // jsdom gives the dialog an empty box at 0,0, so a point at 5,5 lies beside it.
+  const beside = { bubbles: true, clientX: 5, clientY: 5 };
+  const press = (from: HTMLElement) => act(() => {
+    from.dispatchEvent(new MouseEvent("pointerdown", beside));
+    dialog.dispatchEvent(new MouseEvent("click", beside));
+  });
+  press(field());
+  expect(field()).not.toBeNull();
+  press(dialog);
+  expect(field()).toBeNull();
 });
 
 it("does not offer practice in another role, a live or interrupted record, a gap, comparison or before view", () => {
@@ -139,4 +165,43 @@ it("clears the student's copy on another work and on sign-out in another tab", a
   expect(next.value).toBe("");
   expect(action()).toBeUndefined();
   expect(field()).toBeNull();
+});
+
+it("changes the example only on request, protects edits and forgets the checklist on close", () => {
+  const close = () => root.render(null);
+  const show = (late = false) => act(() => root.render(h(PracticeDialog, {
+    step: 3, text: "Treći", readStep: n => n === 1 ? "Prvi" : null, onClose: close,
+    moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }] as const,
+  })));
+  show();
+  const select = () => host.querySelector("select")!;
+  const tick = () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const choose = (n: number) => act(() => {
+    select().value = String(n);
+    select().dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  act(() => tick().click());
+  choose(1);
+  show(true);
+  expect(select().value).toBe("1");
+  expect(field().value).toBe("Prvi");
+  expect(tick().checked).toBe(false);
+  choose(2);
+  expect(host.textContent).toContain(t.unavailable);
+  expect(field().value).toBe("Prvi");
+  act(() => {
+    field().value = "Misao";
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(select().disabled).toBe(true);
+  act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.restore)!.click());
+  expect(field().value).toBe("Prvi");
+  expect(select().disabled).toBe(false);
+  expect(document.activeElement).toBe(select());
+  choose(3);
+  expect(tick().checked).toBe(true);
+  expect(field().value).toBe("Treći");
+  act(close);
+  show();
+  expect(tick().checked).toBe(false);
 });

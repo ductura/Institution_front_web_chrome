@@ -96,6 +96,7 @@ test("PG-11: on paper every view prints under the header, without tabs or button
   await expect(page.locator("[data-print-only]")).toContainText("nije dokaz autorstva");
   await expect(page.getByRole("tablist")).toBeHidden();
   await expect(page.locator('[data-nf5="PG-11"]')).toBeHidden();
+  await expect(page.locator("[data-print-limits]")).toBeVisible();
   for (const nf of ["PG-3", "PG-5", "PG-7", "PG-9"]) await expect(page.locator(`[data-nf5="${nf}"]`)).toBeVisible();
   await expect(page.getByRole("heading", { name: t.tabSummary })).toBeVisible();
   await page.emulateMedia({ media: "screen" });

@@ -65,12 +65,16 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov tablice").fill("Sintetična tablica mlinova");
-  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nSintetični mlin | 1901");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.locator('[data-square="2,2"]').hover();
+  await expect(dialog.getByRole("status")).toHaveText("2 × 2");
+  await dialog.locator('[data-square="2,2"]').click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
+  for (const [n, text] of ["Mlin", "Godina", "Sintetični mlin", "1901"].entries()) {
+    if (n) await page.keyboard.press("Tab");
+    await page.keyboard.type(text);
+  }
 
   // The new table is the first one in the text (inserted at the caret in the first paragraph) or the last: find it by its words.
   const index = (await tables.nth(0).textContent())?.includes("Sintetični mlin") ? 0 : 1;
@@ -84,6 +88,35 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(bar(page).locator("[data-table-bar-cell]")).toContainText("Odabrana ćelija: 2. redak, 1. stupac.");
   await pressBarItem(page, "Redak", "Dodaj redak");
   await expect(rowsOf(page, index)).toHaveCount(before + 1);
+});
+
+test("an empty table looks like one at once: its lines everywhere, the pale places of the title and the source on the screen only", async ({ page }) => {
+  const editor = await openWork(page);
+  await editor.locator("p").first().click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
+  await expect(page.locator("[data-table-grid]")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const table = editor.locator('[data-atom="table"]').first();
+  await expect(table.locator("tr")).toHaveCount(4);
+  await expect(table.locator("th").first()).toBeFocused();
+  const cell = table.locator("td").first();
+  const widths = await table.locator("th").evaluateAll((all) => all.map((x) => Math.round(x.getBoundingClientRect().width)));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  expect((await cell.boundingBox())!.height).toBeGreaterThan(15);
+  await expect(cell).toHaveCSS("background-image", /gradient/u);
+  const source = table.locator("[data-table-source]");
+  await expect(source).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(cell).toHaveCSS("background-image", /gradient/u);
+  await expect(source).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await source.click();
+  await expect(source.getByRole("textbox", { name: "Izvor" })).toBeFocused();
+  await page.keyboard.type("izrada autora");
+  await page.keyboard.press("Enter");
+  await expect(source).toHaveText("Izvor: izrada autora");
 });
 
 test.describe("Mobile column-width preview", () => {
@@ -131,41 +164,46 @@ test.describe("Mobile column-width preview", () => {
   }
 });
 
+/** The server's answer with the rules of a faculty. */
+const facultyRules = (rules: readonly object[], more: object = {}) => ({
+  wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
+  facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules, ...more },
+});
+/** The page rules of a faculty that has confirmed one rule about its tables and pictures. */
+const facultyRule = (name: string, value: object) =>
+  facultyRules([{ ruleId: `primjer--${name}`, category: "elements", label: "Tablice", status: "verified", value }]);
+
 for (const width of [1440, 390]) {
-  test(`a table stands as wide as the text, its title on one line, with three lines and no vertical ones at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const editor = await openWork(page);
-    const table = editor.locator('[data-atom="table"]').first();
-    await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
-    await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
-    const look = await table.evaluate((block) => {
-      const css = (element: Element) => getComputedStyle(element);
-      const grid = block.querySelector("table")!, caption = block.querySelector("caption")!;
-      const words = document.createRange();
-      words.selectNodeContents(caption);
-      return {
-        wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
-        titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
-        sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
-        lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
-        upright: [grid, ...block.querySelectorAll("th, td")].flatMap((cell) => [css(cell).borderLeftStyle, css(cell).borderRightStyle]).filter((style) => style !== "none"),
-        between: [...block.querySelectorAll("td")].flatMap((cell) => [css(cell).borderTopStyle, css(cell).borderBottomStyle]).filter((style) => style !== "none"),
-        // The faint lines of the screen: every cell draws them in its background, so no row grows by them.
-        faint: [...block.querySelectorAll("th, td")].every((cell) => css(cell).backgroundImage.includes("linear-gradient")),
-      };
+  for (const three of [false, true]) {
+    test(`a table stands as wide as the text, its title on one line, ${three ? "with the three lines its faculty asks for" : "with a line around every cell"} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const editor = await openWork(page, three ? facultyRules([], { tableLines: "three" }) : undefined);
+      const table = editor.locator('[data-atom="table"]').first();
+      await expect(table.locator("caption")).toHaveText(/^Tablica 1\. ./u);
+      await expect(table.locator("[data-table-source]")).toHaveText("Izvor: izrada autora");
+      const look = () => table.evaluate((block) => {
+        const css = (element: Element) => getComputedStyle(element);
+        const grid = block.querySelector("table")!, caption = block.querySelector("caption")!, cells = [...block.querySelectorAll("th, td")];
+        const words = document.createRange();
+        words.selectNodeContents(caption);
+        /** The lines a cell draws in its background, in the colour of its text or fainter: no row grows by them. */
+        const drawn = (cell: Element) => css(cell).backgroundImage.split("linear-gradient").length - 1 === 3
+          ? css(cell).backgroundImage.includes(`linear-gradient(${css(cell).color}`) ? "strong" : "faint" : "none";
+        return {
+          wide: Math.abs(grid.getBoundingClientRect().width - block.getBoundingClientRect().width) < 2,
+          titleLines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size,
+          sourceUnder: block.querySelector("[data-table-source]")!.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1,
+          lines: [css(grid).borderTopStyle, css(block.querySelector("th")!).borderBottomStyle, css(grid).borderBottomStyle],
+          between: [...new Set(cells.map(drawn))],
+        };
+      });
+      await expect.poll(look).toEqual({ wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", three ? "solid" : "none", "solid"], between: [three ? "faint" : "strong"] });
     });
-    expect(look).toEqual({ faint: true, wide: true, titleLines: 1, sourceUnder: true, lines: ["solid", "solid", "solid"], upright: [], between: [] });
-  });
+  }
 }
 
 test("the faculty's confirmed rule puts a table's title under it and a picture's above, the source last", async ({ page }) => {
-  const editor = await openWork(page, {
-    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg", font: null, size: null, spacing: null,
-    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
-      ruleId: "primjer--element-caption-rules", category: "elements", label: "Naslovi", status: "verified",
-      value: { captionPosition: { table: "below", figure: "above" } },
-    }] },
-  });
+  const editor = await openWork(page, facultyRule("element-caption-rules", { captionPosition: { table: "below", figure: "above" } }));
   const tops = (block: string, parts: string[]) => editor.locator(block).first().evaluate((element, selectors) =>
     selectors.map((selector) => Math.round(element.querySelector(selector)!.getBoundingClientRect().top)), parts);
   const rising = (values: number[]) => values.every((value, i) => i === 0 || value > values[i - 1]!);
@@ -181,6 +219,21 @@ const covered = (page: Page) => bar(page).evaluate((plate) => {
     return box.width > 0 && box.left < own.right && box.right > own.left
       && Math.max(box.top, stage.top) < own.bottom && Math.min(box.bottom, stage.bottom) > own.top;
   }).map((part) => `${part.tagName} ${part.textContent?.slice(0, 30)}`);
+});
+
+test("in a table taller than the window the colours open in sight, with the cell they paint", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 520 });
+  await openWork(page);
+  const table = page.locator('[data-atom="table"]').first();
+  await cellOf(page, 0, 2, 1).click();
+  for (let n = 0; n < 14; n += 1) await pressBarItem(page, "Redak", "Dodaj redak");
+  const cell = cellOf(page, 0, 16, 1);
+  await cell.click();
+  await table.evaluate((el) => { const stage = el.closest("[data-work-scroll]")!; stage.scrollTop -= 300; });
+  await bar(page).getByRole("button", { name: "Boje", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Boje", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(cell).toBeInViewport({ ratio: 1 });
+  expect(await cell.evaluate((el) => { const box = el.getBoundingClientRect(); const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); return hit && el.contains(hit) ? "the cell" : hit?.outerHTML.slice(0, 160); })).toBe("the cell");
 });
 
 test("a menu of the plate is opaque, in the plate's colour and shadow", async ({ page }) => {
@@ -263,9 +316,7 @@ test.describe("the plate acts on the table the student works in, wherever the mo
     await clickBarTool(page, "insert", /^Umetni\b/u);
     await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
     const dialog = page.getByRole("dialog", { name: "Tablica" });
-    await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-    await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nPrvi | 1901\nDrugi | 1902");
-    await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+    await dialog.locator('[data-square="3,2"]').click();
     await expect(page.locator('.ProseMirror [data-atom="table"]')).toHaveCount(2);
     await cellOf(page, 1, 0, 0).scrollIntoViewIfNeeded();
     return counts(page);
@@ -610,3 +661,28 @@ test.describe("Several cells (ED-POB-85)", () => {
     expect(await page.evaluate(() => String(getSelection()))).not.toBe("");
   });
 });
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1440, height: 560 }, { width: 390, height: 844 }]) {
+  test(`the colours never lie over the cells they paint, at ${viewport.width} by ${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openWork(page);
+    const table = page.locator('[data-atom="table"]').first();
+    const cell = cellOf(page, 0, 2, 1);
+    await cell.click();
+    for (const name of ["Boje", "Stupac"]) {
+      await bar(page).getByRole("button", { name, exact: true }).click();
+      const menu = page.getByRole("menu", { name, exact: true });
+      await expect(menu).toBeVisible();
+      await expect.poll(async () => {
+        const [m, c] = [(await menu.boundingBox())!, (await cell.boundingBox())!];
+        return m.x >= c.x + c.width || m.x + m.width <= c.x || m.y >= c.y + c.height || m.y + m.height <= c.y;
+      }).toBe(true);
+      // In sight means more than not under the menu: a point of the cell is the cell's own.
+      expect(await cell.evaluate((el) => { const box = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); })).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+    // The room given at the end of the sheet goes with the menu.
+    expect(await table.evaluate((el) => el.closest<HTMLElement>("[data-work-scroll]")?.style.paddingBlockEnd)).toBe("");
+  });
+}

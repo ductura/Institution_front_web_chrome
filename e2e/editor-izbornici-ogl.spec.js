@@ -52,7 +52,8 @@ if (process.env.DUCTURA_STOG === '1') {
     test('"@" na početku riječi otvara izbornik izvora', async ({ page }) => {
       await freshParagraph(page);
       await page.keyboard.type('@');
-      await expect(page.getByRole('listbox').or(page.getByRole('status'))).toBeVisible();
+      const sources = page.getByRole('dialog', { name: 'Izvori', exact: true });
+      await expect(sources.getByRole('listbox', { name: 'Izvori', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('listbox')).toHaveCount(0);
       await expect(editorOf(page)).toContainText('@');

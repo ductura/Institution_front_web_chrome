@@ -7,7 +7,7 @@ import { LinkArrow } from "@ductura/ui";
 import type { SummaryOutcome } from "@/client/process-summary";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { ClockIcon, PasteIcon, PathIcon, PencilIcon, SendIcon } from "../../public/landing/icons";
-import { at, characters, charactersGenitive, measuredLine, period, type ThresholdRow, type ThresholdState } from "../n10/model";
+import { at, characters, charactersGenitive, measuredLine, noComparisonLine, period, rulesLine, type ThresholdRow, type ThresholdState } from "../n10/model";
 import { n10Messages } from "../n10/messages.hr";
 import { kindLabel } from "../../shared/provenance/origin-model";
 import { dayBars, largestListed } from "./facts-model";
@@ -62,8 +62,9 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
     <div className={styles.facts} role="region" aria-label={text.factsLabel}>
       <Section icon={icon(PencilIcon)} title={text.origin}>
         {facts === null ? null : facts.origin.kind !== "ok" ? <Unavailable />
-          : facts.origin.rows.length === 0 ? <p className={styles.muted}>{text.originEmpty}</p>
-          : <dl className={styles.legend}>{facts.origin.rows.map((r) => <Row key={r.origin} label={kindLabel(r.origin)} value={ruleValue(r)} />)}</dl>}
+          : facts.origin.rows.length === 0 ? <p className={styles.muted}>{noComparisonLine(facts.origin, text.originEmpty)}</p>
+          : <><dl className={styles.legend}>{facts.origin.rows.map((r) => <Row key={r.origin} label={kindLabel(r.origin)} value={ruleValue(r)} />)}</dl>
+            {rulesLine(facts.origin) !== null && <p className={styles.muted}>{rulesLine(facts.origin)}</p>}</>}
       </Section>
       <Section icon={icon(PathIcon)} title={text.pathTitle}
         extra={facts?.path.kind === "ready" ? countHr(facts.path.count, "verzija", "verzije", "verzija") : undefined}>

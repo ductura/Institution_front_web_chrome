@@ -3,9 +3,8 @@
 // "Prati promjene" (REP-5): opened by a click or Enter on a paragraph of the sheet, in the rows of the prototype's dialogs.
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
-import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 import { nodeText } from "@/components/replay/replay-view";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { FindMoment } from "./FindMoment";
 import { SentenceTrail } from "./SentenceTrail";
@@ -52,7 +51,7 @@ export function ParagraphDialog({ ordinal, links, trail, without, changes, isSco
   links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
-  trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
+  trail?: Omit<ComponentProps<typeof SentenceTrail>, "onJump">;
   ordinal: number | null; changes: readonly ParagraphChange[];
   /** This paragraph is the one already replayed alone, so only the way back is offered. */
   isScoped: boolean;

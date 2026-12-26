@@ -22,6 +22,7 @@
 .layout .event span {min-width:0}
 .layout .event time {font-size:var(--fs-ui)}
 .line {margin-bottom:20px}
+.links {display:flex;flex-wrap:wrap;gap:0 24px}
 .line {
   display:flex;
   align-items:center;
@@ -57,7 +58,7 @@
 .row:last-child {border-bottom:1px solid var(--rule-2)}
 .row::-webkit-details-marker {display:none}
 .row b { font:450 1.85rem/1 var(--ff-display);font-variant-numeric:tabular-nums }
-.row i { font:500 1.25rem/1 var(--ff-ui);color:var(--ink-2) }
+.row i { font:500 1.25rem/1 var(--ff-ui);color:var(--course-gold) }
 .due[open] i {transform:rotate(180deg)}
 .layout :where(section:not(.catalogue)) small {display:block;color:var(--ink-2);font:400 var(--fs-ui)/1.45 var(--ff-ui);margin-top:4px}
 .choice {
@@ -131,7 +132,7 @@ dialog:has(.compose) > header h2 {font:var(--fw-heading, 480) 1.65rem/1.2 var(--
 .course span small {display:block;margin-top:4px;color:var(--ink-2);font:400 var(--fs-ui)/1.4 var(--ff-ui)}
 .course:last-of-type {border-bottom:1px solid var(--rule-2)}
 .course i {font-style:normal}
-.course > i {font-size:1.28rem;color:var(--ink-2)}
+.course > i {font-size:1.28rem;color:var(--course-gold)}
 /* Rows stay calm under the pointer: no grey band, only the title and the arrow answer. */
 .layout :is(a,summary):hover,.choice:hover,.course:hover {background-color:transparent}
 .course:is(:hover,:focus-visible) > span {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}

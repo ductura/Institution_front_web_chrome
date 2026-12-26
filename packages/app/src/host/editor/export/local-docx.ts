@@ -14,6 +14,7 @@ import {
   SAFE_LINK, citer, endsWithLiterature, labelsOf, listPlaces, nodesOf, xmlSafe, type ExportDocument, type Labels, type ListPlace,
 } from "./local-model";
 import { localExportText as t } from "./messages.hr";
+import { everyRowFits } from "./table-fit";
 
 export type LocalImage = {
   readonly bytes: Uint8Array; readonly mediaType: "image/png" | "image/jpeg";
@@ -58,6 +59,7 @@ type Ctx = {
   readonly media: { name: string; data: Uint8Array }[];
   readonly notes: Set<ExportNote>;
   textWidth: number;
+  textHeight: number;
 };
 
 function relation(ctx: Ctx, type: string, target: string, external = false): string {
@@ -99,6 +101,7 @@ function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): 
 const MATH_FONT = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
 
 function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string {
+  const cites = ctx.cite.inBlock(children);
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
@@ -115,7 +118,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         return run(text ?? t.brokenReference, extra);
       }
       case "citation": {
-        const text = ctx.cite.inText(c.sourceId, c.locator);
+        const text = cites.get(c) ?? null;
         if (text === null) ctx.notes.add("broken-citation");
         return run(text ?? t.brokenCitation, extra);
       }
@@ -133,8 +136,8 @@ function caption(name: string, number: number, title: string | undefined, keepNe
 }
 const sourceOf = (source: string | undefined): string => (source ? styled("Caption", run(sourceLine(source))) : "");
 
-/** Three lines and no vertical ones, as on the sheet (table-sheet.css): above, under the heading row and below. */
-const line = (side: "top" | "bottom"): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
+/** A line around every cell, or the three a faculty asks for, as on the sheet (table-sheet.css). */
+const line = (side: string): string => `<w:${side} w:val="single" w:sz="4" w:color="000000"/>`;
 
 function table(node: TableNode, ctx: Ctx): string {
   const columns = Math.max(1, ...node.rows.map((r) => r.length));
@@ -152,6 +155,15 @@ function table(node: TableNode, ctx: Ctx): string {
       })
     : Array<number>(columns).fill(Math.floor(tableWidth / columns));
   const gridWidth = (from: number, span: number) => gridWidths.slice(from, from + span).reduce((sum, width) => sum + width, 0);
+  const three = ctx.captions.tableLines === "three";
+  // The first row is never marked: under a caption that stays with it LibreOffice can leave out the row after it. Its
+  // paragraphs keep their lines together instead.
+  const whole = everyRowFits(node, gridWidth, ctx.textHeight);
+  // With an area merged over rows, LibreOffice can lose text for the sake of a repeated heading row.
+  const repeats = node.header && !node.merges?.some((m) => m.rowSpan > 1);
+  // LibreOffice may lose subsequent rows when the first body row below a
+  // repeated heading exactly fills the page. Only keep its text lines together.
+  const firstWhole = repeats ? 2 : 1;
   const rows = node.rows.map((row, r) => {
     let cells = "";
     for (let c = 0; c < columns;) {
@@ -160,26 +172,29 @@ function table(node: TableNode, ctx: Ctx): string {
       const origin = !merge || (merge.row === r && merge.column === c);
       const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color
         ?? (node.header && r === 0 ? node.headerFill : undefined)
-        ?? (node.stripes && r > 0 && r % 2 === 0 ? "#f2f2f2" : undefined);
+        ?? (node.stripes && r % 2 === (node.header ? 0 : 1) && r > 0 ? "#f2f2f2" : undefined);
       // A covered cell is empty in a valid table; text found there is still written, never dropped.
       const text = merge ? row.slice(c, c + span).filter(Boolean).join(" ") : row[c] ?? "";
       const vertical = merge && merge.rowSpan > 1 ? `<w:vMerge w:val="${merge.row === r ? "restart" : "continue"}"/>` : "";
       // A merged heading cell carries the line in the last row it reaches.
-      const underHeading = node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
+      const underHeading = three && node.header && (merge?.row ?? r) === 0 && r === (merge ? merge.row + merge.rowSpan - 1 : 0);
       cells += `<w:tc><w:tcPr><w:tcW w:w="${gridWidth(c, span)}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}${vertical}${underHeading ? `<w:tcBorders>${line("bottom")}</w:tcBorders>` : ""}`
         + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill.slice(1).toUpperCase()}"/>` : ""}</w:tcPr>`
-        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : "")}</w:tc>`;
+        + `${styled("TableText", origin || text ? run(text, node.header && r === 0 ? "<w:b/>" : "") : "", (whole && r < firstWhole ? "<w:keepLines/>" : "") + (node.columnAligns?.[c] && node.columnAligns[c] !== "left" ? `<w:jc w:val="${node.columnAligns[c]}"/>` : ""))}</w:tc>`;
       c += span;
     }
     const minHeight = node.rowHeights?.[r] ?? 0;
-    const props = (minHeight > 0 ? `<w:trHeight w:val="${minHeight * 20}" w:hRule="atLeast"/>` : "") + (node.header && r === 0 ? "<w:tblHeader/>" : "");
+    const props = (whole && r >= firstWhole ? "<w:cantSplit/>" : "")
+      + (minHeight > 0 ? `<w:trHeight w:val="${minHeight * 20}" w:hRule="atLeast"/>` : "") + (repeats && r === 0 ? "<w:tblHeader/>" : "");
     return `<w:tr>${props ? `<w:trPr>${props}</w:trPr>` : ""}${cells}</w:tr>`;
   }).join("");
-  const borders = line("top") + line("bottom");
+  const borders = (three ? ["top", "bottom"] : ["top", "left", "bottom", "right", "insideH", "insideV"]).map(line).join("");
   const grid = gridWidths.map((width) => `<w:gridCol w:w="${width}"/>`).join("");
+  // Widths the student set stay as set, as on the printed page; without this Word refits the columns to their text.
+  const fixed = node.columnWidths || node.widthPercent !== undefined ? '<w:tblLayout w:type="fixed"/>' : "";
   const below = ctx.captions.table === "below";
   const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
-  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders>${fixed}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {
@@ -332,7 +347,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
   const margins = input.marginsCm ?? DEFAULT_MARGINS;
   const ctx: Ctx = {
     labels: labelsOf(doc), cite: citer(doc, citations), images: input.images ?? new Map(),
-    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, captions: input.captions ?? USUAL_CAPTIONS,
+    footnotes: [], rels: [], media: [], notes: new Set(), textWidth: 0, textHeight: 0, captions: input.captions ?? USUAL_CAPTIONS,
   };
   for (const type of ["styles", "numbering", "footnotes"] as const) relation(ctx, type, `${type}.xml`);
   const footer = relation(ctx, "footer", "footer1.xml");
@@ -361,6 +376,7 @@ export async function buildDocx(input: DocxInput): Promise<DocxResult> {
     nodesOf(doc).forEach((node, i) => {
       turn((node.type === "table" || node.type === "image") && node.landscape);
       ctx.textWidth = widthOf(landscape);
+      ctx.textHeight = (landscape ? PAGE.width : PAGE.height) - twips(margins.top) - twips(margins.bottom);
       body += block(node, places[i]!, lists.ids[i]!, ctx);
     });
     literature = ctx.cite.entries();

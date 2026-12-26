@@ -23,6 +23,8 @@ export const SEARCH_MAX = 600;
 export type PdfPage = { readonly picture: ProofPicture; readonly runs: readonly TextRun[] };
 export type PdfPages = {
   readonly count: number;
+  /** Only the document title, never the filename, author or remaining metadata. */
+  readonly title?: () => Promise<string | null>;
   readonly page: (n: number) => Promise<PdfPage>;
   /** The text runs of page n without drawing it (the search through pages). */
   readonly text: (n: number) => Promise<readonly TextRun[]>;
@@ -71,6 +73,11 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfPages> {
   const clampPage = (n: number) => Math.min(doc.numPages, Math.max(1, Math.trunc(n)));
   return {
     count: doc.numPages,
+    title: async () => {
+      const { info, metadata } = await doc.getMetadata();
+      const value: unknown = metadata?.get("dc:title") || ("Title" in info ? info.Title : null);
+      return typeof value === "string" ? value : null;
+    },
     page: async (n) => {
       const page = await doc.getPage(clampPage(n));
       const viewport = page.getViewport({ scale: RENDER_SCALE });

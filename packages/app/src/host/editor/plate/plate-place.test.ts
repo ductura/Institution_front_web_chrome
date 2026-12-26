@@ -33,11 +33,56 @@ describe("where the plate of an object stands", () => {
   it("opens its menus away from the object, and goes along the tools with the arrows of its direction", () => {
     const plate = { left: 316, top: 430, right: 358, bottom: 670 }, tool = { left: 320, top: 460, right: 354, bottom: 492 };
     const size = { width: 220, height: 160 }, viewport = { width: 1440, height: 900 };
-    expect(plateMenuPlace(tool, plate, true, size, viewport)).toEqual({ x: 90, y: 460 });
-    expect(plateMenuPlace(tool, { ...plate, left: 34, right: 76 }, true, size, viewport)).toEqual({ x: 82, y: 460 });
-    expect(plateMenuPlace(tool, plate, false, size, viewport)).toEqual({ x: 320, y: 264 });
+    expect(plateMenuPlace(tool, plate, true, size, viewport)).toEqual({ x: 90, y: 460, scroll: 0 });
+    expect(plateMenuPlace(tool, { ...plate, left: 34, right: 76 }, true, size, viewport)).toEqual({ x: 82, y: 460, scroll: 0 });
+    expect(plateMenuPlace(tool, plate, false, size, viewport)).toEqual({ x: 320, y: 264, scroll: 0 });
     expect(plateMoveTarget(6, 7, "ArrowDown", true)).toBe(0);
     expect(plateMoveTarget(0, 7, "ArrowRight", true)).toBeNull();
     expect(plateMoveTarget(0, 7, "ArrowLeft", false)).toBe(6);
+  });
+
+  describe("a menu too wide for the left side leaves in sight what it acts on", () => {
+    const plate = { left: 317, top: 400, right: 359, bottom: 640 }, tool = { left: 320, top: 500, right: 354, bottom: 532 };
+    const size = { width: 340, height: 214 }, viewport = { width: 1440, height: 900 };
+    const at = (objectTop: number, objectBottom: number, chosenTop: number) => plateMenuPlace(tool, plate, true, size, viewport, {
+      object: { left: 381, right: 960, top: objectTop, bottom: objectBottom }, chosen: { left: 381, right: 574, top: chosenTop, bottom: chosenTop + 24 }, ceiling: 126, floor: 857,
+    });
+    it("under the object, or over it when there is no room under", () => {
+      expect(at(400, 560, 450)).toEqual({ x: 365, y: 566, scroll: 0 });
+      expect(at(640, 780, 660)).toEqual({ x: 365, y: 420, scroll: 0 });
+    });
+    it("on a tall object under or over the chosen cells", () => {
+      expect(at(130, 880, 300)).toEqual({ x: 365, y: 330, scroll: 0 });
+      expect(at(130, 880, 800)).toEqual({ x: 365, y: 580, scroll: 0 });
+    });
+    it.each([[1300, 1500], [845, 1500], [-400, 1500], [90, 1500]])("brings chosen cells that are out of sight (%i) back into it, and never opens over them or out of the window", (chosenTop, bottom) => {
+      const { y, scroll } = at(-600, bottom, chosenTop);
+      const now = { top: chosenTop - scroll, bottom: chosenTop + 24 - scroll };
+      expect(now.top).toBeGreaterThanOrEqual(126);
+      expect(now.bottom).toBeLessThanOrEqual(857);
+      expect(now.bottom <= y || now.top >= y + size.height).toBe(true);
+      expect(y).toBeGreaterThanOrEqual(6);
+      expect(y + size.height).toBeLessThanOrEqual(894);
+    });
+    it("leaves cells that fill the whole stage where they are", () => {
+      expect(plateMenuPlace(tool, plate, true, size, viewport, { object: { left: 381, right: 960, top: 0, bottom: 1500 }, chosen: { left: 381, right: 574, top: 0, bottom: 1500 }, ceiling: 126, floor: 857 }).scroll).toBe(0);
+    });
+    it("lifts the sheet only when neither has the room", () => {
+      const low = { width: 1440, height: 420 };
+      const { y, scroll } = plateMenuPlace(tool, plate, true, size, low, { object: { left: 381, right: 960, top: 130, bottom: 410 }, chosen: { left: 381, right: 574, top: 200, bottom: 224 }, ceiling: 126, floor: 380 });
+      expect(y).toBe(200);
+      expect(200 - scroll).toBeGreaterThanOrEqual(126);
+      expect(224 - scroll).toBeLessThanOrEqual(y);
+    });
+  });
+
+  it("over a lying plate the sheet goes up until the object is above the menu, but no farther than the chosen cells", () => {
+    const plate = { left: 26, top: 730, right: 364, bottom: 780 }, tool = { left: 255, top: 733, right: 314, bottom: 777 };
+    const place = (bottom: number, chosenTop: number) => plateMenuPlace(tool, plate, false, { width: 340, height: 252 }, { width: 390, height: 844 }, {
+      object: { left: 26, right: 348, top: 470, bottom }, chosen: { left: 26, right: 130, top: chosenTop, bottom: chosenTop + 27 }, ceiling: 102, floor: 726,
+    });
+    expect(place(640, 560)).toEqual({ x: 44, y: 472, scroll: 174 });
+    expect(place(460, 420)).toEqual({ x: 44, y: 472, scroll: 0 });
+    expect(place(2000, 560).scroll).toBe(452);
   });
 });

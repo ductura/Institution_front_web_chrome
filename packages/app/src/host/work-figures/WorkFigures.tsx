@@ -16,6 +16,7 @@ import type { N10Note, SummaryDetails } from "../teacher/n10/model";
 import { momentsOf, unlistedOf } from "../teacher/work-origin/moments";
 import Talk from "../teacher/work-origin/Talk";
 import TextOrigin from "../teacher/work-origin/TextOrigin";
+import { RecordLimits } from "../shared/record-limits/RecordLimits";
 import type { ReplayOrigin } from "../shared/replay-entry/entry";
 import { readMarkedText } from "../shared/provenance/text-read";
 import WorkShare from "../teacher/n06/WorkShare";
@@ -88,6 +89,7 @@ export function SubmittedFigures({ documentId, assignmentId, submittedAt, replay
           submittedAt={submittedAt} replayHref={replayHref} compareHref={null} />
       </section>
     </details>
+    <div className={styles.figures}><RecordLimits /></div>
   </>;
 }
 
@@ -97,5 +99,6 @@ export function DraftFigures({ documentId, assignmentId, replayHref }: { documen
   return <>
     <Figures documentId={documentId} assignmentId={assignmentId} summary={summary} replayHref={replayHref} replayOrigin="work" />
     <div className={styles.figures}><WorkShare documentId={documentId} folded /></div>
+    <div className={styles.figures}><RecordLimits /></div>
   </>;
 }

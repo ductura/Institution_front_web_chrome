@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, LinkArrow, PanelTabs, Select } from "@ductura/ui";
+import { LinkArrow, PanelTabs, RowAction, Select } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -10,6 +10,8 @@ import { confirmReview, inspect, type Check } from "./review";
 import { createApi } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
+// The editor's writing face, by that name.
+import "../../submitted/uzor/fontovi.css";
 import { ProcessSummaryView } from "../../../../../../src/components/summary/ProcessSummaryView";
 import { bySurname, fullName, textRuns, type FastPathRecord, type FastPathStudent } from "../../../../../../src/components/teacher/fast-path";
 import { readFastPath } from "../../../../../../src/components/teacher/fast-path/read";
@@ -59,14 +61,17 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
     setChosen(tasks.some((o) => o.value === current) ? current : "");
   }, [tasks, current]);
   if (tasks.length === 0) return null;
+  const open = () => {
+    if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
+  };
   return (
     <form className={styles.chooser} onSubmit={(event) => {
       event.preventDefault();
-      if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
+      open();
     }}>
       <Select label={t.task} value={chosen} options={[...tasks]} placeholder={listed ? undefined : fp.pickAssignment}
         onChange={(event) => setChosen(event.target.value)} />
-      <div className="acts"><Button type="submit">{t.open}</Button></div>
+      <RowAction onClick={open}>{t.open}</RowAction>
     </form>
   );
 }
@@ -80,7 +85,7 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
   const assignmentId = asked ?? (tasks?.[0]?.value ?? null);
   if (assignmentId === null) {
     return (
-      <TeacherFrame align="start" title={t.title} lead={t.lead}>
+      <TeacherFrame compact align="start" title={t.title} lead={t.lead}>
         <section className="card"><p className="note" role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
       </TeacherFrame>
     );
@@ -103,7 +108,7 @@ function AssignmentFastPath({ assignmentId, student, read, chooser }: {
     retry();
   }, [assignmentId, retry]);
   return (
-    <TeacherPage align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
+    <TeacherPage compact align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
       notice={chooser} ready={(students) => <FastPathBody key={assignmentId} assignmentId={assignmentId} student={student} students={students} hrefOf={(path) => appHref(base, path)} />} />
   );
 }
@@ -164,6 +169,8 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
           <a key={s.id} ref={s.id === current.id ? selected : undefined} href="#brz-put-student" aria-current={s.id === current.id ? "true" : undefined}
             onClick={(event) => { event.preventDefault(); setChosenId(s.id); }}>
             <strong>{fullName(s)}</strong><span data-work={s.work}>{marked.has(s.id) && <em aria-label={t.marked}>✓ </em>}{stateText(s)}</span>
+            {/* The arrow keeps its place in every row, so the states stay in one column. */}
+            <span className={styles.arrow} aria-hidden="true">{s.id === current.id && <LinkArrow />}</span>
           </a>
         ))}
         <p className="meta">{fp.orderNote}</p>
@@ -176,10 +183,14 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
             <span>{index + 1} / {sorted.length}</span>
           </div>
           {step(sorted[index + 1], t.next, 1)}
+        </div>
+        {/* The main action is the work itself; the mark beside it is text. */}
+        <div className={styles.actions}>
+          {work && <a className={styles.openWork} href={hrefOf(work)}>{fp.openWork}</a>}
           {persistent && assignmentId ? <Review key={documentId} assignmentId={assignmentId} student={current} update={updateMark} />
             : current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
             onClick={() => updateMark(current.id, !marked.has(current.id))} aria-describedby="brz-put-note">
-            {marked.has(current.id) ? t.marked : t.mark}
+            {marked.has(current.id) ? t.marked : t.mark}<LinkArrow />
           </button>}
         </div>
         {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
@@ -192,7 +203,6 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
             else if (old.get(documentId) === drafts.get(documentId)) next.delete(documentId);
             return next;
           })} />}
-        {work && <div className={styles.actions}><a className="btn" href={hrefOf(work)}>{fp.openWork}</a></div>}
       </section>
     </div>
   );
@@ -200,8 +210,9 @@ export function FastPathBody({ students, hrefOf, assignmentId, student }: { assi
 
 function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   const text = (
+    <>
+    <p className={styles.byline}>{fp.textLabel}, {fullName(student)}</p>
     <article className={styles.document} aria-label={fp.textLabel}>
-      <div className={styles.byline}>{fp.textLabel}, {fullName(student)}</div>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
@@ -209,6 +220,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
         return <p key={i}>{run.texts[0]}</p>;
       })}
     </article>
+    </>
   );
   // The shared tabs (Daniel 4 Dec 2026): the open tab's pill slides, as everywhere else in the app.
   const summary = (
@@ -266,5 +278,6 @@ function Review({ assignmentId, student, update }: {
     {check === "loading" ? "Provjera oznake…" : check === "saving" ? "Spremanje…" :
       check === "stale" ? "Rad se promijenio. Ponovno otvorite zadatak." :
       check === "unavailable" ? "Provjeri oznaku ponovno" : done ? t.marked : t.mark}
+    {!done && (check === "unavailable" || typeof check === "object") && <LinkArrow />}
   </button>;
 }

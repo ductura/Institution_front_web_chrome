@@ -1,4 +1,4 @@
-// ED-CIJELI: the editor side of the Umetni items Tablica, Prijelom stranice and Inačica odlomka, and of Marker.
+// ED-CIJELI: the editor side of the Umetni items Prijelom stranice and Inačica odlomka, and of Marker.
 // Everything here is a command over the v4 schema (a v3 sheet has none of these nodes); nothing is stored by itself,
 // the work's ordinary save path writes the document.
 import type { Editor } from "@tiptap/core";
@@ -36,14 +36,6 @@ function emptySlot(editor: Editor, at = afterBlock(editor)) {
   return editor.chain().focus().insertContentAt(at, { type: "paragraph" }).setTextSelection(at + 1);
 }
 
-export type TableDraft = { rows: string[][]; header?: boolean; stripes?: boolean; landscape?: boolean; title?: string; source?: string };
-
-/** What features.js insPrikaz inserts: two by two empty cells, the source "izrada autora". */
-export const DEFAULT_TABLE: TableDraft = { rows: [["", ""], ["", ""]], header: true, stripes: false, landscape: false, source: "izrada autora" };
-
-export function insertTable(editor: Editor, table: TableDraft = structuredClone(DEFAULT_TABLE)): boolean {
-  return emptySlot(editor).insertTable(table).run();
-}
 export function insertPageBreakAfter(editor: Editor, target?: ManualBreak): boolean {
   if (editor.isDestroyed || !editor.isEditable || !editor.schema.nodes.pageBreak) return false;
   if (target) {
@@ -82,13 +74,6 @@ export function removeManualBreak(editor: Editor, target: ManualBreak): boolean 
   const node = target.doc.nodeAt(target.at);
   if (node?.type.name !== "pageBreak" || target.doc.childCount === 1) return false;
   return editor.commands.deleteRange({ from: target.at, to: target.at + node.nodeSize });
-}
-
-/** The table the selection holds, as the dialog edits it; null when the selection is not a table. */
-export function selectedTable(editor: Editor | null): Record<string, unknown> | null {
-  if (!editor || editor.isDestroyed) return null;
-  const { selection } = editor.state;
-  return selection instanceof NodeSelection && selection.node.type.name === "table" ? { ...selection.node.attrs } : null;
 }
 
 /** A second version of the paragraph under the caret, sharing its group (features.js insVar); false when it cannot. */

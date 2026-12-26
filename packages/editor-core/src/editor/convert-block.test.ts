@@ -16,7 +16,7 @@ import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
 import { commentHighlightKey, commentHighlightPlugin } from "./comment-anchor";
-import { convertTargets, currentKind, planConversion as planWith, type ConvertTarget, type OriginIn } from "./convert-block";
+import { convertTargets, currentKind, planConversion as planWith, type ConvertTarget, type OriginIn, type Separator } from "./convert-block";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV4, canonicalToTiptapV5 } from "./interop-v4";
 import { createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "./schema";
@@ -24,7 +24,7 @@ import { createEditorExtensions, createEditorExtensionsV2, createEditorExtension
 const context = { documentId: "rad-ogledni", sessionId: "sesija-ogledna", segmentId: "segment-ogledni", evidenceProfileId: "profil-ogledni", sequenceFrom: 1, predecessorSegmentHash: null };
 
 /** Every text here is typed, unless a test says otherwise. */
-const planConversion = (state: EditorState, target: ConvertTarget, origin: OriginIn = () => "typed") => planWith(state, target, origin);
+const planConversion = (state: EditorState, target: ConvertTarget, origin: OriginIn = () => "typed", separator?: Separator) => planWith(state, target, origin, separator);
 
 function open(version: 4 | 5 = 4) {
   const zero = version === 4 ? revisionZeroDocumentV4() : revisionZeroDocumentV5();
@@ -165,6 +165,22 @@ describe("what a conversion cannot carry", () => {
     expect(planConversion(state, "quote", () => "other")).toMatchObject({ blocked: null });
   });
 
+  it("finds what stands between the columns: a tab, a |, a semicolon in every line, or nothing", () => {
+    const split = (lines: string[], asked?: Separator) => {
+      const sheet = open();
+      sheet.lines(...lines);
+      sheet.editor.commands.selectAll();
+      const plan = planConversion(sheet.editor.state, "table", () => "typed", asked);
+      return plan.blocked === null ? plan.split : plan;
+    };
+    expect(split(["Grad\tBroj; opis", "Zadar\t2 | 3"])).toEqual({ separator: "tab", rows: [["Grad", "Broj; opis"], ["Zadar", "2 | 3"]] });
+    expect(split(["Grad | Broj", "Zadar; 2"])).toEqual({ separator: "pipe", rows: [["Grad", "Broj"], ["Zadar; 2", ""]] });
+    expect(split(["Grad; Broj", "Zadar; 2"])).toEqual({ separator: "semicolon", rows: [["Grad", "Broj"], ["Zadar", "2"]] });
+    expect(split(["Obična rečenica; s dodatkom.", "Druga rečenica."])).toEqual({ separator: "line", rows: [["Obična rečenica; s dodatkom."], ["Druga rečenica."]] });
+    expect(split(["Grad; Broj", "Zadar; 2"], "line")).toEqual({ separator: "line", rows: [["Grad; Broj"], ["Zadar; 2"]] });
+    expect(split([""])).toEqual({ blocked: "nothing" });
+  });
+
   it("leaves one empty paragraph where a table held no text", () => {
     const sheet = open();
     sheet.lines("a |");
@@ -177,10 +193,9 @@ describe("what a conversion cannot carry", () => {
     expect(sheet.editor.state.selection.$from.parent.type.name).toBe("paragraph");
   });
 
-  it("is refused without a |, on a picture and for the kind the block already has", () => {
+  it("is refused on a picture and for the kind the block already has", () => {
     const sheet = open();
     sheet.lines("Obična rečenica");
-    expect(sheet.to("table")).toBe("separator");
     expect(sheet.to("paragraph")).toBe("nothing");
     sheet.editor.commands.insertImage({});
     sheet.pick("image");

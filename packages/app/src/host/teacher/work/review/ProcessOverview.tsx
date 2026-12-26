@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { readAssistantMatch, type MatchCall } from "../../../shared/provenance/contract";
 import type { MatchRead } from "../../../shared/provenance/match-model";
 import { Kv } from "../../../shared/work-page/WorkPage";
-import { assistantTransfers, sessionsCount } from "../../n10/model";
+import { assistantTransfers, noComparisonLine, rulesLine, sessionsCount } from "../../n10/model";
 import { matchPart, matchShareLine, partOf, ruleLines, type Outcome, type Part } from "./model";
 import type { ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
@@ -98,8 +98,9 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
         </>}
       </PartBlock>
       <PartBlock id="pg-rules" title={t.rulesHeading} part={rules} onRetry={retryRules}>
-        {(rows) => rows.length === 0 ? <p className="meta">{t.rulesNone}</p> : <>
-          <ul>{ruleLines(rows).map((line) => <li key={line}>{line}</li>)}</ul>
+        {(c) => c.rows.length === 0 ? <p className="meta">{noComparisonLine(c, t.rulesNone)}</p> : <>
+          <ul>{ruleLines(c.rows).map((line) => <li key={line}>{line}</li>)}</ul>
+          {rulesLine(c) !== null && <p className="meta">{rulesLine(c)}</p>}
           <p className="meta">{t.rulesNote}</p>
         </>}
       </PartBlock>

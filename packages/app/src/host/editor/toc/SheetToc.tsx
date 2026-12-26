@@ -59,7 +59,15 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
 /** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
 function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
   function show(caption: HTMLElement, label: string, item: SheetTocPrikaz) {
-    const text = captionText(label, item);
+    // Its words are being written (caption/caption-inline.ts): only the number before them follows the work.
+    const written = caption.querySelector("[data-caption-edit]");
+    if (written) {
+      const number = `${label} ${item.n}. `;
+      if (written.previousSibling && written.previousSibling.textContent !== number) written.previousSibling.textContent = number;
+      return;
+    }
+    // The sheet writes the pale "Naslov tablice" after the number itself (table-view.ts); it is no text of the caption.
+    const text = !item.title && caption.hasAttribute("data-empty-caption") ? `${label} ${item.n}.` : captionText(label, item);
     if (caption.textContent !== text) caption.textContent = text;
     if (caption.hidden) caption.hidden = false;
     if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";

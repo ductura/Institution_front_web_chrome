@@ -5,13 +5,15 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { replayLink } from "../../shared/replay-entry/entry";
+import { ProcessPerspective } from "../../../../../../src/components/summary/ProcessPerspective";
+import { overviewHr } from "../../../../../../src/components/summary/ProcessSummaryView.messages.hr";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../../shared/work-page/WorkPage";
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
   assistantAnchor, assistantTransfers, at, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
-  period, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type ThresholdRow,
+  period, rulesLine, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type FacultyComparison,
   type ThresholdState,
 } from "./model";
 import { leafOf } from "../../student/home/taskCard";
@@ -34,14 +36,13 @@ function Jump({ id, anchors }: { id: string; anchors: ReadonlySet<string> }) {
   return <a href={`#${id}`} onClick={(event) => { event.preventDefault(); jump(id); }}>{text.jump}</a>;
 }
 
-const Observed = () => <Tag>{text.observed}</Tag>;
 const Unavailable = () => <p className="meta">{text.unavailable}</p>;
 
-/** `.sb-state` of the prototype's `summary()`: a ruled section whose heading row carries the "zabilježeno" tag. */
-function Section({ title, observed = true, children }: { title: string; observed?: boolean; children: ReactNode }) {
+/** `.sb-state` of the prototype's `summary()`: a ruled section whose heading row says how the fact is known (R-27). */
+function Section({ title, basis = "observed", children }: { title: string; basis?: "observed" | "derived" | "declared" | null; children: ReactNode }) {
   return (
     <section className={`${styles.state} ${local.roomy}`}>
-      {observed ? <div className={styles.ev}><h2>{title}</h2><Observed /></div> : <h2>{title}</h2>}
+      {basis ? <div className={styles.ev}><h2>{title}</h2><Tag>{text[basis]}</Tag></div> : <h2>{title}</h2>}
       {children}
     </section>
   );
@@ -57,7 +58,7 @@ function Entry({ slot, from, line, note, jump }: { slot: number; from: string; l
 
 function NotesSection({ notes }: { notes: readonly N10Note[] | undefined }) {
   return (
-    <Section title={text.notesTitle} observed={false}>
+    <Section title={text.notesTitle} basis={notes?.length ? "declared" : null}>
       {notes === undefined ? <Unavailable /> : notes.length === 0 ? <p>{text.notesEmpty}</p> : (
         <>
           <TaskCardList label={text.notesTitle}>{notes.map((note) => (
@@ -80,14 +81,17 @@ const KIND_LABEL: Record<ThresholdKind, string> = {
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 
 /** P-1 rule 12: one of three labels per kind, in the order of the closed list, no ranking; X and Y beside it when sent (NF-NAS-6B). */
-function FacultyRules({ rows }: { rows: readonly ThresholdRow[] }) {
+function FacultyRules({ comparison }: { comparison: FacultyComparison }) {
+  const { rows } = comparison;
+  const basis = rulesLine(comparison);
   return (
-    <Section title={text.rulesTitle} observed={false}>
-      <p className="note">{text.rulesNotice}</p>
-      <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
+    <Section title={text.rulesTitle} basis="derived">
+      {basis !== null && <p className="note" data-rules-basis>{basis}</p>}
+      {rows.length > 0 && <p className="note">{text.rulesNotice}</p>}
+      {rows.length > 0 && <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
         <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]}
           meta={measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
-      ))}</TaskCardList>
+      ))}</TaskCardList>}
     </Section>
   );
 }
@@ -101,7 +105,7 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
   const transfers = details === null ? null : assistantTransfers(details);
   return (
     <>
-      <p className="meta">{text.intro}</p>
+      <ProcessPerspective initial="teacher" captions={overviewHr.summaryCaptions}>{text.intro}</ProcessPerspective>
       <RecordState read={read} />
       <Section title={text.periodTitle}>
         {span === null ? <Unavailable /> : (
@@ -122,7 +126,7 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
           ))}</TaskCardList>
         </Details>
       </Section>
-      <Section title={text.activeTitle}>
+      <Section title={text.activeTitle} basis={details && "derived"}>
         {details === null ? <Unavailable /> : <Kv label={text.activeLabel(sessionsGenitive(sessions.count))}>{duration(details.activeEditingMinutes)}</Kv>}
         <p className="note">{text.activeNote}</p>
       </Section>
@@ -130,7 +134,7 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
         {versionList === null ? <Unavailable /> : versionList.length === 0 ? <p className="meta">{text.versionsEmpty}</p>
           : <TaskCardList label={text.versionsTitle}>{versionList.map((v) => <TaskCard key={v.revision} as="li" slot={SLOT.versions} title={v.line} />)}</TaskCardList>}
       </Section>
-      <Section title={text.pastesTitle} observed={pastes.listed.length > 0}>
+      <Section title={text.pastesTitle} basis={pastes.listed.length > 0 ? "observed" : null}>
         {pastes.listed.length === 0 ? <p className="meta">{text.pastesEmpty}</p> : (
           <TaskCardList label={text.pastesTitle}>{pastes.listed.map((p, i) => (
             <Entry key={i} slot={SLOT.pastes} from={p.at.from} line={`${segmentLine(p.at)}, ${characters(p.characters)}`}
@@ -139,7 +143,7 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
         )}
         <p className="meta">{text.pastesMeta(charactersGenitive(pastes.listedAboveCharacters))}</p>
       </Section>
-      <Section title={text.assistantTitle} observed={(transfers?.length ?? 0) > 0}>
+      <Section title={text.assistantTitle} basis={(transfers?.length ?? 0) > 0 ? "observed" : null}>
         {transfers === null ? <Unavailable /> : transfers.length === 0 ? <p className="meta">{text.assistantEmpty}</p> : (
           <TaskCardList label={text.assistantTitle}>{transfers.map((t, i) => (
             <Entry key={i} slot={SLOT.assistant} from={t.from} line={segmentLine(t)}
@@ -157,7 +161,7 @@ function Sections({ read, anchors, replayHref }: { replayHref: string | null; re
           : <p>{text.gapsNone}</p>}
       </Section>
       <NotesSection notes={read.notes} />
-      {read.thresholds === undefined ? null : <FacultyRules rows={read.thresholds} />}
+      {read.thresholds === undefined ? null : <FacultyRules comparison={read.thresholds} />}
     </>
   );
 }
@@ -223,7 +227,10 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
   else if (read.kind === "empty") {
     body = (
       <WorkPanel id="pg-h" title={text.title}>
-        <p className="note">{text.empty}</p>
+        <div data-record-state="insufficient">
+          <p role="status"><strong>{text.empty}</strong></p>
+          <p className="note">{text.emptyReason}</p>
+        </div>
         {read.notes === undefined || read.notes.length === 0 ? null : <NotesSection notes={read.notes} />}
       </WorkPanel>
     );

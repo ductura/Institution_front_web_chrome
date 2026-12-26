@@ -4,6 +4,8 @@
 /* ED-45: the ghost text stands in the empty paragraph, takes no room and is never printed; an empty
    alternative keeps a screen reader from reading it as text of the work. */
 .ghost::before { content: attr(data-ghost); content: attr(data-ghost) / ""; float: left; height: 0; pointer-events: none; color: var(--ink-3); font-style: italic; white-space: pre-wrap; text-align: left; }
+/* Content stands below: one line, cut at the edge of the text. The negative margin keeps it from taking room. */
+.ghost[data-ghost-line]::before { height: 1lh; margin-bottom: -1lh; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "Čisti tekst" (Prikaz): the quiet hint stays out of the text. */
 :global(:root[data-clean-text="on"]) .ghost::before { content: none; }
 @media print { .ghost::before { content: none; } }
