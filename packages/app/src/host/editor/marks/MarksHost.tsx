@@ -176,8 +176,15 @@ function CiteViaField({ initial, inner, onSave }: { initial: string; inner: stri
 }
 
 /** Prototype app.js 716/741: "Stranica" with "Spremi"; Enter in the field saves too. */
-function CitePageField({ initial, onSave }: { initial: string; onSave: (page: string) => boolean }) {
+function CitePageField({ initial, focus, onSave }: { initial: string; focus?: boolean; onSave: (page: string) => boolean }) {
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  // The window is hidden until it is placed, and a hidden field takes no focus.
+  useEffect(() => {
+    if (!focus) return;
+    const frame = requestAnimationFrame(() => { field.current?.focus({ preventScroll: true }); field.current?.select(); });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
   const [page, setPage] = useState(initial);
   const [failed, setFailed] = useState(false);
   const save = () => setFailed(!onSave(page));
@@ -185,7 +192,7 @@ function CitePageField({ initial, onSave }: { initial: string; onSave: (page: st
     <div className={styles.note}>
       <label htmlFor={`${id}-page`}>{t.actions.page}</label>
       <div className={styles.viaRow}>
-        <input id={`${id}-page`} value={page} placeholder={t.actions.pageHint} aria-invalid={failed || undefined}
+        <input ref={field} id={`${id}-page`} value={page} placeholder={t.actions.pageHint} aria-invalid={failed || undefined}
           onChange={(e) => { setPage(e.currentTarget.value); setFailed(false); }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />
         <Button size="small" onClick={save}>{t.actions.pageSave}</Button>
@@ -220,7 +227,7 @@ export function MarkActions({ place, more, nextLabel = t.actions.next, editable,
   /** ED-CIJELI (prototype sources2.js): "Citirano prema" of a linked citation; `onSave` is absent where the text cannot be written. */
   via?: { initial: string; inner: string; onSave?: (via: string) => boolean };
   /** Prototype app.js 716: the source's author and year, its title, and the page field with "Ukloni navod" (only where the text can be written). */
-  cite?: { label: string; title: string; page: string; onSavePage?: (page: string) => boolean; onRemove?: () => void;
+  cite?: { label: string; title: string; page: string; editPage?: boolean; onSavePage?: (page: string) => boolean; onRemove?: () => void;
     /** ED-POB-96: the other sources of the work, to point the citation to one of them. */
     others?: readonly { id: string; label: string }[]; onSource?: (id: string) => void;
     /** IDE-R4: the citations that stand one after another here; an action is absent where it would change nothing. */
@@ -232,7 +239,7 @@ export function MarkActions({ place, more, nextLabel = t.actions.next, editable,
     return (
       <>
         {cite ? <><p><b>{cite.label}</b></p>{cite.title !== "" && <p className={styles.muted}>{cite.title}</p>}</> : <p className={styles.entry}>{entry}</p>}
-        {editable && cite?.onSavePage && <CitePageField key={`${place.from}:${cite.page}`} initial={cite.page} onSave={cite.onSavePage} />}
+        {editable && cite?.onSavePage && <CitePageField key={`${place.from}:${cite.page}:${cite.editPage}`} focus={cite.editPage} initial={cite.page} onSave={cite.onSavePage} />}
         <div className={styles.actions}>
           <button type="button" className={styles.lnk} onClick={onShowSource}>{t.actions.showSource}</button>
           {editable && cite?.onRemove && <button type="button" className={styles.lnk} onClick={cite.onRemove}>{t.actions.removeCite}</button>}
@@ -323,7 +330,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // The popover's anchor for Escape's focus return and its outside-click rule: the text itself.
   const anchor = useMemo(() => ({ current: editor && !editor.isDestroyed ? editor.view.dom : null }), [editor]);
   const [legend, setLegend] = useState(false);
-  const [pick, setPick] = useState<{ rect: ClickRect; at: Place[]; cite?: CitePick } | null>(null);
+  const [pick, setPick] = useState<{ rect: ClickRect; at: Place[]; cite?: CitePick; editPage?: boolean } | null>(null);
   // Prototype acad.js 46: a click on a link says where it goes, with "Otvori", "Uredi" and "Ukloni poveznicu".
   const [linkPick, setLinkPick] = useState<{ rect: ClickRect; href: string; from: number; to: number } | null>(null);
   const [linkEdit, setLinkEdit] = useState<{ from: number; to: number; href: string; rect: ClickRect } | null>(null);
@@ -411,7 +418,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
       // ED-132: a citation linked to a source, with no other mark there, says how it will stand in Literatura.
       const cite = hit && at.length === 0 ? linkedCiteAt(editor.state.doc, hit) : null;
       const rect = clickRect(event);
-      if (cite) { setPick({ rect, at: [cite.place], cite }); return; }
+      // ED-POB-02: a double click on a citation goes straight to its page.
+      if (cite) { setPick({ rect, at: [cite.place], cite, editPage: event.detail >= 2 }); return; }
       setPick(at.length ? { rect, at } : null);
     };
     dom.addEventListener("click", onClick);
@@ -565,7 +573,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 onAskSource={() => { const p = pick.at[0]!; setPick(null); askSourceInstead(editor, p); }}
                 entry={pick.cite?.entry}
                 cite={pick.cite ? {
-                  label: pick.cite.label, title: pick.cite.title, page: pick.cite.locator,
+                  label: pick.cite.label, title: pick.cite.title, page: pick.cite.locator, editPage: pick.editPage,
                   ...(editor.isEditable ? {
                     onSavePage: (page: string) => { const tr = setCitationPage(editor.state, pick.cite!.place.from, page); if (!tr) return false; editor.view.dispatch(tr); setPick(null); return true; },
                     ...(run && (run.apart || outOfOrder(run, "name") || outOfOrder(run, "year")) ? { run: {
