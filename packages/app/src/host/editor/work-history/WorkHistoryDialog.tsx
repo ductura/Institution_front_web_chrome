@@ -2,22 +2,30 @@
 
 // ED-16 (NF2-P14): one dialog for the work's history. The list of saved versions ("Verzije rada (n)"),
 // the text of one of them only for reading, and the way to the comparison of two submissions, a window
-// of its own as in the sample (ED-OGL-26). Restoring a version is a separate step (P-15).
-import { useEffect, useState } from "react";
-import { Checkbox, Dialog, DiffView } from "@ductura/ui";
+// of its own as in the sample (ED-OGL-26). While the work may be written, an opened version says what
+// restoring it changes and ends with "Vrati ovu verziju"; that is the one place where a version is restored.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Dialog } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
-import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { restoreMessages } from "../../student/document-history/restore/messages.hr";
+import { restorableVersions } from "../../student/document-history/restore/model";
+import type { Restoring } from "../../student/document-history/restore/use-restore";
+import type { TimeMachinePort } from "../../student/time-machine/model";
+import { useRegion } from "../../settings/region/use-region";
 import { historyReplayLink } from "../../shared/replay-entry/entry";
-import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
+import type { PageFormat } from "@/components/editor/pages/page-format";
+import { savedWork, type WorkBlocks } from "../../shared/work-paper/saved-work";
 import { workHistoryHr as t } from "./messages.hr";
-import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";
-import { historyRows, type HistoryRow } from "./work-history";
+import { versionChange, type VersionChange } from "./version-change";
+import { ChangePaper, TextPaper } from "./VersionPaper";
+import { historyRows, refreshed, withOlder, type HistoryRow, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 
-type List = { readonly rows: readonly HistoryRow[]; readonly more: boolean } | "failed" | "signedOut" | null;
-type Text = VersionText | "loading" | "failed" | "signedOut";
+type List = VersionPages | "failed" | "signedOut" | null;
+type Unread = "loading" | "failed" | "signedOut" | "unreadable";
+type Text = WorkBlocks | Unread;
 type Shown = { readonly row: HistoryRow; readonly text: Text };
 
 export type CopyReaders = keyof typeof t.copyInfo;
@@ -36,37 +44,92 @@ export type WorkHistoryDialogProps = {
   readonly readers?: CopyReaders;
   readonly saveCheckpoint?: (documentId: string, name: string) => Promise<CheckpointResult>;
   /** The text now in the editor; without it a version is not offered for comparison with the current text. */
-  readonly readCurrent?: () => VersionText;
+  readonly readCurrent?: () => WorkBlocks | null;
+  /** The page rules of the work; the sheet of a version has the pages the editor gives it. */
+  readonly format?: PageFormat;
+  /** Only while the work may be written: an opened earlier version can be restored. */
+  readonly restore?: Restoring;
+  /** What else belongs to the work's history, under its lists (imports). */
+  readonly children?: ReactNode;
 };
 
-type Compared = { readonly row: HistoryRow; readonly result: "loading" | "failed" | "signedOut" | "unreadable" | CurrentComparison };
+/** A list read again keeps the older pages already asked for; a read that failed hides the list and says so. */
+const again = (now: List, next: Exclude<List, null>): List =>
+  (now === null || typeof now === "string" || typeof next === "string" ? next : refreshed(now, next));
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent }: WorkHistoryDialogProps) {
+type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionChange };
+
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, children }: WorkHistoryDialogProps) {
+  const { region, date } = useRegion("hr");
   const [list, setList] = useState<List>(null);
   const [attempt, setAttempt] = useState(0);
+  const [older, setOlder] = useState<"idle" | "loading" | "failed" | "done">("idle");
+  const [day, setDay] = useState("");
+  /** Grows when the list starts over (opened again, another work), so an older page asked for before that is dropped. */
+  const session = useRef(0);
+  const doneNote = useRef<HTMLParagraphElement>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [compared, setCompared] = useState<Compared | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
 
+  const readList = useCallback(async (): Promise<Exclude<List, null>> => {
+    try {
+      const read = await port.versions(documentId);
+      return read.kind === "ready" ? { versions: read.versions, more: read.more === true }
+        : read.kind === "signedOut" ? "signedOut" : "failed";
+    } catch {
+      return "failed";
+    }
+  }, [port, documentId]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     let live = true;
+    session.current += 1;
+    setOlder("idle");
+    setDay("");
     setList(null);
     setShown(null);
     setCompared(null);
     setNaming(null);
     setSaveNote(null);
-    void port.versions(documentId)
-      .then((read) => {
-        if (!live) return;
-        setList(read.kind === "ready" ? { rows: historyRows(read.versions, read.more === true), more: read.more === true }
-          : read.kind === "signedOut" ? "signedOut" : "failed");
-      })
-      .catch(() => { if (live) setList("failed"); });
+    void readList().then((next) => { if (live) setList(next); });
     return () => { live = false; };
-  }, [open, documentId, port, attempt]);
+  }, [open, readList, attempt]);
+
+  // A restore made the list older than the server's: it is read again where it stands, the open view stays.
+  const round = restore?.round ?? 0;
+  const seen = useRef(round);
+  useEffect(() => {
+    if (seen.current === round) return undefined;
+    seen.current = round;
+    if (!open) return undefined;
+    let live = true;
+    void readList().then((next) => { if (live) setList((now) => again(now, next)); });
+    return () => { live = false; };
+  }, [open, readList, round]);
+
+  const loadOlder = async () => {
+    if (list === null || typeof list === "string" || port.older === undefined || older === "loading") return;
+    const current = session.current;
+    setOlder("loading");
+    let read: Awaited<ReturnType<TimeMachinePort["versions"]>> = { kind: "unavailable" };
+    try {
+      read = await port.older(documentId, Math.min(...list.versions.map((v) => v.revision)));
+    } catch {
+      // The versions already read stay, and the button asks again.
+    }
+    if (current !== session.current) return;
+    if (read.kind === "signedOut") setList("signedOut");
+    if (read.kind !== "ready") { setOlder("failed"); return; }
+    const page = { versions: read.versions, more: read.more === true };
+    setList((now) => (now === null || typeof now === "string" ? now : withOlder(now, page)));
+    setOlder(page.more ? "idle" : "done");
+  };
+  // The button goes with the last page; the focus goes to what says so, not out of the window.
+  useEffect(() => { if (older === "done") doneNote.current?.focus(); }, [older]);
 
   const savePoint = async () => {
     const name = (naming ?? "").trim();
@@ -79,12 +142,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
       if (done.kind === "saved" || done.kind === "alreadySaved") {
         // The list is read again: a point made after the submission is not listed, so "saved" is said only
         // when the point is there under its name.
-        const read = await port.versions(documentId).catch(() => null);
+        const read = await readList();
         let listed = false;
-        if (read !== null && read.kind === "ready") {
-          const rows = historyRows(read.versions, read.more === true);
-          setList({ rows, more: read.more === true });
-          listed = rows.some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
+        if (typeof read !== "string") {
+          setList((now) => again(now, read));
+          listed = historyRows(read.versions, read.more).some((r) => r.revision === done.revision && r.name === name.slice(0, 80));
         }
         note = done.kind === "alreadySaved" ? { text: t.alreadySaved, ok: true }
           : listed ? { text: t.saved(name.slice(0, 80)), ok: true } : { text: t.savedHidden, ok: true };
@@ -107,7 +169,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     let text: Text;
     try {
       const read = await port.version(documentId, row.revision);
-      text = read.kind === "ready" && read.revision === row.revision ? versionText(read.document)
+      text = read.kind === "ready" && read.revision === row.revision ? savedWork(read.document) ?? "unreadable"
         : read.kind === "signedOut" ? "signedOut" : "failed";
     } catch {
       text = "failed";
@@ -125,9 +187,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
       const read = await port.version(documentId, row.revision);
       if (read.kind !== "ready" || read.revision !== row.revision) result = read.kind === "signedOut" ? "signedOut" : "failed";
       else {
-        const old = versionText(read.document);
+        const old = savedWork(read.document);
         const current = readCurrent();
-        result = old.kind === "ready" && current.kind === "ready" ? compareWithCurrent(old.blocks, current.blocks) : "unreadable";
+        // While the work may be written the change is told the way a restore makes it; otherwise from the version to the text now.
+        result = old === null || current === null ? "unreadable"
+          : restore !== undefined ? versionChange(current, old) : versionChange(old, current);
       }
     } catch {
       result = "failed";
@@ -143,25 +207,55 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     const href = historyReplayLink(replayHref, row.revision);
     return href === null ? null : <a className={`${o.soft} ${styles.link}`} href={href}><OglIcon name="CirclePlay" />{t.replayVersion}</a>;
   };
-  const rows = list !== null && typeof list !== "string" ? list.rows : [];
-  const sent = rows.filter((row) => row.kind === "submission");
-  const copies = rows.filter((row) => row.kind === "checkpoint");
+  const rows = list !== null && typeof list !== "string" ? historyRows(list.versions, list.more, region) : [];
+  // The day only narrows what is listed; the names above are counted over the whole list.
+  const dates = new Map(list !== null && typeof list !== "string" ? list.versions.map((v) => [`${v.kind}${v.revision}`, date(v.savedMinute)]) : []);
+  const dayOf = (row: HistoryRow) => dates.get(`${row.kind}${row.revision}`) ?? "";
+  const days = [...new Set(rows.map(dayOf))];
+  const chosenDay = days.includes(day) ? day : "";
+  const listed = chosenDay === "" ? rows : rows.filter((row) => dayOf(row) === chosenDay);
+  const sent = listed.filter((row) => row.kind === "submission");
+  const copies = listed.filter((row) => row.kind === "checkpoint");
   const rowList = (shownRows: readonly HistoryRow[]) => (
     <ul className={styles.list}>
       {shownRows.map((row) => (
         <li key={row.revision}>
-          <OglEntry icon={row.kind === "submission" ? "FileCheck2" : "FileClock"} title={row.name} small={row.day} onClick={() => void (readCurrent !== undefined ? compare(row) : show(row))} />
+          <OglEntry icon={row.kind === "submission" ? "FileCheck2" : "FileClock"} title={row.name}
+            small={row.restoredFrom === undefined ? row.day : `${row.day}, ${restoreMessages.restoredFrom(row.restoredFrom)}`}
+            onClick={() => { restore?.dismiss(); void (readCurrent !== undefined ? compare(row) : show(row)); }} />
         </li>
       ))}
     </ul>
   );
-  // The header's X closes the dialog; the sample's buttons (retry, back) sit in the body's own foot, not in a Dialog footer.
-  const back = (to: () => void) => <button type="button" className={o.quiet} onClick={to}><OglIcon name="History" />{t.back}</button>;
+  const viewed = shown?.row ?? compared?.row ?? null;
+  // An answer already read in the view goes with it; one that comes after leaving, or about another version, stands on the list.
+  const leave = () => { setShown(null); setCompared(null); if (restore?.busy !== true && restore?.refusal?.from === viewed?.revision) restore?.dismiss(); };
+  // Only an earlier version can be restored; the newest one is already the text of the work.
+  const restorable = restore !== undefined && viewed !== null && list !== null && typeof list !== "string"
+    && restorableVersions(list.versions).some((version) => version.revision === viewed.revision);
+  // The header's X closes the dialog; the sample's buttons (retry, back) sit in the body's own foot. Only the two answers of a
+  // restore stay in view under a long text, in the Dialog's own row.
+  const foot = restorable ? null : <div className={o.foot}><button type="button" className={o.quiet} onClick={leave}><OglIcon name="History" />{t.back}</button></div>;
+  const refused = restore?.refusal;
+  const restored = restore === undefined ? null : <RestoredLabels restore={restore} />;
 
   return (
-    <Dialog open={open} sheet title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose}>
+    <Dialog open={open} sheet {...(viewed !== null ? { wide: "paper" as const } : {})} title={viewed !== null ? t.versionTitle(viewed.name, viewed.day) : t.title} onClose={onClose}
+      actions={restorable && list !== null && typeof list !== "string" ? (
+        <RestoreAnswers restore={restore} row={viewed} onLeave={leave} onRestore={() => {
+          const { revision } = viewed;
+          void restore.run(list.versions, revision).then((made) => {
+            if (!made) return;
+            setShown((now) => (now?.row.revision === revision ? null : now));
+            setCompared((now) => (now?.row.revision === revision ? null : now));
+          });
+        }} />
+      ) : undefined}>
       <OglScope />
-      <div data-work-history>
+      <div className={styles.history} data-work-history>
+        {viewed === null ? restored : null}
+        {viewed === null && refused != null
+          ? <OglNote role={refused.kind === "unchanged" ? "status" : "alert"}>{restoreMessages.notRestored(rows.find((row) => row.revision === refused.from)?.name ?? t.checkpoint(refused.from), restoreMessages.refusal[refused.kind])}</OglNote> : null}
         {list === null ? <p role="status" className={o.empty}>{t.loading}</p>
           : list === "failed" ? (
             <>
@@ -173,21 +267,26 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
           : list === "signedOut" ? <OglNote role="alert">{t.signedOut}</OglNote>
           : shown !== null ? (
             <>
-              <VersionTextView shown={shown} />
-              <div className={o.foot}>
-                {back(() => setShown(null))}
-                {typeof shown.text !== "string" && shown.text.kind === "ready" && replayVersion(shown.row)}
+              <div className={styles.head}>
+                <div className={`${o.flex} ${o.wrap}`}>
+                  {readCurrent === undefined ? null
+                    : <button type="button" className={o.soft} onClick={() => { const { row } = shown; setShown(null); void compare(row); }}><OglIcon name="Columns2" />{t.showChanges}</button>}
+                  {typeof shown.text !== "string" && replayVersion(shown.row)}
+                </div>
               </div>
+              <VersionTextView shown={shown} format={format} />
+              {foot}
             </>
           )
           : compared !== null ? (
             <>
-              <CurrentComparisonView compared={compared} />
-              <div className={o.foot}>
-                {back(() => setCompared(null))}
-                <button type="button" className={o.soft} onClick={() => void show(compared.row)}><OglIcon name="FileText" />{t.showText}</button>
-                {typeof compared.result !== "string" && replayVersion(compared.row)}
-              </div>
+              <CurrentComparisonView compared={compared} restorable={restorable} format={format} tools={(
+                <div className={`${o.flex} ${o.wrap}`}>
+                  <button type="button" className={o.soft} onClick={() => void show(compared.row)}><OglIcon name="FileText" />{t.showText}</button>
+                  {typeof compared.result !== "string" && replayVersion(compared.row)}
+                </div>
+              )} />
+              {foot}
             </>
           )
           : (
@@ -198,17 +297,34 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                 </button>
                 {replay}
               </div>
+              {days.length > 1 ? (
+                <label className={`${o.field} ${styles.day}`}>
+                  <span>{t.dayFilter}</span>
+                  <select value={chosenDay} onChange={(e) => setDay(e.target.value)}>
+                    <option value="">{t.allDays}</option>
+                    {days.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              {list.more ? (
+                <div className={styles.older}>
+                  <OglNote data-older-versions>{t.more}</OglNote>
+                  {older === "failed" ? <OglNote role="alert">{t.olderFailed}</OglNote> : null}
+                  {port.older === undefined ? null
+                    : <button type="button" className={o.soft} aria-disabled={older === "loading"} onClick={() => void loadOlder()}><OglIcon name="History" />{older === "loading" ? t.loading : t.loadOlder}</button>}
+                </div>
+              ) : older === "done" ? <p ref={doneNote} tabIndex={-1} role="status" className={styles.saveNote}>{t.allLoaded}</p> : null}
               {/* The sample's `showVersionHistory`: the sent versions, then the copies: name, save, their list and one note. */}
-              <section className={styles.section} aria-labelledby="work-history-list">
+              <section aria-labelledby="work-history-list">
                 <h3 id="work-history-list">{t.listTitle}</h3>
-                {list.more ? <OglNote data-older-versions>{t.more}</OglNote> : null}
-                {sent.length === 0 ? <div role="status" className={o.empty}>{t.empty}</div> : rowList(sent)}
+                {/* With an older page unread nobody here knows that none was sent; the note above says what is shown. */}
+                {sent.length > 0 ? rowList(sent) : chosenDay === "" && list.more ? null : <div role="status" className={o.empty}>{chosenDay === "" ? t.empty : t.emptyDay}</div>}
               </section>
               {canSave || copies.length > 0 ? (
-                <section className={styles.section} aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>
+                <section aria-labelledby="work-history-copies" data-save-point={canSave ? "" : undefined}>
                   <h3 id="work-history-copies">{t.copiesTitle}</h3>
                   {canSave ? (
-                    <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
+                    <form className={styles.copy} onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
                       <label className={o.field}>
                         <span>{t.copyLabel}</span>
                         <input type="text" placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
@@ -222,50 +338,67 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
                   <OglNote>{t.copyInfo[readers]}</OglNote>
                 </section>
               ) : null}
+              {children}
             </>
           )}
       </div>
     </Dialog>
   );
 }
-function CurrentComparisonView({ compared }: { compared: Compared }) {
-  const { result } = compared;
-  const [onlyChanged, setOnlyChanged] = useState(false);
-  if (result === "loading") return <p role="status" className={o.empty}>{t.compareCurrentLoading}</p>;
-  if (result === "signedOut") return <OglNote role="alert">{t.signedOut}</OglNote>;
-  if (result === "failed") return <OglNote role="alert">{t.compareCurrentFailed}</OglNote>;
-  if (result === "unreadable") return <OglNote role="alert">{t.unreadable}</OglNote>;
+
+/** One line for each restore made on this page: confirmed, waiting for the server, or never marked in the history. */
+function RestoredLabels({ restore }: { restore: Restoring }) {
   return (
-    <article className={styles.compare} aria-label={t.compareCurrentTitle(compared.row.name)} data-current-comparison={compared.row.revision}>
-      <OglNote>{compared.row.day}</OglNote>
-      {result.changed ? (
-        <>
-          <Checkbox label={comparisonHr.onlyChanges} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} />
-          <DiffView parts={onlyChangedParts(result, onlyChanged)} />
-        </>
-      ) : <p role="status" className={o.empty}>{t.compareCurrentNoChanges}</p>}
-    </article>
+    <>
+      {restore.announced === null ? null : <p role="status" className="visually-hidden">{restore.announced}</p>}
+      {restore.restored.length === 0 ? null : (
+        <ul className={styles.list} aria-label={restoreMessages.restoredList}>
+          {restore.restored.map((label) => (
+            <li key={label.at} data-restored-from={label.from} data-confirmed={label.confirmed} data-refused={label.refused === true}>
+              <OglNote>{label.confirmed ? restoreMessages.restoredVersion(label.from)
+                : label.refused ? restoreMessages.restoredRefused(label.from) : restoreMessages.restoredPending(label.from)}</OglNote>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-function VersionTextView({ shown }: { shown: Shown }) {
-  const { text } = shown;
+/** The bar under an opened version. The button is the confirmation; the one sentence gives way to what stands in the restore's way. */
+function RestoreAnswers({ restore, row, onLeave, onRestore }: { restore: Restoring; row: HistoryRow; onLeave: () => void; onRestore: () => void }) {
+  const refusal = restore.refusal?.from === row.revision ? restore.refusal.kind : null;
+  const alert = refusal !== null && refusal !== "unchanged";
+  const said = !restore.online ? restoreMessages.offline : restore.busy ? restoreMessages.restoring
+    : refusal !== null ? restoreMessages.refusal[refusal] : null;
+  return (
+    <>
+      {said === null ? <p className={styles.barNote}>{restoreMessages.note}</p>
+        : <p key={said} role={alert && restore.online && !restore.busy ? "alert" : "status"} className={styles.barNote}>{said}</p>}
+      {/* A restore already sent cannot be called off, so the way out does not say that it is. */}
+      <Button tone="quiet" onClick={onLeave}>{restore.busy ? t.back : restoreMessages.cancel}</Button>
+      <Button busy={restore.busy} disabled={!restore.online} onClick={onRestore}>{refusal === "unavailable" ? restoreMessages.retry : restoreMessages.action}</Button>
+    </>
+  );
+}
+
+function CurrentComparisonView({ compared, restorable, format, tools }: { compared: Compared; restorable: boolean; format: PageFormat | undefined; tools: ReactNode }) {
+  const { result, row } = compared;
+  if (typeof result !== "string") return <ChangePaper key={row.revision} change={result} name={row.name} revision={row.revision} format={format} tools={tools} />;
+  return (
+    <>
+      {tools}
+      {result === "loading" ? <p role="status" className={o.empty}>{t.compareCurrentLoading}</p>
+        : <OglNote role="alert">{result === "signedOut" ? t.signedOut : result === "unreadable" ? t.unreadable
+          : restorable ? restoreMessages.diffUnavailable : t.compareCurrentFailed}</OglNote>}
+    </>
+  );
+}
+
+function VersionTextView({ shown: { text, row }, format }: { shown: Shown; format: PageFormat | undefined }) {
   if (text === "loading") return <p role="status" className={o.empty}>{t.loadingText}</p>;
   if (text === "signedOut") return <OglNote role="alert">{t.signedOut}</OglNote>;
   if (text === "failed") return <OglNote role="alert">{t.textFailed}</OglNote>;
-  if (text.kind === "unreadable") return <OglNote role="alert">{t.unreadable}</OglNote>;
-  return (
-    <article aria-label={t.readOnly(shown.row.name)} data-version-text={shown.row.revision}>
-      <OglNote>{shown.row.day}</OglNote>
-      {/* The sample's `.preview`: the version's text on paper, read only. */}
-      <div className={styles.preview}>
-        {text.blocks.length === 0 ? <p>{t.blank}</p>
-          : text.blocks.map((b, i) => {
-            // The version's own headings sit below the dialog's title: level 1 to 3 become h3 to h5.
-            const Heading = (`h${(b.level ?? 1) + 2}`) as "h3" | "h4" | "h5";
-            return b.kind === "heading" ? <Heading key={i}>{b.text}</Heading> : <p key={i}>{b.text}</p>;
-          })}
-      </div>
-    </article>
-  );
+  if (text === "unreadable") return <OglNote role="alert">{t.unreadable}</OglNote>;
+  return <TextPaper work={text} name={row.name} revision={row.revision} format={format} />;
 }

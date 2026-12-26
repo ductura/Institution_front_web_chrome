@@ -79,11 +79,12 @@
 
 /* .entry and .commands */
 :global([data-editor-look]) .entry {
-  width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px; cursor: pointer;
+  width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px;
   background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--sub); font: inherit; font-weight: 500; line-height: 1.38;
   /* A dialog opened from the panel sits inside its aside, whose buttons are 32px high (Prototip.module.css); the sample's row grows with its text. */
   height: auto; min-height: 0;
 }
+:global([data-editor-look]) button.entry { cursor: pointer; }
 :global([data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 :global([data-editor-look]) .entry b { color: var(--text); font-size: var(--fs-ui); font-weight: 500; }
 :global([data-editor-look]) .entry:hover:enabled b, :global([data-editor-look]) .entry:hover:enabled svg { color: var(--gold); }
@@ -100,7 +101,7 @@
 
 /* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
-  font-family: var(--ff-ui); margin: auto; inset: 0; max-height: calc(90dvh / var(--shell-zoom, 1));
+  font-family: var(--ff-ui); margin: auto; inset: 0; max-height: var(--sheet-height, calc(90dvh / var(--shell-zoom, 1)));
 }
 :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
 /* #modal[open] (editor.css): the window rises 7 px and fades in from 0.4 over 0.15 s; mobile.css turns it off under reduced motion. */
@@ -128,11 +129,12 @@
   /* :root:root outweighs Dialog's .dialog.sheet.wide width rule */
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
     width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; inset: auto 0 0 0; border-radius: 20px 20px 0 0;
+    --pk-top: 15px; --pk-side: 17px;
   }
   :global(:is(:root[data-editor-look], :root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: var(--fs-md); }
   :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
-  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 44px; }
   :global([data-editor-look]) .foot { gap: 6px; }
