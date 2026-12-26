@@ -1,6 +1,7 @@
 // WEB-DIZ-S-ZAJEDNICKO (Ductus#2059 c.7214951129, dio A): the shared states the student screens
 // (WEB-DIZ-S02-S05, S06-S42, S08) take over. Only the foundation: no page uses them yet.
 // Every text comes from the caller's catalogue, so the states carry no wording of their own.
+import { RowAction } from "@ductura/ui";
 import { createElement as h, type ReactNode } from "react";
 
 import styles from "./States.module.css";
@@ -19,13 +20,10 @@ export type LoadAlertProps = {
   readonly retry?: Retry;
 };
 
-/** Drawn in gold beside the words of the action; it turns while the read runs. */
-const AGAIN = h("svg", { viewBox: "0 0 24 24", "aria-hidden": true }, h("path", { d: "M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" }));
-
 /**
- * A2: "nije dostupno / nije moguće učitati" (Daniel 26. 12. 2026.: no frame, no lone button): one calm row in the text, a
- * short sentence and beside it the action as text with the gold sign. Without an action it is the error of a form or a
- * save, so it keeps the error colour. Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
+ * A2: "nije dostupno / nije moguće učitati" (Daniel 26. 12. 2026.: no frame, no lone button): one calm row in place of the
+ * content, a short sentence and beside it the action as text with the gold arrow. Without an action it is the error of a
+ * form or a save, so it keeps the error colour. Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
  */
 export function LoadAlert({ title, body, retry }: LoadAlertProps) {
   const says = [title === undefined ? null : h("p", { key: "title", className: styles.title }, title), h("p", { key: "body" }, body)];
@@ -36,8 +34,8 @@ export function LoadAlert({ title, body, retry }: LoadAlertProps) {
     ? h("div", { key: "failed", role: "alert", className: styles.says }, says)
     : h("div", { key: "busy", role: "status", className: styles.says }, h("p", null, busy));
   const action = "href" in retry
-    ? h("a", { className: styles.link, href: retry.href }, retry.label, AGAIN)
-    : h("button", { type: "button", className: styles.link, "aria-disabled": busy === undefined ? undefined : true, onClick: busy === undefined ? retry.onRetry : undefined }, retry.label, AGAIN);
+    ? <RowAction href={retry.href}>{retry.label}</RowAction>
+    : <RowAction onClick={retry.onRetry} busy={busy !== undefined}>{retry.label}</RowAction>;
   return h("div", { className: styles.row, "aria-busy": busy === undefined ? undefined : true }, text, action);
 }
 

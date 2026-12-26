@@ -180,7 +180,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
     ? withoutApproved(opened.opened, (approved ?? []).flatMap((r) => (r.mentorshipId === null ? [] : [r.mentorshipId]))) : [];
   const shown = openedList.length + (approved?.length ?? 0);
   const dates = (id: string | null, name: Parameters<typeof nameText>[0]) => id === null ? null
-    : <KeyDates mentorshipId={id} port={datesPort} title={keyDatesMessages.forMentor(nameText(name) ?? t.teacherUnnamed)} />;
+    : <KeyDates mentorshipId={id} port={datesPort} title={keyDatesMessages.forMentor(nameText(name) ?? t.teacherUnnamed)} named />;
   const mine = approved === null && opened?.kind !== "ready" && opened?.kind !== "unavailable" ? null : (
     <section>
       <h2 className={sheet.head}>{t.mine.title}</h2>

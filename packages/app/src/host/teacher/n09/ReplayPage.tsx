@@ -43,7 +43,7 @@ import {
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { replayStart } from "./start";
+import { replayStart, sentenceStart } from "./start";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
@@ -169,12 +169,13 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   }, [submissions, record, submitted, shownOf]);
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => {
+    if (target?.kind === "sentence") return sentenceStart(target, submitted, player);
     const steps = record.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
     const found = replayStart(target, steps, sessionSpans(sessions, steps));
     return found === null ? null : { ...found, index: shownOf(found.index) };
   });
   const [n, setN] = useState(start?.index ?? player.total);
-  const [portion, setPortion] = useState<Portion | null>(null);
+  const [portion, setPortion] = useState<Portion | null>(start && "portion" in start ? start.portion : null);
   const [quick, setQuick] = useState(0);
   const [quickSpeed, setQuickSpeed] = useState<Speed>(1);
   // REPRODUKCIJA-IZGLED-2: a part that plays over until told otherwise. It belongs to the whole work, so any narrowing ends it.
@@ -240,6 +241,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const priorNodes = useMemo(() => priorDocument === null ? null : replayBlocks(priorDocument), [priorDocument]);
   const change = allChanges[n - 1] ?? null;
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
+  // The checked boundary belongs to this snapshot, in the same numbering as the slider. Session minutes cannot establish freshness.
+  const checked = player.total === 0 ? null : player.end === "stopped" ? m.checkedUntilBreak(player.total)
+    : gaps.length > 0 ? m.checkedWithGaps(player.total) : m.checkedThrough(player.total);
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
@@ -1323,7 +1327,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {!popOpen && <div className="rp-izvan">{dialogs}</div>}
       <div className={styles.head}>
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
-        {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
+        {(intro !== undefined || checked !== null) && <p className={replayStyles.meta}>
+          {intro}{intro && checked && " "}{checked && <span data-replay-boundary="">{checked}</span>}
+        </p>}
         {spans.length > 0 && <button className={styles.navigation} type="button" aria-expanded={navigation} onClick={() => setNavigation(!navigation)}>
           {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
         </button>}

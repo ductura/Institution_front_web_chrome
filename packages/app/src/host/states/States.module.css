@@ -36,61 +36,6 @@
   font-weight: 600;
 }
 
-/* The action is text with the gold sign, 44 px tall to the touch; the row stays as low as its text. */
-.link {
-  margin-block: -7px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 550;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.link > svg {
-  flex: none;
-  inline-size: 16px;
-  block-size: 16px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.link[aria-disabled] {
-  color: var(--ink-2);
-  text-decoration: none;
-  cursor: default;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-display-motion="reduce"],[data-animation="off"],[data-animation="less"],[data-look="Focus"])) .link[aria-disabled] > svg {
-    animation: again 900ms linear infinite;
-  }
-}
-
-@keyframes again {
-  to { rotate: 1turn; }
-}
-
 /* A3: 403 and 404 are not a read error: a heading and the way back, no error colour. */
 .state > h1 {
   margin: 0;

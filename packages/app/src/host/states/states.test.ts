@@ -63,16 +63,10 @@ describe("LoadAlert (A2)", () => {
     expect(html.match(/<p/g)).toHaveLength(1);
   });
 
-  it("is a calm row in the text (Daniel 26. 12. 2026.): no frame and no fill, 44 px to the touch, a gold sign; the error colour only without a retry", () => {
+  it("is a calm row in the text (Daniel 26. 12. 2026.): no frame and no fill; the error colour only without a retry", () => {
     for (const selector of [".row", ".says", ".alert"]) expect(rule(selector)).not.toMatch(/border|background|padding/);
     expect(rule(".alert")).toContain("color: var(--color-error);");
     expect(rule(".says")).toContain("color: var(--ink-2);");
-    const link = rule(".link");
-    expect(link).toContain("min-height: 44px;");
-    expect(link).toContain("border: 0;");
-    expect(link).toContain("background: none;");
-    expect(rule(".link > svg")).toContain("stroke: var(--accent);");
-    expect(rule(".link:focus-visible")).toContain("outline: 2px solid var(--focus-ring);");
   });
 });
 
