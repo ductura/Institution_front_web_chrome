@@ -1,6 +1,14 @@
 /** Interface text of the literature import and export (WEB-LIT-UVOZ). */
 export const literatureIoHr = {
   heading: "Uvoz i izvoz literature",
+  pdfDrop: "Izvor iz PDF-a",
+  pdfHint: "Ovdje ispustite PDF ili ga odaberite. PDF ostaje na uređaju. Pregled čita naslov i traži DOI na prvoj stranici.",
+  pdfOne: "Odaberite samo jedan PDF.",
+  pdfMissing: "Nema prepoznatljivog naslova ni DOI-ja. Dodajte izvor ručno.",
+  pdfCheck: "Provjerite pripada li podatak ovom izvoru. Za pretragu kataloga u obrascu odaberite Dohvati podatke.",
+  pdfUseDoi: "Preuzmi DOI u obrazac",
+  pdfUseTitle: "Preuzmi naslov u obrazac",
+  pdfClear: "Ukloni pregled",
   importTitle: "Uvezi literaturu",
   importIntro: "Odaberite BibTeX, RIS, CSL-JSON ili EndNote XML. Nakon potvrde izvori se dodaju u popis zadatka na poslužitelju.",
   file: "Datoteka s literaturom",
