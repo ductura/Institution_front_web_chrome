@@ -55,7 +55,8 @@ export const calmEntries = {
     prazno: () => <Filters filters={FILTERS.map((filter) => ({ ...filter, count: 0, disabled: filter.value !== "all" }))} />,
     učitavanje: () => <p role="status">Učitavam prikaze…</p>,
     greška: () => <p role="alert">Prikazi se nisu učitali. Pokušaj ponovno.</p>,
-    puno: () => <Filters start="week" />,
+    // The second row: counts that are not known yet are left out.
+    puno: () => <><Filters start="week" /><Filters filters={FILTERS.map(({ value, label }) => ({ value, label }))} /></>,
     onemogućeno: () => <Filters filters={FILTERS.map((filter) => ({ ...filter, disabled: filter.value === "submitted" }))} />,
   } satisfies Entry,
   CalmGroup: {
