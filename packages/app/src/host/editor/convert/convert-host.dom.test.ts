@@ -93,13 +93,30 @@ describe("ConvertHost", () => {
   it("refuses a table for text whose origin its cells would drop, and while that is not known", async () => {
     await render({ type: "paragraph", content: [text("Grad | Broj")] });
     const before = editor.state.doc;
-    for (const [is, says] of [["other", "nema potvrđen izvor"], ["unknown", "sada nije dostupan"]] as const) {
+    for (const [is, says] of [["other", "bez potvrđenog izvora"], ["unknown", "sada nije dostupan"]] as const) {
       origin = is;
       await ask("table");
       expect(dialog()!.textContent).toContain(says);
       await press("U redu");
       expect(editor.state.doc).toBe(before);
     }
+  });
+
+  it("shows the table before it is made and cuts the lines where the student says", async () => {
+    await render({ type: "paragraph", content: [text("Grad; Broj | luka")] });
+    await ask("table");
+    const cells = () => [...dialog()!.querySelectorAll("th, td")].map((cell) => cell.textContent);
+    const size = () => dialog()!.querySelector('[role="status"]')!.textContent;
+    const between = (name: string) => [...dialog()!.querySelectorAll("label")].find((label) => label.textContent === name)!.querySelector("input")!;
+    expect(between("Znak |").checked).toBe(true);
+    expect([cells(), size()]).toEqual([["Grad; Broj", "luka"], "1 × 2"]);
+    await act(async () => { between("Točka-zarez").click(); });
+    expect(cells()).toEqual(["Grad", "Broj | luka"]);
+    await act(async () => { between("Ništa, svaki odlomak je redak").click(); });
+    expect([cells(), size()]).toEqual([["Grad; Broj | luka"], "1 × 1"]);
+    await act(async () => { between("Točka-zarez").click(); });
+    await press("Pretvori");
+    expect(editor.state.doc.child(0).attrs.rows).toEqual([["Grad", "Broj | luka"]]);
   });
 
   it("refuses to drop a footnote and says what to do", async () => {
