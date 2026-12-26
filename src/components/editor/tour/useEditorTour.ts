@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readJournalScope } from "../EditorPage.scope";
 import type { TourClose } from "./SpotlightTour";
+import { trackTourProgress } from "./tour-progress";
+import { TOUR_STEPS } from "./tour-steps";
 
 /** The tour opens by itself this long after the sheet is ready. */
 export const TOUR_DELAY_MS = 700;
@@ -20,18 +21,22 @@ export function tourKey(scope: string) {
 
 export function tourSeen(key: string, storage: Store): boolean {
   try {
-    return storage().getItem(key) === "1" || seenHere.has(key);
-  } catch {
-    return seenHere.has(key);
-  }
+    if (storage().getItem(key) === "1") {
+      // A skip saved in another tab also supersedes this page's failed write.
+      seenHere.delete(key);
+      return true;
+    }
+  } catch { /* use the page fallback */ }
+  return seenHere.has(key);
 }
 
 /** Written only by finishing or skipping: a tour closed with Esc comes back next time. */
 export function markTourSeen(key: string, storage: Store): void {
-  seenHere.add(key);
   try {
     storage().setItem(key, "1");
-  } catch { /* Kept for this page only. */ }
+    // A later device reset must also take effect without reloading the page.
+    seenHere.delete(key);
+  } catch { seenHere.add(key); }
 }
 
 /**
@@ -44,47 +49,58 @@ export function opensByItself(active: Element | null, body: Element | null): boo
 
 const store = () => window.localStorage;
 
-export function useEditorTour() {
-  const [open, setOpen] = useState(false);
+// The work already resolved its journal scope. Do not ask again or assign early
+// actions to a person identified later. Without a scope only manual Help works.
+export function useEditorTour(scope: string | null) {
+  const [steps, setSteps] = useState<typeof TOUR_STEPS | null>(null);
+  const tracking = useRef<ReturnType<typeof trackTourProgress> | null>(null);
   const fromHelp = useRef(false);
-  const key = useRef<string | null>(null);
+  const key = scope ? tourKey(scope) : null;
 
   useEffect(() => {
-    let active = true;
+    if (!key || tourSeen(key, store)) return;
+    const tracker = trackTourProgress(key);
+    tracking.current = tracker;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let booted: MutationObserver | undefined;
-    void readJournalScope().then((read) => {
-      if (!active || read.kind !== "scope") return;
-      const own = tourKey(read.scope);
-      key.current = own;
-      if (tourSeen(own, store)) return;
-      const start = () => {
-        timer = setTimeout(() => {
-          if (active && !fromHelp.current && !tourSeen(own, store) && opensByItself(document.activeElement, document.body)) setOpen(true);
-        }, TOUR_DELAY_MS);
-      };
-      if (document.querySelector(EDITOR_SHEET) !== null) return start();
-      booted = new MutationObserver(() => {
-        if (document.querySelector(EDITOR_SHEET) === null) return;
-        booted?.disconnect();
-        start();
-      });
-      booted.observe(document.body, { childList: true, subtree: true });
-    }).catch(() => { /* The tour remains available from Pomoć. */ });
+    let waiting: Element | null = null;
+    // The local journal can enable an already mounted sheet. Until the delay
+    // expires, a replacement or a loss of editability invalidates the timer.
+    const ready = () => {
+      const sheet = document.querySelector(EDITOR_SHEET);
+      if (sheet === waiting) return;
+      clearTimeout(timer);
+      waiting = sheet;
+      if (!sheet) return;
+      timer = setTimeout(() => {
+        booted.disconnect();
+        if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
+          const remaining = tracker.remaining();
+          if (remaining.length) setSteps(remaining);
+        }
+      }, TOUR_DELAY_MS);
+    };
+    const booted = new MutationObserver(ready);
+    booted.observe(document.body, { childList: true, subtree: true, attributeFilter: ["contenteditable"] });
+    ready();
     return () => {
-      active = false;
-      booted?.disconnect();
+      tracker.stop();
+      tracking.current = null;
+      booted.disconnect();
       clearTimeout(timer);
     };
-  }, []);
+  }, [key]);
 
   const start = useCallback(() => {
     fromHelp.current = true;
-    setOpen(true);
+    setSteps(TOUR_STEPS);
   }, []);
   const close = useCallback((how: TourClose) => {
-    if (how !== "dismiss" && key.current !== null) markTourSeen(key.current, store);
-    setOpen(false);
-  }, []);
-  return { open, start, close };
+    if (how !== "dismiss" && key) {
+      tracking.current?.stop();
+      tracking.current = null;
+      markTourSeen(key, store);
+    }
+    setSteps(null);
+  }, [key]);
+  return { open: steps !== null, steps: steps ?? [], start, close };
 }
