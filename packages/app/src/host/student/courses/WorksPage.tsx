@@ -110,8 +110,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         <>
           {find}
           <span className={styles.places}>
-            <a href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}</a>
-            <a href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}</a>
+            <a href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">{archiveText.title}{ICONS.arrow}</a>
+            <a href={appHref(base, "/student/moji-radovi/brisanje")} aria-describedby="deletion-hint">{deletionText.title}{ICONS.arrow}</a>
             <span className={look.sr} id="archive-hint">{w.archiveHint}</span>
             <span className={look.sr} id="deletion-hint">{deletionText.linkHint}</span>
           </span>
@@ -242,9 +242,10 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
     .filter(({ key, size }) => size > 0 || key === state || key === "sve" || key === "zapredati" || key === "predano");
   return (
     <>{frame(<Find value={q} onChange={(next) => change({ q: next })} label={w.find} />, (
-      <div className={look.desk}>
+      <div className={`${look.desk} ${styles.side}`}>
         <section className={look.list} aria-labelledby="radovi-popis">
           <h2 id="radovi-popis" className={look.sr}>{w.list}</h2>
+          <div className={styles.line}>
           <div className={`${look.tabs} ${styles.tabs}`} role="group" aria-label={w.tabsLabel}>
             {tabs.map(({ key, size }) => <button key={key} type="button" aria-pressed={key === state} onClick={() => change({ state: key })}>{w.tabs[key]}<span>{size}</span></button>)}
           </div>
@@ -253,6 +254,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
             {[w.groups[mode], order === "rok" ? t.sortByDue.toLowerCase() : t.sortByTitle.toLowerCase(), year === "" ? null : yearLabel(year), ofCourse || null, ofTag || null].filter((part) => part !== null).join(", ")}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
+          </div>
           <div id={DISPLAY} className={styles.prefs} role="group" aria-label={t.listControls} hidden={!open}>
             <Choice label={shared.year} name="godina" value={year} onChange={(next) => change({ year: next })}
               options={[["", shared.allYears], ...years.map((one) => [one, yearLabel(one)] as const)]} />

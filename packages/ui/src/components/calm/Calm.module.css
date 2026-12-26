@@ -208,6 +208,7 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 /* Look A (`line`): one line of 56 px on every width; after the looks above, so the name stays in the interface face. */
 .rows[data-line] > .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body actions" "details details"; gap: 0 16px; align-items: center; min-block-size: 56px; padding: 9px 0; background: none; }
 .rows[data-line] > .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "body trail actions" "details details details"; }
+.rows[data-line] > .row[data-trail]:not(:has(> .actions)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "details details"; }
 .rows[data-line] > .row[data-lead] { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lead body actions" "details details details"; }
 .rows[data-line] > .row[data-lead][data-trail] { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "lead body trail actions" "details details details details"; }
 .rows[data-line] > .row[data-selected] { background: color-mix(in srgb, var(--ink) 5%, transparent); }
