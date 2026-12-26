@@ -30,12 +30,12 @@ const act = (label: string, disabled = false) => <Button tone="secondary" onClic
 
 /** Look A: a row of 56 px with one datum and one action at the right, on a phone too. */
 function LineRows({ disabled = false }: { disabled?: boolean }) {
-  const open = (name: string) => <RowAction href="#otvori" disabled={disabled} label={`Otvori rad ${name}`}>Otvori</RowAction>;
+  const openWork = (name: string) => <RowAction href="#otvori" disabled={disabled} label={`Otvori rad ${name}`}>Otvori</RowAction>;
   return (
     <CalmRows line label="Radovi">
-      <CalmRow title="Esej o Marulu" meta="Hrvatski jezik, nije započet" trail="18. 12. u 23:59" actions={open("Esej o Marulu")} />
-      <CalmRow title="Seminar o ekologiji" meta="Biologija, u tijeku" trail="21. 12. u 12:00" actions={open("Seminar o ekologiji")} marks={{ "data-selected": "" }} />
-      <CalmRow title="Bilješke s predavanja" meta="Povijest, predano 10. 12." actions={open("Bilješke s predavanja")} />
+      <CalmRow title="Esej o Marulu" meta="Hrvatski jezik, nije započet" trail="18. 12. u 23:59" actions={openWork("Esej o Marulu")} />
+      <CalmRow title="Seminar o ekologiji" meta="Biologija, u tijeku" trail="21. 12. u 12:00" actions={openWork("Seminar o ekologiji")} marks={{ "data-selected": "" }} />
+      <CalmRow title="Bilješke s predavanja" meta="Povijest, predano 10. 12." actions={openWork("Bilješke s predavanja")} />
     </CalmRows>
   );
 }
