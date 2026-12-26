@@ -66,7 +66,7 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     body = <><p className="note" role="alert">{text.unavailable}</p>{retry}</>;
   } else if (filter === "missing") {
     body = facts.missing!.length === 0 ? <p className="note">{text.emptyMissing}</p> : (
-      <ul aria-label={text.missing}>{facts.missing!.map((id, i) => <li key={id}>{names[id] ?? text.unnamed(i + 1)}</li>)}</ul>
+      <ul className={styles.missing} aria-label={text.missing}>{facts.missing!.map((id, i) => <li key={id}>{names[id] ?? text.unnamed(i + 1)}</li>)}</ul>
     );
   } else if (filter === "late" && counts.late === null) body = <p className="note">{text.hiddenLate}</p>;
   else if (counts[filter] === 0) body = <p className="note">{filter === "late" ? text.emptyLate : text.emptyGraded}</p>;
@@ -74,13 +74,15 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
 
   return (
     <>
-      <div role="group" aria-label={text.group} data-testid="predaje-filtri">
+      <div role="group" aria-label={text.group} data-testid="predaje-filtri" className={styles.line}>
         <div className={styles.bar}>
           <SegmentedControl label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)}
             options={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: label(value) }))} />
         </div>
-        <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
-          options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
+        <div className={styles.order}>
+          <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
+            options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
+        </div>
       </div>
       {body}
     </>

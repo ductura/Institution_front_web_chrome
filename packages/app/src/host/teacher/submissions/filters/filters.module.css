@@ -1,1 +1,10 @@
-.bar { max-inline-size: 100%; overflow-x: auto; }
+/* NTE-PRD-1: the filters and the order on one line, wrapping instead of being cut off on a phone. */
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
+.bar { min-inline-size: 0; max-inline-size: 100%; }
+.bar [role="group"] { flex-wrap: wrap; padding: 0; background: none; }
+/* The order is a small choice in the line; its label is read out and not drawn. */
+.order > * { margin: 0; }
+.order label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.order select { inline-size: auto; min-block-size: 44px; padding-inline-start: 0; border: 0; background-color: transparent; font-size: var(--fs-ui); }
+.missing { margin: 0; padding: 0; list-style: none; }
+.missing li { min-block-size: 44px; align-content: center; border-block-end: 1px solid var(--rule-2); overflow-wrap: anywhere; }

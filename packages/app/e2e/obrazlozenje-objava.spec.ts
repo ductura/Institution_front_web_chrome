@@ -108,7 +108,7 @@ test("submissions: state per work, 'Objavi pripremljeno' for the selection, stat
   const states = page.getByTestId("objava-state");
   await expect(states).toHaveCount(0);
   await expect(page.getByTestId("objava-napomena")).toHaveText("Uz rad ovdje piše samo objava koju ste poslali s ove stranice.");
-  await expect(page.getByRole("button", { name: "Objavi pripremljeno" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Objavi pripremljeno" })).toHaveCount(0);
   await axeClean(page);
 
   await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();

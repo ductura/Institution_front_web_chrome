@@ -2,12 +2,26 @@
 .bars > section { gap: var(--space-2); }
 .bars > section > p[data-testid="skupno-count"] { flex: 1 1 calc(100% - 220px); margin: 0; }
 .bars section section { display: contents; }
+.bars > section { flex-wrap: wrap; column-gap: var(--space-4); }
+/* The bar's actions are one line of text, not framed buttons (the dialogs keep theirs). The class is doubled to
+   stand above the shell's tone for secondary buttons. */
+.bars.bars > section > button, .bars.bars section section > button {
+  flex: 0 0 auto; inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink);
+}
+.bars.bars > section > button:hover:enabled, .bars.bars section section > button:hover:enabled { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.bars.bars > section > button:disabled { background: none; color: var(--ink-2); }
 
 /* The card around the list draws the closing rule, so the last row's own line (--rule-2) has no colour here and takes no
    height: a border stays one device pixel when the page is zoomed, so the margin is divided by the page scale. */
 .list li:last-child { --rule-2: transparent; margin-block-end: calc(-1px / var(--page-scale, 1)); padding-block-end: 0; }
 @container (min-width: 640.01px) { .list { margin-block-start: calc(-1 * var(--space-3)); } }
 .list [data-submission-row] a { border-radius: var(--radius-control); }
+/* A row's actions are text; the way to the work keeps its gold arrow. */
+.list.list [data-submission-row] > span > :is(a, button) {
+  min-block-size: 44px; padding-inline: 0; border: 0; background: none; box-shadow: none; color: var(--ink); text-decoration: none;
+}
+.list.list [data-submission-row] > span > :is(a, button):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.list.list [data-submission-row] > span > a svg { color: var(--accent); }
 
 /* One row: the choice, the student and the submission, then the actions on one line. */
 .list [data-submission-row] {
@@ -25,6 +39,8 @@
   inline-size: auto;
   gap: var(--space-2);
 }
+/* Revision, time and tag run on as one line of facts. */
+.list [data-submission-row] > div:first-child > span:last-child { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
 /* The box alone is 18 px wide: the label reaches 26 px towards the name, so the target is 44 px and nothing moves.
    It does not reach left, where the phone's back swipe strip ends at the box. */
 .list [data-submission-row] label { padding-inline-end: 26px; margin-inline-end: -26px; }
@@ -48,18 +64,17 @@
 @container (max-width: 640px) {
   .list [data-submission-row] {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: var(--space-2);
+    row-gap: 0;
     overflow-wrap: anywhere;
   }
+  /* The facts take the whole width under the name, so they fit on one line. */
+  .list [data-submission-row] > div:first-child { display: contents; }
+  .list [data-submission-row] > div:first-child > span:first-child { grid-column: 2; grid-row: 1; align-self: center; }
+  .list [data-submission-row] > div:first-child > span:last-child { grid-column: 2 / -1; grid-row: 2; }
   .list [data-submission-row] > span:last-child:not(:has(label)) {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .list [data-submission-row] > span:last-child:not(:has(label)) > :is(a, button) {
-    flex: 1 1 130px;
-    justify-content: center;
-    min-block-size: 44px;
-    max-inline-size: 100%;
-    white-space: normal;
+    grid-column: 2 / -1;
+    grid-row: 3;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
   }
 }
