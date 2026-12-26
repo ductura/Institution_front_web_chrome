@@ -6235,6 +6235,6 @@ export type MigrationOperations = {
     query: undefined;
     body: undefined;
     success: { status: 202; body: undefined; headers: {  } };
-    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "too_many_requests" | "unavailable" | "forbidden";
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "too_many_attempts" | "unavailable" | "forbidden";
   };
 };

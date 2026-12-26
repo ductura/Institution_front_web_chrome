@@ -153943,7 +153943,7 @@
         "body_too_large"
       ],
       "429": [
-        "too_many_requests"
+        "too_many_attempts"
       ],
       "503": [
         "unavailable"
