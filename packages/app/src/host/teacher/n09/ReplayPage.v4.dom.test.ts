@@ -280,6 +280,36 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(current()).toBe(true);
   });
 
+  it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const set = (tex: string): V4Edit => state => state.tr.replaceWith(2, state.doc.content.size,
+      state.schema.nodes.formula!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex }));
+    serveV4(SESSIONS, await buildRecordV4([[set("x")], [set("x+1")]]));
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.barCompareLabel}"]`)!.click());
+    const controls = host.querySelector<HTMLElement>(`[data-rp-window] [aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(first!, "1");
+    choose(second!, "2");
+    const summary = controls.querySelector("summary")!;
+    expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
+    expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
+    choose(first!, "2");
+    expect(controls.querySelector("details")).toBeNull();
+  });
+
   it.each([
     ["teacher", true], ["student", true], ["teacher", false], ["student", false],
   ] as const)("%s: compares the state before the next session (resumed: %s)", async (role, resumed) => {
@@ -419,9 +449,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
-  it("student: reads the record as a table by days and prints every day with what the record does not see (R-23)", async () => {
+  it.each(["student", "teacher"] as const)("%s: reads and prints the evidence of each row by day (R-23, R-61)", async role => {
     serveV4(SESSIONS);
-    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+      : h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
     const story = host.querySelector<HTMLDetailsElement>("details[data-replay-story]")!;
     const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
     expect(story.querySelector("table")).toBeNull();
@@ -430,7 +461,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(story.querySelector("#rp-timeline")).not.toBeNull();
     expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
     await toggle(days[0]!);
-    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u Ducturi Vrsta dokaza: opaženo.Odlomak\u00a01Dodano: Sintetična rečenica."]);
     expect(days[1]!.querySelector("table")).toBeNull();
 
     const print = vi.fn();
@@ -439,7 +470,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const paper = document.querySelector("body > [data-story-paper]")!;
     expect(print).toHaveBeenCalledTimes(1);
     expect(paper.querySelectorAll("table")).toHaveLength(2);
-    expect(paper.textContent).toContain("Ogledni rad");
+    if (role === "student") expect(paper.textContent).toContain("Ogledni rad");
+    expect([...paper.querySelectorAll("tbody td:first-of-type")].map(cell => cell.textContent)).toEqual(Array(2).fill("Upisano u Ducturi Vrsta dokaza: opaženo."));
     expect(paper.querySelector<HTMLDetailsElement>("details[data-record-limits]")!.open).toBe(true);
     await act(async () => { window.dispatchEvent(new Event("afterprint")); });
     expect(document.querySelector("[data-story-paper]")).toBeNull();

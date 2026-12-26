@@ -1,3 +1,4 @@
+import type { ReplayCitationChange } from "./replay-citations";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
@@ -66,7 +67,7 @@ export interface ReplayStepReplayer<TDocument> {
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
    */
-  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[] }>;
+  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
   /**
    * The editor's JSON of any document the steps produce, for display only:
    * never hashed or compared. Inside an event a document need not be a
@@ -80,6 +81,12 @@ export interface ReplayStepReplayer<TDocument> {
   /** Plain text of the top-level block with that id, or `null` when there is none. */
   blockText(document: TDocument, blockId: string): string | null;
 }
+
+/** Source ids entering or leaving the work at this verified step, never a start or resume snapshot. */
+export type ReplaySourceChanges = {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+};
 
 export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "structure";
 
@@ -122,6 +129,10 @@ export type ReplayChange = ReplayAnnotation & {
   source: EvidenceSourceV2;
   /** PASTE-IZVOR: the editor's observation of an outside clipboard, on a `paste` only. */
   pasteExternal?: EvidencePasteExternalV4;
+  /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
+  sourceChanges?: ReplaySourceChanges;
+  /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
+  citationChanges?: readonly ReplayCitationChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -222,6 +233,14 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   if (transactionFormat === EDIT_STEP_FORMAT_V4) return REVISION_ZERO_V4_SHA256;
   if (transactionFormat === EDIT_STEP_FORMAT_V5) return REVISION_ZERO_V5_SHA256;
   return null;
+}
+
+function sourceChangesOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplaySourceChanges | undefined {
+  // applySourceStep has verified the old source hash for every replacement or removal.
+  // Only a new id can pass sourceSet without that hash. No document scan is needed.
+  if (step.stepType === "sourceSet" && !("removedSha256" in step)) return { added: [step.source.id], removed: [] };
+  if (step.stepType === "sourceRemove") return { added: [], removed: [step.sourceId] };
+  return undefined;
 }
 
 function kindOf(step: EditStepV1 | EditStepV3 | EditStepV4): ReplayChangeKind {
@@ -416,6 +435,7 @@ export async function buildReplayTimeline<TDocument>(
             const recorded = parsed.steps[step];
             if (recorded === undefined) return await settle(refused("step_failed"));
             step++;
+            const sourceChanges = sourceChangesOf(recorded);
             const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
             const studioPart: boolean = assigningStudioIds && (
               (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
@@ -434,12 +454,14 @@ export async function buildReplayTimeline<TDocument>(
               index: changes.length + 1,
               sequence: event.sequence,
               kind: kindOf(recorded),
+              ...(sourceChanges && { sourceChanges }),
               source: event.source,
               ...("pasteExternal" in event && { pasteExternal: event.pasteExternal as EvidencePasteExternalV4 }),
               ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
               ...(evidenceKind !== null && { evidenceKind }),
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
+              ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
               ...(received !== undefined && { late: { recorded: segment.observedEndedAt, received } }),

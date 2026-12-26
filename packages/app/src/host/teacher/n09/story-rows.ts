@@ -6,6 +6,7 @@ import { gapWords, replayBlocks } from "@/components/replay/replay-view";
 
 import { placesOf } from "./event-facts";
 import { kindCounts, lookKinds, type KindCount, type LookKind } from "./kinds";
+import { rowEvidence } from "./made/session-panel";
 import { sessionDate, sessionSpans } from "./model";
 import { newParagraphs } from "./new-paragraph";
 import { brief, changeTexts, groupChanges } from "./panel-model";
@@ -20,6 +21,7 @@ export type StoryRow =
       row: "change"; id: string; first: number; last: number; kind: LookKind;
       /** The record's own name of an event (a restored version, an accepted suggestion). */
       annotation: string | null;
+      evidence: ReturnType<typeof rowEvidence>;
       /** The paragraph's place in the finished work; null when it is not there, or the record names none. */
       place: { ordinal: number; chapter: string | null } | null;
       removed: string; inserted: string;
@@ -31,8 +33,10 @@ export type StoryDay = { date: string | null; changes: number; kinds: KindCount[
 export const STORY_TEXT = 240;
 
 export function storyOf(record: Player, sessions: readonly ReplaySession[]): StoryDay[] {
-  const { player } = shownRecord(record, sessions);
+  const { player, stepOf } = shownRecord(record, sessions);
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
+  // A shown change may include steps assigning paragraph ids. Check all original steps in the row.
+  const recorded = player === record ? changes : record.entries.flatMap(e => e.entry === "change" ? [e.change] : []);
   const gaps = player.entries.flatMap((e) => (e.entry === "gap" ? [e] : []));
   const spans = sessionSpans(sessions, changes);
   const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
@@ -61,6 +65,7 @@ export function storyOf(record: Player, sessions: readonly ReplaySession[]): Sto
     day.to = g.last;
     day.rows.push(...gapRows(g.first), {
       row: "change", id: `c${g.first}`, first: g.first, last: g.last, kind: kinds.get(g.first) ?? "format", annotation: g.annotation ?? null,
+      evidence: rowEvidence(recorded, { first: stepOf(g.first), last: g.last === player.total ? record.total : stepOf(g.last + 1) - 1 }),
       place: g.blockId === null ? null : places.get(g.blockId) ?? null,
       removed: brief(g.removed, STORY_TEXT), inserted: brief(g.inserted, STORY_TEXT),
     });
