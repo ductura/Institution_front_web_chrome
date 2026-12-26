@@ -2,9 +2,9 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolve } from "../../../routes";
-import { ENDED_KEY } from "../../../../../../src/client/session-marks.ts";
-import { studentHostHr as t } from "../i18n/messages.hr.ts";
+import { resolve } from "../routes";
+import { ENDED_KEY } from "../../../../src/client/session-marks.ts";
+import { studentHostHr as t } from "./student/i18n/messages.hr.ts";
 
 const A = "33333333-3333-4333-8333-333333333333";
 const D = "55555555-5555-4555-8555-555555555555";
@@ -17,17 +17,17 @@ const confirmed = { kind: "potvrdeno", receipt: { payload: { documentId: D } } }
 const mock = vi.hoisted(() => ({
   api: vi.fn(), signIn: vi.fn(), receipt: vi.fn(), replay: vi.fn((_props: unknown) => "Ogledni tekst"),
 }));
-vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
+vi.mock("./context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("../../../../../../src/client/api.ts", async (actual) => {
-  const api = await actual<typeof import("../../../../../../src/client/api.ts")>();
+vi.mock("../../../../src/client/api.ts", async (actual) => {
+  const api = await actual<typeof import("../../../../src/client/api.ts")>();
   return { ...api, createApi: () => mock.api, goToSignIn: (here: string) => api.goToSignIn(here, mock.signIn) };
 });
-vi.mock("../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts", async (actual) => ({
+vi.mock("../../../../src/components/editor/mentor/work-state/submitted-work-read.ts", async (actual) => ({
   ...(await actual<object>()), readSubmittedWork: mock.receipt,
 }));
-vi.mock("../../teacher/n09/StudentReplay", () => ({ default: mock.replay }));
-const { ReplayPage } = await import("./index");
+vi.mock("./teacher/n09/StudentReplay", () => ({ default: mock.replay }));
+const { ReplayPage } = await import("./student/other/index");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function end(session: string) {
