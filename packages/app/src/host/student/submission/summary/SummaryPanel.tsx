@@ -164,7 +164,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         {summary.kind === "error" && <LoadAlert body={t.error} retry={{ label: t.retry, onRetry: props.onRetry }} />}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
         {summary.kind !== "loading" && <Notes {...props} />}
-        {summary.kind !== "loading" && <RecordLimits />}
+        {summary.kind !== "loading" && <div className={styles.limits}><RecordLimits /></div>}
       </FlowPart>
     );
   }
@@ -270,7 +270,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
     <FlowPart id="sb-sum-h" title={t.title} tag={kind}>
       {disputes === undefined ? body
         : <EventDisputesProvider port={disputes.port} documentId={disputes.documentId}>{body}</EventDisputesProvider>}
-      <RecordLimits />
+      <div className={styles.limits}><RecordLimits /></div>
     </FlowPart>
   );
 }

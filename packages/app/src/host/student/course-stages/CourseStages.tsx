@@ -4,7 +4,7 @@
 // the state of each stage, the teacher's note after a return, and "Predaj etapu" for a stage not sent yet or returned.
 // The teacher's side (approve, return for revision) is the section "Međurokovi" of the teacher's work view.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, type RailIconName } from "@ductura/ui";
+import { RowAction, type RailIconName } from "@ductura/ui";
 // The Lucide set of the rail, as InstitutionLoading takes the mark: the app's icon library changes in a PR of its own.
 import { RailIcon } from "../../../../../ui/src/components/side-shell/rail-icons";
 
@@ -67,9 +67,7 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
         </button>
         <span className={css.submitSlot}>
           {maySubmit(item) ? (
-            <Button tone="secondary" busy={busy} aria-label={t.submitFor(visible, item.title)} onClick={() => onSubmit(item.id)}>
-              {visible}
-            </Button>
+            <RowAction busy={busy} label={t.submitFor(visible, item.title)} onClick={() => onSubmit(item.id)}>{visible}</RowAction>
           ) : null}
         </span>
       </div>

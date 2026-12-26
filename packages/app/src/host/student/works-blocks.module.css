@@ -37,7 +37,7 @@
 .step[data-state="revision_requested"] > .mark { border: 1.5px solid var(--ink); color: var(--ink); }
 .step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); color: var(--card); }
 
-/* The slots: the files first, then the submit button of a fixed width, in every stage. */
+/* The slots: the files first, then the submit action in a slot of a fixed width, in every stage. */
 .actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: var(--space-2); }
 .filesButton {
   display: grid; place-items: center; inline-size: var(--target); block-size: var(--target); padding: 0;
@@ -45,8 +45,7 @@
 }
 .filesButton:hover, .filesButton[aria-expanded="true"] { color: var(--ink); background: var(--lift); }
 .filesButton:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
-.submitSlot { display: flex; inline-size: var(--submit); }
-.submitSlot > button { inline-size: 100%; }
+.submitSlot { display: flex; justify-content: flex-end; inline-size: var(--submit); }
 
 /* Under the row, in the title's column: the note, the revision deadline and the opened files. */
 .extra { grid-column: 2 / -1; display: grid; gap: var(--space-1); }
@@ -62,8 +61,8 @@
 /* Narrow: the slots move under the title, still the files first and the button after, the same in every stage. */
 @media (max-width: 640px) {
   .step { grid-template-columns: var(--mark) minmax(0, 1fr); }
-  .actions { grid-column: 2; grid-row: 2; }
-  .submitSlot { inline-size: auto; flex: 1; max-inline-size: var(--submit); }
+  .actions { grid-column: 2; grid-row: 2; margin-inline-start: -12px; }
+  .submitSlot { inline-size: auto; }
 }
 
 .notice{margin:8px 0 0;color:var(--ink-3)}
