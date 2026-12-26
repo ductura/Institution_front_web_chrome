@@ -28,6 +28,7 @@ import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
+import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
@@ -275,17 +276,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const groups = useMemo(() => groupChanges(allChanges, texts, spans, paragraphs, sent), [allChanges, texts, spans, paragraphs, sent]);
   const paragraphTexts = useMemo(() => changedParagraphs(histories), [histories]);
   const kinds = useMemo(() => lookKinds(allChanges, texts, paragraphs), [allChanges, texts, paragraphs]);
-  // Count sources present at the end of a session that were absent at its start.
-  const sourceCounts = useMemo(() => {
-    const ids = (doc: unknown) => new Set(replaySources(doc).flatMap(source =>
-      source && typeof source === "object" && "id" in source && typeof source.id === "string" ? [source.id] : []));
-    return spans.map(span => {
-      const after = ids(player.documentAt(span.last));
-      if (!after.size) return 0;
-      const before = ids(player.documentBefore(span.first));
-      return [...after].filter(id => !before.has(id)).length;
-    });
-  }, [spans, player]);
+  const sourceLog = useMemo(() => sourceEvents(record, shownOf), [record, shownOf]);
+  const sourceCounts = useMemo(() => sessionSources(sourceLog, spans), [sourceLog, spans]);
   const blocksBefore = useCallback((index: number) => replayBlocks(player.documentBefore(index)), [player]);
   const blocksAt = useCallback((index: number) => replayBlocks(player.documentAt(index)), [player]);
   const chapterOf = useMemo(() => {
@@ -987,8 +979,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   });
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
-    const within = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, a[href], [tabindex]:not([tabindex='-1'])")]
-      .filter((el) => !el.hasAttribute("disabled") && el.closest("[hidden]") === null);
+    const within = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, summary, a[href], [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => !el.hasAttribute("disabled") && el.closest("[hidden]") === null)
+      .filter(el => !el.closest("details:not([open])") || el.matches("details:not([open]) > summary"));
     // While the drawer is open only its own controls take focus. A dialog keeps Tab by itself (ReplayDialog).
     const drawer = drawerOpen && drawerClose.current?.getClientRects().length ? e.currentTarget.querySelector("[data-rp-drawer]") : null;
     const scope = drawer !== null ? within.filter((el) => drawer.contains(el)) : within;
@@ -1328,6 +1321,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       </button>
     </section>
   );
+  const sourceHistory = <SourceHistory record={record} events={sourceLog}
+          onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />;
   return (
     <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? (navigation ? "navigation" : "wide") : undefined} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
@@ -1341,8 +1336,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
         </button>}
       </div>
-      {spans.length === 0 ? opening : (
-        <Made sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
+      {spans.length === 0 ? <>{opening}{sourceHistory}</> : (
+        <Made sourceHistory={sourceHistory}
+          sourceCounts={sourceCounts} changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
           chosen={panelPlace} onChoose={chooseSession}
           onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
@@ -1494,7 +1490,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {player.total > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
-      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
+      {expanded && <Explore changes={allChanges} histories={histories} gaps={gaps} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {
           setPlaying(false);
           setExpanded(false);
@@ -1616,7 +1612,14 @@ export function N09Player({ player: record, positionKey = null, positionSession 
 }
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
-export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
+type ReplayPageProps = { documentId: string; session: SessionMark | null; workHref: string };
+
+export default function ReplayPage(props: ReplayPageProps) {
+  // R-153: the player and the separately read work heading belong to one session only.
+  return <TeacherReplay key={JSON.stringify([props.documentId, props.session?.tag])} {...props} />;
+}
+
+function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const entry = useReplayEntry(workHref, "teacher");
   const scope = positionScope(session?.tag, "teacher", documentId, entry.submittedRevision);
   const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
@@ -1625,7 +1628,8 @@ export default function ReplayPage({ documentId, session, workHref }: { document
   const withheld = useRecordWithheld(documentId, outcome.kind === "notFound");
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const { readCrumb, readHistory } = useWorkReading();
-  const crumb = useTaskCrumb(documentId, readCrumb);
+  const heading = useTaskCrumb(documentId, readCrumb);
+  const crumb = outcome.kind === "ok" ? heading : undefined;
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} checking={outcome.checking} />;

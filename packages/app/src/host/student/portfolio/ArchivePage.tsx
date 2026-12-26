@@ -81,8 +81,9 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
 }
 
 const deletion = (work: ArchiveWork) => {
-  const day = work.deletesOn === null ? null : dayText(work.deletesOn);
-  return day === null ? t.noDeletion : t.deletesOn(day);
+  if (work.deletesOn === null) return t.undecided;
+  const day = dayText(work.deletesOn);
+  return day === null ? t.dateUnavailable : t.deletesOn(day);
 };
 
 function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: ArchiveDeps; query: string }) {
@@ -116,6 +117,7 @@ function Years({ works, deps, query }: { works: readonly ArchiveWork[]; deps: Ar
           </section>
         );
       })}
+      {hits.size > 0 && <p className={`${styles.gap} ${look.quiet}`}>{t.retentionScope}</p>}
     </div>
   );
 }

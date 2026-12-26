@@ -25,7 +25,14 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-export default function StudentReplay({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
+type StudentReplayProps = { Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The work's assignment, whose format rules the page follows. */ assignmentId?: string; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
+
+// Scope the summary and submission reads to the session that opened the work.
+export default function StudentReplay(props: StudentReplayProps) {
+  return <StudentReading key={JSON.stringify([props.documentId, props.session?.tag])} {...props} />;
+}
+
+function StudentReading({ Openings, documentId, title = null, session, target = null, submitted, readSubmissions, assignmentId, exit }: StudentReplayProps) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
   const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);

@@ -11,6 +11,8 @@ import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
 import type { FinishedWork } from "./event-facts";
+import { rowEvidence } from "./made/session-panel";
+import { eventMessages } from "./event.messages.hr";
 import { EventFacts } from "./EventFacts";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
@@ -18,6 +20,7 @@ import css from "./Explore.module.css";
 type Props = {
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
+  gaps: readonly { beforeIndex: number }[];
   spans: readonly SessionSpan[];
   bookmarks: Bookmarks;
   initial: number;
@@ -82,7 +85,7 @@ function useViewHistory(initial: number) {
   return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
@@ -166,6 +169,10 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     box.scrollTop = target ? target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 : 0;
   }, [step, current]);
   const filter = (patch: Partial<View>, edit?: Edit) => visit({ chosen: step || chosen, external: null, ...patch }, edit);
+  const evidence = (group: ChangeGroup) => {
+    const kind = rowEvidence(changes, group);
+    return kind && <span className={css.evidence} data-evidence={kind}>{eventMessages.level(kind)}</span>;
+  };
   return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
     <div className={css.heading}>
       <h2 id="rp-explore-title" tabIndex={-1}>Pregled promjena</h2>
@@ -202,6 +209,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
             <strong>{groupTitle(g)}</strong>
             <span>{preview(g)}</span>
+            {evidence(g)}
           </button>)}
         </div>
         {filtered.length > batch && <div className={css.pages}>
@@ -232,7 +240,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
+        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
