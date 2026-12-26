@@ -22,7 +22,7 @@
 @media print {
   /* Only the text goes on paper, not the page it was opened from. */
   body:has(> .paper) > :not(.paper) { display: none; }
-  .paper { display: block; color: #000; background: #fff; }
+  .paper { display: block; color: #000; background: #fff; --details-ground: #fff; --rule-2: #000; }
   .paper .wrap { overflow: visible; }
   .paper :is(th, td) { border-color: #000; overflow-wrap: anywhere; }
   .paper .prose p { break-inside: avoid; }
