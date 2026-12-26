@@ -55,6 +55,7 @@ it.each([true, false])("keeps the PDF only with the confirmed source when attach
     if (attach) {
       expect(reader()?.textContent).toBe(file.name);
       await click(t.detachPdf);
+      expect(document.activeElement?.textContent).toBe(t.pdfDetached);
     }
     expect(reader()).toBeNull();
     expect(editor.state.doc.attrs.sources).toEqual([{ id, ...draft }]);

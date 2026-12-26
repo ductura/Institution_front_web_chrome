@@ -98,6 +98,7 @@ export function QuickSource({ attachment, onClose, onSubmit, allowCite, disabled
     if (mine !== run.current) return;
     if (outcome.kind === "isbn") {
       setIdentifier(outcome.isbn);
+      onIdentifierChange?.(outcome.isbn);
       await find(outcome.isbn, mine);
     } else {
       setOperation(null);

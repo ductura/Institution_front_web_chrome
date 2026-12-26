@@ -107,6 +107,20 @@ describe("AttachedPdfReader", () => {
     expect(insertion).not.toHaveBeenCalled();
   });
 
+  it("returns focus to this attachment's summary when closing from the keyboard", async () => {
+    const { toggle, details } = await mountAttached(async () => pdf);
+    const other = document.createElement("details");
+    other.append(document.createElement("summary"));
+    details.before(other);
+    await toggle(true);
+    const close = button("Zatvori PDF");
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    await click(close);
+    expect(details.open).toBe(false);
+    expect(document.activeElement).toBe(details.querySelector("summary"));
+  });
+
   it("closes a pending document if the reader collapses while opening", async () => {
     let finish!: (value: typeof pdf) => void;
     const { toggle } = await mountAttached(() => new Promise((resolve) => { finish = resolve; }));

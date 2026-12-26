@@ -245,7 +245,10 @@ function Reader(props: ReaderProps) {
         </div>
       </div></div>}
       {shown && !hasText && <p role="status">{t.scanPage}</p>}
-      {attached ? <Button tone="quiet" onClick={props.onClose}>{t.close}</Button> : <>
+      {attached ? <Button tone="quiet" onClick={(event) => {
+        event.currentTarget.closest("details")?.querySelector<HTMLElement>(":scope > summary")?.focus();
+        props.onClose();
+      }}>{t.close}</Button> : <>
         <TextField label={t.citePage} value={citePage} maxLength={80} onChange={(e) => { setCitePage(e.currentTarget.value); setMessage(null); }} />
         <small>{t.citePageHint}</small>
         {noPage && <div>
