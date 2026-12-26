@@ -50,7 +50,7 @@ export function NotationDialog({ editor, onClose }: { editor: NotationEditor; on
   return (
     <OglModal wide title={t.title} error={error} onClose={onClose}>
       {rows.length === 0 ? <p>{t.empty}</p> : rows.map((row, index) => (
-        <OglField key={index} name={<>{row.symbol} <small>{row.where}</small></>}>
+        <OglField key={index} name={<><b>{row.symbol}</b>, {row.where}</>}>
           <input type="text" aria-label={t.meaning(row.symbol)} value={row.meaning}
             onChange={(event) => setRows(rows.map((x, i) => i === index ? { ...x, meaning: event.target.value } : x))} />
         </OglField>
