@@ -352,6 +352,19 @@ describe("LM-E1-WEB local .docx", () => {
   });
 });
 
+it("writes citations that touch as one bracket, with the semicolon right after the first, in every file", async () => {
+  const cite = (locator?: string) => ({ type: "citation", sourceId: SOURCE.id, ...(locator ? { locator } : {}) });
+  const nodes = [{ type: "paragraph", id: id(60), children: [text("Spojeno "), cite("3"), cite("5"), text(", zasebno "), cite("7"), text(" "), cite("9")] }];
+  const shape = /^Spojeno \([^();]*3; [^();]*5\), zasebno \([^();]*7\) \([^();]*9\)/u;
+  const { body } = await docxOf(nodes);
+  expect([...body.matchAll(/<w:t [^>]*>([^<]*)<\/w:t>/gu)].map((m) => m[1]).join("")).toMatch(shape);
+  const print = await exportLocalPrint(await requestOf(nodes));
+  expect(/<p>(Spojeno .*?)<\/p>/u.exec(print.ok ? print.html : "")?.[1]).toMatch(shape);
+  const request = await requestOf(nodes);
+  const tex = buildTex(request.doc as CanonicalDocumentV4, { title: "T", citations: request.citations });
+  expect(tex.split("\n").find((line) => line.startsWith("Spojeno"))).toMatch(shape);
+});
+
 describe("LM-E1-WEB print page", () => {
   it("holds the whole work, escaped, with no script and nothing loaded from outside", async () => {
     const out = await exportLocalPrint(await requestOf([...(await work()), item(20, "orderedItem"), item(21, "bulletItem", 1), item(22, "orderedItem")], {

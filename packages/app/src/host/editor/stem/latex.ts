@@ -7,6 +7,7 @@ import type {
 
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
+import { blockCitations } from "../sources-mention/citation-text";
 import { stemHr as m } from "./messages.hr";
 
 /**
@@ -111,6 +112,12 @@ function markText(text: string, marks: readonly MarkV4[], ctx: Ctx): string {
 }
 
 function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
+  const cites = blockCitations(children, (c): c is Extract<InlineNodeV4, { type: "citation" }> => c.type === "citation", (c) => {
+    const source = ctx.sources.get(c.sourceId);
+    if (source === undefined) return null;
+    ctx.cited.add(c.sourceId);
+    return ctx.citations.inText(source, c.locator);
+  });
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks, ctx);
@@ -121,10 +128,8 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
         return kind === undefined ? "[referenca?]" : `\\ref{${labelOf(kind, c.targetId)}}`;
       }
       case "citation": {
-        const source = ctx.sources.get(c.sourceId);
-        if (source === undefined) return "[?]";
-        ctx.cited.add(c.sourceId);
-        return texEscape(ctx.citations.inText(source, c.locator));
+        const text = cites.get(c) ?? null;
+        return text === null ? "[?]" : texEscape(text);
       }
     }
   }).join("");

@@ -101,6 +101,7 @@ function textRun(text: string, marks: readonly MarkV4[], ctx: Ctx, extra = ""): 
 const MATH_FONT = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
 
 function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string {
+  const cites = ctx.cite.inBlock(children);
   return children.map((c) => {
     switch (c.type) {
       case "text": return textRun(c.text, c.marks, ctx, extra);
@@ -117,7 +118,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx, extra = ""): string
         return run(text ?? t.brokenReference, extra);
       }
       case "citation": {
-        const text = ctx.cite.inText(c.sourceId, c.locator);
+        const text = cites.get(c) ?? null;
         if (text === null) ctx.notes.add("broken-citation");
         return run(text ?? t.brokenCitation, extra);
       }
