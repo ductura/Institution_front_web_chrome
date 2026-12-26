@@ -1,3 +1,4 @@
+import type { ReplayCitationChange } from "./replay-citations";
 import { noPause, type MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import { openDocuments, packDocuments, type DocumentParts, type PackedDocuments } from "./replay-packed";
 import { isStudioInsertion } from "./studio-origin";
@@ -66,7 +67,7 @@ export interface ReplayStepReplayer<TDocument> {
    * each step and the ids of the top-level blocks the step touched, before or
    * after it. Throws or rejects on any step it refuses.
    */
-  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[] }>;
+  steps(document: TDocument, event: EvidenceEventV2): AsyncIterable<{ document: TDocument; blockIds: readonly string[]; citationChanges?: readonly ReplayCitationChange[] }>;
   /**
    * The editor's JSON of any document the steps produce, for display only:
    * never hashed or compared. Inside an event a document need not be a
@@ -130,6 +131,8 @@ export type ReplayChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Absent for metadata edits, citation edits and other steps that leave membership unchanged. */
   sourceChanges?: ReplaySourceChanges;
+  /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
+  citationChanges?: readonly ReplayCitationChange[];
   /** R-61 (D-44): read from the signed source; absent where the record does not say it. */
   evidenceKind?: ReplayEvidenceKind;
   /** The minutes of the segment (D-24); nothing finer. */
@@ -456,6 +459,7 @@ export async function buildReplayTimeline<TDocument>(
               ...(evidenceKind !== null && { evidenceKind }),
               minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
               blockIds: [...applied.blockIds],
+              ...(applied.citationChanges && { citationChanges: applied.citationChanges }),
               segment: segmentIndex,
               ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
               ...(received !== undefined && { late: { recorded: segment.observedEndedAt, received } }),

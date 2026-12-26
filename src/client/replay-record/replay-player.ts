@@ -1,3 +1,4 @@
+import type { ReplayCitationChange } from "./replay-citations";
 import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -55,6 +56,8 @@ export type ReplayPlayerChange = ReplayAnnotation & {
   pasteExternal?: EvidencePasteExternalV4;
   /** Verified source membership changes only. A removed id can enter again at a later index. */
   sourceChanges?: ReplaySourceChanges;
+  /** Only verified differences in citation counts, grouped by paragraph and citation attributes. */
+  citationChanges?: readonly ReplayCitationChange[];
   /** R-61: as the timeline's change. */
   evidenceKind?: ReplayEvidenceKind;
   blockIds: readonly string[];
@@ -174,12 +177,13 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, sourceChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, sourceChanges, citationChanges, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
       kind,
       source,
+      ...(citationChanges && { citationChanges }),
       ...(pasteExternal && { pasteExternal }),
       ...(sourceChanges && { sourceChanges }),
       ...(evidenceKind && { evidenceKind }),
