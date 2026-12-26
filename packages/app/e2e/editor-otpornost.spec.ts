@@ -10,6 +10,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { localCopies } from "./fixtures/local-copies";
 import { skipGuide } from "./fixtures/guide";
+import { barItem, pressBarItem } from "./fixtures/table-bar";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -621,6 +622,52 @@ test("a pasted entry linked to typed text without the network survives a reload,
     await fresh.close();
   }
 });
+
+// ED-POB-88: a table sorted by a column and the sum under it, without the network, after Undo and after a reload.
+for (const width of [1440, 390]) {
+  test(`a sorted table and the sum written under a column stay after undo, a lost network and a reload at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const rows = [["Grad", "Broj"], ["Zadar", "1.200,5"], ["Čakovec", "10"], ["Cres", "9,25"], ["Ukupno", ""]];
+    const inOrder = [rows[0], rows[3], rows[2], rows[1], rows[4]], withSum = [...inOrder.slice(0, 4), ["Ukupno", "1.219,75"]];
+    const server = newServer();
+    server.stored.document = Buffer.from(canonicalizeJcs({ ...manuscript, nodes: manuscript.nodes.map((node) => {
+      if (node.type !== "table") return node;
+      const { merges: _merges, cellFills: _fills, ...rest } = node;
+      return { ...rest, header: true, rows };
+    }) })).toString("base64");
+    await serve(page, server);
+    const editor = await open(page);
+    const table = editor.locator('[data-atom="table"]').first();
+    const cells = () => table.locator("tr").evaluateAll((all) => all.map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent!.trim())));
+    const cell = (row: number, column: number) => table.locator(`[data-row="${row}"][data-col="${column}"]`);
+    await context.setOffline(true);
+    await cell(1, 0).click();
+    await pressBarItem(page, "Stupac", "Poredaj retke uzlazno");
+    await expect.poll(cells).toEqual(inOrder);
+    await expect(cell(3, 0)).toBeFocused();
+    await cell(4, 1).click();
+    await pressBarItem(page, "Stupac", "Upiši zbroj brojki iznad");
+    await expect.poll(cells).toEqual(withSum);
+    await expect(page.locator("[data-table-announce]")).toContainText("Upisan je zbroj 1.219,75.");
+    // The cell is taken now: the same command does not write over it.
+    await expect(await barItem(page, "Stupac", "Upiši zbroj brojki iznad")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    await expect.poll(cells).toEqual(inOrder);
+    await page.keyboard.press("Control+z");
+    await expect.poll(cells).toEqual(rows);
+    await page.keyboard.press("Control+y");
+    await page.keyboard.press("Control+y");
+    await expect.poll(cells).toEqual(withSum);
+    await context.setOffline(false);
+    await expect.poll(received(server, "1.219,75"), { timeout: 30_000 }).toBe(true);
+    await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    await page.reload();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await skipGuide(page);
+    await expect.poll(cells, { timeout: 15_000 }).toEqual(withSum);
+  });
+}
 
 // ED-POB-92: the picture that replaced its mark is part of the saved work, not only of the page it was pasted into.
 test("a picture from a paste from Word is there after a reload, without its mark", async ({ page, context }) => {
