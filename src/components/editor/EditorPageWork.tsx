@@ -420,7 +420,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         {hostSections?.work?.(ctx)}
       </>}>
       <EditorNotices notices={!online
-        ? [{ kind: "offline", savingLocally, resumesSync: true, waiting: pending ? offlineWaitingText(pending) : null }]
+        ? [{ kind: "offline", savingLocally, waiting: pending ? offlineWaitingText(pending) : null }]
         : [...(reconnected ? [{ kind: "reconnected" as const, sending: reconnectText(pending) }] : []),
           ...(stopDictation ? [{ kind: "dictation" as const, stop: stopDictation }] : [])]} />
       <span id="tekst-rada" tabIndex={-1} />

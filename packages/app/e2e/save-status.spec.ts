@@ -147,7 +147,12 @@ for (const width of [390, 1280]) {
       if (width === 390) {
         // The mobile header mirrors the full save message in the cloud's accessible name.
         await expect(bar(page)).toBeHidden();
+        const offline = page.getByRole("status").filter({ hasText: messagesHr.network.offlineSaving });
+        await expect(offline).toHaveCount(1);
+        await expect(offline).toHaveText(/^Bez mreže\. Tekst se i dalje sprema na ovom uređaju\. Slanje na poslužitelj nastavlja se kad se mreža vrati\. Čeka slanje: \d+ izmjen[a-z]+\.$/);
         await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/);
+        const dismiss = dock.getByRole("button", { name: "Spusti tipkovnicu" });
+        if (await dismiss.isVisible()) await dismiss.tap();
         await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
       }
       const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
