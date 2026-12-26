@@ -61,6 +61,14 @@ const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 
 describe("N09Player: the edges of the replay's window", () => {
+  it("names the checked change of the loaded record independently of session time and playback position", async () => {
+    const host = show(await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]), SESSIONS);
+    const boundary = () => host.querySelector("[data-replay-boundary]")?.textContent;
+    expect(boundary()).toBe("Učitani zapis provjeren je do promjene 3.");
+    act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.first}"]`)!.click());
+    expect(boundary()).toBe(m.checkedThrough(3));
+  });
+
   it("does not attribute a checkpoint's matching words to a paste before the gap", async () => {
     const first: RecordSegmentPlan = { at: "10:00", events: [{ source: "paste", edit: (tr) => { tr.insert(1, recordSchema.text("X")); } }] };
     const pasted = buildRecord(startNode, [first]).ends[0]!;
@@ -73,6 +81,7 @@ describe("N09Player: the edges of the replay's window", () => {
       resumeDocuments: { [sha(jcsOf(changedStart))]: jcsOf(changedStart) } }, createBrowserReplayStepsV1());
     if (!player.ok) throw new Error(player.reason);
     const host = show(player);
+    expect(host.querySelector("[data-replay-boundary]")?.textContent).toBe(m.checkedWithGaps(2));
     const window = win(host);
     act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.first}"]`)!.click());
     expect(window.querySelector('[role=document] [data-origin="pasted"]')!.textContent).toBe("X");
@@ -226,6 +235,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const built = await build([[append(" Prva.")]]);
     // A record with no change in it: the work is there, and there is no step to play.
     const host = show({ ...built, entries: [], total: 0 });
+    expect(host.querySelector("[data-replay-boundary]")).toBeNull();
     const open = byText(host, m.popOpen);
     expect(open.disabled).toBe(false);
     await act(async () => { open.click(); await new Promise((done) => setTimeout(done, 40)); });
@@ -324,6 +334,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(player.entries.filter((e) => e.entry === "gap")).not.toHaveLength(0);
     expect(player.entries.filter((e) => e.entry === "change")).toHaveLength(1);
     const host = show(player);
+    expect(host.querySelector("[data-replay-boundary]")?.textContent).toBe(m.checkedUntilBreak(1));
     act(() => win(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
     expect(win(host).querySelector("[role=note]")!.textContent).toContain("Praznina u zapisu");
   });

@@ -15,7 +15,7 @@ async function mount() {
   root = createRoot(host);
   await act(async () => { root!.render(createElement(AlatiPage)); });
 }
-afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; localStorage.clear(); });
 
 /** Types into a React-controlled field the way a person does. */
 async function type(label: string, value: string) {
@@ -83,5 +83,27 @@ describe("Lektini alati", () => {
     expect(host!.textContent).toContain("Pregled izjave");
     await type("JMBAG", "0000000000");
     expect(host!.textContent).toContain("JMBAG: 0000000000");
+  });
+  it("remembers the chosen style and title page level, never what was typed (STE-LEK-1)", async () => {
+    const select = async (name: string, value: string) => {
+      const field = host!.querySelector(`select[name="${name}"]`) as HTMLSelectElement;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(field, value);
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    };
+    const valueOf = (name: string) => (host!.querySelector(`select[name="${name}"]`) as HTMLSelectElement).value;
+    await mount();
+    await type("Autori", "Ogledni, Ivan");
+    await select("style", "ieee");
+    await openTab("Naslovnica");
+    await select("level", "graduate");
+    act(() => root?.unmount());
+    host?.remove();
+    await mount();
+    expect(valueOf("style")).toBe("ieee");
+    await openTab("Naslovnica");
+    expect(valueOf("level")).toBe("graduate");
+    expect(localStorage.getItem("ductura.lekta-tools.v1")).not.toContain("Ogledni");
   });
 });

@@ -3,6 +3,8 @@
 // side by side. Only the joints differ: the data comes from the caller instead of a sample, the text of a paragraph from
 // our engine, and what belongs to one role only (review, private notes, letter) is given in `parts`, as student.js does it.
 // Every value from the server goes through esc() or textContent, and nothing is kept in globals or in localStorage.
+import { sentenceLink, sentenceReturn } from "../shared/replay-entry/entry";
+import { sentenceRanges } from "../teacher/n09/sentence-history";
 import { GLYPHS, type Glyph } from "./glyphs";
 import { placesOf, changed, counted, esc, quoted, shortDate, timeOf, diffMarkup, words, type Anchor, type ReaderComment, type ReaderData, type ReaderMark } from "./reader-model";
 
@@ -12,6 +14,7 @@ export type Theme = "light" | "dark";
 
 /** What the script asks of the application. An absent one takes its control away. */
 export type Ports = {
+  readonly replayPath?: string | undefined;
   /** Our engine's own rendering of a paragraph. It must keep the paragraph's text, which the marks and quotes count on. */
   readonly fill?: (paragraph: HTMLElement, id: string) => void;
   /** What holds a block; a paragraph without it. What our engine adds to the author's text is marked `data-atom` and not counted. */
@@ -96,6 +99,7 @@ const LONG = 150;
 /** `root` stands for the prototype's <html>, `body` for its <body>. */
 export function createReader(root: HTMLElement, body: HTMLElement, initial: ReaderData, ports: Ports = {}, own?: (kit: ReaderKit) => Partial<Parts>) {
   let data = initial;
+  let sentences = false;
   body.innerHTML = SKELETON;
   const h = esc;
   const $ = (s: string) => body.querySelector<HTMLElement>(s);
@@ -159,7 +163,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   function bar() {
     const full = body.classList.contains("fr-full");
     el("bar").innerHTML = `<div class="fr-metabar">${mode === "read"
-      ? I("LockKeyhole", 15) + "<strong>Verzija " + data.revision + "</strong>" + (hasText() ? "<span>" + wordCount() + '</span><span class="fr-ext">' + chapterCount() + "</span>" : "")
+      ? sentences ? B("sentences", "Zatvori", "X", "soft") : I("LockKeyhole", 15) + "<strong>Verzija " + data.revision + "</strong>" + (hasText() ? "<span>" + wordCount() + '</span><span class="fr-ext">' + chapterCount() + "</span>" : "")
       : B("view:read", "Cijeli rad", "BookOpen", "quiet") + "<span> / </span>" + (mode === "diff" ? "Usporedba" : "O predaji")}</div><div class="fr-row">
  ${mode === "read" ? P.barTools() + (ports.onPlace && place !== undefined ? IB("bookmark", place ? "BookmarkCheck" : "Bookmark", place ? "Nastavi čitati ili promijeni oznaku" : "Označi mjesto za nastavak", 18, place ? "fr-gold" : "") : "") + IB("search", "Search", "Pronađi u radu") + btn("appearance", "Aa", "icon-btn fr-aa", "Postavke čitanja") : IB("appearance", "SunMoon", "Postavke čitanja")}
  ${IB("focus", full ? "Minimize" : "Maximize", full ? "Izađi iz fokusa" : "Čitanje bez ometanja", 17)}</div>`;
@@ -175,12 +179,46 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   };
   const written = (node: Node) => textsOf(node).map((t) => t.data).join("");
   const holder = (id: string) => { const tag = ports.tag?.(id) ?? "p"; return `<${tag} data-p="${h(id)}"></${tag}>`; };
+  /** Link only the text the verified replay counts. Formatting may split a sentence across runs. */
+  function linkSentences(p: HTMLElement, id: string, text: string, path: string) {
+    if (written(p) !== text || p.querySelector("a, button")) return;
+    const ranges = sentenceRanges(text);
+    let at = 0, index = 0;
+    for (const node of textsOf(p)) {
+      const end = at + node.length;
+      let part = node;
+      while (index < ranges.length && at < end) {
+        const range = ranges[index]!;
+        if (range.from >= end) break;
+        if (at < range.from) { part = part.splitText(range.from - at); at = range.from; }
+        const rest = range.to < end ? part.splitText(range.to - at) : null;
+        const href = sentenceLink(path, id, range.from, range.to, data.revision);
+        if (href) {
+          // As in the reader menu, render only the local, pinned address. The sentence stays a text node.
+          const template = document.createElement("template");
+          template.innerHTML = `<a href="${esc(href)}"></a>`;
+          const link = template.content.querySelector("a")!;
+          link.title = "Nastanak rečenice";
+          link.style.color = "inherit";
+          link.style.textDecoration = "underline dotted";
+          if (at === range.from) link.setAttribute("aria-label", "Nastanak rečenice: " + range.text);
+          else link.tabIndex = -1;
+          part.replaceWith(link); link.append(part);
+        }
+        at = Math.min(end, range.to);
+        if (at === range.to) index++;
+        if (rest) part = rest;
+      }
+      at = end;
+    }
+  }
   /** Puts the paragraph's text in place, drawn by our engine when it is given, and marks the found place in it. */
   function markText(p: HTMLElement) {
     const id = p.dataset.p!, tx = content(id);
     const focus = highlight?.block === id && validAnchor(highlight) ? highlight : null;
     p.replaceChildren();
     if (ports.fill) ports.fill(p, id); else p.textContent = tx;
+    if (sentences && ports.replayPath) return linkSentences(p, id, tx, ports.replayPath);
     const own = P.marks(id).filter((m) => m.anchor.block === id && validAnchor(m.anchor));
     if ((!focus && !own.length) || written(p) !== tx) return;
     const points = [...new Set([focus, ...own.map((m) => m.anchor)].flatMap((z) => (z ? [z.start, z.end] : [])))].sort((x, y) => x - y);
@@ -414,6 +452,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     if (mode === "read") manuscript(); else if (mode === "diff") difference(); else receipt();
   }
   function view(m: Mode, toStart = true) {
+    if (m !== "read") sentences = false;
     if (popup.open) popup.close(); hideAside(); float.hidden = true; mode = m; el("return-spot").replaceChildren();
     mast(); bar(); draw();
     if (toStart) toTop(); syncChapter(); if (panel === "info") panel = "contents"; renderSide();
@@ -437,6 +476,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
  ${option("view:read", "BookOpen", "Cijeli rad", "Zaključana verzija " + data.revision)}
  ${from > 0 ? option("view:diff", "Columns2", "Usporedba", "Razlike između poslanih verzija") : ""}
  ${option("view:receipt", "FileCheck2", "O predaji", "Podaci, potvrda i prethodne verzije")}
+ ${ports.replayPath && hasText() && mode === "read" ? option("sentences", "CirclePlay", sentences ? "Zatvori nastanak rečenice" : "Nastanak rečenice", "Odaberi rečenicu u predanoj verziji rada") : ""}
  ${P.menuFirst()}
  ${option("exports", "Download", "Preuzmi ili ispiši", "Tekst rada i potvrda predaje")}
  ${option("appearance", "SunMoon", "Postavke čitanja", "Sučelje, list i veličina slova")}
@@ -501,6 +541,13 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     const [a = "", k = "", val = ""] = command.split(":"), i = Number(k);
     if (a !== "sel") float.hidden = true;
     switch (a) {
+      case "sentences":
+        if (popup.open) popup.close();
+        sentences = !sentences;
+        bar(); manuscript();
+        if (sentences) { message("Odaberi podcrtanu rečenicu."); flow.focus({ preventScroll: true }); }
+        else focusOn("menu");
+        break;
       case "view": view(k as Mode); break;
       case "menu": menu(); break;
       case "backTo": jump(paraOf(k)); el("return-spot").replaceChildren(); prevMark = null; break;
@@ -592,7 +639,7 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
     }
     if (e.key === "Escape") {
       if (!float.hidden) { float.hidden = true; getSelection()?.removeAllRanges(); return; }
-      if (side.classList.contains("shown")) hideAside(); else if (body.classList.contains("fr-full")) perform("focus");
+      if (side.classList.contains("shown")) hideAside(); else if (sentences) perform("sentences"); else if (body.classList.contains("fr-full")) perform("focus");
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search(); return; }
@@ -614,6 +661,13 @@ export function createReader(root: HTMLElement, body: HTMLElement, initial: Read
   window.addEventListener("resize", () => { if (!small()) { hideAside(); if (panel === "info") { panel = "contents"; renderSide(); } } float.hidden = true; syncChapter(); }, on);
 
   theme(); standing(); view("read");
+  const back = ports.replayPath && sentenceReturn(window.location.search);
+  if (back && back.revision === data.revision) {
+    const text = content(back.id);
+    if (sentenceRanges(text).some(r => r.from === back.from && r.to === back.to)) {
+      locateAnchor(quoted(back.id, text, back.from, back.to));
+    }
+  }
 
   return {
     kit,

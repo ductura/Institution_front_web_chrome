@@ -4,6 +4,9 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const n09Messages = {
   title: "Reprodukcija rada",
+  checkedThrough: (last: number) => `Učitani zapis provjeren je do promjene ${last}.`,
+  checkedWithGaps: (last: number) => `U učitanom zapisu ima praznina. Posljednja provjerena promjena je ${last}.`,
+  checkedUntilBreak: (last: number) => `Zbog praznine u zapisu provjera se zaustavila nakon promjene ${last}.`,
   beginningLabel: "Tekst iz prvog dijela zapisa",
   beginningNote: "Učitavanje još traje. Prikazan je tekst iz prvog dijela zapisa. Cijeli zapis još nije provjeren.",
   withheld: "Zapis nastajanja vidi se kad se prikažu imena studenata.", // nacrt (ARH-S8c)

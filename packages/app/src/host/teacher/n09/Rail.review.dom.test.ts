@@ -20,11 +20,12 @@ let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 function mount(steps: number[], onWindowKey = vi.fn()) {
+  const onSeek = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => root!.render(h("div", { onKeyDown: onWindowKey },
-    h(Rail, { steps, place: 0, n: 0, total: 2, held: false, spans: [], histories, percent: 0, session: null, onSeek: () => {} }))));
-  return { host, onWindowKey };
+    h(Rail, { steps, place: 0, n: 0, total: 2, held: false, spans: [], histories, percent: 0, session: null, onSeek }))));
+  return { host, onWindowKey, onSeek };
 }
 const legendButton = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === r.legendPaste)!;
 const items = (host: HTMLElement) => host.querySelectorAll('[data-picker="legend"] button');
@@ -96,5 +97,73 @@ describe("Rail: review threads", () => {
     expect(onWindowKey).not.toHaveBeenCalled();
     act(() => { button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(onWindowKey).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Rail: touch preview", () => {
+  function setup() {
+    const { host, onSeek } = mount([0, 1, 2]);
+    const range = host.querySelector("input")!;
+    const tag = host.querySelector<HTMLButtonElement>("[data-pack]")!;
+    vi.spyOn(range.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 40));
+    function touch(type: string, x: number, timeStamp: number, target: Element = range, pointerId = 1) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x });
+      Object.defineProperties(event, {
+        pointerId: { value: pointerId }, isPrimary: { value: pointerId === 1 },
+        pointerType: { value: "touch" }, timeStamp: { value: timeStamp },
+      });
+      act(() => { target.dispatchEvent(event); });
+    }
+    return { host, onSeek, range, tag, touch };
+  }
+
+  it("previews on contact and across the range, without seeking on release", () => {
+    const { host, onSeek, range, touch } = setup();
+    const start = new Event("touchstart", { cancelable: true, bubbles: true });
+    range.dispatchEvent(start);
+    expect(start.defaultPrevented).toBe(true);
+    touch("pointerdown", 150, 1);
+    expect(host.querySelector("small")?.textContent).toBe(r.previewChange(1));
+    expect(host.querySelector("mark")?.textContent).toBe("pasted text");
+    touch("pointermove", 300, 50);
+    expect(host.querySelector("small")?.textContent).toBe(r.previewChange(2));
+    touch("pointerup", 300, 100);
+    expect(host.querySelector("small")).toBeNull();
+    expect(range.value).toBe("0");
+    expect(onSeek).not.toHaveBeenCalled();
+  });
+
+  it.each(["pointercancel", "lostpointercapture"])("clears on %s and accepts the next tap", (end) => {
+    const { host, onSeek, touch, tag } = setup();
+    touch("pointerdown", 150, 1, tag);
+    touch("pointerup", 150, 10, undefined, 2);
+    expect(host.querySelector("small")).not.toBeNull();
+    touch(end, 150, 50, tag);
+    expect(host.querySelector("small")).toBeNull();
+    touch("pointerup", 150, 60, tag);
+    act(() => { tag.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(onSeek).not.toHaveBeenCalled();
+    touch("pointerdown", 300, 100);
+    touch("pointerup", 300, 180);
+    expect(onSeek.mock.calls).toEqual([[2]]);
+  });
+
+  it("keeps a held range or mark in preview and allows keyboard and tap activation", () => {
+    const { tag, touch, onSeek } = setup();
+    touch("pointerdown", 150, 1);
+    touch("pointerup", 150, 600);
+    const click = () => act(() => { tag.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    touch("pointerdown", 150, 700, tag);
+    touch("pointerup", 150, 1300, tag);
+    click();
+    touch("pointerdown", 150, 1400, tag);
+    touch("pointermove", 300, 1450, tag);
+    touch("pointerup", 300, 1500, tag);
+    expect(onSeek).not.toHaveBeenCalled();
+    act(() => tag.click());
+    touch("pointerdown", 150, 1600, tag);
+    touch("pointerup", 150, 1700, tag);
+    click();
+    expect(onSeek.mock.calls).toEqual([[1], [1]]);
   });
 });

@@ -15,6 +15,9 @@ export const eventMessages = {
       ? [added && `Dodano znakova: ${added}.`, removed && `Uklonjeno znakova: ${removed}.`].filter(Boolean).join(" ")
       : "Bez promjene teksta.",
   moment: (session: string | null, step: number) => `Promjena ${step}` + (session ? `, ${session.toLowerCase()}` : "") + ".",
+  /** R-132: a late change with both times. It says how the record travelled, nothing of the writer. */
+  late: (recorded: string, received: string) =>
+    `Na poslužitelj je stigla naknadno. Vrijeme uređaja: ${recorded}. Vrijeme poslužitelja: ${received}.`,
   sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
   place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} završne verzije` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
   gone: "Odlomak nije u završnoj verziji.",
