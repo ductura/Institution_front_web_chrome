@@ -1,16 +1,19 @@
 .days { display: grid; gap: 8px; }
+.prose { overflow-wrap: anywhere; }
+.prose p + p { margin-block-start: 1em; }
 .wrap { overflow-x: auto; }
 .table { inline-size: 100%; border-collapse: collapse; text-align: start; }
 .table :is(th, td) { padding: 6px 8px; border: 1px solid var(--rule); text-align: start; vertical-align: top; }
 /* Only the text may break inside a word, so the other columns keep whole words. */
 .table td:last-child { inline-size: 60%; overflow-wrap: anywhere; }
-.table :is(th, td):first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table th:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table del { text-decoration: line-through; }
 .table ins { text-decoration: none; }
 /* On a narrow screen a change is read from top to bottom, never sideways. */
-@media (max-width: 600px) {
-  .table thead { display: none; }
-  .table :is(table, tbody, tr, th, td) { display: block; }
+@media screen and (max-width: 600px) {
+  /* Keep the headers available to screen readers when the rows stack. */
+  .table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table, .table :is(tbody, tr, th, td) { display: block; }
   .table :is(th, td, td:last-child) { inline-size: auto; padding-block: 2px; }
   .table :is(th, td):not(:first-child) { border-block-start: 0; }
   .table tr { margin-block-end: 8px; }
@@ -19,8 +22,10 @@
 @media print {
   /* Only the text goes on paper, not the page it was opened from. */
   body:has(> .paper) > :not(.paper) { display: none; }
-  .paper { display: block; color: #000; background: #fff; }
-  .paper :is(th, td) { border-color: #000; }
+  .paper { display: block; color: #000; background: #fff; --details-ground: #fff; --rule-2: #000; }
+  .paper .wrap { overflow: visible; }
+  .paper :is(th, td) { border-color: #000; overflow-wrap: anywhere; }
+  .paper .prose p { break-inside: avoid; }
   .paper :is(h1, h2) { margin-block: 12pt 6pt; break-after: avoid; }
   .table tr { break-inside: avoid; }
 }

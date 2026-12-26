@@ -150,6 +150,7 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
   const loading = useRef(new Set<number>());
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const ports: Ports = {
+    replayPath: replayHref?.split("?")[0],
     onReceiptShown: setPlace,
     fill: (paragraph, id) => {
       const drawn = now.current.sheet;

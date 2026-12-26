@@ -1,11 +1,15 @@
 // Daniel 4. 12. (9): the instructions a task card opens on, from one read of `student.notice.get` per
-// assignment, made only when the student first opens the card. Nothing is read for the list itself.
+// assignment, made when the student first opens the card. The semester line reads it for the started works (useGoals).
 import { useEffect, useState } from "react";
 
 import { readStudentNotice, type StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import type { NoticeView } from "../../../../../../src/components/student/assignment-notice-read";
 import { wholeNumber } from "./format";
 import { homeText as t } from "./messages.hr";
+import type { TaskRow } from "./model";
+
+/** At most this many works are read for the line. */
+const MAX_GOALS = 12;
 
 export type Details =
   | { kind: "loading" }
@@ -51,6 +55,24 @@ export function detailsOnce(assignmentId: string, read: Reader = readStudentNoti
 /** Test seam: forget every read. */
 export function forgetDetails(): void {
   cache.clear();
+}
+
+/** The word goal (the least, or else the most, words the teacher set) of each started work with a known count. */
+export function useGoals(rows: readonly TaskRow[]): ReadonlyMap<string, number> {
+  const ids = rows.filter((row) => row.kind === "rad" && row.words !== undefined).slice(0, MAX_GOALS).map((row) => row.id).join(" ");
+  const [goals, setGoals] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    if (ids === "") return;
+    let live = true;
+    for (const id of ids.split(" ")) {
+      void detailsOnce(id).then((read) => {
+        const goal = read.kind === "available" ? read.view.wordMin ?? read.view.wordMax : null;
+        if (live && goal !== null && goal > 0) setGoals((known) => new Map(known).set(id, goal));
+      });
+    }
+    return () => { live = false; };
+  }, [ids]);
+  return goals;
 }
 
 /** The card's instructions once it is open; nothing is read while it stays closed. */

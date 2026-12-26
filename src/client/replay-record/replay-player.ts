@@ -1,4 +1,4 @@
-import type { RestoreMark, SuggestionMark } from "../replay-marks";
+import type { ArrivalMark, RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidencePasteExternalV4, EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -22,7 +22,7 @@ import {
  * paragraph history from the same record, and nothing here takes who looks
  * as an input (PRODUCT §5 rule 5).
  *
- * It is the replay timeline without time. No minute, no pause and no
+ * Only a late arrival carries device and server minutes. No pause or
  * distance between segments reaches its output: the timeline is built with
  * no session break at all, so the time between segments is never compared
  * (D-143, D-239; tempo is rb 262). A change is only "change n of N".
@@ -44,7 +44,7 @@ export type ReplayGap =
   /** A break with no document to resume from: what follows is not replayed. */
   | "not_resumed";
 
-/** One change, as the player shows it: no time of any kind. */
+/** A change in chain order. Only a late arrival carries its two minutes. */
 export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
@@ -106,6 +106,7 @@ export type ReplayPlayer =
 export type ReplayRecord = {
   restores?: Readonly<Record<string, RestoreMark>>;
   suggestions?: Readonly<Record<string, SuggestionMark>>;
+  arrivals?: Readonly<Record<string, ArrivalMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
@@ -170,7 +171,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, pasteExternal, evidenceKind, blockIds, segment, studio, restore, suggestion, late }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -183,6 +184,7 @@ export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline,
       ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
+      ...(late && { late }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
