@@ -9,7 +9,7 @@ import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment"
 
 import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4";
 import { blockAtomToAttrs } from "../../../../../editor-core/src/editor/interop-v4";
-import { missingPicture, wordPictures } from "../../../../../editor-core/src/editor/word-paste";
+import { missingPicture, type WordPictures } from "../../../../../editor-core/src/editor/word-paste";
 import { rtfPictures } from "./rtf-pictures";
 
 /** A picture a paste left out: the name to look for it by, and its bytes when the browser handed them over. */
@@ -38,10 +38,8 @@ function dataFile(src: string): File | null {
   }
 }
 
-/** The pictures of a paste from Word, in the order of their marks. */
-export function leftOut(clipboard: Clipboard): LeftOut[] {
-  const { pictures, alone } = wordPictures(clipboard.getData("text/html"));
-  if (pictures.length === 0) return [];
+/** The pictures the editor took out of a page from Word, in the order of their marks, with what the clipboard holds of them. */
+export function leftOut({ pictures, alone }: WordPictures, clipboard: Clipboard): LeftOut[] {
   const files = pictures.map(({ src }) => dataFile(src));
   if (files.includes(null)) {
     // The RTF is asked only here: it can be very long. Unless both name the same number of pictures, which is which is a guess.

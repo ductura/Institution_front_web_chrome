@@ -199,10 +199,10 @@ describe("the pictures of a paste from Word", () => {
   });
 
   it("leaves in the text what a title cannot hold and what is not this picture's caption", async () => {
-    for (const under of ["Slika 1 prikazuje kretanje cijena.", "Grafikon 1. Cijene", 'Slika 1. Cijene <a href="https://primjer.invalid/">ovdje</a>', "Slika 1. Udio CO<sub>2</sub>"]) {
+    for (const [under, text = under] of [["Slika 1 prikazuje kretanje cijena."], ["Grafikon 1. Cijene"], ['Slika 1. Cijene <a href="https://primjer.invalid/">ovdje</a>', "Slika 1. Cijene ovdje"], ["Slika 1. Udio CO<sub>2</sub>", "Slika 1. Udio CO2"]] as const) {
       await mount();
       await paste(p(img()) + p(under) + p("Kraj"), { "text/rtf": rtf(pict("0a01")) });
-      expect(shape()).toEqual(["Uvod.", "#1", under.replace(/<[^>]+>/gu, ""), "Kraj", "Iza."]);
+      expect(shape()).toEqual(["Uvod.", "#1", text, "Kraj", "Iza."]);
       expect(titles()).toEqual([null]);
       act(() => root!.unmount());
       editor.destroy();

@@ -65,29 +65,15 @@ export const missingPicture = (label: string): string => (label ? `[Slika nije u
 /** A picture of a pasted Word page: its description, where the page says its bytes are, and whether it stands in a table. */
 export type WordPicture = { readonly label: string; readonly src: string; readonly inTable: boolean };
 
-/** The pictures of a pasted Word page in their order, which is the order of the marks `wordPaste` leaves. `alone`: the page holds nothing else. */
-export function wordPictures(html: string): { readonly pictures: readonly WordPicture[]; readonly alone: boolean } {
-  const sources: string[] = [];
-  // The bytes stay out of the parsed page as they do in `wordPaste`, so both read the same page.
-  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"kept-picture-${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
-  if (!fromWord(light)) return { pictures: [], alone: false };
-  // Only read, never put into the page: a parsed document runs no script and loads no picture.
-  const root = new DOMParser().parseFromString(light, "text/html").documentElement;
-  if (!strip(root)) return { pictures: [], alone: false };
-  const found = pictures(root).map((image) => {
-    const src = image.getAttribute("src") ?? "";
-    const kept = /^kept-picture-(\d+)$/u.exec(src);
-    return { label: pictureLabel(image), src: kept ? sources[Number(kept[1])] ?? "" : src, inTable: image.closest("table") !== null };
-  });
-  pictures(root).forEach((image) => image.remove());
-  root.querySelectorAll("title").forEach((el) => el.remove());
-  return { pictures: found, alone: found.length === 1 && !(root.textContent ?? "").trim() };
-}
+/** The pictures of a pasted Word page in the order of the marks left for them. `alone`: the page holds nothing else. */
+export type WordPictures = { readonly pictures: readonly WordPicture[]; readonly alone: boolean };
 
 /** Normalise Word's clipboard dialect before the normal schema, id and source
- * checks. Never dispatch a second edit or interpret Office objects as work ids. */
-export function wordPaste(html: string, emptyParagraph: boolean): string {
-  const light = html.replace(PICTURE_BYTES, '$1""');
+ * checks. Never dispatch a second edit or interpret Office objects as work ids.
+ * `leftOut` hears of the pictures the page held, read while they are taken out. */
+export function wordPaste(html: string, emptyParagraph: boolean, leftOut?: (page: WordPictures) => void): string {
+  const sources: string[] = [];
+  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"kept-picture-${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
   if (!fromWord(light)) return html;
   // Template contents are inert. Only the resulting string goes to ProseMirror.
   const template = document.createElement("template");
@@ -98,8 +84,15 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
   // Raw Word images have no verified attachment. Leave an explicit text
   // marker at the original position, in the same paste and undo step.
-  for (const image of pictures(root)) image.replaceWith(missingPicture(pictureLabel(image)));
+  const images = pictures(root);
+  const found = images.map((image): WordPicture => {
+    const src = image.getAttribute("src") ?? "";
+    const kept = /^kept-picture-(\d+)$/u.exec(src);
+    return { label: pictureLabel(image), src: kept ? sources[Number(kept[1])] ?? "" : src, inTable: image.closest("table") !== null };
+  });
+  images.forEach((image, i) => image.replaceWith(missingPicture(found[i]!.label)));
   root.querySelectorAll("title").forEach((el) => el.remove());
+  if (found.length > 0) leftOut?.({ pictures: found, alone: found.length === 1 && root.textContent.trim() === missingPicture(found[0]!.label) });
   for (const el of root.querySelectorAll<HTMLElement>("table [data-atom]")) el.removeAttribute("data-atom");
   for (const el of outside("*")) {
     for (const attribute of Array.from(el.attributes)) {
@@ -121,5 +114,6 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   if (emptyParagraph && first && !root.querySelector("ul, ol, blockquote")) {
     first.setAttribute("data-pm-slice", "0 0 []");
   }
-  return template.innerHTML;
+  // The names stood in for the bytes only while the page was read here.
+  return sources.length > 0 ? template.innerHTML.replace(/"kept-picture-\d+"/gu, '""') : template.innerHTML;
 }

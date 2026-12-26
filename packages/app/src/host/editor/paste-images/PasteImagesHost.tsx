@@ -14,6 +14,7 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment";
 import { tableImageMessages } from "@/components/editor/rich/table-image/messages.hr";
 
+import type { WordPictures } from "../../../../../editor-core/src/editor/word-paste";
 import { ImageDialog } from "../image/ImageDialog";
 import { supportsImages } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
@@ -87,10 +88,15 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
   useEffect(() => {
     let live = true;
     const dom = editor.view.dom;
+    let clipboard: DataTransfer | null = null;
     const onPaste = (event: ClipboardEvent) => {
-      if (!editor.isEditable || !event.clipboardData) return;
-      const pictures = leftOut(event.clipboardData);
-      if (pictures.length === 0) return;
+      clipboard = editor.isEditable ? event.clipboardData : null;
+      afterPaste(() => { clipboard = null; });
+    };
+    // The editor reads the page once and tells what it took out, still before it applies the paste.
+    const onPictures = (page: WordPictures) => {
+      if (!clipboard) return;
+      const pictures = leftOut(page, clipboard);
       const { from } = editor.state.selection;
       afterPaste(() => {
         if (!live || editor.isDestroyed) return;
@@ -107,12 +113,14 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
       if (!own.current && !running.current) { show([]); setNote(null); return; }
       if (missing.current.length > 0) show(changes.reduce(follow, missing.current as Missing[]));
     };
-    // Capture: the start of the selection is read before the editor applies the paste.
+    // Capture: the clipboard is known here before the editor reads the page.
     dom.addEventListener("paste", onPaste, true);
+    editor.on("wordPictures", onPictures);
     editor.on("transaction", onTransaction);
     return () => {
       live = false;
       dom.removeEventListener("paste", onPaste, true);
+      editor.off("wordPictures", onPictures);
       editor.off("transaction", onTransaction);
     };
   }, [editor, addHanded, show]);
