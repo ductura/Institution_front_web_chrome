@@ -395,6 +395,26 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   };
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
 
+  // The dialog has DOM focus; the editor still holds the student's selection.
+  // Read only that range, never the clipboard or an unselected document.
+  const takeSelection = () => {
+    if (text || editor.isDestroyed || !editor.isEditable) return;
+    const { doc, selection } = editor.state;
+    if (!(selection instanceof TextSelection) || selection.empty) return setResult(t.chooseSelection);
+    const { from, to } = selection;
+    if (to - from > MAX_FILE) return setResult(t.selectionTooLarge);
+    let embedded = false;
+    doc.nodesBetween(from, to, (node) => {
+      if (!node.isText && node.isAtom) embedded = true;
+      return !embedded;
+    });
+    if (embedded) return setResult(t.selectionObjects);
+    const selected = doc.textBetween(from, to, "\n");
+    if (!selected.trim()) return setResult(t.chooseSelection);
+    setText(selected);
+    setResult("");
+  };
+
   const run = () => {
     if (editor.isDestroyed || !editor.isEditable || !supported) return;
     const plan = planImport(text, sources.map((s) => s.raw), () => crypto.randomUUID(), new Date().toISOString().slice(0, 10));
@@ -443,6 +463,7 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
         setResult("");
       }}>{listMode ? t.backToFile : t.plainList}</Button>}
       <p>{listMode ? t.listHelp : t.importIntro}</p>
+      {listMode && !text && <Button tone="quiet" onClick={takeSelection}>{t.takeSelection}</Button>}
       {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
         reading.current++;
         if (input.current) input.current.value = "";

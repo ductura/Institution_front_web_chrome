@@ -30,7 +30,7 @@ it("checks numbered lines, skips duplicate and malformed entries, flags ambiguou
 let dispose = () => {};
 afterEach(() => dispose());
 
-async function mount(content?: Editor["options"]["content"]) {
+async function mount(content?: Editor["options"]["content"], prepare = true) {
   const editor = new Editor({ extensions: createEditorExtensionsV2(), content: content ?? { type: "doc", attrs: { sources: [] },
     content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] }] } });
   const host = document.createElement("dialog");
@@ -46,9 +46,11 @@ async function mount(content?: Editor["options"]["content"]) {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await click(t.plainList);
-  await paste([book, article.replace("2022", "2021"), "nepotpuno"].join("\n"));
-  await click(t.checkList);
+  if (prepare) {
+    await click(t.plainList);
+    await paste([book, article.replace("2022", "2021"), "nepotpuno"].join("\n"));
+    await click(t.checkList);
+  }
   return { host, editor, click, paste };
 }
 
@@ -182,7 +184,7 @@ it("does not offer a jump for ambiguous author and year matches", async () => {
 it("never joins citation fragments across inline nodes or paragraph boundaries", async () => {
   const { host } = await mount({ type: "doc", attrs: { sources: [] }, content: [
     { type: "paragraph", attrs: { nodeId: uuid() }, content: [
-      { type: "text", text: "(Pri" }, { type: "hardBreak" }, { type: "text", text: "mjer, 2022). (Primjer, " },
+      { type: "text", text: "(Pri" }, { type: "citation", attrs: { sourceId: uuid() } }, { type: "text", text: "mjer, 2022). (Primjer, " },
     ] },
     { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "2022)." }] },
   ] });
@@ -226,4 +228,63 @@ it("selects just the safe citation in a group across marks, skipping ambiguous s
   const { from, to } = editor.state.selection;
   expect(doc.textBetween(from, to)).toBe("Uzorčić i sur., 2021: 3–4");
   expect(editor.state.doc).toBe(doc);
+});
+
+it("reads only selected paragraphs, preserving marks and the document until explicit import", async () => {
+  const prefix = "Tekst prije popisa. ";
+  const suffix = " Ostatak dokumenta.";
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: prefix + book.slice(0, 12) },
+      { type: "text", marks: [{ type: "italic" }], text: book.slice(12) },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: article },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "Provjeriti" + suffix }] },
+  ] }, false);
+  editor.commands.setTextSelection({ from: 1 + prefix.length, to: editor.state.doc.content.size - 1 - suffix.length });
+  const state = editor.state;
+  await click(t.plainList);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  await click(t.takeSelection);
+  expect(host.querySelector("textarea")?.value).toBe([book, article, "Provjeriti"].join("\n"));
+  expect(host.textContent).not.toContain(t.takeSelection);
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.unrecognized);
+  expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(2);
+  expect(editor.state).toBe(state);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toMatchObject([{ title: "Ogledna knjiga" }]);
+  expect(editor.state.doc.content.eq(state.doc.content)).toBe(true);
+});
+
+it("never falls back to the whole document for a caret or overwrites a typed list", async () => {
+  const { host, click, paste, editor } = await mount(undefined, false);
+  await click(t.plainList);
+  await click(t.takeSelection);
+  expect(host.textContent).toContain(t.chooseSelection);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  await paste(book);
+  expect(host.textContent).not.toContain(t.takeSelection);
+  expect(host.querySelector("textarea")?.value).toBe(book);
+  expect(editor.state.doc.attrs.sources).toEqual([]);
+});
+
+it("refuses a selection containing an embedded citation instead of silently dropping it", async () => {
+  const id = uuid();
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [{
+    id, type: "book", title: "Ogled", authors: [{ kind: "person", family: "Primjer", given: "A." }],
+    place: "Grad", publisher: "Nakladnik", year: 2022,
+  }] }, content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [
+    { type: "text", text: book }, { type: "citation", attrs: { sourceId: id } },
+  ] }] }, false);
+  editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+  const state = editor.state;
+  await click(t.plainList);
+  await click(t.takeSelection);
+  expect(host.textContent).toContain(t.selectionObjects);
+  expect(host.querySelector("textarea")?.value).toBe("");
+  expect(editor.state).toBe(state);
 });
