@@ -21,4 +21,12 @@ describe("ProcessTimeline on the live work (Daniel 9. 12.)", () => {
     // No curve on the live work: the only SVG left is the link's arrow.
     expect(html.match(/<svg/g)).toHaveLength(1);
   });
+
+  // R-203: a summary that is still read or cannot be read is not a work without sessions.
+  it.each([[null, text.timelineLoading], [{ kind: "unavailable" }, text.timelineUnavailable]] as const)("says of %j that it is not known, never that there are no sessions", (outcome, words) => {
+    const html = renderToStaticMarkup(h(ProcessTimeline, { documentId: "d1", summary: outcome, replayHref: null, summaryHref: "/w/sazetak" }));
+    expect(html).toContain(words);
+    expect(html).not.toContain(text.timelineEmpty);
+    expect(html).not.toContain(text.timelineNote);
+  });
 });

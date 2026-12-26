@@ -7,6 +7,7 @@ import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
 import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
+import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { leafDate } from "../home/format";
@@ -23,8 +24,10 @@ type Ready = Extract<InterviewRead, { kind: "ready" }>;
  * port has a route for them. The fixed notice says the talk is not an accusation; the page never shows an
  * outcome, grade or suspicion. Before the invitation the server answers 403, shown as "not yet scheduled".
  */
-export default function StudentInterview({ port, documentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
-  port: InterviewPort; documentId: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
+export default function StudentInterview({ port, documentId, assignmentId, onChooseSlot, onSignedOut, onNotFound, initial = null }: {
+  port: InterviewPort; documentId: string;
+  /** The assignment whose plan takes what was agreed; without it the agreements are not shown. */
+  assignmentId?: string; onChooseSlot?: () => void; onSignedOut?: () => void; onNotFound?: () => void;
   /** A read already in hand (the tests); the page then reads again only on retry. */
   initial?: InterviewRead | null;
 }) {
@@ -102,6 +105,9 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
   const given = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId)
     .map((e) => <blockquote key={e.id} className={`${sheet.sheet} ${styles.given}`}><p>{e.text}</p></blockquote>);
 
+  const agreed = assignmentId !== undefined && port.agreements !== undefined && (
+    <Agreements read={port.agreements} documentId={documentId} assignmentId={assignmentId} held={read.heldAt !== null} onSignedOut={onSignedOut} />
+  );
   const slot = read.slot;
   const leaf = slot ? leafDate(slot.at) : null;
   return (
@@ -112,6 +118,7 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
           {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
           <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
           <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
+          {read.heldAt !== null && agreed}
           <section>
             <h2 className={sheet.head}>{text.questionsTitle}</h2>
             {read.questions.length === 0 ? <p className={look.quiet}>{text.noQuestions}</p> : (
@@ -128,6 +135,8 @@ export default function StudentInterview({ port, documentId, onChooseSlot, onSig
               </ol>
             )}
           </section>
+          {/* Before the talk its topics come first; after it, what was agreed. */}
+          {read.heldAt === null && agreed}
           <section className={sheet.part}>
             <h2>{text.explanationsTitle}</h2>
             {given(null)}

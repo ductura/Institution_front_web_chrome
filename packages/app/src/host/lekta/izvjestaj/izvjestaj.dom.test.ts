@@ -75,6 +75,36 @@ describe("Lektin izvještaj o radu", () => {
     expect(text).toContain("Izvještaj je informativan");
     expect([sent, stored]).toEqual([0, 0]);
   }, 30_000);
+  it("offers the finished report as a PDF through the browser's print window, with every check open (STE-LEK-1)", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    await mount();
+    expect(button("Preuzmi kao PDF")).toBeUndefined();
+    await choose([await docx(WORK)]);
+    await makeReport();
+    await act(async () => { button("Preuzmi kao PDF")!.click(); });
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(host!.querySelector("details")!.open).toBe(true);
+    expect([sent, stored]).toEqual([0, 0]);
+  }, 30_000);
+  it("comes back with the faculty study used last (STE-LEK-1)", async () => {
+    await mount();
+    const select = (name: string) => host!.querySelector(`select[name="${name}"]`) as HTMLSelectElement;
+    const first = select("unit").value;
+    const other = [...select("unit").options].find((o) => o.value !== first)!.value;
+    let kept = "";
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((_key, value) => { kept = value; });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select("unit"), other);
+      select("unit").dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const profile = select("profile").value;
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => kept);
+    act(() => root?.unmount());
+    host?.remove();
+    await mount();
+    expect([select("unit").value, select("profile").value]).toEqual([other, profile]);
+  });
   it("measures by the profile of the chosen faculty", async () => {
     await mount();
     const unit = host!.querySelector('select[name="unit"]') as HTMLSelectElement;
