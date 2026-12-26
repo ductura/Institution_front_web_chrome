@@ -134,6 +134,7 @@
 // student.calendar-feed-courses.post from Institution_server 2d4d4f3e (API 1.470.0).
 // student.qual-code.patch, student.qual-codes.get, student.qual-codes.post from Institution_server a5277869 (API 1.471.0): optional parentId in answers only, accepted here before the server sends it.
 // OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
+// work.page-shape.get from Institution_server 389b5ab3 (API 1.459.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -6189,5 +6190,12 @@ export type MigrationOperations = {
     body: { "passages": (string)[]; "expectedSubmissionId": string | null; "expectedRubricVersion": number };
     success: { status: 200; body: { "criterionId": string; "passages": (string)[]; "examples": ({ "kind": "good" | "problem"; "title": string; "text": string; "why": string })[] }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "work.page-shape.get": {
+    params: { "documentId": string };
+    query: { "versionId"?: string };
+    body: undefined;
+    success: { status: 200; body: { "page": { "font": string; "size": number; "spacing": number; "margins": { "top": number; "right": number; "bottom": number; "left": number }; "numberStart": "intro" | "all" | "body"; "numberPosition": "center" | "right"; "romanFront": boolean } | null }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
 };
