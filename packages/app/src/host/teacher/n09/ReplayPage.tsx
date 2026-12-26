@@ -240,6 +240,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const priorNodes = useMemo(() => priorDocument === null ? null : replayBlocks(priorDocument), [priorDocument]);
   const change = allChanges[n - 1] ?? null;
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
+  // The checked boundary belongs to this snapshot, in the same numbering as the slider. Session minutes cannot establish freshness.
+  const checked = player.total === 0 ? null : player.end === "stopped" ? m.checkedUntilBreak(player.total)
+    : gaps.length > 0 ? m.checkedWithGaps(player.total) : m.checkedThrough(player.total);
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
@@ -1323,7 +1326,9 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       {!popOpen && <div className="rp-izvan">{dialogs}</div>}
       <div className={styles.head}>
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
-        {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
+        {(intro !== undefined || checked !== null) && <p className={replayStyles.meta}>
+          {intro}{intro && checked && " "}{checked && <span data-replay-boundary="">{checked}</span>}
+        </p>}
         {spans.length > 0 && <button className={styles.navigation} type="button" aria-expanded={navigation} onClick={() => setNavigation(!navigation)}>
           {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
         </button>}
