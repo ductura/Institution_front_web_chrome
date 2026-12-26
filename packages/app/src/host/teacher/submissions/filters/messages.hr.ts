@@ -14,6 +14,6 @@ export const filtersMessages = {
   emptyLate: "Nema predaja nakon roka.",
   emptyMissing: "Svi studenti su predali.",
   emptyGraded: "Još nema ocijenjenih radova.",
-  hiddenLate: "Dok su imena skrivena, ne vidi se ni kašnjenje.",
+  hiddenLate: "Kašnjenje se vidi tek kad se imena otkriju.",
   unnamed: (n: number) => `Student ${n}`,
 } as const;
