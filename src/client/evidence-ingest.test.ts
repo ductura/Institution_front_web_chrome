@@ -786,7 +786,7 @@ describe("WEB-ER: unreadable commit responses through the drain runner", () => {
       expect((await journal.read(DOC)).pending).toMatchObject([{ tx: { clientTransactionId: INPUT.clientTransactionId } }]);
       expect(protocol).toMatchObject({ version: "2", agreed: false, probe: null });
     }
-    expect(await runner.step(DOC)).toEqual({ kind: "sent", state: "SYNCED", ackedRevision: BASE.revision });
+    expect(await runner.step(DOC)).toEqual({ kind: "sent", state: "SYNCED", ackedRevision: BASE.revision, acceptedAt: "2026-10-03T06:05:00.000Z" });
     expect((await journal.read(DOC)).pending).toEqual([]);
     expect(protocolsOf(calls)).toEqual(["2", "2", "2"]);
     const bodies = calls.map(({ init }) => init.body as string);

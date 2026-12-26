@@ -10,13 +10,13 @@ import type { SaveDialogLevel } from "./save-state-view";
  * publishes the level it already derived (`saveLevelOf`, with the signed receipt rule); nothing here saves, records or decides.
  * `blocked`: another tab holds the document. While nothing is published the top bar offers no dialog.
  */
-export type SaveStateShown = { readonly level: SaveDialogLevel | null; readonly blocked: boolean };
+export type SaveStateShown = { readonly level: SaveDialogLevel | null; readonly blocked: boolean; /** The server's last confirmed minute, if known. */ readonly confirmedAt?: string };
 
 const dialog = createSaveMirror<SaveStateShown>();
 
 /** Rendered by the live status bar: publishes its level while it is shown. */
-export function SaveStateMirror({ level, blocked }: SaveStateShown) {
-  dialog.usePublish(useMemo(() => ({ level, blocked }), [level, blocked]));
+export function SaveStateMirror({ level, blocked, confirmedAt }: SaveStateShown) {
+  dialog.usePublish(useMemo(() => ({ level, blocked, confirmedAt }), [level, blocked, confirmedAt]));
   return null;
 }
 
