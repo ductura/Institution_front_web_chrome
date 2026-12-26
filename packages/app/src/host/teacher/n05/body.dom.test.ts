@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // N-05 "Brz put": what the list and the chosen work show, and what the page says when there is nothing to show.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -160,7 +161,7 @@ describe("FastPathPage without works to show", () => {
       .mockResolvedValueOnce({ kind: "unavailable" })
       .mockResolvedValueOnce({ kind: "ok", students: [started] });
     await show(page(read));
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(t.unavailable);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(besideRetry(t.unavailable));
     noName();
     const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === t.retry)!;
     await act(async () => retry.click());

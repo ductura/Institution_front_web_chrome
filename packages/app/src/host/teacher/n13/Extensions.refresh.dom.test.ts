@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The page reads again after a decision. When that read fails, the note of the recorded decision and the list stay,
 // with a word that the view is not fresh. Every name, id and time is invented.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +80,7 @@ describe("N13Extensions when the read after an action fails", () => {
     await show("a-1");
     await show("a-2");
     expect(lists(host)).toBe(0);
-    expect(host.textContent).toContain(t.unavailable);
+    expect(host.textContent).toContain(besideRetry(t.unavailable));
     expect(stale(host)).toBeNull();
   });
 });

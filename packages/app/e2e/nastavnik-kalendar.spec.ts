@@ -80,7 +80,7 @@ test("an empty period and a failed read are different pages; the failed read ask
   let unavailable = true;
   await teacher(page, () => (unavailable ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: { items: [] } }));
   await page.goto("/aplikacija/nastavnik/kalendar");
-  await expect(main(page).getByText("Kalendar trenutačno nije dostupan. Pokušajte ponovno.")).toBeVisible();
+  await expect(main(page).getByText("Kalendar trenutačno nije dostupan.")).toBeVisible();
   await expect(main(page).getByText("U ovom razdoblju nema stavki.")).toHaveCount(0);
   await axe(page, info, "kalendar-greska");
   unavailable = false;
