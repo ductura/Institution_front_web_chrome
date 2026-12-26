@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-// TEH-51, step 1: what the writing record says TODAY about text brought in by the four ordinary imports.
-// It pins the present state and changes nothing: the signed event has the source "unattributed" and no link to
-// an import, while the change kind in the editor is already "imported_file". Only a Studio import has a link.
-// Whoever gives ordinary imports a source of their own changes these expectations on purpose. Made-up text.
+// R-48: an ordinary import is one event, apart from the program changes beside it.
+// Its local kind is imported_file. Only the Studio path binds a receipt to the event.
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -28,8 +26,9 @@ const open: Editor[] = [];
 afterEach(() => { for (const editor of open.splice(0)) editor.destroy(); });
 
 /** A v4 sheet whose every change goes through the same function as in a real work, with a clock the test sets. */
-function recorded() {
-  const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV4(""), content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
+function recorded(strict = false) {
+  const editor = new Editor({ ...(strict && { enableContentCheck: true, onContentError: () => undefined }),
+    element: document.createElement("div"), extensions: createEditorExtensionsV4(""), content: canonicalToTiptapV4(revisionZeroDocumentV4()) });
   open.push(editor);
   const recorder = new EvidenceRecorder(undefined, 4);
   const clock = { at: 0 };
@@ -65,15 +64,26 @@ describe("ordinary imports in the signed writing record", () => {
     expect(kinds).toEqual(["imported_file"]);
   });
 
-  it("an import joins the program change made just before it into one event", async () => {
+  it.each(imports)("%s: stays separate from program changes on both sides within the same burst", async (_name, content) => {
     const { editor, clock, events } = recorded();
     editor.view.dispatch(editor.state.tr.insertText("Prije.", 1));
     clock.at = 1;
-    insertImported(editor, served);
+    expect(insertImported(editor, content)).toBe(true);
+    clock.at = 2;
+    editor.view.dispatch(editor.state.tr.insertText("Poslije.", 1));
     const all = await events();
-    expect(all.map((event) => event.source)).toEqual(["unattributed"]);
-    expect(JSON.stringify(all[0]!.steps)).toContain("Prije.");
-    expect(JSON.stringify(all[0]!.steps)).toContain(TEXT);
+    expect(all.map(event => event.source)).toEqual(["unattributed", "unattributed", "unattributed"]);
+    expect(all.map(event => ["Prije.", TEXT, "Poslije."].filter(text => JSON.stringify(event.steps).includes(text))))
+      .toEqual([["Prije."], [TEXT], ["Poslije."]]);
+  });
+
+  it("a rejected insertion leaves the sheet and the record untouched", async () => {
+    const { editor, kinds, events } = recorded(true);
+    const before = editor.state.doc;
+    expect(insertImported(editor, [{ type: "unknownNode" }])).toBe(false);
+    expect(editor.state.doc.eq(before)).toBe(true);
+    expect(kinds).toEqual([]);
+    expect(await events()).toEqual([]);
   });
 
   it("control: a Studio import beside it is an event of its own, with its link", async () => {
