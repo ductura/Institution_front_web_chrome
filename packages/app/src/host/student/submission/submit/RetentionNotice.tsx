@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readArchive } from "../../../../../../../src/client/student-archive";
+import { readWorkRetention, type WorkRetention } from "../../../../../../../src/client/work-retention";
 import { dayText } from "../../portfolio/archive-model";
 import { submitText } from "./messages.hr";
 
@@ -30,12 +31,38 @@ function ArchiveDate({ assignmentId, documentId }: Work) {
   return <p role="status">{line}</p>;
 }
 
-export function RetentionNotice({ assignmentId, documentId }: Work) {
+function SubmissionRule({ documentId }: { documentId: string }) {
+  const [rule, setRule] = useState<WorkRetention | null>();
+  useEffect(() => {
+    let current = true;
+    void readWorkRetention(documentId).then(value => { if (current) setRule(value); });
+    return () => { current = false; };
+  }, [documentId]);
+  if (rule === undefined) return <p role="status">{t.checking}</p>;
+  if (rule === null) return <p role="status">{t.missing}</p>;
+  if (rule.state === "not_submitted") return <p role="status">{t.notSubmitted}</p>;
+  if (rule.state === "not_set") return <p role="status">{t.notSet} {t.next}</p>;
+  return <div role="status" style={{ overflowWrap: "anywhere" }}>
+    <strong>{t.previous}</strong>
+    <p>{rule.kind === "years" ? t.years(rule.years) + " " + t.starts[rule.starts] : t[rule.kind]}</p>
+    <p>{t.list(rule.listName, rule.listMark)}</p>
+    <p>{t.noDeletion} {t.next}</p>
+  </div>;
+}
+
+export function RetentionNotice(work: Work) {
+  return <WorkNotice key={JSON.stringify([work.assignmentId, work.documentId])} {...work} />;
+}
+
+function WorkNotice({ assignmentId, documentId }: Work) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>{t.title}</summary>
-      {open && <ArchiveDate key={JSON.stringify([assignmentId, documentId])} assignmentId={assignmentId} documentId={documentId} />}
+      {open && <>
+        <SubmissionRule documentId={documentId} />
+        <ArchiveDate assignmentId={assignmentId} documentId={documentId} />
+      </>}
       <p>{t.versions}</p>
       <p>{t.partial}</p>
     </details>
