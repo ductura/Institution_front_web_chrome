@@ -56,3 +56,34 @@ describe("R-17 focus in the code field", () => {
     expect(document.activeElement).toBe(input());
   });
 });
+
+describe("IDN-17: a person without the student role", () => {
+  const render = (onStaffEnrolled: (courseId: string) => void) =>
+    act(async () => root.render(createElement(EnrolForm, { signInHref: "/prijava", navigate: () => {}, onStaffEnrolled })));
+
+  it.each(["enrolled", "noAssignment"])("hands the course over after \"%s\", so the session is read again", async (kind) => {
+    enroll.mockResolvedValue({ kind, courseId: "c1" });
+    const done = vi.fn();
+    await render(done);
+    await submitCode("ABCD1234");
+    expect(done).toHaveBeenCalledWith("c1");
+  });
+
+  it("does not say they are a student of a course they are already in", async () => {
+    enroll.mockResolvedValue({ kind: "alreadyEnrolled", courseId: "c1" });
+    const done = vi.fn();
+    await render(done);
+    await submitCode("ABCD1234");
+    expect(done).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Već sudjelujete u ovom kolegiju");
+    expect(host.textContent).not.toContain("upisani");
+  });
+
+  it("says why an account without the student status is refused and whom to ask", async () => {
+    enroll.mockResolvedValue({ kind: "forbidden" });
+    await render(() => {});
+    await submitCode("ABCD1234");
+    expect(host.textContent).toContain("AAI@EduHr za ovaj račun ne navodi studentski status");
+    expect(host.textContent).toContain("matične ustanove");
+  });
+});
