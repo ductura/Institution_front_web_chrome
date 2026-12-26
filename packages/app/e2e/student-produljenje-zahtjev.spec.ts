@@ -139,9 +139,10 @@ test("the student asks, the teacher approves, the student sees the answer and th
   await inbox.getByRole("button", { name: "Pregledaj" }).click();
   // The student's reason is shown and offered as the approval's reason; the teacher may change it.
   await expect(inbox.getByText("Razlog studenta: Tehnička poteškoća. Ogledni razlog: bolest u obitelji.")).toBeVisible();
+  await inbox.getByRole("button", { name: "Odobri", exact: true }).click();
   await expect(inbox.getByLabel("Razlog odobrenja")).toHaveValue("technical");
   await inbox.getByLabel("Razlog odobrenja").selectOption("justified");
-  await inbox.getByRole("button", { name: "Odobri" }).click();
+  await inbox.getByRole("button", { name: "Potvrdi odobrenje" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");
   expect(state.decided).toEqual([{ decision: "approve", reasonId: "justified", kind: "extension" }]);
 

@@ -27,6 +27,7 @@ import styles from "./CourseDesk.module.css";
 import { CourseDesk } from "./CourseDesk";
 import { factsLine, yearOf } from "./course-tasks";
 import { UnrecognisedNotice, useEnrolRoute } from "./EnrolFallback";
+import { ownColors, useStudyMarks } from "./study-marks";
 import { coursesText as t } from "./messages.hr";
 import { groupSummary } from "./semesters";
 import { matchCourses, yearLabel, type ExtensionNote } from "./model";
@@ -104,7 +105,8 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const ready = read !== null && read.kind === "ready" && now !== null ? read : null;
   useReturnScroll(ready !== null && settled);
   const courses = ready?.courses ?? [];
-  const slots = useMemo(() => courseSlots((ready?.courses ?? []).map((course) => course.name)), [ready?.courses]);
+  const marks = useStudyMarks();
+  const slots = useMemo(() => ownColors(courseSlots((ready?.courses ?? []).map((course) => course.name)), ready?.courses ?? [], marks), [ready?.courses, marks]);
   const years = new Set(courses.map((course) => course.academicYear ?? ""));
   const year = years.size === 1 ? yearOf([...years][0]) : null;
   const asked = query.trim();

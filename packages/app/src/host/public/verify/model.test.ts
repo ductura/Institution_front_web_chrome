@@ -7,6 +7,7 @@ import { EMPTY_CODE, formCode, fragmentCode, runCheck, verifyHref, VERIFY_PATH }
 // Invented values: a receipt number and a fingerprint of no real work.
 const ID = "0f0e0d0c-0b0a-4909-8807-060504030201";
 const FP = "ab".repeat(32);
+const PRINTED = "DK7M-4Q9P-X2HT-R8VN";
 const CODE = { receiptId: ID, fingerprint: FP };
 
 describe("verifyHref", () => {
@@ -38,6 +39,12 @@ describe("fragmentCode", () => {
 describe("formCode", () => {
   it("reads the two fields, trimmed", () => {
     expect(formCode({ receiptId: ` ${ID} `, fingerprint: `${FP}\n` })).toEqual(CODE);
+  });
+  it("reads either the printed code or its QR fragment in the first field only", () => {
+    for (const receiptId of [` ${PRINTED} `, `#k=${PRINTED}`, `k=${PRINTED}`]) {
+      expect(formCode({ receiptId, fingerprint: "" })).toEqual({ receiptId: PRINTED, fingerprint: "" });
+      expect(formCode({ receiptId, fingerprint: FP })).toBeNull();
+    }
   });
   it("reads a pasted QR text from the first field alone", () => {
     expect(formCode({ receiptId: `r=${ID}&o=${FP}`, fingerprint: "" })).toEqual(CODE);
@@ -71,7 +78,7 @@ describe("runCheck", () => {
     expect(await runCheck(CODE, async () => { throw new Error("mreza"); })).toEqual({ kind: "unavailable" });
   });
   it("has a text for every state the page shows", () => {
-    for (const kind of ["invalid", "pending", "matched", "notMatched", "rateLimited", "unavailable"] as const) {
+    for (const kind of ["invalid", "pending", "matched", "matchedByCode", "notMatched", "rateLimited", "unavailable"] as const) {
       expect(publicVerificationHr[kind]).toMatch(/\S/);
     }
   });

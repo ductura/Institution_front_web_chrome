@@ -1,5 +1,14 @@
 // WEB-2109 (PARITET Predaja E-10 / PD-3): the words of step 4, as the prototype and INVENTAR-student have them.
 export const submitText = {
+  retention: {
+    title: "Koliko se dugo čuva rad?",
+    loading: "Provjeravam rok čuvanja u arhivi.",
+    unavailable: "Rok čuvanja rada trenutačno nije dostupan. Zatvorite i ponovno otvorite ovaj odjeljak za novu provjeru.",
+    undecided: "Rok čuvanja rada još nije određen. Dok je tako, rad se ne briše zbog isteka roka.",
+    scheduled: (day: string) => `Prema roku čuvanja u arhivi, brisanje rada predviđeno je za ${day} (UTC).`,
+    versions: "Arhiva ne navodi koliko će se verzija čuvati.",
+    partial: "Ako se sačuva samo dio zapisa, promjene u tom dijelu ne moraju odražavati tijek cijelog rada.",
+  },
   panelTitle: "Predaja",
   noLonger: "Nakon predaje tekst ovog rada više nije moguće mijenjati.",
   title: "Predati rad?",

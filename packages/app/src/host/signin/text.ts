@@ -12,6 +12,13 @@ export type SignInText = {
   readonly noRoleWho: string;
   readonly noRoleContact: string;
   readonly helpAccessBody: string;
+  readonly compromisedTitle: string;
+  readonly compromisedSelf: string;
+  readonly compromisedContact: string;
+  readonly wrongAccountTitle: string;
+  readonly wrongAccountSelf: string;
+  readonly wrongAccountContact: string;
+  readonly wrongAccountRefused: string;
   readonly unconfirmedTitle: string;
   readonly unconfirmedBody: string;
   readonly unconfirmedStudent: string;
@@ -26,6 +33,13 @@ const hr: SignInText = {
   noRoleWho: "Ulogu dodjeljuje administrator fakulteta.",
   noRoleContact: "Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.",
   helpAccessBody: "Javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.",
+  compromisedTitle: "Mislite li da se netko drugi koristi Vašim računom?",
+  compromisedSelf: "Promijenite lozinku računa AAI@EduHr kod svoje matične ustanove. Zatim se prijavite i izvan uređivača zadatka odaberite „Odjava” pa „Odjavi sve sesije”.",
+  compromisedContact: "Javite se službi za korisnike svoje matične ustanove i koordinatoru (administratoru fakulteta).",
+  wrongAccountTitle: "Prijavili ste se krivim računom?",
+  wrongAccountSelf: "Ako ste prijavljeni, odaberite „Odjava”. Zatim zatvorite sve prozore preglednika i prijavite se drugim računom AAI@EduHr.",
+  wrongAccountContact: "Ako i ispravnim računom ne vidite svoj prostor, javite se koordinatoru (administratoru fakulteta) na svojoj ustanovi.",
+  wrongAccountRefused: "Zatvorite sve prozore preglednika i prijavite se drugim računom.",
   unconfirmedTitle: "Uloga još nije potvrđena",
   unconfirmedBody: "Prijava sustavom AAI@EduHr je uspjela, ali Vaš račun još nema potvrđenu ulogu u ustanovi.",
   unconfirmedStudent: "Ako ste student, upišite se u kolegij kodom koji ste dobili od nastavnika. Nakon upisa otvara se Vaš prostor.",
@@ -40,6 +54,13 @@ const en: SignInText = {
   noRoleWho: "Roles are assigned by the faculty administrator.",
   noRoleContact: "Contact the coordinator (the faculty administrator) at your institution.",
   helpAccessBody: "Contact the coordinator (the faculty administrator) at your institution.",
+  compromisedTitle: "Do you think someone else is using your account?",
+  compromisedSelf: "Change the password of your AAI@EduHr account at your home institution. Then sign in and, outside the assignment editor, choose \"Sign out\" and then \"Sign out of all sessions\".",
+  compromisedContact: "Contact the service desk of your home institution and the coordinator (the faculty administrator).",
+  wrongAccountTitle: "Signed in with the wrong account?",
+  wrongAccountSelf: "If you are signed in, choose \"Sign out\". Then close all browser windows and sign in with your other AAI@EduHr account.",
+  wrongAccountContact: "If you cannot see your space with the right account either, contact the coordinator (the faculty administrator) at your institution.",
+  wrongAccountRefused: "Close all browser windows and sign in with another account.",
   unconfirmedTitle: "Your role is not confirmed yet",
   unconfirmedBody: "You signed in with AAI@EduHr, but your account has no confirmed role at the institution yet.",
   unconfirmedStudent: "If you are a student, join a course with the code your teacher gave you. Your space opens once you have joined.",

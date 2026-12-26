@@ -19,6 +19,12 @@ for (const width of [1440, 360]) {
     const rows = story.getByRole("row");
     await expect(rows.filter({ hasText: OWN_TEXT })).toHaveCount(1);
     await expect(story.getByRole("rowheader").first()).toHaveText("1");
+    const jump = story.getByRole("rowheader").first().getByRole("button");
+    await jump.press("Enter");
+    const replay = page.locator("[data-rp-window]");
+    await expect(replay.getByRole("status").first()).toContainText("Promjena 1 od 5");
+    await page.keyboard.press("Escape");
+    await expect(jump).toBeFocused();
     await page.locator("details[data-record-limits] > summary").click();
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
@@ -27,6 +33,7 @@ for (const width of [1440, 360]) {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/story-${width}-${theme}.png`, fullPage: true });
     }
 
+    await setTheme(page, "dark");
     // On paper there is only the text: every day open, what the record does not see at the end, nothing of the page.
     await page.evaluate(() => { window.print = () => { document.body.dataset.printed = String(Number(document.body.dataset.printed ?? 0) + 1); }; });
     await story.getByRole("button", { name: "Ispiši" }).click();
@@ -38,6 +45,9 @@ for (const width of [1440, 360]) {
     await settle(page);
     const paper = page.locator("[data-story-paper]");
     await expect(paper).toBeVisible();
+    const limits = paper.locator("details[data-record-limits]");
+    await expect(limits).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(limits.locator("li").first()).toHaveCSS("color", "rgb(0, 0, 0)");
     await expect(paper.getByText(OWN_TEXT)).toBeVisible();
     await expect(paper.locator("details[data-record-limits] ul").first()).toBeVisible();
     await expect(page.locator("main").first()).toBeHidden();

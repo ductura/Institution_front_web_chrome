@@ -8,11 +8,12 @@ import axe from "axe-core";
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
-import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { buildRecordV3, V3_START_JCS, v3Start, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { displayMessages as dm } from "./display.messages.hr";
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
-import { replayStart } from "./start";
+import { useReplayEntry } from "./useReplayEntry";
+import { replayStart, sentenceStart } from "./start";
 import { N09Player } from "./ReplayPage";
 import { madeMessages } from "./made/messages.hr";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
@@ -584,10 +585,48 @@ describe("session panel", () => {
     clickOn(columns(host)[1]!);
     clickOn([...panel(host).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.textContent?.includes(madeMessages.list))!);
     const from = panel(host).querySelector<HTMLButtonElement>('li button[title][aria-label$="promjena 2"]')!;
+    expect(from.closest("li")!.textContent).toContain("Vrsta dokaza: opaženo.");
     clickOn(from);
     expect(pop(host).hidden).toBe(false);
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     clickOn(pop(host).querySelector<HTMLButtonElement>(`button[aria-label="${m.popClose}"]`)!);
     expect(document.activeElement).toBe(from);
   });
+});
+
+it("opens only the selected sentence of a verified submission, paused at its first change", async () => {
+  const built = await buildRecordV3([[append("Prva.")], [append(" Druga"), append(".")], [append(" Treća.")]]);
+  const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+  if (!player.ok) throw new Error(player.reason);
+  const target = { kind: "sentence", id: String(v3Start.firstChild!.attrs.nodeId), from: 6, to: 12, revision: 3 } as const;
+  expect(sentenceStart(target, 3, player)?.portion.steps).toEqual([2, 3]);
+  expect(sentenceStart(target, null, player)).toBeNull();
+  expect(sentenceStart(target, 4, player)).toBeNull();
+  expect(sentenceStart({ ...target, from: 7 }, 3, player)).toBeNull();
+  expect(sentenceStart({ ...target, id: "other" }, 3, player)).toBeNull();
+  expect(sentenceStart(target, 3, { ...player, end: "stopped" })).toBeNull();
+  expect(sentenceStart(target, 3, { ...player, paragraphHistory: () => [{ entry: "gap", beforeIndex: 2, gap: "resumed" }] })).toBeNull();
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(N09Player, { player, target, submitted: 3 })));
+  expect(pop(host).hidden).toBe(false);
+  expect(shown(host)).toBe(m.sliderValue(2, 4));
+  expect(pop(host).querySelector("[data-play]")?.getAttribute("aria-pressed")).toBe("false");
+});
+
+it.each(["student", "teacher"] as const)("never opens the live record for an invalid %s sentence link", (role) => {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  function Pin() {
+    const entry = useReplayEntry("/work", role);
+    return h("span", null, entry.submittedRevision ?? "live");
+  }
+  try {
+    for (const [search, expected] of [["?recenica=p/0/4", "-1"], ["?recenica=p/0/4&predano=3&predano=4", "-1"],
+      ["?recenica=p/3/2&predano=3", "-1"], ["?recenica=p/0/4&predano=3", "3"]] as const) {
+      history.replaceState(null, "", search);
+      act(() => root!.render(h(Pin)));
+      expect(host.textContent).toBe(expected);
+    }
+  } finally { history.replaceState(null, "", "/"); }
 });
