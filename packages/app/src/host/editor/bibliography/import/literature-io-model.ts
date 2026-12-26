@@ -74,10 +74,12 @@ export function parseCslJson(text: string): RefRecord[] | null {
     const rawYear = Array.isArray(parts) && Array.isArray(parts[0]) ? parts[0][0] : undefined;
     const year = typeof rawYear === "number" ? rawYear : typeof rawYear === "string" && /^\d{4}$/.test(rawYear) ? Number(rawYear) : undefined;
     const kind = str("type") ?? "";
+    const chapter = kind === "chapter" || kind === "paper-conference";
+    const article = ["article", "article-journal", "article-magazine", "article-newspaper"].includes(kind);
     out.push({
-      type: kind === "article-journal" || kind === "article" ? "article" : kind === "chapter" ? "chapter" : kind === "webpage" ? "web" : "book",
+      type: article ? "article" : chapter ? "chapter" : kind === "webpage" ? "web" : "book",
       authors: people("author"), editors: people("editor"), year, title: str("title"),
-      ...(kind === "chapter" ? { bookTitle: str("container-title") } : { journal: str("container-title") }), volume: str("volume"), issue: str("issue"), pages: str("page"),
+      ...(chapter ? { bookTitle: str("container-title") } : { journal: str("container-title") }), volume: str("volume"), issue: str("issue"), pages: str("page"),
       publisher: str("publisher"), place: str("publisher-place"), url: str("URL"),
     });
   }
