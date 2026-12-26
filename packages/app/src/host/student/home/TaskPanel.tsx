@@ -18,6 +18,7 @@ import { daysTo } from "./groups";
 import { homeText as t } from "./messages.hr";
 import { deadlineTag, extensionLine, rowRoute, type TaskRow } from "./model";
 import { PlanSection, usePlan } from "./PlanParts";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import { DraftSheet, TaskSheet } from "./Sheet";
 import { Fact, ICONS } from "../look/Look";
 import styles from "../look/look.module.css";
@@ -74,6 +75,8 @@ function Words({ row, now, min, max }: { row: TaskRow; now: number; min: number 
 /** The student's own steps: ticked in place; adding, removing, days and the suggested plan open under "Uredi korake". */
 function Steps({ row }: { row: TaskRow }) {
   const plan = usePlan(row.id);
+  // The new step stays when the steps are closed; every task's field has the same label.
+  useUnsentSource((text) => (text === plan.draft ? { fill: false, about: row.title } : null));
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -187,7 +190,7 @@ export function TaskPanel({ row, slot, now, base, reader, reason, compact = fals
         <Instructions row={row} alone={!planned} details={details} history={compact ? [] : history} now={now} onRetry={() => setAttempt((n) => n + 1)} />
         {/* NF-S-PRODULJ-WEB, ARH-E1: longer deadline before it passes, a late submission after it; by the deadline alone. */}
         {row.kind === "predano" || row.revision ? null : (
-          <div className={styles.wide}><RequestPanel assignmentId={row.id} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
+          <div className={styles.wide}><RequestPanel assignmentId={row.id} taskTitle={row.title} kind={Date.parse(row.dueAt) < now ? "late_exception" : "extension"} dueAt={row.dueAt} /></div>
         )}
       </div> : null}
     </div>

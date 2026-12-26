@@ -14,7 +14,7 @@ describe("bar counters (ED-101)", () => {
   const places = [at("hole", 1), at("hole", 9), at("cmt", 4), at("plain", 20), at("need", 30), at("cite", 40)];
 
   it("counts Za provjeru, open comments and citations typed as text, nothing else", () => {
-    expect(countsOf(places)).toEqual({ cntHole: 2, cntCmt: 1, cntSrc: 1 });
+    expect(countsOf(places)).toEqual({ cntHole: 2, cntCmt: 1, cntSrc: 1, typed: 1 });
     expect(waiting(countsOf(places))).toBe(4);
   });
 
@@ -32,6 +32,14 @@ describe("bar counters (ED-101)", () => {
       { id: "cntSrc", text: "5 navoda bez izvora", note: "idi na sljedeći" },
     ]);
     expect(sendRows({ cntHole: 0, cntCmt: 0, cntSrc: 0 })).toEqual([]);
+  });
+
+  // IDE-R3: "[izvor]" counts among the citations without a source and waits once, not twice.
+  it("counts a mark that asks for a source once before sending", () => {
+    const places = [at("hole", 1), at("hole", 9), at("plain", 20)];
+    const counts = countsOf(places, (p) => p.kind === "plain" || p.from === 9);
+    expect(counts).toEqual({ cntHole: 2, cntCmt: 0, cntSrc: 2, typed: 1 });
+    expect(waiting(counts)).toBe(3);
   });
 
   it("jumps to the next Za provjeru and wraps to the first", () => {

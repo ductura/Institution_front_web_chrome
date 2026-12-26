@@ -76,7 +76,11 @@ function OpenTools({ open, editor = null, commands, onRun, onClose }: Props) {
     .map((one) => (one.id === "predaj" && !handsIn ? { ...one, label: t.exportTab } : one));
   const choices = sections.map(({ title, items }) => ({
     title: !handsIn && title === "Predaj" ? t.exportTab : title,
-    items: items.map(({ id, label, keys, note, disabled }): PickItem => ({ id, label, keys, note, disabled, icon: <Glyph id={id} /> })),
+    // ED-POB-104: the best matches stand apart from their headings, so each says where the tool is.
+    items: items.map(({ id, label, keys, note, disabled, group, searchOnly }): PickItem => ({
+      id, label, keys, disabled, icon: <Glyph id={id} />,
+      note: note ?? (title === t.best && !searchOnly ? t.inGroup(TOOL_SHELVES[placeOf(id, group).at]!.title) : undefined),
+    })),
   }));
   if (hits.length) choices.push({ title: t.workHits, items: hits.map(({ id, label, note }) => ({ id, label, note })) });
   const listed = choices.flatMap((section) => section.items);

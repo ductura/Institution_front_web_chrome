@@ -9,7 +9,8 @@ import { useEscLayer } from "@/components/editor/esc-layers";
 import type { Transaction } from "@tiptap/pm/state";
 
 import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
-import { allPlaces, nextPlace, type Place } from "../marks/marks-model";
+import { allPlaces, isUnsourced, nextPlace, placeFrom, type Place } from "../marks/marks-model";
+import { requestDialog } from "@/components/editor/commands/dialog-request";
 import { COUNTER_KIND, counterButtons, countsOf, sendRows, waiting, type CounterId, type Counts } from "./counters";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 import { anchorBox } from "./toolbar-fit";
@@ -23,7 +24,7 @@ const counterWord = (id: CounterId, n: number): string => {
   const one = n % 10 === 1 && n % 100 !== 11;
   return id === "cntHole" ? "za provjeru" : id === "cntCmt" ? (one ? "komentar" : "komentara") : one ? "izvor" : "izvora";
 };
-const NONE: Counts = { cntHole: 0, cntCmt: 0, cntSrc: 0 };
+const NONE: Counts = { cntHole: 0, cntCmt: 0, cntSrc: 0, typed: 0 };
 
 function placesOf(editor: Editor): Place[] {
   const set = commentHighlightKey.getState(editor.state);
@@ -39,7 +40,7 @@ function useCounts(editor: Editor | null): Counts {
     // A transition (Daniel 7. 12.: at most 20 ms a letter): the read runs inside the browser's input event,
     // where React would draw the toolbar before the letter.
     const read = () => {
-      const next = countsOf(placesOf(editor));
+      const next = countsOf(placesOf(editor), (p) => isUnsourced(editor.state.doc, p));
       startTransition(() => setCounts((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)));
     };
     // The places are found over the whole document: after a change of the text they are read once per pause.
@@ -60,7 +61,11 @@ function useCounts(editor: Editor | null): Counts {
 /** Puts the selection on the next place of the counter's kind, wrapping to the first. */
 export function jumpToNext(editor: Editor | null, id: CounterId): boolean {
   if (!editor || editor.isDestroyed) return false;
-  const target = nextPlace(placesOf(editor), COUNTER_KIND[id], editor.state.selection.to);
+  // IDE-R3: citations without a source open their window at each place; a page without marks only jumps.
+  if (id === "cntSrc" && requestDialog("unsourced")) return true;
+  const target = id === "cntSrc"
+    ? placeFrom(placesOf(editor).filter((p) => isUnsourced(editor.state.doc, p)), editor.state.selection.to)
+    : nextPlace(placesOf(editor), COUNTER_KIND[id], editor.state.selection.to);
   if (!target) return false;
   editor.chain().setTextSelection({ from: target.from, to: target.to }).scrollIntoView().focus().run();
   return true;

@@ -13,8 +13,8 @@
 export const EXIT_COPY_KEY_PREFIX = "ductura:editor-exit:";
 
 /**
- * What a teacher typed and did not send, kept when the session of an open page ends, for seven days and under the
- * person's scope (packages/app/src/host/teacher/unsent/unsent-text.ts).
+ * What a teacher or a student typed and did not send, kept when the session of an open page ends, for seven days and under the
+ * person's scope (packages/app/src/host/shared/unsent/unsent-text.ts).
  */
 export const TEACHER_COPY_KEY_PREFIX = "ductura:teacher-exit:";
 

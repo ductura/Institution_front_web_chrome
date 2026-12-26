@@ -71,7 +71,7 @@ export function DatasetLoader({ onLoaded, onCleared }: { onLoaded: (dataset: Dat
   const refused = state.kind === "refused" ? state : undefined;
   return (
     <Part title={t.title}>
-    <div className={styles.loader}>
+    <div className={styles.loader} data-not-kept>
       <p>{t.lead}</p>
       <TextField label={t.file} hint={t.fileHint} type="file" accept=".csv,.txt,text/csv,text/plain"
         onChange={(event) => { void chooseFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
