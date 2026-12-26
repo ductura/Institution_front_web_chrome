@@ -99,6 +99,7 @@ import { ReadingSettingsDialog } from "../reading-settings/ReadingSettingsDialog
 import { moveChapterInEditor, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { BLOCK_ACTIONS, isBlockAction, requestSelectionAction } from "../selection-bubble/selection-action-event";
 import { placeFromFlags, type ContextAction, type CursorPlace } from "./context-button";
+import { contextObject, runObjectAction } from "./context-object";
 import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
@@ -392,6 +393,7 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
     alignment: live(editor) && editor.isEditable ? alignmentOf(editor) : null,
     citation: live(editor) && editor.isEditable ? citationAtCursor(editor.state) : null,
+    object: live(editor) ? contextObject(editor)?.kind : undefined,
   });
   const [state, setState] = useState(snapshot);
   useEffect(() => {
@@ -414,7 +416,11 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
       read();
     };
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
+    // NAR-1: entering a table's cell moves no selection; the context button still has to follow.
+    const dom = editor.view.dom;
+    const later = () => { requestAnimationFrame(() => { if (!editor.isDestroyed) read(); }); };
+    dom.addEventListener("focusin", later);
+    return () => { dom.removeEventListener("focusin", later); editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
   }, [editor, version]);
   return state;
 }
@@ -1005,7 +1011,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onSelect: () => setMarkerOpen(true) }}
         behaviour={{
           prefs, onPrefs, fit: true, intro: state.editable ? "write" : "locked",
-          place: state.citation !== null ? { kind: "citation" } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
+          place: state.citation !== null ? { kind: "citation" } : state.object ? { kind: state.object } : state.variantGroup ? { kind: "variant" } : cursorPlaceOf(state),
           hideContext: hiddenContextActions(Boolean(openCrossReference)),
           onContextAction: (id) => {
             if (id === "variant.keep" || id === "variant.ask") editVariant(id === "variant.keep");
@@ -1015,6 +1021,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
               const tr = at === null ? null : removeCitation(editor!.state, at);
               if (tr) { editor!.view.dispatch(tr); editor!.view.focus(); }
             }
+            else if (id === "object.edit" || id === "object.remove") runObjectAction(editor, id, () => table.edit());
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools: readingMode?.active
