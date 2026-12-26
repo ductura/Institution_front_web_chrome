@@ -16,6 +16,7 @@ import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
+import { ReplayOpenings } from "./ReplayOpenings";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
@@ -47,6 +48,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
   return (
     <>
       {body}
+      {outcome.kind === "ok" && <ReplayOpenings key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={outcome.sessions} current={current} />}
       <p className="meta">{t.foot}</p>
       {outcome.kind !== "ok" && <RecordLimits />}
     </>
