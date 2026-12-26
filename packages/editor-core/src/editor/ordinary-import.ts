@@ -23,9 +23,9 @@ function appendPosition(before: CanonicalDocumentV4Plus): number | null {
   let size = 0;
   for (const node of before.nodes) {
     if (node.type !== "paragraph" && node.type !== "heading") return null;
-    if (!node.children.length || (node.type === "paragraph" && node.variantGroup !== undefined)) return null;
+    if (!node.children.length || ("variantGroup" in node && node.variantGroup !== undefined)) return null;
     for (const run of node.children) {
-      if (run.type !== "text") return null;
+      if (run.type !== "text" || !run.text.length) return null;
       size += run.text.length; // ProseMirror positions count UTF-16 units.
     }
     size += 2;
