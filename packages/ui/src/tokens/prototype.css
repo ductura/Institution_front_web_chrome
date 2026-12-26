@@ -480,7 +480,7 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
   gap: var(--space-1h);
   min-height: var(--target);
   padding: 0 var(--space-3h);
-  border: 1px solid var(--cta-fill, var(--accent));
+  border: 1px solid var(--cta-edge, var(--cta-fill, var(--accent)));
   border-radius: var(--radius-control);
   background: var(--cta-fill, var(--accent));
   color: var(--cta-fill-ink, var(--accent-ink));
@@ -520,7 +520,7 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
 
 .btn:hover {
   background: var(--cta-fill-hover, var(--accent-hover));
-  border-color: var(--cta-fill-hover, var(--accent-hover));
+  border-color: var(--cta-edge, var(--cta-fill-hover, var(--accent-hover)));
   color: var(--cta-fill-ink, var(--accent-ink));
 }
 

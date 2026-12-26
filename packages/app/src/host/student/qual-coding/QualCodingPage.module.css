@@ -4,10 +4,10 @@
 .item { border-top: 1px solid var(--line); }
 .item:last-child { border-bottom: 1px solid var(--line); }
 /* The selection in the text stays while a code is picked. */
-.code { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px; cursor: pointer; user-select: none; }
+.code { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 8px 34px 8px 10px; cursor: pointer; user-select: none; }
 .code:hover { background: var(--lift); }
 .code strong { font-weight: 500; }
-.code:has(:checked) { box-shadow: inset 3px 0 0 var(--accent); }
+.code:has(:checked)::after { content: ""; position: absolute; top: calc(50% - 8px); right: 8px; width: 16px; height: 16px; background: var(--accent); clip-path: var(--pick-arrow); }
 .code:has(:checked) strong { font-weight: 700; }
 .code:has(:checked):hover { background: none; }
 .code:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
@@ -17,7 +17,7 @@
 .swatch { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--c); color: transparent; }
 .swatch svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .code input:checked + .swatch { color: var(--picked); }
-.tools { display: none; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 0 10px 6px 44px; box-shadow: inset 3px 0 0 var(--accent); }
+.tools { display: none; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 0 10px 6px 44px; }
 .code:has(:checked) + .tools { display: flex; }
 .tools button:disabled { opacity: .45; }
 .parent { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--ink-2); }

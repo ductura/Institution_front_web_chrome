@@ -337,10 +337,6 @@ html[data-theme="light"] {
   --mist: #ffffff59;
   --edge: #ffffffad;
 }
-/* The default face of the light theme: headings in the interface face (tokens.css). A face the person picks wins. */
-html[data-theme="light"][data-face="Ductura"] {
-  --appearance-head: var(--appearance-ui);
-}
 html[data-face="Newsreader"] {
   --appearance-head: "Ductura Display", serif;
   --appearance-name: var(--appearance-head);

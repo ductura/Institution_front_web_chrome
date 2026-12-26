@@ -59,7 +59,7 @@
 
 /* Keep the rail and editor unchanged. Keyboard focus retains the shared ring. */
 .teacherSearch { --search-gold: #dec18a; }
-:global(html[data-theme="light"]) .teacherSearch { --search-gold: #805b20; }
+:global(html[data-theme="light"]) .teacherSearch { --search-gold: var(--accent); }
 .teacherSearch input[role="combobox"] {
   border-bottom-color: var(--search-gold);
   background: color-mix(in srgb, var(--search-gold) 6%, transparent);
@@ -68,6 +68,11 @@
 .teacherSearch [role="group"] > div[aria-hidden="true"] { color: var(--search-gold); font-weight: 600; }
 .teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--search-gold) 12%, transparent);
-  box-shadow: inset 3px 0 var(--search-gold);
+}
+/* What Enter opens is bold with the gold arrow, never a line at its edge (Daniel, 26 Dec 2026). */
+.teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) > span { font-weight: 650; }
+.teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"])::after {
+  content: ""; flex: none; align-self: center; width: 16px; height: 16px; background: var(--search-gold);
+  clip-path: polygon(3px 7.25px, 11.15px 7.25px, 8.45px 4.55px, 9.5px 3.5px, 14px 8px, 9.5px 12.5px, 8.45px 11.45px, 11.15px 8.75px, 3px 8.75px);
 }
 .teacherSearch [role="option"][aria-selected="true"] small { color: var(--ink-2); }
