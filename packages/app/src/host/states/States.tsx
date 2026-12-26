@@ -1,6 +1,7 @@
 // WEB-DIZ-S-ZAJEDNICKO (Ductus#2059 c.7214951129, dio A): the shared states the student screens
 // (WEB-DIZ-S02-S05, S06-S42, S08) take over. Only the foundation: no page uses them yet.
 // Every text comes from the caller's catalogue, so the states carry no wording of their own.
+import { RowAction, besideRetry } from "@ductura/ui";
 import { createElement as h, type ReactNode } from "react";
 
 import styles from "./States.module.css";
@@ -8,33 +9,34 @@ import styles from "./States.module.css";
 /** "Pokušaj ponovno": a link to the same address, or a callback that reads again. */
 export type Retry =
   | { readonly label: string; readonly href: string }
-  | { readonly label: string; readonly onRetry: () => void };
+  /** `busy`: what the row says while the callback reads again. The row then stays, and so does the focus on its button. */
+  | { readonly label: string; readonly onRetry: () => void; readonly busy?: string | undefined };
 
 export type LoadAlertProps = {
-  /** The first line in the frame (e.g. "Prikaz trenutačno nije dostupan."); absent when the body says it all. */
+  /** The start of the sentence, a little stronger (e.g. "Prikaz trenutačno nije dostupan."); absent when the body says it all. */
   readonly title?: string;
   readonly body: ReactNode;
-  /** The link under the frame; absent when the screen has its own button (e.g. "Učitaj ponovno"). */
+  /** The action beside the sentence; absent when the screen has its own. */
   readonly retry?: Retry;
 };
 
 /**
- * A2: "nije dostupno / nije moguće učitati". One role=alert frame, 1 px edge and text in the error
- * colour, radius 4, padding 10/12, no fill; "Pokušaj ponovno" is an underlined link under it.
- * Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
+ * A2: "nije dostupno / nije moguće učitati" (Daniel 26. 12. 2026.: no frame, no lone button): one calm row in place of the
+ * content, a short sentence and beside it the action as text with the gold arrow. Without an action it is the error of a
+ * form or a save, so it keeps the error colour. Never for 401 (sign-in), 403 or 404: those are not read errors (A3).
  */
 export function LoadAlert({ title, body, retry }: LoadAlertProps) {
-  const frame = h(
-    "div",
-    { role: "alert", className: styles.alert },
-    title === undefined ? null : h("p", { className: styles.title }, title),
-    h("p", null, body),
-  );
-  if (retry === undefined) return frame;
-  const link = "href" in retry
-    ? h("a", { className: styles.link, href: retry.href }, retry.label)
-    : h("button", { type: "button", className: styles.link, onClick: retry.onRetry }, retry.label);
-  return h("div", null, frame, h("p", { className: styles.retry }, link));
+  const says = [title === undefined ? null : h("p", { key: "title", className: styles.title }, title), h("p", { key: "body" }, retry === undefined ? body : besideRetry(body))];
+  if (retry === undefined) return h("div", { role: "alert", className: styles.alert }, says);
+  const busy = "href" in retry ? undefined : retry.busy;
+  // The key makes a new alert of every failure, so a repeated one is announced again.
+  const text = busy === undefined
+    ? h("div", { key: "failed", role: "alert", className: styles.says }, says)
+    : h("div", { key: "busy", role: "status", className: styles.says }, h("p", null, busy));
+  const action = "href" in retry
+    ? <RowAction href={retry.href}>{retry.label}</RowAction>
+    : <RowAction onClick={retry.onRetry} busy={busy !== undefined}>{retry.label}</RowAction>;
+  return h("div", { className: styles.row, "aria-busy": busy === undefined ? undefined : true }, text, action);
 }
 
 export type DeniedStateProps = {

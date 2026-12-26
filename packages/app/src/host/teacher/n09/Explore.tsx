@@ -14,6 +14,7 @@ import type { FinishedWork } from "./event-facts";
 import { rowEvidence } from "./made/session-panel";
 import { eventMessages } from "./event.messages.hr";
 import { EventFacts } from "./EventFacts";
+import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
@@ -243,6 +244,7 @@ export function Explore({ changes, histories, gaps, spans, bookmarks, initial, c
         <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
+        {change && <StepExplanation step={step} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}

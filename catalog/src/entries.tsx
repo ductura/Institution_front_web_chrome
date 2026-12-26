@@ -15,9 +15,10 @@ import { VECTOR_9_1 } from "../../src/client/provenance-fake.ts";
 import { WorkspaceTopBarView } from "../../src/components/editor/WorkspaceTopBar.tsx";
 import { SignOutNoticeView } from "../../src/components/shell/SignOutNotice.tsx";
 import { MentorshipRequestsView } from "../../src/components/teacher/MentorshipRequests.tsx";
+import { overviewHr } from "../../src/components/summary/ProcessSummaryView.messages.hr.ts";
 import type { ProcessSummaryV1 } from "../../src/components/summary/ProcessSummaryView.tsx";
 import {
-  AppShell, AssignmentOverview, CourseStudents, EmptyHome, LiveWorkFrame, LoadAlert, MentoredWorks, MentorshipRequests, MyAssignments,
+  AppShell, ProcessPerspective, AssignmentOverview, CourseStudents, EmptyHome, LiveWorkFrame, LoadAlert, MentoredWorks, MentorshipRequests, MyAssignments,
   NoteDialog, OutlinePanel, ProvenancePanel, ReceiptPanel, StudentHome, StudentMasthead, SubmissionView, SubmitDialog, TeacherCourses, VerificationForm,
   type AssignmentSubmission, type LiveWorkFrameData, type ReceiptRead, type SubmissionViewProps, type MentoredWork, type MyCourse, type OutlineRow, type RequestsRead,
   type TeacherCourse,
@@ -1112,6 +1113,13 @@ const proofDialog = (state: Capture) => <ProofDialog state={state} dispatch={not
 const proofFrame = { x: 40, y: 60, width: 420, height: 110 };
 
 export const SCREEN_ENTRIES = {
+  ProcessPerspective: {
+    prazno: () => <ProcessPerspective captions={overviewHr.summaryCaptions} />,
+    učitavanje: () => <ProcessPerspective initial="student" captions={overviewHr.summaryCaptions}>{t.student.loading}</ProcessPerspective>,
+    greška: () => <ProcessPerspective initial="teacher" captions={overviewHr.summaryCaptions}>{overviewHr.workPeriod.unavailable}</ProcessPerspective>,
+    puno: () => <ProcessPerspective initial="student" captions={overviewHr.summaryCaptions}>{t.summary.sameForEveryone}</ProcessPerspective>,
+    onemogućeno: () => <fieldset disabled><legend>{overviewHr.perspective}</legend><ProcessPerspective captions={overviewHr.summaryCaptions} /></fieldset>,
+  },
   ...coverCardEntries,
   ...editorOglEntries,
   AppShell: {
