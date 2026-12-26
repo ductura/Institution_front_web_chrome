@@ -90,10 +90,10 @@ describe("stanja", () => {
     expect(out).toContain(resultMessages[key]);
     expect(out).not.toContain(resultMessages.emptyTitle);
   });
-  it("D7/D8: nedostupno je okvir role=alert s poveznicom, ostale greške su isti okvir bez poveznice", () => {
+  it("D7/D8: nedostupno je role=alert s radnjom, ostale greške su role=alert bez nje", () => {
     const withRetry = renderToStaticMarkup(createElement(ResultView, { state: { kind: "unavailable" }, onRetry: () => undefined }));
     expect(withRetry).toContain('role="alert"');
-    expect(withRetry).toMatch(/<button[^>]*>Pokušaj ponovno<\/button>/);
+    expect(withRetry).toMatch(/<button[^>]*>Pokušaj ponovno<svg .*<\/button>/);
     for (const state of [{ kind: "off" }, { kind: "tooLarge" }, { kind: "invalid", code: "invalid_input" }, { kind: "failed", status: 500, code: "x" }] as AnalysisRunState[]) {
       const out = renderToStaticMarkup(createElement(ResultView, { state, onRetry: () => undefined }));
       expect(out, state.kind).toContain('role="alert"');

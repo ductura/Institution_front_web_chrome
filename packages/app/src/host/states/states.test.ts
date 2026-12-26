@@ -30,7 +30,7 @@ describe("documentTitle (A4)", () => {
 });
 
 describe("LoadAlert (A2)", () => {
-  it("is one role=alert frame with the title and the body, and the retry link under it, outside the frame", () => {
+  it("is one role=alert sentence with the title and the body, and the retry link beside it, outside the alert", () => {
     const html = renderToStaticMarkup(
       createElement(LoadAlert, { title: "Prikaz trenutačno nije dostupan.", body: "Podaci se nisu učitali.", retry: { label: "Pokušaj ponovno", href: "/aplikacija/radovi" } }),
     );
@@ -39,32 +39,34 @@ describe("LoadAlert (A2)", () => {
     expect(frame).toContain("Prikaz trenutačno nije dostupan.");
     expect(frame).toContain("Podaci se nisu učitali.");
     expect(frame).not.toContain("Pokušaj ponovno");
-    expect(html).toMatch(/<a class="[^"]+" href="\/aplikacija\/radovi">Pokušaj ponovno<\/a>/);
+    expect(html).toMatch(/<a class="[^"]+" href="\/aplikacija\/radovi">Pokušaj ponovno<svg [^>]*aria-hidden="true".*<\/svg><\/a>/);
   });
 
   it("reads again through a button styled as the same link when the caller passes a callback", () => {
     const html = renderToStaticMarkup(createElement(LoadAlert, { body: "Nije moguće učitati.", retry: { label: "Pokušaj ponovno", onRetry: () => undefined } }));
-    expect(html).toMatch(/<button type="button" class="[^"]+">Pokušaj ponovno<\/button>/);
+    expect(html).toMatch(/<button type="button" class="[^"]+">Pokušaj ponovno<svg [^>]*aria-hidden="true".*<\/svg><\/button>/);
     expect(html).not.toContain("<a ");
   });
 
-  it("shows only the frame without a retry, and without a title line when none is given", () => {
+  it("says that it reads again in place of the failure, and keeps the button where the focus is", () => {
+    const html = renderToStaticMarkup(createElement(LoadAlert, { body: "Nije moguće učitati.", retry: { label: "Pokušaj ponovno", onRetry: () => undefined, busy: "Učitavanje…" } }));
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toMatch(/role="status"[^>]*><p>Učitavanje…<\/p>/);
+    expect(html).not.toContain('role="alert"');
+    expect(html).not.toContain("Nije moguće učitati.");
+    expect(html).toMatch(/<button [^>]*aria-disabled="true"/);
+  });
+
+  it("shows only the sentence without a retry, and without a title line when none is given", () => {
     const html = renderToStaticMarkup(createElement(LoadAlert, { body: "Nije moguće učitati." }));
     expect(html.startsWith('<div role="alert"')).toBe(true);
     expect(html.match(/<p/g)).toHaveLength(1);
   });
 
-  it("draws a 1 px edge in the error colour, radius 4, padding 10/12 and no fill; the link is an underlined accent", () => {
-    const alert = rule(".alert");
-    expect(alert).toContain("border: 1px solid var(--color-error);");
-    expect(alert).toContain("border-radius: var(--radius-sm);");
-    expect(alert).toContain("padding: 10px 12px;");
-    expect(alert).toContain("background: none;");
-    expect(alert).toContain("color: var(--color-error);");
-    const link = rule(".link");
-    expect(link).toContain("color: var(--accent);");
-    expect(link).toContain("text-decoration: underline;");
-    expect(link).toContain("border: 0;");
+  it("is a calm row in the text (Daniel 26. 12. 2026.): no frame and no fill; the error colour only without a retry", () => {
+    for (const selector of [".row", ".says", ".alert"]) expect(rule(selector)).not.toMatch(/border|background|padding/);
+    expect(rule(".alert")).toContain("color: var(--color-error);");
+    expect(rule(".says")).toContain("color: var(--ink-2);");
   });
 });
 
