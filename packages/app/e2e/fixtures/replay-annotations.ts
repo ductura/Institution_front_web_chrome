@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Transform } from "@tiptap/pm/transform";
 
@@ -8,6 +9,7 @@ import type { ReplayRecord } from "../../../../src/client/replay-record/replay-p
 import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
+import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import { expect, type Page } from "./test";
 
 export type ReplayRole = "student" | "teacher";
@@ -210,4 +212,18 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   });
   const path = "/aplikacija/" + (role === "student" ? "student/radni-prostor/" + ASSIGNMENT_ID : "nastavnik/rad/" + workId) + "/reprodukcija";
   return { seen, path, sessions };
+}
+
+/** The student's own submitted version of the record: its receipt names the record's head and last document. */
+export async function serveSubmittedReplay(page: Page, fixture: ReplayFixture, revision = 8) {
+  const { path } = await serveReplay(page, "student", fixture);
+  const last = JSON.parse(fixture.record.segments.at(-1)!) as { finalDocumentHash: string };
+  const signed = structuredClone(vectors.find(v => v.route === "teacher.submission-receipt.get" && v.response.body.state === "potvrdeno")!.response.body) as
+    { receipt: { payload: Record<string, unknown>; payloadDigestSha256: string } };
+  Object.assign(signed.receipt.payload, { documentId: fixture.workId, assignmentId: ASSIGNMENT_ID, revision,
+    evidenceHeadSegmentHash: fixture.record.head!.segmentHash, artifactSha256: last.finalDocumentHash });
+  signed.receipt.payloadDigestSha256 = createHash("sha256").update(canonicalizeJcs(signed.receipt.payload)).digest("hex");
+  await page.route("**/api/v1/student/assignment-work", r => r.fulfill({ json: { assignments: [{ assignmentId: ASSIGNMENT_ID, workState: "submitted" }] } }));
+  await page.route("**/api/v1/student/assignments/" + ASSIGNMENT_ID + "/submission", r => r.fulfill({ json: signed }));
+  return { path: `${path}?predano=${revision}` };
 }
