@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -197,6 +199,74 @@ describe("LM-E1-WEB local .docx", () => {
       const out = await exportLocalPrint(await requestOf([cited, heading(51, "Literatura")]));
       if (!out.ok) throw new Error(out.reason);
       expect(out.html.indexOf('class="literature"')).toBeLessThan(out.html.indexOf('class="footnotes"'));
+    });
+  });
+
+  describe("a table over the pages", () => {
+    const table = (extra: object = {}) => ({ type: "table", id: id(3), rows: [["A", "B"], ["1", "2"], ["3", "4"], ["5", "6"]], header: true, stripes: false, landscape: false, ...extra });
+    const htmlOf = async (extra?: object) => {
+      const out = await exportLocalPrint(await requestOf([table(extra)]));
+      if (!out.ok) throw new Error(out.reason);
+      return out.html;
+    };
+
+    it("keeps every row whole in the Word file and on the print page", async () => {
+      const rows = (await docxOf([table()])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      expect(rows).toHaveLength(4);
+      // Keep the lines of the first row and the first body row below a repeating heading together.
+      expect(rows.map((row) => row.includes("<w:cantSplit/>"))).toEqual([false, false, true, true]);
+      expect(rows.map((row) => row.split("<w:keepLines/>").length - 1)).toEqual([2, 2, 0, 0]);
+      expect(rows.filter((row) => row.includes("<w:tblHeader/>"))).toEqual([rows[0]]);
+      expect(await htmlOf()).toContain("tr{break-inside:avoid}");
+    });
+
+    it("allows a split when v5 column widths or minimum row heights leave too little room", async () => {
+      const narrow = table({ widthPercent: 50, columnWidths: [20, 180],
+        rows: [["A", "B"], ["1", "2"], ["W".repeat(90), "3"], ["4", "5"]] });
+      const tall = table({ rowHeights: [400, 0, 400, 0] });
+      for (const node of [narrow, tall]) {
+        expect(validateDocumentV5(docOf([node]))).toMatchObject({ ok: true });
+        const { body } = await docxOf([node]);
+        expect(body).not.toContain("<w:cantSplit/>");
+      }
+      const printed = await htmlOf({ widthPercent: 50, columnWidths: [20, 180] });
+      expect(printed).toContain("</colgroup><thead>");
+    });
+
+    // The same file stands in ductura/Institution_server; a change goes to both, with the same number.
+    const file = readFileSync(new URL("table-rows.examples.json", import.meta.url));
+    const { examples } = JSON.parse(file.toString("utf8")) as { readonly examples: readonly {
+      readonly name: string; readonly header: boolean; readonly landscape: boolean; readonly merges?: object[];
+      readonly rows: readonly (readonly [word: string, times: number, sign: string])[][];
+      readonly whole: readonly boolean[]; readonly headingRepeated: boolean;
+    }[] };
+
+    it.each(examples)("loses no text to a mark in the Word file, by the shared example: $name", async ({ header, landscape, merges, rows, whole, headingRepeated }) => {
+      const filled = rows.map((row) => row.map(([word, times, sign]) => Array<string>(times).fill(word).join(sign)));
+      const written = (await docxOf([table({ header, landscape, rows: filled, ...(merges ? { merges } : {}) })])).body.match(/<w:tr>.*?<\/w:tr>/gs)!;
+      // The local exporter protects the first body row with keepLines instead (LibreOffice).
+      expect(written.map((row) => row.includes("<w:cantSplit/>"))).toEqual(whole.map((flag, r) => flag && !(headingRepeated && r === 1)));
+      expect(written.map((row) => row.includes("<w:tblHeader/>"))).toEqual(whole.map((_, r) => headingRepeated && r === 0));
+    });
+
+    it("has the same examples as the server", () => {
+      expect(createHash("sha256").update(file).digest("hex")).toBe("866c17dfc2fd7de7d8b3371223dcd6c578341e090f35b1d9018e2fe708f41e59");
+    });
+
+    it("prints the heading row on every page, unless a merged area ties it to the next row", async () => {
+      expect(await htmlOf()).toContain("<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td>");
+      const tied = { rows: [["A", "B"], ["", "2"], ["3", "4"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }] };
+      expect(await htmlOf(tied)).toContain("<table><tbody><tr>");
+      expect(await htmlOf({ header: false })).toContain("<table><tbody><tr><td>A</td>");
+    });
+
+    it("stripes the same rows in both, every second one under the heading", async () => {
+      for (const [header, striped] of [[true, ["3"]], [false, ["1", "5"]]] as const) {
+        const extra = { header, stripes: true };
+        const print = [...(await htmlOf(extra)).matchAll(/<tr><td style="background:#f2f2f2">(\d)/g)].map((m) => m[1]);
+        const word = (await docxOf([table(extra)])).body.match(/<w:tr>.*?<\/w:tr>/gs)!.filter((row) => row.includes('w:fill="F2F2F2"')).map((row) => />(\d)<\/w:t>/.exec(row)![1]);
+        expect([print, word]).toEqual([striped, striped]);
+      }
     });
   });
 
