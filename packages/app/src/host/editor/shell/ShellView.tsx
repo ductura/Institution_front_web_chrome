@@ -17,6 +17,7 @@ import prototype from "./Prototip.module.css";
 import "@ductura/ui/editor-fonts.css";
 import "./ogl-base.css";
 import "./prototype-look.css";
+import "./editor-black.css";
 import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellView as View,
 } from "./shell-model";
