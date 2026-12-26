@@ -4,6 +4,7 @@
 // Replays only that paragraph, lists its changes (a click jumps to one) and goes back to the whole work. Only what the record
 // holds is shown: no time, no invented names. The words are whole (Daniel, 22 Dec 2026).
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
+import { nodeText } from "@/components/replay/replay-view";
 import type { ReactNode } from "react";
 
 import { FindMoment } from "./FindMoment";
@@ -12,11 +13,43 @@ import { displayMessages as d } from "./display.messages.hr";
 import { kindClass, kindTitle, type LookKind } from "./kinds";
 import { KindIcon } from "./KindIcon";
 import { brief } from "./panel-model";
+import { paragraphLinks, type LinkSnapshot } from "./paragraph-links";
+import { linkMessages as m } from "./paragraph-links.messages.hr";
 import { ReplayDialog } from "./ReplayDialog";
 
 export type ParagraphChange = { index: number; kind: LookKind; removed: string; inserted: string; annotation?: string | null };
 
-export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+type Links = LinkSnapshot & { onOpen: (id: string) => void };
+
+function ParagraphLinks({ snapshot }: { snapshot: Links }) {
+  const links = paragraphLinks(snapshot);
+  const direction = (title: string, places: NonNullable<typeof links>["incoming"]) => places.length > 0 && <>
+    <h4 className="pod">{title}</h4>
+    <ul className="popis">
+      {places.map(({ node, position }) => <li key={node.id}>
+        <button type="button" className="red" onClick={() => snapshot.onOpen(node.id)}>
+          <span className="ik"><KindIcon name="link" /></span>
+          <b>{m.position(position)}</b><small className="izvod">{brief(nodeText(node), 64)}</small>
+        </button>
+      </li>)}
+    </ul>
+  </>;
+  return <>
+    <h3 className="pod">{m.title}</h3>
+    {!links ? <p className="nema">{m.unavailable}</p> : <>
+      <p className="nema">{m.position(links.position)}. {m.scope}</p>
+      {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
+      {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
+      {links.self && <p className="nema">{m.self}</p>}
+      {!links.self && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {direction(m.outgoing, links.outgoing)}
+      {direction(m.incoming, links.incoming)}
+    </>}
+  </>;
+}
+
+export function ParagraphDialog({ ordinal, links, trail, without, changes, isScoped, narrowed, onOnly, onWhole, onJump, onClose }: {
+  links?: Links;
   /** The insertions that can be left out of the picture of the work (R-43). */
   without?: ReactNode;
   trail?: { history: readonly ParagraphHistoryEntry[]; at: number; text: string };
@@ -44,6 +77,7 @@ export function ParagraphDialog({ ordinal, trail, without, changes, isScoped, na
       {trail && <SentenceTrail {...trail} onJump={onJump} />}
       {trail && <FindMoment history={trail.history} at={trail.at} onJump={onJump} />}
       {without}
+      {links && <ParagraphLinks snapshot={links} />}
       <h3 className="pod">{d.paragraphChanges}</h3>
       {changes.length === 0 ? <p className="nema">{d.paragraphNone}</p> : (
         <ul className="popis" data-changes="">
