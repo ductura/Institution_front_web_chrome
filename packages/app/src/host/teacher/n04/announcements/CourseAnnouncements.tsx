@@ -12,7 +12,7 @@ import { AnnouncementList, type AnnouncementsReader } from "../../../student/cou
 import { MAX_BODY, MAX_TITLE, type Announcement } from "../../../student/courses/announcements";
 import { EMPTY_DRAFT, problemOf, releasePosted, saysOneOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
-import { useUnsentSource } from "../../unsent/unsent-source";
+import { useUnsentSource } from "../../../shared/unsent/unsent-source";
 import ui from "./CourseAnnouncements.module.css";
 
 type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly rest: string | null };

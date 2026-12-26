@@ -7,6 +7,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tipt
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { askForCaption } from "../caption/caption-edit.ts";
+import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
 import { highlightRanges, isCodeLanguage, lineCount, type CodeLanguage, type HighlightRange } from "./highlight.ts";
 import { codeBlockHr as t } from "./messages.hr.ts";
 import styles from "./CodeBlock.module.css";
@@ -125,9 +126,14 @@ function drawCodeBlock(initial: PmNode, view: EditorView, getPos: () => number |
     title.append(number);
     if (text !== "") title.append(` ${text}`);
     else if (editable) { const none = document.createElement("i"); none.textContent = t.untitled; title.append(" ", none); }
-    head.replaceChildren(title);
-    if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, () => { const pos = getPos(); if (pos !== undefined) askForCaption(view.dom, { pos }); }));
-    head.append(headButton(t.copy, () => { void copy(); }));
+    // A title being written on the sheet (caption/caption-inline.ts) keeps its header; only its number follows the work.
+    const written = editable ? head.querySelector(`[${CAPTION_EDIT}]`) : null;
+    if (written?.previousSibling) written.previousSibling.textContent = `${number.textContent} `;
+    else {
+      head.replaceChildren(title);
+      if (editable) head.append(headButton(t.languageButton(language === null ? t.languageNoneShort : t.languageNames[language]), edit), headButton(t.captionButton, () => { const pos = getPos(); if (pos !== undefined) askForCaption(view.dom, { pos }); }));
+      head.append(headButton(t.copy, () => { void copy(); }));
+    }
     if (language !== null) dom.setAttribute("data-language", language); else dom.removeAttribute("data-language");
     const lines = lineCount(node.textContent);
     gutter.replaceChildren(...(lines > MAX_NUMBERED_LINES ? [] : Array.from({ length: lines }, (_, i) => {

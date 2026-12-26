@@ -53,7 +53,7 @@ import { markerInk } from "./marker-ink";
 import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
-import { wordPaste } from "./word-paste";
+import { wordPaste, type WordPictures } from "./word-paste";
 import { isAllowedTrimmedText } from "../document/document/forbidden";
 import { sourceLine } from "../document/source-line";
 import {
@@ -67,6 +67,10 @@ import {
 } from "./interop-v4";
 
 declare module "@tiptap/core" {
+  interface EditorEvents {
+    /** The pictures a paste from Word left out, told while the paste is read and before it is applied. */
+    wordPictures: WordPictures;
+  }
   interface Commands<ReturnType> {
     paragraphV4: { setVariantGroup: (group: string | null) => ReturnType };
     codeBlock: {
@@ -206,7 +210,8 @@ export const ParagraphV4 = Paragraph.extend({
     const { empty, $from } = this.editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size;
     // A closed paste after an atom has no preceding text block for the evidence rewrite.
-    const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true));
+    const clean = wordPaste(html, blank && ($from.pos === 1 || $from.doc.resolve($from.before()).nodeBefore?.isTextblock === true),
+      (page) => this.editor.emit("wordPictures", page));
     return pastedTables(clean, (fields) => validBlockAtom("table", fields) !== null);
   },
   addAttributes() {

@@ -72,8 +72,8 @@ function relation(ctx: Ctx, type: string, target: string, external = false): str
 
 /** A run of text; line breaks and tabs become their own elements. */
 function run(text: string, props = ""): string {
-  const parts = text.split(/(\r\n|\n|\r|\t)/).map((p) =>
-    p === "\t" ? "<w:tab/>" : p === "\n" || p === "\r" || p === "\r\n" ? "<w:br/>" : p === "" ? "" : `<w:t xml:space="preserve">${xmlSafe(p)}</w:t>`);
+  const parts = text.split(/(\r\n|\n|\r|\t|\u00ad|\u2011)/).map((p) =>
+    p === "\t" ? "<w:tab/>" : p === "\u00ad" ? "<w:softHyphen/>" : p === "\u2011" ? "<w:noBreakHyphen/>" : p === "\n" || p === "\r" || p === "\r\n" ? "<w:br/>" : p === "" ? "" : `<w:t xml:space="preserve">${xmlSafe(p)}</w:t>`);
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}${parts.join("")}</w:r>`;
 }
 

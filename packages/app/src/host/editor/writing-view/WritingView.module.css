@@ -20,13 +20,15 @@
   /* These characters occupy no space. Paint above the boundary, away from the adjacent letters. */
   .legend [data-mark-example="soft-hyphen"]::before,
   .marks [data-writing-space="soft-hyphen"]::before { content: "¬" / ""; }
+  .legend [data-mark-example="fixed-hyphen"]::before,
+  .marks [data-writing-space="fixed-hyphen"]::before { content: "~" / ""; }
   .legend [data-mark-example="zero-width"]::before,
   .marks [data-writing-space="zero-width"]::before { content: "⌄" / ""; }
-  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"])::before {
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="fixed-hyphen"], [data-writing-space="zero-width"])::before {
     line-height: 1;
     translate: -50% -55%;
   }
-  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
+  .marks :is([data-writing-space="soft-hyphen"], [data-writing-space="fixed-hyphen"], [data-writing-space="zero-width"]):dir(rtl)::before {
     translate: 50% -55%;
   }
   .legend [data-mark-example="end"]::before,

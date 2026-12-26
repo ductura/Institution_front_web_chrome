@@ -11,7 +11,7 @@ import { EvidenceRecorder, changeOf } from "./capture";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
-import { wordPaste } from "./word-paste";
+import { wordPaste, type WordPictures } from "./word-paste";
 import { orderedListNumbers } from "../lists/numbering";
 
 const html = `<html><body><!--StartFragment--><div class="WordSection1">
@@ -130,6 +130,18 @@ describe("pasting from Word", () => {
     expect(output).toBe("<p class=\"MsoNormal\">[Slika nije umetnuta – &lt;b&gt;][Slika nije umetnuta – Čaj][Slika nije umetnuta]</p>");
   });
 
+  it("tells of the pictures it takes out, and keeps none of their bytes", () => {
+    const read = (html: string) => { const seen: WordPictures[] = []; return [wordPaste(html, false, (page) => seen.push(page)), seen] as const; };
+    const bytes = "data:image/png;base64,AA==";
+    expect(read(`<title>Rad</title><p class="MsoNormal"><img src="${bytes}" alt="Graf"></p>`))
+      .toEqual(['<p class="MsoNormal">[Slika nije umetnuta – Graf]</p>', [{ pictures: [{ label: "Graf", src: bytes, inTable: false }], alone: true }]]);
+    const [output, seen] = read(`<p class="MsoNormal">A src="${bytes}"<img src='${bytes}'></p><table><tbody><tr><td><img src="file:///b.png"></td></tr></tbody></table>`);
+    expect(output).toBe('<p class="MsoNormal">A src=""[Slika nije umetnuta]</p><table><tbody><tr><td>[Slika nije umetnuta]</td></tr></tbody></table>');
+    expect(seen).toEqual([{ pictures: [{ label: "", src: bytes, inTable: false }, { label: "", src: "file:///b.png", inTable: true }], alone: false }]);
+    expect(read('<p class="MsoNormal">Bez slike</p>')[1]).toEqual([]);
+    expect(read(`<p>Nije iz Worda<img src="${bytes}"></p>`)).toEqual([`<p>Nije iz Worda<img src="${bytes}"></p>`, []]);
+  });
+
   it("keeps the surrounding sentence intact and never takes Word ids or provenance", () => {
     open(5);
     editor.commands.insertContent("AB");
@@ -199,6 +211,52 @@ describe("pasting from Word", () => {
     expect(replay).toMatchObject({ ok: true, canonicalDocument: new TextDecoder().decode(built.document) });
     const final = version === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     expect(final.ok && final.doc).toEqual(JSON.parse(new TextDecoder().decode(built.document)));
+  });
+
+  it.each([
+    ["one paragraph", '<p class="MsoNormal">Jedan</p>', "paragraph"],
+    ["paragraphs", '<p class="MsoNormal">Jedan</p><p class="MsoNormal">Dva</p>', "paragraph"],
+    ["a heading", '<p class="MsoNormal">Jedan</p><p class="MsoHeading2">Dva</p>', "heading"],
+    ["a quote", '<p class="MsoQuote">Jedan</p>', "quote"],
+    ["a list item", '<p class="MsoNormal">Jedan</p><p style="mso-list:l1 level1 lfo2"><span style="mso-list:Ignore">·&nbsp;</span>Dva</p>', "bulletItem"],
+  ])("leaves the cursor behind the pasted text before a next paragraph: %s", async (_name, fragment, type) => {
+    for (const version of [4, 5] as const) {
+      open(version);
+      const recorder = new EvidenceRecorder(undefined, version);
+      editor.on("transaction", ({ transaction, appendedTransactions }) => {
+        if (transaction.docChanged) recorder.record(changeOf([transaction, ...appendedTransactions], "paste", 1000));
+      });
+      editor.commands.insertContent("Prije.");
+      editor.commands.splitBlock();
+      editor.commands.splitBlock();
+      editor.commands.insertContent("Iza.");
+      const next = editor.getJSON().content![2];
+      editor.commands.setTextSelection(9);
+      const before = editor.getJSON();
+      editor.view.pasteHTML(fragment, { type: "paste", isTrusted: true } as ClipboardEvent);
+      const last = editor.state.selection.$from;
+      expect(last.parent.type.name).toBe(type);
+      expect([last.parent.textContent, last.parentOffset]).toEqual(fragment.includes("Dva") ? ["Dva", 3] : ["Jedan", 5]);
+      expect(editor.getJSON().content!.at(-1)).toEqual(next);
+      const pasted = editor.getJSON();
+      expect(editor.commands.undo()).toBe(true);
+      expect(editor.getJSON()).toEqual(before);
+      expect(editor.commands.redo()).toBe(true);
+      expect(editor.getJSON()).toEqual(pasted);
+      editor.commands.insertContent(" dalje");
+      expect(editor.getJSON().content!.at(-1)).toEqual(next);
+      expect(editor.state.selection.$from.parent.textContent).toMatch(/ dalje$/u);
+      recorder.close();
+      const built = (await recorder.takeSegment({
+        documentId: "rad", sessionId: "sesija", segmentId: "segment",
+        evidenceProfileId: "profil", sequenceFrom: 1, predecessorSegmentHash: null,
+      }))!;
+      expect(recorder.intact).toBe(true);
+      const initial = version === 5 ? revisionZeroDocumentV5() : revisionZeroDocumentV4();
+      expect(await replayEvidenceSegmentsV2(initial as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(version)))
+        .toMatchObject({ ok: true, canonicalDocument: new TextDecoder().decode(built.document) });
+      editor.destroy();
+    }
   });
 
   it.each([4, 5] as const)("replays one trusted paste as one source on v%i", async version => {

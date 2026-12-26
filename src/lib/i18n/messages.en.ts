@@ -1676,6 +1676,7 @@ const en = {
       "§": "section sign", "€": "euro", "‰": "per mille", "†": "deceased", "µ": "micro", "α": "alpha",
       "β": "beta", "χ": "chi", "²": "squared", "³": "cubed", "½": "one half", "→": "arrow",
       "\u00a0": "non-breaking space",
+      "\u00ad": "soft hyphen", "\u2011": "non-breaking hyphen",
     } as Record<string, string>,
   },
   outline: {

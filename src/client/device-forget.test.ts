@@ -316,8 +316,8 @@ const REMOVED_AT_SIGN_OUT = [
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 // The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
 // extract (migration-contract-types.generated.ts) now carries as response types, and for the manifest of the record ZIP
-// that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1"];
+// and the signed file list that the public check reads (R-25, packages/app/src/host/public/verify/record-check.ts).
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1", "ductura.portable-record.v1", "ductura.portable-record.v2", "ductura.portable-record-list.v1"];
 
 const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 

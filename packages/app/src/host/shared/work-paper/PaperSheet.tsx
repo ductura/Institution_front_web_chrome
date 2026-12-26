@@ -13,6 +13,7 @@ import "@/components/editor/experience/work-experience.css";
 // The phone's sheet is set in the editor's Newsreader, by that name.
 import "../../submitted/uzor/fontovi.css";
 import type { PageFormat } from "@/components/editor/pages/page-format";
+import { equationNumbers } from "../../../../../editor-core/src/editor/equation-numbers";
 import { orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 import { replayCover, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import { deriveChapters, type DocumentNode, type DocumentNodeV3, type VersionedDocument } from "@/domain/document";
@@ -91,12 +92,15 @@ export function PaperSheet({ label, look, gone, caption, hidden, highlights, ato
   const bodyRef = useRef<HTMLDivElement>(null);
   const { cuts, end } = usePages(bodyRef, { format, whole, zoom, playing, drawn: [nodes, JSON.stringify([...edits]), omitted, highlights, atoms, blocks], onPaged });
   const figures = { table: 0, image: 0 };
+  const equations = equationNumbers();
   const block = (node: DocumentNodeV3, gapAs: "div" | "li" = "div") => {
     const type = replayRichBlock(node)?.type;
     const figureNumber = (type === "image" || type === "table") && !gone?.has(node.id) ? ++figures[type] : 0;
+    // A formula the work no longer has takes no number.
+    const equation = gone?.has(node.id) ? undefined : equations(type);
     if (omitted?.has(node.id)) return null;
     const [before] = (cuts.get(node.id) ?? []).filter((cut) => cut.at === 0);
-    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    const sheetBlock = <SheetBlock look={look} chapter={chapters.get(node.id)} align={format.numberPosition} cuts={cuts.get(node.id)?.filter((cut) => cut.at > 0)} highlights={highlights?.get(node.id)} atoms={atoms?.get(node.id)} change={blocks?.get(node.id)} table={tables?.get(node.id)} onChange={onChange} key={node.id} numberLabel={labels.get(node.id) ?? null} figure={figureNumber} equation={equation} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />;

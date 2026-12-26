@@ -42,26 +42,57 @@ function paragraph(p: HTMLElement) {
   }
 }
 
+/** The bytes of a picture written into the page itself. They are never read here and must not count as its length. */
+const PICTURE_BYTES = /(\ssrc\s*=\s*)(["'])data:image\/[^]*?\2/giu;
+
+const fromWord = (html: string) =>
+  html.length <= 2_000_000 && /(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html);
+
+/** Takes out of a parsed Word page what never comes into the work; false for a page that is not read as Word's. */
+function strip(root: ParentNode): boolean {
+  if (root.querySelector("[data-pm-slice], pre") || !Array.from(root.querySelectorAll("p, h1, h2, h3")).some((el) => !el.closest("table"))) return false;
+  root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
+  return true;
+}
+
+const pictures = (root: ParentNode) => Array.from(root.querySelectorAll("img, svg, v\\:imagedata"));
+const pictureLabel = (image: Element) =>
+  (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "").replace(/\s+/gu, " ").trim();
+
+/** What stands in the text in place of a picture from Word, until the student adds it. */
+export const missingPicture = (label: string): string => (label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
+
+/** A picture of a pasted Word page: its description, where the page says its bytes are, and whether it stands in a table. */
+export type WordPicture = { readonly label: string; readonly src: string; readonly inTable: boolean };
+
+/** The pictures of a pasted Word page in the order of the marks left for them. `alone`: the page holds nothing else. */
+export type WordPictures = { readonly pictures: readonly WordPicture[]; readonly alone: boolean };
+
 /** Normalise Word's clipboard dialect before the normal schema, id and source
- * checks. Never dispatch a second edit or interpret Office objects as work ids. */
-export function wordPaste(html: string, emptyParagraph: boolean): string {
-  if (html.length > 2_000_000 || !/(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html)) return html;
+ * checks. Never dispatch a second edit or interpret Office objects as work ids.
+ * `leftOut` hears of the pictures the page held, read while they are taken out. */
+export function wordPaste(html: string, emptyParagraph: boolean, leftOut?: (page: WordPictures) => void): string {
+  const sources: string[] = [];
+  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"kept-picture-${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
+  if (!fromWord(light)) return html;
   // Template contents are inert. Only the resulting string goes to ProseMirror.
   const template = document.createElement("template");
-  template.innerHTML = html;
+  template.innerHTML = light;
   const root = template.content;
+  if (!strip(root)) return html;
   // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
   const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
-  if (root.querySelector("[data-pm-slice], pre") || !outside("p, h1, h2, h3").length) return html;
-  root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
   // Raw Word images have no verified attachment. Leave an explicit text
   // marker at the original position, in the same paste and undo step.
-  for (const image of root.querySelectorAll("img, svg, v\\:imagedata")) {
-    const label = (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "")
-      .replace(/\s+/gu, " ").trim();
-    image.replaceWith(label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
-  }
+  const images = pictures(root);
+  const found = images.map((image): WordPicture => {
+    const src = image.getAttribute("src") ?? "";
+    const kept = /^kept-picture-(\d+)$/u.exec(src);
+    return { label: pictureLabel(image), src: kept ? sources[Number(kept[1])] ?? "" : src, inTable: image.closest("table") !== null };
+  });
+  images.forEach((image, i) => image.replaceWith(missingPicture(found[i]!.label)));
   root.querySelectorAll("title").forEach((el) => el.remove());
+  if (found.length > 0) leftOut?.({ pictures: found, alone: found.length === 1 && root.textContent.trim() === missingPicture(found[0]!.label) });
   for (const el of root.querySelectorAll<HTMLElement>("table [data-atom]")) el.removeAttribute("data-atom");
   for (const el of outside("*")) {
     for (const attribute of Array.from(el.attributes)) {
@@ -79,9 +110,11 @@ export function wordPaste(html: string, emptyParagraph: boolean): string {
   }
   // With an empty destination keep the first block's style. In the middle of
   // a sentence retain the ordinary open slice, so surrounding text stays put.
+  // The end stays open: a closed one sends the cursor on into the next block.
   const first = outside("p, h1, h2, h3")[0];
   if (emptyParagraph && first && !root.querySelector("ul, ol, blockquote")) {
-    first.setAttribute("data-pm-slice", "0 0 []");
+    first.setAttribute("data-pm-slice", "0 1 []");
   }
-  return template.innerHTML;
+  // The names stood in for the bytes only while the page was read here.
+  return sources.length > 0 ? template.innerHTML.replace(/"kept-picture-\d+"/gu, '""') : template.innerHTML;
 }
