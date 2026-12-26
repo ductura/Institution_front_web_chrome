@@ -18,6 +18,7 @@ export const requirementsHr = {
     consistency: "Dosljednost",
     references: "Navodi i literatura",
     legal: "Pravne fusnote",
+    announcements: "Najave u uvodu",
   },
   kind: { table: "Tablica", figure: "Slika", chart: "Grafikon" },
   finding: {
@@ -69,10 +70,15 @@ export const requirementsHr = {
     "legal-completeness": (v: V) => `Bilješka ${v.note}: ${v.message}`,
     "legal-bibliography-missing": (v: V) => `Bilješka ${v.note}: izvor „${v.source}” nema podudaran zapis u popisu literature.`,
     "legal-bibliography-uncited": (v: V) => `Zapis „${v.text}” iz popisa literature nema puni navod u fusnotama.`,
+    "announced-count": (v: V) => `Uvod navodi broj poglavlja: ${v.claimed}. U radu ih je prepoznato, s uvodom: ${v.found}. Provjerite najavu ili naslove.`,
+    "announced-missing": (v: V) => `Uvod najavljuje ${v.number}. poglavlje. Prepoznato je poglavlja u radu, s uvodom: ${v.found}. Provjerite najavu ili naslove.`,
+    "announced-topic": (v: V) => `Uvod najavljuje ${TOPIC[String(v.topic)] ?? v.topic} u ${v.number}. poglavlju, a u radu je to ${v.actual}. poglavlje.`,
+    "conclusion-new-source": (v: V) => `Izvor ${v.source} prvi se put navodi u zaključku. Provjerite pripada li ranije u rad.`,
     "heading-language": (v: V) => `Naslovi su na dva jezika (hrvatski ${v.hr}, engleski ${v.en}).`,
   },
 } as const;
 
 type V = Readonly<Record<string, string | number>>;
 const LABEL: Record<string, string> = { table: "Tablica", figure: "Slika", chart: "Grafikon" };
+const TOPIC: Record<string, string> = { metodologija: "metodologiju", rezultati: "rezultate", rasprava: "raspravu", zakljucak: "zaključak" };
 function KIND(v: V): string { return LABEL[String(v.kind)] ?? ""; }

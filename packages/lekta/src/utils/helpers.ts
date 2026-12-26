@@ -47,6 +47,9 @@ export const clamp = (n: number, a: number, b: number): number => Math.max(a, Ma
 
 /** Formatiraj broj u hr-HR lokalu. */
 export const fmt = (n?: number): string => new Intl.NumberFormat('hr-HR').format(n || 0);
+/** Raspon za prikaz; bez jedne granice pise `najmanje`/`najvise`, ne `0` ili `?`. */
+export const rangeLabel = (min?: number | null, max?: number | null): string =>
+  min && max ? `${fmt(min)}-${fmt(max)}` : min ? `najmanje ${fmt(min)}` : `najviše ${fmt(max ?? 0)}`;
 
 /** Normaliziraj tekst za usporedbu bez dijakritike i interpunkcije (NFD, lowercase, alfanumerik).
  * \u0111/\u0110 nema NFD kanonsku dekompoziciju (za razliku od \u010d/\u0107/\u0161/\u017e), pa ga NFD korak ne dotakne; bez
@@ -73,6 +76,16 @@ export const attr = (el: Element | null | undefined, name: string): string | nul
 /** Svi potomci po tag imenu, kao polje (prazno za null cvor). */
 export const els = (node: Element | Document | null | undefined, name: string): Element[] =>
   node ? [...node.getElementsByTagName(name)] : [];
+
+/** Ima li cvor potomka jednog od lokalnih imena; staje na prvom, bez popisa svih potomaka (skupo na velikim tablicama). */
+export function hasDescendant(node: Node, names: readonly string[]): boolean {
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType !== 1) continue;
+    const name = (child as Element).localName || child.nodeName.split(':').pop() || child.nodeName;
+    if (names.includes(name) || hasDescendant(child, names)) return true;
+  }
+  return false;
+}
 
 /** Prvi potomak po tag imenu, ili null. */
 export const first = (node: Element | Document | null | undefined, name: string): Element | null =>
