@@ -10,6 +10,7 @@ import type { InterviewPort, InterviewRead } from "./port";
 import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
+import { useUnsentSource } from "../../shared/unsent/unsent-source";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import styles from "./Interview.module.css";
@@ -36,6 +37,8 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   const closed = useRef<string | null>(null);
   const fileId = useId();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // A closed box keeps its draft; the label of its field names the question.
+  useUnsentSource((text) => (Object.values(drafts).includes(text) ? { fill: true } : null));
   const [pending, setPending] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | undefined>();
   const [attaching, setAttaching] = useState(false);

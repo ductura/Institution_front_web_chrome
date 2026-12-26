@@ -39,12 +39,14 @@ async function drawPreview(canvas: HTMLCanvasElement, file: File, closed: () => 
   } catch { /* unreadable picture: no preview */ }
 }
 
-export function ImageDialog({ file, onInsert, onClose }: {
+export function ImageDialog({ file, initialTitle = "", onInsert, onClose }: {
   file: File;
+  /** What the student already wrote as the caption (ED-POB-92). */
+  initialTitle?: string;
   onInsert: (title: string) => void;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const picture = useRef<HTMLCanvasElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => {

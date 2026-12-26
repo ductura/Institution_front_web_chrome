@@ -22,6 +22,13 @@ export const statusHostHr = {
     none: "Za odabir stranice u izborniku Prikaz uključite razmake između stranica.",
   },
   noHoles: "ništa za provjeru",
+  // IDE-R13: the counts beside the words; the opened panel is part of each button's name.
+  counts: {
+    cites: (n: number) => pluralHr(n, "navod", "navoda", "navoda"),
+    holes: (_: number) => "za provjeru",
+    comments: (n: number) => pluralHr(n, "komentar", "komentara", "komentara"),
+    open: { cites: "otvori Literaturu", holes: "otvori Pregled", comments: "otvori Komentare" },
+  },
   // S1 (prototype features.js noteSelf): "Poruka sebi" at the right edge of the status bar; the same note ResumeCard shows.
   selfNote: {
     open: "Poruka sebi",

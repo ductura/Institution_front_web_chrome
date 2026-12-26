@@ -231,7 +231,7 @@ function Shelf({ works, courses, start, settled, retry, frame }: { works: readon
     <section className={look.panel} id={PANEL} key={chosen.id} aria-label={w.chosen} data-return-row={narrow ? undefined : chosen.id}>
       <WorkPanel work={chosen} slot={slots.get(chosen.item.courseName)} now={now} base={base} reader={reader} last={chosen === last}
         figures={!written ? null : <><NumbersStatus read={numbers} />{n === undefined ? null : <NumbersStrip n={n} />}</>}
-        tags={<WorkTags workId={chosen.id} tags={marks.tags[chosen.id] ?? []} />}
+        tags={<WorkTags workId={chosen.id} workTitle={chosen.item.title} tags={marks.tags[chosen.id] ?? []} />}
         stages={!written || (s === undefined && stages.notice === null && !stages.again && stages.view?.kind !== "unavailable") ? null : <><StagesStatus stages={stages} />{s === undefined ? null : <><h3>{w.stages}</h3><WorkStages work={s} stages={stages} /></>}</>} />
     </section>
   );

@@ -24,7 +24,7 @@ export function stepAfter(findings: readonly Finding[], afterId: string | null, 
 }
 
 /** Slips only Sitnice finds; no finding of Pregled is about them. */
-const ONLY_SITNICE = new Set<TextFix["kind"]>(["sentence", "percent"]);
+const ONLY_SITNICE = new Set<TextFix["kind"]>(["sentence", "percent", "unit", "page"]);
 
 /** The fix that belongs to a finding of kind "fix": the first one in its block. */
 export function fixFor(finding: Finding, fixes: readonly TextFix[]): TextFix | null {
