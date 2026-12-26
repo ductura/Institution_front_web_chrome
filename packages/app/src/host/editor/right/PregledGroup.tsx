@@ -4,13 +4,14 @@
 // its three views, Nacrt (with "Poslušaj"), Pojmovnik and Provjere, and the
 // scope "Ovo poglavlje" / "Cijeli rad" (prototype right.js, INVENTAR §3.1).
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
-// "nije greška" marks). Nothing here edits the work or sends text anywhere.
+// "nije greška" marks). Institutional text fixes use the confirmed writer boundary.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalIsolatedEditIfAny, type useLocalEditor } from "@/components/editor/LocalDocument";
+import { commitFixWithPoint } from "../fix-checkpoint/fix-checkpoint";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
@@ -65,6 +66,17 @@ function jumpToBlock(editor: Editor, pos: number): boolean {
   const close = closeWindow;
   if (close) flushSync(close);
   return jumpInEditor(editor, pos);
+}
+
+function ReviewFixes({ editor, documentId, enabledCheckIds, personal }: {
+  editor: Editor; documentId: string; enabledCheckIds: readonly string[] | null; personal: boolean;
+}) {
+  const isolated = useLocalIsolatedEditIfAny();
+  // Only personal documents may dispatch directly. A missing writer must stop an institutional fix.
+  const commitFix = useMemo(() => personal ? undefined : commitFixWithPoint(editor, documentId, isolated),
+    [personal, editor, documentId, isolated]);
+  return <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds}
+    commitFix={commitFix} onJump={(pos) => { jumpToBlock(editor, pos); }} />;
 }
 
 const openGroup = (id: ProvjeraGroup): void => {
@@ -170,7 +182,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
           <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
-          <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} onJump={(pos) => { jumpToBlock(editor, pos); }} />
+          <ReviewFixes editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} personal={personal} />
           {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
           {/* It reads the Word file of a saved work, which a text on this device does not have. */}
           {!personal && <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />}
