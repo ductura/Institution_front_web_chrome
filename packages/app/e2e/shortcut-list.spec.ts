@@ -333,7 +333,8 @@ const PROBES: Record<string, Probe> = {
 /** ED-POB-128: from the table's caption to the sentence that mentions it. */
 async function jumpFromTable(page: Page) {
   await page.keyboard.type("Podatke daje tablica 1.");
-  await page.locator('.ProseMirror [data-atom="table"] caption').first().click();
+  await page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]').first().click();
+  await page.getByRole("button", { name: "Naslov i izvor", exact: true }).click();
   await page.locator("[data-caption-mentions] button").first().click();
   await expect(page.locator("[data-caption-mentions]")).toHaveCount(0);
 }

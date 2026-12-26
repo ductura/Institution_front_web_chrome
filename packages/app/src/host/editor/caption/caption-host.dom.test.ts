@@ -43,6 +43,14 @@ async function render(version: 4 | 5 = 4) {
   await act(async () => { root!.render(createElement(CaptionHost, { editor })); });
 }
 const click = (selector: string) => act(async () => { editor.view.dom.querySelector(selector)!.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })); });
+/** The window of the table, as its bar's button opens it. */
+const ask = () => act(async () => {
+  let pos = 0;
+  editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+  askForCaption(editor.view.dom, { pos });
+});
+const line = () => editor.view.dom.querySelector<HTMLElement>("[data-caption-edit]");
+const key = (name: string, more: KeyboardEventInit = {}) => act(async () => { line()!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more })); });
 const windowOf = () => mount.querySelector<HTMLElement>('[role="dialog"]');
 const inputs = () => Array.from(windowOf()!.querySelectorAll("input"));
 const type = (input: HTMLInputElement, value: string) => act(async () => {
@@ -53,12 +61,12 @@ const press = (label: string) => act(async () => { Array.from(windowOf()!.queryS
 const attrs = (name: string) => editor.getJSON().content!.find((node) => node.type === name)!.attrs!;
 
 describe("CaptionHost", () => {
-  it("opens a table's title and source at the clicked one, and saves both without touching the cells", async () => {
+  it("opens a table's title and source together from its button, and saves both without touching the cells", async () => {
     await render();
-    await click("[data-table-source]");
+    await ask();
     expect(windowOf()!.getAttribute("aria-label")).toBe("Natpis tablice");
     expect(inputs().map((input) => input.value)).toEqual(["Stari naslov", "izrada autora"]);
-    expect(document.activeElement).toBe(inputs()[1]);
+    expect(document.activeElement).toBe(inputs()[0]);
     await type(inputs()[0]!, "  Novi naslov ");
     await type(inputs()[1]!, "");
     await press("Spremi");
@@ -97,13 +105,13 @@ describe("CaptionHost", () => {
 
   it("says where the text mentions a table, leads there and back, and marks one the text never mentions (ED-POB-128)", async () => {
     await render();
-    await click("[data-table-source]");
+    await ask();
     const mentions = () => windowOf()!.querySelector("[data-caption-mentions]");
     expect(mentions()!.textContent).toBe("U tekstu nema upućivanja na ovu tablicu.");
     await press("Odustani");
     await act(async () => { editor.commands.insertContentAt(5, " vidi tablica 1"); });
     const at = editor.state.doc.firstChild!.nodeSize;
-    await click("[data-table-source]");
+    await ask();
     expect(mentions()!.querySelectorAll("li")).toHaveLength(1);
     await act(async () => { mentions()!.querySelector("button")!.click(); });
     expect(windowOf()).toBeNull();
@@ -119,13 +127,13 @@ describe("CaptionHost", () => {
   it("changes nothing on Odustani or an unchanged save, and keeps the change on a click back into the text", async () => {
     await render();
     const before = editor.state.doc;
-    await click('[data-atom="table"] caption');
+    await ask();
     await type(inputs()[0]!, "Drugo");
     await press("Odustani");
-    await click('[data-atom="table"] caption');
+    await ask();
     await press("Spremi");
     expect(editor.state.doc).toBe(before);
-    await click('[data-atom="table"] caption');
+    await ask();
     await type(inputs()[0]!, "Treće");
     await act(async () => { editor.view.dom.querySelector("p")!.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
     expect(windowOf()).toBeNull();
@@ -134,7 +142,7 @@ describe("CaptionHost", () => {
 
   it("keeps the fields and says why when the document refuses the text", async () => {
     await render();
-    await click('[data-atom="table"] caption');
+    await ask();
     await type(inputs()[0]!, "Naslov\u202e obrnut");
     await press("Spremi");
     expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
@@ -155,5 +163,138 @@ describe("CaptionHost", () => {
     await click('[data-atom="table"] caption');
     await act(async () => { askForCaption(editor.view.dom, { pos }); });
     expect(windowOf()).toBeNull();
+  });
+
+  it("writes a table's title and source on the sheet: only the words, one undo step, and the cells stay the same elements", async () => {
+    await render();
+    const cell = editor.view.dom.querySelector('[data-row="1"][data-col="0"]');
+    await click('[data-atom="table"] caption');
+    expect(windowOf()).toBeNull();
+    expect(line()!.textContent).toBe("Stari naslov");
+    expect(document.activeElement).toBe(line());
+    line()!.textContent = " Novi naslov ";
+    await key("Enter");
+    expect(line()).toBeNull();
+    expect(attrs("table").title).toBe("Novi naslov");
+    await click("[data-table-source]");
+    expect(line()!.parentElement!.textContent).toBe("Izvor: izrada autora");
+    expect(line()!.textContent).toBe("izrada autora");
+    line()!.textContent = "vlastito brojanje";
+    await act(async () => { line()!.blur(); });
+    expect(attrs("table")).toMatchObject({ title: "Novi naslov", source: "vlastito brojanje" });
+    expect(editor.view.dom.querySelector("[data-table-source]")!.textContent).toBe("Izvor: vlastito brojanje");
+    expect(editor.view.dom.querySelector('[data-row="1"][data-col="0"]')).toBe(cell);
+    editor.commands.undo();
+    expect(attrs("table")).toMatchObject({ title: "Novi naslov", source: "izrada autora" });
+    expect(editor.view.dom.querySelector("[data-table-source]")!.textContent).toBe("Izvor: izrada autora");
+  });
+
+  it("leaves the document as it is on Esc and on unchanged words, and takes a title away when it is emptied", async () => {
+    await render();
+    const before = editor.state.doc;
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Drugo";
+    await key("Escape");
+    await click("[data-table-source]");
+    await key("Enter");
+    expect(editor.state.doc).toBe(before);
+    expect(editor.view.dom.querySelector("[data-table-source]")!.textContent).toBe("Izvor: izrada autora");
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "  ";
+    await key("Tab");
+    expect(attrs("table").title).toBeNull();
+    expect(document.activeElement).toBe(editor.view.dom.querySelector('[data-row="0"][data-col="0"]'));
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.getAttribute("data-empty-caption")).toBe("Naslov tablice");
+  });
+
+  it("keeps words the document refuses: the window opens with them and says why", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Naslov\u202e obrnut";
+    await key("Enter");
+    expect(attrs("table").title).toBe("Stari naslov");
+    expect(inputs().map((input) => input.value)).toEqual(["Naslov\u202e obrnut", "izrada autora"]);
+    expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
+  });
+
+  it("chooses only its own text on Ctrl+A, in a title and in a cell", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    await key("a", { ctrlKey: true });
+    expect(document.getSelection()!.toString()).toBe("Stari naslov");
+    const cell = editor.view.dom.querySelector<HTMLElement>('[data-row="1"][data-col="0"]')!;
+    cell.focus();
+    const event = new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true });
+    cell.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.getSelection()!.toString()).toBe("Zadar");
+  });
+
+  it("puts the chosen letters of a title into the clipboard itself, and a cut takes them away", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    const range = document.createRange();
+    range.setStart(line()!.firstChild!, 0); range.setEnd(line()!.firstChild!, 6);
+    document.getSelection()!.removeAllRanges(); document.getSelection()!.addRange(range);
+    const written: string[] = [];
+    const event = Object.assign(new Event("cut", { bubbles: true, cancelable: true }), { clipboardData: { setData: (_: string, text: string) => written.push(text) } });
+    await act(async () => { line()!.dispatchEvent(event); });
+    expect(written).toEqual(["Stari "]);
+    expect(event.defaultPrevented).toBe(true);
+    expect(line()!.textContent).toBe("naslov");
+    // Its own undo gives them back, and another one has nothing left to take; the work is never touched.
+    const before = editor.state.doc;
+    await key("z", { ctrlKey: true });
+    expect(line()!.textContent).toBe("Stari naslov");
+    await key("z", { ctrlKey: true });
+    expect(line()!.textContent).toBe("Stari naslov");
+    await key("z", { ctrlKey: true, shiftKey: true });
+    expect(line()!.textContent).toBe("naslov");
+    expect(editor.state.doc).toBe(before);
+  });
+
+  it("follows a change made elsewhere while a title is written: the words stay, and Esc shows what the work holds now", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, title: "Tuđi naslov" })); });
+    expect(line()!.textContent).toBe("Moje riječi");
+    await key("Escape");
+    expect(editor.view.dom.querySelector('[data-atom="table"] caption')!.textContent).toBe("Tuđi naslov");
+    expect(attrs("table").title).toBe("Tuđi naslov");
+  });
+
+  it.each([
+    ["another table", { ...table, attrs: { ...table.attrs, title: "Druga" } }],
+    ["a paragraph", { type: "paragraph", content: [{ type: "text", text: "iza" }] }],
+  ])("keeps the words in the window when the table is taken away by another hand and %s follows it", async (_name, next) => {
+    await render();
+    let pos = 0;
+    editor.state.doc.forEach((node, offset) => { if (node.type.name === "table") pos = offset; });
+    await act(async () => { editor.commands.insertContentAt(pos + editor.state.doc.nodeAt(pos)!.nodeSize, next); });
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    await act(async () => { editor.view.dispatch(editor.state.tr.delete(pos, pos + editor.state.doc.nodeAt(pos)!.nodeSize)); });
+    const after = editor.state.doc;
+    expect(line()).toBeNull();
+    expect(inputs()[0]!.value).toBe("Moje riječi");
+    expect(windowOf()!.querySelector('[role="alert"]')!.textContent).toContain("Unos je zadržan");
+    await press("Spremi");
+    expect(inputs()[0]!.value).toBe("Moje riječi");
+    expect(editor.state.doc).toBe(after);
+    await press("Odustani");
+    expect(editor.state.doc).toBe(after);
+  });
+
+  it("writes into its own table when another hand moved it while the title was written", async () => {
+    await render();
+    await click('[data-atom="table"] caption');
+    line()!.textContent = "Moje riječi";
+    await act(async () => { editor.view.dispatch(editor.state.tr.insert(0, editor.schema.nodes.table!.create({ ...table.attrs, title: "Druga" }))); });
+    await key("Enter");
+    expect(editor.getJSON().content!.filter((node) => node.type === "table").map((node) => node.attrs!.title)).toEqual(["Druga", "Moje riječi"]);
   });
 });
