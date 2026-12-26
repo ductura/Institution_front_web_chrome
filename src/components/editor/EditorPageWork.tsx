@@ -348,13 +348,16 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     return () => { withdraw(); document.removeEventListener(PRINT_PREVIEW_EVENT, asked); };
   }, [signedOut]);
   const ctx: HostSectionContext = { editor, assignmentId, documentId, session, submitted, signedOut, scope };
-  const { phase, state, receiptVerified } = useLocalSaveRead();
+  const { phase, state, receiptVerified, awaitingReply } = useLocalSaveRead();
   const savingLocally = useLocalSavingOnDevice();
   const online = useOnline();
   // DIKTAT-GOVOR-WEB-LOGIKA: while the microphone is on, the notice above the text says so and stops it.
   const stopDictation = useSyncExternalStore(watchDictationRunning, dictationRunning, () => null);
   const pending = useLocalPending(online);
-  const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified));
+  // A refused commit leaves pending edits on the device even though sending has stopped.
+  const canSend = phase === "ready" && state !== null && state !== "CONFLICT" && state !== "RECOVERY_REQUIRED"
+    && (state !== "ERROR" || awaitingReply);
+  const reconnected = useReconnected(online, pending, pending === 0 || (state === "SYNCED" && receiptVerified)) && canSend;
   const help = useEditorHelp();
   const [view, setView] = useState<EditorHelpView | null>(null);
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
