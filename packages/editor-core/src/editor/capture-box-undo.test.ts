@@ -33,8 +33,8 @@ const VERSIONS = [
 ] as const;
 
 const context = {
-  documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
-  evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null,
+  documentId: "rad-ogledni", sessionId: "sesija-ogledna", segmentId: "segment-ogledni",
+  evidenceProfileId: "profil-ogledni", sequenceFrom: 1, predecessorSegmentHash: null,
 };
 
 describe.each(VERSIONS)("Undo of a removed box, v$version", ({ version, format, zero, content, extensions }) => {

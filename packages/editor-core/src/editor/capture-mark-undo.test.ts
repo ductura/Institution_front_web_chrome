@@ -33,8 +33,8 @@ const VERSIONS = [
 ] as const;
 
 const context = {
-  documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
-  evidenceProfileId: "profil-izmisljeni", sequenceFrom: 1, predecessorSegmentHash: null,
+  documentId: "rad-ogledni", sessionId: "sesija-ogledna", segmentId: "segment-ogledni",
+  evidenceProfileId: "profil-ogledni", sequenceFrom: 1, predecessorSegmentHash: null,
 };
 
 type Bench = { editor: Editor; send(tr: Transaction): void; mark(name: string, from: number, to: number, attrs?: object): void };
@@ -47,10 +47,10 @@ const CASES: [name: string, prepare: (t: Bench) => void, change: (t: Bench) => v
     ({ mark }) => { mark("link", 1, 5, { href: "https://prva.invalid/" }); mark("link", 8, 11, { href: "https://druga.invalid/" }); },
     ({ mark }) => mark("link", 1, 11, { href: "https://treca.invalid/" })],
   ["bold around a footnote",
-    ({ editor, send }) => send(editor.state.tr.insert(6, editor.schema.nodes.footnote!.create({ text: "Izmišljena bilješka." }))),
+    ({ editor, send }) => send(editor.state.tr.insert(6, editor.schema.nodes.footnote!.create({ text: "Ogledna bilješka." }))),
     ({ mark }) => mark("bold", 1, 12)],
   ["bold around two footnotes",
-    ({ editor, send }) => { for (const at of [9, 5]) send(editor.state.tr.insert(at, editor.schema.nodes.footnote!.create({ text: "Izmišljena bilješka." }))); },
+    ({ editor, send }) => { for (const at of [9, 5]) send(editor.state.tr.insert(at, editor.schema.nodes.footnote!.create({ text: "Ogledna bilješka." }))); },
     ({ mark }) => mark("bold", 1, 13)],
   ["another highlight over two colours",
     ({ mark }) => { mark("highlight", 1, 5, { color: "#f2d24b" }); mark("highlight", 5, 9, { color: "#a8d08d" }); },
