@@ -46,6 +46,7 @@ import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
 import { startRedirect } from "./shell/start-page";
 import { useStartPage } from "./shell/use-start-page";
+import { useSessionEnded } from "./shell/use-session-ended";
 import { PageCover } from "./auth/PageCover";
 import { useSecondFactorGate } from "./auth/SecondFactorGate";
 import { useActiveSpace } from "./shell/active-space/use-active-space";
@@ -88,6 +89,15 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }, [session, keepsSignIn, base]);
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
+  // Another tab signed out, or another person signed in there: the shell shows and asks nothing more for this person.
+  const ended = useSessionEnded(session);
+  // The next page after that belongs to whoever is signed in now, so the session is read again first.
+  const endedOn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ended) endedOn.current = null;
+    else if (endedOn.current === null) endedOn.current = route;
+    else if (endedOn.current !== route) load();
+  }, [ended, route, load]);
   const visits = useVisits(signedIn);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
@@ -109,7 +119,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
   const frameRole = role === "student" || role === "teacher" ? role : null;
   const standalone = withoutShell(screenRoute, frameRole);
-  const face = useOwnFace(signedIn !== null && !standalone);
+  const face = useOwnFace(signedIn !== null && !ended && !standalone);
   // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
   const secondFactor = useSecondFactorGate(owner ?? null, undefined, load);
   useRememberWorkspace(visits, role === "student" && resolved?.kind === "page" && secondFactor.gate === "pass" ? screenRoute : null);
@@ -131,7 +141,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
 
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
-  useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
+  useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", ended ? null : detail);
   // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
   const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
@@ -173,7 +183,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     return (
       <StudentMutes value={mutes}><EditorSignOutSlot>
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
-        {bar !== null && !ownsSearch && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+        {bar !== null && !ownsSearch && !ended && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         <WithPins>{(pins) => (
         <SideShell
@@ -181,20 +191,19 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           name={t.app.name}
           homeHref={link(homeHref(role))}
           homeLabel={{ student: hostText.homeLabelStudent, teacher: hostText.homeLabelTeacher, admin: hostText.homeLabelAdmin, none: ui.sideShell.home.none }[role ?? "none"]}
-          brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
           items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
-          pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
+          pins={ended ? [] : pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
           current={current === undefined ? undefined : link(current)}
           menuLabel={ui.sideShell.menu}
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
-          context={signedIn?.institution ?? null}
-          person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role], photo: face.photo?.url ?? null, status: face.status === null ? null : { tone: face.status, label: statusLabel(face.status) } } : null}
-          profile={{ href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
+          context={ended ? null : signedIn?.institution ?? null}
+          person={!ended && signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role], photo: face.photo?.url ?? null, status: face.status === null ? null : { tone: face.status, label: statusLabel(face.status) } } : null}
+          profile={ended ? null : { href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
@@ -203,10 +212,13 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
             ...guideLink(role, link, catalogues.app.pages),
           ]}
-          help={(linkClass, art) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
-            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>}
-          account={(className, art) => <SignOut className={className} art={art} />}
+          // After the end these would act for whoever is signed in now ("Odjava" above all), so they go too.
+          {...(ended ? {} : {
+          brand: (className: string, content: ReactNode) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>,
+          help: (linkClass: string, art?: ReactNode) => <><SpaceSwitch spaces={spaces} space={role} names={shellText.shell.role}
+            onChoose={(next) => { choose(next); navigate(signedInHome(next, institutionSlug)); }} /><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>,
+          tools: <>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} role={role} /><ShellShortcutListHost /></>,
+          account: (className: string | undefined, art: ReactNode | null) => <SignOut className={className} art={art} /> })}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
@@ -214,7 +226,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           broad={isBroadScreen(screenRoute)}
           fixedScale={keepsWindowScale(screenRoute)}
         >
-          {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
+          {!ended && (role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts>
