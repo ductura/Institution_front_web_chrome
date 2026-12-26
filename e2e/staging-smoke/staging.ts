@@ -89,8 +89,11 @@ export async function signIn(page: Page, account: DemoAccount) {
   await expect(link).toHaveAttribute('href', '/api/v1/auth/login?returnTo=%2Faplikacija%2F');
   await link.click();
   await expectLocation(page, (url) => url.protocol === 'https:' && url.origin !== webOrigin, 'stranica pružatelja prijave');
-  // Only the staging provider is signed in with: its page carries the test-environment tag.
-  await expect(page.getByText('Samo testno okruženje', { exact: true })).toBeVisible();
+  // Render can display a wake-up page at the provider's origin before the test account form loads.
+  // Wait only for this marker. Never click an account on an unmarked page or across another redirect.
+  const provider = new URL(page.url()).origin;
+  await expect(page.getByText('Samo testno okruženje', { exact: true })).toBeVisible({ timeout: 90_000 });
+  expect(new URL(page.url()).origin === provider, 'Prijava je promijenila pružatelja.').toBe(true);
   await page.locator(`button[name="account"][value="${account}"]`).click();
   await expectLocation(page, (url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/`), 'povratak u aplikaciju nakon prijave');
 }
