@@ -401,6 +401,36 @@ test("a reload while the server has not answered brings the text back from the d
   await fresh.close();
 });
 
+// NATPIS-NA-LISTU: the words of a table's title are saved while they are written, before Enter or a click elsewhere.
+test("a table's title still being written without the network survives a reload, once", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const added = " u izmisljenom vrtu";
+  const caption = (sheet: typeof editor) => sheet.locator('[data-atom="table"] caption').first();
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await caption(editor).click();
+  const title = caption(editor).getByRole("textbox", { name: "Naslov tablice" });
+  await page.keyboard.press("End");
+  await page.keyboard.type(added);
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  await expect(title).toBeFocused();
+  expect(received(server, added)()).toBe(false);
+
+  // Only the new page may send the waiting change.
+  let navigated = false;
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigated = true; });
+  await page.route("**/api/v1/evidence/commit", (route) => (navigated ? route.fallback() : undefined));
+  await context.setOffline(false);
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await expect(caption(reopened)).toContainText(added, { timeout: 15_000 });
+  await expect.poll(received(server, added), { timeout: 30_000 }).toBe(true);
+  expect(textOf(server.stored.document).split(added)).toHaveLength(2);
+});
+
 test("two tabs of the same work: the second one only reads and sends nothing, the first keeps the text", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
@@ -537,34 +567,4 @@ test.describe("Mobile handover to an already open tab", () => {
     }
     expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
   });
-});
-
-// NATPIS-NA-LISTU: the words of a table's title are saved while they are written, before Enter or a click elsewhere.
-test("a table's title still being written without the network survives a reload, once", async ({ page, context }) => {
-  const server = newServer();
-  await serve(page, server);
-  const editor = await open(page);
-  const added = " u izmisljenom vrtu";
-  const caption = (sheet: typeof editor) => sheet.locator('[data-atom="table"] caption').first();
-  await context.setOffline(true);
-  await expect(chip(page)).toContainText("Izvan mreže");
-  await caption(editor).click();
-  const title = caption(editor).getByRole("textbox", { name: "Naslov tablice" });
-  await page.keyboard.press("End");
-  await page.keyboard.type(added);
-  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
-  await expect(title).toBeFocused();
-  expect(received(server, added)()).toBe(false);
-
-  // Only the new page may send the waiting change.
-  let navigated = false;
-  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigated = true; });
-  await page.route("**/api/v1/evidence/commit", (route) => (navigated ? route.fallback() : undefined));
-  await context.setOffline(false);
-  await page.reload();
-  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
-  await expect(reopened).toBeVisible({ timeout: 20_000 });
-  await expect(caption(reopened)).toContainText(added, { timeout: 15_000 });
-  await expect.poll(received(server, added), { timeout: 30_000 }).toBe(true);
-  expect(textOf(server.stored.document).split(added)).toHaveLength(2);
 });
