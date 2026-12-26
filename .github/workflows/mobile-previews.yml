@@ -1,0 +1,108 @@
+name: Mobile previews
+# Runs only from main, including for stacked PRs and drafts. No checkout or PR scripts.
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+concurrency: mobile-previews
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ductura/Institution_front_web_chrome'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 8
+    steps:
+      - name: Reconcile exact commits on isolated preview URLs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TEAM: ${{ secrets.VERCEL_ORG_ID }}
+          PROJECT: ${{ secrets.VERCEL_PROJECT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error, urllib.parse
+          repo = 'ductura/Institution_front_web_chrome'
+          project = os.environ['PROJECT']
+          team = os.environ['TEAM']
+          if not all(re.fullmatch('[a-zA-Z0-9_]+', v) for v in [team, project]):
+              raise SystemExit('Missing staging configuration')
+
+          def api(path, body=None, optional=False):
+              gh = path.startswith('/repos/')
+              base = 'https://api.github.com' if gh else 'https://api.vercel.com'
+              if not gh:
+                  path += ('&' if '?' in path else '?') + 'teamId=' + team
+              headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN' if gh else 'VERCEL_TOKEN'],
+                         'Content-Type': 'application/json'}
+              data = None if body is None else json.dumps(body).encode()
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(base + path, data, headers), timeout=20) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as error:
+                  if optional and error.code == 404:
+                      return {}
+                  raise RuntimeError('Preview API HTTP ' + str(error.code)) from None
+
+          def heads():
+              base = '/repos/' + repo
+              yield 'main', api(base + '/git/ref/heads/main')['object']['sha']
+              page = 1
+              while True:
+                  prs = api(base + '/pulls?state=open&per_page=100&page=' + str(page))
+                  for pr in prs:
+                      head = pr['head']
+                      if (head.get('repo') or {}).get('id') == 1457279534:
+                          yield 'pr-' + str(int(pr['number'])), head['sha']
+                  if len(prs) < 100:
+                      break
+                  page += 1
+
+          def sync(key, sha):
+              if not re.fullmatch('[a-f0-9]{40}', sha):
+                  raise ValueError('Invalid commit')
+              alias = 'ductura-pregled-' + key + '.vercel.app'
+              current = api('/v4/aliases/' + alias, optional=True)
+              if current and current.get('projectId') != project:
+                  raise ValueError('Alias belongs to another project')
+              matches = api('/v6/deployments?projectId=' + project + '&limit=10&meta-githubCommitSha=' + sha)
+              deployment = next((d for d in matches['deployments'] if d.get('target') is None
+                                  and (d.get('meta') or {}).get('githubCommitSha') == sha), None)
+              if not deployment:
+                  result = api('/v13/deployments', {'project': project, 'name': 'ductura-staging',
+                               'gitSource': {'type': 'github', 'repoId': 1457279534, 'sha': sha, 'ref': sha}})
+                  return 'requested' if result.get('id') else 'error'
+              if deployment['state'] != 'READY':
+                  return 'unavailable' if deployment['state'] in ('ERROR', 'CANCELED', 'BLOCKED') else deployment['state']
+              did = deployment['id']
+              if not re.fullmatch('dpl_[A-Za-z0-9]+', did):
+                  raise ValueError('Invalid deployment')
+              if current.get('deploymentId') == did:
+                  return 'current'
+              detail = api('/v13/deployments/' + did)
+              if ((detail.get('projectId') or (detail.get('project') or {}).get('id')) != project or detail.get('target') is not None
+                  or detail.get('readyState') != 'READY' or detail['meta']['githubCommitSha'] != sha):
+                  raise ValueError('Unexpected deployment')
+              if dict(heads()).get(key) != sha:
+                  return 'superseded'
+              api('/v2/deployments/' + did + '/aliases', {'alias': alias})
+              if api('/v4/aliases/' + alias).get('deploymentId') != did:
+                  raise ValueError('Alias mismatch')
+              return 'updated'
+
+          failed = False
+          for key, sha in heads():
+              try:
+                  status = sync(key, sha)
+              except Exception as error:
+                  status = type(error).__name__
+                  failed = True
+              print(key, sha, status)
+              failed |= status == 'error'
+          if failed:
+              raise SystemExit('Some previews are unavailable. Previous versions were retained.')
+          PY

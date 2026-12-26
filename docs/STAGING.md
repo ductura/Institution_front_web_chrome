@@ -105,3 +105,11 @@ Postavke koje postavlja samo onaj kome Daniel to izričito odobri (Settings → 
 4. U Vercelu: varijable iz §3 u okruženju **Preview** (staging je preview s aliasom), host iz `STAGING_URL` dodan kao domena tima, Vercel GitHub aplikacija ima pristup ovom repou, zaštita deploya isključena za taj host.
 
 Nakon ručne objave po želji ručno pokrenuti **Staging smoke** (§4.6).
+
+## Mobilni pregled grana
+
+Mobile previews na glavnoj grani pokreće se ručno ili prema rasporedu svakih deset minuta. GitHub može odgoditi pokretanje. Za svaki otvoreni PR iz istog repozitorija, uključujući nacrte, uzima se izravno njegova glava. Za main uzima se trenutačni commit. Pregled nije potvrda prolaska CI provjera. Pravila objave na službeni staging ostaju na snazi.
+
+U Vercelu su to zasebni Preview aliasi s oznakama main i pr-BROJ. U zapisu izvođenja provjeri oznaku grane, SHA i ishod. Nakon requested treba pričekati izgradnju i sljedeće pokretanje. Samo updated i current potvrđuju povezivanje s tim commitom. Dok traje izgradnja ili za unavailable adresa može i dalje prikazivati raniju verziju. Nakon zatvaranja PR-a više se ne ažurira. Uklanjanje aliasa je ručno. Ako je izgradnja pala, popravi granu ili ponovi izgradnju u Vercelu.
+
+Prijava na staging vezana je uz jedno ishodište. Povratak s pružatelja prijave na drugi host ne dokazuje da je korisnik otvorio granu. Prije provjere editora provjeri da se nakon prijave zadržava isti host i da API vraća očekivanu sesiju. Ne prenositi kolačiće između hostova.
