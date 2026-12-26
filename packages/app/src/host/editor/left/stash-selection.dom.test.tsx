@@ -83,7 +83,7 @@ it("does not evict an older snippet to cut a new one", async () => {
   expect(localStorage.getItem(key)).toBe(JSON.stringify(items));
 });
 
-it("refuses a cut that would be truncated on reload", async () => {
+it("refuses a new cut beyond the snippet length limit", async () => {
   const value = "a".repeat(MAX_STASH_TEXT + 1);
   const { editor, host, click } = await mount([para(text(value))], 1, value.length + 1);
   await click();
@@ -97,4 +97,24 @@ it("accepts a plain paste but does not drop a linked source", async () => {
   const { editor } = await mount([para(pasted(null), pasted("linked"))], 1, 4);
   expect(readStashRange(editor.state.doc, 1, 4)).toEqual({ kind: "ready", text: "abc" });
   expect(readStashRange(editor.state.doc, 1, 5)).toEqual({ kind: "complex" });
+});
+
+const legacy = { ...old, text: "a".repeat(MAX_STASH_TEXT) + " završetak" };
+
+it("keeps the complete legacy snippet in storage when adding another selection", async () => {
+  const { click } = await mount([para(text("abc"))], 1, 4, [legacy]);
+  await click();
+  const saved = JSON.parse(localStorage.getItem(key)!);
+  expect(saved).toHaveLength(2);
+  expect(saved[0].text).toBe("abc");
+  expect(saved[1].text.length).toBe(legacy.text.length);
+  expect(saved[1]).toEqual(legacy);
+});
+
+it("restores a legacy snippet beyond today's limit without dropping its tail", async () => {
+  const { editor, host } = await mount([para(text("ab"))], 2, 2, [legacy]);
+  await act(async () => { host.querySelector<HTMLButtonElement>("li button")!.click(); });
+  expect(editor.state.doc.textContent.length).toBe(legacy.text.length + 2);
+  expect(editor.state.doc.textContent).toBe(`a${legacy.text}b`);
+  expect(localStorage.getItem(key)).toBe("[]");
 });
