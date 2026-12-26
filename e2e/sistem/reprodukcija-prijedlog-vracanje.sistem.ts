@@ -131,6 +131,14 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await expect(overview.getByRole('radio', { name: 'Tjedni' })).toBeChecked();
   await overview.getByRole('radio', { name: 'Tjedni' }).press('ArrowLeft');
   await expect(page.locator('[data-moment="suggestion"]')).toBeVisible();
+  await page.locator('html').evaluate(root => root.setAttribute('data-theme', 'dark'));
+  await expect(page.locator('[data-shell]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(overview).toHaveCSS('background-color', 'rgb(27, 27, 27)');
+  if (process.env.REPLAY_SHOTS) {
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
+    await page.screenshot({ fullPage: true, path: process.env.REPLAY_SHOTS + '/' + role + '.png' });
+  }
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();

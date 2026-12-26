@@ -71,8 +71,8 @@ export function SessionPanel(props: SessionPanelProps) {
       <header className={styles.head}>
         <h2 id="rp-session">{m.session(span.number)}</h2>
         <SessionTime span={span} />
-        <div>
-          <button type="button" className="btn secondary" aria-controls="rp-details" aria-expanded={props.exploring} onClick={props.onExplore}
+        <div className={styles.navigation}>
+          <button type="button" className={`btn secondary ${styles.explore}`} aria-controls="rp-details" aria-expanded={props.exploring} onClick={props.onExplore}
             aria-label={props.exploring ? m.hideChanges : m.explore} title={props.exploring ? m.hideChanges : m.explore}>
             <KindIcon name={props.exploring ? "close" : "search"} size={16} /><span>{props.exploring ? m.hideChanges : m.explore}</span>
           </button>
@@ -169,12 +169,14 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
                 onChange={(event) => go(Number(event.target.value))} />
             </div>
             <span className={styles.count}>{at === 0 ? m.start : m.changeOf((stop ?? first) - first + 1, last - first + 1)}</span>
-            <select aria-label={m.speed} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-              {SPEEDS.map((v) => <option key={v} value={v}>{`${String(v).replace(".", ",")}×`}</option>)}
-            </select>
-            <button type="button" className={`btn secondary ${styles.launch}`} aria-label={openLabel} title={openLabel} onClick={(event) => (at === 0 || at === stops.length ? onPlaySession(event.currentTarget, place) : onOpen(event.currentTarget, stop!))}>
-              <KindIcon name="work" size={17} /><span>{openLabel}</span>
-            </button>
+            <div className={styles.playbackActions}>
+              <select aria-label={m.speed} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                {SPEEDS.map((v) => <option key={v} value={v}>{`${String(v).replace(".", ",")}×`}</option>)}
+              </select>
+              <button type="button" className={`btn secondary ${styles.launch}`} aria-label={openLabel} title={openLabel} onClick={(event) => (at === 0 || at === stops.length ? onPlaySession(event.currentTarget, place) : onOpen(event.currentTarget, stop!))}>
+                <KindIcon name="work" size={17} />
+              </button>
+            </div>
           </div>
         </>
       ) },

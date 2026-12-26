@@ -68,6 +68,9 @@ async function open(page: Page, role: ReplayRole, width = 1440) {
 for (const role of ["student", "teacher"] as const) {
   test(`${role}: the chapters stand in the order of the work, under the sessions that worked on them`, async ({ page }) => {
     const made = await open(page, role);
+    await setTheme(page, "dark");
+    await expect(page.locator("[data-shell]")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    await expect(made).toHaveCSS("background-color", "rgb(27, 27, 27)");
     await expect(made.getByRole("rowheader")).toHaveText(["Uvod", "Teorijski okvir", "Metodologija", "Rezultati", "Rasprava", "Zaključak"]);
     await expect(made.locator("header li")).toContainText(["11 dana", "11 sesija", "73 promjene"]);
     // The words are the same for both roles.
