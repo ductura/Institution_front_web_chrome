@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import vectors from "@/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
@@ -19,6 +20,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { overviewHr } from "@/components/summary/ProcessSummaryView.messages.hr";
+import { ProcessSummaryView, type ProcessSummaryV1 } from "@/components/summary/ProcessSummaryView";
 import { momentMessages } from "./moment.messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
@@ -105,6 +108,65 @@ async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
 }
 
 describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
+  function viewButton(host: HTMLElement, view: "teacher" | "student") {
+    return [...host.querySelectorAll<HTMLButtonElement>(`[aria-label="${overviewHr.perspective}"] button`)]
+      .find(button => button.textContent === overviewHr[view])!;
+  }
+  function chooseView(host: HTMLElement, view: "teacher" | "student") {
+    const button = viewButton(host, view);
+    act(() => button.click());
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton(host, view === "teacher" ? "student" : "teacher").getAttribute("aria-pressed")).toBe("false");
+  }
+
+  it.each(["teacher", "student"] as const)("%s: switching perspective preserves the process, position and access", async (role) => {
+    const reads = serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    await act(async () => { await Promise.resolve(); });
+    expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
+    const caption = viewButton(host, role).parentElement!.nextElementSibling!;
+    const slider = host.querySelector<HTMLInputElement>("#rp-r")!;
+    const position = slider.value;
+    const process = host.querySelector("[data-made]")!.outerHTML;
+    const route = location.href;
+    const requests = vi.mocked(fetch).mock.calls.length;
+    for (const view of [role === "teacher" ? "student" : "teacher", role] as const) {
+      chooseView(host, view);
+      expect(caption.textContent).toContain(view === "teacher" ? m.introSessions : messagesHr.replay.purpose);
+      expect(caption.textContent?.includes(overviewHr.scope)).toBe(view !== role);
+      expect(host.querySelector("[data-made]")!.outerHTML).toBe(process);
+      expect(host.querySelector("[data-replay-boundary]")!.textContent).toBe(m.checkedThrough(3));
+      expect(host.querySelector("#rp-r")).toBe(slider);
+      expect(slider.value).toBe(position);
+      expect(location.href).toBe(route);
+    }
+    expect(fetch).toHaveBeenCalledTimes(requests);
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    expect(reads).toEqual([0, 1]);
+  });
+
+  it("keeps every summary field and every disclosure when changing the reading perspective", async () => {
+    const summary: ProcessSummaryV1 = {
+      summaryFormat: "ductus-process-summary-v1",
+      sessions: { evidenceKind: "observed", count: 1, breakAboveMinutes: 30,
+        items: [{ from: "2026-10-10T10:00:00.000Z", to: "2026-10-10T10:05:00.000Z" }] },
+      pastes: { evidenceKind: "observed", listedAboveCharacters: 150, listed: [], smallerCount: 2 },
+      gaps: { evidenceKind: "observed", items: [] },
+      recordState: "complete",
+    };
+    const host = await mount(h(ProcessSummaryView, { summary }));
+    host.querySelector("details")!.open = true;
+    const facts = () => [...host.querySelectorAll("[data-part], [data-record-state]")].map(node => node.outerHTML);
+    const before = facts();
+    expect(before.length).toBeGreaterThan(4);
+    for (const view of ["student", "teacher"] as const) {
+      chooseView(host, view);
+      expect(host.textContent).toContain(overviewHr.summaryCaptions[view]);
+      expect(host.textContent).toContain(overviewHr.scope);
+      expect(facts()).toEqual(before);
+    }
+  });
+
   it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],
@@ -217,6 +279,36 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
     expect(documentId).toBe(DOC);
     expect(current()).toBe(true);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: reads both formula states from the selected sessions", async role => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const set = (tex: string): V4Edit => state => state.tr.replaceWith(2, state.doc.content.size,
+      state.schema.nodes.formula!.create({ nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", tex }));
+    serveV4(SESSIONS, await buildRecordV4([[set("x")], [set("x+1")]]));
+    const props = { documentId: DOC, session: null, target: { kind: "step", index: 2 } as const };
+    const host = await mount(role === "teacher" ? h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, props));
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.barCompareLabel}"]`)!.click());
+    const controls = host.querySelector<HTMLElement>(`[data-rp-window] [aria-label="${cm.label}"]`)!;
+    const [first, second] = controls.querySelectorAll("select");
+    const choose = (select: HTMLSelectElement, value: string) => act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    choose(first!, "1");
+    choose(second!, "2");
+    const summary = controls.querySelector("summary")!;
+    expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
+    expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
+    choose(first!, "2");
+    expect(controls.querySelector("details")).toBeNull();
   });
 
   it.each([
@@ -358,9 +450,10 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });
 
-  it("student: reads the record as a table by days and prints every day with what the record does not see (R-23)", async () => {
+  it.each(["student", "teacher"] as const)("%s: reads and prints the evidence of each row by day (R-23, R-61)", async role => {
     serveV4(SESSIONS);
-    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })
+      : h(StudentReplay, { documentId: DOC, session: null, title: "Ogledni rad" }));
     const story = host.querySelector<HTMLDetailsElement>("details[data-replay-story]")!;
     const toggle = async (details: HTMLDetailsElement) => { await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); }); };
     expect(story.querySelector("table")).toBeNull();
@@ -369,7 +462,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(story.querySelector("#rp-timeline")).not.toBeNull();
     expect(days.map((day) => day.querySelector("summary")!.textContent)).toEqual(["14. 10. 2026.: 2 promjene (upisano 2)", "15. 10. 2026.: 1 promjena (upisano 1)"]);
     await toggle(days[0]!);
-    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u DucturiOdlomak\u00a01Dodano: Sintetična rečenica."]);
+    expect([...days[0]!.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["1 do 2Upisano u Ducturi Vrsta dokaza: opaženo.Odlomak\u00a01Dodano: Sintetična rečenica."]);
     expect(days[1]!.querySelector("table")).toBeNull();
 
     const print = vi.fn();
@@ -378,7 +471,8 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     const paper = document.querySelector("body > [data-story-paper]")!;
     expect(print).toHaveBeenCalledTimes(1);
     expect(paper.querySelectorAll("table")).toHaveLength(2);
-    expect(paper.textContent).toContain("Ogledni rad");
+    if (role === "student") expect(paper.textContent).toContain("Ogledni rad");
+    expect([...paper.querySelectorAll("tbody td:first-of-type")].map(cell => cell.textContent)).toEqual(Array(2).fill("Upisano u Ducturi Vrsta dokaza: opaženo."));
     expect(paper.querySelector<HTMLDetailsElement>("details[data-record-limits]")!.open).toBe(true);
     await act(async () => { window.dispatchEvent(new Event("afterprint")); });
     expect(document.querySelector("[data-story-paper]")).toBeNull();
@@ -410,6 +504,112 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);
     expect([...studentWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(controls);
     expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ zoom: 1.15, tint: false });
+  });
+
+  it("withdraws the preview and work heading when the pinned second request is refused", async () => {
+    const pages = serveV4(SESSIONS);
+    const serve = globalThis.fetch;
+    const middle = (vectors as unknown as { route: string; name: string; response: { body: object } }[])
+      .find(v => v.route === "teacher.work.get" && v.name === "middle-work")!.response.body;
+    let deny!: () => void;
+    const waiting = new Promise<void>(resolve => { deny = resolve; });
+    let head: unknown;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/teacher/works/" + DOC)) return Response.json({ ...middle, documentId: DOC, studentName: "Ogledno Ime" });
+      const response = await serve(input, init);
+      if (url.endsWith("/evidence/replay") && pages.length === 2) {
+        head = JSON.parse(String(init?.body)).head;
+        await waiting;
+        return Response.json({ status: "not_found" }, { status: 404 });
+      }
+      return response;
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => root!.render(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" })));
+    await vi.waitFor(() => expect(host.querySelector("[data-replay-beginning]")?.textContent).toContain("Sintetična"));
+    expect(head).toEqual(v4.head);
+    await act(async () => { deny(); });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+    expect(host.textContent).not.toContain("Ogledno Ime");
+    expect(pages).toEqual([0, 1]);
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(["teacher", "student", "shared"] as const)("%s drops the checked work across session changes, even on return before 404", async (view) => {
+    const pages = serveV4(SESSIONS);
+    const page = (tag: string) => {
+      const props = { documentId: DOC, session: { tag, at: 1 } };
+      if (view === "shared") return h(ReplayView, { ...props, student: true });
+      if (view === "student") return h(StudentReplay, { ...props, title: "Ogledni rad", Openings: () => h("p", null, "Ogledna otvaranja") });
+      return h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" });
+    };
+    const host = await mount(page("first"));
+    expect(pages).toEqual([0, 1]);
+    expect(host.textContent).toContain("Sintetična");
+    if (view === "student") {
+      expect(host.textContent).toContain("Ogledni rad");
+      expect(host.textContent).toContain("Ogledna otvaranja");
+    }
+    let deny!: () => void;
+    const waiting = new Promise<void>(resolve => { deny = resolve; });
+    const replay = vi.fn();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if ((input instanceof Request ? input.url : String(input)).endsWith("/evidence/replay")) {
+        replay();
+        await waiting;
+      }
+      return Response.json({ status: "not_found" }, { status: 404 });
+    });
+    const expectCleared = () => {
+      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story]")).toBeNull();
+      expect(host.textContent).not.toMatch(/Sintetična|Ogledni rad|Ogledna otvaranja/);
+    };
+    for (const tag of ["second", "first"]) {
+      await act(async () => root!.render(page(tag)));
+      expectCleared();
+    }
+    await act(async () => { deny(); });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(replay).toHaveBeenCalledTimes(2);
+    expectCleared();
+  });
+
+  it("reads a fresh student summary for the same document under another session", async () => {
+    serveV4(SESSIONS);
+    summaryRead.fetch.mockResolvedValueOnce({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const page = (tag: string) => h(StudentReplay, { documentId: DOC, session: { tag, at: 1 } });
+    const host = await mount(page("first"));
+    await vi.waitFor(() => expect(host.textContent).toContain(m.lanesPastedBig(150)));
+    await act(async () => root!.render(page("second")));
+    await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(2));
+    expect(host.textContent).not.toContain(m.lanesPastedBig(150));
+  });
+
+  it("clears the open player when a submitted link in the same session loses work access", async () => {
+    const pages = serveV4(SESSIONS);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.querySelector("[data-rp-window]")).not.toBeNull();
+    expect(host.textContent).toContain("Sintetična");
+    const path = location.href;
+    onTestFinished(() => { history.replaceState(null, "", path); });
+    const refused = vi.fn();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if ((input instanceof Request ? input.url : String(input)).endsWith("/teacher/works/" + DOC)) refused();
+      return Response.json({}, { status: 404 });
+    });
+    await act(async () => {
+      history.replaceState(null, "", "?predano=1");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Sintetična");
+    expect(pages).toEqual([0, 1]);
   });
 
   it("a record that opens with the students' names says so; any other missing record is not found", async () => {

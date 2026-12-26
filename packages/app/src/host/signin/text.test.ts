@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../../../scripts/forbidden-terms/terms.ts";
 
+import { hostText as hostHr } from "../../text";
+import { hostTextEn as hostEn } from "../../i18n/messages.en";
 import { signInText, signInTextFor } from "./text";
 
 describe("P-15 sign-in texts", () => {
@@ -13,6 +15,17 @@ describe("P-15 sign-in texts", () => {
   it("say a refusal is not a fault and claim no cause (N-19)", () => {
     expect(signInText.hr.refusedBody).toContain("To nije kvar prijave");
     expect(signInText.hr.refusedTitle).toBe("Prijava je odbijena");
+  });
+  it("say what the person can do and whom to contact, for both account problems (IDN-4)", () => {
+    for (const table of [signInText.hr, signInText.en]) {
+      expect(table.compromisedSelf).toContain("AAI@EduHr");
+      expect(table.wrongAccountSelf).toContain("AAI@EduHr");
+    }
+    expect(signInText.hr.compromisedContact).toContain("koordinatoru");
+    expect(signInText.hr.wrongAccountContact).toContain("koordinatoru");
+    // The texts name the sign-out as the dialog does.
+    expect(signInText.hr.compromisedSelf).toContain(`„${hostHr.signOutAll}”`);
+    expect(signInText.en.compromisedSelf).toContain(`"${hostEn.signOutAll}"`);
   });
   it("have every key in English, and Croatian for any other language", () => {
     expect(Object.keys(signInText.en).sort()).toEqual(Object.keys(signInText.hr).sort());
