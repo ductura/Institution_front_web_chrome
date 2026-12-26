@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReplaySession } from "@/client/replay";
-import { accessLogDaysOf, type AccessLogEntry } from "../../student/access-log/days";
+import { accessLogDaysOf, type AccessLogEntry } from "./days";
 import { replayAccessDays } from "./replayAccess";
 
 const session = (number: number, startedAt: string, endedAt = startedAt): ReplaySession =>

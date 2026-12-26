@@ -5,9 +5,9 @@ import { createApi } from "@/client/api";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import type { ReplaySession } from "@/client/replay";
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
-import { dayHeading, readerLabel } from "../../student/access-log/AccessLogView";
-import { readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../../student/access-log/read";
-import { studentHostHr } from "../../student/i18n/messages.hr";
+import { dayHeading, readerLabel } from "./AccessLogView";
+import { readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "./read";
+import { studentHostHr } from "../i18n/messages.hr";
 import { replayAccessDays } from "./replayAccess";
 import styles from "./ReplayOpenings.module.css";
 

@@ -1,7 +1,7 @@
 import type { ReplaySession } from "@/client/replay";
 import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
-import type { AccessLogDay } from "../../student/access-log/days";
-import type { AccessLogRead } from "../../student/access-log/read";
+import type { AccessLogDay } from "./days";
+import type { AccessLogRead } from "./read";
 
 export type ReplayAccessDay = AccessLogDay & { readonly starts: readonly ReplaySession[] };
 

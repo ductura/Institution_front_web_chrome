@@ -2,13 +2,13 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { accessLogDaysOf } from "../../student/access-log/days";
-import { readAccessLogPage, type AccessLogRead } from "../../student/access-log/read";
-import { studentHostHr } from "../../student/i18n/messages.hr";
+import { accessLogDaysOf } from "./days";
+import { readAccessLogPage, type AccessLogRead } from "./read";
+import { studentHostHr } from "../i18n/messages.hr";
 import { ReplayOpenings } from "./ReplayOpenings";
 
 vi.mock("@/client/api", () => ({ createApi: () => ({}) }));
-vi.mock("../../student/access-log/read", () => ({ readAccessLogPage: vi.fn() }));
+vi.mock("./read", () => ({ readAccessLogPage: vi.fn() }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const read = vi.mocked(readAccessLogPage);
 const t = studentHostHr.accessLog;
