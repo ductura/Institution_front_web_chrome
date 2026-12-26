@@ -39,7 +39,17 @@ function select(view: EditorView, anchor: number, head: number) {
 function extendNode(view: EditorView, selection: NodeSelection, forward: boolean) {
   const edge = forward ? selection.$to : selection.$from;
   const next = forward ? edge.nodeAfter : edge.nodeBefore;
-  if (!next?.isInline) return false;
+  if (!next) {
+    // At a paragraph edge include only the boundary. Do not lose the node selection
+    // at a document edge or jump over a table, figure or other non-text sibling.
+    const boundary = forward ? edge.after() : edge.before();
+    const outside = edge.doc.resolve(boundary);
+    const sibling = forward ? outside.nodeAfter : outside.nodeBefore;
+    if (!sibling?.isTextblock) return true;
+    return forward ? select(view, selection.from, boundary + 1)
+      : select(view, selection.to, boundary - 1);
+  }
+  if (!next.isInline) return false;
   let length = next.nodeSize;
   if (next.isText) {
     if (typeof Intl.Segmenter !== "function") return false;

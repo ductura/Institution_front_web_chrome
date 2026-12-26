@@ -82,3 +82,41 @@ it("does not take Escape, composition, modified arrows or read-only selections",
   expect(key({})).toBe(false);
   expect(editor.state.selection).toMatchObject({ anchor: 3, head: 4 });
 });
+
+it("keeps a selected footnote at document edges and extends across adjacent paragraphs", () => {
+  open();
+  editor.commands.setContent({ type: "doc", content: [
+    { type: "paragraph", content: [footnote] },
+    { type: "paragraph", content: [footnote] },
+  ] });
+  const doc = editor.state.doc;
+  editor.commands.setNodeSelection(1);
+  press("ArrowLeft");
+  expect(editor.state.selection).toMatchObject({ anchor: 1, head: 2 });
+  press("ArrowRight");
+  expect(editor.state.selection).toMatchObject({ anchor: 1, head: 4 });
+  press("ArrowRight");
+  expect(editor.state.selection).toMatchObject({ anchor: 1, head: 5 });
+
+  editor.commands.setNodeSelection(4);
+  press("ArrowRight");
+  expect(editor.state.selection).toMatchObject({ anchor: 4, head: 5 });
+  press("ArrowLeft");
+  expect(editor.state.selection).toMatchObject({ anchor: 5, head: 2 });
+  press("ArrowLeft");
+  expect(editor.state.selection).toMatchObject({ anchor: 5, head: 1 });
+  expect(editor.state.doc).toBe(doc);
+});
+
+it("does not jump over a block formula when extending an inline selection", () => {
+  open();
+  editor.commands.setContent({ type: "doc", content: [
+    { type: "paragraph", content: [footnote] },
+    { type: "formula", attrs: { tex: "x" } },
+    { type: "paragraph", content: [footnote] },
+  ] });
+  editor.commands.setNodeSelection(1);
+  const selected = editor.state.selection;
+  press("ArrowRight");
+  expect(editor.state.selection).toBe(selected);
+});
