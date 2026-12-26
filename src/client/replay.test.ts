@@ -29,6 +29,7 @@ import vectors from "./migration-contract-vectors.generated.json" with { type: "
 import {
   fetchReplayRecord,
   loadReplay,
+  loadTeamReplay,
   parseReplayPage,
   REPLAY_PAGE_FORMAT,
   REPLAY_PAGE_MAX_SEGMENTS,
@@ -74,7 +75,7 @@ function scripted(replies: Reply[]) {
     const reply = replies.shift();
     if (reply === undefined) throw new Error("no more replies");
     if (reply === "offline") throw new TypeError("offline");
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status, headers: { "content-type": "application/json" } });
   });
   return { fetcher, bodies };
 }
@@ -747,5 +748,124 @@ describe("replay of a work of document v4 (the new editor)", () => {
     const recordV3 = { startDocument: V3_START_JCS, segments: v3.segments, head: v3.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
     expect(await buildReplayTimeline(recordV3, createBrowserReplayStepsV4()))
       .toStrictEqual({ ok: false, reason: "invalid_segment", segment: 0 });
+  });
+});
+
+describe("IP-14: the active team record and its senders in one verified reading", () => {
+  const a = "a".repeat(16);
+  const b = "b".repeat(16);
+  const minute = (i: number) => `2026-10-12T08:0${i}:00.000Z`;
+  function teamPage(record: BuiltRecord, from: number, size: number, givenName = "Ana") {
+    const page = pageOf(record, from, size);
+    const end = record.segments.length - 1;
+    return {
+      ...page, replayFormat: "ductura.replay-authors.v1", notice: "not_authorship_evidence",
+      persons: [{ person: a, givenName, familyName: "Izmišljena" }, { person: b, givenName: null, familyName: null }],
+      authors: page.segments.map((_, i) => from + i === 1 ? { person: b, session: 2 } : { person: a, session: 1 }),
+      sessions: from ? [] : [
+        { person: a, number: 1, firstIndex: 0, lastIndex: end, startedAt: minute(0), endedAt: minute(end) },
+        { person: b, number: 2, firstIndex: 1, lastIndex: 1, startedAt: minute(1), endedAt: minute(1) },
+      ],
+      resolutions: {}, restores: {}, suggestions: {},
+      arrivals: Object.fromEntries(page.segments.map((s, i) => [sha(s), { receivedAt: minute(from + i), late: false }]).reverse()),
+    };
+  }
+  const active = () => true;
+  const team = (body: unknown) => loadTeamReplay(DOC, active, scripted([ok(body)]).fetcher);
+
+  it("uses only the sender route, protocol and pinned continuation, never ordinary session spans", async () => {
+    const { fetcher, bodies } = scripted([ok(teamPage(one, 0, 2)), ok(teamPage(one, 2, 1))]);
+    const read = await loadTeamReplay(DOC, active, fetcher);
+    expect(bodies).toEqual([{ documentId: DOC, from: 0 }, { documentId: DOC, from: 2, head: one.head }]);
+    for (const [url, init] of fetcher.mock.calls) {
+      expect(new URL(String(url)).pathname).toBe("/api/v1/evidence/replay-authors");
+      expect(new Headers(init?.headers).get("ductus-protocol")).toBe("1");
+      expect(init).toMatchObject({ credentials: "same-origin", cache: "no-store" });
+    }
+    if (read.kind !== "ok") throw new Error(read.kind);
+    expect(read).not.toHaveProperty("sessions");
+    expect(read.player.documentAt(3)).toStrictEqual(one.ends[2].toJSON());
+    const names = read.player.entries.flatMap(e => e.entry === "change" ? [read.senders.senderAt(e.change.segment)?.name.givenName] : []);
+    expect(names).toEqual(["Ana", null, "Ana"]);
+  });
+
+  it("rejects a changed list or pin after a valid first page without a partial result", async () => {
+    const next = teamPage(one, 2, 1);
+    for (const later of [teamPage(one, 2, 1, "Iva"), { ...next, head: { ...next.head, segmentHash: sha("other") } }]) {
+      const { fetcher } = scripted([ok(teamPage(one, 0, 2)), ok(later)]);
+      expect(await loadTeamReplay(DOC, active, fetcher)).toEqual({ kind: "unavailable" });
+    }
+  });
+
+  it("requires a declared JSON success before exposing a sender", async () => {
+    const wrongType = async () => new Response(JSON.stringify(teamPage(one, 0, 3)));
+    expect(await loadTeamReplay(DOC, active, wrongType)).toEqual({ kind: "unavailable" });
+  });
+
+  it("discards the first sender list and pin on 409 and bounds retries", async () => {
+    const { fetcher, bodies } = scripted([ok(teamPage(one, 0, 1)), changed, ok(teamPage(other, 0, 4, "Iva"))]);
+    const read = await loadTeamReplay(DOC, active, fetcher);
+    expect(bodies).toEqual([{ documentId: DOC, from: 0 }, { documentId: DOC, from: 1, head: one.head }, { documentId: DOC, from: 0 }]);
+    if (read.kind !== "ok") throw new Error(read.kind);
+    expect(read.senders.senderAt(0)?.name.givenName).toBe("Iva");
+    expect(read.player.documentAt(4)).toStrictEqual(other.ends[3].toJSON());
+    const retry = scripted([changed, changed, changed]);
+    expect(await loadTeamReplay(DOC, active, retry.fetcher)).toEqual({ kind: "unavailable" });
+    expect(retry.bodies).toHaveLength(REPLAY_RESTARTS + 1);
+  });
+
+  it.each([[401, "signedOut"], [404, "notFound"], [503, "unavailable"]] as const)(
+    "never falls back to another route after %i on the last page", async (status, kind) => {
+      const { fetcher } = scripted([ok(teamPage(one, 0, 1)), { status }, ok(pageOf(one, 0, 3))]);
+      const result = await loadTeamReplay(DOC, active, fetcher);
+      expect(result.kind).toBe(kind);
+      expect(result).not.toHaveProperty("senders");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("rejects foreign marks and mismatched session minutes at either edge", async () => {
+    const valid = teamPage(one, 0, 3);
+    const foreign = sha("foreign");
+    for (const i of [0, 1, 2]) {
+      const hash = sha(one.segments[i]!);
+      const arrivals = { ...valid.arrivals, [hash]: { receivedAt: minute(i + 1), late: false } };
+      expect(await team({ ...valid, arrivals })).toEqual({ kind: "unavailable" });
+      delete arrivals[hash];
+      arrivals[foreign] = { receivedAt: minute(i), late: false };
+      expect(await team({ ...valid, arrivals })).toEqual({ kind: "unavailable" });
+    }
+    expect(await team({ ...valid, resolutions: { [foreign]: { kind: "keep_local", conflictBaseRevision: 0 } } })).toEqual({ kind: "unavailable" });
+    expect(await team(pageOf(one, 0, 3))).toEqual({ kind: "unavailable" });
+    expect(await loadReplay(DOC, active, scripted([ok(valid)]).fetcher)).toEqual({ kind: "unavailable" });
+  });
+
+  it("never returns senders for a broken chain or a reconstruction that stopped before the end", async () => {
+    const tampered = { ...one, segments: one.segments.map(s => s.replace('"Y"', '"W"')) };
+    const refusal = await team(teamPage(tampered, 0, 3));
+    expect(refusal.kind).toBe("damaged");
+    expect(refusal).not.toHaveProperty("senders");
+    const broken = buildRecord(start, [
+      { at: "10:00", events: [typeAt(17, "X")] },
+      { at: "10:05", from: other.ends[2], events: [typeAt(17, "!")] },
+      { at: "10:06", events: [typeAt(17, "?")] },
+    ]);
+    expect(await team(teamPage(broken, 0, 3))).toEqual({ kind: "unavailable" });
+  });
+
+  it("drops the result on a session change during a request or during verification", async () => {
+    let current = true;
+    const valid = teamPage(one, 0, 3);
+    const sent = scripted([ok(valid)]);
+    const read = await loadTeamReplay(DOC, () => current, async (input, init) => {
+      current = false;
+      return sent.fetcher(input, init);
+    });
+    expect(read).toEqual({ kind: "signedOut" });
+    current = true;
+    expect(await loadTeamReplay(DOC, () => current, scripted([ok(valid)]).fetcher, () => { current = false; })).toEqual({ kind: "signedOut" });
+    const blocked = scripted([ok(valid)]);
+    expect(await loadTeamReplay(DOC, () => false, blocked.fetcher)).toEqual({ kind: "signedOut" });
+    expect(blocked.fetcher).not.toHaveBeenCalled();
   });
 });

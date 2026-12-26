@@ -12,6 +12,7 @@ import { threadsFromList } from "./comments";
 import { commitOutcomeFrom, openedWorkFrom } from "./evidence-ingest";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { parseReplayPage } from "./replay";
+import { replaySenders } from "./replay-senders";
 import { requestsFromList } from "./revision-requests";
 import { readSubmittedVersion, readTeacherSubmissions, type SubmissionsCall } from "./teacher-submissions";
 
@@ -50,6 +51,7 @@ const PARSERS: Readonly<Record<string, Entry>> = {
     },
   },
   // Only a first page is in the vectors: no pin yet.
+  "evidence.replay-authors.post": { reads: (v) => replaySenders([v.response.body]) !== null },
   "evidence.replay.post": { reads: (v) => parseReplayPage(v.response.body, (v.request.body as { from: number }).from, null) !== null },
   "collaboration.comments.post": { covers: action("list"), reads: (v) => threadsFromList(v.response.body) !== null },
   "collaboration.revision-requests.post": { covers: action("list"), reads: (v) => requestsFromList(v.response.body) !== null },

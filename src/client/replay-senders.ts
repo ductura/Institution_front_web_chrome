@@ -81,6 +81,14 @@ function spansOf(value: unknown, count: number, names: Map<string, Name>): Span[
  * checks on the same pages before using any sender in a player.
  */
 export function replaySenders(pages: Iterable<unknown>): ReplaySenders | null {
+  const reader = senderReader();
+  for (const page of pages) if (!reader.add(page)) return null;
+  return reader.finish();
+}
+
+/** One private accumulator per attempt, discarded on any refusal or restart.
+ * Never retain a copy of the complete person list for every page. */
+export function senderReader() {
   let people: Person[] | undefined;
   let spans: Span[] = [];
   let head: string | null = null;
@@ -88,54 +96,72 @@ export function replaySenders(pages: Iterable<unknown>): ReplaySenders | null {
   const rows: ReplaySender[] = [];
   let next: number | null = 0;
   let total = 0;
-  for (const page of pages) {
-    if (next === null || !exact(page, PAGE) || page.replayFormat !== "ductura.replay-authors.v1" || page.notice !== NOTICE) return null;
+  function consume(page: unknown, hashes?: readonly string[]): boolean {
+    if (next === null || !exact(page, PAGE) || page.replayFormat !== "ductura.replay-authors.v1" || page.notice !== NOTICE) return false;
     const { segmentCount, from, segments, resumeDocuments, sessions, authors } = page;
-    if (!index(segmentCount) || from !== next || !Array.isArray(segments) || segments.length > 256) return null;
-    for (const segment of segments) if (typeof segment !== "string") return null;
+    if (!index(segmentCount) || from !== next || !Array.isArray(segments) || segments.length > 256) return false;
+    for (const segment of segments) if (typeof segment !== "string") return false;
     const end: number = from + segments.length;
-    if (end > segmentCount || page.next !== (end < segmentCount ? end : null)) return null;
-    if (!object(resumeDocuments) || Object.entries(resumeDocuments).some(([k, v]) => !HASH.test(k) || typeof v !== "string")) return null;
+    if (end > segmentCount || page.next !== (end < segmentCount ? end : null)) return false;
+    if (!object(resumeDocuments) || Object.entries(resumeDocuments).some(([k, v]) => !HASH.test(k) || typeof v !== "string")) return false;
     if (segmentCount === 0) {
-      if (page.head !== null || Object.keys(resumeDocuments).length !== 0 || page.startDocument !== null) return null;
+      if (page.head !== null || Object.keys(resumeDocuments).length !== 0 || page.startDocument !== null) return false;
     } else {
-      if (!segments.length || (from === 0 ? typeof page.startDocument !== "string" : page.startDocument !== null)) return null;
-      if (!exact(page.head, ["segmentHash", "segmentCount"]) || page.head.segmentCount !== segmentCount) return null;
+      if (!segments.length || (from === 0 ? typeof page.startDocument !== "string" : page.startDocument !== null)) return false;
+      if (!exact(page.head, ["segmentHash", "segmentCount"]) || page.head.segmentCount !== segmentCount) return false;
       const hash = page.head.segmentHash;
-      if (typeof hash !== "string" || !HASH.test(hash) || (from > 0 && (hash !== head || segmentCount !== total))) return null;
+      if (typeof hash !== "string" || !HASH.test(hash) || (from > 0 && (hash !== head || segmentCount !== total))) return false;
       head = hash;
     }
     const marks = replayMarks(page, segments.length);
-    if (!marks || Object.keys(marks.arrivals).length !== segments.length || !replayResolutions(page.resolutions, segments.length)) return null;
+    if (!marks || Object.keys(marks.arrivals).length !== segments.length || !replayResolutions(page.resolutions, segments.length)) return false;
     const listed = personsOf(page.persons, segmentCount);
-    if (!listed) return null;
+    if (!listed) return false;
     if (!people) {
       people = listed;
       total = segmentCount;
       for (const p of people) names.set(p.person, p.name);
       const first = spansOf(sessions, total, names);
-      if (!first) return null;
+      if (!first) return false;
       spans = first;
     } else {
-      if (!Array.isArray(sessions) || sessions.length || people.length !== listed.length) return null;
+      if (!Array.isArray(sessions) || sessions.length || people.length !== listed.length) return false;
       for (const [i, p] of people.entries()) {
         const other = listed[i]!;
-        if (p.person !== other.person || p.name.givenName !== other.name.givenName || p.name.familyName !== other.name.familyName) return null;
+        if (p.person !== other.person || p.name.givenName !== other.name.givenName || p.name.familyName !== other.name.familyName) return false;
       }
     }
-    if (!Array.isArray(authors) || authors.length !== segments.length) return null;
+    if (!Array.isArray(authors) || authors.length !== segments.length) return false;
     for (const row of authors) {
-      if (!exact(row, ["person", "session"]) || !index(row.session) || typeof row.person !== "string") return null;
+      if (!exact(row, ["person", "session"]) || !index(row.session) || typeof row.person !== "string") return false;
       const span = spans[row.session - 1];
-      if (!span || names.get(row.person) !== span.sender.name || rows.length < span.firstIndex || rows.length > span.lastIndex) return null;
+      if (!span || names.get(row.person) !== span.sender.name || rows.length < span.firstIndex || rows.length > span.lastIndex) return false;
+      // Both routes derive these minutes from evidence.segment.accepted_at.
+      // Compare by the verified segment hash, never by the order of the JSON map.
+      if (hashes) {
+        const hash = hashes[rows.length - from];
+        if (!hash) return false;
+        const minute = marks.arrivals[hash]?.receivedAt;
+        if ((rows.length === span.firstIndex && minute !== span.sender.startedAt)
+          || (rows.length === span.lastIndex && minute !== span.sender.endedAt)) return false;
+      }
       rows.push(span.sender);
     }
     next = end < segmentCount ? end : null;
+    return true;
   }
-  if (next !== null || rows.length !== total) return null;
-  // Validate both endpoints, never scan or fill an interval: A–B–A belongs to two senders.
-  for (const span of spans) {
-    if (rows[span.firstIndex] !== span.sender || rows[span.lastIndex] !== span.sender) return null;
+  let valid = true;
+  function add(page: unknown, hashes?: readonly string[]) {
+    valid = valid && consume(page, hashes);
+    return valid;
   }
-  return { notice: NOTICE, senderAt: segment => index(segment) ? rows[segment] ?? null : null };
+  function finish(): ReplaySenders | null {
+    if (!valid || next !== null || rows.length !== total) return null;
+    // Validate both endpoints, never scan or fill an interval: A–B–A belongs to two senders.
+    for (const span of spans) {
+      if (rows[span.firstIndex] !== span.sender || rows[span.lastIndex] !== span.sender) return null;
+    }
+    return { notice: NOTICE, senderAt: segment => index(segment) ? rows[segment] ?? null : null };
+  }
+  return { add, finish };
 }

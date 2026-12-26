@@ -26,6 +26,7 @@ import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/documen
 import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
 
 import { type ArrivalMark, replayMarks, replayResolutions, type RestoreMark, type SuggestionMark } from "./replay-marks";
+import { senderReader, type ReplaySenders } from "./replay-senders";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
 import { runReplay } from "./replay-record/replay-run";
@@ -176,12 +177,13 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
   };
 }
 
-/** True when every mark of `page` names a segment on it (the SHA-256 of its exact text). */
-async function marksOnPage(page: ReplayPage): Promise<boolean> {
+/** Checked hashes in segment order, empty if not needed, null for a mark outside the page. */
+async function marksOnPage(page: ReplayPage, team: boolean): Promise<string[] | null> {
   const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions), ...Object.keys(page.arrivals)];
-  if (keys.length === 0) return true;
-  const hashes = new Set(await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment))));
-  return keys.every((key) => hashes.has(key));
+  if (!team && keys.length === 0) return [];
+  const hashes = await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment)));
+  const onPage = new Set(hashes);
+  return keys.every((key) => onPage.has(key)) ? hashes : null;
 }
 
 /** R-203: `offline` when no answer came, `later` when the server says it cannot give the record now. Neither says a word of the record. */
@@ -200,6 +202,7 @@ async function readPage(
   from: number,
   pin: EvidenceChainHeadV2 | null,
   fetcher: Transport,
+  team: ReturnType<typeof senderReader> | null,
 ): Promise<PageRead> {
   // The page is read only from the bytes of a 200, exactly as the route wrote them.
   let bytes: Uint8Array | null = null;
@@ -214,11 +217,13 @@ async function readPage(
     return response;
   };
   try {
-    await createApi({ fetchImpl: transport, protocol: REPLAY_PROTOCOL })("evidence.replay.post", {
+    const route = team ? "evidence.replay-authors.post" : "evidence.replay.post";
+    const result = await createApi({ fetchImpl: transport, protocol: REPLAY_PROTOCOL })(route, {
       params: undefined,
       query: undefined,
       body: pin === null ? { documentId, from: 0 } : { documentId, from, head: pin },
     });
+    if (team && status === 200 && !result.ok) return { kind: "unavailable" };
   } catch {
     return answered ? { kind: "unavailable" } : { kind: "unavailable", cause: "offline" };
   }
@@ -233,8 +238,17 @@ async function readPage(
   } catch {
     return { kind: "unavailable" };
   }
-  const page = parseReplayPage(value, from, pin);
-  if (page === null || !await marksOnPage(page)) return { kind: "unavailable" };
+  // Only the shared fields go through the ordinary parser. The sender reader
+  // checks the original closed envelope and its potentially overlapping sessions.
+  let shared = value;
+  if (team && isObject(value)) {
+    const { notice, persons, authors, ...rest } = value;
+    shared = { ...rest, replayFormat: REPLAY_PAGE_FORMAT, sessions: [] };
+  }
+  const page = parseReplayPage(shared, from, pin);
+  if (!page) return { kind: "unavailable" };
+  const hashes = await marksOnPage(page, team !== null);
+  if (!hashes || (team && !team.add(value, hashes))) return { kind: "unavailable" };
   return { kind: "page", page };
 }
 
@@ -279,11 +293,26 @@ export async function fetchReplayRecord(
   showBeginning?: ShowBeginning,
   earlierHead?: string,
 ): Promise<ReplayRecordOutcome> {
+  return readReplayRecord(documentId, current, fetcher, { team: false, expectedHeadHash, showBeginning, earlierHead });
+}
+
+type ReadScope = { team: true } | {
+  team: false;
+  expectedHeadHash: string | undefined;
+  showBeginning: ShowBeginning | undefined;
+  earlierHead: string | undefined;
+};
+
+async function readReplayRecord(
+  documentId: string, current: () => boolean, fetcher: Transport, scope: ReadScope,
+): Promise<ReplayRecordOutcome & { senders?: ReplaySenders }> {
+  const { expectedHeadHash, showBeginning, earlierHead } = scope.team ? {} : scope;
   // The reading whose beginning may still be shown; one of a reading that was given up never is.
   let shown = -1;
   const refuse = (kind: "unavailable" | "notFound" | "signedOut") => { shown = -1; return { kind }; };
   for (let reading = 0; reading <= REPLAY_RESTARTS; reading++) {
     // A fresh reading keeps nothing of the one before it.
+    const team = scope.team ? senderReader() : null;
     let pin: EvidenceChainHeadV2 | null = null;
     let startDocument: string | null = null;
     let sessions: ReplaySession[] = [];
@@ -298,7 +327,8 @@ export async function fetchReplayRecord(
     let changed = false;
     while (from !== null) {
       if (!current()) return refuse("signedOut");
-      const read = await readPage(documentId, from, pin, fetcher);
+      const read = await readPage(documentId, from, pin, fetcher, team);
+      if (team && !current()) return refuse("signedOut");
       if (read.kind === "changed") {
         changed = true;
         shown = -1;
@@ -376,7 +406,10 @@ export async function fetchReplayRecord(
       if (Object.keys(suggestions).length > 0) record.suggestions = suggestions;
       if (Object.keys(arrivals).length > 0) record.arrivals = arrivals;
       // A record with no mark is the record of before (no field), so every reader sees it the same way.
-      return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
+      const senders = team?.finish();
+      if (senders === null) return refuse("unavailable");
+      return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions,
+        ...(senders && { senders }) };
     }
   }
   return refuse("unavailable");
@@ -414,6 +447,28 @@ export async function loadReplay(
   if (read.kind !== "ok") return read;
   const player = await runReplay(read.record, progress);
   return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
+}
+
+export type TeamReplayOutcome = Exclude<ReplayOutcome, { kind: "ok" }>
+  | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; senders: ReplaySenders };
+
+/**
+ * IP-14: only for an active team work read in full. No earlier head, partial
+ * preview or submitted-version mode: the person list covers the whole head.
+ * The caller checks the work context and keeps the session guard live.
+ */
+export async function loadTeamReplay(
+  documentId: string, current: () => boolean, fetcher: Transport = browserTransport, progress?: ReplayProgress,
+): Promise<TeamReplayOutcome> {
+  const read = await readReplayRecord(documentId, current, fetcher, { team: true });
+  if (!current()) return { kind: "signedOut" };
+  if (read.kind !== "ok") return read;
+  if (!read.senders) return { kind: "unavailable" };
+  const player = await runReplay(read.record, progress && ((done, total) => { if (current()) progress(done, total); }));
+  if (!current()) return { kind: "signedOut" };
+  if (!player.ok) return refusalOf(player, read.record);
+  if (player.end !== "complete") return { kind: "unavailable" };
+  return { kind: "ok", player, senders: read.senders };
 }
 
 /** What a refused record is called. A format this version does not read is no damage: a newer version may read it. */
