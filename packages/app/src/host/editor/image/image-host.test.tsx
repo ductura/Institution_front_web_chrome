@@ -405,6 +405,7 @@ describe("ImagePlacement", () => {
     });
     const applyCrop = async () => { await act(async () => { document.querySelector<HTMLButtonElement>("dialog button:last-of-type:not([aria-label])")!.click(); }); };
     await press(tableImageMessages.crop);
+    await press(imageHostHr.cropSliders);
     slide(tableImageMessages.cropLeft, "25");
     slide(tableImageMessages.cropTop, "10");
     expect(imageNodes()[0]!.attrs).toEqual(before);
@@ -416,6 +417,88 @@ describe("ImagePlacement", () => {
     act(() => { editor!.commands.undo(); });
     expect(imageNodes()[0]!.attrs).toEqual(before);
     expect(canvas.parentElement!.style.aspectRatio).toBe("");
+    vi.unstubAllGlobals();
+  });
+
+  const NEXT = "44444444-4444-4444-8444-444444444444";
+  const cuttable = async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 200, height: 100, close() {} }));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    const sha = await sha256Hex(BYTES);
+    const uploaded = await stored();
+    const fake = fakeApi({ post: { ...uploaded, body: { ...uploaded.body, attachmentId: NEXT } }, get: await readable() });
+    await render(4, fake.api, ASSIGNMENT, { type: "doc", content: [
+      { type: "image", attrs: { attachmentId: ATT, attachmentSha256: sha, widthPercent: 50, align: "center", landscape: false,
+        title: "Plan", crop: { left: 5, top: 0, right: 0, bottom: 0 } } },
+      { type: "paragraph" },
+    ] });
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    act(() => { editor!.commands.setNodeSelection(0); });
+    return fake;
+  };
+  const stage = () => editor!.view.dom.querySelector<HTMLElement>("[data-image-crop]");
+  const edge = (side: string) => stage()!.querySelector<HTMLElement>(`[data-side="${side}"]`)!;
+  const key = (target: Element, name: string, shiftKey = false) => act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, shiftKey, bubbles: true })); });
+  const pointer = (target: Element, type: string, clientX: number) => act(() => {
+    target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 0 }), { pointerId: 1 }));
+  });
+
+  it("cuts on the sheet by dragging an edge or with arrows, and writes it in one step only when applied", async () => {
+    await cuttable();
+    const before = imageNodes()[0]!.attrs;
+    await press(tableImageMessages.crop);
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(edge("left").getAttribute("aria-valuenow")).toBe("5");
+    vi.spyOn(stage()!, "getBoundingClientRect").mockReturnValue({ width: 200, height: 100 } as DOMRect);
+    pointer(edge("right"), "pointerdown", 190);
+    pointer(edge("right"), "pointermove", 150);
+    pointer(edge("right"), "pointerup", 150);
+    pointer(edge("right"), "pointermove", 0); // the drag is over
+    key(edge("top"), "ArrowDown", true);
+    key(edge("bottom"), "End");
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    await press(imageHostHr.cropApply);
+    expect(stage()).toBeNull();
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, crop: { left: 5, top: 10, right: 20, bottom: 45 } });
+    act(() => { editor!.commands.undo(); });
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves the picture as it was on Escape, on Odustani and when the selection goes elsewhere", async () => {
+    await cuttable();
+    const before = editor!.state.doc;
+    const leave = [
+      () => key(edge("left"), "Escape"),
+      () => press(imageHostHr.cancel),
+      () => act(() => { editor!.commands.setTextSelection(2); }),
+    ];
+    for (const cancel of leave) {
+      act(() => { editor!.commands.setNodeSelection(0); });
+      await press(tableImageMessages.crop);
+      key(edge("left"), "ArrowRight");
+      await cancel();
+      expect(stage()).toBeNull();
+      expect(editor!.view.dom.querySelector("canvas")!.parentElement!.style.display).toBe("");
+    }
+    expect(editor!.state.doc).toBe(before);
+    vi.unstubAllGlobals();
+  });
+
+  it("replaces the file of a picture, keeping its caption and width, in one undoable step", async () => {
+    const { calls } = await cuttable();
+    const before = imageNodes()[0]!.attrs;
+    const click = vi.spyOn(document.querySelector<HTMLInputElement>("[data-image-picker]")!, "click");
+    await press(imageHostHr.replace);
+    expect(click).toHaveBeenCalledOnce();
+    await pick(png());
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(calls.filter((c) => c.id === "work.attachments.post")).toHaveLength(1);
+    expect(imageNodes()).toHaveLength(1);
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, attachmentId: NEXT, crop: null });
+    expect(message().textContent).toBe(imageHostHr.replaced);
+    act(() => { editor!.commands.undo(); });
+    expect(imageNodes()[0]!.attrs).toEqual(before);
     vi.unstubAllGlobals();
   });
 });
