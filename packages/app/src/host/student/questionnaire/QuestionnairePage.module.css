@@ -5,6 +5,7 @@
 .item[data-from-notification]:focus-visible { border-radius: 10px; }
 .item .row { grid-template-columns: minmax(0, 1fr) auto; }
 .does { display: inline-flex; align-items: center; gap: 7px; font: 550 14.5px/1.3 var(--ff-ui); white-space: nowrap; }
+.row[aria-expanded="true"] .does { visibility: hidden; }
 .does svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
 .title { font: 500 23px/1.25 var(--head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -15,10 +16,10 @@
 
 .lead { margin-top: 6px; color: var(--ink-3); }
 .question { margin: 26px 0 0; padding: 0 0 0 30px; border: 0; }
-.ask { position: relative; display: block; width: 100%; padding: 0; font: 600 16px/1.45 var(--serif); overflow-wrap: anywhere; }
+.ask { position: relative; display: block; width: 100%; padding: 0; font: 600 15.5px/1.45 var(--ff-ui); overflow-wrap: anywhere; }
 .ask b { position: absolute; left: -30px; font-weight: 500; color: var(--ink-3); font-variant-numeric: lining-nums; }
 .options { display: grid; margin-top: 4px; }
-.options label { display: flex; align-items: center; gap: 12px; min-height: 40px; font: 15.5px/1.4 var(--serif); cursor: pointer; overflow-wrap: anywhere; }
+.options label { display: flex; align-items: center; gap: 12px; min-height: 40px; font: 15px/1.4 var(--ff-ui); cursor: pointer; overflow-wrap: anywhere; }
 .question [type="radio"], .question [type="checkbox"] { flex: none; appearance: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--field-rule); border-radius: 50%; background: none; cursor: pointer; }
 .question [type="checkbox"] { border-radius: 3px; }
 .question label:hover > input { border-color: var(--ink); }
@@ -28,7 +29,7 @@
 /* A scale is a ruler: the marks stand on one line, the number above each. */
 .scale { position: relative; display: flex; justify-content: space-between; max-width: 440px; margin: 8px 0 2px; }
 .scale::before { content: ""; position: absolute; left: 12px; right: 12px; bottom: 21px; height: 1px; background: var(--field-rule); opacity: .6; }
-.scale label { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 24px; padding-bottom: 11px; font: 500 16px/1.2 var(--serif); font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
+.scale label { position: relative; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; min-width: 24px; padding-bottom: 11px; font: 500 15px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
 .scale [type="radio"] { background: var(--ground); }
 .answer { display: block; width: 100%; margin-top: 6px; padding: 0 2px; border: 0; border-radius: 0; background: repeating-linear-gradient(transparent 0 31px, #8b887e99 31px 32px) local; color: var(--ink); font: 16px/32px var(--serif); }
 textarea.answer { min-height: 96px; resize: vertical; }
