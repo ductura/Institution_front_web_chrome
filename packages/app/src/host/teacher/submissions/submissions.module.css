@@ -9,7 +9,7 @@
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 12px; background: var(--ground); box-shadow: 0 18px 44px rgb(0 0 0 / .35);
 }
 /* Room under the page, so the bar covers no last row. */
-.page:has(.dock[data-active]) { padding-block-end: 140px; }
+.page:has(.dock[data-active]) { padding-block-end: calc(var(--dock-h, 140px) + 24px); }
 /* The bar's actions are words; publishing stays the one gold button (the dialogs keep theirs). The class is doubled
    to stand above the shell's tones. */
 .dock.dock > button:not([data-tone="primary"]) {
@@ -17,13 +17,25 @@
 }
 .dock.dock > button:hover:enabled:not([data-tone="primary"]) { text-decoration: underline; text-underline-offset: 3px; }
 .dock.dock > button:disabled { color: var(--ink-2); }
+.dock.dock > button[data-clear] { min-inline-size: 44px; font-size: var(--fs-md); }
 :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); }
 /* The way back is in the phone's header already. There the bar is as tight as two rows of words allow. */
 @media (max-width: 640px) {
   .page [data-page-back] { display: none; }
   :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
   .dock[data-active] { inline-size: calc(100% - 20px); justify-content: space-between; }
-  .dock.dock.dock > button[data-tone="primary"] { flex: 0 0 auto; inline-size: auto; min-inline-size: 0; min-block-size: 44px; padding-inline: var(--space-3); font-size: var(--fs-ui); }
+  /* Two rows: the count, the cross and publishing; under them the actions, side by side. */
+  .dock[data-active] { column-gap: var(--space-2); justify-content: flex-start; }
+  .dock[data-active]::after { content: ""; order: 1; flex-basis: 100%; }
+  .dock[data-active] > p[data-testid="skupno-count"] { flex: 1 1 0; min-inline-size: 0; }
+  .dock.dock.dock > section > button[data-tone="primary"] { flex: 0 0 auto; inline-size: auto; min-inline-size: 0; min-block-size: 44px; margin: 0; padding-inline: var(--space-3); font-size: var(--fs-ui); }
+  .dock.dock > button[data-op] { order: 2; flex: 1 1 0; min-inline-size: 0; white-space: normal; line-height: 1.25; }
+  .dock[data-active] > p:not([data-testid="skupno-count"]), .dock[data-active] > section > p { order: 3; flex-basis: 100%; }
+  .dock.dock > button:not([data-op], [data-clear], [data-tone="primary"]) { order: 4; }
+}
+@media (max-width: 360px) {
+  .dock[data-active] { padding-inline: var(--space-2); font-size: var(--fs-sm); }
+  .dock.dock.dock > section > button[data-tone="primary"], .dock.dock > button[data-op] { padding-inline: var(--space-2); font-size: var(--fs-sm); }
 }
 
 /* The card around the list draws the closing rule, so the last row's own line (--rule-2) has no colour here and takes no
