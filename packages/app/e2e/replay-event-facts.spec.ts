@@ -17,10 +17,10 @@ for (const role of ["student", "teacher"] as const) {
     await expect(answers.locator("dt")).toHaveText(["Što", "Kada", "Gdje", "Zašto", "Kako"]);
     await expect(answers.nth(1).locator("dd")).toHaveText("Promjena 1, sesija 1.");
     await expect(answers.nth(4).locator("dd")).toHaveText(/^\p{Lu}.*[^.]\.$/u);
-    await expect(answers.nth(2).locator("dd")).toContainText("završne verzije");
+    await expect(answers.nth(2).locator("dd")).toContainText("u posljednjem provjerenom stanju rada");
     await expect(answers.nth(3).locator("dd")).toHaveText("Razlog nije zabilježen.");
-    await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
-    await expect(view.getByText("U odlomcima završne verzije nema navoda izvora.", { exact: false })).toBeVisible();
+    await view.getByText("Izvori po odlomcima u posljednjem provjerenom stanju rada", { exact: true }).click();
+    await expect(view.getByText("U pregledanim odlomcima nema navoda izvora.", { exact: false })).toBeVisible();
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
       await axe(page, info, `event-facts-${role}-${theme}`);
@@ -35,9 +35,9 @@ test("a source lists the paragraphs that cite it and opens their last change", a
   await page.goto(path);
   await page.locator('[data-session-panel] [aria-controls="rp-details"]').click();
   const view = page.locator("[data-explore]");
-  await view.getByText("Izvori po odlomcima završne verzije", { exact: true }).click();
+  await view.getByText("Izvori po odlomcima u posljednjem provjerenom stanju rada", { exact: true }).click();
   await view.getByText("Pet pitanja o ovoj promjeni", { exact: true }).click();
-  await expect(view.getByText("U odlomcima završne verzije nema navoda izvora.", { exact: false })).toHaveCount(0);
+  await expect(view.getByText("U pregledanim odlomcima nema navoda izvora.", { exact: false })).toHaveCount(0);
   const paragraphs = view.getByRole("button", { name: /Odlomak \d/ });
   await expect(paragraphs).toHaveCount(2);
   // One source, named without the page of either citation.

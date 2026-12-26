@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import type { SummaryOutcome } from "@/client/process-summary";
 import { workFrameMessages as text } from "../n06/messages.hr";
 import { totals } from "../n06/timeline-model";
-import { useTimeline } from "../n06/useTimeline";
+import { noSessionsText, useTimeline } from "../n06/useTimeline";
 import WorkShare from "../n06/WorkShare";
 import { KindIcon } from "../n09/KindIcon";
 import { duration, sessionsCount } from "../n10/model";
@@ -81,7 +81,7 @@ export default function WorkOverview({ documentId, summary, replayHref, replayOr
         </ul>}
         {sum !== null && replayHref !== null && <a className="btn" href={replayLink(replayHref, replayOrigin)}><KindIcon name="play" size={15} />{m.replayAll}</a>}
       </header>
-      {sum === null ? <p className={styles.quiet}>{text.timelineEmpty}</p> : <>
+      {sum === null ? <p className={styles.quiet} role="status">{noSessionsText(summary)}</p> : <>
         <SessionColumns columns={periods} by={by} unit={unit} chosen={unit === "session" ? chosen : null} onChoose={unit === "session" ? setChosen : setPeriod} length={duration}>
           {unit === "session" && open !== null && (
             <SessionFigures rows={rows} open={open} first={first} bursts={bursts} replayHref={replayHref} replayOrigin={replayOrigin} line={line} />

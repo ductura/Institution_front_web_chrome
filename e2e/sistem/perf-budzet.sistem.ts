@@ -47,6 +47,8 @@ const saved = (page: Page) => page.locator('footer[aria-label="Stanje rada"]').l
 /** The student fills the fresh work with the long document by one paste and waits for the server's confirmation. */
 async function fillLongDocument(student: Page, marker: string) {
   const editor = student.getByRole('textbox', { name: 'Tekst rada', exact: true });
+  // A fresh account can see the first-use tour after enrolment, before the setup paste.
+  await student.addLocatorHandler(student.getByRole('button', { name: 'Preskoči vodič', exact: true }), async skip => skip.click());
   await editor.click();
   const html = longParagraphs(PARAGRAPHS, marker).map((p) => `<p>${p}</p>`).join('');
   const [commit] = await Promise.all([

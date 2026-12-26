@@ -100,6 +100,8 @@ export const workFrameMessages = {
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
   timelineNote: "Brojke su podatak, ne presuda: tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
   timelineEmpty: "Još nema zabilježenih sesija.",
+  timelineLoading: "Učitavanje sesija…",
+  timelineUnavailable: "Sesije se trenutačno ne mogu prikazati. Pokušajte ponovno kasnije.",
   perMinute: (n: number): string => `${n} riječi/min`,
   notGiven: "nije dostupno",
   sessionTitle: (n: number): string => `Sesija ${n}`,
