@@ -48,7 +48,8 @@ function titleOf(record: RecordPlayer, e: Event) {
   if (!e.citation) return title;
   const { paragraphId, blockId, locator, beforeCount, afterCount } = e.citation;
   const position = blockId && paragraphId ? replayBlocks(state)?.findIndex(block => block.id === blockId) ?? -1 : -1;
-  return [title, locator, m.citationPlace(position + 1), m.citationCount(beforeCount, afterCount)].filter(Boolean).join(" · ");
+  const label = e.citation.via ? m.indirectCitation(e.citation.via, title) : title;
+  return [label, locator ? m.citationPage(locator) : null, m.citationPlace(position + 1), m.citationCount(beforeCount, afterCount)].filter(Boolean).join(" · ");
 }
 
 export function SourceHistory({ record, events, onOpen }: {

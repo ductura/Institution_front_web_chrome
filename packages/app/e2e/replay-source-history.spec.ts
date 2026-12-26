@@ -41,7 +41,7 @@ for (const role of ["student", "teacher"] as const) {
   test(role + " opens the citation step, independent of later text changes", async ({ page }) => {
     const { segments, head } = await buildRecordV3([[
       s => s.tr.setDocAttribute("sources", [V3_SOURCE]),
-      s => s.tr.insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "42" })),
+      s => s.tr.insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "42", via: "Ogledni autor, 1982" })),
       s => s.tr.insertText("Kasnije", 1),
     ]]);
     const { path } = await serveReplay(page, role, { workId: V3_DOCUMENT_ID, total: 3,
@@ -50,7 +50,7 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(path);
     await page.getByText("Izvori i navodi kroz vrijeme", { exact: true }).click();
     const row = page.getByRole("listitem").filter({ hasText: "Broj navoda prije promjene 0, poslije 1" });
-    await expect(row).toContainText(V3_SOURCE.title + " · 42");
+    await expect(row).toContainText("Ogledni autor, 1982, cit. prema " + V3_SOURCE.title + " · str. 42");
     await row.getByRole("button", { name: "Izvor 1 · navod · promjena 2" }).click();
     await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue("2");
   });
