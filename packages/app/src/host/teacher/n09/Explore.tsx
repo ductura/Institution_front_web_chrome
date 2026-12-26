@@ -131,15 +131,15 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
   }, [groups, conditions, needle, marked, bookmarks.items, texts, matches]);
   const seen = useRef(cursor);
-  const location = (index: number) => groupIndexAt(filtered, index) < 0
+  const viewAtChange = (index: number) => groupIndexAt(filtered, index) < 0
     ? { external: index } : { chosen: index, external: null };
   useLayoutEffect(() => {
     if (!cursor || cursor === seen.current) return;
     seen.current = cursor;
-    visit(location(cursor.index), "follow");
+    visit(viewAtChange(cursor.index), "follow");
   });
   const pick = (index: number) => visit({ chosen: index, external: null });
-  const go = (index: number) => visit(location(index));
+  const go = (index: number) => visit(viewAtChange(index));
   const outside = external === null ? undefined : groups[groupIndexAt(groups, external)];
   const position = groupIndexAt(filtered, chosen);
   const current = outside ?? filtered[Math.max(0, position)];
@@ -229,7 +229,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
         {current.last > current.first && <div className={css.range}>
           <span>{current.first}</span>
           <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step}
-            onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(location(Number(e.target.value)), "sliding")} />
+            onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{current.last}</span>
         </div>}
         <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
