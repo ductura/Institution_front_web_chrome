@@ -68,6 +68,16 @@ describe("Brisanje radova", () => {
     expect(host.textContent).toContain(t.submitted.none);
   });
 
+  it("shows the days a draft can still be taken back as a number, and none once they are over", async () => {
+    const purgeAfter = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    await mount(deps({ trash: async () => ({ kind: "ok", drafts: [
+      { documentId: "k1", trashedAt: "2026-12-01T12:00:00.000Z", purgeAfter },
+      { documentId: "k2", trashedAt: "2026-01-01T12:00:00.000Z", purgeAfter: "2026-01-31T12:00:00.000Z" },
+    ] }) }));
+    const rows = [...host.querySelectorAll(`ul[aria-label="${t.trash.title}"] > li`)];
+    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual(["5", undefined]);
+  });
+
   it("moves a draft to the trash, waits for the server, reads again and moves the focus to the outcome", async () => {
     let finish!: (o: DeletionActionOutcome) => void;
     const d = deps({ move: vi.fn(() => new Promise<DeletionActionOutcome>((r) => { finish = r; })) });
@@ -233,6 +243,6 @@ describe("Brisanje radova", () => {
 
   it("sends a signed-out student back to this page", async () => {
     await mount(deps({ trash: async () => ({ kind: "signedOut" }) }));
-    expect(host.querySelector("a.btn")?.getAttribute("href")).toContain(encodeURIComponent("/student/moji-radovi/brisanje"));
+    expect([...host.querySelectorAll("a")].find((a) => a.textContent === t.signIn)?.getAttribute("href")).toContain(encodeURIComponent("/student/moji-radovi/brisanje"));
   });
 });

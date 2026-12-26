@@ -438,7 +438,9 @@ describe("PracticeJournalPage in the browser", () => {
     await render(call);
     expect(host.querySelectorAll("[data-testid=entry]")).toHaveLength(1);
     expect(text()).toContain(t.signedMark);
-    expect(text()).toContain("Ogledni komentar mentora.");
+    const signoff = host.querySelector("[data-testid=signoff]")!.textContent;
+    for (const part of ["Ogledni komentar mentora.", "Mentor Ogledni", "Potpisanih zapisa: 1"]) expect(signoff).toContain(part);
+    expect(host.querySelector("[data-testid=entry]")!.closest("section")!.textContent).toContain(t.sum + " 2 h");
     expect(text()).toContain(t.signedThrough.replace("{date}", "05.04.2026."));
   });
 

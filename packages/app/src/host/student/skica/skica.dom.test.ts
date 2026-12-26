@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The skica list and editor: local only (no fetch), delete asks first, no Mentor and no predaja in the editor, and a
+// The skice of "Moji zadaci" (use-skice) and the editor: local only (no fetch), no Mentor and no predaja in the editor, and a
 // save that did not succeed is said on the page while the text stays in the editor.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,9 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SkicaEditor } from "./SkicaEditor";
 import { notePagePerson } from "../../../../../../src/client/page-person";
 import { HostContext, type HostValue } from "../../context";
-import { SkicaHome } from "./SkicaHome";
-import { SkicaList } from "./SkicaList";
 import { NewSkica } from "./SkicaPage";
+import { useSkice, useSkiceOf, type Skice } from "./use-skice";
 import type { SaveResult, SkicaDoc, SkicaStore } from "./store.ts";
 import { skicaText as t } from "./messages.hr";
 
@@ -70,57 +69,51 @@ async function retitle(host: HTMLElement, value: string) {
   await act(async () => { window.dispatchEvent(new Event("pagehide")); });
 }
 
-describe("skica list", () => {
-  it("creates, lists with title and time, and deletes only after confirmation", async () => {
+/** What the page is given; the list itself, its deletion with a confirmation included, is home/TaskDesk.list.dom.test.ts. */
+async function skiceOf(store: SkicaStore) {
+  const seen: { now: Skice } = { now: { items: [], problem: null, remove: async () => false } };
+  function Probe() { seen.now = useSkiceOf(store); return null; }
+  await mount(h(Probe));
+  return seen;
+}
+const paragraph = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+describe("the skice of the page", () => {
+  it("come with their words and text and are deleted, without a request", async () => {
     const fetchSpy = noFetch();
     const { store, docs } = memory();
-    await store.create(1_700_000_000_000, "Moja skica");
-    const opened: string[] = [];
-    const host = await mount(h(SkicaList, { store, base: "/aplikacija", onOpen: (href: string) => opened.push(href) }));
-    expect(host.textContent).toContain("Moja skica");
-    // The institution's zone, whatever the device's: 22:13 UTC is 23:13 in Zagreb.
-    expect(host.textContent).toContain("Zadnja izmjena");
-    expect(host.textContent).toContain("23:13");
-    await press(t.newWork);
-    expect(opened).toEqual(["/aplikacija/student/skica/s2"]);
-    expect(docs.size).toBe(2);
-    await press(t.removeName("Moja skica"));
-    expect(docs.size).toBe(2);
-    expect(document.body.textContent).toContain(t.confirmTitle);
-    await press(t.cancel);
-    expect(docs.size).toBe(2);
-    await press(t.removeName("Moja skica"));
-    await press(t.confirmYes);
-    expect([...docs.values()].map((d) => d.title)).not.toContain("Moja skica");
+    await store.create(1_700_000_000_000, "Moja skica", paragraph("Prva moja rečenica"));
+    await store.create(1_700_000_000_001);
+    const seen = await skiceOf(store);
+    expect(seen.now.items.map((one) => [one.title, one.words, one.blocks.length])).toEqual([["Moja skica", 3, 1], ["", 0, 0]]);
+    await act(async () => { expect(await seen.now.remove("s1")).toBe(true); });
+    expect(seen.now.items.map((one) => one.id)).toEqual(["s2"]);
+    expect([...docs.keys()]).toEqual(["s2"]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("says so when a new skica cannot be kept, and opens nothing", async () => {
-    const own = memory();
-    own.refuse = true;
-    const onOpen = vi.fn();
-    const host = await mount(h(SkicaList, { store: own.store, base: "/aplikacija", onOpen }));
-    await press(t.newWork);
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.createFailed);
-    expect(onOpen).not.toHaveBeenCalled();
+  it("say when the storage cannot be read, and when a skica could not be deleted", async () => {
+    const blocked = await skiceOf({ list: () => Promise.reject(new Error("blocked")) } as unknown as SkicaStore);
+    expect(blocked.now).toMatchObject({ items: [], problem: t.unavailable });
+    const { store } = memory();
+    await store.create(1, "Moja skica");
+    store.remove = () => Promise.reject(new Error("blocked"));
+    const seen = await skiceOf(store);
+    await act(async () => { expect(await seen.now.remove("s1")).toBe(false); });
+    expect(seen.now.problem).toBe(t.removeFailed);
+    expect(seen.now.items).toHaveLength(1);
   });
 
-  it("says so when the storage cannot be read", async () => {
-    const store = { list: () => Promise.reject(new Error("blocked")) } as unknown as SkicaStore;
-    const host = await mount(h(SkicaList, { store, base: "/aplikacija", onOpen: () => undefined }));
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.unavailable);
-    expect(host.textContent).not.toContain(t.empty);
-  });
-});
-
-describe("skica home", () => {
-  it("uses the person the shell already read, without reading the session again", async () => {
+  it("use the person the shell already read, without reading the session again", async () => {
     const fetchSpy = noFetch();
     notePagePerson("a".repeat(64));
     const value = { base: "/aplikacija", role: "student", institution: null } as unknown as HostValue;
-    const host = await mount(h(HostContext.Provider, { value }, h(SkicaHome)));
-    await vi.waitFor(() => expect(host.querySelector("[data-skica-list]")).not.toBeNull());
-    // The person's region (how times are written) may be read; the session may not.
+    let seen: Skice | null = null;
+    function Probe() { seen = useSkice(); return null; }
+    await mount(h(HostContext.Provider, { value }, h(Probe)));
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    // jsdom has no IndexedDB: that the store said so means it was opened, and so that the person was known.
+    expect(seen).toMatchObject({ items: [], problem: t.unavailable });
     expect(fetchSpy.mock.calls.map(([url]) => new URL(String(url)).pathname)).not.toContain("/api/v1/me");
     notePagePerson(null);
   });

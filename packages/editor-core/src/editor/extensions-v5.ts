@@ -16,6 +16,7 @@ import { Extension, Mark, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
 import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
@@ -164,10 +165,10 @@ export const Strike = Mark.create({
 /** An attribute of an atom that v5 adds: absent by default, set by a command and never read from HTML. */
 const addedField = { default: null, rendered: false, parseHTML: () => undefined };
 
-/** The v5 table: the v4 atom with the widths of its columns. */
+/** The v5 table: the v4 atom with the widths of its columns and its look. */
 export const TableV5 = Table.extend({
   addAttributes() {
-    return { ...this.parent?.(), columnWidths: addedField };
+    return { ...this.parent?.(), ...Object.fromEntries(TABLE_ADDED_FIELDS_V5.map((field) => [field, addedField])) };
   },
 });
 

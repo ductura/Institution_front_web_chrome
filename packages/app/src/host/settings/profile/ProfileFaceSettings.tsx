@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 
-import { Button, Card, FileInput, Select } from "@ductura/ui";
+import { Button, FileInput, Select } from "@ductura/ui";
 
-import fields from "../../shared/form/form-fields.module.css";
+import { Rows } from "../pane/Pane";
+import pane from "../pane/settings.module.css";
 
+import look from "../../student/look/look.module.css";
 import { announceFace } from "./own-face";
 import { profileFaceMessages as t } from "./messages.hr";
 import { checkFile, photoPort, toBase64, type PhotoPort, type ProfilePhoto } from "./photo";
@@ -20,23 +22,29 @@ export function statusLabel(status: PresenceStatus): string {
 }
 
 /**
- * WEB-POSTAVKE-PROFIL: the two cards of the profile settings that are about the face of the account: the state
+ * WEB-POSTAVKE-PROFIL: the two parts of the profile settings that are about the face of the account: the state
  * (Na mreži / Zauzet(a) / Odsutan(na), or none) and the picture (upload, remove). Both are read and kept by the
  * server only; nothing is shown as saved before the server answers (B-6), and the shell's avatar hears each answer.
  */
 const REAL_PRESENCE = presencePort();
 const REAL_PHOTO = photoPort();
 
-export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHOTO }: { presence?: PresencePort; photo?: PhotoPort }) {
+export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHOTO, initials = "", children }: {
+  presence?: PresencePort; photo?: PhotoPort;
+  /** What the avatar shows without a picture. */
+  initials?: string;
+  /** The person's name, beside the picture. */
+  children?: ReactNode;
+}) {
   return (
     <>
-      <StatusCard port={presence} />
-      <PhotoCard port={photo} />
+      <Photo port={photo} initials={initials}>{children}</Photo>
+      <Status port={presence} />
     </>
   );
 }
 
-function StatusCard({ port }: { port: PresencePort }) {
+function Status({ port }: { port: PresencePort }) {
   const [kept, setKept] = useState<PresenceStatus | null | "loading" | "signedOut" | "unavailable">("loading");
   const [chosen, setChosen] = useState<string>(NONE);
   const changed = chosen !== (kept ?? NONE);
@@ -79,8 +87,9 @@ function StatusCard({ port }: { port: PresencePort }) {
   const options = [{ value: NONE, label: t.status.options.none }, ...PRESENCE_STATUSES.map((value) => ({ value, label: t.status.options[value] }))];
   const unread = kept === "unavailable" || kept === "signedOut";
   return (
-    <Card level={2} title={t.status.heading}>
-      <p>{t.status.hint}</p>
+    <section>
+      <h3>{t.status.heading}</h3>
+      <p className={pane.lead}>{t.status.hint}</p>
       {kept === "loading" ? <p role="status">{t.status.loading}</p>
         : unread ? (
           <>
@@ -88,8 +97,8 @@ function StatusCard({ port }: { port: PresencePort }) {
             {kept === "unavailable" ? <Button type="button" onClick={() => setAttempt((n) => n + 1)}>{t.status.retry}</Button> : null}
           </>
         ) : (
-          <form className={fields.fields} onSubmit={(event) => void save(event)}>
-            <Select
+          <form onSubmit={(event) => void save(event)}>
+            <Rows><Select
               label={t.status.label}
               busy={saving}
               value={chosen}
@@ -98,18 +107,18 @@ function StatusCard({ port }: { port: PresencePort }) {
                 setChosen(event.target.value);
                 setLine(null);
               }}
-            />
-            <div className={fields.actions}>
-              <Button type="submit" busy={saving} disabled={!changed}>{saving ? t.status.saving : t.status.save}</Button>
+            /></Rows>
+            <div className={pane.save}>
+              {line === null ? null : <p role={line.tone}>{line.text}</p>}
+              <Button type="submit" tone="secondary" busy={saving} disabled={!changed}>{saving ? t.status.saving : t.status.save}</Button>
             </div>
-            {line === null ? null : <p role={line.tone}>{line.text}</p>}
           </form>
         )}
-    </Card>
+    </section>
   );
 }
 
-function PhotoCard({ port }: { port: PhotoPort }) {
+function Photo({ port, initials, children }: { port: PhotoPort; initials: string; children: ReactNode }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [kept, setKept] = useState<ProfilePhoto | null | "loading" | "signedOut" | "unavailable">("loading");
@@ -180,8 +189,13 @@ function PhotoCard({ port }: { port: PhotoPort }) {
 
   const unread = kept === "unavailable" || kept === "signedOut";
   return (
-    <Card level={2} title={t.photo.heading}>
-      <p>{t.photo.hint}</p>
+    <section>
+      <div className={pane.face}>
+        {kept !== null && typeof kept === "object" ? <img src={kept.url} alt={t.photo.current} width={96} height={96} /> : <b aria-hidden="true">{initials}</b>}
+        {children}
+      </div>
+      <h3>{t.photo.heading}</h3>
+      <p className={pane.lead}>{t.photo.hint}{kept === null ? ` ${t.photo.empty}` : null}</p>
       {kept === "loading" ? <p role="status">{t.photo.loading}</p>
         : unread ? (
           <>
@@ -189,10 +203,9 @@ function PhotoCard({ port }: { port: PhotoPort }) {
             {kept === "unavailable" ? <Button type="button" onClick={() => setAttempt((n) => n + 1)}>{t.photo.retry}</Button> : null}
           </>
         ) : (
-          <div className={fields.fields}>
-            {kept === null ? <p>{t.photo.empty}</p> : <img src={kept.url} alt={t.photo.current} width={96} height={96} />}
-            <form className={fields.fields} onSubmit={(event) => void upload(event)}>
-              <label htmlFor={inputId}>{t.photo.label}</label>
+          <>
+            <form className={pane.upload} onSubmit={(event) => void upload(event)}>
+              <label className={look.sr} htmlFor={inputId}>{t.photo.label}</label>
               <FileInput
                 id={inputId}
                 ref={input}
@@ -201,14 +214,12 @@ function PhotoCard({ port }: { port: PhotoPort }) {
                 onChange={choose}
                 disabled={busy !== null}
               />
-              <div className={fields.actions}>
-                <Button type="submit" busy={busy === "upload"} disabled={file === null || busy !== null}>{busy === "upload" ? t.photo.uploading : t.photo.upload}</Button>
-                {kept === null ? null : <Button type="button" busy={busy === "remove"} disabled={busy !== null} onClick={() => void remove()}>{busy === "remove" ? t.photo.removing : t.photo.remove}</Button>}
-              </div>
+              <Button type="submit" tone="secondary" busy={busy === "upload"} disabled={file === null || busy !== null}>{busy === "upload" ? t.photo.uploading : t.photo.upload}</Button>
+              {kept === null ? null : <Button type="button" tone="secondary" busy={busy === "remove"} disabled={busy !== null} onClick={() => void remove()}>{busy === "remove" ? t.photo.removing : t.photo.remove}</Button>}
             </form>
             {line === null ? null : <p role={line.tone}>{line.text}</p>}
-          </div>
+          </>
         )}
-    </Card>
+    </section>
   );
 }

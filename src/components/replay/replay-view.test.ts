@@ -87,6 +87,20 @@ describe("replay words (DAN-537)", () => {
     expect(gapWords("not_resumed", 1)).toEqual({ text: t.gapStoppedStart, note: t.gapStoppedNote, target: null });
   });
 
+  // R-55, R-82: a period with no record is unknown. It is neither rest nor a sign of anything, and no cause is made up for it.
+  it("says that every kind of gap is unknown, in both languages, and nothing more about it", () => {
+    for (const [replay, unknown, verified] of [[messagesHr.replay, "nije poznato", "provjerenog teksta"], [messagesEn.replay, "not known", "verified text"]] as const) {
+      const said = [replay.gapStartsLater, replay.gapBetween, replay.gapBefore, replay.gapStopped, replay.gapStoppedStart];
+      expect(new Set(said).size).toBe(said.length);
+      for (const text of said) {
+        expect(text).toContain(unknown);
+        expect(text).not.toMatch(/odmor|stank|mirov|sumnj|bez mreže|uređaj|pause|rest\b|suspic|offline|device/i);
+      }
+      // The text after a resumed gap is the verified document; it is never put down to a recorded change.
+      expect(replay.gapResumed).toContain(verified);
+    }
+  });
+
   it("steps through every position, or the paragraph's changes and the resumed gaps after its first", () => {
     expect(stepsOf(3, null)).toEqual([0, 1, 2, 3]);
     const history = [change(2, "a"), { entry: "gap", gap: "resumed", beforeIndex: 4 } as const, change(5, "b")];

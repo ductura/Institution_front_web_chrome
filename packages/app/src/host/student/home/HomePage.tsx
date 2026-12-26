@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LinkArrow } from "@ductura/ui";
-
+import { useEffect, useMemo, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
-import { readWorkWords, type WorkWords } from "../read/progress";
+import { readWorksProgress, type WorksProgress } from "../read/progress";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
@@ -14,52 +12,18 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
-import { SkicaHome } from "../skica/SkicaHome";
+import { useSkice } from "../skica/use-skice";
 import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
-import { protoDateTime, todayLine } from "./format";
-import { useStoredChoice } from "./stored";
-import { TasksDesk, TasksSkeleton } from "./TasksDesk";
-import { SemesterLoad } from "./SemesterLoad";
+import { Desk } from "./TaskDesk";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { coursesWithoutTask, flatRows, nextStep, withRevisions, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type UnreadNotice } from "./model";
-import { readReturns, readUnread } from "./next-read";
+import { coursesWithoutTask, flatRows, nextStep, withRevisions, type Extras, type ReturnedWork } from "./model";
+import { readReturns } from "./next-read";
 
-
-/** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
-function Hero({ now }: { now: number | null }) {
-  return (
-    <div className={styles.hero}>
-      <h1>{t.heading}</h1>
-      {now === null ? null : <p className={styles.today}>{todayLine(now)}</p>}
-    </div>
-  );
-}
-
-/**
- * IDE-F3-WEB-POCETNA-SLJEDECE (idea 19): the one main action, "što mi je sljedeće". Only the logic is wired
- * here; the look is Design Studio's.
- */
-function Next({ step }: { step: NextStep }) {
-  const { base } = useHost();
-  const due = step.reason === "dorada" && step.dueAt ? protoDateTime(step.dueAt) : "";
-  return (
-    <section className={styles.next} aria-labelledby="home-next" data-next-step={step.reason}>
-      <div className={styles.nextText}>
-        <h2 id="home-next">{t.next.heading}</h2>
-        {step.row && <strong>{step.row.title}</strong>}
-        <p className={styles.note}>{t.next.reasons[step.reason]}</p>
-        {due && <p className={styles.note}>{t.revisionDue.replace("{due}", due)}</p>}
-      </div>
-      {step.route === null || step.label === null ? null : (
-        <a className="btn" href={appHref(base, step.route)} aria-label={t.next.linkName(step.label, step.row === null ? null : step.row.title)}>{step.label}<LinkArrow /></a>
-      )}
-    </section>
-  );
-}
 
 function Empty() {
   return (
@@ -102,8 +66,7 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 }
 
 /**
- * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
- * under it the code card, over student.assignments.get and student.assignment-work.get. A state
+ * E-2 "Početna" (WEB-2102, S-02): "Moji zadaci" (TaskDesk.tsx) over student.assignments.get and student.assignment-work.get. A state
  * the work-state read did not give is not guessed: those rows say the state is not known
  * (DIZ-ZADACI-STATUS), are never late, and a notice above the list reads again. The error
  * state asks again with a real re-read.
@@ -113,8 +76,7 @@ export function HomePage() {
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Daniel 4. 12. (4): the chosen order is remembered in this browser.
-  const [order, setOrder] = useStoredChoice<Order>("order", "rok", ORDERS);
+  const skice = useSkice();
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -147,73 +109,51 @@ export function HomePage() {
     return () => { live = false; };
   }, [read]);
 
-  // IDE-T8: the words of the started works. The list does not wait for them; without them the row says only its state.
-  const [words, setWords] = useState<WorkWords | null>(null);
+  // IDE-T8: the words, the last writing and the comments. The page does not wait for them; without them it says only the state.
+  const [progress, setProgress] = useState<WorksProgress | null>(null);
   useEffect(() => {
-    setWords(null);
+    setProgress(null);
     if (read === null || read.kind !== "ready") return;
     let live = true;
-    void readWorkWords().then((result) => { if (live) setWords(result); });
+    void readWorksProgress().then((result) => { if (live) setProgress(result); });
     return () => { live = false; };
   }, [read]);
 
-  // IDE-F3-WEB-POCETNA-SLJEDECE: the returns and the bell, read once the works are; either failing stays null.
+  // IDE-F3-WEB-POCETNA-SLJEDECE: the returns decide which task the page opens on, so it waits for them to settle.
   const [returns, setReturns] = useState<ReadonlyMap<string, ReturnedWork> | null>(null);
-  const [unread, setUnread] = useState<UnreadNotice[] | null>(null);
-  // The section waits for both reads to settle, so its one action does not jump once they arrive.
-  const [sideReads, setSideReads] = useState(0);
+  const [returnsRead, setReturnsRead] = useState(false);
   useEffect(() => {
     setReturns(null);
-    setUnread(null);
-    setSideReads(0);
+    setReturnsRead(false);
     if (read === null || read.kind !== "ready") return;
     let live = true;
-    const settled = () => { if (live) setSideReads((n) => n + 1); };
-    void readReturns().then((result) => { if (live) setReturns(result); }).catch(() => undefined).finally(settled);
-    void readUnread(Date.now()).then((result) => { if (live) setUnread(result); }).catch(() => undefined).finally(settled);
+    void readReturns().then((result) => { if (live) setReturns(result); }).catch(() => undefined).finally(() => { if (live) setReturnsRead(true); });
     return () => { live = false; };
   }, [read]);
 
-  let body;
-  if (read === null || now === null) {
-    body = (
-      <TasksSkeleton label={t.loading} />
-    );
-  }
+  const ready = read !== null && read.kind === "ready" ? read : null;
+  const rows = useMemo(() => (ready === null ? [] : withRevisions(flatRows(ready.courses, ready.states, extras, progress), returns)), [ready, extras, progress, returns]);
+  // A submitted row with a return needs its submission time before we can say all work is done.
+  const checking = !returnsRead || (extras === undefined && rows.some((row) => row.kind === "predano" && returns?.has(row.id.toLowerCase())));
+
+  let instead;
+  if (read === null || now === null) instead = <ListSkeleton label={t.loading} />;
   else if (read.kind === "signedOut") {
-    body = (
+    instead = (
       <div className={`${styles.card} ${styles.center}`}>
         <p role="status">{t.signedOut}</p>
         <p><a className="btn" href={signInHref(appHref(base, "/student/moji-zadaci"))}>{t.signIn}</a></p>
       </div>
     );
-  } else if (read.kind === "denied") body = <StudentDenied base={base} />;
+  } else if (read.kind === "denied") return <StudentDenied base={base} />;
   else if (read.kind === "unavailable") {
     // DIZ S-02 (Z4, K3): the alert frame with "Pokušaj ponovno" as the link under it.
-    body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
-  } else if (read.courses.length === 0) body = <Empty />;
-  else {
-    const rows = withRevisions(flatRows(read.courses, read.states, extras, words), returns);
-    // A submitted row with a return needs its submission time before we can say all work is done.
-    const checkingReturns = sideReads < 2 || (extras === undefined &&
-      rows.some(row => row.kind === "predano" && returns?.has(row.id.toLowerCase())));
-    const step = checkingReturns ? null : nextStep({ rows, now, returns, unread });
-    body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <>
-      <TasksDesk checkingReturns={checkingReturns} rows={rows} now={now} base={base} order={order} onOrder={setOrder}
-        suggestion={step && { step, content: <Next step={step} /> }}
-        onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
-      {/* STU-OPTERECENJE-WEB: its own region after the task list, from every row (not the search or the filter). */}
-      <SemesterLoad rows={rows} now={now} />
-      </>
-    );
-  }
+    instead = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
+  } else if (read.courses.length === 0) instead = <Empty />;
+  else if (rows.length === 0) instead = <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} />;
   return (
-    <div className={styles.wrap}>
-      <Hero now={now} />
-      <SkicaHome />
-      {body}
-    </div>
+    <Desk rows={rows} now={now} base={base} skice={skice} instead={instead} checking={checking} canStart={read?.kind !== "signedOut"}
+      step={checking || now === null ? null : nextStep({ rows, now, returns })}
+      onRetryStates={rows.length > 0 && ready?.states === null ? () => setAttempt((n) => n + 1) : undefined} />
   );
 }
-

@@ -106,6 +106,8 @@ export type BuiltSegment = {
   timing: SegmentTiming;
   /** How many closed events went into this segment. */
   eventCount: number;
+  /** How many of the changes given to `record`, counted from the recorder's first, end with this segment: those that wrote nothing count too. */
+  changeCount: number;
 };
 
 export type SegmentContext = {
@@ -148,6 +150,8 @@ export function changeOf(
 type RawEvent = {
   source: EvidenceSource;
   changes: CapturedChange[];
+  /** The number of its last change among all the changes given to `record`. */
+  until: number;
   aiTransfer?: AiTransferBinding;
   studioImport?: StudioImportBinding;
   paste?: PasteClaim;
@@ -418,6 +422,7 @@ export class EvidenceRecorder {
   private open: RawEvent | null = null;
   private last: Pick<CapturedChange, "at" | "after"> | null = null;
   private failure: CaptureFailure | null = null;
+  private seen = 0;
   private readonly madeSteps = new WeakMap<CapturedChange, Promise<JcsJsonValue[]>>();
   private readonly madeDigests = new WeakMap<PmNode, Promise<DocumentDigest>>();
   /** Recorded changes whose steps the idle work has not made yet, oldest first. */
@@ -488,6 +493,7 @@ export class EvidenceRecorder {
    */
   record(change: CapturedChange): void {
     if (this.failure !== null) throw new CaptureError(this.failure);
+    this.seen += 1;
     if (change.steps.length === 0) return;
     if (change.docs.length !== change.steps.length || (this.last !== null && change.docs[0] !== this.last.after)) {
       // The open event may be the one the gap arose in: it goes too.
@@ -522,9 +528,11 @@ export class EvidenceRecorder {
     ) {
       this.close();
     }
-    if (this.open) this.open.changes.push(timed);
-    else this.open = {
-      source: change.source, changes: [timed],
+    if (this.open) {
+      this.open.changes.push(timed);
+      this.open.until = this.seen;
+    } else this.open = {
+      source: change.source, changes: [timed], until: this.seen,
       ...(timed.aiTransfer && { aiTransfer: timed.aiTransfer }),
       ...(timed.studioImport && { studioImport: timed.studioImport }),
       ...(timed.paste && { paste: timed.paste }),
@@ -745,5 +753,6 @@ async function buildSegment(raw: readonly RawEvent[], context: SegmentContext, v
     document: encoder.encode(previousAfter!.canonical),
     timing: { segmentHash: sha256, sequenceFrom: context.sequenceFrom, events: timing },
     eventCount: raw.length,
+    changeCount: lastEvent.until,
   };
 }

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { studentHostHr } from "../i18n/messages.hr";
-import { AccessLogDays, AccessLogUnavailable, dayHeading, readerLabel, readerParts } from "./AccessLogView";
+import { AccessLogDays, AccessLogUnavailable, dayHeading, lastOpening, readerLabel, readerParts } from "./AccessLogView";
 import { accessLogDaysOf, type AccessLogEntry } from "./days";
 
 const a = studentHostHr.accessLog;
@@ -31,6 +31,13 @@ describe("AccessLogView (host copy)", () => {
     expect(html).toContain(a.surfaces.live_view);
     expect(html).toContain(a.older);
     expect(renderToStaticMarkup(createElement(AccessLogDays, { days: accessLogDaysOf([entry()]), olderHref: null }))).not.toContain(a.older);
+  });
+
+  it("names the newest opening in one line, and nothing for an empty log", () => {
+    const days = accessLogDaysOf([entry(), entry({ id: "00000000-0000-4000-8000-000000000002", at: "2026-11-08T10:02:00.000Z", reader: null })]);
+    expect(lastOpening(days)).toBe(`Posljednje otvaranje: Nastavnik B, mentor, 9. studenoga 2026. u ${days[0]!.entries[0]!.from}.`);
+    expect(lastOpening(days.slice(1))).toContain("Posljednje otvaranje: Mentor, 8. studenoga 2026.");
+    expect(lastOpening([])).toBeNull();
   });
 
   it("says empty, no older openings and unavailable in their own words", () => {
