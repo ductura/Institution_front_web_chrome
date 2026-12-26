@@ -5,6 +5,7 @@
 import { SCREENS } from "./a11y/screens";
 import { greySurfaces } from "./fixtures/grey-surfaces";
 import { skipGuide } from "./fixtures/guide";
+import { pixels } from "./fixtures/pixels";
 import { expect, test, type Page } from "./fixtures/test";
 import { otvori } from "./viz/otvori";
 
@@ -120,4 +121,47 @@ test("the panels of a phone stand on the same black, their feet too", async ({ p
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
   }
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`every part of the editor is the same black on the screen, and the sheet another (${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => localStorage.setItem("ductus.sheetTheme", "dark"));
+  await openWork(page, "prototip");
+  const shell = page.locator("[data-work-experience]");
+  const phone = width === 390;
+  const parts = {
+    header: shell.locator("> [data-editor-chrome]").first(),
+    tools: page.locator("[data-above-sheet]"),
+    bottom: phone ? page.locator("[data-student-dock]") : shell.locator("> div").filter({ has: page.locator("[data-status-bar]") }),
+    ...(phone ? {} : { left: page.locator("aside").first(), right: page.locator("aside").last(), stage: page.locator("[data-work-scroll]") }),
+  };
+  const line = "1px solid rgb(85, 86, 82)";
+  for (const [name, part] of Object.entries(parts)) {
+    // The sheet lies on the space round it, so that space is measured in the gap on its left.
+    if (name === "stage") {
+      const [space, sheet] = [(await part.boundingBox())!, (await page.locator("article.sheet").boundingBox())!];
+      const gap = await page.evaluateHandle((box) => {
+        const el = document.body.appendChild(document.createElement("i"));
+        el.id = "gap";
+        el.style.cssText = `position:fixed;pointer-events:none;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
+        return el;
+      }, { x: space.x, y: space.y, width: sheet.x - space.x, height: space.height });
+      expect(await pixels(page, page.locator("#gap")), name).toEqual({ main: "rgb(25, 26, 26)", tints: 0 });
+      await gap.evaluate((el) => el.remove());
+      continue;
+    }
+    const { main, tints } = await pixels(page, part);
+    expect(main, name).toBe("rgb(25, 26, 26)");
+    // Only the soft edges of letters and icons may be near the ground; a blur or a shadow tints far more.
+    expect(tints, name).toBeLessThan(0.02);
+  }
+  expect((await pixels(page, page.locator("article.sheet h1, article.sheet .ProseMirror p").first())).main).toBe("rgb(34, 35, 35)");
+  // The lines between the parts are one colour; a hidden panel takes its line with it.
+  await expect(parts.tools).toHaveCSS("border-bottom", line);
+  await expect(parts.bottom).toHaveCSS("border-top", line);
+  if (phone) return;
+  await expect(parts.left!).toHaveCSS("border-right", line);
+  await expect(parts.right!).toHaveCSS("border-left", line);
+  await page.locator('[data-side-toggle="right"]').click();
+  await expect(parts.right!).toBeHidden();
 });

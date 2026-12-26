@@ -63,3 +63,24 @@
   appearance: none; min-inline-size: 13px; min-block-size: 13px; border: 1px solid var(--field-rule); border-radius: 3px; background: var(--menu-ground);
 }
 :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog:not([data-drawer-side]) input[type="radio"]:not(:checked) { border-radius: 50%; }
+
+/* One opaque black: no blur, shine or shadow under the bar, the tools, the panels, the drawers and the windows. The blur took
+   in the colours beside it, so the panels were never quite the same black. */
+:root[data-editor-look]:not([data-theme="light"]) {
+  --glass-blur: none; --glass-sheen: 0 0 transparent; --glass-float: 0 0 transparent; --editor-primary-shadow: none;
+  --part-line: #555652; /* the lines between the parts; the lines inside a part stay --rule-2 */
+}
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) :is([data-editor-chrome], aside, dialog[data-drawer-side], [data-student-dock], [data-card-quote]) { box-shadow: none; }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > [data-editor-chrome]::after { background: var(--part-line); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] :is(aside, [data-above-sheet], [data-student-dock], .right-tabs__list, .mentor-tab__foot, dialog[data-drawer-side]) { border-color: var(--part-line); }
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-experience] > div:has([data-status-bar]) { border-block-start: 1px solid var(--part-line); }
+
+/* The sheet: a second black with a thin line, and a citation in a tint of the gold (the well is darker than the sheet). */
+@media screen {
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) [data-work-scroll] > article.sheet[data-sheet-theme="dark"] { box-shadow: inset 0 0 0 1px var(--work-paper-edge); }
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) article.sheet[data-sheet-theme="dark"] .ductura-page-gap__g { box-sizing: border-box; border-block: 1px solid var(--work-paper-edge); }
+  :root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) article.sheet[data-sheet-theme="dark"] .ProseMirror .cite:not(.cite-fn) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+}
+
+/* A field on the same black is seen by its edge alone, so every field in a window takes the strong one (over 3:1). */
+:root[data-editor-look][data-editor-look][data-editor-look]:not([data-theme="light"]) dialog :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):not(:focus, [aria-invalid="true"]) { border-color: var(--field-rule); }
