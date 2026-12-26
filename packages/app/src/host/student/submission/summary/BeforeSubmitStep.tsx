@@ -5,7 +5,7 @@
 // unconfirmed declaration sends the student back to step 2 (C-3); pastes, gaps in the record and the form
 // check never hold the submission (PRODUCT §5 rule 11). Whether the declaration is confirmed is read from the
 // server (PIL-K-IZJAVA-VRATA), never from this browser; a failed read does not open the next step.
-import { Button, OptionGroup, StepPlaces } from "@ductura/ui";
+import { Button, LinkArrow, OptionGroup, StepPlaces } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -309,7 +309,7 @@ export default function BeforeSubmitStep({
           {/* Daniel 12. 12.: "Natrag" on the left, "Dalje" on the right, the note exactly between them. */}
           <FlowFoot>
             <Button tone="secondary" onClick={() => go("izjava")}>{c.back}</Button>
-            <StepLink href="#sb-notes" onClick={openNote}>{c.note}<span className="visually-hidden">{c.noteOptional}</span></StepLink>
+            <StepLink href="#sb-notes" onClick={openNote}>{c.note}<span className="visually-hidden">{c.noteOptional}</span><LinkArrow /></StepLink>
             <Button ref={nextButton} aria-disabled={nextClosed || undefined} aria-describedby={describedBy} onClick={onward}>{c.next}</Button>
           </FlowFoot>
         </FlowDuo>

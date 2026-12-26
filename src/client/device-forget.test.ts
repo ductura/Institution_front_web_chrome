@@ -46,6 +46,7 @@ const NOTES = [
   "ductura.editor.abbreviations:rad-1",
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
+  "ductura.editor.source-held:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];

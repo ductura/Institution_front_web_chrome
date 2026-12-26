@@ -78,7 +78,7 @@ export default function FeedbackHistoryPage({ assignmentId, deps }: { assignment
   );
 
   return (
-    <LookPage title={t.title} sub={t.intro} back={{ href: appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`), label: t.back }}>
+    <LookPage title={t.title} sub={t.intro} back={{ href: appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`), label: t.back, inBar: true }}>
       {body}
     </LookPage>
   );
@@ -103,7 +103,7 @@ function Items({ items }: { items: readonly FeedbackItem[] }) {
   return (
     <ol className={styles.items}>
       {items.map((item) => (
-        <li key={`${item.kind}-${item.at}`} className={sheet.sheet} data-feedback-item={item.kind}>
+        <li key={`${item.kind}-${item.at}`} className={sheet.plain} data-feedback-item={item.kind}>
           {item.kind === "return" ? (
             <>
               <h3>{fill(t.returned, { date: day(item.at) })}</h3>

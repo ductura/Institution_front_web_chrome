@@ -51,6 +51,17 @@ describe("how the submitted work came about", () => {
     expect(host.textContent).not.toContain("Još nema sesija.");
   });
 
+  it("ends with what the record does not show, while the work is written and after it is submitted", async () => {
+    summaryRead.mockResolvedValue(summary(431));
+    await show("rad-1");
+    const limits = () => host.querySelectorAll("details[data-record-limits]");
+    expect(limits()).toHaveLength(1);
+    expect(host.lastElementChild!.contains(limits()[0]!)).toBe(true);
+    await act(async () => root.render(createElement(DraftFigures, { documentId: "rad-1", assignmentId: null, replayHref: null })));
+    expect(limits()).toHaveLength(1);
+    expect(host.lastElementChild!.contains(limits()[0]!)).toBe(true);
+  });
+
   it("drops the figures of the previous work while the next one is read", async () => {
     summaryRead.mockResolvedValueOnce(summary(431)).mockReturnValueOnce(new Promise(() => {}));
     await show("rad-1");

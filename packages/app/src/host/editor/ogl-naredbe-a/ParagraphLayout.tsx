@@ -53,6 +53,8 @@ export function ParagraphLayout({ editor, onClose }: { editor: Editor; onClose: 
   const [alignment, setAlignment] = useState<string>(target?.alignment ?? "");
   const [indent, setIndent] = useState(target?.indent ?? "");
   const [stale, setStale] = useState(false);
+  // ED-POB-63: a work from before document v5 says why the two fields are missing here.
+  if (!editor.isDestroyed && !isEditorV5(editor)) return <p className={styles.older} data-layout-older="">{t.older}</p>;
   if (!target) return null;
   const apply = () => {
     if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== target.doc || !editor.state.selection.eq(target.selection)) {

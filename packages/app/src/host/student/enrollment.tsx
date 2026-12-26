@@ -3,7 +3,7 @@
 // HOST-S3 (graditelj, 20. 11. 2026.): enrolment by the teacher's code in the
 // host (E-5, WEB-11, F-7), read only through src/client, with the host's base
 // on every link.
-import { Button, PageState } from "@ductura/ui";
+import { PageState, RowAction } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -111,7 +111,7 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
         {read.kind === "unavailable"
           ? <LoadAlert body={c.unavailable} retry={{ label: c.retry, onRetry: () => setAttempt((n) => n + 1) }} />
           : <p className={styles.say} role="status">{c[read.kind]}</p>}
-        <div className={styles.actions}><Button tone="secondary" onClick={() => go("/student/upis-u-kolegij")}>{c.another}</Button></div>
+        <div><RowAction onClick={() => go("/student/upis-u-kolegij")}>{c.another}</RowAction></div>
       </EnrolDesk>
     </Frame>
   );

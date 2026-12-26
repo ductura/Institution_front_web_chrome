@@ -9,6 +9,8 @@ export const madeMessages = {
   changes: (n: number): string => countHr(n, "promjena", "promjene", "promjena"),
   rows: (n: number): string => countHr(n, "redak", "retka", "redaka"),
   grouped: "Radi preglednosti Ductura spaja susjedne promjene u retke prema redoslijedu u zapisu. Redak ne pokazuje tko je pisao.",
+  /** R-201: what on this page is made from the record rather than recorded. */
+  derived: "Stupce, poglavlja i ključne trenutke Ductura izvodi iz zapisa. Redoslijed promjena i tekst ostaju kakvi su u zapisu.",
   chapters: "Poglavlja po sesijama",
   session: (number: string | number): string => `Sesija ${number}`,
   playSession: "Reproduciraj sesiju",

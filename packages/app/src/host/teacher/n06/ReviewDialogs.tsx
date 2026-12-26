@@ -1,6 +1,6 @@
 "use client";
 
-import { Dialog, saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
+import { Dialog, saveTheme, themeOf, useBackdropPress, type ShellTheme } from "@ductura/ui";
 import { createContext, useContext, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -23,6 +23,7 @@ export function ReviewDialog({ title, children, close, search, wide }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const label = useId();
+  const backdrop = useBackdropPress();
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const stopViewport = bindVisualViewport(dialog);
@@ -34,11 +35,7 @@ export function ReviewDialog({ title, children, close, search, wide }: {
     };
   }, [search]);
   return createPortal(<dialog ref={ref} aria-labelledby={label} className={s.dialog} data-wide={wide}
-    onCancel={close} onClick={(event) => {
-      if (event.target !== event.currentTarget) return;
-      const r = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close();
-    }}>
+    onCancel={close} onPointerDown={backdrop.onPointerDown} onClick={(event) => { if (backdrop.closes(event)) close(); }}>
     <header><h2 id={label}>{title}</h2>
       <button type="button" aria-label="Zatvori" onClick={close}><Icon name="close" /></button>
     </header>
