@@ -24,17 +24,17 @@ export function paragraphLinks({ nodes, id, complete }: LinkSnapshot) {
   const outgoing = new Set<Place>();
   const incoming = new Set<Place>();
   let unresolved = 0;
-  let self = false;
+  let sameBlock = false;
   for (const place of places.values()) {
     for (const child of place.node.children) {
       if (child.type !== "crossReference") continue;
       const target = places.get(child.targetId);
       if (place !== selected && target !== selected) continue;
       if (!target || !destination(target.node)) unresolved++;
-      else if (target === place) self = true;
+      else if (target === place) sameBlock = true;
       else if (place === selected) outgoing.add(target);
       else incoming.add(place);
     }
   }
-  return { position: selected.position, outgoing: [...outgoing], incoming: [...incoming], self, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
+  return { position: selected.position, outgoing: [...outgoing], incoming: [...incoming], sameBlock, broken: complete ? unresolved : 0, unknown: complete ? 0 : unresolved };
 }

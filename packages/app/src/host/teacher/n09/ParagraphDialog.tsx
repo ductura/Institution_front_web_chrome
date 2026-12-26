@@ -40,8 +40,8 @@ function ParagraphLinks({ snapshot }: { snapshot: Links }) {
       <p className="nema">{m.position(links.position)}. {m.scope}</p>
       {links.broken > 0 && <p className="nema">{m.broken(links.broken)}</p>}
       {links.unknown > 0 && <p className="nema">{m.unknown(links.unknown)}</p>}
-      {links.self && <p className="nema">{m.self}</p>}
-      {!links.self && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
+      {links.sameBlock && <p className="nema">{m.sameBlock}</p>}
+      {!links.sameBlock && !links.broken && !links.unknown && !links.incoming.length && !links.outgoing.length && <p className="nema">{m.none}</p>}
       {direction(m.outgoing, links.outgoing)}
       {direction(m.incoming, links.incoming)}
     </>}

@@ -4,7 +4,7 @@ export const linkMessages = {
   incoming: "Odakle se upućuje ovamo",
   outgoing: "Kamo se upućuje odavde",
   position: (n: number) => `Redni broj bloka u radu: ${n}`,
-  self: "Ovaj dio rada upućuje na sebe.",
+  sameBlock: "Ovaj dio rada upućuje na sebe.",
   unavailable: "Upućivanja se u ovom stanju ne mogu provjeriti.",
   none: "Nema zabilježenih izravnih upućivanja u pregledanom tekstu.",
   broken: (n: number) => `Prekinute poveznice u prikazanom stanju: ${n}. Odredište nedostaje ili nije valjano.`,
