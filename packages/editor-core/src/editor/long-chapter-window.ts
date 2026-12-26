@@ -440,14 +440,14 @@ export const LongChapterWindow = Extension.create<Options>({
         },
         props: {
           handleKeyDown(view, event) {
-            // A native selectionchange may arrive after the next key when the
-            // viewport changes. Move the model caret in this event instead.
+            // A native selectionchange may arrive after the next key, in a short work
+            // too, and what is typed then lands at the old caret. Move the model caret
+            // in this event instead.
             if ((event.key !== "Home" && event.key !== "End") || Boolean(event.ctrlKey) === Boolean(event.metaKey) ||
                 event.altKey || event.defaultPrevented ||
                 event.isComposing || view.composing || !view.editable) return false;
             const { state } = view;
-            if (state.doc.childCount < LONG_CHAPTER_MIN_BLOCKS ||
-                !(state.selection instanceof TextSelection)) return false;
+            if (!(state.selection instanceof TextSelection)) return false;
             const target = event.key === "Home" ? Selection.atStart(state.doc) : Selection.atEnd(state.doc);
             if (!(target instanceof TextSelection)) return false;
             const selection = event.shiftKey ? TextSelection.create(state.doc, state.selection.anchor, target.head) : target;

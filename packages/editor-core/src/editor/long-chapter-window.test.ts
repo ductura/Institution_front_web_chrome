@@ -56,8 +56,8 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("LongChapterWindow", () => {
-  it("moves the model caret immediately for Ctrl+Home and Ctrl+End without capturing composition or other shortcuts", () => {
-    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+  it.each([LONG_CHAPTER_MIN_BLOCKS + 50, 120])("moves the model caret immediately for Ctrl+Home and Ctrl+End without capturing composition or other shortcuts, in a work of %i blocks", (blocks) => {
+    const editor = editorOf(blocks);
     viewportIs(editor, { lo: 90, hi: 110 });
     caretIn(editor, 100);
     const plugin = longChapterKey.get(editor.state)!;
@@ -75,7 +75,7 @@ describe("LongChapterWindow", () => {
     expect(press("End")).toBe(true);
     editor.view.dispatch(editor.state.tr.insertText("Zadnji"));
     expect(editor.state.doc.firstChild!.textContent).toBe("PrviOgledni odlomak 0.");
-    expect(editor.state.doc.lastChild!.textContent).toBe("Ogledni odlomak 249.Zadnji");
+    expect(editor.state.doc.lastChild!.textContent).toBe(`Ogledni odlomak ${blocks - 1}.Zadnji`);
   });
 
   for (const modifier of ["ctrlKey", "metaKey"] as const) {

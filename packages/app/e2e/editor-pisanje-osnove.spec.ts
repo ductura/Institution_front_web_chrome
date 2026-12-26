@@ -7,6 +7,7 @@ import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";
+import { longWork, openInEditor } from "./fixtures/long-work";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
@@ -352,3 +353,19 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
     await expect(quote).toHaveCount(0);
   });
 }
+
+test("what is typed right after Ctrl+End lands at the end of the work, not where the caret was", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const editor = await openInEditor(page, (await longWork()).document);
+  const middle = editor.locator("p", { hasText: "Odlomak 8 " });
+  const before = await middle.textContent();
+  // The browser reports the moved caret late only now and then, so jump several times.
+  for (let i = 1; i <= 6; i++) {
+    await middle.click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(`Dopisano ${i}.`);
+    await expect(editor.locator("p").last()).toHaveText(`Dopisano ${i}.`);
+    expect(await middle.textContent()).toBe(before);
+  }
+});
