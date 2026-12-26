@@ -54,32 +54,76 @@ async function besideTheRail(page: Page, state: string) {
 
 const rail = (page: Page) => page.getByRole("complementary", { name: "Bočna navigacija" });
 /**
- * The links of one space in the side bar and on the page. The bell is one list per person, so it is not counted:
- * its closed panel lies hidden in the side bar and fills whenever the notifications arrive.
+ * The links of one space in the side bar and on the page. The bell is one list per person, so its panel is not counted:
+ * it stands inside the side bar, and whether its lines are already read at the moment of the check is only timing.
  */
-const links = (page: Page, space: "student" | "nastavnik") =>
-  rail(page).or(page.locator("main")).locator(`a[href*="/${space}/"]`).filter({ visible: true });
+const links = (page: Page, space: "student" | "nastavnik") => rail(page).or(page.locator("main")).locator(`a[href*="/${space}/"]:not([aria-label="Popis obavijesti"] a)`);
+
+const ENROLLED = { status: 200, body: { outcome: "enrolled_no_assignment", courseId: "00000000-0000-4000-8000-0000000000c1" } };
+const entryOf = (page: Page) => page.getByRole("link", { name: "Upis u kolegij kao student" });
+const joining = (page: Page) => page.getByRole("heading", { level: 1, name: "Upis u kolegij kao student" });
+
+/** The page of one space has arrived: its title and its own links, none of the other space's. */
+async function onlyIn(page: Page, space: "student" | "nastavnik", title: string) {
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(links(page, space)).not.toHaveCount(0);
+  await expect(links(page, space === "student" ? "nastavnik" : "student")).toHaveCount(0);
+}
 
 test("a teacher enrols from the profile and gets a second, separate space", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await asTeacher(page, { status: 200, body: { outcome: "enrolled_no_assignment", courseId: "00000000-0000-4000-8000-0000000000c1" } });
+  await asTeacher(page, ENROLLED);
   await page.goto("/aplikacija/profil");
   await expect(rail(page).getByRole("link", { name: "Upis u kolegij" })).toHaveCount(0);
-  const entry = page.getByRole("link", { name: "Upis u kolegij kao student" });
-  await expect(entry).toBeVisible();
+  await entryOf(page).click();
+  await expect(joining(page)).toBeVisible();
+
+  await page.getByRole("textbox").fill("ABCD1234");
+  await page.getByRole("button", { name: "Upiši", exact: true }).click();
+  await expect(page).toHaveURL(/\/student\/upis-u-kolegij\/00000000-0000-4000-8000-0000000000c1$/);
+  await openAccountMenu(page);
+  const spaces = page.getByRole("group", { name: "Aktivni prostor" });
+  await expect(spaces.getByRole("button", { name: "Student" })).toHaveAttribute("aria-pressed", "true");
+
+  await spaces.getByRole("button", { name: "Nastavnik" }).click();
+  await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji$/);
+  await onlyIn(page, "nastavnik", "Moji kolegiji");
+  // A direct link to a student page switches the space; one back to a teacher page switches it again.
+  await page.goto("/aplikacija/student/moji-zadaci");
+  await expect(page).toHaveURL(/\/student\/moji-zadaci$/);
+  await onlyIn(page, "student", "Moji zadaci");
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+  await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji$/);
+  await onlyIn(page, "nastavnik", "Moji kolegiji");
+  // The new role does not change the person's key, so what this browser already keeps (pins, the bell's archive) stays theirs.
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("ductura.aktivni-prostor.v1:")));
+  expect(keys).toEqual([expect.stringContaining(":teacher.")]);
+});
+
+test("the profile leads a teacher to the joining page on a computer and on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await asTeacher(page, ENROLLED);
+  await page.goto("/aplikacija/profil");
+  await expect(entryOf(page)).toBeVisible();
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-profil-1440.png` });
   // On a phone the profile shows its index first; the entry is in the section about the person.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Vaš profil" }).click();
-  await expect(entry).toBeVisible();
+  await expect(entryOf(page)).toBeVisible();
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-profil-390.png` });
 
-  await entry.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Upis u kolegij kao student" })).toBeVisible();
+  await entryOf(page).click();
+  await expect(joining(page)).toBeVisible();
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-upis-390.png` });
+});
+
+test("the joining page keeps clear of the side bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await asTeacher(page, ENROLLED);
+  await page.goto(ENROL);
   for (const width of [1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
@@ -97,27 +141,6 @@ test("a teacher enrols from the profile and gets a second, separate space", asyn
     await settle(page);
   }
   await page.screenshot({ path: `${SHOTS}/poslije-upis-1440.png` });
-
-  await page.getByRole("textbox").fill("ABCD1234");
-  await page.getByRole("button", { name: "Upiši", exact: true }).click();
-  await expect(page).toHaveURL(/\/student\/upis-u-kolegij\/00000000-0000-4000-8000-0000000000c1$/);
-  await openAccountMenu(page);
-  const spaces = page.getByRole("group", { name: "Aktivni prostor" });
-  await expect(spaces.getByRole("button", { name: "Student" })).toHaveAttribute("aria-pressed", "true");
-
-  await spaces.getByRole("button", { name: "Nastavnik" }).click();
-  await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji$/);
-  await expect(links(page, "student")).toHaveCount(0);
-  // A direct link to a student page switches the space; one back to a teacher page switches it again.
-  await page.goto("/aplikacija/student/moji-zadaci");
-  await expect(page).toHaveURL(/\/student\/moji-zadaci$/);
-  await expect(links(page, "nastavnik")).toHaveCount(0);
-  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
-  await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji$/);
-  await expect(links(page, "student")).toHaveCount(0);
-  // The new role does not change the person's key, so what this browser already keeps (pins, the bell's archive) stays theirs.
-  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("ductura.aktivni-prostor.v1:")));
-  expect(keys).toEqual([expect.stringContaining(":teacher.")]);
 });
 
 test("an account without the student status is told why", async ({ page }) => {
