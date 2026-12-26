@@ -3,17 +3,24 @@
 // names every file with its size and SHA-256 and nothing else is there, the receipt is signed by the receipt key the
 // record carries, and the submitted text hashes to the receipt's artifactSha256. The ZIP must also be, byte for byte,
 // the one the server writes, so a changed byte outside the files is refused too.
-// The key comes from the record itself: only compareWithInstitution says whose key it is.
+// Format v2 also signs that list (potpis-popisa.json), so a PDF changed together with its line is found. The list's key
+// must be the receipt's or one the institution publishes; any other key could be made by whoever changed the file.
+// The receipt's key comes from the record itself: only compareWithInstitution says whose key it is.
 // The Merkle proof of a daily root is left to the offline tool; the answer says when the record holds one.
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { VerificationResult } from "@/components/public-verification/verify-receipt";
 
 import { readStoredZip } from "../../student/evidence/export-zip";
-import { decodeBase64Url, ed25519Raw, ed25519Supported, sha256Hex, verifyReceipt } from "../../student/evidence/log-crypto";
+import { decodeBase64Url, ed25519Raw, ed25519Supported, ed25519Verify, hexToBytes, sha256Hex, verifyReceipt } from "../../student/evidence/log-crypto";
+import type { LogCall } from "../../student/evidence/log-check";
+import { apiLogCall } from "../../student/evidence/port";
 import { writeStoredZip } from "../../teacher/merlin/compat";
 import type { Verify } from "./model";
 
-export const RECORD_FORMAT = "ductura.portable-record.v1";
+const RECORD_FORMAT = "ductura.portable-record.v1";
+const SIGNED_RECORD_FORMAT = "ductura.portable-record.v2";
+const LIST_SCHEMA = "ductura.portable-record-list.v1";
+const LIST_SIGNATURE = "potpis-popisa.json";
 const RECEIPT_SCHEMA = "ductus-submission-receipt-v2";
 /** The files of a record and the most bytes of each (MAX_PORTABLE_RECORD_FILE_BYTES of the server). */
 const MAX_BYTES: Readonly<Record<string, number>> = {
@@ -25,6 +32,7 @@ const MAX_BYTES: Readonly<Record<string, number>> = {
   "dnevni-korijen.json": 4096,
   "kljuc-dnevnog-korijena.pem": 4096,
   "merkle-dokaz.json": 16 * 1024,
+  [LIST_SIGNATURE]: 4096,
 };
 const REQUIRED = ["kljuc-potvrde.json", "potvrda-predaje.pdf", "potvrda.json", "rad.json"];
 const DAILY_ROOT = ["dnevni-korijen.json", "kljuc-dnevnog-korijena.pem", "merkle-dokaz.json"];
@@ -39,8 +47,11 @@ export type RecordFacts = {
   /** The label the public check gives a key: the first 16 hex digits of the SHA-256 of its SPKI DER. */
   readonly keyLabel: string;
   readonly dailyRoot: boolean;
+  /** Whose key signed the list of files; "unsigned" for v1, where a PDF changed with its line is not found. */
+  readonly list: "unsigned" | "receiptKey" | "publishedKey";
 };
-export type RecordProblem = "files" | "receipt" | "text";
+/** "listKey": everything holds, but the list is signed with a key that is neither the receipt's nor a published one given. */
+export type RecordProblem = "files" | "receipt" | "list" | "text" | "listKey";
 export type RecordCheck =
   | ({ readonly kind: "verified" } & RecordFacts)
   | { readonly kind: "problem"; readonly part: RecordProblem }
@@ -76,10 +87,12 @@ function readRecordZip(bytes: Uint8Array): Map<string, Uint8Array> | null {
 }
 
 type Line = { readonly name: string; readonly sha256: string; readonly bytes: number };
-type Manifest = { readonly submissionId: string; readonly dailyRoot: boolean; readonly files: readonly Line[] };
+type Manifest = { readonly submissionId: string; readonly dailyRoot: boolean; readonly signed: boolean; readonly files: readonly Line[] };
 
 function readManifest(value: unknown): Manifest | null {
-  if (!hasExactly(value, ["format", "submissionId", "dailyRoot", "files"]) || value.format !== RECORD_FORMAT) return null;
+  if (!hasExactly(value, ["format", "submissionId", "dailyRoot", "files"])) return null;
+  const signed = value.format === SIGNED_RECORD_FORMAT;
+  if (!signed && value.format !== RECORD_FORMAT) return null;
   const { submissionId, dailyRoot, files } = value;
   if (typeof submissionId !== "string" || (dailyRoot !== "included" && dailyRoot !== "pending") || !Array.isArray(files)) return null;
   const lines = files.every((line: unknown) => hasExactly(line, ["name", "sha256", "bytes"]) &&
@@ -87,11 +100,12 @@ function readManifest(value: unknown): Manifest | null {
   if (!lines) return null;
   const expected = [...REQUIRED, ...(dailyRoot === "included" ? DAILY_ROOT : [])].sort();
   if (files.length !== expected.length || !files.every((line: Line, i) => line.name === expected[i])) return null;
-  return { submissionId, dailyRoot: dailyRoot === "included", files: files as Line[] };
+  return { submissionId, dailyRoot: dailyRoot === "included", signed, files: files as Line[] };
 }
 
 async function filesHold(files: ReadonlyMap<string, Uint8Array>, manifest: Manifest): Promise<boolean> {
-  if (files.size !== manifest.files.length + 1) return false;
+  // No line names the manifest itself nor, in v2, the signature over it.
+  if (files.size !== manifest.files.length + (manifest.signed ? 2 : 1) || files.has(LIST_SIGNATURE) !== manifest.signed) return false;
   for (const [name, data] of files) if (data.byteLength > (MAX_BYTES[name] ?? -1)) return false;
   for (const line of manifest.files) {
     const data = files.get(line.name);
@@ -101,7 +115,7 @@ async function filesHold(files: ReadonlyMap<string, Uint8Array>, manifest: Manif
 }
 
 /** The receipt's facts when the key of the record may sign it and did (verifySignedSubmissionReceiptV2 of the server). */
-async function readReceipt(receipt: unknown, key: unknown, submissionId: string): Promise<Omit<RecordFacts, "dailyRoot"> | null> {
+async function readReceipt(receipt: unknown, key: unknown, submissionId: string): Promise<Omit<RecordFacts, "dailyRoot" | "list"> | null> {
   if (!hasExactly(receipt, ["payload", "payloadDigestSha256", "signature"]) || !isObject(receipt.payload) ||
     !hasExactly(receipt.signature, ["algorithm", "keyId", "keyVersion", "signatureEncoding", "signatureBase64Url"])) return null;
   const { receiptSchema, submissionId: own, artifactSha256, requestedAt, signedAt, evidenceDomainId } = receipt.payload;
@@ -121,8 +135,32 @@ async function readReceipt(receipt: unknown, key: unknown, submissionId: string)
   return verdict.ok ? { submissionId, artifactSha256, requestedAt, signedAt, keyLabel: (await sha256Hex(spki)).slice(0, 16) } : null;
 }
 
-/** One check of a record's bytes; never throws and makes no request. */
-export async function checkPortableRecord(bytes: Uint8Array, supported: () => Promise<boolean> = ed25519Supported): Promise<RecordCheck> {
+const bounded = (value: unknown, max: number) => typeof value === "string" && value.length > 0 && value.length <= max;
+
+/** The key (SPKI, base64url) that signed the schema, LF and the raw SHA-256 of the manifest's bytes, or null (list-signature.ts of the server). */
+async function readListKey(manifest: Uint8Array, value: unknown): Promise<string | null> {
+  if (!hasExactly(value, ["schema", "key", "signature"]) || value.schema !== LIST_SCHEMA) return null;
+  const { key, signature } = value;
+  if (!hasExactly(key, ["algorithm", "keyId", "keyVersion", "encoding", "keyBase64Url"]) ||
+    !hasExactly(signature, ["algorithm", "keyId", "keyVersion", "signatureEncoding", "signatureBase64Url"])) return null;
+  if (key.algorithm !== "Ed25519" || key.encoding !== "spki-der" || signature.algorithm !== "Ed25519" || signature.signatureEncoding !== "raw" ||
+    !bounded(key.keyId, 2048) || !bounded(key.keyVersion, 256) || key.keyId !== signature.keyId || key.keyVersion !== signature.keyVersion ||
+    typeof key.keyBase64Url !== "string" || typeof signature.signatureBase64Url !== "string") return null;
+  const spki = decodeBase64Url(key.keyBase64Url);
+  const raw = decodeBase64Url(signature.signatureBase64Url);
+  const digest = hexToBytes(await sha256Hex(manifest));
+  if (spki === null || ed25519Raw(spki) === null || raw?.byteLength !== 64 || digest === null) return null;
+  const signed = new Uint8Array([...new TextEncoder().encode(`${LIST_SCHEMA}\n`), ...digest]);
+  return (await ed25519Verify(spki, raw, signed)) ? key.keyBase64Url : null;
+}
+
+/**
+ * One check of a record's bytes; never throws and makes no request. `publishedKeys` are the institution's public keys
+ * (SPKI DER, base64url), read apart from the record: after a key change an older receipt keeps its old key.
+ */
+export async function checkPortableRecord(
+  bytes: Uint8Array, publishedKeys: readonly string[] = [], supported: () => Promise<boolean> = ed25519Supported,
+): Promise<RecordCheck> {
   try {
     const files = readRecordZip(bytes);
     const manifestBytes = files?.get("manifest.json");
@@ -131,10 +169,16 @@ export async function checkPortableRecord(bytes: Uint8Array, supported: () => Pr
     if (manifest === null) return { kind: "notRecord" };
     if (!(await filesHold(files, manifest))) return { kind: "problem", part: "files" };
     if (!(await supported())) return { kind: "unsupported" };
-    const facts = await readReceipt(parseJcs(files.get("potvrda.json")!), parseJcs(files.get("kljuc-potvrde.json")!), manifest.submissionId);
+    const receiptKey = parseJcs(files.get("kljuc-potvrde.json")!);
+    const facts = await readReceipt(parseJcs(files.get("potvrda.json")!), receiptKey, manifest.submissionId);
     if (facts === null) return { kind: "problem", part: "receipt" };
+    const listKey = manifest.signed ? await readListKey(manifestBytes, parseJcs(files.get(LIST_SIGNATURE)!)) : undefined;
+    if (listKey === null) return { kind: "problem", part: "list" };
     if ((await sha256Hex(files.get("rad.json")!)) !== facts.artifactSha256) return { kind: "problem", part: "text" };
-    return { kind: "verified", ...facts, dailyRoot: manifest.dailyRoot };
+    const held = { kind: "verified", ...facts, dailyRoot: manifest.dailyRoot } as const;
+    if (listKey === undefined) return { ...held, list: "unsigned" };
+    if (listKey === (receiptKey as { keyBase64Url: string }).keyBase64Url) return { ...held, list: "receiptKey" };
+    return publishedKeys.includes(listKey) ? { ...held, list: "publishedKey" } : { kind: "problem", part: "listKey" };
   } catch {
     return { kind: "notRecord" };
   }
@@ -152,4 +196,16 @@ export async function compareWithInstitution(facts: RecordFacts, verify: Verify)
   }
   if (answer.kind === "matched") return answer.keyId === facts.keyLabel ? "confirmed" : "otherKey";
   return answer.kind === "matchedByCode" ? "unavailable" : answer.kind;
+}
+
+/** The public keys the institution publishes to a signed-in reader (evidence.log-keys.get); only asked for on the reader's click. */
+export async function readPublishedKeys(call: LogCall = apiLogCall()): Promise<readonly string[] | "signedOut" | "unavailable"> {
+  try {
+    const answer = await call("evidence.log-keys.get", undefined);
+    if (!answer.ok) return answer.status === 401 ? "signedOut" : "unavailable";
+    const { keys } = answer.body as { keys: readonly { algorithm: string; keyBase64Url: string }[] };
+    return keys.filter((key) => key.algorithm === "Ed25519").map((key) => key.keyBase64Url);
+  } catch {
+    return "unavailable";
+  }
 }
