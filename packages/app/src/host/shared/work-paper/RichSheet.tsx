@@ -21,6 +21,7 @@ export function markedRun(marks: TextNodeV4["marks"], content: ReactNode) {
   let out = content;
   for (const mark of marks) {
     if (mark === "underline") out = <u>{out}</u>;
+    if (mark === "strike") out = <s>{out}</s>;
     if (mark === "sub") out = <sub>{out}</sub>;
     if (mark === "sup") out = <sup>{out}</sup>;
     if (typeof mark === "object" && mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
@@ -41,6 +42,7 @@ function Grid({ node, number }: { node: TableNode; number: number }) {
   }
   return <><table data-stripes={node.stripes}>
     <caption>{captionText(tocHr.sheetTable, { n: number, title: node.title?.trim() ?? "" })}</caption>
+    {node.columnWidths && <colgroup>{node.columnWidths.map((width, c, all) => <col key={c} style={{ width: `${width / all.length}%` }} />)}</colgroup>}
     <tbody>{node.rows.map((row,r) => <tr key={r}>{row.map((value,c) => {
       const span = spans.get(key(r,c));
       if (span === null) return null;

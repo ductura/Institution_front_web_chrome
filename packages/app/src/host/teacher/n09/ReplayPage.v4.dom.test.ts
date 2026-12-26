@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
-import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import type { ReplayRecord } from "@/client/replay-record/replay-player";
-import { REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
+import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -47,7 +47,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}, start = V4_START_JCS) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -63,7 +63,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
       head: record.head,
       from,
       next: end < record.segments.length ? end : null,
-      startDocument: from === 0 ? V4_START_JCS : null,
+      startDocument: from === 0 ? start : null,
       segments,
       resumeDocuments: {},
       ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
@@ -136,6 +136,31 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     act(() => first.click());
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("prijedlog");
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: a work of document v5 plays with its struck text, alignment and list levels", async (role) => {
+    const set = (type: string, attrs: object): V4Edit => (state) => state.tr.setNodeMarkup(0, state.schema.nodes[type], { ...state.doc.child(0).attrs, ...attrs });
+    const record = await buildRecordV4([[
+      typeAtV4(1, "Ogledni odlomak."),
+      (state) => state.tr.addMark(1, 8, state.schema.marks.strike!.create()),
+      set("paragraph", { align: "right", indent: 2 }),
+    ], [(state) => state.tr.setNodeMarkup(0, state.schema.nodes.orderedItem, { nodeId: REVISION_ZERO_NODE_ID, level: 4 })]], { version: 5 });
+    serveV4([], record, {}, REVISION_ZERO_V5_JCS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const press = (label: string) => act(() => win.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const block = () => win.querySelector<HTMLElement>(`[role=document] [data-node-id="${REVISION_ZERO_NODE_ID}"]`)!;
+    // `--in` is a part of the 21 cm of the page; one step is 0.635 cm, as in the editor and in the Word file.
+    const steps = () => (Number(/\* ([\d.]+)\)$/.exec(block().style.getPropertyValue("--in"))?.[1]) * 21) / 0.635;
+    press(m.last);
+    expect(block().querySelector("s")!.textContent).toBe("Ogledni");
+    expect(block().dataset.level).toBe("4");
+    expect(steps()).toBeCloseTo(4, 6);
+    press(m.stepBack);
+    expect(steps()).toBeCloseTo(2, 6);
+    expect([block().style.textAlign, block().dataset.level]).toEqual(["right", undefined]);
+    press(m.stepBack);
+    expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
   });
 
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
