@@ -12,6 +12,9 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { OglButton, OglField, OglFoot, OglModal, oglStyles } from "../../../../../../src/components/editor/ogl-modal/OglModal";
 import { OglGlyph, OglLead, OglRow } from "../ogl-naredbe-b/OglRow";
 import { Muted } from "../rules/RuleRows";
+import { useLocalDocumentId } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { ChosenNotes } from "./ChosenNotes";
+import { chapterSourceIds } from "./chapter-sources";
 import { citationPreview } from "./citation-labels";
 import { sourcesMentionHr } from "./messages.hr";
 
@@ -40,7 +43,10 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
   const selected = sources.find((source) => source.id === chosen);
   const wanted = query.trim().toLocaleLowerCase("hr");
   const found = sources.filter((s) => `${s.search ?? ""} ${s.label} ${s.description ?? ""}`.toLocaleLowerCase("hr").includes(wanted));
-  const latest = wanted ? [] : recent;
+  const documentId = useLocalDocumentId();
+  // IDE-R2: the sources of this chapter come before the ones cited last.
+  const chapter = wanted || !range ? [] : chapterSourceIds(range.doc, range.from).flatMap((id) => sources.find((s) => s.id === id) ?? []).slice(0, 5);
+  const latest = wanted ? [] : recent.filter((s) => !chapter.some((c) => c.id === s.id));
   const viaSupported = "via" in (editor.schema.nodes.citation?.spec.attrs ?? {});
   const pageError = validCitationPage(page) ? undefined : t.pageInvalid;
   const viaError = validCitationVia(via.trim()) ? undefined : t.viaInvalid;
@@ -70,6 +76,7 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
             onChange={(event) => setVia(event.currentTarget.value)} /></OglField>
           {via.trim() !== "" && <Muted>{t.viaNote}</Muted>}
         </>}
+        <ChosenNotes key={selected.id} documentId={documentId} sourceId={selected.id} />
         <OglFoot>
           <OglButton kind="quiet" onClick={() => { setChosen(null); setFailed(false); }}>{t.chooseAgain}</OglButton>
           <OglButton kind="quiet" onClick={onClose}>{t.cancel}</OglButton>
@@ -78,9 +85,10 @@ export function CiteWindow({ editor, range, sources, recent, onClose, onInsert, 
       </> : <>
         <OglField name={text.search}><input ref={first} type="search" value={query} placeholder={text.searchHint} autoComplete="off"
           onChange={(event) => setQuery(event.currentTarget.value)} /></OglField>
+        {chapter.length > 0 && <section aria-label={text.chapter}><h3>{text.chapter}</h3>{chapter.map(row)}</section>}
         {latest.length > 0 && <section aria-label={t.recent}><h3>{t.recent}</h3>{latest.map(row)}</section>}
         <section aria-label={t.sources}>
-          {latest.length > 0 && <h3>{t.allSources}</h3>}
+          {chapter.length + latest.length > 0 && <h3>{t.allSources}</h3>}
           {found.map(row)}
           {found.length === 0 && <p className={oglStyles.empty} role="status">{sources.length === 0 ? text.empty : text.noMatch}</p>}
         </section>

@@ -130,8 +130,7 @@ test.describe("on a computer", () => {
     const table = editor.locator('[data-atom="table"]');
     await expect(table.locator("th")).toHaveText(["Gredica", "Broj"]);
     await expect(table.locator("td")).toHaveText(["Sjeverna", "2"]);
-    const caption = page.getByRole("dialog", { name: "Natpis tablice" });
-    await expect(caption.getByLabel("Naslov tablice")).toBeFocused();
+    await expect(table.getByRole("textbox", { name: "Naslov tablice" })).toBeFocused();
     await page.keyboard.type("Broj biljaka");
     await page.keyboard.press("Enter");
     await expect(table.locator("caption")).toContainText("Broj biljaka");

@@ -29,6 +29,12 @@
   font-size: 13px;
 }
 
+/* A word longer than the line breaks on the paper instead of leaving it. */
+.text,
+.text :global(.ProseMirror) {
+  overflow-wrap: anywhere;
+}
+
 .text h2,
 .text h3,
 .text h4 {

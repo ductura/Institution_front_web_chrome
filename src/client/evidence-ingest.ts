@@ -386,6 +386,15 @@ function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 |
   return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : undefined;
 }
 
+/** The newest `workSchemaVersion` this page reads; the server's own may be ahead of a page left open. */
+const NEWEST_WORK_SCHEMA_VERSION = 5;
+
+async function namesNewerWork(response: Response | null): Promise<boolean> {
+  const value: unknown = await response?.json().catch(() => null);
+  return isObject(value) && value.status === "opened" && Number.isSafeInteger(value.workSchemaVersion) &&
+    (value.workSchemaVersion as number) > NEWEST_WORK_SCHEMA_VERSION;
+}
+
 export function openedWorkFrom(value: unknown): OpenedWork | null {
   if (OPENED === undefined || !isObject(value) || !matchesSchema(OPENED, value)) return null;
   const {
@@ -430,8 +439,10 @@ export async function openWork(
 ): Promise<OpenOutcome> {
   // A capability belongs only to this online open, never to the offline journal.
   let underline = false;
+  let opened: Response | null = null;
   const transport: FetchLike = async (url, init) => {
     const response = await (fetchImpl ?? browserTransport)(url, init);
+    opened = response.status === 200 ? response.clone() : null;
     underline = response.headers.get("ductura-underline") === "v4";
     return response;
   };
@@ -444,7 +455,9 @@ export async function openWork(
   const status = isObject(answer.body) ? answer.body.status : undefined;
   if (answer.http === 200) {
     const work = openedWorkFrom(answer.body);
-    if (!work) return { status: "unavailable" };
+    // createApi keeps no body outside this page's contract. A form newer than it needs a reload, not another try:
+    // nothing is read or written as another form.
+    if (!work) return { status: await namesNewerWork(opened) ? "upgrade_required" : "unavailable" };
     return underline && (work.schemaVersion === 4 || work.schemaVersion === 5) && !work.submitted
       ? { status: "opened", work, underlineAvailable: true }
       : { status: "opened", work };

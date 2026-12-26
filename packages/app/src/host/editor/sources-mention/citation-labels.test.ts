@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
+import { drawnCitations } from "./citation-text";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { citationRange } from "@/components/editor/citations/citation-document";
 import { citationLabelPlugin, citationLabels, citationPreview } from "./citation-labels";
@@ -74,6 +75,11 @@ describe("citationLabels", () => {
     expect(text.endsWith(")")).toBe(true);
     expect(text.match(/[()]/g)).toEqual(["(", ")"]);
     expect(text.split("; ")).toHaveLength(3);
+    // On the sheet the semicolon stands in the box of the citation before it, so no line can start with one.
+    const drawn = drawnCitations(citationLabels(d, style).map((l) => l.text));
+    expect(drawn.join("")).toBe(text);
+    expect(drawn.map((label) => label.endsWith("; "))).toEqual([true, true, false]);
+    expect(drawn.some((label) => /^[;\s]/u.test(label))).toBe(false);
   });});
 
 describe("citationPreview", () => {

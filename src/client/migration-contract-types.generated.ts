@@ -137,6 +137,7 @@
 // work.page-shape.get from Institution_server 389b5ab3 (API 1.459.0).
 // student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
 // R-189: apiVersion and componentsSha256 of student.assignment-submission-citation-styles.get, teacher.work-submission-citation-styles.get from Institution_server#2086 (API 1.480.0), before it is in main.
+// work.origin-thresholds.get and work.origin-thresholds-second.get: optional rules in the answer (Institution_server API 1.483.0, R-155).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -1605,7 +1606,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent"?: number; "thresholdPercent"?: number })[] }; headers: {  } };
+    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent"?: number; "thresholdPercent"?: number })[]; "rules"?: { "basis": "current" } | { "basis": "submission"; "changedSince": boolean } | { "basis": "unknown" } }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "work.review.post": {
@@ -5630,7 +5631,7 @@ export type MigrationOperations = {
     params: { "documentId": string };
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown" | "unknown_input"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent": number; "thresholdPercent": number })[] }; headers: {  } };
+    success: { status: 200; body: { "comparison": ({ "origin": "typed" | "assistant_inserted" | "assistant_match" | "imported_file" | "pasted_known" | "pasted_unknown" | "unknown_input"; "state": "in_line" | "for_review" | "exceeded"; "measuredPercent": number; "thresholdPercent": number })[]; "rules"?: { "basis": "current" } | { "basis": "submission"; "changedSince": boolean } | { "basis": "unknown" } }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
   "work.prep.get": {
