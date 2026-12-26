@@ -5,6 +5,8 @@ import * as entry from "./index";
 // DAN-927 (927-b1): the public names of the editor-core entry @/editor.
 // A change here is a change of the package surface and needs review.
 const PUBLIC_NAMES = [
+    // ED-POB-114: the palette and the rendered mark share one contrast calculation.
+    "markerInk",
     // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
     "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "OrderedItemV5", "ParagraphV5",
     "SchemaV5Marker", "Strike", "TableV5", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
@@ -60,6 +62,11 @@ const PUBLIC_NAMES = [
 describe("editor-core entry @/editor", () => {
   it("exposes exactly the agreed public names", () => {
     expect(Object.keys(entry).sort()).toEqual([...PUBLIC_NAMES].sort());
+  });
+
+  it("uses contrasting text on both ends of the marker palette", () => {
+    expect(entry.markerInk("#000000")).toBe("#ffffff");
+    expect(entry.markerInk("#ffffff")).toBe("#000000");
   });
 
   it("defines every public name", () => {
