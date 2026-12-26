@@ -42,9 +42,27 @@ describe("ghost text (ED-45)", () => {
     expect(ghostAt(at(1), true)?.text).toContain("Počnite pisati");
     const intro = posOf((t) => t === "Uvod");
     const after = intro + doc.nodeAt(intro)!.nodeSize;
-    expect(ghostAt(at(after + 1), true)).toEqual({ pos: after, size: 2, text: ghostText("Uvod") });
+    expect(ghostAt(at(after + 1), true)).toEqual({ pos: after, size: 2, text: ghostText("Uvod"), oneLine: true });
     const sub = posOf((t) => t === "Podnaslov");
-    expect(ghostAt(at(sub + doc.nodeAt(sub)!.nodeSize + 1), true)?.text).toBe(ghostText("Javne politike u gradu"));
+    expect(ghostAt(at(sub + doc.nodeAt(sub)!.nodeSize + 1), true)?.text).toBe(ghostText("Javne politike u gradu", true));
+  });
+
+  it("asks all its questions only where nothing stands below them", () => {
+    const ghostIn = (...below: ReturnType<typeof p>[]) => {
+      const work = schema.node("doc", null, [hd("Javne politike u gradu"), p(), ...below]);
+      const pos = work.firstChild!.nodeSize;
+      return ghostAt(EditorState.create({ doc: work, selection: TextSelection.create(work, pos + 1) }), true);
+    };
+    const all = { text: ghostText("Javne politike u gradu"), oneLine: false };
+    expect(all.text.split("\n")).toHaveLength(4);
+    expect(ghostIn()).toMatchObject(all);
+    expect(ghostIn(p(), p())).toMatchObject(all);
+    for (const below of [[p("Tekst.")], [hd("Drugo poglavlje")], [p(), schema.node("blockquote", null, [p()])]]) {
+      const ghost = ghostIn(...below);
+      expect(ghost?.oneLine).toBe(true);
+      expect(ghost?.text).toContain("„Javne politike u gradu”");
+      expect(ghost?.text).not.toContain("\n");
+    }
   });
 
   it("is absent where there is text, a selection, a nested paragraph or a text that cannot be written", () => {

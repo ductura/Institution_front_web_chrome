@@ -2,6 +2,8 @@
 // While the cursor stands in an empty top-level paragraph of a text that can be written, a quiet hint
 // in that paragraph says what the chapter around it usually holds. It is a decoration only: it never
 // enters the document, the export, the print or a submission, and it goes once the person types.
+// It takes no room on the sheet, so where something stands below the paragraph it keeps to one line;
+// the longer questions would be drawn over that content.
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -10,17 +12,17 @@ import { marksHr as t } from "./messages.hr";
 
 export const GHOST_KEY = new PluginKey("ductusGhost");
 
-/** The hint for a paragraph under a chapter with this title ("" before the first chapter). */
-export function ghostText(title: string): string {
+/** The hint for a paragraph under a chapter with this title ("" before the first chapter); `oneLine` where there is no room for the questions. */
+export function ghostText(title: string, oneLine = false): string {
   const name = title.trim();
   if (name === "") return t.ghost.start;
   if (/uvod/i.test(name)) return t.ghost.intro;
   if (/zaklju/i.test(name)) return t.ghost.conclusion;
-  return t.ghost.chapter(name);
+  return oneLine ? t.ghost.chapterLine(name) : t.ghost.chapter(name);
 }
 
 /** Where the ghost stands now and what it says, or null: the cursor alone in an empty top-level paragraph. */
-export function ghostAt(state: EditorState, editable: boolean): { pos: number; size: number; text: string } | null {
+export function ghostAt(state: EditorState, editable: boolean): { pos: number; size: number; text: string; oneLine: boolean } | null {
   const { selection, doc } = state;
   if (!editable || !selection.empty) return null;
   const $at = selection.$from;
@@ -28,7 +30,17 @@ export function ghostAt(state: EditorState, editable: boolean): { pos: number; s
   const node = $at.parent;
   if (node.type.name !== "paragraph" || node.content.size !== 0) return null;
   const pos = $at.before(1);
-  return { pos, size: node.nodeSize, text: ghostText(chapterBefore(doc, pos)) };
+  const oneLine = contentBelow(doc, pos);
+  return { pos, size: node.nodeSize, text: ghostText(chapterBefore(doc, pos), oneLine), oneLine };
+}
+
+/** Does anything other than empty paragraphs stand below the paragraph at this position? */
+function contentBelow(doc: PmNode, pos: number): boolean {
+  let below = false;
+  doc.forEach((node, offset) => {
+    if (offset > pos && !(node.type.name === "paragraph" && node.content.size === 0)) below = true;
+  });
+  return below;
 }
 
 /** The title of the chapter (a heading of level 1 or 2) the position falls under. */
@@ -47,7 +59,7 @@ export function ghostPlugin(editable: () => boolean, className: string) {
     props: {
       decorations(state) {
         const at = ghostAt(state, editable());
-        return at ? DecorationSet.create(state.doc, [Decoration.node(at.pos, at.pos + at.size, { class: className, "data-ghost": at.text })]) : null;
+        return at ? DecorationSet.create(state.doc, [Decoration.node(at.pos, at.pos + at.size, { class: className, "data-ghost": at.text, ...(at.oneLine ? { "data-ghost-line": "" } : {}) })]) : null;
       },
     },
   });
