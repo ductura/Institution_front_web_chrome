@@ -31,3 +31,11 @@
 .fileSummary span { color: var(--text); }
 .fileSummary small { display: block; margin-top: 3px; color: var(--muted); }
 .fileSummary button { justify-self: start; }
+
+.fileSummary mark {
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  color: var(--text);
+  text-decoration: underline var(--gold);
+  text-underline-offset: 0.15em;
+  border-radius: 2px;
+}
