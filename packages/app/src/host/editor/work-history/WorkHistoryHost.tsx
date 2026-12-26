@@ -5,7 +5,7 @@
 // one dialog, over the real time-machine port, and the "Usporedi predaje" request (ED-OGL-26) with the comparison of two
 // submissions over the shared comparison client. It also answers Ctrl+S
 // ("Ručna kopija", ED-OGL-20-RUCNA-KOPIJA).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { commentReturn } from "../../shared/replay-entry/entry";
@@ -16,10 +16,12 @@ import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
 import { readTeam } from "../../student/work-team/read";
-import { SubmissionCompareDialog } from "../compare/SubmissionCompareDialog";
-import { WorkHistoryDialog, type CopyReaders, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
+import { SubmissionCompareDialog } from "../compare/LazySubmissionCompareDialog";
+import type { CopyReaders, WorkHistoryDialogProps } from "./WorkHistoryDialog";
 import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
 import { ManualCopyKey } from "./ManualCopyKey";
+
+const WorkHistoryDialog = lazy(() => import("./WorkHistoryDialog").then((m) => ({ default: m.WorkHistoryDialog })));
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
@@ -35,6 +37,8 @@ export type WorkHistoryHostProps = {
 
 export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, client, canSave, saveCheckpoint }: WorkHistoryHostProps) {
   const [view, setView] = useState<"history" | "compare" | null>(null);
+  // Keep the dialog mounted after its first request: saving a named copy can outlive the window.
+  const [historyRequested, setHistoryRequested] = useState(false);
   const close = () => setView(null);
   const submitted = useLocalSubmittedIfAny();
   const mayPoint = canSave ?? submitted === false;
@@ -45,14 +49,19 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   useEffect(() => {
     if (!known) return undefined;
     const search = new URLSearchParams(window.location.search);
-    if (search.get("povijest") === "1") setView("history");
+    const openHistory = () => {
+      setHistoryRequested(true);
+      setView("history");
+    };
+    if (search.get("povijest") === "1") openHistory();
     // The Mentor card may not be mounted until its drawer opens on phones.
     const group = commentReturn(window.location.search) ? "comments"
       : search.get("usporedi") === "1" && !search.has("povijest") ? "work" : null;
     const frame = group ? window.requestAnimationFrame(() => requestPanel(group)) : null;
     const asked = (event: Event) => {
       event.preventDefault();
-      setView(event.type === WORK_COMPARE_EVENT ? "compare" : "history");
+      if (event.type === WORK_COMPARE_EVENT) setView("compare");
+      else openHistory();
     };
     document.addEventListener(WORK_HISTORY_EVENT, asked);
     document.addEventListener(WORK_COMPARE_EVENT, asked);
@@ -83,9 +92,11 @@ export function WorkHistoryHost({ documentId, assignmentId, replayHref, port, cl
   // changes are known); the teacher's editor does not mount this host, as the sample's mentor makes no copy.
   return <>
     {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
-    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
-    port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
-    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+    {historyRequested && <Suspense fallback={null}>
+      <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={view === "history"} onClose={close} onCompare={() => setView("compare")} documentId={documentId}
+        port={realPort} replayHref={replayHref} canSave={mayPoint} readers={readers}
+        {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+    </Suspense>}
     {view === "compare" ? <SubmissionCompareDialog client={realClient} documentId={documentId} assignmentId={assignmentId} replayHref={replayHref} onClose={close} /> : null}
   </>;
 }

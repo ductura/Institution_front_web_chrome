@@ -8,7 +8,7 @@
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { Button, Dialog, TextField } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -43,7 +43,7 @@ import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/w
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { Icon } from "../shell/sample-icons";
 import { ChapterCoach } from "./ChapterCoach";
-import { HistorySection } from "./HistorySection";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
@@ -720,6 +720,8 @@ export function NotebookMount({ documentId }: { documentId: string }) {
   </>;
 }
 
+const HistorySection = lazy(() => import("./HistorySection").then((m) => ({ default: m.HistorySection })));
+
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
 
 /** The sections, keyed as the left panel expects them; "Povijest dokumenta" once the work's document is known. */
@@ -734,7 +736,11 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     requirements: <Requirements />, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
     thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
-    ...(documentId ? { history: <HistorySection documentId={documentId} /> } : {}),
+    ...(documentId ? { history: (
+      <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
+        <HistorySection documentId={documentId} />
+      </Suspense>
+    ) } : {}),
   };
 }
 
