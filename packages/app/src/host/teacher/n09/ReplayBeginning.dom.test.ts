@@ -98,6 +98,7 @@ describe("the first part of a record while the rest is read", () => {
     act(() => reading().show({ document: player.documentAt(1) }));
     expect(early(host)!.getAttribute("aria-label")).toBe(m.beginningLabel);
     expect(early(host)!.textContent).toContain(m.beginningNote);
+    expect(host.querySelector("[data-replay-boundary]")).toBeNull();
     expect(early(host)!.textContent).toContain("Prva.");
     expect(early(host)!.textContent).not.toContain("Druga.");
     expect(host.querySelector("button[data-play], input[type=range], [role=dialog]")).toBeNull();
@@ -131,6 +132,7 @@ describe("the first part of a record while the rest is read", () => {
     expect(early(host)).toBeNull();
     expect(host.textContent).not.toContain("Prva.");
     expect(host.textContent).toContain(damageWords({ kind: "damaged", part: 2, parts: 2 }));
+    expect(host.querySelector("[data-replay-boundary]")).toBeNull();
     expect(host.textContent).not.toContain(messagesHr.replay.unavailable);
     expect(host.querySelector("button[data-play]")).toBeNull();
   });
