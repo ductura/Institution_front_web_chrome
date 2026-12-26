@@ -67,7 +67,7 @@ export const bibliographyStudentHr = {
   checkList: "Provjeri popis",
   listLimit: "Provjerite najviše 500 redaka odjednom.",
   listStale: "Rad je promijenjen. Ponovno provjerite popis.",
-  listNote: "Označite izvore za uvoz. Mogući navodi imaju oblik (Primjer, 2022), (Primjer i Uzorak, 2023) ili (Primjer i sur., 2024). Tekst rada i navodi ostaju nepromijenjeni.",
+  listNote: "Označite izvore za uvoz. Primjeri navoda su (Primjer, 2022), (Primjer i Uzorak, 2023: 9) i (Primjer i sur., 2024: 3–4). Tekst rada i navodi ostaju nepromijenjeni.",
   listProblem: {
     duplicate: "Naslov i godina već postoje u radu ili na popisu.",
     unrecognized: "Provjerite oblik zapisa prema primjerima.",

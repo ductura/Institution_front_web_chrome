@@ -188,3 +188,42 @@ it("never joins citation fragments across inline nodes or paragraph boundaries",
   ] });
   expect(host.textContent).toContain(t.listHint(true, 0, false));
 });
+
+it("recognizes Croatian page locators without guessing a year suffix or swallowing a note", () => {
+  const valid = ["(Primjer, 2022: 9)", "(Primjer, 2022: 3–4)", "(Primjer,\u00a02022, str.\u202f10-12)"];
+  const invalid = ["(Primjer, 2022a: 9)", "(Primjer, 2022: vidi bilješku)", "(Primjer, 2022: 5; bilješka)",
+    "(Primjer, 2022: 8–)", "(Primjer, 2022;\nPrimjer, 2022)", "(Primjer, 2022;)"];
+  const work = [...valid, ...invalid].join(" ");
+  const row = previewList(book, [], work, uuid)![0]!;
+  if ("problem" in row) throw Error(row.problem);
+  expect(row.positions.map(({ from, to }) => work.slice(from, to))).toEqual(valid);
+});
+
+it("selects just the safe citation in a group across marks, skipping ambiguous surnames and preserving page numbers", async () => {
+  const { host, editor, click, paste } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "📖 (Uzorčić i sur., 2021: 9). Usporedba (Primjer, 2022: 8;  Uzor" },
+      { type: "text", marks: [{ type: "italic" }], text: "čić i sur." },
+      { type: "text", text: ", 2021: " },
+      { type: "text", marks: [{ type: "bold" }], text: "3–4" },
+      { type: "text", text: " ; Primjer, 2022: 2)." },
+    ] },
+  ] });
+  await paste([book, article, trio.replace("Primjer", "Uzorčić").replace("2022", "2021")].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listHint(true, 2, true));
+  expect(host.textContent).toContain(t.listHint(false, 2, false));
+  const checks = host.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+  await act(async () => checks[0]!.click());
+  await act(async () => checks[2]!.click());
+  await click(t.addSelected(2));
+  expect(host.textContent).toContain(t.possibleCitation(1, 2));
+  expect(host.querySelector("mark")?.textContent).toBe("(Uzorčić i sur., 2021: 9)");
+  const doc = editor.state.doc;
+  await click(t.nextPossible);
+  expect(host.querySelector("mark")?.textContent).toBe("Uzorčić i sur., 2021: 3–4");
+  await click(t.showPossible);
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to)).toBe("Uzorčić i sur., 2021: 3–4");
+  expect(editor.state.doc).toBe(doc);
+});

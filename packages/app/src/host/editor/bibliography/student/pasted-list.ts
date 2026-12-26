@@ -53,17 +53,38 @@ function parseLine(line: string): RefRecord | null {
   return book ? { ...base, type: "book", place: book[1], publisher: book[2] } : null;
 }
 
+// Keep original UTF-16 offsets even when spacing in a pasted citation varies.
+// Reject partial groups, year suffixes and free-form notes instead of guessing.
+function citationGroup(inner: string, open: number) {
+  const members = inner.split(";");
+  const results: Array<CitationPosition & { key: string }> = [];
+  let cursor = open + 1;
+  for (const raw of members) {
+    const member = raw.trim();
+    const label = member.replace(/\s+/gu, " ");
+    const match = /^([\p{L}\p{M}’' &-]+\.?), ?(\d{4})(?:(?:: ?|, ?str\. ?)\d+(?: ?[–-] ?\d+)?)?$/u.exec(label);
+    if (!match) return [];
+    const key = authorKey(match[1]!.replace(" & ", " i "), match[2]);
+    // A standalone citation owns both parentheses. Siblings share them.
+    const from = members.length === 1 ? open : cursor + raw.indexOf(member);
+    const to = from + (members.length === 1 ? inner.length + 2 : member.length);
+    results.push({ key, from, to });
+    cursor += raw.length + 1;
+  }
+  return results;
+}
+
 // Resolve offsets in each textblock. Mark changes do not break a citation,
 // but an inline atom or a paragraph boundary must never be crossed.
 function citationPositions(work: string | Node) {
   const positions = new Map<string, CitationPosition[]>();
   function scan(text: string, start: number) {
-    for (const match of text.matchAll(/\(([\p{L}\p{M}’' \u00a0&-]+\.?),[ \t\u00a0]*(\d{4})\)/gu)) {
-      const key = authorKey(match[1]!.replace(/\s&\s/u, " i "), match[2]);
-      const hits = positions.get(key) ?? [];
-      const from = start + match.index;
-      hits.push({ from, to: from + match[0].length });
-      positions.set(key, hits);
+    for (const group of text.matchAll(/\(([^()\r\n\u2028\u2029]+)\)/gu)) {
+      for (const { key, from, to } of citationGroup(group[1]!, start + group.index)) {
+        const hits = positions.get(key) ?? [];
+        hits.push({ from, to });
+        positions.set(key, hits);
+      }
     }
   }
   if (typeof work === "string") scan(work, 0);
