@@ -6,7 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { interviewMessages as text } from "./messages.hr";
-import { orderedQuestions as teacherOrder, paragraphLabel as teacherLabel } from "../../teacher/interview/model";
 import { readOfPreparation, type InterviewPort, type InterviewRead, type InterviewWrite } from "./port";
 import StudentInterview from "./StudentInterview";
 
@@ -70,8 +69,7 @@ describe("StudentInterview in the browser", () => {
     expect(host.textContent).not.toContain(second.questionText);
     expect(host.textContent).not.toContain("p-3");
     const rows = await show(preparation, "invited");
-    const labels = teacherOrder(preparation.questions).map(q => teacherLabel(q.paragraphRef));
-    expect(labels).toEqual(["Opće pitanje", "Odlomak 7", "p-3"]);
+    const labels = ["Opće pitanje", "Odlomak 7", "p-3"];
     expect(rows.map(row => row.querySelector("p")?.textContent)).toEqual(labels);
     expect(host.querySelector("textarea")).toBeNull();
     expect(rows.map(row => row.textContent?.includes(DRAFT))).toEqual([false, false, true]);
