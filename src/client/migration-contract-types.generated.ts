@@ -6213,4 +6213,11 @@ export type MigrationOperations = {
     success: { status: 200; body: { "page": { "font": string; "size": number; "spacing": number; "margins": { "top": number; "right": number; "bottom": number; "left": number }; "numberStart": "intro" | "all" | "body"; "numberPosition": "center" | "right"; "romanFront": boolean } | null }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable" | "forbidden";
   };
+  "work.retention.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "deletionByRule": false; "retention": { "state": "not_submitted" } | { "state": "not_set" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "years"; "years": number; "starts": "created" | "closed" | "not_stated" } | { "state": "bound"; "listName": string; "listMark": string | null; "kind": "permanent" | "until_graduation" | "until_academic_year_end" } }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
 };
