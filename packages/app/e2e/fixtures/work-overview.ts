@@ -8,12 +8,13 @@ import type { ReplayFixture } from "./replay-annotations";
 /** Day, start, minutes, words: typed, put in otherwise (and how), written over, taken out. */
 type Plan = { at: string; minutes: number; type: number; put?: ["paste" | "unattributed", number]; over?: number; out?: number;
   /** What the summary says of it besides; with its own paragraph in a long work. */
-  event?: "import" | "ai-transfer" | "restore"; paragraph?: true };
+  event?: "import" | "ai-transfer" | "restore"; paragraph?: true; pasteCharacters?: number };
 const PLANS: readonly Plan[] = [
   { at: "2026-10-19T10:00", minutes: 65, type: 260 },
   { at: "2026-10-21T17:00", minutes: 85, type: 290, over: 20, out: 9 },
   { at: "2026-10-24T09:00", minutes: 40, type: 15, put: ["unattributed", 110], out: 4, event: "import" },
-  { at: "2026-11-02T18:00", minutes: 105, type: 260, put: ["paste", 90], over: 30, out: 22 },
+  // R-53: 90 invented words of 12 characters plus a space each. The later paste deliberately has a mismatched count.
+  { at: "2026-11-02T18:00", pasteCharacters: 1170, minutes: 105, type: 260, put: ["paste", 90], over: 30, out: 22 },
   { at: "2026-11-03T18:00", minutes: 60, type: 145, over: 25, out: 12 },
   { at: "2026-11-09T16:00", minutes: 95, type: 220, put: ["unattributed", 90], over: 30, out: 24, event: "ai-transfer" },
   { at: "2026-11-15T12:00", minutes: 50, type: 40, over: 20, out: 18 },
@@ -103,7 +104,7 @@ export async function overviewSummary(of = PLANS) {
   const summary = {
     summaryFormat: "ductus-process-summary-v1",
     sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: spans.length, items: spans },
-    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: plans.flatMap((p, i) => (p.put?.[0] === "paste" ? [{ at: put(i), characters: p.put[1] < 1000 ? 900 : 24_000, origin: "not_observed" }] : [])) },
+    pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: plans.flatMap((p, i) => (p.put?.[0] === "paste" ? [{ at: put(i), characters: p.pasteCharacters ?? (p.put[1] < 1000 ? 900 : 24_000), origin: "not_observed" }] : [])) },
     gaps: { evidenceKind: "observed", items: [] }, recordState: "complete",
   };
   return { summary, details: {

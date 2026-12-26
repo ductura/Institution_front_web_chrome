@@ -9,7 +9,7 @@ export const eventMessages = {
   why: "Zašto",
   how: "Kako",
   cited: "Navedeni izvori",
-  citedNote: "Izvori koje ti odlomci navode u završnoj verziji.",
+  citedNote: "Izvori koje ti odlomci navode u posljednjem provjerenom stanju rada.",
   characters: (added: number, removed: number) =>
     added || removed
       ? [added && `Dodano znakova: ${added}.`, removed && `Uklonjeno znakova: ${removed}.`].filter(Boolean).join(" ")
@@ -19,9 +19,11 @@ export const eventMessages = {
   late: (recorded: string, received: string) =>
     `Na poslužitelj je stigla naknadno. Vrijeme uređaja: ${recorded}. Vrijeme poslužitelja: ${received}.`,
   sentence: (label: string) => label.charAt(0).toLocaleUpperCase("hr") + label.slice(1).replace(/\.$/, "") + ".",
-  place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} završne verzije` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
-  gone: "Odlomak nije u završnoj verziji.",
-  goneMany: (n: number) => `Odlomaka kojih nema u završnoj verziji: ${n}.`,
+  place: ({ ordinal, chapter }: Place) => `Odlomak ${ordinal} u posljednjem provjerenom stanju rada` + (chapter ? `, poglavlje „${chapter}”` : "") + ".",
+  gone: "Odlomak nije u posljednjem provjerenom stanju rada.",
+  goneMany: (n: number) => `Odlomaka kojih nema u posljednjem provjerenom stanju rada: ${n}.`,
+  placeUnavailable: "Nema dostupnih odlomaka za provjeru mjesta promjene.",
+  sourcesUnavailable: "Nema dostupnih odlomaka za provjeru navoda.",
   noPlace: "Zapis ne navodi odlomak.",
   more: (n: number) => `Još odlomaka: ${n}.`,
   noReason: "Razlog nije zabilježen.",
@@ -30,9 +32,9 @@ export const eventMessages = {
     const label = `${messagesHr.summary.evidenceKind}: ${messagesHr.summary.evidenceKinds[kind]}.`;
     return kind === "imported" ? `${label} U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.` : label;
   },
-  sourcesTitle: "Izvori po odlomcima završne verzije",
+  sourcesTitle: "Izvori po odlomcima u posljednjem provjerenom stanju rada",
   sourcesLead: "Izvori su poredani kako se prvi put pojavljuju u radu. Odabir odlomka otvara njegovu zadnju zabilježenu promjenu.",
-  sourcesNone: "U odlomcima završne verzije nema navoda izvora.",
+  sourcesNone: "U pregledanim odlomcima nema navoda izvora.",
   sourcesLimit: "Navodi unutar tablica nisu obuhvaćeni.",
   paragraph: (ordinal: number) => `Odlomak ${ordinal}`,
 };
