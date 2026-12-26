@@ -1,0 +1,18 @@
+export const mentorHelpHr = {
+  title: "Zatražite pomoć mentora",
+  question: "Mogu li dobiti pomoć oko rada?",
+  recipient: "Primatelj",
+  scope: "Pitanje se šalje prikazanoj osobi u izravnom razgovoru povezanom s ovim radom. Poruka ne sadrži tekst rada ni procjenu napretka.",
+  send: "Pošalji pitanje",
+  retry: "Ponovi isti zahtjev",
+  preview: "Provjeri primatelja",
+  reading: "Provjeravam primatelja…",
+  sending: "Šaljem pitanje…",
+  sent: "Pitanje je poslano.",
+  none: "Za ovaj zadatak nema otvorenog mentorstva.",
+  unavailable: "Ne mogu potvrditi kome poslati pitanje.",
+  changed: "Primatelj ili mentorstvo se promijenilo. Ponovno provjerite primatelja prije slanja.",
+  failed: "Slanje nije uspjelo. Ponovno provjerite primatelja.",
+  unknown: "Slanje nije potvrđeno. Provjerite poruke prije ponavljanja zahtjeva.",
+  signedOut: "Prijava je završila.",
+};
