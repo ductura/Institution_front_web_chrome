@@ -538,3 +538,56 @@ test.describe("Mobile handover to an already open tab", () => {
     expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
   });
 });
+
+// ED-POB-110: replacing typed text with a citation changes the work, so it must survive like typing does.
+test("a pasted entry linked to typed text without the network survives a reload, once", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const editor = await open(page);
+  const typed = "(Izmisljeni, 2022: 3-4)";
+  const title = "Izmisljena ogledna knjiga";
+  await typeAtEnd(page, `Vidi ${typed} u kontekstu`);
+  await expect.poll(received(server, typed), { timeout: 30_000 }).toBe(true);
+  await page.locator('[role="tab"][data-group="sources"]').click();
+  await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+  await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+
+  await context.setOffline(true);
+  await dialog.getByRole("textbox").fill(`Izmisljeni, A. (2022). ${title}. Grad: Nakladnik.`);
+  await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+  await dialog.getByRole("button", { name: "Pregledaj povezivanje" }).click();
+  await dialog.getByRole("button", { name: "Zamijeni označeni tekst navodom" }).click();
+  await expect(dialog).toContainText("Navod je povezan s izvorom.");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const linked = (sheet: typeof editor) => sheet.locator("p").filter({ hasText: "u kontekstu" }).locator('[data-citation][data-locator="3-4"]');
+  await expect(linked(editor)).toHaveCount(1);
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  expect(received(server, title)()).toBe(false);
+
+  // Only the new page may send the waiting change.
+  let navigated = false;
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigated = true; });
+  await page.route("**/api/v1/evidence/commit", (route) => (navigated ? route.fallback() : undefined));
+  await context.setOffline(false);
+  await page.reload();
+  const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(reopened).toBeVisible({ timeout: 20_000 });
+  await expect(linked(reopened)).toHaveCount(1, { timeout: 15_000 });
+  await expect.poll(received(server, title), { timeout: 30_000 }).toBe(true);
+  await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+  const saved = textOf(server.stored.document);
+  expect(saved.split(title)).toHaveLength(2);
+  expect(saved).not.toContain(typed);
+  expect(saved).toContain("u kontekstu");
+
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    await expect(linked(await open(again))).toHaveCount(1);
+  } finally {
+    await fresh.close();
+  }
+});

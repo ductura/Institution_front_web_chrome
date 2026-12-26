@@ -27,14 +27,19 @@ for (const [width, fromWork] of [[390, false], [1440, false], [390, true]] as co
         await page.keyboard.insertText(line);
       }
       // Set a native range across the entries, independent of wrapping and pagination.
-      await editor.evaluate((sheet, entries) => {
-        const paragraphs = Array.from(sheet.querySelectorAll("p"));
-        const first = paragraphs.find(p => p.textContent?.includes(entries[0]!));
-        const last = paragraphs.find(p => p.textContent?.includes(entries.at(-1)!));
-        if (!first || !last) throw new Error("Missing bibliography fixture");
-        getSelection()!.setBaseAndExtent(first, 0, last, last.childNodes.length);
-      }, lines);
-      await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim().split(/\n+/))).toEqual(lines);
+      // The editor may redraw the paragraphs right after typing and drop the range, so set and read it together.
+      await expect(async () => {
+        const selected = await editor.evaluate((sheet, entries) => {
+          const paragraphs = Array.from(sheet.querySelectorAll("p"));
+          const first = paragraphs.find(p => p.textContent?.includes(entries[0]!));
+          const last = paragraphs.find(p => p.textContent?.includes(entries.at(-1)!));
+          if (!first || !last) throw new Error("Missing bibliography fixture");
+          getSelection()!.setBaseAndExtent(first, 0, last, last.childNodes.length);
+          return getSelection()!.toString().trim().split(/\n+/);
+        }, lines);
+        expect(selected).toEqual(lines);
+        expect(await page.evaluate(() => getSelection()?.toString().trim().split(/\n+/))).toEqual(lines);
+      }).toPass({ timeout: 5000 });
     }
     // Pagination can move page numbers when the side panel opens.
     const draftText = () => editor.evaluate((element) => {
