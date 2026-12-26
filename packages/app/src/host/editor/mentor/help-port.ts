@@ -11,10 +11,11 @@ const WRITE = "messages.conversations.post";
 const schema = migrationContracts[READ].responses["200"].content["application/json"].schema as Schema;
 const session = () => currentSession(browserMarkStore())?.tag;
 export type MentorHelpCall = ApiCall<typeof READ | typeof WRITE>;
-export type HelpOutcome = "sent" | "changed" | "signedOut" | "failed" | "unknown";
+export type HelpOutcome = "sent" | "expired" | "changed" | "signedOut" | "failed" | "unknown";
 type Missing = { kind: "none" | "signedOut" | "unavailable" };
 export type MentorHelp = Missing | {
   readonly kind: "ready";
+  readonly recipientId: string;
   readonly name: string;
   readonly message: string;
   send(): Promise<HelpOutcome>;
@@ -63,7 +64,7 @@ export async function readMentorHelp(call: MentorHelpCall, assignmentId: string,
 
     const now = Date.now();
     // The server remembers the key for one day. A late retry could become a second message.
-    if (uncertainSince !== undefined && now - uncertainSince >= 86_400_000) return "unknown";
+    if (uncertainSince !== undefined && now - uncertainSince >= 86_400_000) return "expired";
     const reply = await sendWithKey(WRITE, body, (key) => {
       // A busy tab can evict an unanswered key from the shared cache. Never replace it on retry.
       const requestKey = previousKey ??= key;
@@ -85,11 +86,13 @@ export async function readMentorHelp(call: MentorHelpCall, assignmentId: string,
   }
 
   return {
-    kind: "ready", name: shown.name, message,
+    kind: "ready", recipientId: body.participantIds[0]!, name: shown.name, message,
     send() {
       return pending ??= submit().catch(() => "unknown" as const).then((outcome) => {
         if (outcome === "failed" || outcome === "unknown") pending = undefined;
-        return uncertainSince !== undefined && outcome !== "sent" ? "unknown" : outcome;
+        // Only a transient failure leaves the old request retryable. Other outcomes
+        // close this preview so the UI can ask for a fresh recipient check.
+        return uncertainSince !== undefined && outcome === "failed" ? "unknown" : outcome;
       });
     },
   };

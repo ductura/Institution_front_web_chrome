@@ -104,14 +104,25 @@ describe("R-38 direct help", () => {
     expect(api.calls).toEqual([read, read, write, read, api.calls[2]]);
   });
 
-  it("keeps an uncertain result after expiry without writing again", async () => {
+  it("closes a lost request when the mentor changes and allows a separate read", async () => {
+    const next = { ...row, mentorId: student };
+    const api = mock(list(row), list(row), new Error(), list(next), list(next));
+    const help = await api.read();
+    if (help.kind !== "ready") throw new Error("no preview");
+    expect(await help.send()).toBe("unknown");
+    expect(await help.send()).toBe("changed");
+    expect(await api.read()).toMatchObject({ kind: "ready", recipientId: student });
+    expect(api.calls).toEqual([read, read, write, read, read]);
+  });
+
+  it("closes an expired request without writing again", async () => {
     const api = mock(list(row), list(row), new Error(), list(row));
     const help = await api.read();
     if (help.kind !== "ready") throw new Error("no preview");
     expect(await help.send()).toBe("unknown");
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86_400_000);
     try {
-      expect(await help.send()).toBe("unknown");
+      expect(await help.send()).toBe("expired");
       expect(api.calls).toEqual([read, read, write, read]);
     } finally {
       clock.mockRestore();

@@ -26,8 +26,8 @@ const logout = () => act(() => {
   endSessions(localStorage, ["demo"]);
   window.dispatchEvent(new Event("storage"));
 });
-const preview = (send: () => Promise<HelpOutcome>, name = "Iva Ogledna"): Help => ({
-  kind: "ready", name, message: t.question, send,
+const preview = (send: () => Promise<HelpOutcome>, name = "Iva Ogledna", recipientId = "mentor"): Help => ({
+  kind: "ready", recipientId, name, message: t.question, send,
 });
 
 beforeEach(() => {
@@ -66,6 +66,33 @@ describe("requesting help from a named mentor", () => {
     expect(read).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain(t.sent);
     expect(button()).toBeNull();
+  });
+
+  it.each(["changed", "expired"] as const)("retains the warning and checks again after an unconfirmed request becomes %s", async outcome => {
+    const first = vi.fn<() => Promise<HelpOutcome>>().mockResolvedValueOnce("unknown").mockResolvedValueOnce(outcome);
+    const next = vi.fn<() => Promise<HelpOutcome>>().mockResolvedValue("sent");
+    read.mockResolvedValueOnce(preview(first))
+      .mockResolvedValueOnce(preview(next, "Iva Novi Potpis"))
+      .mockResolvedValueOnce(preview(next, "Ana Ogledna", "other"));
+    await open();
+    await click();
+    await click();
+    expect(host.textContent).toContain(t[outcome]);
+    expect(button().textContent).toBe(t.preview);
+    await click();
+    expect(host.textContent).toContain(t.previous);
+    expect(host.textContent).toContain(t.blocked);
+    expect(button().textContent).toBe(t.preview);
+    await click();
+    expect(host.textContent).toContain("Ana Ogledna");
+    expect(host.textContent).toContain(t.previous);
+    expect(next).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(button().textContent).toBe(t.send);
+    await click();
+    expect(next).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain(t.sent);
+    expect(host.textContent).toContain(t.previous);
   });
 
   it("requires another preview and a separate send after the recipient changes", async () => {

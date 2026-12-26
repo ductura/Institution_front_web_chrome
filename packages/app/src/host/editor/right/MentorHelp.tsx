@@ -11,8 +11,8 @@ import { mentorHelpHr as t } from "./mentor-help-messages.hr";
 type Props = { assignmentId: string; documentId: string };
 type Preview = Extract<Help, { kind: "ready" }>;
 type State =
-  | { kind: "idle" | "reading" | "none" | "unavailable" | "signedOut" | "changed" | "failed" | "sent" }
-  | { kind: "ready" | "sending" | "unknown"; preview: Preview };
+  | { kind: "idle" | "reading" | "none" | "unavailable" | "signedOut" | "changed" | "expired" | "failed" | "sent" }
+  | { kind: "ready" | "sending" | "unknown" | "blocked"; preview: Preview };
 
 export function MentorHelp(props: Props) {
   return <HelpRequest key={JSON.stringify([props.assignmentId, props.documentId])} {...props} />;
@@ -20,6 +20,9 @@ export function MentorHelp(props: Props) {
 
 function HelpRequest({ assignmentId, documentId }: Props) {
   const [state, setState] = useState<State>({ kind: "idle" });
+  // A fresh preview must not create another request to an unconfirmed recipient,
+  // even when a later read changes the spelling of their name or their mentorship.
+  const [unconfirmed, setUnconfirmed] = useState<readonly string[]>([]);
   const busy = useRef(false);
   const session = useRef<SessionWatch | null>(null);
   const description = useId();
@@ -44,7 +47,9 @@ function HelpRequest({ assignmentId, documentId }: Props) {
     };
     const result = await readMentorHelp(call, assignmentId, documentId, t.question);
     busy.current = false;
-    if (active()) setState(result.kind === "ready" ? { kind: "ready", preview: result } : result);
+    if (!active()) return;
+    if (result.kind !== "ready") { setState(result); return; }
+    setState({ kind: unconfirmed.includes(result.recipientId) ? "blocked" : "ready", preview: result });
   };
 
   const send = async (preview: Preview) => {
@@ -53,25 +58,30 @@ function HelpRequest({ assignmentId, documentId }: Props) {
     setState({ kind: "sending", preview });
     const kind = await preview.send();
     busy.current = false;
-    if (active()) setState(kind === "unknown" ? { kind, preview } : { kind });
+    if (!active()) return;
+    if (kind === "expired" || (state.kind === "unknown" && kind === "changed")) {
+      setUnconfirmed(previous => [...previous, preview.recipientId]);
+    }
+    setState(kind === "unknown" ? { kind, preview } : { kind });
   };
 
   const { kind } = state;
   return <Details summary={t.title} onToggle={event => {
     if (event.currentTarget.open && kind === "idle") void review();
   }}>
+    {unconfirmed.length > 0 && kind !== "signedOut" && <p role="alert">{t.previous}</p>}
     {"preview" in state && <>
       <div id={description}>
         <p>{t.recipient}: <strong><bdi>{state.preview.name}</bdi></strong></p>
         <p>{state.preview.message}</p>
         <p>{t.scope}</p>
       </div>
-      <Button tone="secondary" aria-describedby={description} busy={kind === "sending"} onClick={() => void send(state.preview)}>
+      {kind !== "blocked" && <Button tone="secondary" aria-describedby={description} busy={kind === "sending"} onClick={() => void send(state.preview)}>
         {kind === "unknown" ? t.retry : t.send}
-      </Button>
+      </Button>}
     </>}
     <div role="status">{kind !== "idle" && kind !== "ready" && t[kind]}</div>
-    {(kind === "changed" || kind === "none" || kind === "unavailable" || kind === "failed") &&
+    {(kind === "changed" || kind === "expired" || kind === "blocked" || kind === "none" || kind === "unavailable" || kind === "failed") &&
       <Button tone="secondary" onClick={() => void review()}>{t.preview}</Button>}
   </Details>;
 }

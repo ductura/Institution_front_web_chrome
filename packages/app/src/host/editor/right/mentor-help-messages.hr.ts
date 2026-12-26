@@ -14,5 +14,8 @@ export const mentorHelpHr = {
   changed: "Primatelj ili mentorstvo se promijenilo. Ponovno provjerite primatelja prije slanja.",
   failed: "Slanje nije uspjelo. Ponovno provjerite primatelja.",
   unknown: "Slanje nije potvrđeno. Provjerite poruke prije ponavljanja zahtjeva.",
+  previous: "Prethodno slanje nije potvrđeno. Provjerite poruke u izravnom razgovoru.",
+  expired: "Prošla su 24 sata. Isti se zahtjev više ne može sigurno ponoviti.",
+  blocked: "Za ovu osobu već postoji nepotvrđen zahtjev. Da se poruka ne bi ponovila, slanje je zaustavljeno.",
   signedOut: "Prijava je završila.",
 };
