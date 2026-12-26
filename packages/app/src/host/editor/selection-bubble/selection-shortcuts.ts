@@ -1,5 +1,5 @@
 // ED-POB-03: use the same sentence boundaries as the selection menu. Nothing here edits a document.
-import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 import { numberedHeadings } from "../../../../../editor-core/src/outline/index.ts";
@@ -34,6 +34,27 @@ function select(view: EditorView, anchor: number, head: number) {
   return true;
 }
 
+// ProseMirror otherwise collapses a selected inline atom to a caret even with Shift held.
+// Include the next whole character, including a grapheme split across formatting marks.
+function extendNode(view: EditorView, selection: NodeSelection, forward: boolean) {
+  const edge = forward ? selection.$to : selection.$from;
+  const next = forward ? edge.nodeAfter : edge.nodeBefore;
+  if (!next?.isInline) return false;
+  let length = next.nodeSize;
+  if (next.isText) {
+    if (typeof Intl.Segmenter !== "function") return false;
+    const block = edge.parent;
+    // A one-unit break for each inline leaf preserves offsets and separates graphemes.
+    const text = block.textBetween(0, block.content.size, "", "\n");
+    const cluster = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+      .segment(text).containing(edge.parentOffset - (forward ? 0 : 1));
+    if (!cluster) return false;
+    length = cluster.segment.length;
+  }
+  return forward ? select(view, selection.from, selection.to + length)
+    : select(view, selection.to, selection.from - length);
+}
+
 export function selectionShortcuts() {
   return new Plugin({
     key: selectionShortcutsKey,
@@ -51,16 +72,25 @@ export function selectionShortcuts() {
         if (!view.editable || view.composing || event.isComposing || event.keyCode === 229 ||
             !event.shiftKey || event.altKey || event.defaultPrevented) return false;
         const selection = view.state.selection;
-        if (!(selection instanceof TextSelection) || selection.$head.parent.type.spec.code) return false;
+        if (selection.$head.parent.type.spec.code) return false;
         if (event.metaKey || event.ctrlKey) {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return false;
+          if (!(selection instanceof TextSelection) || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return false;
           const range = widen(view.state);
           if (!range) return false;
           return event.key === "ArrowUp" ? select(view, range.to, range.from) : select(view, range.from, range.to);
         }
         // Inline atoms occupy a single document unit, even if their rendered label is longer.
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return false;
-        const right = event.key === "ArrowRight";
+        if (selection instanceof NodeSelection) {
+          if (!selection.node.isInline || !selection.node.isAtom) return false;
+        } else if (!(selection instanceof TextSelection) || selection.$head.textOffset) {
+          return false;
+        }
+        if (!selection.$head.parent.isTextblock) return false;
+        const block = view.nodeDOM(selection.$head.before());
+        const rtl = block instanceof Element && getComputedStyle(block).direction === "rtl";
+        const right = (event.key === "ArrowRight") !== rtl;
+        if (selection instanceof NodeSelection) return extendNode(view, selection, right);
         const atom = right ? selection.$head.nodeAfter : selection.$head.nodeBefore;
         if (!atom?.isInline || !atom.isAtom || atom.isText) return false;
         return select(view, selection.anchor, selection.head + (right ? atom.nodeSize : -atom.nodeSize));
