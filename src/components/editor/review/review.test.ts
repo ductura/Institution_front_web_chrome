@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { knownCheckIds, runChecks, sentencesOf, withAdvice } from "./checks";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
-import { findingRange, readReviewDoc, reviewDocOf, type BlockInput } from "./model";
+import { emptyCells, findingRange, readReviewDoc, reviewDocOf, type BlockInput } from "./model";
 import { inScope, validScope } from "./scope";
 import { readRehearsal } from "../submission-rehearsal/rehearsal-model";
 import { numbersWithoutSource } from "../../../../packages/app/src/host/editor/right/pregled-tools";
@@ -132,9 +132,33 @@ describe("the checks", () => {
     expect(run([h("Sažetak"), p(words(20), "s", 1), ...base], null)).toEqual([expect.stringContaining("Sažetak ima 20 riječi")]);
     expect(run([...base, p("Ključne riječi: a, b", "k")], null)).toEqual([expect.stringContaining("Ključnih riječi je 2")]);
     expect(run([...base, p("Ključne riječi: a, b, c", "k")], null)).toEqual([]);
-    const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: false } });
+    const fig = (titled: boolean): BlockInput => ({ kind: "other", text: "", id: "t1", figure: { kind: "table", titled, sourced: true } });
     expect(run([...base, fig(false)], null)).toEqual([expect.stringContaining("Tablica nema naslov")]);
     expect(run([...base, fig(true)], null)).toEqual([]);
+  });
+
+  it("IDE-R11: a table without a source and with empty cells is advice, remembered apart for each table", () => {
+    const table = (title: string, sourced: boolean, empty: number): BlockInput =>
+      ({ kind: "other", text: "", id: `t-${title}`, figure: { kind: "table", titled: title !== "", title, sourced, empty } });
+    const image: BlockInput = { kind: "other", text: "", id: "i1", figure: { kind: "image", titled: true, sourced: false } };
+    const run = (...figures: BlockInput[]) => runChecks(reviewDocOf([p("Uvodni tekst.", "u"), ...figures]), ["str"]);
+    const both = run(table("Broj putnika", false, 2));
+    expect(rowsOf(both).map((row) => [row.severity, row.title, row.detail])).toEqual([
+      ["advisory", "Tablica", expect.stringContaining("Broj putnika — Tablica nema izvor")],
+      ["advisory", "Tablica", expect.stringContaining("Broj putnika — Praznih ćelija: 2.")],
+    ]);
+    expect(run(table("Broj putnika", true, 0), image)).toEqual([]);
+    // "Nije greška" on one finding leaves the other one, and the same finding of another table, in the list.
+    const two = run(table("Broj putnika", false, 2), table("Broj vozila", false, 0));
+    const left = splitIgnored(two, ignore([], two[0]!.key));
+    expect(left.open.map((f) => [f.blockId, f.note])).toEqual([["t-Broj putnika", "emptyCells:2"], ["t-Broj vozila", "noSource"]]);
+  });
+
+  it("IDE-R11: counts neither covered cells nor the first cell of a heading row as empty", () => {
+    const rows = [["", "2024."], ["Zagreb", " "], ["Spojeno", ""]];
+    expect(emptyCells({ rows, header: true })).toBe(2);
+    expect(emptyCells({ rows, header: false })).toBe(3);
+    expect(emptyCells({ rows, header: true, merges: [{ row: 2, column: 0, rowSpan: 1, columnSpan: 2 }] })).toBe(1);
   });
 
   it("ED-CIJELI D60: finds a claim without a source, an undefined term, a bare abbreviation and a missing transition", () => {

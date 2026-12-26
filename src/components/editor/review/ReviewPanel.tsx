@@ -34,6 +34,8 @@ export type ReviewPanelProps = DigestExtras & {
   enabledCheckIds: readonly string[] | null;
   /** The config is still being read. */
   loading?: boolean;
+  /** Called before the cursor goes to a finding: a modal window the list stands in keeps the page inert until it closes. */
+  beforeJump?: () => void;
 };
 
 const storage = (): Storage | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
@@ -45,13 +47,15 @@ export function jumpTo(editor: Editor, finding: Finding): boolean {
   if (pos === null) return false;
   const block = editor.state.doc.nodeAt(pos);
   if (!block) return false;
-  const range = findingRange(block, pos, finding);
-  editor.chain().setTextSelection(range ?? pos + 1).scrollIntoView().run();
+  // The focus comes first: ProseMirror scrolls only to a selection the page holds inside the editor.
   editor.view.focus();
+  // A table or an image holds no text position of its own: the block itself is chosen, as a click on it does.
+  if (block.isAtom) editor.chain().setNodeSelection(pos).scrollIntoView().run();
+  else editor.chain().setTextSelection(findingRange(block, pos, finding) ?? pos + 1).scrollIntoView().run();
   return true;
 }
 
-export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = false, question, wordRange }: ReviewPanelProps) {
+export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = false, question, wordRange, beforeJump }: ReviewPanelProps) {
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
@@ -106,7 +110,7 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
         onAction={({ findingId, actionId }) => {
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
-          if (actionId === ACTION_GO) jumpTo(editor, finding);
+          if (actionId === ACTION_GO) { beforeJump?.(); jumpTo(editor, finding); }
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
         }} />
       <OglNote data-review-waiting="">{t.waiting}</OglNote>

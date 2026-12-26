@@ -43,7 +43,7 @@ function tidied(t: TableState, merges: TableMerge[], fills: TableCellFill[]): Ta
 }
 
 /** Cells covered by a merge (all but its top left cell). */
-export function coveredCells(t: TableState): Set<string> {
+export function coveredCells(t: Pick<TableState, "merges">): Set<string> {
   const out = new Set<string>();
   for (const m of t.merges ?? []) {
     for (let r = m.row; r < m.row + m.rowSpan; r += 1) {

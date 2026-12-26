@@ -3,7 +3,8 @@ import { portableRecordCall, portableRecordIdFits } from "./api";
 /**
  * The portable record of a submission, the student's download (WEB-1304; plan M7.10).
  *
- * The route is student.portable-record.get of the contract. The answer is a file, not JSON, so
+ * The route is student.portable-record-second.get of the contract (R-25): the record with a signed
+ * list of files, ductura.portable-record.v2. The answer is a file, not JSON, so
  * createApi cannot carry it: portableRecordCall, in the client module that owns API paths, takes the contract's path and this module
  * reads the answer. The id must fit the contract's params before anything is sent.
  *

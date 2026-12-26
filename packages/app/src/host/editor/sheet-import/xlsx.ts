@@ -1,16 +1,17 @@
 // TABLICA-XLSX-CSV-UVOZ-WEB: reads one sheet of an .xlsx (Office Open XML) into plain cells. No library and no DOM: the
-// parts are small XML texts read with a tolerant tokenizer. What it keeps: the value Excel last calculated for a
-// formula (never the formula itself), shared and inline strings, numbers, dates (as text d.m.yyyy.), true/false and
+// parts are small XML texts read with a tolerant tokenizer. What it keeps: for a formula the value Excel last
+// calculated and the formula text (model.ts decides whether the editor can hold it), shared and inline strings, numbers, dates (as text d.m.yyyy.), true/false and
 // error values (as text). Merged ranges are split: the value stays in the first cell and the count is reported.
 // Nothing is executed and nothing outside the archive is fetched; sizes are bounded in zip.ts and by MAX_SCANNED_CELLS.
 import { openZip, ZipError, type ZipArchive, type ZipFailure } from "./zip";
 
-export type RawCell = { readonly row: number; readonly column: number; readonly value: string | number };
+/** `formula` is the text with its "=", absolute markers removed; `value` is what the file last calculated (null if none). */
+export type RawCell = { readonly row: number; readonly column: number; readonly value: string | number | null; readonly formula?: string };
 
 export type SheetNotes = {
   /** Merged ranges that were split (value kept in the first cell). */
   readonly merged: number;
-  /** Cells that held a formula; their last calculated value was imported. */
+  /** Cells that held a formula. */
   readonly formulas: number;
   /** Cells shown as a date; they became text d.m.yyyy. */
   readonly dates: number;
@@ -40,6 +41,8 @@ export type XlsxBook = {
 /** More cells than this in one sheet part (empty ones included) are refused before they are all read. */
 export const MAX_SCANNED_CELLS = 200_000;
 const MAX_SHARED_STRINGS = 200_000;
+/** Longer formula text is not looked at (the editor holds 500 characters). */
+const MAX_FORMULA_TEXT = 500;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 export function decodeXml(text: string): string {
@@ -143,6 +146,51 @@ function parseRef(ref: string): { row: number; column: number } | null {
   return column > 0 && row > 0 ? { row, column } : null;
 }
 
+const REFERENCE = /(?<![A-Za-z0-9_.$])(\$?)([A-Z]{1,3})(\$?)([0-9]{1,7})(?![A-Za-z0-9_(])/gi;
+
+function columnLetters(column: number): string {
+  let out = "";
+  for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
+  return out;
+}
+
+/**
+ * The formula moved down and right by the given distance, with the "$" markers dropped (the editor has none; the
+ * reference they fixed does not move). Texts in quotes are left alone. Null when a reference would leave the grid.
+ */
+export function moveFormula(text: string, rows: number, columns: number): string | null {
+  let lost = false;
+  const out = text.split(/("(?:[^"]|"")*")/).map((part, i) => i % 2 === 1 ? part : part.replace(REFERENCE,
+    (_whole, fixedColumn: string, letters: string, fixedRow: string, digits: string) => {
+      const column = columnNumber(letters.toUpperCase()) + (fixedColumn ? 0 : columns);
+      const row = Number(digits) + (fixedRow ? 0 : rows);
+      if (column < 1 || row < 1) lost = true;
+      return `${columnLetters(column)}${row}`;
+    })).join("");
+  return lost ? null : out;
+}
+
+type Shared = Map<string, { readonly text: string; readonly row: number; readonly column: number }>;
+
+/** The formula of one cell, or null. Array and data-table formulas are not taken: only their values make sense here. */
+function formulaOf(inner: string, at: { row: number; column: number }, shared: Shared): string | null {
+  const f = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(inner);
+  if (f === null) return null;
+  const type = attr(f[1]!, "t");
+  if (type === "array" || type === "dataTable") return null;
+  const si = type === "shared" ? attr(f[1]!, "si") : null;
+  const written = f[2] === undefined || f[2].length > MAX_FORMULA_TEXT * 6 ? "" : decodeXml(f[2]);
+  let moved: string | null = null;
+  if (written !== "" && written.length <= MAX_FORMULA_TEXT) {
+    moved = moveFormula(written, 0, 0);
+    if (si !== null) shared.set(si, { text: written, ...at });
+  } else if (written === "" && si !== null) {
+    const master = shared.get(si);
+    if (master !== undefined) moved = moveFormula(master.text, at.row - master.row, at.column - master.column);
+  }
+  return moved === null ? null : `=${moved}`;
+}
+
 function relationTargets(xml: string | null): Map<string, string> {
   const out = new Map<string, string>();
   if (xml === null) return out;
@@ -160,6 +208,7 @@ function readSheetXml(xml: string, strings: readonly string[], dates: readonly b
   let formulas = 0;
   let dateCount = 0;
   let errors = 0;
+  const shared: Shared = new Map();
   for (const m of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
     scanned += 1;
     if (scanned > MAX_SCANNED_CELLS) throw new XlsxError("too_many_cells");
@@ -194,9 +243,11 @@ function readSheetXml(xml: string, strings: readonly string[], dates: readonly b
         if (date !== null) { value = date; dateCount += 1; } else value = number;
       }
     }
-    if (hasFormula && value !== null) formulas += 1;
-    if (value === null || value === "") continue;
-    cells.push({ row: at.row, column: at.column, value });
+    if (hasFormula) formulas += 1;
+    const formula = hasFormula ? formulaOf(inner, at, shared) : null;
+    if (formula !== null) cells.push({ row: at.row, column: at.column, value, formula });
+    else if (value !== null && value !== "") cells.push({ row: at.row, column: at.column, value });
+    else if (hasFormula) cells.push({ row: at.row, column: at.column, value: null });
   }
   const merged = mergedCount(xml);
   // Inside a merged range only the first cell keeps its value (Excel does the same); the rest are dropped.
