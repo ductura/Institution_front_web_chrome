@@ -11,6 +11,7 @@ import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
 import type { ImageCrop } from "../../../../../editor-core/src/document/document/schema";
 import { cssZoomOf } from "@ductura/ui";
+import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
 
 export type ImageAvailability = { enabled: true } | { enabled: false; reason: string };
 export type LoadAttachment = (attachmentId: string) => Promise<AttachmentRead>;
@@ -239,10 +240,16 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const title = text(node.attrs.title);
     const credit = text(node.attrs.source);
     const alt = text(node.attrs.alt);
-    caption.textContent = title;
-    caption.hidden = title === "";
-    source.textContent = credit === "" ? "" : t.source(credit);
-    source.hidden = credit === "";
+    // A line being written on the sheet (caption/caption-inline.ts) keeps its words; it draws them itself when it ends.
+    const written = (place: HTMLElement) => view.editable && place.querySelector(`[${CAPTION_EDIT}]`) !== null;
+    if (!written(caption)) {
+      caption.textContent = title;
+      caption.hidden = title === "";
+    }
+    if (!written(source)) {
+      source.textContent = credit === "" ? "" : t.source(credit);
+      source.hidden = credit === "";
+    }
     // The sample: aria-label is the alternative text, else the caption, else "Slika".
     picture.setAttribute("aria-label", alt !== "" ? alt : title !== "" ? title : t.altFallback);
     const id = text(node.attrs.attachmentId);
@@ -261,7 +268,9 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     dom,
     update: (next) => { if (next.type !== node.type) return false; if (node !== next) cancel?.(); node = next; paint(); return true; },
     // The handle's own keys and gestures: ProseMirror would read a press on it as a click beside the picture.
-    stopEvent: (event) => event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type),
+    // And the keys of a caption being written belong to that line.
+    stopEvent: (event) => (event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`) !== null)
+      || (event.target === handle && /^(?:keydown|click|dblclick|contextmenu|(?:pointer|mouse|touch).*)$/u.test(event.type)),
     ignoreMutation: () => true,
     destroy: () => { grips.delete(grip); cancel?.(); run++; release(); },
   };
