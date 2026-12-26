@@ -118,6 +118,9 @@ describe("N-09 model", () => {
       expect(stepsIn([1, 2, 3, 4, 5], spans[0]!)).toEqual([1, 2]);
       expect(stepsIn([1, 2, 3, 4, 5], null)).toEqual([1, 2, 3, 4, 5]);
       expect(stepsIn([4], spans[0]!)).toEqual([]);
+      const gaps = [1, 3, 3, 5, 8].map(beforeIndex => ({ beforeIndex }));
+      expect(stepsIn([2, 5, 7], null, gaps)).toEqual([2, 3, 5, 7]);
+      expect(stepsIn([2, 5, 7], spans[0]!, gaps)).toEqual([2]);
       expect(sessionAt(spans, 3)?.number).toBe(2);
       expect(sessionAt(spans, 99)).toBeNull();
     });

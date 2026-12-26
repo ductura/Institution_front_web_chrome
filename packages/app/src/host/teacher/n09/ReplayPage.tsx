@@ -255,7 +255,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     () => portion?.steps ?? (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
     [portion, player, scoped, wholeSteps],
   );
-  const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
+  const playSteps = useMemo(() => stepsIn(steps, onlySpan, gaps), [steps, onlySpan, gaps]);
   // A session played alone waits one step before its first change. For a later session that step is the last change of
   // the session before it: the sheet is then shown as that session found it, with no change marked on it and none said,
   // so a change of the session before is never shown as the session's own.
@@ -485,28 +485,28 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
   const playNext = followingStep(playSteps, n);
-  // Only the whole work can pause between sessions. A gap isn't a session:
-  // show the checkpoint even in a fast batch, then keep playing.
-  const sessionStops = useMemo(() => {
-    if (portion || !pauseBetweenSessions || !popOpen || scoped !== null || onlySpan || repeatEnd !== null || loop !== null) return null;
-    return new Set(spans.slice(0, -1).map(s => s.last));
-  }, [portion, pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, loop, spans]);
+  // Stop on arrival at a gap, never on departure. Several gaps can share the same checked change.
+  const playbackStops = useMemo(() => {
+    const stops = new Set(gaps.map(g => g.beforeIndex));
+    if (!portion && pauseBetweenSessions && popOpen && scoped === null && !onlySpan && repeatEnd === null && loop === null) {
+      for (const span of spans.slice(0, -1)) stops.add(span.last);
+    }
+    return stops;
+  }, [gaps, portion, pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, loop, spans]);
   // Where a part starts over: before its first change, or on it when the record resumes there from another checked state.
   const loopStart = loop === null ? 0 : gaps.some((g) => g.gap === "resumed" && g.beforeIndex === loop.from) ? loop.from : loop.from - 1;
   const boundaries = useMemo(() => {
-    const indices = new Set(gaps.map(g => g.beforeIndex));
+    const indices = new Set(playbackStops);
     if (pauseAtMarks || mode !== "steady") for (const index of markAt) indices.add(index);
-    sessionStops?.forEach(index => indices.add(index));
     return indices;
-  }, [gaps, pauseAtMarks, mode, markAt, sessionStops]);
+  }, [pauseAtMarks, mode, markAt, playbackStops]);
   const review = useMemo(() => {
     if (!quick) return null;
-    const required = new Set(gaps.map(g => g.beforeIndex));
-    sessionStops?.forEach(index => required.add(index));
+    const required = new Set(playbackStops);
     if (pauseAtMarks) markAt.forEach(index => required.add(index));
     return schedule(player.total, quick, quickEvents(allChanges, histories), spans.map(s => s.last), required);
-  }, [quick, gaps, sessionStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
-  const clock = useQuickClock(review, n, quickSpeed, playing, pauseAtMarks ? markAt : null, sessionStops,
+  }, [quick, playbackStops, pauseAtMarks, markAt, player.total, allChanges, histories, spans]);
+  const clock = useQuickClock(review, n, quickSpeed, playing, pauseAtMarks ? markAt : null, playbackStops,
     setN, setPlaying, setStoppedAt);
   useEffect(() => {
     if (!playing || review) return;
@@ -541,10 +541,10 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (popOpen && pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
-      else if (sessionStops?.has(to)) setPlaying(false);
+      else if (playbackStops.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [review, change, playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, loop, loopStart, sessionStops, boundaries]);
+  }, [review, change, playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, loop, loopStart, playbackStops, boundaries]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   useEffect(() => {
     if (!playing || popOpen) return;
@@ -1310,7 +1310,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         setQuickSpeed(1);
         setQuick(seconds);
         setN(1);
-        setPlaying(true);
+        setPlaying(!gaps.some(g => g.beforeIndex === 1));
       }} />}
       {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
       <button ref={openRef} type="button" className="btn"
