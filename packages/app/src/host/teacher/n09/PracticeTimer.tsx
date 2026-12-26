@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clock, REHEARSAL_MINUTES } from "../../editor/mentor/defense-rehearsal-model";
 import { practiceTimerMessages as t } from "./practice-timer.messages.hr";
 import styles from "./PracticeTimer.module.css";
@@ -12,15 +12,23 @@ export function PracticeTimer() {
   const [left, setLeft] = useState(minutes * minute);
   const [deadline, setDeadline] = useState<number | null>(null);
   const running = deadline !== null;
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
+
+  function updateRemaining(end: number) {
+    const remaining = Math.max(0, end - performance.now());
+    // Move focus before disabling Pause, including a press between expiry and the next tick.
+    if (remaining === 0) {
+      if (document.activeElement === toggleButton.current) resetButton.current?.focus();
+      setDeadline(null);
+    }
+    setLeft(remaining);
+  }
 
   // A delayed tick catches up. Pausing keeps the fraction of a second hidden by the display.
   useEffect(() => {
     if (deadline === null) return;
-    const timer = window.setInterval(() => {
-      const remaining = Math.max(0, deadline - performance.now());
-      setLeft(remaining);
-      if (remaining === 0) setDeadline(null);
-    }, 250);
+    const timer = window.setInterval(() => updateRemaining(deadline), 250);
     return () => window.clearInterval(timer);
   }, [deadline]);
 
@@ -28,7 +36,7 @@ export function PracticeTimer() {
     if (deadline === null) {
       setDeadline(performance.now() + left);
     } else {
-      setLeft(Math.max(0, deadline - performance.now()));
+      updateRemaining(deadline);
       setDeadline(null);
     }
   }
@@ -50,10 +58,10 @@ export function PracticeTimer() {
         </label>
         <span role="timer" aria-label={t.remaining} aria-live="off">{clock(Math.ceil(left / 1000))}</span>
         <div className="izb">
-          <button type="button" disabled={left === 0} onClick={toggle}>
+          <button ref={toggleButton} type="button" disabled={left === 0} onClick={toggle}>
             {running ? t.pause : left < minutes * minute && left > 0 ? t.resume : t.start}
           </button>
-          <button type="button" onClick={() => reset(minutes)}>{t.reset}</button>
+          <button ref={resetButton} type="button" onClick={() => reset(minutes)}>{t.reset}</button>
         </div>
       </div>
       <div role="status">{left === 0 ? t.finished : ""}</div>

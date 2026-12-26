@@ -85,3 +85,24 @@ it("preserves partial seconds across pauses, resets during a run and stops on di
   expect(write).not.toHaveBeenCalled();
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("moves focus from Pause to Reset before expiry disables the focused button", () => {
+  press(t.start);
+  button(t.pause).focus();
+  advance(59_750);
+  expect(document.activeElement).toBe(button(t.pause));
+  advance(250);
+  expect(button(t.start).disabled).toBe(true);
+  expect(document.activeElement).toBe(button(t.reset));
+});
+
+it("leaves focus in the practice text when time runs out", () => {
+  const field = host.appendChild(document.createElement("textarea"));
+  press(t.start);
+  button(t.pause).focus();
+  advance(59_750);
+  field.focus();
+  advance(250);
+  expect(status()).toBe(t.finished);
+  expect(document.activeElement).toBe(field);
+});
