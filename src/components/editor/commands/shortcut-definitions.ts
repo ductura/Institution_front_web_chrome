@@ -37,6 +37,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
   { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
+  { id: "pastePlain", group: "writing", label: "Zalijepi kao običan tekst", keys: "Mod+Shift+V", writes: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
   { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },

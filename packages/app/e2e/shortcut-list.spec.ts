@@ -117,6 +117,16 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.type("Koso");
     await expect(page.locator(".ProseMirror em", { hasText: "Koso" })).toBeVisible();
   },
+  pastePlain: async (page) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob(["<p><strong>ZalijepljenoObično</strong></p>"], { type: "text/html" }),
+      "text/plain": new Blob(["ZalijepljenoObično"], { type: "text/plain" }),
+    })]));
+    await page.keyboard.press("Control+Shift+V");
+    await expect(page.locator(".ProseMirror")).toContainText("ZalijepljenoObično");
+    await expect(page.locator(".ProseMirror strong", { hasText: "ZalijepljenoObično" })).toHaveCount(0);
+  },
   underline: async (page) => {
     await page.keyboard.press("Control+/");
     await expect(list(page).getByText("Podcrtano", { exact: true })).toBeVisible();
