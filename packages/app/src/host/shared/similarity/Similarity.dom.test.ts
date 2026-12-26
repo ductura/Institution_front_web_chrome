@@ -5,7 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SimilarityRead, SimilarityState } from "../../../../../../src/client/work-similarity";
-import { REPORT } from "./fixture";
+import { A, EXCLUSION, REPORT } from "./fixture";
+import type { SimilarityPort } from "./port";
 import { similarityMessages as t } from "./messages.hr";
 import SimilarityCheck from "./SimilarityCheck";
 import SimilarityLink from "./SimilarityLink";
@@ -14,15 +15,18 @@ import SimilarityLink from "./SimilarityLink";
 
 const ready = (value: SimilarityState): SimilarityRead => ({ kind: "ready", value });
 const DRAFT = { revision: 2, submitted: false } as const;
-const DONE = ready({ state: "done", ...DRAFT, report: REPORT });
+const SHARE = { percent: REPORT.percent, matchedWords: REPORT.matchedWords };
+const DONE = ready({ state: "done", ...DRAFT, report: REPORT, exclusions: [], share: SHARE });
+const LESS = { percent: 0, matchedWords: 0 };
+const WITHOUT = ready({ state: "done", revision: 2, submitted: true, report: REPORT, exclusions: [EXCLUSION], share: LESS });
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 
-async function show(reads: SimilarityRead[], role: "student" | "teacher" = "student", start = vi.fn(async () => "started" as const)) {
+async function show(reads: SimilarityRead[], role: "student" | "teacher" = "student", start = vi.fn(async () => "started" as const), writes: Partial<SimilarityPort> = {}) {
   const read = vi.fn(async () => (reads.length > 1 ? reads.shift()! : reads[0]!));
-  await act(async () => { root.render(h(SimilarityCheck, { port: { read, start }, documentId: "rad-1", role })); });
+  await act(async () => { root.render(h(SimilarityCheck, { port: { read, start, exclude: vi.fn(), restore: vi.fn(), ...writes }, documentId: "rad-1", role })); });
   return { read, start };
 }
 const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label)!;
@@ -91,15 +95,76 @@ describe("the report", () => {
     expect(host.querySelectorAll("[id^=mjesto-]")).toHaveLength(2);
   });
   it("says so when nothing was found", async () => {
-    await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, percent: 0, matchedWords: 0, matches: [], sources: [] } })], "teacher");
+    await show([ready({ state: "done", ...DRAFT, report: { ...REPORT, percent: 0, matchedWords: 0, matches: [], sources: [] }, exclusions: [], share: LESS })], "teacher");
     expect(host.textContent).toContain(t.empty);
     expect(host.querySelector("[data-only-you]")).toBeNull();
   });
 });
 
+describe("leaving a source out of the share", () => {
+  const type = (box: HTMLTextAreaElement | HTMLSelectElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), "value")!.set!.call(box, value);
+    box.dispatchEvent(new Event(box instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+  });
+  const form = () => host.querySelector("[data-similarity-chosen] [role=group]")!;
+
+  it("asks the teacher for a reason, sends it once and shows the new share with the first one", async () => {
+    const exclude = vi.fn(async () => "ok" as const);
+    await show([DONE, WITHOUT], "teacher", undefined, { exclude });
+    await click(button(t.exclude));
+    await click(button(t.excludeConfirm));
+    expect(form().querySelector("[role=alert]")).not.toBeNull();
+    expect(exclude).not.toHaveBeenCalled();
+    await type(form().querySelector("select")!, "assignment_template");
+    await click(button(t.excludeConfirm));
+    expect(exclude).not.toHaveBeenCalled();
+    await type(form().querySelector("textarea")!, " Rečenica je iz zadatka. ");
+    await click(button(t.excludeConfirm));
+    expect(exclude).toHaveBeenCalledExactlyOnceWith("rad-1", A, "assignment_template", "Rečenica je iz zadatka.");
+    const notice = host.querySelector("[data-similarity-notice]")!;
+    expect(notice.textContent).toBe(t.excludedDone(0));
+    expect(document.activeElement).toBe(notice);
+    expect(host.querySelector("[data-similarity-before]")?.textContent).toBe(t.before(37.5, 1));
+    expect(host.querySelector("[data-similarity-excluded]")?.textContent).toContain("Rečenica je iz zadatka.");
+    // Its places are no longer marked until the source is chosen.
+    expect(host.querySelectorAll("[id^=mjesto-]")).toHaveLength(1);
+    await click(button("Zašto građani čekaju autobus"));
+    expect(host.querySelector("[data-similarity-chosen]")?.textContent).toContain(t.isExcluded);
+  });
+  it("keeps what was written when the server refuses", async () => {
+    await show([DONE], "teacher", undefined, { exclude: async () => "unavailable" });
+    await click(button(t.exclude));
+    await type(form().querySelector("select")!, "other");
+    await type(form().querySelector("textarea")!, "Razlog.");
+    await click(button(t.excludeConfirm));
+    expect(form().querySelector("[role=alert]")).not.toBeNull();
+    expect(form().querySelector("textarea")!.value).toBe("Razlog.");
+  });
+  it("takes a source back with a reason and keeps the record of it", async () => {
+    const { excludedBy: restoredBy, excludedAt: restoredAt } = EXCLUSION;
+    const back = ready({ state: "done", revision: 2, submitted: true, report: REPORT, share: SHARE,
+      exclusions: [{ ...EXCLUSION, restoration: { text: "Ipak nije iz zadatka.", restoredBy, restoredAt } }] });
+    const restore = vi.fn(async () => "ok" as const);
+    await show([WITHOUT, back], "teacher", undefined, { restore });
+    await click(button(t.restore));
+    await type(host.querySelector("[data-similarity-excluded] textarea")!, "Ipak nije iz zadatka.");
+    await click(button(t.restoreConfirm));
+    expect(restore).toHaveBeenCalledExactlyOnceWith("rad-1", EXCLUSION.exclusionId, "Ipak nije iz zadatka.");
+    expect(host.querySelector("[data-similarity-notice]")?.textContent).toBe(t.restoredDone(37.5));
+    expect(host.querySelector("details")?.textContent).toContain("Ipak nije iz zadatka.");
+    expect(host.querySelector("[data-similarity-before]")).toBeNull();
+  });
+  it("shows the student the same record without the means to change it", async () => {
+    await show([WITHOUT]);
+    expect(host.querySelector("[data-similarity-excluded]")?.textContent).toContain("Vesna Lukić");
+    expect(button(t.exclude)).toBeUndefined();
+    expect(button(t.restore)).toBeUndefined();
+  });
+});
+
 it("the link stands only where the check exists", async () => {
   for (const [value, shows] of [[{ state: "off" }, false], [{ state: "not_submitted" }, false], [{ state: "none", ...DRAFT }, true]] as const) {
-    const port = { read: async () => ready(value), start: vi.fn() };
+    const port = { read: async () => ready(value), start: vi.fn(), exclude: vi.fn(), restore: vi.fn() };
     await act(async () => { root.render(h(SimilarityLink, { documentId: "rad-1", port, children: "ulaz" })); });
     expect(host.textContent).toBe(shows ? "ulaz" : "");
   }

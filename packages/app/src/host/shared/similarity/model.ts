@@ -1,6 +1,6 @@
 // PODUDARNOST: what the report page shows, computed from the report alone. Pure: no I/O and no clock.
 // The share always is the server's number; a filter changes only what is marked, never the share.
-import type { SimilarityMatch, SimilarityReport, SimilaritySource } from "../../../../../../src/client/work-similarity";
+import type { SimilarityExclusion, SimilarityMatch, SimilarityReport, SimilaritySource } from "../../../../../../src/client/work-similarity";
 
 export const CATEGORIES = ["uncited", "cited-without-quotes", "own-earlier", "correctly-cited"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -51,9 +51,16 @@ export function numbered(report: SimilarityReport): { readonly sources: readonly
   return { sources, places };
 }
 
-export const shown = (places: readonly Place[], filter: Filter): readonly Place[] =>
+export const NONE: ReadonlySet<string> = new Set();
+/** The sources that are out of the share now; a restored one counts again. */
+export const excludedNow = (exclusions: readonly SimilarityExclusion[]): ReadonlySet<string> =>
+  new Set(exclusions.filter(({ restoration }) => restoration === null).map(({ source }) => source.id));
+
+/** The places to mark. Those of an excluded source are marked only when that source is chosen. */
+export const shown = (places: readonly Place[], filter: Filter, excluded: ReadonlySet<string> = NONE): readonly Place[] =>
   places.filter((place) =>
-    (filter.category === null || place.category === filter.category)
+    (filter.sourceId !== null || !excluded.has(place.sourceId))
+    && (filter.category === null || place.category === filter.category)
     && (filter.sourceId === null || place.sourceId === filter.sourceId)
     && place.words >= filter.minWords);
 

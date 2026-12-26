@@ -9,7 +9,7 @@ import type { SimilarityRead, SimilarityStart } from "../../../../../../src/clie
 import { visiblePoll } from "../visible-poll";
 import { similarityMessages as t } from "./messages.hr";
 import type { SimilarityPort } from "./port";
-import SimilarityReport from "./SimilarityReport";
+import SimilarityReport, { type SourceActions } from "./SimilarityReport";
 import styles from "./similarity.module.css";
 
 const POLL = { baseMs: 3_000, maxMs: 15_000 } as const;
@@ -57,6 +57,17 @@ export default function SimilarityCheck({ port, documentId, role, onSignedOut }:
     if (live.current) setAsked(false);
   };
 
+  // The server decides who may write (C-23); the student is not offered it. The new record is read before the answer is said.
+  const written = async (sent: ReturnType<SimilarityPort["exclude"]>) => {
+    const outcome = await sent;
+    if (outcome === "signedOut") setRead({ kind: "signedOut" }); else if (outcome === "ok" || outcome === "conflict") await load();
+    return outcome;
+  };
+  const actions: SourceActions | null = role === "student" ? null : {
+    exclude: (sourceId, reason, text) => written(port.exclude(documentId, sourceId, reason, text)),
+    restore: (exclusionId, text) => written(port.restore(documentId, exclusionId, text)),
+  };
+
   if (read === null || read.kind === "signedOut") return <PageState kind="loading" label={t.loading} />;
   // The student's page has already found the work as their own: what is missing is a saved text.
   if (read.kind === "notFound") return <PageState kind="empty" text={role === "student" ? t.nothingSaved : t.notFound} />;
@@ -67,7 +78,7 @@ export default function SimilarityCheck({ port, documentId, role, onSignedOut }:
   const failure = problem !== null && <p role="alert" className={styles.problem}>{problem === "wait" ? t.wait : t.startFailed}</p>;
   const button = (label: string, main: boolean) => <button type="button" className={main ? styles.main : styles.act} disabled={asked} onClick={() => void start()}>{asked ? t.starting : label}</button>;
   const own = role === "student" && !state.submitted && <p className={styles.note} data-only-you="">{t.onlyYou}</p>;
-  if (state.state === "done") return <>{own}<SimilarityReport report={state.report} documentId={documentId} />{failure}</>;
+  if (state.state === "done") return <>{own}<SimilarityReport report={state.report} exclusions={state.exclusions} share={state.share} documentId={documentId} actions={actions} />{failure}</>;
   return <div className={styles.waiting} data-similarity-state={state.state}>
     {state.state === "running" ? <p role="status" className={styles.running}>{t.running}</p> : <>
       <p role="status">{state.state === "unreadable" ? t.unreadable[state.reason] : t[state.state]}</p>

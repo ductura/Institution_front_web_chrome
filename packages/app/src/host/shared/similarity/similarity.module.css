@@ -67,13 +67,23 @@
 .around{color:#6b6962}
 .open{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--main-btn);color:var(--main-btn-ink);font-weight:600;text-decoration:none}
 .open:hover{background:var(--main-btn-h)}
-.sources h2{font:600 var(--fs-ui)/1.5 var(--ff-ui)}
 .sources h2 span{color:var(--ink-3);font-weight:400}
 .sources ol{margin:6px 0 10px;padding:0;list-style:none}
 .sources li{border-bottom:1px solid var(--line);background:linear-gradient(var(--accent),var(--accent)) 0 100%/calc(var(--n)*1%) 2px no-repeat}
 .sources button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;min-height:56px;padding:10px 0;border:0;background:none;font:inherit;text-align:left}
 .sources button:hover .name{text-decoration:underline;text-underline-offset:.25em}
 .sources button[aria-pressed=true] .name{font-weight:600}
+.sources h2,.excluded h2{font:600 var(--fs-ui)/1.5 var(--ff-ui)}
+.excluded h2 span{color:var(--ink-3);font-weight:400}
+.excluded ul{margin:6px 0 0;padding:0;list-style:none}
+.excluded li{padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.excluded li p{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.excluded li small{display:block;color:var(--ink-3);font-size:var(--fs-sm)}
+.excluded .act{text-align:left}
+.excluded summary{display:list-item;min-height:44px;padding:10px 0;cursor:pointer}
+.reason{display:grid;gap:12px;padding:12px 0}
+.reason p{margin:0}
+.done{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--well);font-weight:500}
 .name small{display:block;color:var(--ink-3);font-size:var(--fs-sm);font-weight:400}
 .part{font-variant-numeric:tabular-nums}
 
@@ -98,7 +108,7 @@
   .length select{max-width:150px}
 }
 @media print{
-  .tools,.map,.actions,.open{display:none}
+  .tools,.map,.actions,.open,.reason,.done{display:none}
   .columns{display:block}
   .side{position:static;max-height:none;overflow:visible}
   .sheet{padding:0;box-shadow:none}

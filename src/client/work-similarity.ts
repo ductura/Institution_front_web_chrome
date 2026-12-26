@@ -8,6 +8,11 @@ export type SimilarityReport = Extract<SimilarityState, { state: "done" }>["repo
 export type SimilarityMatch = SimilarityReport["matches"][number];
 export type SimilaritySource = SimilarityReport["sources"][number];
 
+export type SimilarityDone = Extract<SimilarityState, { state: "done" }>;
+/** A source the teacher left out of the share, with the reason; the student reads the same record. */
+export type SimilarityExclusion = SimilarityDone["exclusions"][number];
+export type SimilarityExclusionReason = SimilarityExclusion["reason"];
+
 export type SimilarityRead =
   | { readonly kind: "ready"; readonly value: SimilarityState }
   | { readonly kind: "signedOut" | "notFound" | "unavailable" };
@@ -32,6 +37,13 @@ export async function startSimilarity(documentId: string, options?: ApiOptions):
     return "unavailable";
   }
 }
+
+/** Leaves a source out of the share. The answer is given as it is: what may be said after a write is decided by the page. */
+export const excludeSimilaritySource = (documentId: string, sourceId: string, reason: SimilarityExclusionReason, text: string, options?: ApiOptions) =>
+  createApi(options)("work.similarity-exclusions.post", { params: { documentId }, query: undefined, body: { sourceId, reason, text } });
+
+export const restoreSimilaritySource = (documentId: string, exclusionId: string, text: string, options?: ApiOptions) =>
+  createApi(options)("work.similarity-exclusion-restore.post", { params: { documentId, exclusionId }, query: undefined, body: { text } });
 
 /** The kept copy of a source, opened at the passage marked red. The server answers it with a sandbox of its own. */
 export function similarityCopyHref(documentId: string, sourceId: string, copy: NonNullable<SimilarityMatch["copy"]>): string {

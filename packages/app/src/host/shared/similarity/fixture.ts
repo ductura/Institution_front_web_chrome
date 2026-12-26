@@ -1,5 +1,5 @@
 // An invented report for the tests of this folder: one place with a changed word, one correctly cited, one overlap.
-import type { SimilarityReport } from "../../../../../../src/client/work-similarity";
+import type { SimilarityExclusion, SimilarityReport } from "../../../../../../src/client/work-similarity";
 
 const FIRST = "Građani rjeđe koriste autobus jer kasni";
 const SECOND = "Zasebna traka skraćuje put";
@@ -27,4 +27,11 @@ export const REPORT: SimilarityReport = {
   ],
   notCompared: [{ kind: "bibliography", start: list, end: TEXT.length }],
   internet: { passages: 9, notSearched: 2, pages: 31, wholeWeb: true },
+};
+
+export const EXCLUSION: SimilarityExclusion = {
+  exclusionId: "7b6a5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c51",
+  source: { id: A, title: "Zašto građani čekaju autobus", url: "https://vijesti.example.invalid/a" },
+  reason: "assignment_template", text: "Rečenica je iz zadatka.",
+  excludedBy: { name: "Vesna Lukić", role: "teacher" }, excludedAt: "2026-11-02T09:00:00.000Z", restoration: null,
 };

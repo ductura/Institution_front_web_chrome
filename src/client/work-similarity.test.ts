@@ -1,7 +1,7 @@
 // PODUDARNOST: the reads of the similarity check over a stand-in transport, and the two addresses the page links to.
 import { describe, expect, it, vi } from "vitest";
 
-import { readSimilarity, similarityCopyHref, sourceAddress, startSimilarity } from "./work-similarity";
+import { excludeSimilaritySource, readSimilarity, restoreSimilaritySource, similarityCopyHref, sourceAddress, startSimilarity } from "./work-similarity";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 
 type Vector = { route: string; name: string; response: { status: number; body?: unknown; headers?: Record<string, string> } };
@@ -27,6 +27,12 @@ describe("work-similarity", () => {
     expect(await readSimilarity("rad-1", options({ status: 200, body: { state: "done" } }))).toEqual({ kind: "unavailable" });
     expect(await startSimilarity("rad-1", options({ status: 202 }))).toBe("started");
     expect(await startSimilarity("rad-1", answer(503, "unavailable"))).toBe("unavailable");
+  });
+  it("sends an exclusion and its restoration as agreed", async () => {
+    const good = (route: string) => options(of(route).find(({ response }) => response.status < 300)!.response);
+    expect(await excludeSimilaritySource("rad-1", "1f43cecceb48b245", "other", "Razlog.", good("work.similarity-exclusions.post"))).toMatchObject({ ok: true, status: 201 });
+    const id = "7b6a5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c51";
+    expect(await restoreSimilaritySource("rad-1", id, "Razlog.", good("work.similarity-exclusion-restore.post"))).toMatchObject({ ok: true, status: 200 });
   });
   it("opens the copy at its place and keeps the text directive of a fragment", () => {
     expect(similarityCopyHref("a/b", "0123456789abcdef", { part: "pdf", fragment: "page=4" })).toBe("/api/v1/works/a%2Fb/similarity/sources/0123456789abcdef?part=pdf#page=4");
