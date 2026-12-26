@@ -29,10 +29,11 @@ export function tourSeen(key: string, storage: Store): boolean {
 
 /** Written only by finishing or skipping: a tour closed with Esc comes back next time. */
 export function markTourSeen(key: string, storage: Store): void {
-  seenHere.add(key);
   try {
     storage().setItem(key, "1");
-  } catch { /* Kept for this page only. */ }
+    // A later device reset must also take effect without reloading the page.
+    seenHere.delete(key);
+  } catch { seenHere.add(key); }
 }
 
 /**
@@ -58,28 +59,30 @@ export function useEditorTour(scope: string | null) {
     const tracker = trackTourProgress(key);
     tracking.current = tracker;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let booted: MutationObserver | undefined;
-    const start = () => {
+    let waiting: Element | null = null;
+    // The local journal can enable an already mounted sheet. Until the delay
+    // expires, a replacement or a loss of editability invalidates the timer.
+    const ready = () => {
+      const sheet = document.querySelector(EDITOR_SHEET);
+      if (sheet === waiting) return;
+      clearTimeout(timer);
+      waiting = sheet;
+      if (!sheet) return;
       timer = setTimeout(() => {
+        booted.disconnect();
         if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
           const remaining = tracker.remaining();
           if (remaining.length) setSteps(remaining);
         }
       }, TOUR_DELAY_MS);
     };
-    if (document.querySelector(EDITOR_SHEET) !== null) start();
-    else {
-      booted = new MutationObserver(() => {
-        if (document.querySelector(EDITOR_SHEET) === null) return;
-        booted?.disconnect();
-        start();
-      });
-      booted.observe(document.body, { childList: true, subtree: true });
-    }
+    const booted = new MutationObserver(ready);
+    booted.observe(document.body, { childList: true, subtree: true, attributeFilter: ["contenteditable"] });
+    ready();
     return () => {
       tracker.stop();
       tracking.current = null;
-      booted?.disconnect();
+      booted.disconnect();
       clearTimeout(timer);
     };
   }, [key]);

@@ -71,6 +71,43 @@ describe("useEditorTour by itself", () => {
     expect(seen.at(-1)).toBe(true);
   });
 
+  it("starts the delay when an existing sheet becomes writable without a DOM insertion", async () => {
+    const sheet = document.querySelector(".ProseMirror")!;
+    sheet.setAttribute("contenteditable", "false");
+    await mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.open).toBe(false);
+    await act(async () => { sheet.setAttribute("contenteditable", "true"); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.open).toBe(true);
+  });
+
+  it("cancels the delay when writing is interrupted and gives the replacement sheet its own delay", async () => {
+    await mount();
+    const sheet = document.querySelector(".ProseMirror")!;
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS - 1); });
+    await act(async () => { sheet.remove(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.open).toBe(false);
+    await act(async () => { document.body.append(sheet.cloneNode()); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS - 1); });
+    expect(guide.open).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(guide.open).toBe(true);
+  });
+
+  it("honours a device reset after the skip was saved successfully", async () => {
+    const owner = "7".repeat(64);
+    await mount(owner);
+    act(() => guide.start());
+    act(() => guide.close("skip"));
+    act(() => root!.unmount());
+    localStorage.clear();
+    await mount(owner);
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
   it("does not open and is not marked seen when the student is already in the sheet", async () => {
     await mount();
     document.querySelector<HTMLElement>(".ProseMirror")!.focus();
@@ -173,6 +210,20 @@ describe("useEditorTour by itself", () => {
     await mount();
     await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
     expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
+  it("keeps a skip for this page when the device refuses the write", async () => {
+    const owner = "8".repeat(64);
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      await mount(owner);
+      act(() => guide.start());
+      act(() => guide.close("skip"));
+      act(() => root!.unmount());
+      await mount(owner);
+      await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+      expect(guide.open).toBe(false);
+    } finally { blocked.mockRestore(); }
   });
 
   it("shortens the automatic guide even with storage blocked", async () => {
