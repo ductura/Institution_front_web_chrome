@@ -23,6 +23,7 @@ import { selectedRange, selectInBlock } from "@/components/teacher/selection";
 import { useProcessSummary } from "@/components/teacher/SummaryCard";
 import { useComments } from "@/components/teacher/TeacherComments";
 import { commentDrafts } from "../comments/comment-drafts";
+import { useUnsentSource } from "../unsent/unsent-source";
 import TeacherComments, { type BankInsertion } from "../comments/TeacherCommentsPanel";
 import ProposalsPanel from "../proposals/ProposalsPanel";
 import { TextElementsView } from "../text-elements/TextElements";
@@ -270,6 +271,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const comments = useComments(documentId, current, !stopped);
   const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
   const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
+  useUnsentSource(forms.held);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
   const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";

@@ -12,6 +12,7 @@ import {
   isKept,
   isPersonalNote,
   KEPT_AFTER_SIGN_OUT,
+  TEACHER_COPY_KEY_PREFIX,
   KEPT_NOTES_PREFIX,
   PERSONAL_NOTES,
 } from "./device-forget";
@@ -106,12 +107,13 @@ const notesOf = (store: ReturnType<typeof memory>) => [...store.data.keys()].fil
 describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
   it("removes the person's keys, puts the notes aside under the owner and keeps display settings, exit copies and other apps' keys", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
-    const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
+    const teacherCopy = `${TEACHER_COPY_KEY_PREFIX}s-1:1`;
+    const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, teacherCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
     const tab = memory(["ductura.editor.edit-place.rad-1", "ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
-    expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
+    expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, teacherCopy, ...OTHER, ...aside].sort());
     // Nothing of the tab's own storage stays after a sign-out, not even a setting.
     expect([...tab.data.keys()]).toEqual(["nesto-drugo"]);
   });

@@ -1,0 +1,15 @@
+export const unsentHr = {
+  title: "Tekst koji niste poslali",
+  offer: "Prijava je završila dok ste pisali. Tekst se čuva na ovom uređaju sedam dana i vidite ga samo Vi.",
+  kept: "Tekst koji ste upisali čuva se na ovom uređaju. Dobit ćete ga natrag kad se ponovno prijavite.",
+  lost: "Tekst koji ste upisali nije bilo moguće sačuvati na ovom uređaju.",
+  field: "Tekst",
+  comment: "Komentari uz rad",
+  restore: "Vrati u polja",
+  copy: "Stavi u međuspremnik",
+  remove: "Ukloni tekst",
+  copied: "Tekst je u međuspremniku.",
+  notCopied: "Stavljanje u međuspremnik nije uspjelo. Označite tekst i prenesite ga sami.",
+  restored: "Tekst je vraćen u polja.",
+  left: "Za preostali tekst na ovoj stranici nema praznog polja. Prenesite ga na pravo mjesto.",
+} as const;

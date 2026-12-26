@@ -33,7 +33,7 @@ export function NewAnnouncement({ courses }: Courses) {
   const course = courses.find(c => c.id === chosen) ?? courses[0];
   const selected = course?.id;
   // The dialog unmounts on close. Keep drafts on this page, not in browser storage.
-  const { draftKey, draft, setDraft } = useAnnouncementDraft(selected);
+  const { draftKey, draft, setDraft } = useAnnouncementDraft(selected, undefined, { courseName: course?.name });
   const resume = Boolean(draft.title.trim() || draft.body.trim());
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
