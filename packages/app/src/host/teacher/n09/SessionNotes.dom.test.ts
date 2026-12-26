@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { NoteInput, NoteRow, NoteSendOutcome, NotesOutcome, SessionNotesPort } from "@/client/session-notes";
 
+import { trackMessages as tm } from "./messages.hr";
 import { SessionNote, SessionNotes, SessionNotesState } from "./SessionNotes";
 import { sessionNotesMessages as t } from "./session-notes.messages.hr";
 
@@ -102,6 +103,22 @@ describe("the student's words beside a session", () => {
     expect(document.querySelector("[data-session-note]")!.textContent).toContain("Iz druge kartice");
     await save();
     expect([m.sent, document.querySelector("[role=alert]")!.textContent]).toEqual([[], t.failed.changed]);
+  });
+
+  it("asks before it closes over unsaved words, and closes at once when nothing was typed", async () => {
+    await mount(memory().port, true);
+    await press(t.actionOf(t.add, 2));
+    await press(t.cancel);
+    expect(document.querySelector("dialog")).toBeNull();
+    await press(t.actionOf(t.add, 2));
+    await type("Moja misao");
+    await press(t.cancel);
+    await press(tm.dialogGoOn);
+    expect(document.activeElement).toBe(document.querySelector("textarea"));
+    expect(document.querySelector("textarea")!.value).toBe("Moja misao");
+    await press(tm.dialogClose);
+    await press(tm.dialogDiscard);
+    expect(document.querySelector("dialog")).toBeNull();
   });
 
   it("asks for something to save, and does not pretend a note can be emptied", async () => {

@@ -4,12 +4,14 @@ import { compareMessages as m } from "./compare.messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 
 /** What "Usporedi verzije" compares: the ends of two sessions, and one chapter of them at a time. */
-export function CompareControls({ spans, first, second, firstLabel, secondLabel, onFirst, onSecond, chapters, chapter, onChapter, onlyChanged, onOnlyChanged, coverChanged, firstLater, gap }: {
+export function CompareControls({ spans, first, second, firstLabel, secondLabel, onFirst, onSecond, chapters, chapter, onChapter, onlyChanged, onOnlyChanged, coverChanged, firstLater, gap, level }: {
   spans: readonly SessionSpan[]; first: number | null; second: number | null; firstLabel: string; secondLabel: string;
   onFirst: (span: SessionSpan) => void; onSecond: (span: SessionSpan) => void;
   chapters: readonly ChapterDifference[]; chapter: ChapterDifference | null; onChapter: (chapter: ChapterDifference | null) => void;
   onlyChanged: boolean; onOnlyChanged: (on: boolean) => void;
   coverChanged: boolean; firstLater: boolean; gap: boolean;
+  /** R-61: how the changes between the two are known; null when that is not one answer for all, absent when nothing lies between. */
+  level?: string | null | undefined;
 }) {
   const changed = chapters.filter((c) => c.changed);
   const shown = chapter ? [chapter] : chapters;
@@ -59,6 +61,7 @@ export function CompareControls({ spans, first, second, firstLabel, secondLabel,
         </label>
       </>}
       <p role="status">{status}</p>
+      {level !== undefined && <p>{level ?? m.levels}</p>}
       {first !== null && second !== null && <p>{m.explanation}</p>}
       {formulas.length > 0 && <details className={styles.formulas}>
         <summary>{m.formulaChanges}</summary>

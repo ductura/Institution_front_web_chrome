@@ -6,7 +6,7 @@
 // of the prototype, aria-disabled instead of disabled, and a backdrop click that closes PD-3 (R-30).
 // PIL-K-IZJAVA-VRATA: the declaration is read from the server (student.declaration-third.get), never from this
 // browser; a failed read keeps sending closed, and the server's 409 declaration_required is a warning.
-import { Button, Dialog, StepCheck, StepSpinner } from "@ductura/ui";
+import { Button, Dialog, RowAction, StepCheck, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { RetentionNotice } from "./RetentionNotice";
@@ -40,17 +40,24 @@ import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
 /** A click on the backdrop (outside the dialog's box) closes it (R-30), unless a submission is on its way. */
 function useBackdropClose(root: React.RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
+  const pressedInside = useRef(false);
   useEffect(() => {
     const dialog = root.current?.querySelector("dialog");
     if (!active || !dialog) return;
-    const click = (event: MouseEvent) => {
-      if (event.target !== dialog) return;
+    const beside = (event: MouseEvent) => {
+      if (event.target !== dialog) return false;
       const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (!inside) onClose();
+      return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
     };
+    // A text selection begun in the dialog and let go outside clicks the backdrop too; the press must begin there.
+    const press = (event: MouseEvent) => { pressedInside.current = !beside(event); };
+    const click = (event: MouseEvent) => { if (!pressedInside.current && beside(event)) onClose(); };
+    dialog.addEventListener("pointerdown", press);
     dialog.addEventListener("click", click);
-    return () => dialog.removeEventListener("click", click);
+    return () => {
+      dialog.removeEventListener("pointerdown", press);
+      dialog.removeEventListener("click", click);
+    };
   });
 }
 
@@ -108,11 +115,7 @@ function Step(props: SubmitStepProps) {
       {work.kind === "loading" && <FlowLoading title={t.panelTitle} message={t.loading} current={4} />}
       {work.kind === "unavailable" && (
         <FlowStep title={t.panelTitle} current={4}>
-          {/* S-08 D3: the frame in the error colour; "Učitaj ponovno" stays a button under it, so no extra link. */}
-          <FlowNote>
-            <LoadAlert body={t.loadError} />
-            <FlowFoot><Button tone="secondary" onClick={() => void load()}>{t.retry}</Button></FlowFoot>
-          </FlowNote>
+          <FlowNote><LoadAlert body={t.loadError} retry={{ label: t.retry, onRetry: () => void load() }} /></FlowNote>
         </FlowStep>
       )}
       {/* A failure the student cannot repeat from here is a page of its own (PR-8, PR-9, PR-17). */}
@@ -166,7 +169,7 @@ function Step(props: SubmitStepProps) {
                 {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
               </p>
             )}
-            {!offline && gate.kind === "unavailable" && ready !== null && <p><Button tone="secondary" onClick={readGate}>{t.declarationRetry}</Button></p>}
+            {!offline && gate.kind === "unavailable" && ready !== null && <RowAction onClick={readGate}>{t.declarationRetry}</RowAction>}
             {next?.retry && next.offer === "declaration" && <p><Button tone="ghost" onClick={() => setDeclaring(true)}>{declareLabel ?? t.openDeclaration}</Button></p>}
             {sending && <p role="status" id={WHY_ID}><StepSpinner /> {retry.seconds === null ? t.inProgress : <RetryWaitText seconds={retry.seconds} />}</p>}
             <FlowFoot>

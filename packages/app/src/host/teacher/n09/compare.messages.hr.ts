@@ -1,4 +1,5 @@
 export const compareMessages = {
+  levels: "Vrsta dokaza navedena je uz svaku promjenu u popisu.",
   label: "Izbor usporedbe",
   first: "Prva verzija",
   second: "Druga verzija",

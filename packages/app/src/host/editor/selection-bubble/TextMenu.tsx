@@ -3,7 +3,8 @@
 // ED-91: the right-click menu in the text (prototype more2.js `ctxMenu`, model WEB-2131). A right click outside
 // the selection first moves the caret there; then the menu offers what fits the place: with selected text
 // Komentar, Navod iza označenog, Podebljano, Kurziv, U blok-citat, U fusnotu, Odloži, Izreži and the clipboard;
-// at the caret Za provjeru and Navod; on a picture, a formula or a footnote what can be done with it (NAR-5). Shift + right click and a work that cannot be written in keep the
+// at the caret Za provjeru and Navod, under what the place itself takes (NAR-5: a chapter or subchapter heading,
+// a block quote, a list item); on a picture, a formula or a footnote what can be done with it (NAR-5). Shift + right click and a work that cannot be written in keep the
 // browser's own menu. Shift+F10 and the menu key open it at the caret.
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useState } from "react";
@@ -11,12 +12,15 @@ import { useCallback, useEffect, useState } from "react";
 import { ContextMenu, type MenuEntry } from "@ductura/ui";
 import { useEscLayer } from "@/components/editor/esc-layers";
 
+import { contextButton, type CursorPlace, type ContextAction } from "../toolbar/context-button";
 import { textMenuEntries } from "../toolbar/context-menu-model";
+import { runContextAction } from "../toolbar/StudentToolbar";
 import { supportsImages } from "../image/image-view";
 import { tableHr } from "../table/messages.hr";
 import { convertHr } from "../convert/messages.hr";
 import { tableAtMenu, useTableChart } from "../table/useTableChart";
 import { selectionBubbleHr as t } from "./messages.hr";
+import { placeAboveDock } from "./menu-above-dock";
 import { objectAtMenu, opensObject, removeObject, type MenuObject } from "./object-at-menu";
 import { requestedAction, SELECTION_ACTION_EVENT } from "./selection-action-event";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
@@ -30,6 +34,24 @@ function tablePos(editor: Editor, id: string | null | undefined): number | null 
   if (id) editor.state.doc.forEach((node, pos) => { if (node.type.name === "table" && node.attrs.nodeId === id) found = pos; });
   return found;
 }
+
+const PLACE = "place:";
+
+/** NAR-5: what the toolbar's context button offers at the caret, without what it already is and what needs a dialog. */
+function placeEntries(editor: Editor): MenuEntry[] {
+  const { empty, $from } = editor.state.selection;
+  if (!empty) return [];
+  const { name } = $from.parent.type;
+  const place: CursorPlace = name === "heading" ? { kind: "heading", level: $from.parent.attrs.level as 1 | 2 | 3 }
+    : name === "quote" ? { kind: "quote" } : name === "bulletItem" ? { kind: "list" } : { kind: "text" };
+  const model = contextButton(place, true);
+  if (!model) return [];
+  return [{ kind: "heading", label: model.label }, ...model.items
+    .filter((entry) => !entry.checked && entry.id !== "heading.xref")
+    .map((entry): MenuEntry => ({ kind: "item", id: PLACE + entry.id, label: entry.label, hint: entry.hint }))];
+}
+
+const withPlace = (editor: Editor, entries: MenuEntry[] | null) => entries && [...placeEntries(editor), ...entries];
 
 export function TextMenu({ editor, workId, version }: Props) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -62,10 +84,10 @@ export function TextMenu({ editor, workId, version }: Props) {
           ...(opensObject(editor, object) ? [{ kind: "item", id: "openObject", label: t.object.open } as const] : []),
           ...(object.node.type.name === "table" ? [{ kind: "item", id: "tableToText", label: convertHr.tableToText } as const] : []),
           { kind: "item", id: "removeObject", label: t.object.remove }]
-        : textMenuEntries({
+        : withPlace(editor, textMenuEntries({
           role: "student", editable: true, hasSelection: !editor.state.selection.empty, canComment: true,
           ...selectionFacts(editor, version),
-        });
+        }));
       if (entries === null) return;
       event.preventDefault();
       let at = { x: event.clientX, y: event.clientY };
@@ -99,7 +121,7 @@ export function TextMenu({ editor, workId, version }: Props) {
   const close = useCallback(() => setOpen(null), []);
   useEscLayer(open !== null, close);
   return (
-    <ContextMenu anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
+    <ContextMenu place={open ? placeAboveDock(editor.view.dom, open.at) : undefined} anchor={open?.at ?? null} entries={open?.entries ?? []} label={t.menuLabel}
       onSelect={(id) => {
         if (open?.tableId && (id === "chartBar" || id === "chartLine")) {
           void makeChart(id === "chartBar" ? "bar" : "line", open.tableId);
@@ -109,7 +131,8 @@ export function TextMenu({ editor, workId, version }: Props) {
         } else if (open?.object) {
           if (id === "openObject") opensObject(editor, open.object)?.();
           else removeObject(editor, open.object);
-        } else run(id);
+        } else if (id.startsWith(PLACE)) runContextAction(editor, id.slice(PLACE.length) as ContextAction);
+        else run(id);
       }} onClose={close} />
   );
 }

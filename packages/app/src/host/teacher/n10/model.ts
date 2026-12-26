@@ -28,7 +28,10 @@ export type ThresholdState = "in_line" | "for_review" | "exceeded";
 export type ThresholdRow = { readonly origin: ThresholdKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
 /** A row as the contract gives it: the label, and X and Y when the server sends them; it may still name a kind without a threshold. */
 export type ThresholdAnswerRow = Omit<ThresholdRow, "origin"> & { readonly origin: OriginKind };
-export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
+/** R-155: which rules the comparison follows; absent from a server that does not say it yet. */
+export type RulesBasis = NonNullable<Extract<ApiResult<"work.origin-thresholds-second.get">, { ok: true }>["body"]["rules"]>;
+export type FacultyComparison = { readonly rows: readonly ThresholdRow[]; readonly rules?: RulesBasis };
+export type ThresholdsOutcome = ({ readonly kind: "ok" } & FacultyComparison) | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
 export type N10Note = { readonly id: string; readonly text: string; readonly createdAt: string };
@@ -45,7 +48,7 @@ export interface N10Port {
 }
 
 export type N10Read =
-  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: readonly ThresholdRow[]; readonly notes?: readonly N10Note[] }
+  | { readonly kind: "ready"; readonly summary: ProcessSummaryV1; readonly details: SummaryDetails | null; readonly versions: readonly N10Version[] | null; readonly thresholds?: FacultyComparison; readonly notes?: readonly N10Note[] }
   | { readonly kind: "empty"; readonly notes?: readonly N10Note[] }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
@@ -83,7 +86,8 @@ export async function loadSummary(port: N10Port, documentId: string): Promise<N1
     summary: summary.summary,
     details: details.kind === "ok" ? details.details : null,
     versions: versions.kind === "ready" ? versions.versions : null,
-    ...(thresholds.kind === "ok" && thresholds.rows.length > 0 ? { thresholds: thresholds.rows } : {}),
+    ...(thresholds.kind === "ok" && (thresholds.rows.length > 0 || thresholds.rules?.basis === "unknown")
+      ? { thresholds: { rows: thresholds.rows, ...(thresholds.rules && { rules: thresholds.rules }) } } : {}),
     // Absent when the notes could not be read: the screen then says so instead of "no notes".
     ...(notes.kind === "ok" ? { notes: notes.notes } : {}),
   };
@@ -119,6 +123,19 @@ export function measuredLine(row: ThresholdRow): string | null {
   if (x === undefined || y === undefined) return null;
   return `${text.rulesMeasured(percentHr(x, 0), percentHr(y, 0))}, ${matchText.notProof}`;
 }
+
+/** R-155: one sentence on the rules the comparison follows; null when the server does not say it. */
+export function rulesLine({ rows, rules }: FacultyComparison): string | null {
+  if (rules === undefined) return null;
+  if (rules.basis === "unknown") return text.rulesUnknown;
+  if (rules.basis === "current") return text.rulesCurrent;
+  const held = rows.length === 0 ? text.rulesNoneAtSubmission : text.rulesAtSubmission;
+  return rules.changedSince ? `${held} ${text.rulesChangedSince}` : held;
+}
+
+/** Without a comparison: what is known of the rules of the submission, else `noneNow` (no rules are set now). */
+export const noComparisonLine = (c: FacultyComparison, noneNow: string): string =>
+  (c.rules === undefined || c.rules.basis === "current" ? noneNow : rulesLine(c) ?? noneNow);
 
 function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: ThresholdAnswerRow): boolean {
   if (x === undefined || y === undefined) return true;

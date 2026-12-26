@@ -1,0 +1,113 @@
+"use client";
+
+import { SourceForm, type SourceDraft } from "@ductura/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { oglStyles as o } from "@/components/editor/ogl-dialog/parts";
+import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
+import { addSourceTransaction, editSourceTransaction, sourceDraftOf } from "../../sources-mention/mention-model";
+import { bibSourceLabel, missingFields, type BibSource } from "./bibliography-model";
+import { compareSources, findTwin, known } from "./duplicates";
+import { toDocumentSource } from "./import-refs";
+import { bibliographyStudentHr as t } from "./messages.hr";
+import { writeHeld, type HeldRecord } from "./source-held";
+import styles from "./StudentBibliography.module.css";
+
+type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
+const SHOWN = 50;
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** What the form starts from: everything the file gave, so nothing is typed twice. */
+function draftOf({ record }: HeldRecord): SourceDraft {
+  const { doi: _doi, ...rest } = record;
+  return { ...rest, type: record.type === "unsupported" ? "book" : record.type, title: record.title ?? "", accessed: today() } as unknown as SourceDraft;
+}
+
+/** ED-POB-28: the report of an import, a row per record that did not become a source, with its reason and the way out. */
+export function HeldRecords({ documentId, editor, sources, editable, held, onChange }: {
+  documentId: string; editor: Editor; sources: readonly BibSource[]; editable: boolean;
+  held: readonly HeldRecord[]; onChange: (held: readonly HeldRecord[]) => void;
+}) {
+  const [open, setOpen] = useState<HeldRecord | null>(null);
+  const [message, setMessage] = useState("");
+  // A settled row is gone with its button: the keyboard goes on from the head of the list, or from the message.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!settled.current) return;
+    settled.current = false;
+    (heading.current ?? empty.current)?.focus();
+  }, [held]);
+  const pool = useMemo(() => sources.map((s) => known(s.raw)), [sources]);
+
+  const settle = (item: HeldRecord, text: string) => {
+    const rest = held.filter((other) => other !== item);
+    writeHeld(documentId, rest);
+    setOpen(null);
+    setMessage(text);
+    settled.current = true;
+    onChange(rest);
+  };
+  const stored = () => editor.state.doc.attrs.sources as unknown;
+  const add = (item: HeldRecord, draft: SourceDraft) => {
+    if (editor.isDestroyed || !editor.isEditable) return setMessage(t.heldFailed);
+    const id = crypto.randomUUID();
+    const tr = addSourceTransaction(editor.state, draft, id);
+    if (tr === "limit") return setMessage(t.heldFull);
+    editor.view.dispatch(tr);
+    // A transaction filter may refuse the source; then the record stays.
+    if (!sourceDraftOf(stored(), id)) return setMessage(t.heldFailed);
+    settle(item, t.heldAdded(name(item)));
+  };
+  const merge = (item: HeldRecord, id: string) => {
+    const now = editor.isDestroyed || !editor.isEditable ? null : sourceDraftOf(stored(), id);
+    if (!now) return setMessage(t.heldFailed);
+    const { gains } = compareSources(now, item.record);
+    const tr = editSourceTransaction(editor.state, id, { ...now, ...gains } as SourceDraft);
+    if (tr) editor.view.dispatch(tr);
+    if (!tr || compareSources(sourceDraftOf(stored(), id) ?? {}, item.record).gained.length > 0) return setMessage(t.heldFailed);
+    settle(item, t.heldMerged(bibSourceLabel(now)));
+  };
+
+  if (held.length === 0) return <p ref={empty} tabIndex={-1} role="status">{message}</p>;
+  return <section className={styles.content} aria-label={t.heldTitle(held.length)} data-held-records="">
+    <h3 ref={heading} tabIndex={-1} className={o.group}>{t.heldTitle(held.length)}</h3>
+    <p className={o.note}>{t.heldNote}</p>
+    <ul className={styles.list}>
+      {held.slice(0, SHOWN).map((item) => {
+        const { record } = item;
+        const twin = sources.find((s) => s.id === item.of)?.raw ?? findTwin(record, pool);
+        const { gained, differs } = twin ? compareSources(twin, record) : { gained: [], differs: [] };
+        const ready = toDocumentSource(record, "00000000-0000-4000-8000-000000000000", today());
+        const missing = missingFields({ ...record, accessed: today() });
+        const label = name(item);
+        const reason = twin ? t.heldTwin(bibSourceLabel(twin), String(twin.title)) : record.type === "unsupported" ? t.heldType
+          : !record.title && record.authors.length === 0 && record.year === undefined ? t.heldUnread
+          : missing.length > 0 ? t.missing(missing.join(", ")) : !ready ? t.heldCheck
+          : sources.length >= MAX_DOCUMENT_SOURCES ? t.heldFull : t.heldReady;
+        return <li key={`${item.n}:${record.type}:${record.title}:${record.year}`} className={styles.item}>
+          <strong>{label}</strong>
+          {record.title && <span>{t.heldPlace(item.n)}{record.authors.length > 0 ? `, ${bibSourceLabel(record)}` : ""}</span>}
+          <small>{reason}</small>
+          {gained.length > 0 && <small>{t.heldGains(gained.join(", "))}</small>}
+          {differs.length > 0 && <small>{t.heldDiffers(differs.join(", "))}</small>}
+          {editable && open !== item && <div className={styles.row}>
+            {twin && gained.length > 0 && <button type="button" className={o.soft} aria-label={`${t.heldMerge}: ${label}`} onClick={() => merge(item, String(twin.id))}>{t.heldMerge}</button>}
+            {ready
+              ? <button type="button" className={o.quiet} aria-label={`${twin ? t.heldSeparate : t.heldAdd}: ${label}`} onClick={() => add(item, draftOfReady(ready))}>{twin ? t.heldSeparate : t.heldAdd}</button>
+              : <button type="button" className={twin ? o.quiet : o.soft} aria-label={`${t.complete}: ${label}`} onClick={() => { setMessage(""); setOpen(item); }}>{t.complete}</button>}
+            <button type="button" className={o.quiet} aria-label={`${t.heldRemove}: ${label}`} onClick={() => settle(item, t.heldRemoved(label))}>{t.heldRemove}</button>
+          </div>}
+          {editable && open === item && <SourceForm open embedded initial={draftOf(item)} onClose={() => { setOpen(null); heading.current?.focus(); }}
+            onSubmit={(draft) => add(item, draft)} />}
+        </li>;
+      })}
+    </ul>
+    {held.length > SHOWN && <small>{t.heldMore(held.length - SHOWN)}</small>}
+    <p role="status">{message}</p>
+  </section>;
+}
+
+const name = ({ n, record }: HeldRecord) => record.title || t.heldPlace(n);
+function draftOfReady({ id: _id, ...draft }: Record<string, unknown>) { return draft as unknown as SourceDraft; }

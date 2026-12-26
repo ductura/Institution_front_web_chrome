@@ -77,9 +77,19 @@ const isWhole = (item: BlockJson, schema: Schema) => {
 const sizeOf = (blocks: readonly BlockJson[], schema: Schema) =>
   blocks.reduce((sum, item) => sum + schema.nodeFromJSON(item).nodeSize, 0);
 
-/** The blocks as new ones: none keeps an id it carried in. */
+/**
+ * The block with new blocks inside: the paragraphs of a box the slice brings are as new as the box, so none keeps an
+ * id it carried in (Undo of a removed box). The editor's ids come back in `attr` steps, at every depth.
+ */
+const newInside = (item: BlockJson): BlockJson => {
+  const inside = item.content as Partial<BlockJson>[] | undefined;
+  if (!inside?.some(({ attrs }) => attrs !== undefined && "nodeId" in attrs)) return item;
+  return { ...item, content: asNew(inside as BlockJson[]) };
+};
+
+/** The blocks as new ones: none, at any depth, keeps an id it carried in. */
 export const asNew = (blocks: readonly BlockJson[]): BlockJson[] =>
-  blocks.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
+  blocks.map((item) => ({ ...newInside(item), attrs: { ...item.attrs, nodeId: null } }));
 
 export const replaceStep = (from: number, to: number, slice?: SliceJson): Json => ({ stepType: "replace", from, to, ...(slice && { slice }) });
 
@@ -459,7 +469,7 @@ function withSliceIds(json: Json, $from: ResolvedPos, $to: ResolvedPos, slice: S
     return written;
   }
   const last = slice.content.length - 1;
-  const content = slice.content.map((item, i): BlockJson => {
+  const content = slice.content.map(newInside).map((item, i): BlockJson => {
     if (i === 0 && slice.openStart === 1) {
       const block = blockAt($from);
       if (!block) throw new UnwritableStep();

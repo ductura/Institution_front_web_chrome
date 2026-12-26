@@ -117,6 +117,16 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.type("Koso");
     await expect(page.locator(".ProseMirror em", { hasText: "Koso" })).toBeVisible();
   },
+  pastePlain: async (page) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob(["<p><strong>ZalijepljenoObično</strong></p>"], { type: "text/html" }),
+      "text/plain": new Blob(["ZalijepljenoObično"], { type: "text/plain" }),
+    })]));
+    await page.keyboard.press("Control+Shift+V");
+    await expect(page.locator(".ProseMirror")).toContainText("ZalijepljenoObično");
+    await expect(page.locator(".ProseMirror strong", { hasText: "ZalijepljenoObično" })).toHaveCount(0);
+  },
   underline: async (page) => {
     await page.keyboard.press("Control+/");
     await expect(list(page).getByText("Podcrtano", { exact: true })).toBeVisible();
@@ -333,7 +343,8 @@ const PROBES: Record<string, Probe> = {
 /** ED-POB-128: from the table's caption to the sentence that mentions it. */
 async function jumpFromTable(page: Page) {
   await page.keyboard.type("Podatke daje tablica 1.");
-  await page.locator('.ProseMirror [data-atom="table"] caption').first().click();
+  await page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]').first().click();
+  await page.getByRole("button", { name: "Naslov i izvor", exact: true }).click();
   await page.locator("[data-caption-mentions] button").first().click();
   await expect(page.locator("[data-caption-mentions]")).toHaveCount(0);
 }

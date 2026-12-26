@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement as h } from "react";
+import { act, createElement as h, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { DEFAULT_DISPLAY, DISPLAY_KEY } from "@ductura/ui";
@@ -57,5 +57,36 @@ it("puts the kept display settings on <html> for every page, and follows another
     act(() => root.unmount());
     localStorage.clear();
     html.removeAttribute("data-display-spacing");
+  }
+});
+
+it.each([0, 1])("keeps a theme picked while the kept settings are still being applied (step %i)", (step) => {
+  const html = document.documentElement;
+  const root = createRoot(document.createElement("div"));
+  localStorage.setItem("ductura.appearance.v1", JSON.stringify({ theme: "dark", face: "Literata" }));
+  localStorage.setItem("ductura.theme", "dark");
+  html.dataset.theme = "dark";
+  // A child's effect runs before the provider's own: the shell's switch is live there and the settings are not on the page yet.
+  const EarlyPick = () => {
+    const [at, go] = useState(0);
+    useEffect(() => {
+      if (at < step) go(at + 1);
+      else {
+        html.dataset.theme = "light";
+        localStorage.setItem("ductura.theme", "light");
+      }
+    }, [at]);
+    return null;
+  };
+  try {
+    act(() => root.render(h(AppearanceProvider, { children: h(EarlyPick) })));
+    expect(html.dataset.theme).toBe("light");
+    expect(html.dataset.face).toBe("Literata");
+    expect(localStorage.getItem("ductura.theme")).toBe("light");
+    expect(JSON.parse(localStorage.getItem("ductura.appearance.v1")!)).toMatchObject({ theme: "light", face: "Literata" });
+  } finally {
+    act(() => root.unmount());
+    localStorage.clear();
+    delete html.dataset.theme;
   }
 });

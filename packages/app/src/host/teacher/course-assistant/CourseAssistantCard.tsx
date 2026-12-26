@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@ductura/ui";
+import { RowAction } from "@ductura/ui";
 
 import { courseAssistantMessages as text } from "./messages.hr";
 import type { AssistantRead, CourseAssistantPort } from "./port";
@@ -69,9 +69,9 @@ export default function CourseAssistantCard({ courseId, port, onSignedOut }: {
         <>
           <p className="note" role="status" data-testid="course-assistant-state">{read.enabled ? text.stateOn : text.stateOff}</p>
           <div className="acts">
-            <Button tone="secondary" busy={working} disabled={working} onClick={() => void set(!read.enabled)}>
+            <RowAction disabled={working} onClick={() => void set(!read.enabled)}>
               {read.enabled ? text.turnOff : text.turnOn}
-            </Button>
+            </RowAction>
           </div>
         </>
       )}
@@ -80,7 +80,7 @@ export default function CourseAssistantCard({ courseId, port, onSignedOut }: {
       {read?.kind === "unavailable" && (
         <>
           <p className="note" role="alert">{text.unavailable}</p>
-          <div className="acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
+          <div className="acts"><RowAction onClick={() => setAttempt((n) => n + 1)}>{text.retry}</RowAction></div>
         </>
       )}
       {notice !== null && <p className="note" role={notice.tone === "alert" ? "alert" : "status"} data-testid="course-assistant-notice">{notice.line}</p>}

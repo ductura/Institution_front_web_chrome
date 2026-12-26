@@ -3,14 +3,14 @@ export const portableRecordText = {
   contentsLead: "Zapis je jedna datoteka koju možete čuvati sami. U njoj su:",
   contents: [
     "potvrda predaje",
-    "dnevni korijen, kojim se zapis veže uz poslužitelj",
-    "dokaz da zapis nije mijenjan",
+    "javni ključ kojim se provjerava njezin potpis",
+    "tekst predanog rada",
     "PDF s QR kodom za brzu provjeru",
   ],
   howToLead: "Zapis možete provjeriti na dva načina:",
   howTo: [
     "na svom računalu, naredbom za provjeru u terminalu, bez prijave i bez interneta",
-    "QR kodom iz PDF-a: otvara javnu stranicu Provjera, na kojoj se zapis provjerava bez prijave",
+    "na javnoj stranici Provjera, bez prijave: ondje odaberete preuzetu datoteku",
   ],
   download: "Preuzmi zapis",
   downloading: "Preuzimam zapis…",
