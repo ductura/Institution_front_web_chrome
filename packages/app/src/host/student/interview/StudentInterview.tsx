@@ -5,7 +5,7 @@ import { Button, TextField } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
 import { useRegion } from "../../settings/region/use-region";
-import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, sendExplanation, shownDate } from "./model";
+import { afterAttach, afterSend, attachNote, canAttach, explanationError, orderedQuestions, paragraphLabel, sendExplanation, shownDate } from "./model";
 import type { InterviewPort, InterviewRead } from "./port";
 import Agreements from "./Agreements";
 import { ListSkeleton } from "../../states/ListSkeleton";
@@ -125,11 +125,11 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
               <ol className={styles.questions}>
                 {orderedQuestions(read.questions).map((q) => (
                   <li key={q.id}>
-                    <p className={look.quiet}>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}
+                    <p className={look.quiet}>{paragraphLabel(q.paragraphRef)}
                       {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
                     <p className={styles.question}>{q.text}</p>
                     {given(q.id)}
-                    {box(`q-${q.id}`, q.id, text.explanationLabel, q.text)}
+                    {box(`q-${q.id}`, q.id, text.explanationLabel, `${paragraphLabel(q.paragraphRef)}, ${q.text}`)}
                   </li>
                 ))}
               </ol>

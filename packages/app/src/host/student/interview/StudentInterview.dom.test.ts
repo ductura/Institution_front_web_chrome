@@ -6,7 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { interviewMessages as text } from "./messages.hr";
-import type { InterviewPort, InterviewRead, InterviewWrite } from "./port";
+import { orderedQuestions as teacherOrder, paragraphLabel as teacherLabel } from "../../teacher/interview/model";
+import { readOfPreparation, type InterviewPort, type InterviewRead, type InterviewWrite } from "./port";
 import StudentInterview from "./StudentInterview";
 
 const work = vi.hoisted(() => ({ current: null as unknown }));
@@ -46,6 +47,52 @@ describe("StudentInterview in the browser", () => {
     });
   };
   const sendButton = () => [...host.querySelectorAll("button")].find((b) => /objašnjenj/.test(b.textContent ?? "")) as HTMLButtonElement;
+
+  it("matches the teacher's references and keeps an answer with its question when the list changes", async () => {
+    const at = "2026-11-20T10:00:00.000Z";
+    const question = (id: string, paragraphRef: string | null) => ({
+      id, paragraphRef, questionText: "Kako ste to provjerili?", createdAt: at, mine: false,
+    });
+    const first = question("first", "7");
+    const second = question("second", "p-3");
+    const general = question("general", null);
+    const preparation = {
+      invitedAt: at, heldOn: null, appointment: null, questions: [first, general, second],
+      explanations: [{ id: "answer", questionId: second.id, text: DRAFT, createdAt: at }],
+    };
+    const { port } = portWith(async () => ({ kind: "unavailable" }));
+    const show = async (data: Parameters<typeof readOfPreparation>[0], key: string) => {
+      await render(h(StudentInterview, { key, port, documentId: "doc-1", initial: readOfPreparation(data) }));
+      return [...host.querySelectorAll("ol > li")];
+    };
+    expect(await show({ ...preparation, invitedAt: null }, "hidden")).toHaveLength(0);
+    expect(host.textContent).not.toContain(second.questionText);
+    expect(host.textContent).not.toContain("p-3");
+    const rows = await show(preparation, "invited");
+    const labels = teacherOrder(preparation.questions).map(q => teacherLabel(q.paragraphRef));
+    expect(labels).toEqual(["Opće pitanje", "Odlomak 7", "p-3"]);
+    expect(rows.map(row => row.querySelector("p")?.textContent)).toEqual(labels);
+    rows.forEach((row, i) => expect(row.querySelector("textarea")?.labels?.[0]?.textContent).toContain(labels[i]));
+    expect(rows.map(row => row.querySelector("blockquote")?.textContent)).toEqual([undefined, undefined, DRAFT]);
+    const changed = await show({ ...preparation, questions: [second, first] }, "reload");
+    expect(changed.map(row => row.querySelector("p")?.textContent)).toEqual(["p-3", "Odlomak 7"]);
+    expect(changed[0]?.querySelector("blockquote")?.textContent).toBe(DRAFT);
+  });
+
+  it("removes the previous document's questions while checking the next invitation", async () => {
+    const port: InterviewPort = {
+      read: async id => id === "doc-1" ? READY : new Promise<InterviewRead>(() => {}),
+      explain: vi.fn(),
+    };
+    const page = (documentId: string) => {
+      work.current = { kind: "document", assignmentId: "zadatak-1", documentId };
+      return h(StudentInterviewPage, { assignmentId: "zadatak-1", port });
+    };
+    await render(page("doc-1"));
+    expect(host.textContent).toContain(READY.questions[0]!.text);
+    await render(page("doc-2"));
+    expect(host.textContent).not.toContain(READY.questions[0]!.text);
+  });
 
   it("keeps the clicked button focusable and busy while the server has not answered, then announces the outcome", async () => {
     let answer!: (w: InterviewWrite) => void;

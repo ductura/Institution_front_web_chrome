@@ -7,7 +7,7 @@ export const interviewMessages = {
   notice: "Razgovor nije optužba. Ductura ne procjenjuje autorstvo ni korištenje AI-ja.",
   questionsTitle: "Pitanja za razgovor",
   generalQuestion: "Opće pitanje",
-  paragraphQuestion: "Odlomak",
+  paragraphQuestion: (ref: string) => `Odlomak ${ref}`,
   noQuestions: "Nastavnik za sada nije dodao pitanja.",
   slotTitle: "Termin razgovora",
   slotNone: "Termin još nije dogovoren.",
