@@ -1,3 +1,4 @@
+import { citationChangesOf } from "./replay-citations";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 
 import type { EvidenceEventV2 } from "@/domain/forensics/evidence-segment-v2";
@@ -67,13 +68,15 @@ function replayStepsOf(replayer: AsyncEvidenceStepReplayerV2<PmNode>): ReplaySte
         const range = stepRange(step);
         // The blocks the step touched before it, and where that range lies after it.
         const blockIds = new Set<string>();
+        let citationChanges;
         if (range !== null) {
           for (const id of blocksBetween(current, range.from, range.to)) blockIds.add(id);
           const end = Math.max(range.from, range.to + after.content.size - current.content.size);
+          citationChanges = citationChangesOf(current, after, step, range.from, range.to, end);
           for (const id of blocksBetween(after, range.from, end)) blockIds.add(id);
         }
         current = after;
-        yield { document: after, blockIds: [...blockIds].sort() };
+        yield { document: after, blockIds: [...blockIds].sort(), ...(citationChanges && { citationChanges }) };
       }
     },
     blockText(document: PmNode, blockId: string): string | null {
