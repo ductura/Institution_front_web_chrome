@@ -4,7 +4,7 @@
   gap: 12px;
   min-height: 44px;
   color: var(--accent);
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
 }
 .summary::after { content: "→"; }
@@ -19,7 +19,7 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.count { margin: 0; font: 550 var(--fs-ui)/1.45 var(--ff-ui); color: var(--accent); font-variant-numeric: tabular-nums; }
+.count { margin: 0; font: 500 var(--fs-ui)/1.45 var(--ff-ui); color: var(--accent); font-variant-numeric: tabular-nums; }
 .filters, .actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
@@ -50,7 +50,7 @@
 .roster > section > div:has(select) { grid-column: 1/-1; }
 .roster :is(select, input[type="search"]) { max-width: 100%; }
 .roster :is(button,a) { white-space: normal; min-height: 44px; }
-.work strong { color: var(--ink); font-weight: 550; }
+.work strong { color: var(--ink); font-weight: 500; }
 @container roster (max-width: 640px) {
   .roster > section { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 10px 0; }
   .roster > section > :is(div:has(input),p) { grid-column: auto; }
@@ -104,8 +104,8 @@
   margin: 0;
   accent-color: var(--gold);
 }
-.person :global(.title) { font: 600 1rem/1.35 var(--ff-ui); }
-.person .group { color: var(--ink-2); font: 450 var(--fs-ui)/1.4 var(--ff-ui); }
+.person :global(.title) { font: 600 var(--fs-md)/1.35 var(--ff-ui); }
+.person .group { color: var(--ink-2); font: 400 var(--fs-ui)/1.4 var(--ff-ui); }
 .roster .person { gap: 0; }
 .person .toggle, .staticRow {
   flex: 1;
@@ -149,7 +149,7 @@
 .export > p { margin: 0; flex: 1 1 250px; }
 @container roster (max-width: 430px) {
   .person .toggle, .staticRow { grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; }
-  .state { grid-column: 1; text-align: start; font-size: .9rem; }
+  .state { grid-column: 1; text-align: start; font-size: var(--fs-ui); }
   .toggle::after { grid-column: 2; grid-row: 1 / span 2; }
   .export button { width: 100%; }
 }
@@ -184,8 +184,8 @@
 .followup > section::before, .followup > section::after, .followup section > div > section::before, .followup section > div > section::after { content: none; }
 .followup > section { border-top: var(--line); padding-block-start: 18px; }
 .followup :is(h2,h3,h4,p) { margin: 0; }
-.followup h2 { font: 600 1.15rem/1.3 var(--ff-ui); }
-.followup :is(h3,h4) { font: 600 1rem/1.4 var(--ff-ui); }
+.followup h2 { font: 600 var(--fs-md)/1.3 var(--ff-ui); }
+.followup :is(h3,h4) { font: 600 var(--fs-ui)/1.4 var(--ff-ui); }
 .followup > section > div:first-child {
   display: flex;
   flex-wrap: wrap;
@@ -194,7 +194,7 @@
   gap: 8px;
 }
 .followup section > div > section > h2 {
-  font: 550 var(--fs-ui)/1.5 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.5 var(--ff-ui);
   color: var(--gold);
 }
 .followup article { display: grid; gap: 5px; padding-block: 8px; }
@@ -273,7 +273,7 @@
   background: none;
   border: 0;
   color: var(--ink-2);
-  font: 550 var(--fs-ui)/1.3 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui);
   cursor: pointer;
   min-height: 44px;
   padding: 6px 12px;
@@ -286,7 +286,7 @@
 .listHeading { align-items: baseline; margin-top: 6px; }
 .listHeading > div { max-width: 100%; }
 .listHeading h2, .followup > section > h2, .followup > section > div > h2 {
-  font: var(--fw-heading, 500) 1.75rem/1.15 var(--ff-display);
+  font: 600 var(--fs-md)/1.15 var(--ff-display);
   letter-spacing: -.025em;
   margin: 0;
 }
@@ -322,9 +322,9 @@
 
 @container roster (max-width: 490px) {
   .segments {grid-template-columns: .65fr 1.15fr 1fr 1.25fr}
-  .roster .segments button {font-size: .8125rem; padding-inline: 1px}
+  .roster .segments button {font-size: var(--fs-ui); padding-inline: 1px}
   .listHeading {gap: 4px; align-items: center}
-  .listHeading h2 {font-size:1.45rem}
+  .listHeading h2 {font-size:var(--fs-md)}
 }
 @container roster (max-width: 325px) {
   .segments {grid-template-columns: repeat(2,minmax(0,1fr))}
@@ -334,13 +334,13 @@
 .roster[data-selected="false"] > section > div:has(select) { display:none; }
 @container roster (max-width: 490px) {
   .roster[data-selected="false"] > section { display:flex; flex-wrap:wrap; justify-content:space-between; padding-block:4px; }
-  .roster[data-selected="false"] > section > p { font-size:.8rem; }
+  .roster[data-selected="false"] > section > p { font-size:var(--fs-sm); }
   .listHeading > div {max-width:100%}
 }
 @media (max-width: 640px) {
   .roster {gap:10px}
   .toolbar,.shortcuts {gap:6px 10px}
-  .shortcuts {font-size: .875rem}
+  .shortcuts {font-size: var(--fs-ui)}
   .shortcuts a {gap:5px}
 }
 

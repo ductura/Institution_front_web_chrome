@@ -9,7 +9,7 @@
 :is(.strip,.kinds,.paper) [data-origin=pasted_known]{--mark:var(--c2)}
 :is(.strip,.kinds,.paper) [data-origin=pasted_unknown]{--mark:var(--c3)}
 :is(.strip,.kinds,.paper) [data-origin=unknown_input]{--mark:var(--c6)}
-.composition .kinds{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:14px;font-variant-numeric:tabular-nums}
+.composition .kinds{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:var(--fs-ui);font-variant-numeric:tabular-nums}
 .kinds>li{display:flex;align-items:baseline;gap:9px}
 .kinds>li::before{content:"";flex:none;width:10px;height:10px;border-radius:2px;background:var(--mark)}
 .unknown{display:flex;flex-wrap:wrap;gap:2px 12px}
@@ -19,7 +19,7 @@
 /* The sections under the paper: a heading and its rows, no card around them. */
 .main>section{display:grid;gap:10px}
 .main>section+section{padding-top:22px;border-top:1px solid var(--line)}
-.main>section>h2{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
+.main>section>h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.01em}
 .evidence>div{display:grid;gap:26px}
 .evidence section{display:grid;gap:10px}
 .text{display:grid;gap:6px}

@@ -4,7 +4,7 @@
   --bg-rail: #222323; --fg-rail: #f6f5f0; --sub-rail: #c4c5c0; --muted-rail: #a9aaa5; --gold-rail: #e4c185;
   --line-rail: #393a38; --selected-rail: #3a352c; --hover-rail: #343532;
   display: flex; flex-direction: column; min-height: 100%; padding: 0 clamp(18px, 1.7vw, 26px); box-sizing: border-box;
-  font: 500 15px/1.3 "Ductura UI", sans-serif; color: var(--fg-rail); overflow-wrap: anywhere;
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui); color: var(--fg-rail); overflow-wrap: anywhere;
 }
 :global(html[data-theme="light"]) .rail {
   --bg-rail: #faf9f6; --fg-rail: #22231f; --sub-rail: #4c4e47; --muted-rail: #63645b; --gold-rail: #805b20;
@@ -19,23 +19,23 @@
 .toc button { width: 100%; }
 .receipt { display: grid; gap: 10px; padding: 20px 0 18px; border-bottom: 1px solid var(--line-rail); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.head h2 { margin: 0; font: 600 1.06rem/1.3 "Ductura UI", sans-serif; letter-spacing: -.012em; color: var(--fg-rail); }
+.head h2 { margin: 0; font: 600 var(--fs-md)/1.3 var(--ff-ui); letter-spacing: -.012em; color: var(--fg-rail); }
 .state {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px;
-  font-size: .78rem; font-weight: 550; color: #89c7ac; background: color-mix(in srgb, #89c7ac 13%, transparent);
+  font-size: var(--fs-sm); font-weight: 500; color: #89c7ac; background: color-mix(in srgb, #89c7ac 13%, transparent);
 }
 :global(html[data-theme="light"]) .state { color: #2f6b52; background: color-mix(in srgb, #2f6b52 10%, transparent); }
 .rail .state svg, .rail .when svg { color: inherit; }
-.when { display: flex; align-items: center; gap: 7px; margin: 0; font-size: .84rem; font-weight: 450; color: var(--sub-rail); }
+.when { display: flex; align-items: center; gap: 7px; margin: 0; font-size: var(--fs-ui); font-weight: 400; color: var(--sub-rail); }
 .rail button.line {
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin-top: 6px; padding: 0; border-radius: 6px;
-  position: relative; font-size: .78rem; color: var(--muted-rail);
+  position: relative; font-size: var(--fs-sm); color: var(--muted-rail);
 }
 .line::before { content: ""; position: absolute; inset-inline: 8%; top: calc(1.3em + 9px); border-top: 1px solid var(--line-rail); }
 .line span { display: grid; justify-items: center; gap: 4px; position: relative; }
 .line span:first-child { justify-items: start; }
 .line span:last-child:not(:first-child) { justify-items: end; }
-.line b { font-weight: 600; color: var(--sub-rail); font-size: .82rem; }
+.line b { font-weight: 600; color: var(--sub-rail); font-size: var(--fs-ui); }
 .line i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted-rail); background: var(--bg-rail); }
 .line [data-current] :is(b, time) { color: var(--gold-rail); font-weight: 600; }
 .line [data-current] i { background: var(--gold-rail); border-color: var(--gold-rail); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold-rail) 22%, transparent); }
@@ -43,33 +43,33 @@
 .tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line-rail); margin-top: 6px; }
 .rail .tabs button {
   width: auto; position: relative; gap: 7px; min-height: 46px; padding: 0 2px; border-radius: 0;
-  font-size: .9rem; font-weight: 500; color: var(--sub-rail);
+  font-size: var(--fs-ui); font-weight: 500; color: var(--sub-rail);
 }
 .rail .tabs button:hover { color: var(--fg-rail); }
 .rail .tabs button[aria-selected="true"] { color: var(--gold-rail); }
 .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: currentColor; }
-.tabs small { min-width: 18px; padding: 1px 5px; border-radius: 5px; font-size: .74rem; text-align: center; background: var(--hover-rail); color: var(--sub-rail); }
+.tabs small { min-width: 18px; padding: 1px 5px; border-radius: 5px; font-size: var(--fs-sm); text-align: center; background: var(--hover-rail); color: var(--sub-rail); }
 .body { flex: 1; }
 .body > [role="tabpanel"] { padding-top: 12px; }
 .body > [role="tabpanel"][hidden] { display: none; }
 .toc { display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--line-rail); margin-bottom: 14px; }
-.rail .toc button { min-height: 40px; padding: 0 12px; font-size: .93rem; font-weight: 460; color: var(--sub-rail); gap: 14px; }
-.toc button > span { min-width: 18px; font-size: .78rem; font-variant-numeric: tabular-nums; color: var(--muted-rail); }
+.rail .toc button { min-height: 40px; padding: 0 12px; font-size: var(--fs-ui); font-weight: 500; color: var(--sub-rail); gap: 14px; }
+.toc button > span { min-width: 18px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--muted-rail); }
 .toc button > span svg { display: block; width: 14px; height: 14px; }
 .rail .toc button[data-level="2"] { padding-inline-start: 26px; }
 .rail .toc button[data-level="3"] { padding-inline-start: 40px; }
 .rail .toc button:hover { background: var(--hover-rail); color: var(--fg-rail); }
-.rail .toc button[aria-current] { background: var(--selected-rail); color: var(--gold-rail); font-weight: 550; }
+.rail .toc button[aria-current] { background: var(--selected-rail); color: var(--gold-rail); font-weight: 500; }
 .rail .toc button[aria-current] > span { color: inherit; }
-.toc small { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 6px; font-size: .76rem; text-align: center; background: var(--hover-rail); }
-.empty { margin: 8px 0 16px; color: var(--muted-rail); font-size: .88rem; }
+.toc small { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 6px; font-size: var(--fs-sm); text-align: center; background: var(--hover-rail); }
+.empty { margin: 8px 0 16px; color: var(--muted-rail); font-size: var(--fs-ui); }
 /* The review tools keep their own spacing, comments bring their own panel. */
 .body [data-tool] { padding: 0; }
 .foot {
   position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 0; border-top: 1px solid var(--line-rail); background: var(--bg-rail);
 }
-.rail .foot button { width: auto; min-height: 36px; gap: 8px; padding: 0 6px; font-size: .88rem; color: var(--sub-rail); }
+.rail .foot button { width: auto; min-height: 36px; gap: 8px; padding: 0 6px; font-size: var(--fs-ui); color: var(--sub-rail); }
 .rail .foot button:hover { color: var(--gold-rail); }
 .line:has(> span:only-child)::before { display: none; }
 .line > span:only-child { display: flex; align-items: center; gap: 8px; }

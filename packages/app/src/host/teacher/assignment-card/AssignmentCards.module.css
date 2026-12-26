@@ -41,7 +41,7 @@
   border-radius: 10px;
   cursor: pointer;
   color: var(--ink-2);
-  font: 500 14px/1 var(--ff-ui);
+  font: 500 var(--fs-ui)/1 var(--ff-ui);
 }
 
 .more > summary:hover { color: var(--ink); background: var(--hover); }
@@ -53,7 +53,7 @@
 
 /* Daniel 18. 12.: the task's own rhythm setting folds like the rows around it, not inside a box. */
 .fold { --details-line: 1px 0 0; --details-radius: 0; --details-ground: transparent; --details-rule: 0; }
-.fold > summary { justify-self: start; min-height: 44px; padding: 0 6px; border-radius: 10px; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); }
+.fold > summary { justify-self: start; min-height: 44px; padding: 0 6px; border-radius: 10px; color: var(--ink-2); font: 500 var(--fs-ui)/1 var(--ff-ui); }
 .fold > summary:hover { color: var(--ink); background: var(--hover); }
 .fold > div { padding: 0 0 var(--space-1); }
 
@@ -64,7 +64,7 @@
   border-radius: 6px;
   padding: var(--space-2h) 14px;
   color: var(--ink);
-  font: 500 22px/1.2 var(--ff-mono);
+  font: 500 var(--fs-title-lg)/1.2 var(--ff-mono);
   letter-spacing: 0.08em;
 }
 
@@ -187,7 +187,7 @@
 }
 .columns .between h2 {
   margin: 0;
-  font: var(--fw-heading, 480) 1.75rem/1.15 var(--ff-display);
+  font: 600 var(--fs-md)/1.15 var(--ff-display);
   letter-spacing: -.025em;
 }
 .between h2 span { color: var(--detail-accent); }
@@ -198,13 +198,13 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
-  font: 550 var(--fs-ui)/1.45 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.45 var(--ff-ui);
   text-decoration: none;
   color: var(--ink);
   outline-offset: -2px;
 }
 .columns a.add { color: var(--detail-accent); }
-.columns a.add::before { content: "+"; font-size: 1.3em; }
+.columns a.add::before { content: "+"; font-size: var(--fs-md); }
 .columns a.entry {
   padding-block: 17px;
   border-top: var(--detail-line);
@@ -291,7 +291,7 @@
   padding-inline: 12px;
   border-radius: 10px;
   color: var(--detail-accent);
-  font: 550 var(--fs-ui)/1.3 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui);
 }
 .course[aria-label] .more > summary::-webkit-details-marker { display:none; }
 .course[aria-label] .more > summary::after,
@@ -344,7 +344,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 12px;
-  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   background: none;
   box-shadow: none;
   color: var(--ink);
@@ -443,7 +443,7 @@
   background: transparent;
   border: 0;
   border-radius: 10px;
-  font: 500 0.875rem/1.3 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -474,7 +474,7 @@
   min-width:0;
   min-height:44px;
   padding:8px 12px;
-  font:500 1rem/1.35 var(--ff-ui);
+  font:500 var(--fs-ui)/1.35 var(--ff-ui);
   background:color-mix(in srgb,var(--ink) 7%,var(--ground));
   color:var(--ink);
   border:1px solid var(--rule-2);

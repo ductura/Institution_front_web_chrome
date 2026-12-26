@@ -13,7 +13,7 @@
 .empty h2 {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: 19px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -21,7 +21,7 @@
   margin: 0;
   padding: 14px 18px;
   border-bottom: 1px solid var(--rule-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -48,14 +48,14 @@
 
 .name {
   grid-area: name;
-  font-size: 13.5px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .title {
   grid-area: title;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -67,7 +67,7 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -76,12 +76,12 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   white-space: nowrap;
 }
 
 .note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -97,7 +97,7 @@
   .listTitle,
   .meta,
   .note {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 
   .open {

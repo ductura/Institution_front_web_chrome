@@ -1,8 +1,8 @@
-.teacher { height: 100%; overflow: auto; overscroll-behavior: contain; color: var(--fg); font: 400 15px/1.49 "Ductura UI", sans-serif; }
+.teacher { height: 100%; overflow: auto; overscroll-behavior: contain; color: var(--fg); font: 400 var(--fs-ui)/1.49 var(--ff-ui); }
 .teacher > header { padding: 12px clamp(12px, 3vw, 36px); border-bottom: 1px solid var(--stripe); background: var(--surface); }
 .teacher > header span { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--subtle); }
 .wrap { padding: clamp(18px, 3vw, 40px) clamp(12px, 3vw, 36px) 60px; max-width: 1160px; margin: auto; }
-.wrap h2 { font: 500 clamp(28px, 4vw, 42px)/1.1 var(--ff-heading, "Ductura Display", Georgia, serif); margin: 0 0 22px; }
+.wrap h2 { font: 500 var(--fs-md)/1.1 var(--ff-heading, "Ductura Display", Georgia, serif); margin: 0 0 22px; }
 .stack, .card, .timeline, .split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
 .stack :is(p, h3), .card :is(p, h3) { margin: 0; white-space: pre-wrap; }
 .split { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; }
@@ -10,9 +10,9 @@
 .card { background: var(--surface); border: 1px solid var(--stripe); border-radius: 14px; padding: clamp(15px, 1.55vw, 24px); }
 .card > button { justify-self: start; }
 .card blockquote { margin: 0; font: 430 1.14rem/1.49 "Ductura Display", Georgia, serif; padding: 8px 14px; border: 1px solid var(--stripe); border-radius: 8px; white-space: pre-wrap; }
-.card h4 { margin: 0; font: 500 1.32rem/1.26 var(--ff-heading, "Ductura Display", Georgia, serif); }
+.card h4 { margin: 0; font: 500 var(--fs-ui)/1.26 var(--ff-heading, "Ductura Display", Georgia, serif); }
 .card small { color: var(--subtle); }
-.card strong { border-radius: 6px; padding: 4px 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-size: .82rem; }
+.card strong { border-radius: 6px; padding: 4px 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-size: var(--fs-ui); }
 .timeline:not(:empty) { margin-left: 6px; padding-left: 22px; border-left: 1px solid var(--rule-2); gap: 15px; }
 .timeline .card { position: relative; }
 .timeline .card::before { content: ""; position: absolute; top: 24px; left: -29px; width: 9px; height: 9px; border-radius: 50%; background: var(--stage); border: 1px solid var(--accent); }

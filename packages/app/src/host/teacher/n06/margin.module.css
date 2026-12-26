@@ -41,7 +41,7 @@
   place-items: center;
   min-width: 23px;
   min-height: 23px;
-  font: 600 13px/1 "Ductura UI", sans-serif;
+  font: 600 var(--fs-ui)/1 var(--ff-ui);
   color: var(--label);
   background: var(--tint);
   border-radius: 50%;

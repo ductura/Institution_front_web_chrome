@@ -1,7 +1,7 @@
 /* SearchField (VIZ-TRAZILICA-STAKLO): sunken glass in three sizes; prototype staklo-2/stol-trazilica-spoj.html.
    Sizes: medium 44 px / 340 px (400 px in focus), compact = magnifier only until opened, large 60 px / 640 px. */
 .root {
-  --sf-h: 44px; --sf-r: 12px; --sf-w: 340px; --sf-wf: 400px; --sf-fs: 14.5px; --sf-ik: 18px;
+  --sf-h: 44px; --sf-r: 12px; --sf-w: 340px; --sf-wf: 400px; --sf-fs: var(--fs-ui); --sf-ik: 18px;
   --sf-well: rgba(14, 14, 13, 0.35); --sf-well-focus: rgba(14, 14, 13, 0.45);
   --sf-inset: inset 0 2px 6px rgba(0, 0, 0, 0.45);
   --sf-edge: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -16,7 +16,7 @@
   --sf-well: rgba(36, 36, 34, 0.06); --sf-well-focus: rgba(36, 36, 34, 0.04);
   --sf-inset: inset 0 2px 5px rgba(36, 36, 34, 0.14);
 }
-.root[data-size="large"] { --sf-h: 60px; --sf-r: 16px; --sf-w: 100%; --sf-wf: 100%; --sf-fs: 18px; --sf-ik: 22px; max-inline-size: 640px; margin-inline: auto; }
+.root[data-size="large"] { --sf-h: 60px; --sf-r: 16px; --sf-w: 100%; --sf-wf: 100%; --sf-fs: var(--fs-md); --sf-ik: 22px; max-inline-size: 640px; margin-inline: auto; }
 /* A screen passes another width at rest in --sf-rest. */
 .root:focus-within { inline-size: var(--sf-wf); }
 
@@ -45,10 +45,10 @@
 .input:disabled { cursor: not-allowed; }
 
 .count {
-  font-size: 12.5px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums;
   opacity: 0; transform: translateX(4px); transition: opacity 0.2s, transform 0.2s var(--sf-ease);
 }
-.root[data-size="large"] .count { font-size: 13.5px; }
+.root[data-size="large"] .count { font-size: var(--fs-ui); }
 .root[data-has-text] .count { opacity: 1; transform: none; }
 
 .clear {
@@ -102,24 +102,24 @@
 }
 .root[data-size="compact"][data-align="end"] .panel { inset-inline-start: auto; inset-inline-end: 0; transform-origin: top right; }
 @keyframes panel-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
-.heading { margin: 8px 10px 4px; font-size: 11.5px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.heading { margin: 8px 10px 4px; font-size: var(--fs-ui); line-height: 1; color: var(--ink-3); }
 .option {
   display: flex; align-items: center; gap: 10px; min-block-size: 40px; padding: 6px 10px; border-radius: 10px;
-  color: var(--ink-2); font-size: 14px; cursor: pointer;
+  color: var(--ink-2); font-size: var(--fs-ui); cursor: pointer;
 }
-.root[data-size="large"] .option { min-block-size: 46px; font-size: 15px; }
+.root[data-size="large"] .option { min-block-size: 46px; font-size: var(--fs-ui); }
 .option[aria-selected="true"], .option:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .option[aria-selected="true"] { outline: 1px solid var(--sf-edge-hover); outline-offset: -1px; }
 .optionIcon { display: grid; flex: none; inline-size: 16px; block-size: 16px; color: var(--ink-3); }
 .optionIcon svg { inline-size: 100%; block-size: 100%; fill: currentColor; }
 .optionLabel { min-inline-size: 0; overflow-wrap: anywhere; }
 .optionLabel mark, .panel mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
-.detail { margin-inline-start: auto; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
-.empty { overflow-wrap: anywhere; margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
+.detail { margin-inline-start: auto; color: var(--ink-3); font-size: var(--fs-sm); white-space: nowrap; }
+.empty { overflow-wrap: anywhere; margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: var(--fs-ui); }
 .emptyWithAction { padding-block-end: 4px; }
 .emptyAction {
   display: block; margin: 0 10px 10px; padding: 4px 0; min-block-size: 32px; border: 0; background: transparent; color: var(--ink-2);
-  font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 4px;
+  font: inherit; font-size: var(--fs-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 4px;
 }
 .emptyAction:hover { color: var(--ink); }
 .emptyAction:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }

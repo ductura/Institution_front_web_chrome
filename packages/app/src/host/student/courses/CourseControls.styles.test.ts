@@ -47,14 +47,14 @@ it("gives the index, the links, the materials and the ruler of the course page a
 
 it("keeps the code field large and readable, and the course links of the list tappable", () => {
   const enrol = parseCss(readFileSync(new URL("../enrol/Enrol.module.css", import.meta.url), "utf8"));
-  expect(computed(enrol, ".field input")).toMatchObject({ "min-height": "68px", "font-size": "26px" });
+  expect(computed(enrol, ".field input")).toMatchObject({ "min-height": "68px", "font-size": "var(--fs-page)" });
   const desk = parseCss(readFileSync(new URL("./CourseDesk.module.css", import.meta.url), "utf8"));
   expect(computed(desk, ".tasks a:first-child", phone)["min-height"]).toBe("44px");
 });
 
 it("gives every section of the course page the same serif heading and keeps item titles in the interface face", () => {
   const sections = parseCss(readFileSync(new URL("./CourseSections.module.css", import.meta.url), "utf8"));
-  expect(computed(sections, ".head h2").font).toBe("500 21px/1.25 var(--head)");
-  expect(computed(sections, ".news article>h3").font).toBe("600 14.5px/1.35 var(--ff-ui)");
-  expect(computed(sections, ".section h3").font).toBe("600 13.5px/1.5 var(--ff-ui)");
+  expect(computed(sections, ".head h2").font).toBe("600 var(--fs-md)/1.25 var(--head)");
+  expect(computed(sections, ".news article>h3").font).toBe("600 var(--fs-ui)/1.35 var(--ff-ui)");
+  expect(computed(sections, ".section h3").font).toBe("600 var(--fs-ui)/1.5 var(--ff-ui)");
 });

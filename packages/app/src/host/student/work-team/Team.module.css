@@ -1,7 +1,7 @@
 /* "Moj tim": the people and what can be done, side by side; under them what is recorded for their parts. */
 .team{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:28px 44px;align-items:start}
 .people.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 32px;padding:10px 0}
-.people li{padding:12px 0;border-bottom:1px solid var(--line);font:500 22px/1.25 var(--serif);letter-spacing:-.01em;overflow-wrap:anywhere}
+.people li{padding:12px 0;border-bottom:1px solid var(--line);font:500 var(--fs-title-lg)/1.25 var(--serif);letter-spacing:-.01em;overflow-wrap:anywhere}
 .acts{display:grid;gap:14px}
 .open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .record{display:grid;gap:8px}

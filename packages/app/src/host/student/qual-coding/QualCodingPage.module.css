@@ -9,7 +9,7 @@
 .code:has(:checked) { background: var(--picked); }
 .code:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
 .code input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.code strong { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.code strong { display: block; font-size: var(--fs-ui); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .code > span > span { display: block; }
 .swatch { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--c); color: transparent; }
 .swatch svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -25,12 +25,12 @@
 .text { margin: 20px 0 0 -14px; }
 /* The number of the line marks the whole of it; the codes of the line stand in the right margin. */
 .line { display: grid; grid-template-columns: 38px minmax(0, 1fr) 116px; column-gap: 12px; align-items: start; }
-.line > button { min-width: 38px; min-height: 30px; padding: 0 6px 0 0; border: 0; border-radius: 4px; background: none; color: var(--ink-3); font: 13px/30px var(--serif); font-variant-numeric: lining-nums tabular-nums; text-align: right; cursor: pointer; user-select: none; }
+.line > button { min-width: 38px; min-height: 30px; padding: 0 6px 0 0; border: 0; border-radius: 4px; background: none; color: var(--ink-3); font: var(--fs-ui)/30px var(--serif); font-variant-numeric: lining-nums tabular-nums; text-align: right; cursor: pointer; user-select: none; }
 .line > button:hover { background: var(--hover); color: var(--ink); }
 .line > button:focus-visible { outline: 2px solid var(--focus-ring); }
-.line p { margin: 0 0 .5em; font: 16.5px/1.8 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+.line p { margin: 0 0 .5em; font: var(--fs-md)/1.8 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
 .line ul { padding-top: 5px; user-select: none; }
-.line li { position: relative; padding-left: 14px; color: var(--ink-2); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.line li { position: relative; padding-left: 14px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 .line li::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 .line li + li { margin-top: 3px; }
 .sheet mark, .segments mark { padding-bottom: 2px; background: color-mix(in srgb, var(--c) 20%, transparent); box-shadow: inset 0 -2px 0 var(--c); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -38,18 +38,18 @@
 
 .bar { position: sticky; bottom: 0; z-index: 3; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; margin-top: 18px; padding: 12px 16px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--chrome); box-shadow: 0 8px 24px #0003; }
 .bar textarea { height: 48px; min-height: 48px; }
-.picked { display: flex; align-items: center; gap: 9px; max-width: 200px; min-height: 48px; font-weight: 600; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.picked { display: flex; align-items: center; gap: 9px; max-width: 200px; min-height: 48px; font-weight: 600; font-size: var(--fs-ui); line-height: 1.3; overflow-wrap: anywhere; }
 .picked:not([data-slot]) { color: var(--ink-3); font-weight: 400; }
 .picked[data-slot]::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--c); }
-.error { grid-column: 1 / -1; color: var(--error); font-size: 14px; font-weight: 500; }
+.error { grid-column: 1 / -1; color: var(--error); font-size: var(--fs-ui); font-weight: 500; }
 
 .segments { margin-top: 26px; }
-.segments h2 { font: 500 19px/1.25 var(--head); letter-spacing: -.01em; }
+.segments h2 { font: 600 var(--fs-md)/1.25 var(--head); letter-spacing: -.01em; }
 .segments ul { margin-top: 8px; }
 .segments li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; }
 .segments ul > li + li { border-top: 1px solid var(--line); }
 .segments li > * { margin: 12px 0; }
-.segments small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 13px; }
+.segments small { display: block; margin-top: 2px; color: var(--ink-3); font-size: var(--fs-ui); }
 .segments blockquote { margin: 0; font: 16px/1.7 var(--serif); overflow-wrap: anywhere; }
 .segments li > button { margin-top: 8px; }
 

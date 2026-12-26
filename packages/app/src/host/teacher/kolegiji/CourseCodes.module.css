@@ -22,7 +22,7 @@
 .row:last-child { border-bottom: 1px solid var(--line); }
 .list .identity h2 {
   margin: 0;
-  font: 550 1.125rem/1.35 var(--ff-ui);
+  font: 600 var(--fs-md)/1.35 var(--ff-ui);
   text-wrap: balance;
 }
 .list .identity p {
@@ -32,9 +32,9 @@
   gap: 0 12px;
 }
 .identity p, .state span { color: var(--ink-2); font: 400 var(--fs-sm)/1.45 var(--ff-ui); }
-.identity p span + span::first-letter { text-transform: uppercase; }
+.identity p span + span::first-letter { }
 .state { display: grid; gap: 4px; }
-.state strong { font: 550 var(--fs-ui)/1.45 var(--ff-ui); }
+.state strong { font: 500 var(--fs-ui)/1.45 var(--ff-ui); }
 .state strong[data-valid] { color: var(--highlight); }
 .actions {
   display: flex;

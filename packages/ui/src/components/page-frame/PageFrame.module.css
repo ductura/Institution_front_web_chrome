@@ -10,7 +10,7 @@ div.frame { display: grid; gap: var(--space-6); inline-size: 100%; max-inline-si
 /* Daniel 11. 12.: a page that is a list reads from the left, so its title starts there too. */
 .head[data-align="start"] { justify-items: start; text-align: start; }
 p.eyebrow { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
-h1.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-page); font-weight: 400; line-height: 1.15; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
+h1.title { margin: 0; font-family: var(--ff-display); font-size: var(--fs-page); font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
 p.lede { margin: 0; max-inline-size: 60ch; color: var(--ink-2); }
 
 /* Match the task desk inside the authenticated app. Public and editor layouts stay independent. */
@@ -23,9 +23,9 @@ p.lede { margin: 0; max-inline-size: 60ch; color: var(--ink-2); }
   justify-items: start; text-align: start;
 }
 :global(html[data-look] [data-page="true"]) h1.title {
-  font: var(--fw-heading, 480) calc(clamp(1.875rem, 4vw, 3rem) * var(--appearance-zoom, 1)) / 1.16 var(--ff-display);
+  font: 600 var(--fs-title-lg) / 1.16 var(--ff-display);
   letter-spacing: -.03em; overflow-wrap: anywhere;
 }
 :global(html[data-look] [data-page="true"]) .lede {
-  font: 450 var(--fs-md)/1.5 var(--ff-ui); max-inline-size: 72ch; margin-block-start: 8px;
+  font: 400 var(--fs-md)/1.5 var(--ff-ui); max-inline-size: 72ch; margin-block-start: 8px;
 }

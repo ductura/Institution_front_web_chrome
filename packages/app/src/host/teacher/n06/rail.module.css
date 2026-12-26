@@ -1,7 +1,7 @@
 .rail {
   --bg-rail: #222323; --bg-row: #292a29; --fg-rail: #f6f5f0; --sub-rail: #c4c5c0;
   --muted-rail: #a9aaa5; --gold-rail: #e4c185; --line-rail: #393a38; --selected-rail: #3a352c; --hover-rail: #343532;
-  font: 500 15px/1.3 "Ductura UI", sans-serif; color: var(--fg-rail); overflow-wrap: anywhere;
+  font: 500 var(--fs-ui)/1.3 var(--ff-ui); color: var(--fg-rail); overflow-wrap: anywhere;
 }
 :global(html[data-theme="light"]) .rail {
   --bg-rail: #faf9f6; --bg-row: #fffefa; --fg-rail: #22231f; --sub-rail: #4c4e47;
@@ -21,26 +21,25 @@
 .rail .profile:hover, .rail .footer :is(a,button):hover { color: var(--gold-rail); }
 .avatar {
   display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%;
-  font-size: .98rem; font-weight: 550; letter-spacing: -.03em; background: linear-gradient(140deg,#e8d9c1,#c8b49b); color: #40372b;
+  font-size: var(--fs-ui); font-weight: 500; letter-spacing: -.03em; background: linear-gradient(140deg,#e8d9c1,#c8b49b); color: #40372b;
 }
 .avatar svg { color: inherit; }
 .who { display: grid; flex: 1; min-width: 0; gap: 3px; }
-.who b { font-size: 1rem; letter-spacing: -.016em; font-weight: 600; }
-.who small { font-size: .84rem; color: var(--muted-rail); }
+.who b { font-size: var(--fs-ui); letter-spacing: -.016em; font-weight: 600; }
+.who small { font-size: var(--fs-ui); color: var(--muted-rail); }
 .outline { display: grid; gap: 2px; padding: 19px 0 15px; border-bottom: 1px solid var(--line-rail); }
 .rail .outline h2, .history > span {
-  font: 600 .75rem/1.5 "Ductura UI", sans-serif; text-transform: uppercase; letter-spacing: .11em;
-  color: var(--muted-rail); margin: 0 8px 7px;
+  font: 600 var(--fs-ui)/1.5 var(--ff-ui); color: var(--muted-rail); margin: 0 8px 7px;
 }
 .rail .outline button, .rail .tools :is(button,a) {
-  padding: 0 11px; min-height: 38px; font-size: .94rem; font-weight: 460; letter-spacing: -.008em; color: var(--sub-rail);
+  padding: 0 11px; min-height: 38px; font-size: var(--fs-ui); font-weight: 500; letter-spacing: -.008em; color: var(--sub-rail);
 }
 .rail .outline button[data-level="2"] { padding-inline-start: 23px; }
 .rail .outline button[data-level="3"] { padding-inline-start: 35px; }
 .outline button > span { min-width: 18px; text-align: center; color: var(--muted-rail); }
 .outline button > small { margin-left: auto; min-width: 21px; padding: 2px 6px; border-radius: 6px; background: var(--hover-rail); text-align: center; }
 .rail :is(.tools,.outline) :is(button,a):hover { color: var(--fg-rail); background: var(--hover-rail); }
-.rail .outline button[aria-current] { color: var(--gold-rail); background: var(--selected-rail); font-weight: 550; }
+.rail .outline button[aria-current] { color: var(--gold-rail); background: var(--selected-rail); font-weight: 500; }
 .rail .outline button[aria-current] > span { color: inherit; }
 .rail .outline button[aria-current] > small { background: color-mix(in srgb, currentColor 13%, transparent); }
 .rail .outline button > span svg { display: block; width: 15px; height: 15px; margin-inline: auto; }
@@ -48,23 +47,23 @@
 .rail .tools :is(button,a) { min-height: 36px; }
 .tools svg { min-width: 18px; }
 .tools kbd {
-  white-space: nowrap; margin-left: auto; padding: 2px 4px; background: none; font: 500 .745rem "Ductura UI", sans-serif;
+  white-space: nowrap; margin-left: auto; padding: 2px 4px; background: none; font: 500 var(--fs-xs) var(--ff-ui);
   border: 1px solid var(--line-rail); border-radius: 5px; color: var(--muted-rail); letter-spacing: 0;
 }
 .footer { padding: 0 8px; }
 .rail .links { display: flex; justify-content: space-between; gap: 8px; padding-block: 12px; border-top: 1px solid var(--line-rail); }
-.rail .links :is(a,button) { width: auto; min-height: 30px; gap: 8px; font-size: .815rem; color: var(--muted-rail); }
+.rail .links :is(a,button) { width: auto; min-height: 30px; gap: 8px; font-size: var(--fs-ui); color: var(--muted-rail); }
 .rail button.history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 0 14px; }
 .history > :is(span, small) { display: flex; margin: 0; justify-content: space-between; color: var(--muted-rail); }
 .history > span { min-height: 30px; align-items: center; }
 .history > svg { width: 100%; height: 50px; color: var(--gold-rail); }
 .history small b { color: var(--gold-rail); }
 .history .versions { min-height: 38px; align-items: end; gap: 4px; }
-.versions span { display: grid; font-size: .79rem; gap: 3px; font-variant-numeric: tabular-nums; min-width: 0; text-align: center; }
+.versions span { display: grid; font-size: var(--fs-sm); gap: 3px; font-variant-numeric: tabular-nums; min-width: 0; text-align: center; }
 .versions span:first-child { text-align: left; }
 .versions span:last-child { text-align: right; }
 .versions span:only-child { margin: auto; text-align: center; }
-.history .versions b { color: var(--sub-rail); font-size: .85rem; }
+.history .versions b { color: var(--sub-rail); font-size: var(--fs-ui); }
 .history .versions span:last-child b { color: var(--gold-rail); }@media (min-width: 1051px) and (max-width: 1280px) { .tools kbd { display: none; } }
 @media (min-width: 1051px) and (max-height: 845px) {
   .rail { gap: 12px; }

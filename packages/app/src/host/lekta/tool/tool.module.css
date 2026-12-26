@@ -7,11 +7,11 @@
 .form h2,.work .sheet h3{color:var(--ink-3);font:600 13px/1.4 var(--ff-ui);letter-spacing:0}
 .form select{width:100%;max-width:100%}
 .file{display:grid;gap:8px}
-.file>label{font-weight:600;font-size:14.5px}
-.file>p,.private{color:var(--ink-3);font-size:13px;line-height:1.5}
+.file>label{font-weight:600;font-size:var(--fs-ui)}
+.file>p,.private{color:var(--ink-3);font-size:var(--fs-ui);line-height:1.5}
 .run{grid-template-columns:auto auto 1fr;align-items:center}
 .run>button:disabled{opacity:.55;cursor:default}
-.run>p{grid-column:1/-1;font-size:14px}
+.run>p{grid-column:1/-1;font-size:var(--fs-ui)}
 .run>p:empty{display:none}
 /* Only the main button fills the form on a phone; the other actions stay text at its left edge. */
 .form>.after{display:flex}
@@ -36,23 +36,23 @@
 
 /* The measure: one large figure beside its parts. */
 .measure{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 40px;margin-top:24px;padding:22px 0;border:solid var(--line);border-width:1px 0}
-.work .measure h3{margin:0;font-weight:500;color:var(--ink-3);font-size:13.5px}
-.score{max-width:190px;font-size:15px}
-.score b{display:block;font:500 76px/1 var(--serif);letter-spacing:-.04em;font-variant-numeric:lining-nums}
+.work .measure h3{margin:0;font-weight:600;color:var(--ink-3);font-size:var(--fs-ui)}
+.score{max-width:190px;font-size:var(--fs-ui)}
+.score b{display:block;font:500 var(--fs-hero)/1 var(--serif);letter-spacing:-.04em;font-variant-numeric:lining-nums}
 .sheet .parts{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:0 16px;margin-top:4px}
-.parts>li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;min-height:30px;font-size:14px}
+.parts>li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;min-height:30px;font-size:var(--fs-ui)}
 .parts i{height:5px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--part,0%) 100% no-repeat var(--line)}
-.parts span:last-child{white-space:nowrap;color:var(--ink-3);font-size:13.5px;font-variant-numeric:tabular-nums;text-align:right}
+.parts span:last-child{white-space:nowrap;color:var(--ink-3);font-size:var(--fs-ui);font-variant-numeric:tabular-nums;text-align:right}
 .stats{display:flex;flex-wrap:wrap;gap:12px 22px;margin:14px 0 0}
 .stats div{display:flex;flex-direction:column-reverse}
-.stats dt{color:var(--ink-3);font-size:13px}
-.stats dd{margin:0;font:500 22px/1.25 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.stats dt{color:var(--ink-3);font-size:var(--fs-ui)}
+.stats dd{margin:0;font:500 var(--fs-title-lg)/1.25 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 
 .sheet .found{margin-top:6px}
 .found>li{padding:10px 0;border-top:1px solid var(--line)}
 .found>li>strong{display:block}
-.found small{display:block;color:var(--ink-3);font-size:13px}
-.found mark{padding:1px 0;background:#f6e8c6;color:#242422;font:15px/1.6 var(--serif)}
+.found small{display:block;color:var(--ink-3);font-size:var(--fs-ui)}
+.found mark{padding:1px 0;background:#f6e8c6;color:#242422;font:var(--fs-md)/1.6 var(--serif)}
 .sheet h4{display:flex;align-items:center;gap:9px;margin:0;font:550 15px/1.4 var(--ff-ui)}
 .sheet h4 span{color:var(--ink-3);font-weight:400;font-variant-numeric:tabular-nums}
 .sheet h4[data-severity]::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
@@ -68,15 +68,15 @@
 .sheet details .found{margin:0 0 10px}
 .checks{margin-top:26px;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
-.table{width:100%;border-collapse:collapse;font-size:13.5px;overflow-wrap:normal}
+.table{width:100%;border-collapse:collapse;font-size:var(--fs-ui);overflow-wrap:normal}
 .table :is(th,td){padding:9px 12px;border:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
-.table thead th{color:var(--ink-3);font-size:13px}
-.table tbody th{min-width:200px;font-weight:500}.table th small{display:block;margin-top:2px;color:var(--ink-3);font-weight:400;font-size:13px}
+.table thead th{color:var(--ink-3);font-size:var(--fs-ui)}
+.table tbody th{min-width:200px;font-weight:500}.table th small{display:block;margin-top:2px;color:var(--ink-3);font-weight:400;font-size:var(--fs-ui)}
 .table td{white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* A line whose figures are the point: before and after a repair. */
-.turn{margin-top:18px;font-size:15px}
-.turn b{margin-left:6px;font:500 46px/1.1 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums}
+.turn{margin-top:18px;font-size:var(--fs-ui)}
+.turn b{margin-left:6px;font:500 var(--fs-hero)/1.1 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums}
 .warn{margin-top:18px;padding:10px 0;border-block:1px solid var(--line)}
 p.warn,.warn>p{color:var(--error)}
 .sheet .plain{margin-top:8px}
@@ -86,44 +86,44 @@ p.warn,.warn>p{color:var(--error)}
 .after{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:18px}
 
 .carry{flex:1;display:grid;gap:12px}
-.carry h2{font:500 21px/1.25 var(--head);letter-spacing:-.015em}
+.carry h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.015em}
 
 /* The measure through the versions. */
 .path{display:block;width:100%;margin-top:14px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;overflow:visible}
 .path line{stroke:var(--line);stroke-width:1}
 .path circle{fill:var(--ground)}
-.path text{fill:var(--ink);stroke:none;font:500 19px var(--serif);text-anchor:middle;font-variant-numeric:lining-nums}
+.path text{fill:var(--ink);stroke:none;font:500 var(--fs-title-sm) var(--serif);text-anchor:middle;font-variant-numeric:lining-nums}
 .sheet .versions{margin-top:10px}
 .versions>li{padding:7px 0;border-bottom:1px solid var(--line)}
 .groups{display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
-.groups>div>p{color:var(--ink-3);font-size:13px}
+.groups>div>p{color:var(--ink-3);font-size:var(--fs-ui)}
 .sheet .groups h4{margin-top:18px;font-size:15px}
 .groups li{padding:6px 0;border-top:1px solid var(--line)}
 .groups ul{margin-top:8px}
 
 /* The mentor's comments as tasks: the note, the state and the button under it, a line between two. */
 .under{margin-top:44px;padding-top:26px;border-top:1px solid var(--line)}
-.under>h2{font:500 23px/1.25 var(--head);letter-spacing:-.016em}
-.under>p{margin-top:4px;max-width:78ch;color:var(--ink-3);font-size:14px}
+.under>h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.016em}
+.under>p{margin-top:4px;max-width:78ch;color:var(--ink-3);font-size:var(--fs-ui)}
 .tasks>li{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .tasks>li:first-child{padding-top:0}
-.tasks>li>p:first-child{font:17px/1.5 var(--serif)}
-.tasks small{display:block;margin-top:4px;color:var(--ink-3);font-size:13px}
+.tasks>li>p:first-child{font:var(--fs-title-sm)/1.5 var(--serif)}
+.tasks small{display:block;margin-top:4px;color:var(--ink-3);font-size:var(--fs-ui)}
 .tasks>li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;margin-top:4px}
-.tasks strong{font-weight:550}
+.tasks strong{font-weight:500}
 
 /* The four tools that read a file, each a row: its name, one line of what it gives, the gold arrow. */
 .entries{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;margin-top:18px}
 .entries a{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:60px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
-.entries strong{display:block;font-weight:550;font-size:15.5px;line-height:1.3}
-.entries small{display:block;margin-top:2px;color:var(--ink-3);font-size:13px;line-height:1.45}
+.entries strong{display:block;font-weight:500;font-size:var(--fs-ui);line-height:1.3}
+.entries small{display:block;margin-top:2px;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.45}
 .entries svg{flex:none;margin-top:2px;width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:translate .2s ease}
 .entries a:hover svg{translate:3px 0}
 .tools{margin-top:26px}
 /* The five tools as one row of words with a gold line under the open one; on a phone the row scrolls. */
 .tools :global(.panel-tabs__list){position:static;flex-wrap:nowrap;gap:22px;height:auto;padding:0;overflow-x:auto;border-bottom:1px solid var(--line);background:none;scrollbar-width:none}
-.tools :global(.panel-tabs__tab){min-height:44px;padding:0;border-radius:0;background:none;font-size:15px}
-.tools :global(.panel-tabs__tab[aria-selected=true]){background:none;font-weight:550;box-shadow:inset 0 -2px 0 var(--accent)}
+.tools :global(.panel-tabs__tab){min-height:44px;padding:0;border-radius:0;background:none;font-size:var(--fs-ui)}
+.tools :global(.panel-tabs__tab[aria-selected=true]){background:none;font-weight:500;box-shadow:inset 0 -2px 0 var(--accent)}
 .tools :global(.panel-tabs__tab):focus-visible{outline-offset:-2px}
 .tools :global(.panel-tabs__panel){padding:0 0 28px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
@@ -131,25 +131,25 @@ p.warn,.warn>p{color:var(--error)}
 .fields>:not([data-wide]){align-self:end}
 .form .doi{grid-template-columns:minmax(0,1fr) auto;align-items:start}
 .doi>button{margin-top:26px}
-.doi>p{grid-column:1/-1;font-size:14px}.doi>p:empty{display:none}
+.doi>p{grid-column:1/-1;font-size:var(--fs-ui)}.doi>p:empty{display:none}
 .sheet .cite{margin-top:18px;color:var(--ink);padding-left:1.8em;font:18px/1.6 var(--serif);text-indent:-1.8em}
-.sheet ol.cite{padding:0;text-indent:0;font-size:16px}.sheet ol.cite>li{padding:0 0 10px 1.8em;text-indent:-1.8em}.cite small{color:#8a4a12;font:13px/1.4 var(--ff-ui)}
+.sheet ol.cite{padding:0;text-indent:0;font-size:16px}.sheet ol.cite>li{padding:0 0 10px 1.8em;text-indent:-1.8em}.cite small{color:#8a4a12;font:var(--fs-ui)/1.4 var(--ff-ui)}
 /* Two pages of a work: set as they stand in print. */
-.page{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:600px;margin-top:0;padding:52px 56px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:16px/1.5 var(--serif);text-align:center;overflow-wrap:anywhere}
-.page>[data-role=title]{margin-top:auto;font-size:24px;line-height:1.3;font-weight:500;text-wrap:balance}
+.page{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:600px;margin-top:0;padding:52px 56px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade);font:var(--fs-md)/1.5 var(--serif);text-align:center;overflow-wrap:anywhere}
+.page>[data-role=title]{margin-top:auto;font-size:var(--fs-title-lg);line-height:1.3;font-weight:500;text-wrap:balance}
 .page>[data-role]:last-child:not([data-role=title]){margin-top:auto}
-.work .page>h3{margin-bottom:30px;font:600 18px/1.35 var(--serif);letter-spacing:0}
+.work .page>h3{margin-bottom:30px;font:600 var(--fs-ui)/1.35 var(--serif);letter-spacing:0}
 .page>[data-body]{align-self:stretch;margin-bottom:auto;text-align:justify;hyphens:auto}
 .page>[data-place]{align-self:flex-start}
 .page>[data-sign]{align-self:flex-end;min-width:220px;padding-top:8px;border-top:1px solid var(--paper-ink)}
-.beside{display:grid;gap:8px;margin-bottom:14px;color:var(--ink-3);font-size:13.5px}
-.beside h3{color:var(--ink);font:600 15.5px/1.4 var(--ff-ui)}
-.count tr:first-child :is(th,td){padding-top:0;border-top:0;font-size:15px}
+.beside{display:grid;gap:8px;margin-bottom:14px;color:var(--ink-3);font-size:var(--fs-ui)}
+.beside h3{color:var(--ink);font:600 var(--fs-ui)/1.4 var(--ff-ui)}
+.count tr:first-child :is(th,td){padding-top:0;border-top:0;font-size:var(--fs-ui)}
 .count{width:100%;border-collapse:collapse}
-.count caption{padding-bottom:16px;font:500 26px/1.2 var(--head);text-align:left}
+.count caption{padding-bottom:16px;font:500 var(--fs-display-sm)/1.2 var(--head);text-align:left}
 .count :is(th,td){padding:10px 0;border-top:1px solid var(--line);font-weight:400;text-align:left}
-.count td{font:500 19px/1.3 var(--serif);text-align:right;font-variant-numeric:lining-nums tabular-nums}
-.count tr:first-child td{font-size:54px;line-height:1}
+.count td{font:500 var(--fs-title-sm)/1.3 var(--serif);text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.count tr:first-child td{font-size:var(--fs-hero);line-height:1}
 
 @media(max-width:899.98px){
 .work{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -165,12 +165,12 @@ p.warn,.warn>p{color:var(--error)}
 .fields{gap:12px}
 .form :is(input,select,textarea){font-size:16px}
 .page{min-height:460px;padding:36px 24px}
-.page>[data-role=title]{font-size:21px}
+.page>[data-role=title]{font-size:var(--fs-md)}
 .path{display:none}
 }
 
 .save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px}
-.save>p{color:var(--ink-3);font-size:13px}
+.save>p{color:var(--ink-3);font-size:var(--fs-ui)}
 /* Printing (and "Spremi kao PDF"): the sheet alone, flowing over as many pages as it needs. */
 @media print{
   :global(body):has(.printable) *:not(:has(.printable),.printable,.printable *),.save{display:none!important}

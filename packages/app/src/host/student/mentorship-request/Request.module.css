@@ -1,19 +1,19 @@
 /* The mentorships and requests of the student on the left, the new request beside them. */
 .desk{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:32px 52px;align-items:start;margin-top:20px}
 .lists{display:grid;gap:34px;overflow-wrap:anywhere}
-.request h3{font:500 17px/1.35 var(--head);letter-spacing:-.01em}
+.request h3{font:600 var(--fs-ui)/1.35 var(--head);letter-spacing:-.01em}
 .form{position:sticky;top:18px}
 .form form{display:grid;gap:16px;margin-top:14px}
 .request{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center}
-.meta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink-3);font-size:13.5px;line-height:1.5}
-.state{font-weight:600;font-size:13.5px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.5}
+.state{font-weight:600;font-size:var(--fs-ui)}
 .state[data-state="requested"]{color:var(--accent)}
 .state[data-state="declined"]{color:var(--error)}
 .state[data-state="withdrawn"]{color:var(--ink-3)}
 .mentors.mentors{display:grid;gap:26px;margin:14px 0 18px}
 .mine{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:10px 32px;align-items:start}
-.mine>div:first-child h3{font:500 21px/1.3 var(--head);letter-spacing:-.01em}
-.mine small{color:var(--accent);font:600 13px/1 var(--ff-ui);letter-spacing:0}
+.mine>div:first-child h3{font:600 var(--fs-ui)/1.3 var(--head);letter-spacing:-.01em}
+.mine small{color:var(--accent);font:600 var(--fs-ui)/1 var(--ff-ui);letter-spacing:0}
 
 @media(max-width:899.98px){
 .desk,.mine{grid-template-columns:minmax(0,1fr)}

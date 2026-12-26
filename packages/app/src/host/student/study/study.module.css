@@ -3,6 +3,6 @@
 .sheet { --ink: var(--paper-ink); --ink-2: #4b4a45; --ink-3: var(--paper-2); --line: var(--paper-rule); --rule: var(--paper-rule); --rule-2: var(--paper-rule); --field: #fff8; --field-rule: #8b887e; --field-placeholder: #6b6962; --radius-control: 6px; --accent: #806529; --error: #a02b2b; --hover: #24242210; --lift: #24242208; --focus-ring: #355b81;
   container-type: inline-size; min-width: 0; border-radius: 3px; background: var(--paper); color: var(--ink); box-shadow: var(--shade); }
 .fields { --field: var(--lift); --radius-control: 10px; display: grid; align-content: start; gap: 14px; }
-.fine { color: var(--ink-3); font-size: 13px; line-height: 1.5; }
+.fine { color: var(--ink-3); font-size: var(--fs-ui); line-height: 1.5; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 @media (max-width: 640.98px) { .fields :is(input, textarea, select), .sheet :is(input, textarea, select) { font-size: 16px; } }

@@ -78,7 +78,7 @@ describe("floating surfaces are glass-raised (VIZ-STAKLO 3/5)", () => {
   it("gives a roomy confirmation 28 px inside, 22 px on a phone, and a larger title, outside the editor look only", () => {
     const roomy = ":global(:root:not([data-editor-look])) .roomy";
     expect(value(decls(css.dialog, roomy), "padding")).toBe("28px");
-    expect(value(decls(css.dialog, `${roomy} .title`), "font-size")).toBe("25px");
+    expect(value(decls(css.dialog, `${roomy} .title`), "font-size")).toBe("var(--fs-md)");
     expect(css.dialog).toMatch(/@media \(max-width: 640px\) \{\s+:global\(:root:not\(\[data-editor-look\]\)\) \.roomy \{\s+padding: 22px;/);
   });
 

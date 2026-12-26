@@ -1,10 +1,10 @@
 /* The outlined link and the opening text button the course and teacher pages use; "Moji zadaci" itself is look/look.module.css. */
-.more { display: inline-flex; align-items: center; gap: 2px; block-size: 39px; flex: none; padding: 0 6px 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); cursor: pointer; }
+.more { display: inline-flex; align-items: center; gap: 2px; block-size: 39px; flex: none; padding: 0 6px 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 var(--fs-ui)/1 var(--ff-ui); cursor: pointer; }
 .more:hover { color: var(--ink); background: transparent; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .more:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .chev { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 240ms var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 39px; padding: 9px 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--ink); font: 550 13px/1.1 var(--ff-ui); text-decoration: none; transition: background 0.2s var(--ease), border-color 0.2s var(--ease), translate 0.12s var(--ease), scale 0.09s var(--ease); }
+.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 39px; padding: 9px 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--ink); font: 500 var(--fs-ui)/1.1 var(--ff-ui); text-decoration: none; transition: background 0.2s var(--ease), border-color 0.2s var(--ease), translate 0.12s var(--ease), scale 0.09s var(--ease); }
 .open:hover { background: var(--hover); color: var(--ink); }
 .open:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; color: var(--ink); }
 .more:active, .open:active { scale: 0.97; }
@@ -21,7 +21,7 @@
 @media (max-width: 640px) {
   .open { min-block-size: 44px; margin-inline-start: auto; }
 }
-:global(html[data-face]) .more, :global(html[data-face]) .open{font-size:calc(14px*var(--appearance-zoom,1))}
+:global(html[data-face]) .more, :global(html[data-face]) .open{font-size:var(--fs-ui)}
 :global(html[data-face][data-look=Minimal]) .open{border:0;background:transparent;box-shadow:none;padding-inline:5px}
 :global(html[data-face][data-look=Glass]) .open{background:#a7caf21c;border-color:var(--edge)}
 @container(max-width:760px){

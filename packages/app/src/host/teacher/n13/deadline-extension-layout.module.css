@@ -20,9 +20,9 @@
 }
 .hero > div, .requestLine > div { flex: 1 1 10rem; min-width: 0; }
 /* Scoped like the desk heading rule of TeachingDesk, which would otherwise win. */
-:global(html[data-look] main[data-page]) .frame .hero h1 { margin: 0; font: var(--fw-heading, 480) calc(36px * var(--appearance-zoom,1))/1.12 var(--ff-display); letter-spacing: -.012em; }
+:global(html[data-look] main[data-page]) .frame .hero h1 { margin: 0; font: 600 var(--fs-title-lg)/1.12 var(--ff-display); letter-spacing: -.012em; }
 .hero p { margin: 12px 0 0; color: var(--ink-2); }
-.frame h2 { margin: 0; font: var(--fw-heading, 480) calc(clamp(1.35rem,2.1vw,1.8rem) * var(--appearance-zoom,1))/1.25 var(--ff-display); }
+.frame h2 { margin: 0; font: 600 var(--fs-md)/1.25 var(--ff-display); }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .heading { min-height: 48px; margin-bottom: 12px; }
 .heading > :global(.field-pick) { min-width: 0; max-width: 100%; width: 225px; }
@@ -34,18 +34,18 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.count { color: var(--deadline-gold); font: 480 1.8rem/1 var(--ff-display); padding-inline-end: 16px; }
+.count { color: var(--deadline-gold); font: 500 var(--fs-page)/1 var(--ff-display); padding-inline-end: 16px; }
 .frame .rows { margin: 0; padding: 0; list-style: none; }
 .rows > li { border-top: 1px solid var(--rule-2); }
 .rows > li:last-child { border-bottom: 1px solid var(--rule-2); }
 .requestLine { padding-block: 16px; align-items: flex-start; }
 .requestLine .requestAction { min-height: 24px; }
 .passed p { margin: 0 0 4px; }
-.requestLine strong { font: 550 1.08rem/1.35 var(--ff-ui); }
+.requestLine strong { font: 500 var(--fs-title-sm)/1.35 var(--ff-ui); }
 .subline { display: block; color: var(--ink-2); font-size: var(--fs-ui); margin-top: 2px; }
 .requestAction {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none;
-  font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer;
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer;
 }
 .requestAction:hover { text-decoration: underline; text-underline-offset: 3px; }
 .requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
@@ -66,9 +66,9 @@
 .record > div { padding-block-end: 16px; color: var(--ink-2); }
 .record p { margin: 4px 0; }
 .records > p { margin: 12px 0 0; color: var(--ink-2); }
-.deadline { font: 400 .94rem/1.5 var(--ff-ui); color: var(--ink-2); }
-.deadline > span { font: 600 .8125rem/1.5 var(--ff-ui); }
-.deadline time { display: block; color: var(--ink); font: 480 1.75rem/1.18 var(--ff-display); margin-block: 12px; }
+.deadline { font: 400 var(--fs-ui)/1.5 var(--ff-ui); color: var(--ink-2); }
+.deadline > span { font: 600 var(--fs-ui)/1.5 var(--ff-ui); }
+.deadline time { display: block; color: var(--ink); font: 500 var(--fs-page)/1.18 var(--ff-display); margin-block: 12px; }
 .deadline p, .decision p, .editor p { margin: 0; }
 .frame dialog:has(.editor) {
   background: var(--ground);
@@ -99,13 +99,13 @@
 @media (max-width: 680px) {
   .frame .hero { display: grid; grid-template-columns: minmax(0,1fr); justify-items: start; gap: 16px; }
   .frame .hero > button { width: 100%; justify-content: center; }
-  :global(html[data-look] main[data-page]) .frame .hero h1 { font-size: calc(29px * var(--appearance-zoom,1)); }
+  :global(html[data-look] main[data-page]) .frame .hero h1 { font-size: var(--fs-title-lg); }
   .editor :is(select,input), .decision :is(textarea,select) { font-size: 16px; }
   .record summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; }
   .record summary::after { grid-column: 2; grid-row: 1/3; }
   .record time { margin: 0; }
   .heading > :global(.field-pick) { width: 100%; }
-  .deadline time { font-size: 1.45rem; }
+  .deadline time { font-size: var(--fs-display-sm); }
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.record[open] > div,.decision:not([hidden])) {

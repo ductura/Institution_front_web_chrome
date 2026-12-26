@@ -40,7 +40,7 @@
 .review > p { margin: 0; }
 .review > .fold { border-top: 0; border-bottom: 1px solid var(--rule-2); }
 .review > .fold + .fold { margin-top: -10px; }
-.review :is(dt,dd) { font: 400 .9rem/1.45 var(--ff-ui); }
+.review :is(dt,dd) { font: 400 var(--fs-ui)/1.45 var(--ff-ui); }
 .review dd { font-weight: 600; }
 .review dl > div {
   padding-block: 10px;
@@ -52,7 +52,7 @@
 }
 .review dl > div > dd { text-align: start; margin: 0; }
 .review > dl > div { border-bottom: 1px solid var(--rule-2); }
-.review .fold > section > h2 { font-size: 1.2rem; }
+.review .fold > section > h2 { font-size: var(--fs-md); }
 .editor .fold > section { border: 0; }
 .editor .fold[open] { padding-bottom: 18px; }
 .editor .fold > summary { scroll-margin-block-start: 86px; }
@@ -60,7 +60,7 @@
 .sample:has(.reviewTitle) .instructions { max-height: none; }
 .sample > .due strong { color: var(--accent); margin-top: 4px; }
 .sample p:last-of-type { margin-top: -8px; }
-.sample .course { font: 600 .8125rem/1.45 var(--ff-ui); }
+.sample .course { font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
 
 .editor :is(section, fieldset, label, legend, div, input, textarea, select),
 .review :is(section, div, dl, dt, dd) {
@@ -84,7 +84,7 @@
 .editor > section:first-child { padding-top: 0; border-top: 0; }
 .editor > section > h2, .sample h2, .review > h2 {
   margin: 0;
-  font: var(--fw-heading, 500) 1.65rem/1.2 var(--ff-display);
+  font: 600 var(--fs-md)/1.2 var(--ff-display);
   letter-spacing: -.025em;
 }
 .fold { padding-top: 0; }
@@ -96,10 +96,10 @@
   list-style: none;
   gap: 12px;
   cursor: pointer;
-  font: 550 1rem/1.35 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.35 var(--ff-ui);
 }
 .fold > summary::-webkit-details-marker { display: none; }
-.fold > summary::after { content: "+"; color: var(--accent); font-size: 21px; }
+.fold > summary::after { content: "+"; color: var(--accent); font-size: var(--fs-title-lg); }
 .fold[open] > summary::after { transform: rotate(45deg); }
 .fold > summary:is(:hover, :focus-visible) { color: var(--accent); }
 .fold > * + * { margin-block: 10px 0; }
@@ -109,21 +109,21 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   color: var(--ink-2);
-  font: 400 .95rem/1.5 var(--ff-ui);
+  font: 400 var(--fs-ui)/1.5 var(--ff-ui);
 }
 .sample :is(p,h2,h3) { margin: 0; }
 .sample :is(h2,h3,strong) { color: var(--ink); }
-.sample h3, .sample .reviewTitle { font: var(--fw-heading, 500) clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
+.sample h3, .sample .reviewTitle { font: 600 var(--fs-title-lg)/1.14 var(--ff-display); letter-spacing: -.035em; }
 .sample .instructions {
   white-space: pre-wrap;
   max-height: min(15em, 36vh);
   overflow: auto;
   color: var(--ink);
-  font: 400 1.2rem/1.55 var(--ff-display);
+  font: 400 var(--fs-title-sm)/1.55 var(--ff-display);
 }
 .sample .course { color: var(--accent); margin-top: 12px; }
 .sample .due { margin-top: 8px; }
-.due strong { display: block; font-size: 1.05rem; font-weight: 550; }
+.due strong { display: block; font-size: var(--fs-md); font-weight: 500; }
 
 .review > h2 { scroll-margin-block-start: 86px; }
 @container assignment (min-width: 775px) {
@@ -152,7 +152,7 @@
   border: none;
   text-align: start;
   color: var(--accent);
-  font: 550 1rem/1.35 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.35 var(--ff-ui);
   cursor: pointer;
 }
 .jump, .sample h2 { scroll-margin-block-start: 86px; }
@@ -172,14 +172,14 @@
   grid-template-columns: minmax(0,1fr) auto;
   align-items: baseline;
 }
-.zone { grid-area: 1 / 2; font: 400 .8rem/1.4 var(--ff-ui); color: var(--ink-2); }
+.zone { grid-area: 1 / 2; font: 400 var(--fs-sm)/1.4 var(--ff-ui); color: var(--ink-2); }
 .editor section:has(> .zone) > div { grid-column: 1/-1; }
 .editor > section textarea { min-block-size: 4.6rem; field-sizing: content; max-block-size: 15rem; }
 .editor > section > div:has(select) { align-items: start; }
 .sample > .course { margin-top: 0; }
-.sample h3, .sample .reviewTitle { font-size: 1.95rem; }
-.sample > h2:not(.reviewTitle) { font-size: 1.5rem; }
-.sample .instructions { font-size: 1.22rem; }
+.sample h3, .sample .reviewTitle { font-size: var(--fs-title-lg); }
+.sample > h2:not(.reviewTitle) { font-size: var(--fs-md); }
+.sample .instructions { font-size: var(--fs-title); }
 .review > dl { margin: 0; }
 .review dl > div { padding-block: 9px; gap: 3px 12px; }
 .review > dl > div > dd { text-align: end; margin-inline-start: auto; }

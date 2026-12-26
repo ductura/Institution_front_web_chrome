@@ -4,7 +4,7 @@
 .lens { flex: none; opacity: .7; color: var(--pk-focus, var(--accent)); }
 .lens:has(+ .input:focus) { opacity: 1; }
 .input {
-  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 400 21px/1.4 var(--ff-ui);
+  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 400 var(--fs-title-lg)/1.4 var(--ff-ui);
   appearance: none; caret-color: var(--pk-focus, var(--accent));
 }
 .input::placeholder { color: var(--pk-note, var(--ink-2)); opacity: 1; }
@@ -12,17 +12,17 @@
 .input:focus-visible { outline: 0; box-shadow: none; }
 .close, .back {
   flex: none; min-width: 44px; min-height: 44px; margin-inline: -10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
-  color: var(--pk-focus, var(--accent)); font: 600 15px/1.4 var(--ff-ui);
+  color: var(--pk-focus, var(--accent)); font: 600 var(--fs-ui)/1.4 var(--ff-ui);
 }
 .back { margin-inline-end: auto; }
 .head kbd, .item kbd, .foot kbd {
   flex: none; padding: 5px 7px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: color-mix(in srgb, var(--pk-note, var(--ink-2)) 85%, var(--ink));
-  font: 500 12px/1 var(--ff-ui); white-space: nowrap;
+  font: 500 var(--fs-xs)/1 var(--ff-ui); white-space: nowrap;
 }
 .foot kbd { background: rgb(0 0 0 / 13%); color: inherit; }
 
 .tabs { position: relative; display: flex; flex: none; gap: 26px; padding: 0 24px; border-bottom: 1px solid var(--pk-line, var(--rule)); overflow-x: auto; scrollbar-width: none; }
-.tabs button { flex: none; padding: 0 0 13px; border: 0; background: transparent; color: var(--pk-note, var(--ink-2)); font: 400 15px/1.4 var(--ff-ui); }
+.tabs button { flex: none; padding: 0 0 13px; border: 0; background: transparent; color: var(--pk-note, var(--ink-2)); font: 400 var(--fs-ui)/1.4 var(--ff-ui); }
 .tabs button:hover, .tabs button[aria-selected="true"] { color: var(--ink); }
 /* A shadow of the letters, so the chosen name grows bolder and its neighbours stay where they are. */
 .tabs button[aria-selected="true"] { text-shadow: .3px 0 currentColor, -.3px 0 currentColor; }
@@ -35,12 +35,12 @@
 .list { min-height: 0; padding: 18px 12px 44px; overflow-y: auto; overscroll-behavior: contain; mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
 .list[hidden] { display: none; }
 .list section + section { margin-top: 18px; }
-.list h3 { margin: 0; padding: 0 12px 6px; color: var(--pk-note, var(--ink-2)); font: 500 13px/1.4 var(--ff-ui); letter-spacing: 0; }
-.item { display: flex; align-items: center; gap: 14px; min-height: 38px; padding: 6px 12px; border-radius: 9px; color: var(--ink); font-size: 15px; line-height: 1.4; cursor: pointer; scroll-margin-block: 34px 48px; }
+.list h3 { margin: 0; padding: 0 12px 6px; color: var(--pk-note, var(--ink-2)); font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; }
+.item { display: flex; align-items: center; gap: 14px; min-height: 38px; padding: 6px 12px; border-radius: 9px; color: var(--ink); font-size: var(--fs-ui); line-height: 1.4; cursor: pointer; scroll-margin-block: 34px 48px; }
 .item > svg { flex: none; width: 19px; height: 19px; color: var(--pk-note, var(--ink-2)); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .name b { font-weight: inherit; }
-.name small { display: block; color: var(--pk-note, var(--ink-2)); font-size: 13px; }
+.name small { display: block; color: var(--pk-note, var(--ink-2)); font-size: var(--fs-ui); }
 .name mark { background: none; color: var(--pk-focus, var(--accent)); font-weight: 600; }
 .item[aria-disabled="true"] { cursor: default; }
 .item[aria-disabled="true"] :is(b, svg) { color: var(--pk-note, var(--ink-2)); }
@@ -59,12 +59,12 @@
 .main:not([data-narrow]) .side { background: color-mix(in srgb, var(--menu-ground) var(--side-ground, 96%), #000); box-shadow: -1px 0 0 var(--pk-line, var(--rule)); }
 :global(:root[data-theme="dark"]) .side { --side-ground: 72%; }
 .detail { flex: 1; min-height: 0; margin: -28px -28px 0; padding: 28px 28px 0; overflow-y: auto; }
-.detail h3 { margin: 0; color: var(--ink); font: 600 21px/1.3 var(--ff-ui); letter-spacing: 0; }
+.detail h3 { margin: 0; color: var(--ink); font: 600 var(--fs-ui)/1.3 var(--ff-ui); letter-spacing: 0; }
 .headed { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.headed span { color: var(--pk-note, var(--ink-2)); font-size: 14px; }
+.headed span { color: var(--pk-note, var(--ink-2)); font-size: var(--fs-ui); }
 .form { margin-top: 12px; }
-.detail p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
-.detail .rule { display: flex; gap: 10px; margin-top: 16px; color: var(--pk-note, var(--ink-2)); font-size: 14px; }
+.detail p { margin: 6px 0 0; color: var(--ink-2); font-size: var(--fs-ui); line-height: 1.5; }
+.detail .rule { display: flex; gap: 10px; margin-top: 16px; color: var(--pk-note, var(--ink-2)); font-size: var(--fs-ui); }
 .rule svg { flex: none; margin-top: 2px; color: var(--pk-focus, var(--accent)); }
 /* The paper of the editor, white in both themes. */
 .sheet {
@@ -72,15 +72,15 @@
   box-shadow: 0 0 0 1px rgb(0 0 0 / 8%), 0 8px 20px rgb(0 0 0 / 22%);
 }
 .foot { flex: none; }
-.foot p { margin: 0 0 10px; color: var(--ink); font-size: 14px; }
-.foot button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 46px; font-size: 15px; }
+.foot p { margin: 0 0 10px; color: var(--ink); font-size: var(--fs-ui); }
+.foot button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 46px; font-size: var(--fs-ui); }
 
 @media (max-width: 760px) {
   .head { height: 68px; padding: 0 20px; }
-  .input { font-size: 19px; }
+  .input { font-size: var(--fs-title-sm); }
   .tabs { gap: 8px; justify-content: space-between; padding: 0 20px; }
-  .tabs button { min-height: 44px; padding: 0; font-size: 14.5px; }
-  .item { min-height: 48px; font-size: 16px; }
+  .tabs button { min-height: 44px; padding: 0; font-size: var(--fs-ui); }
+  .item { min-height: 48px; font-size: var(--fs-ui); }
   .item kbd { display: none; }
   .side { padding: 14px 20px calc(26px + env(safe-area-inset-bottom)); }
   .detail { margin: -14px -20px 0; padding: 14px 20px 0; }

@@ -17,7 +17,7 @@
 .empty h2 {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: 19px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -44,12 +44,12 @@
 .courseHead h2 {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: 18px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .year {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -81,7 +81,7 @@
 
 .title {
   grid-area: title;
-  font-size: 13.5px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -92,13 +92,13 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
 .count {
   grid-area: count;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -109,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   white-space: nowrap;
 }
 
@@ -119,7 +119,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   white-space: nowrap;
 }
 
@@ -131,7 +131,7 @@
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-3);
 }
 
@@ -176,12 +176,12 @@
 
 .worksNote {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   color: var(--ink-3);
 }
 
 .note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -198,7 +198,7 @@
   .meta,
   .count,
   .note {
-    font-size: 13px;
+    font-size: var(--fs-ui);
   }
 }
 
@@ -208,6 +208,6 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   white-space: nowrap;
 }

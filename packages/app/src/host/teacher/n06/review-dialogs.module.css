@@ -3,7 +3,7 @@
   --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844;
   --selection: #3a352c; --gold: #e4c185; --btn: #e8c88e; --btn-text: #282218; --btn-hover: #f2d6a2;
   --field: #1f201f; --ring: #efc888;
-  color-scheme: dark; font: 400 .9375rem/1.45 "Ductura UI",sans-serif; letter-spacing: normal;
+  color-scheme: dark; font: 400 var(--fs-ui)/1.45 var(--ff-ui); letter-spacing: normal;
   width: min(528px, 94vw); max-height: min(90dvh, var(--vvh, 100dvh)); padding: 0; margin: auto;
   inset: var(--vvTop, 0px) 0 var(--modalBottom, 0px);
   overscroll-behavior: contain; background: var(--panel); color: var(--text); box-sizing: border-box;
@@ -20,7 +20,7 @@
 .dialog::backdrop { background: #080a0b88; backdrop-filter: blur(4px); }
 .dialog > header, .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dialog > header { padding: 14px 18px 14px 24px; gap: 10px; flex: none; border-bottom: 1px solid var(--line); }
-.dialog h2 { font: 600 1.23rem/1.25 "Ductura UI",sans-serif; letter-spacing: -.025em; color: inherit; margin: 0; }
+.dialog h2 { font: 600 var(--fs-md)/1.25 var(--ff-ui); letter-spacing: -.025em; color: inherit; margin: 0; }
 .dialog > div { padding: 16px 20px 20px; overflow: auto; min-height: 0; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .dialog, .dialog * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .dialog svg { display: block; flex: none; }
@@ -35,40 +35,40 @@
 .dialog header button,.dialog .zoom button { width: 36px; height: 36px; color: var(--sub); }
 .dialog .zoom > div,.arrows { display: flex; align-items: center; gap: 0; }
 .dialog .zoom svg { width: 18px; height: 18px; }
-.dialog .zoom button:nth-child(2) { min-width: 56px; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .84rem; letter-spacing: .01em; color: var(--text); }
+.dialog .zoom button:nth-child(2) { min-width: 56px; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-ui); letter-spacing: .01em; color: var(--text); }
 .dialog b { font-weight: 600; }
-.dialog label, .label { font-size: .9rem; font-weight: 550; }
+.dialog label, .label { font-size: var(--fs-ui); font-weight: 500; }
 .dialog label { display: grid; gap: 8px; margin-top: 15px; }
 .dialog input, .dialog textarea {
   box-sizing: border-box; background: var(--field); border-radius: 9px; padding: 11px 13px;
-  border: 1px solid var(--line2); width: 100%; min-width: 0; font: 400 1rem/1.45 "Ductura UI",sans-serif; color: inherit;
+  border: 1px solid var(--line2); width: 100%; min-width: 0; font: 400 var(--fs-md)/1.45 "Ductura UI",sans-serif; color: inherit;
 }
 .dialog :is(input,textarea,select):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .dialog input::placeholder { color: var(--muted); }
 .dialog textarea { min-height: 82px; resize: vertical; }
 .dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding-top: 18px; }
-.dialog footer button { background: var(--raised); border: 1px solid var(--line2); min-height: 40px; font-size: .9rem; padding: 6px 12px; font-weight: 550; }
+.dialog footer button { background: var(--raised); border: 1px solid var(--line2); min-height: 40px; font-size: var(--fs-ui); padding: 6px 12px; font-weight: 500; }
 .dialog footer .primary { color: var(--btn-text); background: var(--btn); border: 0; box-shadow: 0 1px 2px #0001,inset 0 1px 0 #ffffff27; font-weight: 600; }
 .dialog footer .primary:hover:not(:disabled) { background: var(--btn-hover); color: var(--btn-text); }
-.dialog p { margin: 0 0 15px; font: 400 .9rem/1.55 "Ductura UI",sans-serif; color: var(--muted); }
-.dialog .hint { margin: 14px 0 0; font-size: .85rem; }
+.dialog p { margin: 0 0 15px; font: 400 var(--fs-ui)/1.55 var(--ff-ui); color: var(--muted); }
+.dialog .hint { margin: 14px 0 0; font-size: var(--fs-ui); }
 .options { display: flex; gap: 6px; flex-wrap: wrap; padding: 3px; background: var(--bg); border-radius: 11px; margin: 6px 0 16px; }
-.options button { flex: 1 1 105px; min-width: 0; padding: 5px 8px; min-height: 37px; font-size: .9rem; color: var(--muted); }
+.options button { flex: 1 1 105px; min-width: 0; padding: 5px 8px; min-height: 37px; font-size: var(--fs-ui); color: var(--muted); }
 .options button[aria-pressed=true], .options button[aria-pressed=true]:hover:not(:disabled) { background: var(--selection); color: var(--option-ink, var(--gold)); }
 .results { max-height: 52dvh; overflow: auto; margin-top: 12px; scroll-padding-block: 6px; }
 .dialog .jump, .dialog .result {
   display: flex; width: 100%; justify-content: flex-start; gap: 9px; text-align: left; padding: 9px 6px; border-radius: 0;
   border-bottom: 1px solid var(--line); min-height: 44px; line-height: 1.45; overflow-wrap: anywhere; white-space: normal;
 }
-.dialog .result { flex-direction: column; align-items: start; font-weight: 440; gap: 3px; }
-.dialog .result > span { font: 400 1.05rem/1.45 "Ductura Display", Georgia, serif; }
+.dialog .result { flex-direction: column; align-items: start; font-weight: 400; gap: 3px; }
+.dialog .result > span { font: 400 var(--fs-md)/1.45 "Ductura Display", Georgia, serif; }
 .dialog .results > button:focus-visible { outline-offset: -2px; }
-.results p[role="status"] { margin-bottom: 4px; font-size: .85rem; }
-.result small, .task small { font-size: .84rem; color: var(--muted); margin-top: 2px; }
+.results p[role="status"] { margin-bottom: 4px; font-size: var(--fs-ui); }
+.result small, .task small { font-size: var(--fs-ui); color: var(--muted); margin-top: 2px; }
 .result mark { background: var(--btn); color: var(--btn-text); border-radius: 3px; padding: 0; }
 .empty { padding: 24px; text-align: center; }
 .empty svg { margin: auto; color: var(--gold); }
-.empty h3 { font: 500 1.5rem/1.2 var(--ff-heading, "Ductura Display", serif); margin: 8px 0 12px; }
+.empty h3 { font: 500 var(--fs-ui)/1.2 var(--ff-heading, "Ductura Display", serif); margin: 8px 0 12px; }
 .task { --spot: #e4bf79; border: 1px solid var(--line2); margin: 10px 0; padding: 13px 15px; background: var(--card); border-radius: 11px; }
 .task .row { flex-wrap: wrap; gap: 6px; }
 .task[data-kind=sugg] { --spot: #92bbef; }
@@ -78,20 +78,20 @@
 :global(html[data-theme="light"]) .task[data-kind=sugg] { --spot: #355f9c; --tint: #dceafb; }
 :global(html[data-theme="light"]) .task[data-kind=praise] { --spot: #23624c; --tint: #d6eee4; }
 :global(html[data-theme="light"]) .task[data-kind=must] { --spot: #914229; --tint: #fce1d7; }
-.task strong { display: inline-flex; gap: 7px; align-items: center; color: var(--spot); font: 600 .88rem/1.45 "Ductura UI",sans-serif; }
+.task strong { display: inline-flex; gap: 7px; align-items: center; color: var(--spot); font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
 .task b { border-radius: 50%; min-width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-  font: 600 .77rem "Ductura UI",sans-serif; background: var(--tint,color-mix(in srgb,var(--spot) 16%,transparent)); }
-.task .note { margin: 8px 0; font-weight: 480; }
+  font: 600 var(--fs-sm) var(--ff-ui); background: var(--tint,color-mix(in srgb,var(--spot) 16%,transparent)); }
+.task .note { margin: 8px 0; font-weight: 500; }
 .location { display: flex; min-width: 0; }
 .location span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .awaiting { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 .dialog .hint svg { display: inline; vertical-align: -3px; margin-right: 5px; }
 .dialog[data-wide] textarea:focus-visible { outline-offset: 3px; }
-.task textarea { margin-top: 10px; font-size: .947rem; }
+.task textarea { margin-top: 10px; font-size: var(--fs-ui); }
 .note { margin: 12px 0; white-space: pre-wrap; }
 .dialog summary { cursor: pointer; }
 .dialog .arrows button { width: 30px; height: 30px; color: var(--sub); }
-.dialog .follow { font-size: .85rem; font-weight: 550; color: var(--gold); padding: 0 4px; min-height: 32px; text-align: start; }
+.dialog .follow { font-size: var(--fs-ui); font-weight: 500; color: var(--gold); padding: 0 4px; min-height: 32px; text-align: start; }
 @media (max-width: 1050px) {
   .dialog .follow { min-height: 44px; }
   .dialog .arrows button, .dialog header button { width: 44px; height: 44px; }
@@ -105,10 +105,10 @@
   .dialog, .dialog[data-wide] { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: min(93dvh, var(--vvh, 100dvh)); }
   .dialog > header { padding: 11px 15px 11px 18px; }
   .dialog > div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
-  .dialog h2 { font-size: 1.1rem; }
+  .dialog h2 { font-size: var(--fs-md); }
   .dialog footer { gap: 8px; }
-  .dialog footer button { flex: 1 1 auto; font-size: .88rem; padding-inline: 8px; }
-  .dialog p { font-size: .92rem; }
+  .dialog footer button { flex: 1 1 auto; font-size: var(--fs-ui); padding-inline: 8px; }
+  .dialog p { font-size: var(--fs-ui); }
   .task textarea { font-size: 1rem; }
 }
 
@@ -121,11 +121,11 @@
 .dialog .historyActions > :is(a,button) {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 44px; padding: 6px 10px; background: var(--raised); border: 1px solid var(--line2);
-  border-radius: 8px; color: var(--text); text-decoration: none; font-size: .92rem; font-weight: 500;
+  border-radius: 8px; color: var(--text); text-decoration: none; font-size: var(--fs-ui); font-weight: 500;
 }
 .dialog .historyActions a:hover, .dialog a.versionRow:hover { background: var(--hover); }
 .dialog .historyActions a:focus-visible, .dialog a.versionRow:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.historyTitle { margin: 0 0 8px; font: 600 1rem/1.35 "Ductura UI",sans-serif; }
+.historyTitle { margin: 0 0 8px; font: 600 var(--fs-md)/1.35 var(--ff-ui); }
 .dialog a.versionRow { align-items: center; text-decoration: none; color: inherit; }
 .dialog .versionRow {
   display: flex; width: 100%; gap: 10px; text-align: left; justify-content: flex-start;
@@ -136,14 +136,14 @@
   background: var(--selection);
 }
 .versionRow[aria-current="true"] svg { color: var(--gold); }
-.versionRow small { display: block; color: var(--muted); font-size: .84rem; margin-top: 2px; }
+.versionRow small { display: block; color: var(--muted); font-size: var(--fs-ui); margin-top: 2px; }
 .versionRow b { color: var(--gold); min-width: 36px; }
 .versionRow svg:last-child { margin-left: auto; }
 .dialog select {
-  font: 400 1rem/1.4 "Ductura UI",sans-serif; background: var(--field); color: inherit; border: 1px solid var(--line2);
+  font: 400 var(--fs-md)/1.4 "Ductura UI",sans-serif; background: var(--field); color: inherit; border: 1px solid var(--line2);
   box-sizing: border-box; width: 100%; min-width: 0; border-radius: 9px; padding: 11px 13px;
 }
-.edition { font: 1.1rem/1.65 var(--ff-reading, "Ductura Display", Georgia, serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+.edition { font: var(--fs-title-sm)/1.65 var(--ff-reading, "Ductura Display", Georgia, serif); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog .edition p { font: inherit; color: inherit; }
 
 .source {
@@ -158,7 +158,7 @@
   min-height: 44px;
   justify-content: space-between;
   color: var(--gold);
-  font-size: .9rem;
+  font-size: var(--fs-ui);
   text-align: start;
 }
 .source ins { background: color-mix(in srgb, #48ad77 25%, var(--field)); }

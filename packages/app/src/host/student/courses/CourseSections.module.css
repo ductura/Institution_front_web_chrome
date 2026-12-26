@@ -3,30 +3,30 @@
 .course>:nth-child(2){--gap:44px}
 .rest{grid-column:1}
 .rail{grid-column:2;grid-row:2/span 2;height:100%;margin-top:18px}
-.rail>div{position:sticky;top:18px;display:grid;gap:22px;font-size:13px;line-height:1.4;color:var(--ink-3)}
-.rail :is(h2,h3){margin-bottom:4px;font:600 13px/1.4 var(--ff-ui);letter-spacing:0;color:var(--ink)}
+.rail>div{position:sticky;top:18px;display:grid;gap:22px;font-size:var(--fs-ui);line-height:1.4;color:var(--ink-3)}
+.rail :is(h2,h3){margin-bottom:4px;font:600 var(--fs-ui)/1.4 var(--ff-ui);letter-spacing:0;color:var(--ink)}
 .rail nav a{display:block;padding:4px 0;color:inherit;text-decoration:none}
 .rail a:hover{color:var(--ink)}
 .rail nav a[aria-current]{color:var(--ink);font-weight:600}
 .rail section li{padding:3px 0}
 .rail section li>a{display:inline-flex;align-items:center;gap:5px;color:var(--ink);text-decoration:none}
 .rail section li>a:hover{text-decoration:underline;text-underline-offset:.25em}
-.rail section li>span{display:block;font-size:12.5px}
+.rail section li>span{display:block;font-size:var(--fs-sm)}
 .rail dl{display:grid;gap:4px;margin:0 0 8px}
 .rail dl>div{display:flex;gap:6px}
 .rail dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;padding-bottom:6px}
-.head h2{font:500 21px/1.25 var(--head);letter-spacing:-.015em;scroll-margin-top:24px}
-.head>span{color:var(--ink-3);font-size:13px}
+.head h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.015em;scroll-margin-top:24px}
+.head>span{color:var(--ink-3);font-size:var(--fs-ui)}
 .request{margin-top:12px}
 
 /* Obavijesti kolegija */
 .news{margin-top:26px}
 .news article{padding:9px 0}
 .news article+article{border-top:1px solid var(--line)}
-.news article>h3{font:600 14.5px/1.35 var(--ff-ui);letter-spacing:0;scroll-margin-top:72px}
-.news article>:global(.meta){margin-top:1px;color:var(--ink-3);font-size:13px}
+.news article>h3{font:600 var(--fs-ui)/1.35 var(--ff-ui);letter-spacing:0;scroll-margin-top:72px}
+.news article>:global(.meta){margin-top:1px;color:var(--ink-3);font-size:var(--fs-ui)}
 .news article>p:not(:global(.meta)){margin-top:4px}
 
 /* Ostali dijelovi */
@@ -35,9 +35,9 @@
 /* What has no section: a part that did not load, and the parts not published yet. */
 .line{margin-top:18px}
 .line+.line{margin-top:6px}
-.section h3{font:600 13.5px/1.5 var(--ff-ui);letter-spacing:0}
+.section h3{font:600 var(--fs-ui)/1.5 var(--ff-ui);letter-spacing:0}
 
-.syllabus{display:grid;grid-template-columns:1fr 1fr;gap:20px 36px;font-size:14px;line-height:1.55}
+.syllabus{display:grid;grid-template-columns:1fr 1fr;gap:20px 36px;font-size:var(--fs-ui);line-height:1.55}
 .syllabus>div:only-child{grid-column:1/-1;max-width:68ch}
 .syllabus>div>div+div{margin-top:16px}
 .syllabus :is(ul,ol){margin-top:2px}
@@ -46,21 +46,21 @@
 .syllabus ul li::before{content:"";position:absolute;left:0;top:15px;width:7px;height:1.5px;background:var(--ink-3)}
 .syllabus ol{counter-reset:unit}
 .syllabus ol li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 8px;counter-increment:unit}
-.syllabus ol li::before{content:counter(unit)".";font:500 17px/1.3 var(--serif);font-variant-numeric:lining-nums}
+.syllabus ol li::before{content:counter(unit)".";font:500 var(--fs-title-sm)/1.3 var(--serif);font-variant-numeric:lining-nums}
 .syllabus ol b{font-weight:600}
-.syllabus ol span{color:var(--ink-3);font-size:13px}
+.syllabus ol span{color:var(--ink-3);font-size:var(--fs-ui)}
 .syllabus ol p{grid-column:2/-1;color:var(--ink-3)}
 
 /* Kako se polaže: every part as wide as its points, with the pass mark above */
 .points{position:relative;margin:4px 0 18px;padding-top:26px}
 .points>div{display:flex;gap:3px}
 .points>div>span{flex:1 1 0;overflow:hidden;color:var(--ink-3)}
-.points b{display:grid;place-items:center;height:44px;border-radius:4px;background:color-mix(in srgb,var(--c) var(--mix,34%),var(--lift));color:var(--ink);font:500 20px/1 var(--serif);font-variant-numeric:lining-nums}
+.points b{display:grid;place-items:center;height:44px;border-radius:4px;background:color-mix(in srgb,var(--c) var(--mix,34%),var(--lift));color:var(--ink);font:500 var(--fs-title)/1 var(--serif);font-variant-numeric:lining-nums}
 .points>div>span:nth-child(3n+2){--mix:24%}
 .points>div>span:nth-child(3n){--mix:15%}
-.points small{display:block;margin-top:5px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.points small{display:block;margin-top:5px;font-size:var(--fs-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pass{position:absolute;top:0;height:74px;width:1.5px;background:var(--ink)}
-.pass>span{position:absolute;right:7px;top:-1px;color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap}
+.pass>span{position:absolute;right:7px;top:-1px;color:var(--ink);font-size:var(--fs-ui);font-weight:600;white-space:nowrap}
 /* Look A: lines between the rows only, and the head is a quiet line of words. */
 .section .table.table [data-list-table] thead th{background:var(--ground)}
 .table :is(td,th):first-child{padding-inline-start:0}
@@ -75,8 +75,8 @@
 
 .books{counter-reset:book}
 .books li{display:grid;grid-template-columns:30px minmax(0,1fr);padding:6px 0;counter-increment:book}
-.books li::before{content:counter(book)".";font:500 18px/1.2 var(--serif);font-variant-numeric:lining-nums}
-.books b{font-weight:600;font-size:14.5px}
+.books li::before{content:counter(book)".";font:500 var(--fs-title-sm)/1.2 var(--serif);font-variant-numeric:lining-nums}
+.books b{font-weight:600;font-size:var(--fs-ui)}
 .books span{grid-column:2;color:var(--ink-3)}
 
 @media(max-width:1160px){
@@ -106,13 +106,13 @@
 .consults { display: grid; padding: 0; margin: 8px 0 0; list-style: none; }
 .consults li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; border-top: 1px solid var(--line); }
 .consults li > span { min-width: 0; overflow-wrap: anywhere; }
-.consults button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; background: none; font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
+.consults button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline-start: auto; padding: 0; border: 0; background: none; font: 500 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); }
 .consults button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .consults svg { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1.9; }
 /* STE-KOL-2: the student's own marks of the course, one line above the page; the colours open under it. */
-.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; color: var(--ink-3); font-size: 13px; }
+.marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; color: var(--ink-3); font-size: var(--fs-ui); }
 .star { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); }
-.star > span { color: var(--accent); font-size: 17px; }
+.star > span { color: var(--accent); font-size: var(--fs-title-sm); }
 .star > svg { width: 14px; height: 14px; fill: none; stroke: var(--ink-3); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .star[aria-expanded="true"] > svg { rotate: 180deg; }
 .swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }

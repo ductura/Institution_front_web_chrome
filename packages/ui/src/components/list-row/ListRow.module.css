@@ -5,13 +5,13 @@
 .row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4);
   min-height: var(--dens-row, 56px); padding-block: var(--space-2);
-  font-size: var(--dens-text, 16px); line-height: 1.5; color: var(--ink);
+  font-size: var(--dens-text, var(--fs-ui)); line-height: 1.5; color: var(--ink);
 }
 /* A 1 px rule between rows, not after the last. */
 .row + .row { border-top: 1px solid var(--rule-2); }
 .text { display: grid; min-width: 0; }
 .name { font-weight: 500; overflow-wrap: anywhere; }
-.meta { font-size: 0.875em; color: var(--ink-2); overflow-wrap: anywhere; }
+.meta { font-size: var(--fs-sm); color: var(--ink-2); overflow-wrap: anywhere; }
 .status { display: flex; align-items: center; }
 /* A status or an action that stands alone ends at the row's edge, not one column gap before it. */
 @media (min-width: 641px) {

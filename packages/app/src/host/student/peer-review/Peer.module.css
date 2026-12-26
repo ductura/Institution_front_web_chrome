@@ -5,16 +5,16 @@
 .tasks>li{padding:14px 0 16px;border-top:1px solid var(--line)}
 .tasks>li:first-child{padding-top:0;border-top:0}
 .task{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;gap:4px 16px;align-items:center}
-.task h3{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
+.task h3{font:600 var(--fs-ui)/1.25 var(--head);letter-spacing:-.01em}
 .waits{color:var(--accent);font-weight:600}
 .told{display:grid;gap:14px;margin-top:12px;padding-left:54px;overflow-wrap:anywhere}
 .told section,.answer{display:grid;gap:6px}
-.told :is(h3,h4){margin:0;font:600 13.5px/1.5 var(--ff-ui);letter-spacing:0}
+.told :is(h3,h4){margin:0;font:600 var(--fs-ui)/1.5 var(--ff-ui);letter-spacing:0}
 .told summary{min-height:44px;padding:11px 0;font-weight:600;cursor:pointer}
 .own{display:grid;gap:16px;margin-top:22px}
 .own.own>section{display:block}
 .told .own{margin-top:4px;padding:30px 36px}
-.told .own h4{font:600 15px/1.4 var(--serif)}
+.told .own h4{font:600 var(--fs-ui)/1.4 var(--serif)}
 .answer>button{justify-self:start}
 
 .review{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px 40px;align-items:start}
@@ -23,13 +23,13 @@
 .form .told{margin-top:0;padding:0 0 14px;gap:6px;border-bottom:1px solid var(--line)}
 .form button{justify-self:start}
 .work{display:grid;gap:12px}
-.work h3{margin-top:10px;font-size:17px}
+.work h3{margin-top:10px;font-size:var(--fs-ui)}
 .work>h3:first-child{margin-top:0}
 .work li{padding-left:16px;text-indent:-16px}
 .work li::before{content:"–";display:inline-block;width:16px;text-indent:0}
 .work blockquote{margin:0 0 0 28px}
 .work .passage{position:relative;margin:0 -14px;padding:4px 14px;border-radius:4px;white-space:pre-wrap}
-.passage>span:first-child{position:absolute;right:100%;padding-right:4px;color:var(--ink-3);font:12.5px/1.9 var(--ff-ui);font-variant-numeric:tabular-nums}
+.passage>span:first-child{position:absolute;right:100%;padding-right:4px;color:var(--ink-3);font:var(--fs-sm)/1.9 var(--ff-ui);font-variant-numeric:tabular-nums}
 .passage[data-current]{background:#f6ecd8}
 
 @media(max-width:899.98px){

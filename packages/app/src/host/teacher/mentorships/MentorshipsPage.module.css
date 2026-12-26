@@ -68,14 +68,14 @@
   background: none;
   border: 0;
   cursor: pointer;
-  font: 550 var(--fs-ui)/1.35 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.35 var(--ff-ui);
   color: var(--ink-2);
 }
 .shortcuts a, .rows .open { border: 1px solid var(--rule-2); color: var(--ink); }
 .switch button[aria-pressed=true] { background: #e7e7e5; color: #181917; }
 :global(html[data-theme="light"]) .switch button[aria-pressed=true] { background: #242522; color: #fff; }
 .actions button { color: var(--mentor-mark); padding-inline: 0; }
-.actions button::before { content: "+"; font-size: 1.15em; }
+.actions button::before { content: "+"; font-size: var(--fs-md); }
 .actions button[aria-expanded=true]::before { content: "−"; }
 .actions button:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--ink); }
 .shortcuts :is(a,button[aria-pressed=false]):is(:hover,:focus-visible), .rows .open:is(:hover,:focus-visible) {
@@ -102,7 +102,7 @@
   padding: 18px 0;
   border-top: 1px solid var(--rule-2);
 }
-.student h3 { font: 590 var(--fs-md)/1.4 var(--ff-ui); }
+.student h3 { font: 600 var(--fs-md)/1.4 var(--ff-ui); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block-start: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
 .meta > span:first-child { flex-basis: 100%; }
 .meta > span[data-tone=near] { color: var(--mentor-mark); }
@@ -121,7 +121,7 @@
   min-height: 48px;
   list-style: none;
   cursor: pointer;
-  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
   color: var(--ink);
   padding-inline: 3px 10px;
 }
@@ -155,7 +155,7 @@
   color: var(--mentor-mark);
   font-variant-numeric: tabular-nums;
 }
-.journal section[aria-label] > h3 { margin-block: 4px 10px; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
+.journal section[aria-label] > h3 { margin-block: 4px 10px; font: 500 var(--fs-ui)/1.4 var(--ff-ui); }
 .stack > section > form, .journal > section > form {
   display: grid;
   gap: 16px;

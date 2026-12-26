@@ -6,21 +6,21 @@
 :global(body):has(.bare){--ambient:linear-gradient(transparent,transparent)}
 
 /* One thing to do on the page: its text and its button under the title. */
-.one{display:grid;gap:18px;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.62}
+.one{display:grid;gap:18px;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);font-size:var(--fs-ui);line-height:1.62}
 
 .doc{display:grid;grid-template-columns:216px minmax(0,740px);gap:64px;align-items:start;margin-top:26px}
 .doc>nav{position:sticky;top:24px}
-.doc>nav>p{padding:0 0 6px;font-weight:600;font-size:14.5px}
-.doc>nav a{display:block;padding:7px 0;color:var(--ink-3);font-size:14px;line-height:1.35;text-decoration:none}
+.doc>nav>p{padding:0 0 6px;font-weight:600;font-size:var(--fs-ui)}
+.doc>nav a{display:block;padding:7px 0;color:var(--ink-3);font-size:var(--fs-ui);line-height:1.35;text-decoration:none}
 .doc>nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:.25em}
-.part{scroll-margin-top:20px;padding:0 0 26px;font-size:15.5px;line-height:1.62;overflow-wrap:anywhere}
+.part{scroll-margin-top:20px;padding:0 0 26px;font-size:var(--fs-ui);line-height:1.62;overflow-wrap:anywhere}
 .part+.part{padding-top:22px;border-top:1px solid var(--line)}
-.doc h2{font:500 23px/1.25 var(--head);letter-spacing:-.016em}
-.doc .part h3{margin-top:20px;font:600 15.5px/1.4 var(--ff-ui);letter-spacing:0}
+.doc h2{font:600 var(--fs-md)/1.25 var(--head);letter-spacing:-.016em}
+.doc .part h3{margin-top:20px;font:600 var(--fs-ui)/1.4 var(--ff-ui);letter-spacing:0}
 .doc .part section>:is(p,ul,dl,ol,form,div){margin-top:10px}
 .doc :is(p,li){max-width:70ch}
 .doc a{color:inherit;text-underline-offset:.25em;text-decoration-color:var(--ink-3)}
-.doc footer{padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
+.doc footer{padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:var(--fs-ui)}
 .doc footer>p{margin-bottom:22px}
 .doc footer ul{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:4px}
 .doc footer a{display:inline-flex;align-items:center;min-height:36px;text-decoration:none}
@@ -36,7 +36,7 @@
 .doc .steps>li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:5px 0;counter-increment:step}
 .steps>li::before{content:counter(step) ".";color:var(--ink-3);font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;text-align:right}
 .doc .links{display:flex;flex-wrap:wrap;gap:2px 20px;margin:4px 0 6px 32px}
-.links a{display:inline-flex;align-items:center;min-height:34px;font-size:14.5px}
+.links a{display:inline-flex;align-items:center;min-height:34px;font-size:var(--fs-ui)}
 
 /* A name and what is said of it. */
 .terms>div{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:2px 26px;padding:11px 0;border-top:1px solid var(--line)}
@@ -53,9 +53,9 @@
 
 /* Who sees what: a real table, with the lines of its rows and columns. */
 .tableWrap{margin-top:14px;overflow-x:auto}
-.table{width:100%;overflow-wrap:normal;border-collapse:collapse;border:1px solid var(--line);font-size:14.5px;line-height:1.4}
+.table{width:100%;overflow-wrap:normal;border-collapse:collapse;border:1px solid var(--line);font-size:var(--fs-ui);line-height:1.4}
 .table :is(th,td){padding:12px 14px;border:1px solid var(--line);text-align:left;vertical-align:middle}
-.table thead th{color:var(--ink-3);font-weight:500;font-size:13.5px}
+.table thead th{color:var(--ink-3);font-weight:500;font-size:var(--fs-ui)}
 .table tbody th{font-weight:600}
 .table td{text-align:center}.table thead th+th{text-align:center}
 .table span{display:inline-flex;align-items:center;gap:7px}
@@ -70,7 +70,7 @@
 .doc .states>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;align-items:center;max-width:none;padding:13px 0}
 .doc .states>li+li{border-top:1px solid var(--line)}
 .states svg{width:30px;height:30px;stroke-width:1.4}
-.doc .meta{color:var(--ink-3);font-size:13.5px}
+.doc .meta{color:var(--ink-3);font-size:var(--fs-ui)}
 
 @media(max-width:899.98px){
 .doc{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:14px}
@@ -81,6 +81,6 @@
 @media(max-width:640.98px){
 .bare{padding:58px 16px 48px}
 .terms>div{grid-template-columns:minmax(0,1fr)}
-.table :is(th,td){padding:10px 7px;font-size:13px}.table svg{width:14px;height:14px}.table span{gap:4px}
+.table :is(th,td){padding:10px 7px;font-size:var(--fs-ui)}.table svg{width:14px;height:14px}.table span{gap:4px}
 .doc footer a,.links a{min-height:44px}
 }

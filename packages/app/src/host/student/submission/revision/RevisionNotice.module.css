@@ -1,10 +1,10 @@
 /* The teacher's comment as they wrote it, on a piece of paper; what comes next stands beside it. */
 .revision{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:20px 44px;align-items:start}
 .comment{padding:22px 28px 26px;border-radius:3px;background:var(--paper);color:var(--paper-ink);box-shadow:var(--shade)}
-.comment>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;color:var(--paper-2);font-size:13px}
+.comment>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;color:var(--paper-2);font-size:var(--fs-ui)}
 .comment strong{font-weight:600}
 .comment time{font-variant-numeric:tabular-nums}
-.comment>p{margin-top:10px;font:15px/1.65 var(--serif);white-space:pre-wrap}
+.comment>p{margin-top:10px;font:var(--fs-md)/1.65 var(--serif);white-space:pre-wrap}
 .next{display:grid;gap:10px;justify-items:start}
 .next a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.25em}
 @media(max-width:899.98px){.revision{grid-template-columns:minmax(0,1fr)}.comment{padding:18px 20px 22px}}

@@ -1,6 +1,6 @@
 /* The teacher dialog lives outside the editor's data-editor-look scope. */
 dialog .voice label { display: block; margin: 0 0 14px; }
-dialog .voice label > span { display: block; font-size: .87rem; margin-bottom: 7px; }
+dialog .voice label > span { display: block; font-size: var(--fs-ui); margin-bottom: 7px; }
 dialog .voice select {
   appearance: auto; min-height: 44px; max-width: 100%; text-overflow: ellipsis;
   padding: 9px 12px; line-height: 1.45;
@@ -10,7 +10,7 @@ dialog .voice > button {
   text-align: start; border-bottom: 1px solid var(--line); border-radius: 0;
 }
 dialog .voice > button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-dialog .voice > button b { font-size: .94rem; font-weight: 540; }
+dialog .voice > button b { font-size: var(--fs-ui); font-weight: 500; }
 dialog .voice > button svg { color: var(--sub); }
 dialog .voice > button:hover b { color: var(--gold); }
 .options { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; }
