@@ -157,15 +157,17 @@ test('R-48: običan DOCX ima zaseban događaj bez oznake Studija u obje reproduk
       await page.goto(path + '?promjena=' + step);
       const player = page.locator('[data-rp-window]');
       const sheet = player.getByRole('document');
-      for (const reload of [false, true]) {
-        if (reload) await page.reload();
+      for (const width of [1440, 360]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.reload();
         await expect(sheet).toBeVisible({ timeout });
         for (const part of [before, ...imported]) await expect(sheet).toContainText(part);
         await expect(sheet).not.toContainText(after.trim());
         const source = player.locator('[role=status]').filter({ hasText: 'izvor ove promjene' });
         await expect(source).toContainText('izvor ove promjene: uvezeno');
         await expect(source).not.toContainText('Iz Studija');
-        await expect(source).toContainText('Vrsta dokaza: uvezeno');
+        await expect(source).toContainText('U ovom zapisu nema podataka o nastanku sadržaja prije uvoza.');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       }
       await player.getByLabel('Položaj u zapisu').press('End');
       for (const part of [before, ...imported, after.trim()]) await expect(sheet).toContainText(part);
