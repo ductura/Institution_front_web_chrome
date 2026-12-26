@@ -14,7 +14,7 @@ import SendRevisionDialog from "../../../../../../../src/components/editor/revis
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
 import { readMyChanges, type MyChangesRead } from "../../comments/my-changes.tsx";
-import { SubmissionCompareDialog } from "../../compare/SubmissionCompareDialog";
+import { SubmissionCompareDialog } from "../../compare/LazySubmissionCompareDialog";
 import type { ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 import type { OglGlyph } from "../../../../../../../src/components/editor/ogl-dialog/glyphs.ts";
 
