@@ -49,7 +49,7 @@ describe("other programs' names", () => {
     ["word count", "stats"], ["brojenje riječi", "stats"],
     ["margine", "sample:page"], ["Navigation pane", "outline"], ["track changes", "sample:changes"],
     ["bold", "bold"], ["numbering", "numberedList"], ["find and replace", "find"],
-    ["underline", "sample:underline"], ["automatska provjera pravopisa", "spellingToggle"], ["format painter", "bar:look"],
+    ["underline", "sample:underline"], ["nadji i zamijeni", "find"], ["automatska provjera pravopisa", "spellingToggle"], ["format painter", "bar:look"],
   ])("%s marks %s", (query, id) => { expect(marked(query)).toBe(id); });
 
   it("lists every tool of Word's Reference tab for that word", () => {

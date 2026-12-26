@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, TaskCard, TaskCardList } from "@ductura/ui";
+import { Card, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { loadAggregate, type AggregateView, type CourseAggregatePort, type CourseAssignment, type MeasureKey, type MeasureView } from "./model";
 import { courseAggregateMessages as text } from "./messages.hr";
 import styles from "./course-aggregate.module.css";
+import { LoadAlert } from "../../states/States";
 
 /** Use only disclosed counts. The SVG encodes exact proportions independently of rounded labels. */
 function Composition({ measures, students }: { measures: readonly MeasureView[]; students: number }) {
@@ -63,7 +64,7 @@ export default function CourseAggregate(
     )
     : <span className={styles.quiet}>{text.measureHidden}</span>);
 
-  const retry =<Button onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>;
+  const retry = { label: text.retry, onRetry: () => setAttempt((n) => n + 1) };
 
   return (
     <section className={styles.overview} aria-label={text.title}>
@@ -78,7 +79,7 @@ export default function CourseAggregate(
           </div>
         ) : null}
         {view?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}
-        {view?.kind === "unavailable" ? <><p role="alert">{text.unavailable}</p>{retry}</> : null}
+        {view?.kind === "unavailable" ? <LoadAlert body={text.unavailable} retry={retry} /> : null}
         {view?.kind === "ready" ? (
           <>
 

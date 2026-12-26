@@ -161,6 +161,7 @@ export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histo
           ) } : {})} />
       </div>
       <ChartLegend columns={columns} />
+      <p className={styles.derived}>{m.derived}</p>
       {sourceHistory}
       {period !== null && !bySession && periods.groups[period] && (
         <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>

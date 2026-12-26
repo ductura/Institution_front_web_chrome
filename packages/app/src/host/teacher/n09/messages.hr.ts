@@ -36,6 +36,8 @@ export const n09Messages = {
   intro: "Ovo je nastanak rada, promjenu po promjenu. Služi razgovoru o radu, ne ocjeni. Bez vremenske osi i bez trajanja.",
   /** For a record that carries sessions: the sessions show the day and the minutes the server took them, nothing finer. */
   introSessions: "Nastanak rada, promjenu po promjenu.",
+  /** R-1: true because both roles open this same component with the same record. */
+  noHidden: "Student i nastavnik u reprodukciji vide iste podatke o nastanku rada.",
   shapeUnavailable: "Oblik lista nije dostupan. Prikazan je uobičajeni list.",
   foot: "Reprodukciju smijete gledati i prije predaje. Student to zna iz obavijesti o zadatku.",
   loading: "Učitavam promjene rada…",
@@ -389,6 +391,9 @@ export const trackMessages = {
   open: "Otvori",
   go: "Idi",
   dialogClose: "Zatvori prozor",
+  dialogUnsaved: "Ako zatvorite prozor, izgubit ćete ono što ste upisali.",
+  dialogGoOn: "Nastavi pisati",
+  dialogDiscard: "Odbaci i zatvori",
   mode: "Način",
   speedLabel: (times: string): string => `Brzina ${times} puta`,
   keys: "Tipke",
