@@ -217,7 +217,12 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     choose(second!, "2");
     const summary = controls.querySelector("summary")!;
     expect(summary.textContent).toBe(cm.formulaChanges);
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     act(() => summary.click());
+    // jsdom does not consistently focus a native summary. Preserve its native tab order.
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(summary);
+    try { act(() => { summary.dispatchEvent(tab); }); } finally { active.mockRestore(); }
+    expect(tab.defaultPrevented).toBe(false);
     expect([...controls.querySelectorAll("code")].map(node => node.textContent)).toEqual(["x", "x+1"]);
     choose(first!, "2");
     expect(controls.querySelector("details")).toBeNull();
