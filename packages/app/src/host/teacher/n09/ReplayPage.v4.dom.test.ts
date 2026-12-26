@@ -425,15 +425,21 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(summaryRead.fetch).not.toHaveBeenCalled();
   });
 
-  it("drops the checked work before the new session's read of the same work returns 404", async () => {
+  it.each(["teacher", "student", "shared"] as const)("%s drops the checked work across session changes, even on return before 404", async (view) => {
     const pages = serveV4(SESSIONS);
-    const page = (tag: string) => h(ReplayPage, {
-      documentId: DOC, session: { tag, at: 1 }, workHref: "/nastavnik/rad/x",
-    });
-    const host = await mount(page("teacher-first"));
+    const page = (tag: string) => {
+      const props = { documentId: DOC, session: { tag, at: 1 } };
+      if (view === "shared") return h(ReplayView, { ...props, student: true });
+      if (view === "student") return h(StudentReplay, { ...props, title: "Ogledni rad", Openings: () => h("p", null, "Ogledna otvaranja") });
+      return h(ReplayPage, { ...props, workHref: "/nastavnik/rad/x" });
+    };
+    const host = await mount(page("first"));
     expect(pages).toEqual([0, 1]);
-    expect(host.querySelector("[data-rp-window]")).not.toBeNull();
     expect(host.textContent).toContain("Sintetična");
+    if (view === "student") {
+      expect(host.textContent).toContain("Ogledni rad");
+      expect(host.textContent).toContain("Ogledna otvaranja");
+    }
     let deny!: () => void;
     const waiting = new Promise<void>(resolve => { deny = resolve; });
     const replay = vi.fn();
@@ -444,14 +450,29 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       }
       return Response.json({ status: "not_found" }, { status: 404 });
     });
-    await act(async () => root!.render(page("teacher-second")));
-    expect(host.querySelector("[data-rp-window]")).toBeNull();
-    expect(host.textContent).not.toContain("Sintetična");
+    const expectCleared = () => {
+      expect(host.querySelector("[data-replay-beginning], [data-rp-window], [data-replay-story]")).toBeNull();
+      expect(host.textContent).not.toMatch(/Sintetična|Ogledni rad|Ogledna otvaranja/);
+    };
+    for (const tag of ["second", "first"]) {
+      await act(async () => root!.render(page(tag)));
+      expectCleared();
+    }
     await act(async () => { deny(); });
     await vi.waitFor(() => expect(host.textContent).toContain(messagesHr.replay.notFound));
-    expect(replay).toHaveBeenCalledTimes(1);
-    expect(host.querySelector("[data-replay-beginning], [data-rp-window]")).toBeNull();
-    expect(host.textContent).not.toContain("Sintetična");
+    expect(replay).toHaveBeenCalledTimes(2);
+    expectCleared();
+  });
+
+  it("reads a fresh student summary for the same document under another session", async () => {
+    serveV4(SESSIONS);
+    summaryRead.fetch.mockResolvedValueOnce({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const page = (tag: string) => h(StudentReplay, { documentId: DOC, session: { tag, at: 1 } });
+    const host = await mount(page("first"));
+    await vi.waitFor(() => expect(host.textContent).toContain(m.lanesPastedBig(150)));
+    await act(async () => root!.render(page("second")));
+    await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(2));
+    expect(host.textContent).not.toContain(m.lanesPastedBig(150));
   });
 
   it("clears the open player when a submitted link in the same session loses work access", async () => {
