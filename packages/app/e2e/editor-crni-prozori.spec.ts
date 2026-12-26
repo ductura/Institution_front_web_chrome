@@ -1,7 +1,9 @@
 // CRNI-DIJALOZI (Daniel, 25 Dec 2026): in the dark theme every window of the editor stands on the one near-black ground
 // (--menu-ground), never on grey. The test runs every command of "Svi alati", so a new window is measured without being
-// named here; one that takes its own colour fails. Every value is invented.
+// named here; one that takes its own colour fails. UREDIVAC-CRNO (26 Dec 2026): the parts inside the windows, the rail and
+// the panels are measured too, so a grey card, field or button fails as well. Every value is invented.
 import { SCREENS } from "./a11y/screens";
+import { greySurfaces } from "./fixtures/grey-surfaces";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { otvori } from "./viz/otvori";
@@ -9,8 +11,8 @@ import { otvori } from "./viz/otvori";
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const PARTS = 6;
 
-async function openWork(page: Page) {
-  await otvori(page, work, "puno");
+async function openWork(page: Page, scenario: "puno" | "prototip" = "puno") {
+  await otvori(page, work, scenario);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 }
@@ -50,6 +52,8 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
   const seen = new Map<string, string>();
   const grey: string[] = [];
   const measure = async (command: string) => {
+    // A command may lead to another page; only the editor and its windows are measured here.
+    if (page.url().includes(work.path)) grey.push(...(await greySurfaces(page)).map((part) => `${command}: ${part}`));
     for (const found of await windows(page)) {
       if (process.env.POPIS) seen.set(found.name, `${found.colour} ${found.image.slice(0, 60)} <- ${command}`);
       if (!found.black) grey.push(`${command}: ${found.name} ${found.colour} ${found.image}`);
@@ -77,6 +81,28 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
   expect([...new Set(grey)]).toEqual([]);
 });
 
+test("no part of the editor is grey in the dark theme: the rail, the bar and the right panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWork(page);
+  const right = page.getByRole("complementary").last();
+  for (const name of ["Mentor", "Izvori", "Pregled", "Rad", "Pomoćnik"]) {
+    await right.getByRole("tab", { name: new RegExp(`^${name}`, "u") }).click();
+    expect(await greySurfaces(page), name).toEqual([]);
+  }
+  // The measure itself: a grey card in the rail is found.
+  await page.locator("button[data-rail-lead], [data-rail-faculty]").first().evaluate((el) => { el.style.transition = "none"; el.style.background = "#262726"; });
+  expect(await greySurfaces(page)).toHaveLength(1);
+});
+
+test("a tool's own step on a phone has no grey: the size of a table", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWork(page, "prototip");
+  await openTools(page);
+  await page.getByRole("dialog", { name: "Svi alati" }).getByRole("option").filter({ hasText: /^Tablica/u }).first().click();
+  await expect(page.locator("[data-table-size] button").first()).toBeVisible();
+  expect(await greySurfaces(page)).toEqual([]);
+});
+
 test("the panels of a phone stand on the same black, their feet too", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWork(page);
@@ -85,6 +111,7 @@ test("the panels of a phone stand on the same black, their feet too", async ({ p
     const panel = page.locator("dialog[data-drawer-side][open]");
     await expect(panel, name).toBeVisible();
     expect((await windows(page)).filter((found) => !found.black), name).toEqual([]);
+    expect(await greySurfaces(page), name).toEqual([]);
     // A head or a foot of the panel: a part as wide as the panel, with its own ground.
     const own = await panel.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")]
       .filter((part) => part.checkVisibility() && part.getBoundingClientRect().width > el.getBoundingClientRect().width * 0.95)
