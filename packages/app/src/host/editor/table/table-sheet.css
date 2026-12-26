@@ -32,8 +32,8 @@
 /* TABLICA-IZRADA: the pale places of the title and the source, on the screen only: they are not in the document, so print
    and the exports never have them. */
 @media screen {
-  .ProseMirror [data-atom="table"] [data-empty-caption]::after { content: attr(data-empty-caption); opacity: 0.5; }
-  .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty)::after { margin-inline-start: 0.3em; }
+  .ProseMirror [data-atom="table"] [data-empty-caption]:not(:has([data-caption-edit]))::after { content: attr(data-empty-caption); opacity: 0.5; }
+  .ProseMirror [data-atom="table"] caption[data-empty-caption]:not(:empty, :has([data-caption-edit]))::after { margin-inline-start: 0.3em; }
 }
 @media print { .ProseMirror [data-atom="table"] [data-empty-caption]:empty { display: none; } }
 /* Where the faculty's confirmed rules put the titles (caption-places.ts); the source stays last. */
