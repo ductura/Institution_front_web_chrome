@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import { Button, FileInput, LinkArrow, TextArea, TextField } from "@ductura/ui";
 
+import { LoadAlert } from "../../../states/States";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { protoDateTime } from "../../home/format";
 import {
@@ -29,6 +30,8 @@ export type WeeklyPlanProps = {
   assignments?: readonly PlanAssignmentChoice[];
   port?: PlanPort;
   onPublished?: (published: boolean) => void;
+  /** Student only: no week is published yet. A page that takes it says so itself, and nothing is drawn here. */
+  onEmpty?: (empty: boolean) => void;
   onMaterials?: (available: boolean) => void;
   taskLinks?: TaskLinks;
   /** Student only: marks the week that runs. */
@@ -185,9 +188,10 @@ function WeekForm({ courseId, week, plan, choices, port, onDone, onCancel }: {
 }
 
 /** The weekly plan of one course: read-only for the student, editable for the teacher of the course. */
-export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, onPublished, onMaterials, taskLinks, now = Date.now() }: WeeklyPlanProps) {
+export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, onPublished, onEmpty, onMaterials, taskLinks, now = Date.now() }: WeeklyPlanProps) {
   const [read, setRead] = useState<PlanRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [asked, setAsked] = useState(false);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -197,7 +201,7 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
   useEffect(() => {
     let current = true;
     setRead(null);
-    void port.read(role, courseId).then((r) => { if (current) setRead(r); });
+    void port.read(role, courseId).then((r) => { if (current) { setRead(r); setAsked(false); } });
     return () => { current = false; };
   }, [courseId, role, port, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -219,12 +223,14 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
   useEffect(() => { onPublished?.(weeks.length > 0); }, [onPublished, weeks.length]);
   const hasMaterials = !teacher && weeks.some((w) => w.materials.some((m) => materialHref(courseId, m) !== null));
   useEffect(() => { onMaterials?.(hasMaterials); }, [onMaterials, hasMaterials]);
+  const empty = plan !== null && weeks.length === 0;
+  useEffect(() => { onEmpty?.(empty); }, [onEmpty, empty]);
+  const again = asked && read === null;
   const editedWeek = plan !== null && typeof editing === "number" ? plan.weeks.find((w) => w.weekNumber === editing) ?? null : null;
 
-  return (
-    <section className={teacher ? own.course : sections.section} aria-labelledby="kolegij-tjedni-plan" data-testid="tjedni-plan" data-role={role}>
-      <div className={teacher ? page.head : sections.head}><h2 id="kolegij-tjedni-plan" tabIndex={teacher ? undefined : -1}>{t.title}</h2></div>
-      {read === null ? <p className={own.note} role="status">{t.loading}</p> : null}
+  const state = (
+    <>
+      {read === null && !again ? <p className={own.note} role="status">{t.loading}</p> : null}
       {read?.kind === "signedOut" ? (
         <>
           <p className={own.note} role="alert">{t.signedOut}</p>
@@ -233,17 +239,23 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, 
       ) : null}
       {read?.kind === "forbidden" ? <p className={own.note} role="alert">{t.forbidden}</p> : null}
       {read?.kind === "missing" ? <p className={own.note} role="alert">{t.missing}</p> : null}
-      {read?.kind === "unavailable" ? (
-        <>
-          <p className={own.note} role="alert">{t.unavailable}</p>
-          <Button tone="secondary" onClick={reload}>{t.retry}</Button>
-        </>
-      ) : null}
+      {read?.kind === "unavailable" || again ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setAsked(true); reload(); }, busy: again ? t.loading : undefined }} /> : null}
+    </>
+  );
+  // The student gets the heading only with a plan under it; until then one line. The page says once what is not published yet.
+  if (!teacher && weeks.length === 0) {
+    return empty && onEmpty !== undefined ? null : <div className={sections.line} data-testid="tjedni-plan" data-role={role}>{state}{empty ? <p className={own.note}>{t.empty}</p> : null}</div>;
+  }
+
+  return (
+    <section className={teacher ? own.course : sections.section} aria-labelledby="kolegij-tjedni-plan" data-testid="tjedni-plan" data-role={role}>
+      <div className={teacher ? page.head : sections.head}><h2 id="kolegij-tjedni-plan" tabIndex={teacher ? undefined : -1}>{t.title}</h2></div>
+      {state}
       {note === null ? null : <p className={own.note} role={note.tone === "alert" ? "alert" : "status"} data-testid="tjedni-plan-poruka">{note.text}</p>}
       {note?.text === t.unconfirmed || note?.text === t.materialUnconfirmed || note?.text === t.removeUnconfirmed ? <Button tone="secondary" onClick={reload}>{t.reload}</Button> : null}
       {plan === null ? null : (
         <>
-          {weeks.length === 0 ? <p className={own.note}>{teacher ? t.emptyTeacher : t.empty}</p> : teacher ? (
+          {weeks.length === 0 ? <p className={own.note}>{t.emptyTeacher}</p> : teacher ? (
             <ol className={page.tasks} aria-label={t.title}>
               {weeks.map((w) => editing === w.weekNumber
                 ? <li key={w.weekNumber}><WeekForm courseId={courseId} week={editedWeek} plan={plan} choices={assignments} port={port} onDone={done} onCancel={() => setEditing(null)} /></li>

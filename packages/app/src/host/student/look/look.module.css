@@ -49,7 +49,9 @@
 .items>:is(h3,h2:not(.sr)){padding:9px 10px 2px;color:var(--ink-3);font:500 13px/1.5 var(--ff-ui);letter-spacing:0}
 .row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:var(--row-h,52px);padding:6px 10px;border:0;border-radius:10px;background:none;text-align:left}
 .row:hover{background:var(--lift)}
-.row[aria-expanded=true]{background:var(--picked);box-shadow:0 1px 3px #0002}
+.row[aria-expanded=true]{background:var(--picked)}
+/* A tint, not a raised card; at 4 % the gold text on it stays above 4.5:1. */
+:global(:root[data-theme=light]) .row[aria-expanded=true]{background:#2424220a}
 .day{text-align:center;line-height:1.1}
 .day b{display:block;font:500 22px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 .day small{font-size:12px;color:var(--ink-3)}
@@ -116,7 +118,8 @@
 .mz>header .find{flex:1 1 190px;order:2}.mz>header .btn{order:3}
 .find input{font-size:16px}
 .paper .in,.paper.from-top .in{padding-left:28px;padding-right:28px}
-.paper .cover{inset:26px 24px 22px}
+.paper{height:176px}
+.paper .cover{inset:20px 24px 18px}
 .paper.noted .in{padding-right:28px;padding-bottom:104px}
 .paper.noted{height:316px}
 .note{right:12px;left:12px;width:auto;top:auto!important;bottom:12px}
@@ -138,6 +141,7 @@ a.btn,.more a{text-decoration:none;color:inherit}a.btn.main{color:var(--main-btn
 .root .notice{margin-top:14px}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-bottom:2px;color:var(--ink-3);font-size:13.5px;text-decoration:none}
 .back:hover{color:var(--ink)}
+@media(max-width:640.98px){.back[data-in-bar]{display:none}}
 .back svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .link{min-height:34px;padding:3px 0;border:0;background:none;color:var(--ink-3);font-size:13.5px;text-align:left;text-decoration:underline;text-underline-offset:.25em;text-decoration-color:var(--line)}
 .link:hover{color:var(--ink)}
