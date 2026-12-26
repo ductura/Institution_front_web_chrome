@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Dialog, hrCount, Select } from "@ductura/ui";
+import { Dialog, hrCount, RowAction, Select } from "@ductura/ui";
+import { LoadAlert } from "../../states/States";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi } from "../../../../../../src/client/api";
 import { useCourseProgress, ProgressBar } from "./CourseProgress";
@@ -77,7 +78,7 @@ function Week({ today }: { today: string }) {
       </button>)}</div>
     <div aria-live="polite">
       {!read ? <p>Učitavanje rasporeda…</p> : entries === null ?
-        <p>Raspored nije dostupan. <button type="button" onClick={() => retry(n => n + 1)}>Pokušaj ponovno</button></p> :
+        <LoadAlert body="Raspored nije dostupan." retry={{ label: "Pokušaj ponovno", onRetry: () => retry(n => n + 1) }} /> :
         entries.length === 0 ? <p>Nema obveza za odabrani dan.</p> :
         entries.slice(0, 3).map((item, index) => <a className={ui.event} key={index} title={metaText(item)} href={appHref(base, item.kind === "assignment_due" && item.assignmentId ? taskPaths(item.assignmentId).fastPath : itemHref(item))}>
           <time dateTime={item.at}>{timeText(item.at)}</time>
@@ -190,14 +191,14 @@ function Priorities({ courses }: Courses) {
     {busy && <p role="status">Učitavanje obveza…</p>}
     {!busy && !failed && !rows.length && !requests?.length && !waiting.length && !journals.check.length &&
       <p role="status">Nema obveza za danas.</p>}
-    {journals?.check.length ? <button className="btn secondary small" type="button" disabled={checking}
-      onClick={() => void checkSignatures(journals)}>{checking ? "Provjera potpisa…" : "Provjeri potpise u dnevnicima"}</button> : null}
+    {journals?.check.length ? <RowAction busy={checking} onClick={() => void checkSignatures(journals)}>
+      {checking ? "Provjera potpisa…" : "Provjeri potpise u dnevnicima"}</RowAction> : null}
     {failed && <div>
-      <p role="status">Neke obveze nisu dostupne.</p>
-      {review?.incomplete && <a className={ui.choice} href={appHref(base, "/nastavnik/brz-put")}>Otvori Brzi put</a>}
-      {requests === null && <a className={ui.choice} href={inbox}>Otvori zahtjeve za mentorstvo</a>}
-      {journals?.incomplete && <a className={ui.choice} href={journalHref}>Otvori dnevnike prakse</a>}
-      <button className="btn secondary small" type="button" disabled={busy || checking} onClick={() => retry(n => n + 1)}>Pokušaj ponovno</button>
+      <LoadAlert body="Neke obveze nisu dostupne." retry={{ label: "Pokušaj ponovno",
+        onRetry: () => { if (!busy && !checking) retry(n => n + 1); } }} />
+      {review?.incomplete && <p><RowAction href={appHref(base, "/nastavnik/brz-put")}>Otvori Brzi put</RowAction></p>}
+      {requests === null && <p><RowAction href={inbox}>Otvori zahtjeve za mentorstvo</RowAction></p>}
+      {journals?.incomplete && <p><RowAction href={journalHref}>Otvori dnevnike prakse</RowAction></p>}
     </div>}
   </DashboardSection>;
 }

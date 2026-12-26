@@ -6,7 +6,7 @@ import layout from "./roster.module.css";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select } from "@ductura/ui";
+import { Button, CalmFilters, Dialog, RowAction, SearchField, searchMatcher, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { focusHit, useRoleTarget } from "../../shell/search/role-target";
@@ -204,13 +204,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
         <>
           <div className={layout.roster} data-selected={selection.size > 0}>
             <div className={layout.toolbar}>
-              <div role="group" aria-label="Brzi odabir studenata" className={layout.segments}>
-                {(["", "submitted", "writing", "notStarted"] as const).map(value => (
-                  <button type="button" key={value} aria-pressed={state === value} onClick={() => setState(value)}>
-                    {value === "" ? text.allGroups : value === "writing" ? text.writing : text.stateFilter[value]}
-                  </button>
-                ))}
-              </div>
+              <CalmFilters label="Brzi odabir studenata" value={state} onChange={(value) => setState(value as StateFilter)}
+                filters={(["", "submitted", "writing", "notStarted"] as const).map(value => (
+                  { value, label: value === "" ? text.allGroups : value === "writing" ? text.writing : text.stateFilter[value] }
+                ))} />
               <p className={layout.count} role="status" data-testid="n04-not-started">{text.notStartedCount(notStartedCount(roster.students))}</p>
             </div>
             <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
@@ -220,12 +217,12 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                   onChange={(event) => setGroup(event.target.value)} />
               )}
               {options.some((o) => o.value === group) && group !== "" && (
-                <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}<LinkArrow /></a>
+                <RowAction marks={{ "data-testid": "n04-group-overview" }} href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</RowAction>
               )}
               <Select label={text.stateLabel} options={[...stateOptions(roster.students, roster.unread)]} value={state}
                 onChange={(event) => setState(event.target.value as StateFilter)} />
               {(state || group || query) && (
-                <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
+                <RowAction onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</RowAction>
               )}
             </div>
             {done !== null && (done.outcome === "done" || done.outcome === "nothing"
@@ -234,7 +231,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
             {roster.unread !== undefined && (
               <div className="note" role="status" data-testid="n04-unread">
                 {roster.unread.map((state) => text.unreadNote[state]).join(" ")} {text.unreadHint}{" "}
-                <Button tone="secondary" size="small" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>
+                <RowAction onClick={() => setAttempt((n) => n + 1)}>{text.retry}</RowAction>
               </div>
             )}
             {shown.length === 0 && !unknownList && <p className="note" role="status">{text.noMatch}</p>}
@@ -321,7 +318,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                                 {extended && <div>{extended}</div>}
                                 {waits && <div>{waits}</div>}
                               </div>
-                              {doc && <a className="btn small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</a>}
+                              {doc && <RowAction href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</RowAction>}
                             </div>
                           );
                         })}
