@@ -163,6 +163,8 @@ export type ReplayTimeline =
   | {
       ok: true;
       changes: readonly ReplayChange[];
+      /** Verified segment identities, including the document and predecessor in the hashed bytes. */
+      segmentHashes: readonly string[];
       markers: readonly ReplayMarker[];
       /** `stopped` when a break had no document to continue from. */
       end: "complete" | "stopped";
@@ -486,6 +488,8 @@ export async function buildReplayTimeline<TDocument>(
   return {
     ok: true,
     changes,
+    // The verified chain already bound each digest to the next segment, the last to the head.
+    segmentHashes: segments.map((_, i) => segments[i + 1]?.predecessorSegmentHash ?? chain.head!.segmentHash),
     markers,
     end,
     documentAt: (index) => replayer.toView(at(index)),
@@ -510,23 +514,24 @@ export async function buildReplayTimeline<TDocument>(
 
 type FinishedTimeline = Extract<ReplayTimeline, { ok: true }>;
 /** A finished timeline as plain data. */
-export type PackedTimeline = Pick<FinishedTimeline, "ok" | "changes" | "markers" | "end"> & { readonly documents: PackedDocuments };
+export type PackedTimeline = Pick<FinishedTimeline, "ok" | "changes" | "segmentHashes" | "markers" | "end"> & { readonly documents: PackedDocuments };
 
-export function packTimeline({ ok, changes, markers, end, pack }: FinishedTimeline): PackedTimeline {
-  return { ok, changes, markers, end, documents: pack() };
+export function packTimeline({ ok, changes, segmentHashes, markers, end, pack }: FinishedTimeline): PackedTimeline {
+  return { ok, changes, segmentHashes, markers, end, documents: pack() };
 }
 
 /** The timeline that was packed; `null` when `value` is not one. */
 export function openTimeline(value: object): FinishedTimeline | null {
-  const { ok, changes, markers, end, documents: packed } = value as Partial<Record<keyof PackedTimeline, unknown>>;
+  const { ok, changes, segmentHashes, markers, end, documents: packed } = value as Partial<Record<keyof PackedTimeline, unknown>>;
   if (ok !== true || (end !== "complete" && end !== "stopped") || !Array.isArray(changes) || !Array.isArray(markers)) return null;
+  if (!Array.isArray(segmentHashes) || !segmentHashes.every(hash => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash))) return null;
   const documents = openDocuments(packed);
   if (documents === null) return null;
   // One change for every document after the first, in order, or the two are not of one record.
   const { before } = packed as PackedDocuments;
   if (changes.length !== before.length || changes.some((change: { index?: unknown } | null, i) => change?.index !== i + 1)) return null;
   return {
-    ok, changes: changes as ReplayChange[], markers: markers as ReplayMarker[], end,
+    ok, changes: changes as ReplayChange[], segmentHashes, markers: markers as ReplayMarker[], end,
     documentAt: documents.documentAt,
     documentBefore: documents.documentBefore,
     blockHistory: (blockId) =>
