@@ -42,6 +42,7 @@ import type { PersonalStore } from "../../settings/personal/store";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
+import { useUnsentSource } from "../unsent/unsent-source";
 import layout from "./AssignmentForm.module.css";
 import { NoticePreview } from "../publish/NoticePreview";
 
@@ -150,6 +151,8 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
     setDraft((current) => ({ ...current, [key]: value }));
   };
   const allowsHelp = !courseProhibits && draft.aiPurposes.length > 0;
+  // The fields leave the page in the review; what they said is still unsent.
+  useUnsentSource((text) => phase !== "form" && phase !== "published" && JSON.stringify([draft, question, rubric]).includes(JSON.stringify(text)) ? { fill: true } : null);
   const summaryText = errorSummary(errors);
 
   useEffect(() => { if (summaryText) summary.current?.focus(); }, [summaryText]);

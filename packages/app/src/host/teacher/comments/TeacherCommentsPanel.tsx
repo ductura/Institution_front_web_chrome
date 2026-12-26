@@ -22,6 +22,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
 import { commentDrafts, useComposer, type CommentDrafts } from "./comment-drafts";
+import { useUnsentSource } from "../unsent/unsent-source";
 import { CommentChange } from "./CommentChange";
 import { ThreadCard as SharedThreadCard } from "../../editor/right/thread/ThreadCard";
 import { CommentReplay } from "../../editor/comments/CommentReplay";
@@ -524,6 +525,7 @@ export default function TeacherCommentsPanel({
   onShow: (range: TextRange) => void;
 }) {
   const drafts = useMemo(() => forms?.documentId === documentId ? forms : commentDrafts(documentId), [documentId, forms]);
+  useUnsentSource(drafts.held);
   // Only attach a section name to a verified location in the currently shown text.
   const sections = useMemo(() => {
     const byId = new Map<string, string>();
