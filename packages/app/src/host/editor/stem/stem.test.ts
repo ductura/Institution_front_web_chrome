@@ -164,3 +164,10 @@ describe("buildTex", () => {
     expect(out.indexOf("mhchem")).toBeLessThan(out.indexOf("\\begin{document}"));
   });
 });
+
+it("ED-POB-145: an aligned formula goes out as subequations", () => {
+  const rows = "\\begin{align} x &= 1 \\\\ y &= 2 \\end{align}";
+  const none: TexCitations = { inText: () => "", entry: () => "", order: (s) => s };
+  const out = buildTex({ schemaVersion: 4, sources: [], nodes: [{ type: "formula", id: "f1", tex: rows }] } as unknown as CanonicalDocumentV4, { title: "T", citations: none });
+  expect(out).toContain(`\\begin{subequations}\\label{eq:f1}\n${rows}\n\\end{subequations}`);
+});
