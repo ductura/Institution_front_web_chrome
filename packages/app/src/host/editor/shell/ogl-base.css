@@ -107,3 +107,25 @@
 :root[data-editor-look] [data-panel-scroll] [data-work-head] ~ :is(button, section:not(:has(> button:first-child))) { margin-block-start: 14px; }
 /* An empty list says so in the middle, as the sample's `.empty` (editor.css 197). */
 :root[data-editor-look] [data-panel-scroll] .rail-empty.rail-empty { margin: 0; padding: 28px 10px; text-align: center; font-size: .9rem; color: var(--ink-3); }
+
+/* IDE-B10: disable decorative effects only in the editor. Keep the rings that mark focus,
+ * selected table cells and changes in the text (all three use box-shadow too). */
+:root[data-editor-look][data-editor-simple] {
+  --lift: none;
+  --shadow: none;
+  --menu-shadow: none;
+  --glass-scrim-blur: none;
+}
+:root[data-editor-look][data-editor-simple] *,
+:root[data-editor-look][data-editor-simple] *::before,
+:root[data-editor-look][data-editor-simple] *::after,
+:root[data-editor-look][data-editor-simple] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:root[data-editor-look][data-editor-simple] details::details-content { transition: none !important; }
+:root[data-editor-look][data-editor-simple] :is(dialog, [role="menu"], [data-card-quote]):not(:focus-visible) {
+  box-shadow: none !important;
+}
+:root[data-editor-look][data-editor-simple] dialog::backdrop { backdrop-filter: none !important; }
