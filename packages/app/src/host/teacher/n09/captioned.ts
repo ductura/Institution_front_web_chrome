@@ -46,5 +46,5 @@ export function captionOf(review: CaptionReview, change: ReplayPlayerChange, kin
     gap && m.sourceGap,
     action,
     review.submissions.has(index) && text.submitted,
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" – ");
 }

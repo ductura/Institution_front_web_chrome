@@ -75,7 +75,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(fold.open).toBe(false);
     vi.useFakeTimers();
     act(() => fold.querySelector("summary")!.click());
-    act(() => byText(fold, "Pregled s titlovima · 3 min").click());
+    act(() => byText(fold, "Pregled s titlovima (3 min)").click());
     const window = win(host);
     const play = window.querySelector<HTMLButtonElement>("[data-play]")!;
     const caption = () => window.querySelector("[data-review-caption]")!.textContent!;
@@ -105,7 +105,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const fold = host.querySelector("#rp-more")!.closest("details")!;
     vi.useFakeTimers();
     act(() => fold.querySelector("summary")!.click());
-    act(() => byText(fold, "Pregled s titlovima · 3 min").click());
+    act(() => byText(fold, "Pregled s titlovima (3 min)").click());
     const play = win(host).querySelector<HTMLButtonElement>("[data-play]")!;
     const held = () => {
       expect(shown(host)).toBe(m.sliderValue(1, 2));
