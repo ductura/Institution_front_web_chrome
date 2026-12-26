@@ -828,3 +828,75 @@ describe("PASTE-IZVOR: a segment that names the source of a paste goes to the pa
     expect(protocolsOf(calls)).toEqual(["2", "1"]);
   });
 });
+
+describe("R-48: an isolated plain M8 import has its own commit route", () => {
+  const event = {
+    sequence: 1, source: "import", importId: "555b9951-f7dd-4ef3-9b94-48a8bc9cc906",
+    importManifestSha256: "a".repeat(64), beforeDocumentHash: "b".repeat(64), afterDocumentHash: "c".repeat(64),
+  };
+  const id = "9df64c8a-46a4-4207-ade9-ecd78facefc4";
+  const attrs = { nodeId: null, variantGroup: null };
+  const paragraph = { type: "paragraph", attrs, content: [{ type: "text", text: "Žaba." }] };
+  const insert = { stepType: "replace", from: 0, to: 0, slice: { content: [paragraph] } };
+  const remove = { stepType: "replace", from: 7, to: 9, removedSha256: "4816c30b2bd2632cb50bc18cb0661dcb951358533a0be388d250479efab2d990" };
+  const assign = { stepType: "attr", attr: "nodeId", pos: 0, value: id };
+  const imported = { ...event, steps: [insert, remove, assign] };
+  const bytes = (events: unknown[], version = 4) => new TextEncoder().encode(canonicalizeJcs({
+    evidenceSchema: "ductus-evidence-segment-v4", canonicalization: "RFC8785-JCS", hashAlgorithm: "sha256",
+    documentId: DOC, segmentId: "segment-1", sessionId: "session-1", evidenceProfileId: "profile-1",
+    sequenceFrom: 1, sequenceTo: events.length, predecessorSegmentHash: null,
+    observedStartedAt: "2026-10-26T09:00:00.000Z", observedEndedAt: "2026-10-26T09:00:00.000Z",
+    initialDocumentHash: event.beforeDocumentHash, finalDocumentHash: event.afterDocumentHash, events,
+    captureContext: { editorModel: "prosemirror", transactionFormat: `ductus-edit-steps-v${version}` },
+  }));
+  const input = { ...INPUT, segment: bytes([imported]) };
+  const url = `${ORIGIN}/api/v1/evidence/commit/import`;
+
+  it("recognizes both revision zero and an append to a v5 paragraph", () => {
+    expect(commitRouteFor(input.segment)).toBe("evidence.commit-import.post");
+    const attrs5 = { ...attrs, align: null, indent: null };
+    const append = { stepType: "replace", from: 3, to: 3, slice: { openStart: 1, openEnd: 1, content: [
+      { type: "paragraph", attrs: { ...attrs5, nodeId: "00000000-0000-4000-8000-000000000000" } },
+      { ...paragraph, attrs: attrs5 },
+    ] } };
+    expect(commitRouteFor(bytes([{ ...event, steps: [append, { ...assign, pos: 4 }] }], 5))).toBe("evidence.commit-import.post");
+  });
+
+  it("keeps Studio stamps, mixed formatting, unbound claims and non-isolated imports off the M8 route", () => {
+    const marked = { ...paragraph, content: [{ type: "text", text: "Iz Studija · 2026-10-26T09:00:00.000Z · blk_" + "a".repeat(32), marks: [{ type: "imported" }] }] };
+    for (const content of [[marked], [paragraph, marked], [{ ...paragraph, type: "quote" }], []]) {
+      const steps = [{ ...insert, slice: { content } }, remove, assign];
+      if (content.length > 1) steps.push({ ...assign, pos: 7, value: event.importId });
+      expect(commitRouteFor(bytes([{ ...event, steps }]))).toBe("evidence.commit-four.post");
+    }
+    const next = { ...imported, sequence: 2, beforeDocumentHash: event.afterDocumentHash };
+    expect(commitRouteFor(bytes([imported, next]))).toBe("evidence.commit-four.post");
+    expect(commitRouteFor(bytes([{ ...imported, importId: "" }]))).toBe("evidence.commit-four.post");
+    expect(commitRouteFor(bytes([{ ...imported, steps: [insert, assign] }]))).toBe("evidence.commit-four.post");
+  });
+
+  it("sends the original bytes with protocol 2 and keeps pending signatures pending", async () => {
+    const { calls, fetchImpl } = scripted(pending("committed", BASE.revision));
+    expect(await commitEvidence(input, fetchImpl)).toMatchObject({ receipt: { status: "pending_signature" } });
+    expect(calls.map(c => c.url)).toEqual([url]);
+    expect(protocolsOf(calls)).toEqual(["2"]);
+    expect(decodeBase64(JSON.parse(calls[0]!.init.body as string).segments[0])).toEqual(input.segment);
+  });
+
+  it("retries 426 once under protocol 1 with the same route, key and body", async () => {
+    const { calls, fetchImpl } = scripted(json(426, { status: "upgrade_required" }), committed("committed", BASE.revision, trusted.sign({})));
+    expect(await commitEvidence(input, fetchImpl)).toMatchObject({ status: "committed", revision: BASE.revision });
+    expect(calls.map(c => c.url)).toEqual([url, url]);
+    expect(protocolsOf(calls)).toEqual(["2", "1"]);
+    expect(calls[1]!.init.body).toEqual(calls[0]!.init.body);
+  });
+
+  it("reads only declared conflicts and never retries a refused import as a generic commit", async () => {
+    const conflict = { status: "stale_base", currentRevision: 4, documentHash: "b".repeat(64), headSegmentHash: null, lastSequenceTo: 3 };
+    expect(await commitEvidence(input, scripted(json(409, conflict)).fetchImpl)).toEqual({ status: "stale_base", currentRevision: 4 });
+    expect(await commitEvidence(input, scripted(json(409, { ...conflict, extra: true })).fetchImpl)).toEqual({ status: "invalid" });
+    const refused = scripted(json(422, { status: "invalid" }));
+    expect(await commitEvidence(input, refused.fetchImpl)).toEqual({ status: "invalid_document" });
+    expect(refused.calls.map(c => c.url)).toEqual([url]);
+  });
+});
