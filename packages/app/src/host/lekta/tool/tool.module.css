@@ -152,3 +152,12 @@
 .page>[data-role=title]{font-size:21px}
 .path{display:none}
 }
+
+.save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px}
+.save>p{color:var(--ink-3);font-size:13px}
+/* Printing (and "Spremi kao PDF"): the sheet alone, flowing over as many pages as it needs. */
+@media print{
+  :global(body):has(.printable) *:not(:has(.printable),.printable,.printable *),.save{display:none!important}
+  :global(body):has(.printable),:global(body) :has(.printable),.printable{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:none!important}
+  .printable .sheet{padding:0;box-shadow:none}
+}

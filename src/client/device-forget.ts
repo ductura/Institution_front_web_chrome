@@ -55,6 +55,8 @@ export const PERSONAL_NOTES: readonly string[] = [
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
+  // STE-LEK-1: the last choices in Lekta's tools (packages/app/src/host/lekta/tool/remember.ts).
+  "ductura.lekta-tools.v1",
   // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
   "ductura.personal-settings.v1",
   // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
