@@ -22,6 +22,7 @@ import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "../../../../../editor-
 import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { imageHostHr } from "../image/messages.hr";
 import { pasteImagesHr as t } from "./messages.hr";
+import { captionTitle } from "./paste-images";
 import { PasteImages } from "./PasteImagesHost";
 import { rtfPictures } from "./rtf-pictures";
 
@@ -107,6 +108,7 @@ describe("the pictures of a paste from Word", () => {
   const png = () => new File([new Uint8Array([1])], "graf.png", { type: "image/png" });
   const offer = () => document.querySelector("[data-paste-images]")?.textContent ?? null;
   const shape = () => editor.state.doc.content.content.map((b) => (b.type.name === "image" ? `#${String(b.attrs.attachmentId).at(-1)}` : b.textContent));
+  const titles = () => editor.state.doc.content.content.filter((b) => b.type.name === "image").map((b) => b.attrs.title ?? null);
   const replays = async () => {
     const built = (await recorder.takeSegment({ documentId: "rad", sessionId: "s", segmentId: "g", evidenceProfileId: "p", sequenceFrom: 1, predecessorSegmentHash: null }))!;
     const replay = await replayEvidenceSegmentsV2(initial as unknown as JcsJsonValue, [built.segment], createBrowserAcademicReplayer(4));
@@ -154,19 +156,78 @@ describe("the pictures of a paste from Word", () => {
     expect(offer()).toContain(t.many(2, "Graf"));
   });
 
-  it("names the picture by its caption and puts the chosen file in its place, with the text under it", async () => {
+  it("names the picture by its caption, which becomes the title of the chosen file", async () => {
     await mount();
     await paste(p("Prije") + p(img()) + p("Slika 1. Kretanje cijena") + p(img("Karta")));
     expect(offer()).toContain(t.many(2, "Slika 1. Kretanje cijena"));
     await pick(png());
+    expect(document.querySelector<HTMLInputElement>("dialog input")!.value).toBe("Kretanje cijena");
     await click(imageHostHr.insertLabel);
-    expect(shape()).toEqual(["Uvod.", "Prije", "#1", "Slika 1. Kretanje cijena", "[Slika nije umetnuta – Karta]", "Iza."]);
+    expect(shape()).toEqual(["Uvod.", "Prije", "#1", "[Slika nije umetnuta – Karta]", "Iza."]);
+    expect(titles()).toEqual(["Kretanje cijena"]);
     expect(offer()).toContain(t.one("Karta"));
     await pick(png());
     await click(imageHostHr.insertLabel);
-    expect(shape()).toEqual(["Uvod.", "Prije", "#1", "Slika 1. Kretanje cijena", "#2", "Iza."]);
+    expect(shape()).toEqual(["Uvod.", "Prije", "#1", "#2", "Iza."]);
     expect(offer()).toBeNull();
     await replays();
+  });
+
+  it("makes Word's caption the title once, and gives it back with Poništi", async () => {
+    await mount();
+    const release: ((r: UploadResult) => void)[] = [];
+    answer = () => new Promise((resolve) => { release.push(resolve); });
+    await paste(p(img()) + '<p class="MsoCaption"><i>Slika 3: Kretanje  cijena</i></p>' + p(img()) + p("Slika 4. Izvoz"), { "text/rtf": rtf(pict("0a01"), pict("0a02")) });
+    // Whoever stands in a caption when it becomes the title keeps its line, empty, to write on.
+    await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 7); });
+    expect(editor.state.selection.$from.parent.textContent).toBe("Slika 4. Izvoz");
+    for (const n of [1, 2]) {
+      await act(async () => { release[n - 1]!({ ok: true, value: { attachmentId: id(n), attachmentSha256: String(n).repeat(64) } }); });
+      await settle();
+    }
+    expect(shape()).toEqual(["Uvod.", "#1", "#2", "", "Iza."]);
+    expect(titles()).toEqual(["Kretanje cijena", "Izvoz"]);
+    await act(async () => { editor.commands.insertContent("Dalje"); });
+    expect(shape()).toEqual(["Uvod.", "#1", "#2", "Dalje", "Iza."]);
+    await act(async () => { editor.commands.undo(); editor.commands.undo(); });
+    expect(shape()).toEqual(["Uvod.", "#1", "[Slika nije umetnuta]", "Slika 4. Izvoz", "Iza."]);
+    await act(async () => { editor.commands.undo(); });
+    expect(shape()).toEqual(["Uvod.", "[Slika nije umetnuta]", "Slika 3: Kretanje  cijena", "[Slika nije umetnuta]", "Slika 4. Izvoz", "Iza."]);
+    await act(async () => { editor.commands.redo(); editor.commands.redo(); });
+    expect(titles()).toEqual(["Kretanje cijena", "Izvoz"]);
+    await replays();
+  });
+
+  it("leaves in the text what a title cannot hold and what is not this picture's caption", async () => {
+    for (const under of ["Slika 1 prikazuje kretanje cijena.", "Grafikon 1. Cijene", 'Slika 1. Cijene <a href="https://primjer.invalid/">ovdje</a>', "Slika 1. Udio CO<sub>2</sub>"]) {
+      await mount();
+      await paste(p(img()) + p(under) + p("Kraj"), { "text/rtf": rtf(pict("0a01")) });
+      expect(shape()).toEqual(["Uvod.", "#1", under.replace(/<[^>]+>/gu, ""), "Kraj", "Iza."]);
+      expect(titles()).toEqual([null]);
+      act(() => root!.unmount());
+      editor.destroy();
+      document.body.innerHTML = "";
+    }
+    await mount();
+    await act(async () => { editor.commands.insertContentAt(10, "Slika 1. Ranije "); editor.commands.setTextSelection(8); });
+    await paste(p(img()), { "text/rtf": rtf(pict("0a01")) });
+    expect(shape()).toEqual(["Uvod.", "#1", "Slika 1. Ranije Iza."]);
+  });
+
+  it("leaves a caption the student changed while the picture was on its way", async () => {
+    await mount();
+    let release!: (r: UploadResult) => void;
+    answer = () => new Promise((resolve) => { release = resolve; });
+    await paste(p(img()) + p("Slika 1. Cijene"), { "text/rtf": rtf(pict("0a01")) });
+    await act(async () => { editor.commands.insertContentAt(editor.state.doc.content.size - 7, " u Zagrebu"); });
+    await act(async () => { release({ ok: true, value: { attachmentId: id(1), attachmentSha256: "a".repeat(64) } }); });
+    await settle();
+    expect(shape()).toEqual(["Uvod.", "#1", "Slika 1. Cijene u Zagrebu", "Iza."]);
+  });
+
+  it("reads a title only from a caption", () => {
+    expect(["Slika 1. Cijene", "slika 2.3.\u00a0Izvoz", "Slika 1-2: 2024. godina", "Slika 4 – Karta"].map(captionTitle)).toEqual(["Cijene", "Izvoz", "2024. godina", "Karta"]);
+    expect(["Slika 1.", "Slika 1. prikazuje cijene", "Slika 1 Cijene", "Na slici 1. Cijene", `Slika 1. ${"A".repeat(251)}`, null].map(captionTitle)).toEqual(["", "", "", "", "", ""]);
   });
 
   it("without a network keeps the text and the picture for another try", async () => {

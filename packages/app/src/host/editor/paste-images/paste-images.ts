@@ -1,8 +1,8 @@
 // ED-POB-92: which pictures a paste from Word left out, where their marks stand in the text, and the change that puts
 // a picture in the place of its mark. Nothing here reads the network or the screen.
 import { closeHistory } from "@tiptap/pm/history";
-import type { Node as PmNode } from "@tiptap/pm/model";
-import { Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { Mark, Node as PmNode } from "@tiptap/pm/model";
+import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment";
@@ -14,8 +14,14 @@ import { rtfPictures } from "./rtf-pictures";
 
 /** A picture a paste left out: the name to look for it by, and its bytes when the browser handed them over. */
 export type LeftOut = { readonly label: string; readonly inTable: boolean; readonly file: File | null };
-/** The same picture once the paste is in the text: `[from, to)` is its mark. */
-export type Missing = { readonly id: number; readonly mark: string; readonly name: string; readonly from: number; readonly to: number; readonly file: File | null };
+/**
+ * The same picture once the paste is in the text: `[from, to)` is its mark. `caption` is the whole text of Word's caption,
+ * the paragraph right under the mark, when that text can be the picture's title.
+ */
+export type Missing = {
+  readonly id: number; readonly mark: string; readonly name: string; readonly from: number; readonly to: number;
+  readonly file: File | null; readonly caption: string | null;
+};
 
 type Clipboard = { getData: (type: string) => string; readonly files?: ArrayLike<File> };
 const accepted = (type: string) => (ACCEPTED_TYPES as readonly string[]).includes(type);
@@ -63,16 +69,33 @@ function short(text: string): string {
   return plain.length > NAME_LENGTH ? `${plain.slice(0, NAME_LENGTH - 1).trimEnd()}…` : plain;
 }
 
+/** Longer than this is a passage that begins like a caption. */
+const TITLE_LENGTH = 250;
+/** "Slika 3. Kretanje cijena". The number needs its mark behind it and a title does not begin with a small letter: "Slika 3 prikazuje…" is a sentence. */
+const PICTURE_CAPTION = /^\s*slika\s+\d+(?:[.-]\d+)*\s*[.:–-]\s+(\S[^]*)$/iu;
+/** The title of a caption without its "Slika 3.", which the editor writes and numbers itself; empty when the text is not a caption. */
+export function captionTitle(text: string | null): string {
+  const title = (PICTURE_CAPTION.exec(text ?? "")?.[1] ?? "").replace(/\s+/gu, " ").trim();
+  return title.length <= TITLE_LENGTH && !/^\p{Ll}/u.test(title) ? title : "";
+}
+
+/** A title holds plain text: Word's bold or italic caption may become one, a caption with a note, a link or a source of its own may not. */
+const plainMark = (mark: Mark) => ["bold", "italic", "underline", "imported"].includes(mark.type.name) || (mark.type.name === "paste" && mark.attrs.sourceId === null);
+function captionOf(block: PmNode | null | undefined): string | null {
+  if (block?.type.name !== "paragraph" || block.content.content.some((child) => !child.isText || !child.marks.every(plainMark))) return null;
+  return captionTitle(block.textContent) ? block.textContent : null;
+}
+
 let nextId = 1;
 
 /** Where the marks stand after the paste. A picture in a table stays a mark: a cell holds no picture. */
 export function findMissing(doc: PmNode, from: number, to: number, pictures: readonly LeftOut[]): Missing[] {
   const found: Missing[] = [];
   const waiting = pictures.filter((p) => !p.inTable);
-  const blocks: { text: string; start: number }[] = [];
+  const blocks: { node: PmNode; text: string; start: number }[] = [];
   doc.nodesBetween(0, doc.content.size, (node, pos) => {
     if (!node.isTextblock) return true;
-    blocks.push({ text: textOf(node), start: pos + 1 });
+    blocks.push({ node, text: textOf(node), start: pos + 1 });
     return false;
   });
   blocks.forEach(({ text, start }, index) => {
@@ -84,9 +107,12 @@ export function findMissing(doc: PmNode, from: number, to: number, pictures: rea
       if (hit < 0 || start + hit + mark.length > to) return;
       at = hit + mark.length;
       waiting.shift();
+      // Only a caption that came with the same paste, right under its picture; what the student had there before stays.
+      const under = text.slice(at).trim() === "" && start + text.length + 1 === (blocks[index + 1]?.start ?? 0) - 1 ? blocks[index + 1]! : null;
+      const caption = under && under.start + under.text.length <= to ? captionOf(under.node) : null;
       // Word seldom describes a picture; the caption under it does.
       const below = (text.slice(at).trim() || blocks[index + 1]?.text || "").trim();
-      found.push({ id: nextId++, mark, name: short(label || (CAPTION.test(below) ? below : "")), from: start + hit, to: start + at, file });
+      found.push({ id: nextId++, mark, name: short(label || (CAPTION.test(below) ? below : "")), from: start + hit, to: start + at, file, caption });
     }
   });
   return found;
@@ -110,8 +136,9 @@ function standsAt(doc: PmNode, mark: string, from: number): boolean {
 /**
  * The picture in the place of its mark, as an undo step of its own: Poništi brings the mark back and keeps the pasted
  * text. Null when the mark is gone or its place takes no picture; the text then stays as it is.
+ * With a title, Word's caption under the mark goes with it: its text is the title now, and would stand there twice.
  */
-export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to">, picture: { attachmentId: string; attachmentSha256: string; title?: string }): Transaction | null {
+export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to" | "caption">, picture: { attachmentId: string; attachmentSha256: string; title?: string }): Transaction | null {
   if (!standsAt(state.doc, at.mark, at.from)) return null;
   const { image, paragraph } = state.schema.nodes;
   const fields = validBlockAtom("image", { widthPercent: 100, align: "center", landscape: false, ...picture });
@@ -126,10 +153,17 @@ export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "fro
   const before = text.slice(0, $from.parentOffset).trim() !== "";
   const after = text.slice($from.parentOffset + at.mark.length).trim() !== "";
   const end = $from.after();
-  const next = state.doc.resolve(end).nodeAfter;
+  const under = state.doc.resolve(end).nodeAfter;
+  // One the student has changed meanwhile is theirs and stays.
+  const caption = !after && fields.type === "image" && fields.title && at.caption !== null && captionOf(under) === at.caption ? under : null;
+  // Whoever stands in the caption, as right after a paste that ends with it, gets its line, empty, under the picture.
+  const inside = caption !== null && state.selection.from > end && state.selection.to < end + caption.nodeSize;
+  const next = caption && !inside ? state.doc.resolve(end + caption.nodeSize).nodeAfter : under;
   // After the last text of a block there is always a line to write on.
   const last = next?.isTextblock && !next.type.spec.code ? [node] : [node, paragraph.create()];
   const tr = closeHistory(state.tr);
+  if (caption && inside) tr.delete(end + 1, end + caption.nodeSize - 1).setSelection(TextSelection.create(tr.doc, end + 1));
+  else if (caption) tr.delete(end, end + caption.nodeSize);
   if (before && after) tr.replaceWith(at.from, at.to, node);
   else if (after) tr.delete(at.from, at.to).insert($from.before(), node);
   else if (!before) tr.replaceWith($from.before(), end, last);

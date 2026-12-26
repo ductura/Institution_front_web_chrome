@@ -19,7 +19,7 @@ import { supportsImages } from "../image/image-view";
 import { uploadWorkImage } from "../image/upload-work-image";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteImagesHr as t } from "./messages.hr";
-import { findMissing, follow, leftOut, placePicture, type Missing } from "./paste-images";
+import { captionTitle, findMissing, follow, leftOut, placePicture, type Missing } from "./paste-images";
 import styles from "./PasteImages.module.css";
 
 type Note = { readonly text: string; readonly alert: boolean } | null;
@@ -41,7 +41,7 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
   const [shown, setShown] = useState<readonly Missing[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
-  const [picked, setPicked] = useState<{ readonly id: number; readonly file: File } | null>(null);
+  const [picked, setPicked] = useState<{ readonly id: number; readonly file: File; readonly title: string } | null>(null);
   useEffect(() => { uploadRef.current = upload; }, [upload]);
   const show = useCallback((next: readonly Missing[]) => { missing.current = next; setShown(next); }, []);
   // Esc leaves the marks in the text.
@@ -74,7 +74,7 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
     setNote(null);
     let said: Note = null;
     for (let next = missing.current.find((m) => m.file); next?.file; next = missing.current.find((m) => m.file)) {
-      const answer = await add(next.id, next.file, "");
+      const answer = await add(next.id, next.file, captionTitle(next.caption));
       if (answer) said = answer;
       if (missing.current.find((m) => m.id === next!.id)?.file) break;
     }
@@ -147,9 +147,9 @@ export function PasteImages({ editor, upload }: { editor: Editor; upload: Upload
           <Button tone="quiet" size="dense" onClick={close}>{t.later}</Button>
         </span>
         <input ref={picker} type="file" hidden tabIndex={-1} accept={ACCEPTED_TYPES.join(",")} aria-label={t.pickerLabel} data-paste-image-picker=""
-          onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) setPicked({ id: first.id, file }); }} />
+          onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) setPicked({ id: first.id, file, title: captionTitle(first.caption) }); }} />
       </div>
-      {picked ? <ImageDialog file={picked.file} onClose={() => setPicked(null)} onInsert={(title) => void insertPicked(title)} /> : null}
+      {picked ? <ImageDialog file={picked.file} initialTitle={picked.title} onClose={() => setPicked(null)} onInsert={(title) => void insertPicked(title)} /> : null}
     </>
   );
 }

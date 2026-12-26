@@ -289,9 +289,16 @@ test("a picture Word keeps to itself is asked for by its caption and put in its 
   const chooser = page.waitForEvent("filechooser");
   await offer.getByRole("button", { name: "Odaberi sliku…" }).click();
   await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
-  await page.getByRole("dialog", { name: "Umetni sliku", exact: true }).getByRole("button", { name: "Umetni", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Umetni sliku", exact: true });
+  await expect(dialog.getByRole("textbox")).toHaveValue("Ogledno kretanje cijena");
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(figures).toHaveCount(before + 1);
   await expect(page.getByText("Slika je umetnuta na svoje mjesto.")).toBeVisible();
   await expect(editor).not.toContainText("[Slika nije umetnuta");
-  await expect(editor).toContainText("Slika 1. Ogledno kretanje cijena");
+  // Word's caption is the picture's title now, not a second line under it.
+  await expect(figures.filter({ hasText: "Ogledno kretanje cijena" })).toHaveCount(1);
+  await expect(editor.locator("p", { hasText: "Ogledno kretanje cijena" })).toHaveCount(0);
+  await editor.focus();
+  await page.keyboard.press("Control+z");
+  await expect(editor.locator("p", { hasText: "Slika 1. Ogledno kretanje cijena" })).toHaveCount(1);
 });
