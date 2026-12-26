@@ -207,12 +207,16 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
               <CalmFilters label="Brzi odabir studenata" value={state} onChange={(value) => setState(value as StateFilter)}
                 filters={[...stateFilters(roster.students, roster.unread)]} />
             </div>
-            <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
-            <div className={layout.filters} role="group" aria-label={text.filter}>
+            <div className={layout.tools}>
+              <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
               {options.length > 0 && (
                 <Select label={text.filter} options={[...options]} value={visibleGroup}
                   onChange={(event) => setGroup(event.target.value)} />
               )}
+              <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
+                options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
+            </div>
+            <div className={layout.filters}>
               {options.some((o) => o.value === group) && group !== "" && (
                 <RowAction marks={{ "data-testid": "n04-group-overview" }} href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</RowAction>
               )}
@@ -240,8 +244,6 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
             )}
             <div className={layout.listHeading}>
               <h2>Studenti {!unknownList && <span>{shown.length}</span>}</h2>
-              <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
-                options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
             </div>
             <ul className={layout.students}>
               {shown.map(({ studentId, name: display, works, group: studentGroup }) => {

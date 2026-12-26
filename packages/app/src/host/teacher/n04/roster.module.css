@@ -6,22 +6,20 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.filters, .actions {
+.actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   align-items: start;
   gap: 10px;
 }
-.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.filters > :only-child, .filters > a, .filters > button, .filters > div:has(select):not(:has(~ div select)):first-child { grid-column: 1 / -1; }
-.filters > *, .actions > * { min-width: 0; }
-.filters [data-align] { grid-column: 1 / -1; }
-.filters [data-align] > div { width: 100%; }
-.filters [data-align] button[aria-expanded] { padding-inline-start: 0; }
-.filters [data-align] button[aria-pressed="true"] {
-  color: #242422;
-  background: #e7e7e5;
-}
+.actions > * { min-width: 0; }
+/* Search, group and order on one line; on a phone the search takes its own line. */
+.tools, .filters { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.tools { align-items: flex-end; }
+.tools > * { min-width: 0; }
+.tools > :first-child { flex: 1 1 320px; }
+.tools > div:has(select) { flex: 0 1 220px; }
+.filters:empty { display: none; }
 .roster > section {
   display: grid;
   align-items: center;
@@ -47,8 +45,10 @@
 }
 .roster > section > button { width: 100%; }
 .roster[data-selected="false"] > section > button:disabled { display: none; }
-@container roster (max-width: 310px) {
-  .filters { grid-template-columns: minmax(0, 1fr); }
+@container roster (max-width: 640px) {
+  .tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .tools select { width: 100%; }
+  .tools > :first-child { grid-column: 1/-1; }
 }
 
 .students, .followup {
@@ -77,7 +77,6 @@
 /* The row's box names its student to a screen reader; on screen the name already stands beside it. */
 .tick label { min-width: 34px; margin: 0; }
 .tick label > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
-.filters:empty { display: none; }
 .person :global(.title) { font: 600 1rem/1.35 var(--ff-ui); }
 .person .group { color: var(--ink-2); font: 450 var(--fs-ui)/1.4 var(--ff-ui); }
 .roster .person { gap: 0; }

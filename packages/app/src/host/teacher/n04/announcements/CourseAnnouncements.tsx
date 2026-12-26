@@ -24,6 +24,8 @@ export type CourseAnnouncementsProps = {
   /** The group's page: the announcement is for this group, found by name among the course's groups. */
   readonly groupName?: string;
   readonly groupOverview?: boolean;
+  /** The page's title row carries "Nova objava" (a link to this section), so the section offers no second one. */
+  readonly openerElsewhere?: boolean;
   readonly port?: AnnouncementsPort;
   readonly read?: AnnouncementsReader;
   /** Where the browser goes to sign in; the page's own address by default. */
@@ -51,7 +53,7 @@ export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
   return <AnnouncementComposer key={draftKey} {...props} draft={draft} setDraft={setDraft} />;
 }
 
-export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, groupOverview, port = serverPort, read, signIn, draft, setDraft }:
+export function AnnouncementComposer({ openerElsewhere, closeComposer, onBusyChange, courseId, courseName, groupName, groupOverview, port = serverPort, read, signIn, draft, setDraft }:
   CourseAnnouncementsProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
   const [open, setOpen] = useState(Boolean(closeComposer));
@@ -117,7 +119,9 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     const view = !open ? "closed" : previewing ? "preview" : "edit";
     if (lastView.current === view) return;
     lastView.current = view;
-    if (view === "closed") opener.current?.querySelector("button")?.focus();
+    // With the opener elsewhere, focus returns to the page's own link to this composer.
+    if (view === "closed") (opener.current?.querySelector("button")
+      ?? document.querySelector<HTMLElement>(`a[href="${groupName === undefined ? "#nova-objava" : "#objava-grupi"}"]`))?.focus();
     else if (previewing) previewTitle.current?.focus();
     else titleField.current?.focus();
   }, [groupName, open, previewing]);
@@ -246,12 +250,12 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
         {!closeComposer && groupName === undefined && <h2>{t.communication}</h2>}
         {groupOverview && <h2>{t.groupHeading}</h2>}
         {/* One filled button on a screen: beside a page title the opener above it is the filled one. */}
-        <span ref={opener}>
+        {!openerElsewhere && <span ref={opener}>
           {groupOverview || closeComposer
             ? <Button tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
                 aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked} onClick={openComposer}>{t.open}</Button>
             : <RowAction disabled={groupPageBlocked} onClick={openComposer}>{t.open}</RowAction>}
-        </span>
+        </span>}
       </div>}
       {groupPageBlocked && <p ref={groupWarning} tabIndex={-1} className="note" role="status">{groups === undefined ? t.groupsLoading : t.groupUnavailable}</p>}
       {!open && feedback}
