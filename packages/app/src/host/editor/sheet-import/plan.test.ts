@@ -63,6 +63,13 @@ describe("planReplace", () => {
     expect(last.sheets[0]).toEqual({ id: "s1", name: "List1", rows: 100, columns: 15, cells: sheet.cells });
   }, 60_000);
 
+  it("writes imported formulas as recordable steps", async () => {
+    const before = sheetWith(2, 2, 2);
+    const sheet: ImportedSheet = { ...imported(2, 2), cells: { A1: { value: 1 }, B2: { value: null, formula: "=A1*2" } } };
+    const last = await replay(before, planReplace(before, "s1", sheet)!);
+    expect(last.sheets[0]!.cells).toEqual(sheet.cells);
+  });
+
   it("returns nothing for an unknown sheet and leaves the input untouched", () => {
     const before = sheetWith(3, 2, 2);
     const copy = structuredClone(before);

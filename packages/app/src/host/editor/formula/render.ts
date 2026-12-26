@@ -28,6 +28,8 @@ export function renderTex(tex: string, display: boolean): RenderedTex {
   const options = {
     displayMode: display, trust: () => { refused = true; return false; },
     strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
+    // A window that previews a formula names a colour readable on its ground; the sheet keeps KaTeX's own.
+    errorColor: "var(--formula-error, #cc0000)",
   } as const;
   try {
     const html = katex.renderToString(normalizeUnits(source), { ...options, throwOnError: true });
