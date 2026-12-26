@@ -51,7 +51,7 @@ test("the replay of a work not started shows a blank sheet without creating a wo
   await expect(empty.locator("[data-record-limits], [data-moment], input[type=range], [data-node-id]")).toHaveCount(0);
   for (const width of [1440, 360]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   expect(calls).toEqual([]);
 });
