@@ -15,15 +15,16 @@ export function changeFinder(player: Pick<Extract<ReplayPlayer, { ok: true }>, "
   const changes = player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
   const texts = changeTexts(historiesOf(changes, player.paragraphHistory));
   return ({ kind, from, to, characters }) => {
-    const inside = changes.filter((c) => segments[c.segment]?.from === from && segments[c.segment]?.to === to);
-    // The summary counts paste only (not drop), in Unicode code points without block separators.
-    // The replay's text delta can differ from the recorded insertion. A lone mismatch is still not a match.
+    // A replacement may share a prefix or suffix with the old text. Its visible delta
+    // can rule out a match but cannot distinguish two events of the same source.
     const source = kind === "assistant" ? "ai-transfer" : kind;
-    const matches = inside.filter((c) => {
-      if ((c.source as string) !== source) return false;
-      const inserted = texts.get(c.index)?.inserted;
-      return !!inserted && (kind !== "paste" || [...inserted].length === characters);
-    });
-    return matches.length === 1 ? matches[0]!.index : null;
+    const matches = changes.filter((c) => (c.source as string) === source &&
+      segments[c.segment]?.from === from && segments[c.segment]?.to === to);
+    if (matches.length !== 1) return null;
+    const { index } = matches[0]!;
+    const inserted = texts.get(index)?.inserted;
+    // The summary counts paste only (not drop), in Unicode code points without block separators.
+    if (!inserted || (kind === "paste" && [...inserted].length !== characters)) return null;
+    return index;
   };
 }

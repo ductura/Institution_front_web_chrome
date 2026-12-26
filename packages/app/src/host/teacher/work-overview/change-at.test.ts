@@ -40,11 +40,23 @@ it("falls back to the session for distinct pastes of equal length in the same se
   expect(look({ kind: "paste", ...at(2), characters: 4 })).toBeNull();
 });
 
-it("distinguishes actual pastes by length, never by order or a drop of the requested length", () => {
-  const look = find([[0, "drop", "riba"], [0, "paste", "more"], [0, "paste", "otok!"]]);
+it("ignores a drop of the requested length and requires a count for a paste", () => {
+  const look = find([[0, "drop", "riba"], [0, "paste", "more"]]);
   expect(look({ kind: "paste", ...at(2), characters: 4 })).toBe(2);
-  expect(look({ kind: "paste", ...at(2), characters: 5 })).toBe(3);
   expect(look({ kind: "paste", ...at(2) })).toBeNull();
+});
+
+it("never picks a paste by the length of a different replacement's delta", () => {
+  // Two pastes of 300 and 400 code points each replace text sharing a prefix of 100.
+  // Only the second delta has length 300, but the summary's 300 belongs to the first.
+  const look = find([[0, "paste", "a".repeat(200)], [0, "paste", "b".repeat(300)]]);
+  expect(look({ kind: "paste", ...at(2), characters: 300 })).toBeNull();
+  expect(look({ kind: "paste", ...at(2), characters: 400 })).toBeNull();
+});
+
+it("counts a second event even if it has no visible text delta", () => {
+  const look = find([[0, "paste", ""], [0, "paste", "more"]]);
+  expect(look({ kind: "paste", ...at(2), characters: 4 })).toBeNull();
 });
 
 it("does not choose between two imports or two assistant transfers", () => {

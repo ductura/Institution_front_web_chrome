@@ -28,7 +28,7 @@ function Item({ moment, replayHref, from, changeAt }: { moment: Moment; replayHr
     </span>
     {moment.kind === "note" ? <span className={styles.note}><span className="visually-hidden">{m.note}: </span>„{moment.text}”</span>
       : <span>{moment.kind === "paste" ? m.moment.paste(moment.characters) : m.moment[moment.kind]}
-        {destination && <><br /><small>{destination.kind === "step" ? m.openChange(destination.index) : m.findSession}</small></>}
+        {destination && <><br /><small>{destination.kind === "step" ? m.openChange : m.findSession}</small></>}
       </span>}
     <span className={styles.day}>{moment.kind !== "note" && typeof moment.session === "number" && <>{m.session(moment.session)}, </>}{dayOf(moment.at)}</span>
   </>;

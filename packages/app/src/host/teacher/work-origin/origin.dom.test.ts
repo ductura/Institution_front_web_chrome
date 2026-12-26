@@ -92,12 +92,12 @@ it("names an exact change only while its record is available and never for a gap
     act(async () => { root.render(h(Talk, { unlisted: NOTHING, moments, replayHref, changeAt, replayOrigin: "submitted" })); });
   await show("/a", () => 7);
   const links = host.querySelectorAll("a");
-  expect(links[0]!.textContent).toContain(m.openChange(7));
+  expect(links[0]!.querySelector("small")!.textContent).toBe("Prikaži promjenu");
   expect(links[0]!.getAttribute("href")).toBe("/a?iz=submitted&promjena=7");
   expect(links[1]!.textContent).toContain(m.findSession);
   expect(links[1]!.getAttribute("href")).toContain("&mjesto=");
   await show("/b", null);
-  expect(host.textContent).not.toContain(m.openChange(7));
+  expect(host.textContent).not.toContain(m.openChange);
   expect(host.querySelector("a")!.getAttribute("href")).toContain("/b?iz=submitted&mjesto=");
   await show(null, null);
   expect(host.querySelector("a")).toBeNull();

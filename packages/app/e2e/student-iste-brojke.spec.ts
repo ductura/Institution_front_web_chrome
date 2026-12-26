@@ -137,7 +137,7 @@ for (const width of [390, 1440]) {
     const talk = window.getByRole("region", { name: "Za razgovor" });
     await expect(talk.getByRole("listitem")).toHaveText([
       "Uvezena datotekaPotraži sesijuSesija 3, 24. 10.",
-      /^Zalijepljeno 1170 znakovaPrikaži promjenu \d+Sesija 4, 2\. 11\.$/,
+      "Zalijepljeno 1170 znakovaPrikaži promjenuSesija 4, 2. 11.",
       "Tekst iz AI pomoćnikaPotraži sesijuSesija 6, 9. 11.",
       "Zalijepljeno 900 znakovaPotraži sesijuSesija 9, 22. 11.",
       /U uvodu su bilješke s predavanja/]);
