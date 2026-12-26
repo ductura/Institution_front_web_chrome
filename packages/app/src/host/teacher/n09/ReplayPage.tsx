@@ -33,6 +33,8 @@ import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
+import { PracticeDialog } from "./PracticeDialog";
+import { practiceMessages } from "./practice.messages.hr";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
 import palettes from "./Palette.module.css";
@@ -150,7 +152,9 @@ const ordinalIn = (nodes: readonly DocumentNodeV3[] | null, id: string): number 
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player: record, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+export function N09Player({ player: record, practiceCurrent, currentWork, positionKey = null, positionSession = null, sessions = NO_SESSIONS, target = null, perspective, intro, pasteAbove = null, submitted = null, submissions = NO_EVENTS, format, work = null, exit, onBookmark, onTextOnly, onParagraph }: {
+  /** Supplied only by StudentReplay after the submitted record passes its receipt check. */
+  practiceCurrent?: (() => boolean) | undefined;
   currentWork?: CurrentWork | undefined;
   positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; perspective?: "teacher" | "student"; intro?: string; pasteAbove?: number | null;
   /** The submitted revision the record is pinned to and ends with; null for a work still being written. */
@@ -227,7 +231,7 @@ export function N09Player({ player: record, currentWork, positionKey = null, pos
     return () => clearTimeout(timer);
   }, [note]);
   // One dialog at a time; each gives the focus back to what opened it.
-  const [dialog, setDialog] = useState<"search" | "help" | "settings" | "more" | "legend" | "scope" | "repeat" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "help" | "settings" | "more" | "legend" | "scope" | "repeat" | "practice" | null>(null);
   useEffect(() => {
     if (!popOpen) return;
     setSaid("");
@@ -967,7 +971,7 @@ export function N09Player({ player: record, currentWork, positionKey = null, pos
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
-  const closeDialog = () => { setDialog(null); setLinkHref(null); setParagraphId(null); setWithout(null); };
+  const closeDialog = useCallback(() => { setDialog(null); setLinkHref(null); setParagraphId(null); setWithout(null); }, []);
   const openDialog = (which: NonNullable<typeof dialog>) => { setPlaying(false); setDialog(which); };
   const repeatPart = (part: Loop | null) => {
     if (part !== null) {
@@ -1267,8 +1271,14 @@ export function N09Player({ player: record, currentWork, positionKey = null, pos
         </div>
   );
   const fromMore = (to: number) => { closeDialog(); seek(to); };
+  // Use the very same documentAt(n) projection as the displayed sheet, including grouped steps.
+  const practice = perspective === "student" && submitted !== null && practiceCurrent && record.end === "complete"
+    && popOpen && change !== null && !held && !compare && !peek && !preview && !here.length && nodes !== null;
   const dialogs = (
     <>
+      {dialog === "practice" && practice && (
+        <PracticeDialog key={n} step={n} text={nodes.map(nodeText).join("\n")} onClose={closeDialog} />
+      )}
       {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
       {dialog === "legend" && <Legend onClose={closeDialog} />}
@@ -1474,7 +1484,10 @@ export function N09Player({ player: record, currentWork, positionKey = null, pos
           texts={texts} groups={groups} kinds={kinds} filter={filter} onFilter={toggleKind} sent={sent} {...(chapterOf === undefined ? {} : { chapterOf })}
           onCopyLink={copyLink}
           close={drawerOpen && <button ref={drawerClose} type="button" className={panelStyles.icon} title={dm.drawerClose} onClick={closeDrawer}>
-            <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>} />
+            <KindIcon name="close" /><span className="visually-hidden">{dm.drawerClose}</span></button>}>
+          {practice && <button type="button" className={panelStyles.small} aria-haspopup="dialog"
+            onClick={() => { if (practiceCurrent()) openDialog("practice"); }}>{practiceMessages.open}</button>}
+        </Panel>
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
