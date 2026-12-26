@@ -1,5 +1,6 @@
 "use client";
 
+import { requestDialog } from "@/components/editor/commands/dialog-request";
 import { Button, Checkbox, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -178,6 +179,8 @@ export function LiteratureList({ assignmentId, sync }: {
         {extras.requests}
     {places.length > 0 && <section aria-label={t.plainHeading(places.length)}>
       <h3>{t.plainHeading(places.length)}</h3>
+      {/* IDE-R3: all of them one by one, each with its window at its place in the text. */}
+      {editable && <Button tone="quiet" onClick={() => requestDialog("unsourced")}>{t.plainNext}</Button>}
       {places.map(({ pos, marker }) => <div key={pos} className={styles.card}>
           <div className={styles.q}>{placeExcerpt(doc, pos)}</div>
           <div className={styles.row}>

@@ -25,7 +25,7 @@ import { asFindReplace } from "@/editor";
 import { referencesHeading } from "../../../../packages/app/src/host/editor/lekta-core/references-heading";
 import { blockEdits } from "../../../../packages/app/src/host/editor/typography-live/typography";
 
-export const FIX_KINDS = ["spaces", "before", "after", "double", "quotes", "sentence", "percent"] as const;
+export const FIX_KINDS = ["spaces", "before", "after", "double", "quotes", "sentence", "percent", "unit", "page"] as const;
 export type FixKind = (typeof FIX_KINDS)[number];
 
 /** Most edits one batch makes; like "replace all", it keeps one evidence event well under the segment limit. */
@@ -121,6 +121,8 @@ function flatten(block: PmNode): { text: string; flags: boolean[] } {
   return { text, flags };
 }
 
+const KIND_OF = { "percent-space": "percent", "unit-space": "unit", "page-space": "page", "sentence-space": "sentence" } as const;
+
 type Raw = { kind: FixKind; edits: FixEdit[] };
 
 function rawFixes(text: string, body: boolean): Raw[] {
@@ -145,7 +147,7 @@ function rawFixes(text: string, body: boolean): Raw[] {
   }
   if (body) {
     for (const { kind, from, to, replacement } of blockEdits(text)) {
-      out.push({ kind: kind === "percent-space" ? "percent" : "sentence", edits: [{ from, to, replacement }] });
+      out.push({ kind: KIND_OF[kind], edits: [{ from, to, replacement }] });
     }
   }
   return out.sort((a, b) => a.edits[0]!.from - b.edits[0]!.from);

@@ -87,6 +87,18 @@ describe("editor triggers", () => {
     expect(found("")).toEqual(Object.keys(editorTriggersHr.command));
   });
 
+  // ED-POB-04, ED-POB-104: the "/" menu searches the same other names as "Svi alati".
+  it.each([
+    ["caption", "tablica"], ["footnote", "fusnota"], ["hyperlink", "poveznica"], ["bibliografija", "navod"],
+    ["heading", "naslov"], ["toc", "sadržaj"], ["hiperveza", "poveznica"], ["simbol", "znak"], ["numbering", "numerirano"],
+  ])("finds the Word and LibreOffice name /%s", (query, id) => {
+    expect(found(query)).toContain(id);
+  });
+
+  it("does not list every insert for the word of the action", () => {
+    for (const query of ["umetni", "insert"]) expect(found(query), query).toEqual([]);
+  });
+
   it("knows an alias only for a command it has, and every name can be typed after the slash", () => {
     for (const id of Object.keys(editorTriggersHr.aliases)) expect(editorTriggersHr.command).toHaveProperty([id]);
     for (const name of [...Object.keys(editorTriggersHr.command), ...Object.values(editorTriggersHr.aliases).flat()]) {

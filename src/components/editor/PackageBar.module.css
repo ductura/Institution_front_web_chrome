@@ -28,3 +28,7 @@ button.stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 @media (max-width: 640px) {
   .bar { min-height: 33px; gap: 8px; }
 }
+/* IDE-R13: on a narrow bar the counts keep their icon and number; the button's name still says the word. */
+@media (max-width: 900px) {
+  .countWord { display: none; }
+}

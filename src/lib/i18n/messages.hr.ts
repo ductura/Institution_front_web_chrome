@@ -1820,6 +1820,7 @@ export const hr = {
       "≠": "različito", "≈": "približno", "§": "paragraf", "€": "euro", "‰": "promil", "†": "preminuo",
       "µ": "mikro", "α": "alfa", "β": "beta", "χ": "hi", "²": "na kvadrat", "³": "na treću", "½": "polovina",
       "→": "strelica", "\u00a0": "razmak koji se ne lomi",
+      "\u00ad": "meka crtica, riječ se smije rastaviti ovdje", "\u2011": "crtica koja se ne lomi",
     } as Record<string, string>,
   },
   outline: {

@@ -8,10 +8,10 @@ import { watchSessionEnd } from "../../../../src/client/session-end";
 import { useLocale } from "../i18n";
 import { copyStorage } from "./editor/save-status/recovery";
 import { shellScope, shellSession } from "./shell-session";
-import { unsentHr } from "./teacher/unsent/messages.hr";
-import { UnsentOffer } from "./teacher/unsent/UnsentOffer";
-import { UnsentSources } from "./teacher/unsent/unsent-source";
-import { keepUnsent, watchTyping, type UnsentSource } from "./teacher/unsent/unsent-text";
+import { unsentHr } from "./shared/unsent/messages.hr";
+import { UnsentOffer } from "./shared/unsent/UnsentOffer";
+import { UnsentSources } from "./shared/unsent/unsent-source";
+import { keepUnsent, watchTyping, type UnsentSource } from "./shared/unsent/unsent-text";
 
 /**
  * The page, for as long as the session it was opened under lasts. A sign-out in another tab, or another person signing
@@ -19,7 +19,7 @@ import { keepUnsent, watchTyping, type UnsentSource } from "./teacher/unsent/uns
  */
 export function WhileSignedIn({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useLocale();
-  const [ended, setEnded] = useState<"empty" | "kept" | "lost" | null>(null);
+  const [ended, setEnded] = useState<"empty" | "barred" | "kept" | "lost" | null>(null);
   const [sources] = useState(() => new Set<UnsentSource>());
   const name = useRef(title);
   useLayoutEffect(() => { name.current = title; }, [title]);
@@ -29,7 +29,7 @@ export function WhileSignedIn({ title, children }: { title: string; children: Re
     const typing = watchTyping();
     const watch = watchSessionEnd(shellSession(), () => {
       const fields = typing.take(sources);
-      if (fields.length === 0) return setEnded("empty");
+      if (fields.length === 0) return setEnded(typing.barred() ? "barred" : "empty");
       const copy = { path: window.location.pathname + window.location.search, title: name.current, at: Date.now(), fields };
       setEnded(scope !== null && keepUnsent(copyStorage(), scope, copy) ? "kept" : "lost");
     });
