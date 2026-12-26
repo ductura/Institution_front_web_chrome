@@ -30,7 +30,8 @@ function Count({ n }: { n: number }) {
 export type CalmFilter = {
   readonly value: string;
   readonly label: string;
-  readonly count: number;
+  /** Left out while it is not known: nothing is shown then, no zero and no dash. */
+  readonly count?: number;
   readonly disabled?: boolean;
 };
 
@@ -55,7 +56,7 @@ export function CalmFilters({ label, filters, value, onChange, end, className }:
         label={label}
         value={value}
         onChange={onChange}
-        options={filters.map((filter) => ({ value: filter.value, label: <>{filter.label}<Count n={filter.count} /></>, disabled: filter.disabled }))}
+        options={filters.map((filter) => ({ value: filter.value, label: <>{filter.label}{filter.count === undefined ? null : <Count n={filter.count} />}</>, disabled: filter.disabled }))}
       />
       {end === undefined ? null : <span className={styles.end}>{end}</span>}
     </div>

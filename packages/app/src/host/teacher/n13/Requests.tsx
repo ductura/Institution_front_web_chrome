@@ -5,6 +5,7 @@ import { Button, Select, TextArea } from "@ductura/ui";
 
 import type { DeadlineRequest, DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
+import { LoadAlert } from "../../states/States";
 import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
 import { openRequests, type RequestsRead } from "./requests-api";
@@ -111,10 +112,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
         </span>}
       </div>
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
-          <>
-            <p className="note" role="alert">{text.unavailable}</p>
-            <div className="sb-acts"><Action opens onClick={onRetry}>{t.retry}</Action></div>
-          </>
+          <LoadAlert body={text.unavailable} retry={{ label: t.retry, onRetry }} />
         ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
           <ul className={styles.rows} aria-label={text.title}>
             {open.map((r) => <RequestRow key={r.id} request={r} who={nameOf(r.studentId)} decide={decide} disabled={disabled} />)}

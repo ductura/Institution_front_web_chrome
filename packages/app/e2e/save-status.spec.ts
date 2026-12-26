@@ -147,7 +147,12 @@ for (const width of [390, 1280]) {
       if (width === 390) {
         // The mobile header mirrors the full save message in the cloud's accessible name.
         await expect(bar(page)).toBeHidden();
+        const offline = page.getByRole("status").filter({ hasText: messagesHr.network.offlineSaving });
+        await expect(offline).toHaveCount(1);
+        await expect(offline).toHaveText(/^Bez mreže\. Tekst se i dalje sprema na ovom uređaju\. Slanje na poslužitelj nastavlja se kad se mreža vrati\. Čeka slanje: \d+ izmjen[a-z]+\.$/);
         await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/);
+        const dismiss = dock.getByRole("button", { name: "Spusti tipkovnicu" });
+        if (await dismiss.isVisible()) await dismiss.tap();
         await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
       }
       const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
@@ -162,4 +167,25 @@ for (const width of [390, 1280]) {
       expect(await hiddenFocus(page)).toEqual([]);
     });
   }
+}
+
+for (const width of [390, 1280]) {
+  test(`network back: ${width} px, a refused commit stops the sending notice`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await typeOffline(page, context);
+    const commit = page.waitForRequest("**/api/v1/evidence/commit");
+    let rejectCommit!: () => void;
+    const refusal = new Promise<void>((resolve) => { rejectCommit = resolve; });
+    await page.route("**/api/v1/evidence/commit", async (route) => {
+      await refusal;
+      await route.fulfill({ status: 422, json: { status: "invalid" } });
+    });
+    await context.setOffline(false);
+    await commit;
+    await expect(page.getByText(/Veza je vraćena\. Šalje se \d+ izmjen/)).toBeVisible();
+    rejectCommit();
+    await expect(chip(page)).toHaveAttribute("data-tone", "err", { timeout: 15_000 });
+    await expect(notice(page, "Veza je vraćena.")).toHaveCount(0);
+    await expect(page.locator(".ProseMirror").first()).toContainText("Ogledna druga rečenica.");
+  });
 }

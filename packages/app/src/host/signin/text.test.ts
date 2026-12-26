@@ -27,6 +27,12 @@ describe("P-15 sign-in texts", () => {
     expect(signInText.hr.compromisedSelf).toContain(`„${hostHr.signOutAll}”`);
     expect(signInText.en.compromisedSelf).toContain(`"${hostEn.signOutAll}"`);
   });
+  it("name no control a view does not have", () => {
+    for (const table of [signInText.hr, signInText.en]) expect(table.wrongAccountRefused).not.toMatch(/Odjav|Sign out/i);
+    // The editor's sign-out window has no "sign out of all sessions".
+    expect(signInText.hr.compromisedSelf).toContain("izvan uređivača");
+    expect(signInText.en.compromisedSelf).toContain("outside the assignment editor");
+  });
   it("have every key in English, and Croatian for any other language", () => {
     expect(Object.keys(signInText.en).sort()).toEqual(Object.keys(signInText.hr).sort());
     expect(signInTextFor("en")).toBe(signInText.en);

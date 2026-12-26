@@ -5,7 +5,7 @@ import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/
 import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { positionScope, useReplayPosition } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
@@ -35,6 +35,7 @@ import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { practiceMoments } from "./practice-moments";
 import { PracticeDialog } from "./PracticeDialog";
+import { practiceText } from "./practice-text";
 import { practiceMessages } from "./practice.messages.hr";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -66,6 +67,7 @@ import { quickReviewMessages } from "./quick-review/messages.hr";
 import { QuickReview, ReviewStatus } from "./QuickReview";
 import { useQuickClock } from "./quick-clock";
 import { readingBeat, schedule } from "./quick-timing";
+import { eventMessages } from "./event.messages.hr";
 import { quickEvents } from "./quick-events";
 import { SelectionReplay } from "./SelectionReplay";
 import { Made } from "./made/Made";
@@ -773,6 +775,14 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   });
   const shownNode = nodes.find((node) => node.id === shownId);
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
+  // A resumed snapshot has no event. A joined identifier step may share an index but not the source.
+  const levelOf = (event: Pick<ReplayPlayerChange, "index" | "source"> | undefined) => {
+    if (!event) return null;
+    const step = allChanges[event.index - 1];
+    return step?.index === event.index && step.source === event.source && step.evidenceKind
+      ? eventMessages.level(step.evidenceKind) : null;
+  };
+  const historyLevel = (text: string | null) => text && <span>{text}</span>;
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
   const annotation = change === null || held ? null : annotationLabel(change);
@@ -1005,7 +1015,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
   const paragraphChanges = paragraphId === null ? [] : paragraphHistory.flatMap((e) => {
     if (e.entry !== "change") return [];
     const words = groupWords({ first: e.index, last: e.index }, e.index, new Map([[e.index, [{ blockId: paragraphId, before: e.before ?? "", after: e.after ?? "" }]]]));
-    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e) }];
+    return [{ index: e.index, kind: kinds.get(e.index) ?? "type" as const, removed: words.removed, inserted: words.inserted, annotation: annotationLabel(e), level: levelOf(e) }];
   });
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
@@ -1284,11 +1294,15 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         return !!group && filter.has(kinds.get(group.first) ?? lookOfPin(group));
       }))
     : [];
+  const readPractice = (step: number) => {
+    const document_ = player.documentAt(step), blocks = replayBlocks(document_);
+    return blocks && practiceText(blocks, replaySources(document_));
+  };
   const dialogs = (
     <>
       {dialog === "practice" && practice && (
-        <PracticeDialog key={n} step={n} text={nodes.map(nodeText).join("\n")} moments={examples}
-          readStep={step => replayBlocks(player.documentAt(step))?.map(nodeText).join("\n") ?? null} onClose={closeDialog} />
+        <PracticeDialog key={n} step={n} text={practiceText(nodes, replaySources(currentDocument))} moments={examples}
+          readStep={readPractice} onClose={closeDialog} />
       )}
       {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
@@ -1519,7 +1533,8 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
         <b>{m.sliderValue(n, player.total)}</b>
         {caption ? <> {caption}</> : <>
         {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
-        {here.length > 0 && <>, <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
+        {tag !== null && change?.evidenceKind && <> {eventMessages.level(change.evidenceKind)}</>}
+        {here.length > 0 && <> <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
         <span className="visually-hidden"> {spoken}</span>
         </>}
       </p>
@@ -1575,6 +1590,7 @@ export function N09Player({ player: record, practiceCurrent, currentWork, positi
                   <div className={styles.stamp}>
                     <strong>{row.label}</strong>
                     <span><span className="visually-hidden">{t.historyOrigin} </span>{row.source}</span>
+                    {historyLevel(levelOf(row.event))}
                   </div>
                   <div>
                     <p>{row.text}</p>
