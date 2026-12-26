@@ -46,7 +46,7 @@ describe("StudentInterview in the browser", () => {
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const sendButton = () => [...host.querySelectorAll("button")].find((b) => !b.hasAttribute("aria-expanded") && /objašnjenj/.test(b.textContent ?? "")) as HTMLButtonElement;
+  const sendButton = () => [...host.querySelectorAll("button")].find((b) => !b.hasAttribute("aria-expanded") && (b.textContent === text.send || b.textContent === text.sending)) as HTMLButtonElement;
 
   it("keeps the clicked button focusable and busy while the server has not answered, then announces the outcome", async () => {
     let answer!: (w: InterviewWrite) => void;

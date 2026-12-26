@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@ductura/ui";
 
 import { interviewMessages as text } from "./messages.hr";
@@ -92,21 +92,28 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
   };
 
   // The field opens on touch, one at a time, so the screen has at most one filled action; a draft stays when closed.
-  const box = (key: string, questionId: string | null, label: string, row: ReactNode, about?: string) => {
+  const sent = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId);
+  const box = (key: string, questionId: string | null, label: string, title: string, under?: string | null, excerpt?: string, about?: string) => {
     const value = drafts[key] ?? "";
     const error = value.trim() === "" ? null : explanationError(value);
     const expanded = open === key;
+    const answered = sent(questionId);
     return (
       <>
         <div className={styles.row}>
-          <div>{row}</div>
+          <div>
+            <p className={styles.question}>{title}</p>
+            {under && <p className={styles.sub}>{under}</p>}
+          </div>
+          {answered.length > 0 && <span className={styles.done}>{text.answered}</span>}
           <button type="button" className={styles.act} data-opens aria-expanded={expanded} onClick={() => setOpen(expanded ? null : key)}>
-            {text.explain}{about ? <span className={look.sr}>: {about}</span> : null}
+            {answered.length > 0 ? text.more : text.explain}{about ? <span className={look.sr}>: {about}</span> : null}
           </button>
         </div>
-        {given(questionId)}
+        {answered.map((e) => <p key={e.id} className={styles.given}>{e.text}</p>)}
         {expanded && (
           <div className={styles.answer}>
+            {excerpt && <blockquote className={`${sheet.sheet} ${styles.excerpt}`}><p>{excerpt}</p></blockquote>}
             <Answer label={label} about={about} value={value} error={error} busy={pending === key} onChange={(next) => setDrafts((d) => ({ ...d, [key]: next }))} />
             <Button tone="primary" busy={pending !== null} disabled={explanationError(value) !== null} onClick={() => void send(key, questionId)}>
               {pending === key ? text.sending : text.send}
@@ -116,67 +123,87 @@ export default function StudentInterview({ port, documentId, assignmentId, onCho
       </>
     );
   };
-  const given = (questionId: string | null) => read.explanations.filter((e) => e.questionId === questionId)
-    .map((e) => <blockquote key={e.id} className={`${sheet.sheet} ${styles.given}`}><p>{e.text}</p></blockquote>);
 
   const agreed = assignmentId !== undefined && port.agreements !== undefined && (
     <Agreements read={port.agreements} documentId={documentId} assignmentId={assignmentId} held={read.heldAt !== null} onSignedOut={onSignedOut} />
   );
   const slot = read.slot;
   const notes = port.attachNote !== undefined && canAttach(read);
-  return (
-    <div className={styles.page}>
-      {/* The agreed time comes first. */}
-      <section className={styles.slot}>
-        <h2>{text.slotTitle}</h2>
-        <p>{slot ? [slot.place, shownDate(slot.at, region)].filter((part) => part !== "").join(", ") : text.slotNone}</p>
-        {onChooseSlot && <button type="button" className={styles.act} data-opens onClick={onChooseSlot}>{text.chooseSlot}</button>}
-        {read.heldAt && <p role="status">{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
-      </section>
-      <p className={styles.lead}><strong>{read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}.</strong> {text.notice}</p>
-      {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
-      <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
-      <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
-      {read.heldAt !== null && agreed}
+  const answeredCount = read.questions.filter((q) => sent(q.id).length > 0).length;
+  const main = (
+    <div key="main" className={styles.main}>
       <section>
-        <h2 className={styles.head}>{text.questionsTitle}</h2>
-        {read.questions.length === 0 ? <p className={look.quiet}>{text.noQuestions}</p> : (
+        <h2 className={styles.head}>
+          {read.questions.length === 0 ? text.questionsTitle
+            : text.questionsCount.replace("{done}", String(answeredCount)).replace("{all}", String(read.questions.length))}
+        </h2>
+        {read.questions.length === 0 ? <p className={styles.empty}>{text.noQuestions}</p> : (
           <ol className={styles.questions}>
             {orderedQuestions(read.questions).map((q) => (
               <li key={q.id}>
-                {box(`q-${q.id}`, q.id, text.explanationLabel, <>
-                  <p className={styles.kind}>{q.paragraphRef === null ? text.generalQuestion : text.paragraphQuestion}
-                    {q.paragraphExcerpt ? `, ${q.paragraphExcerpt}` : ""}</p>
-                  <p className={styles.question}>{q.text}</p>
-                </>, q.text)}
+                {box(`q-${q.id}`, q.id, text.explanationLabel, q.text,
+                  q.paragraphRef !== null && !q.paragraphExcerpt ? text.paragraphQuestion : null, q.paragraphExcerpt, q.text)}
               </li>
             ))}
           </ol>
         )}
+        <div className={styles.general}>{box("general", null, text.explanationGeneral, text.generalTitle)}</div>
       </section>
-      {/* Before the talk its topics come first; after it, what was agreed. */}
-      {read.heldAt === null && agreed}
-      <section>
-        <h2 className={styles.head}>{text.explanationsTitle}</h2>
-        {box("general", null, text.explanationGeneral, <p className={styles.question}>{text.explanationGeneral}</p>)}
-      </section>
+    </div>
+  );
+  const side = (
+    <aside key="side" className={styles.side}>
+      {agreed}
       {(read.attachments.length > 0 || notes) && (
-        <section className={styles.notes}>
+        <section>
+          <h2 className={styles.head}>{text.forTalk}</h2>
           {notes && (
-            <div className={styles.attach}>
-              <input id={fileId} className={look.sr} type="file" accept=".pdf,.txt" disabled={attaching} aria-invalid={fileError ? true : undefined}
-                aria-describedby={`${fileId}-hint`} onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
-              <label htmlFor={fileId} className={styles.act} data-opens>{text.attachNote}</label>
-              <span id={`${fileId}-hint`} className={styles.kind}>{text.attachNoteHint}</span>
+            <div className={styles.item}>
+              <div>
+                <p>{text.notesTitle}</p>
+                <p id={`${fileId}-hint`} className={styles.sub}>{text.attachNoteHint}</p>
+              </div>
+              <span className={styles.attach}>
+                <input id={fileId} className={look.sr} type="file" accept=".pdf,.txt" disabled={attaching} aria-invalid={fileError ? true : undefined}
+                  aria-describedby={`${fileId}-hint`} onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
+                <label htmlFor={fileId} className={styles.act} data-opens>{text.attachNote}</label>
+              </span>
             </div>
           )}
           {attaching && <p role="status">{text.attaching}</p>}
           {fileError && <p role="alert" className={sheet.error}>{fileError}</p>}
-          {read.attachments.map((name) => <p key={name}>{text.attached}: {name}</p>)}
+          {read.attachments.map((name) => <p key={name} className={styles.sub}>{text.attached}: {name}</p>)}
         </section>
       )}
+      <p className={styles.sub}><strong>{read.workTitle ? `${text.title}, ${read.workTitle}` : text.title}.</strong> {text.notice}</p>
+    </aside>
+  );
+  return (
+    <div className={styles.page}>
+      {/* The agreed time comes first. */}
+      <section className={styles.slot}>
+        <h2 className={look.sr}>{text.slotTitle}</h2>
+        {slot && <span className={styles.number} aria-hidden="true">{dayOfMonth(slot.at, region.region.timeZone)}</span>}
+        <div>
+          <p className={styles.when}>{slot ? shownDate(slot.at, region) : text.slotNone}</p>
+          {slot?.place && <p className={styles.sub}>{slot.place}</p>}
+          {read.heldAt && <p role="status" className={styles.sub}>{text.heldNote.replace("{date}", shownDate(read.heldAt, region))}</p>}
+        </div>
+        {onChooseSlot && <button type="button" className={styles.act} data-opens onClick={onChooseSlot}>{text.chooseSlot}</button>}
+      </section>
+      {/* Live regions present from the first render, so the outcome of a send is announced when written into them. */}
+      <p role="status">{notice?.tone === "status" ? notice.message : ""}</p>
+      <p role="alert" className={sheet.error}>{notice?.tone === "alert" ? notice.message : ""}</p>
+      {/* Before the talk its topics come first; after it, what was agreed. */}
+      <div className={styles.cols}>{read.heldAt === null ? [main, side] : [side, main]}</div>
     </div>
   );
+}
+
+/** The big day number beside the agreed time, in the reader's own zone. */
+function dayOfMonth(at: string, timeZone: string): string {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric" }).format(date);
 }
 
 /** One explanation's field; `about` is the question it answers, said with the label but not drawn twice. */
@@ -184,7 +211,7 @@ function Answer({ label, about, value, error, busy, onChange }: { label: string;
   const id = useId();
   return (
     <div className={sheet.field}>
-      <label htmlFor={id}>{label}{about ? <span className={look.sr}>: {about}</span> : null}</label>
+      <label htmlFor={id} className={look.sr}>{label}{about ? <span className={look.sr}>: {about}</span> : null}</label>
       <textarea id={id} rows={3} autoFocus value={value} readOnly={busy} aria-busy={busy || undefined} aria-invalid={error !== null || undefined}
         aria-describedby={error === null ? undefined : `${id}-note`} onChange={(e) => onChange(e.target.value)} />
       {error !== null && <p id={`${id}-note`} className={sheet.error}>{error}</p>}

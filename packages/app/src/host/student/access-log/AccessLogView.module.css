@@ -1,18 +1,22 @@
-/* The openings of the work by day: a day line, then one compact row for each opening. */
-.day{padding:10px 0 4px;border-top:1px solid var(--line)}
-.day:first-of-type{border-top:0}
-.day h2{margin:0;color:var(--ink-3);font:600 13px/1.5 var(--ff-ui);letter-spacing:0}
+/* The openings of the work in the look "A: grafit": the day as a number on the left, one row for each opening. */
+.day{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 16px;max-width:860px}
+.date{display:grid;align-content:start;padding-top:12px;color:var(--ink-3);font-size:12.5px;line-height:1.4}
+.date b{font:400 26px/1.1 var(--serif);color:var(--ink-2);font-variant-numeric:lining-nums tabular-nums}
 .last.last{margin:12px 0 0;font:500 14px/1.5 var(--ff-ui);letter-spacing:0}
 .day ul{list-style:none}
-.day li{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1.3fr);gap:0 18px;padding:6px 0;font-size:14px;line-height:1.45}
-.day time{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.what{display:grid}
-.what small{color:var(--ink-3);font-size:13px}
-.filter.filter{margin:24px 0 8px}
-.note{margin:0 0 8px;font-size:13px}
+.day li{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.day li>div{min-width:0}
+.day time{flex:none;color:var(--ink-3);font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.what{display:flex;flex-wrap:wrap;column-gap:12px;color:var(--ink-3);font-size:13.5px}
+.what span{color:var(--ink-2)}
+.what small{font-size:inherit}
+.filter.filter{margin:24px 0 8px;max-width:860px;--gold:#e3c285}
+:global(:root[data-theme="light"]) .filter.filter{--gold:#76551e}
+.filter.filter button[aria-pressed=true]{border-color:var(--gold)}
+.note{margin:0 0 8px;font-size:13.5px}
 .reader{display:flex;flex-wrap:wrap;column-gap:12px}
-.reader>span:first-child{font-weight:600}
-.more.more{padding-top:8px;border-top:1px solid var(--line)}
+.reader>span:first-child{font-weight:550}
+.more.more{padding-top:8px}
 /* A row's action: text with the desk's gold arrow, no frame. */
 .act{--gold:#dec18a;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:14px;color:var(--ink);text-decoration:none;cursor:pointer}
 :global(:root[data-theme="light"]) .act{--gold:#76551e}
@@ -21,6 +25,11 @@
 .act[data-opens]::after{content:"";width:7px;height:7px;border:solid var(--gold);border-width:2px 2px 0 0;transform:rotate(45deg)}
 
 @media(max-width:640.98px){
-.day li{grid-template-columns:96px minmax(0,1fr)}
-.what{grid-column:2}
+.day{grid-template-columns:48px minmax(0,1fr);gap:0 10px}
+.date span{display:none}
+.date b{font-size:21px}
+.day li{align-items:start}
 }
+/* On a phone the header already leads back, so the page does not repeat it. */
+@media(max-width:640.98px){div:has(>.filter)>a:first-child{display:none}}
+.act[data-opens]::after{margin-right:3px}

@@ -47,12 +47,14 @@ export function lastOpening(days: readonly AccessLogDay[]): string | null {
 function Row({ row }: { row: AccessLogRow }) {
   return (
     <li>
-      <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
-      {readerLabel(row)}
-      <div className={styles.what}>
-        <span>{a.surfaces[row.surface]}</span>
-        <small>{a.explanations[row.surface]}</small>
+      <div>
+        {readerLabel(row)}
+        <div className={styles.what}>
+          <span>{a.surfaces[row.surface]}</span>
+          <small>{a.explanations[row.surface]}</small>
+        </div>
       </div>
+      <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
     </li>
   );
 }
@@ -88,7 +90,12 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
       {teacherOnly && shown.length === 0 && <p role="status" className={look.state}>{a.noTeacher}</p>}
       {shown.map((day) => (
         <section key={day.key} className={styles.day}>
-          <h2>{dayHeading(day)}</h2>
+          <h2 className={look.sr}>{dayHeading(day)}</h2>
+          <p className={styles.date} aria-hidden="true">
+            <b>{day.day}</b>
+            <span>{MONTHS_GENITIVE_HR[day.month - 1]}</span>
+            <span>{a.weekdays[day.weekday]}</span>
+          </p>
           <ul>
             {day.entries.map((row) => <Row key={row.id} row={row} />)}
           </ul>

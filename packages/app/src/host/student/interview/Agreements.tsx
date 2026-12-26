@@ -61,7 +61,7 @@ export default function Agreements({ read, documentId, assignmentId, held, onSig
               <ul>
                 {list.items.map((item) => (
                   <li key={item.id}>
-                    <p className={look.quiet}>{shownDate(item.heldOn, region)}, {item.topic}</p>
+                    <p className={styles.sub}>{shownDate(item.heldOn, region)}, {item.topic}</p>
                     {item.disputed ? (
                       <><p>{item.agreed}</p><p className={look.quiet}>{text.agreedDisputed}</p></>
                     ) : (
@@ -69,7 +69,7 @@ export default function Agreements({ read, documentId, assignmentId, held, onSig
                         {stepsOfAgreement(item.agreed).map((step) => (
                           <li key={step} className={styles.step}>
                             <span>{step}</span>
-                            {planned.has(step) && plan.status === "ready" ? <span role="status" className={look.quiet}>{text.inPlan}</span> : (
+                            {planned.has(step) && plan.status === "ready" ? <span role="status" className={styles.done}>{text.inPlan}</span> : (
                               // An unsaved step is already on the page's list: the same edit sends the list again.
                               <button type="button" className={styles.act} data-opens aria-label={text.addToPlanOf.replace("{step}", step)} disabled={!usable || (full && !planned.has(step))}
                                 onClick={() => void changePlan(assignmentId, (steps) => steps.some((s) => s.text === step) ? steps : addStep(steps, step))}>
