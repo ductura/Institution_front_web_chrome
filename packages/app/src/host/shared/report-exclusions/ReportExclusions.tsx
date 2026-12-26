@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, DataTable, Select, TextArea, type DataTableColumn } from "@ductura/ui";
+import { Button, Select, TextArea, type DataTableColumn } from "@ductura/ui";
 
 import { useRegion } from "../../settings/region/use-region";
+import { RuledTable } from "../ruled-table/RuledTable";
 
 import { exclusionText as t } from "./messages.hr";
 import {
@@ -30,8 +31,8 @@ const MESSAGES: Record<Exclude<ActionOutcome, "ok">, string> = {
  * each with a mandatory reason. The server decides who may write (403/404 are shown honestly); the report itself is
  * never changed. Without any exclusion and without the right to write, the section does not exist.
  */
-export default function ReportExclusions({ documentId, canEdit = false, port = defaultExclusionsPort, level = 3, panel = false }: {
-  documentId: string; canEdit?: boolean; port?: ExclusionsPort; level?: 2 | 3; panel?: boolean;
+export default function ReportExclusions({ documentId, canEdit = false, port = defaultExclusionsPort, level = 3 }: {
+  documentId: string; canEdit?: boolean; port?: ExclusionsPort; level?: 2 | 3;
 }) {
   const [list, setList] = useState<ExclusionsRead | null>(null);
   const [candidates, setCandidates] = useState<CandidatesRead | null>(null);
@@ -52,7 +53,7 @@ export default function ReportExclusions({ documentId, canEdit = false, port = d
   }, [port, documentId, wanted, attempt]);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   return (
-    <ReportExclusionsView list={list} candidates={candidates} canEdit={canEdit} level={level} panel={panel} onRetry={refresh}
+    <ReportExclusionsView list={list} candidates={candidates} canEdit={canEdit} level={level} onRetry={refresh}
       onExclude={async (candidate, reason, text) => { const outcome = await port.exclude(documentId, candidate.target, reason, text); if (outcome === "ok" || outcome === "conflict") refresh(); return outcome; }}
       onRestore={async (exclusionId, text) => { const outcome = await port.restore(documentId, exclusionId, text); if (outcome === "ok" || outcome === "conflict") refresh(); return outcome; }} />
   );
@@ -69,20 +70,19 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
 }
 
 /** Loading, a failed sign-in and a missing work draw nothing (the surrounding screen says those); no history and no right to write: nothing. */
-export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExclude, onRestore, level = 3, panel = false }: {
+export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExclude, onRestore, level = 3 }: {
   list: ExclusionsRead | null; candidates: CandidatesRead | null; canEdit: boolean; onRetry: () => void;
   onExclude: (candidate: Candidate, reason: ExclusionReason, text: string) => Promise<ActionOutcome>;
   onRestore: (exclusionId: string, text: string) => Promise<ActionOutcome>;
-  level?: 2 | 3; panel?: boolean;
+  level?: 2 | 3;
 }) {
   const region = useRegion("hr");
   const [notice, setNotice] = useState<Notice | null>(null);
   const Heading = level === 2 ? "h2" : "h3";
-  const panelClass = panel ? "sec-panel" : undefined;
   if (list === null || list.kind === "signedOut" || list.kind === "notFound") return null;
   if (list.kind === "unavailable") {
     return (
-      <div data-report-exclusions="unavailable" className={panelClass}>
+      <div data-report-exclusions="unavailable">
         <p className="note" role="alert">{t.unavailable}</p>
         <Button tone="secondary" onClick={onRetry}>{t.retry}</Button>
       </div>
@@ -99,12 +99,12 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
   const pool = candidates?.kind === "ready" ? candidates.candidates : [];
   const rows = exclusionRows(list_, labelMap(pool), region);
   return (
-    <section aria-labelledby="report-exclusions-h" data-report-exclusions="ready" className={panelClass}>
+    <section aria-labelledby="report-exclusions-h" data-report-exclusions="ready">
       <Heading id="report-exclusions-h">{t.heading}</Heading>
       <p className="note">{t.intro}</p>
       <p className="note">{t.neutral}</p>
       {rows.length === 0 ? <p data-report-exclusions-none>{t.none}</p> : (
-        <DataTable caption={t.historyCaption} columns={COLUMNS} rows={rows} rowKey={(row) => row.exclusionId} empty={t.none} />
+        <RuledTable caption={t.historyCaption} columns={COLUMNS} rows={rows} rowKey={(row) => row.exclusionId} empty={t.none} />
       )}
       <NoticeLine notice={notice} />
       {canEdit && (

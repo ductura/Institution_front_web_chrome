@@ -38,6 +38,8 @@ export const izvjestajMessages = {
   },
   result: {
     heading: "Izvještaj",
+    savePdf: "Preuzmi kao PDF",
+    savePdfHint: "U prozoru za ispis odaberite „Spremi kao PDF”.",
     forFile: "Datoteka {name}, pravila: {profile}.",
     score: "Ocjena usklađenosti",
     scoreValue: "{score} od 100",

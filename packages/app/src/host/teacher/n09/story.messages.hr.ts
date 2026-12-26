@@ -15,9 +15,14 @@ export const storyMessages = {
   where: "Gdje",
   text: "Tekst",
   range: (first: number, last: number): string => (first === last ? String(first) : `${first} do ${last}`),
+  jump: (label: string, first: number, last: number) =>
+    first === last ? `${label} Otvori promjenu u reprodukciji` : `${label} Otvori početak raspona u reprodukciji`,
   place: ({ place }: Pick<ChangeRow, "place">): string =>
     place === null ? kindMessages.notInFinal : `Odlomak\u00a0${place.ordinal}${place.chapter === null ? "" : `, ${place.chapter}`}`,
   removed: "Izbrisano:",
   inserted: "Dodano:",
+  changes: (first: number, last: number): string => first === last ? `Promjena ${first}.` : `Promjene od ${first} do ${last}.`,
+  proseTitle: "Nastanak rada",
+  prose: "Čitaj i ispiši kao tekst bez tablice",
   print: "Ispiši",
 };

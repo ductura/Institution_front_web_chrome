@@ -19,6 +19,7 @@ import { CourseNews, newsReads, type NewsReads } from "./CourseNews";
 import { courseRows, dueIn, factsLine, taskLine, yearOf, type Returns } from "./course-tasks";
 import { numberHr } from "./courseRead";
 import { coursePageText, coursesText as t } from "./messages.hr";
+import { useStudyMarks } from "./study-marks";
 import { groupLabels, type Submitted } from "./model";
 import { Notebook } from "./Notebook";
 import type { Course, WorkState } from "./read";
@@ -35,6 +36,7 @@ const named = (action: string, title: string) => t.openNamed.replace("{action}",
 const sentOf = (item: Item) => t.sentOf.replace("{n}", String(item.sent)).replace("{total}", String(item.rows.length));
 
 function RowText({ item, now }: { item: Item; now: number }) {
+  const starred = useStudyMarks().stars.includes(item.course.id);
   const { next, rows } = item;
   const day = next === null ? null : leafDate(next.dueAt);
   const due = next === null ? null : dueIn(next, now);
@@ -42,7 +44,7 @@ function RowText({ item, now }: { item: Item; now: number }) {
     <>
       <Notebook>{day === null ? null : <><b>{day.day}.</b><small>{weekdayOf(next!.dueAt)?.short}</small></>}</Notebook>
       <span>
-        <strong>{item.course.name}</strong>
+        <strong>{item.course.name}{starred ? <><span aria-hidden="true" className={styles.star}>★</span><span className={look.sr}>, {coursePageText.starred}</span></> : null}</strong>
         <span className={styles.next}>{next !== null ? next.title : rows.length === 0 ? t.noTasksShort : t.cardAllSubmitted}</span>
       </span>
       <span className={due?.soon ? `${look.end} ${look.soon}` : look.end}>

@@ -7,6 +7,8 @@ export const rhythmMessages = {
   intro:
     "Sirovi zapis: kada je zabilježen svaki niz unosa, koliko razmaka ima i koliko je milisekundi trajao svaki razmak. To je zapis, ne ocjena.",
   notProof: "Ritam je zapis o unosu, ne o autorstvu. To nije dokaz autorstva.",
+  /** R-124: beside every pause, rhythm and speed, for the student and the teacher alike; not there while the rhythm is off. */
+  usual: "Pauze i promjene ritma uobičajene su pri pisanju. Ovise o načinu rada, jeziku i pristupačnosti. Iz njih se ništa ne zaključuje, ni o autorstvu ni o korištenju AI-ja.",
   kept: "Bilježe se razmaci u milisekundama, ne tipke, i samo u polju za pisanje u Ducturi. Ritam se čuva uz rad i briše zajedno s njim.",
   part:
     "Dio teksta uz pojedini niz poslužitelj zasad ne daje, pa su nizovi poredani po vremenu. Što je u tom razdoblju upisano, vidi se u reprodukciji.",

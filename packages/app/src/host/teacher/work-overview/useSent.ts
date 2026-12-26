@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { readTimeMachineVersions, type TimeMachineVersion } from "@/client/time-machine";
 import type { SentMark } from "./columns";
@@ -15,12 +15,14 @@ const NONE: readonly SentMark[] = [];
 
 /** Nothing while they are read or cannot be: a missing mark claims nothing. */
 export function useSent(documentId: string, wanted: boolean): readonly SentMark[] {
-  const [read, setRead] = useState<{ id: string; versions: readonly TimeMachineVersion[] } | null>(null);
+  // A summary that returns after an interruption needs fresh marks even for the same work.
+  const request = useMemo(() => ({ documentId, wanted }), [documentId, wanted]);
+  const [read, setRead] = useState<{ request: typeof request; marks: readonly SentMark[] } | null>(null);
   useEffect(() => {
-    if (!wanted) return;
+    if (!request.wanted) return;
     let live = true;
-    void readTimeMachineVersions(documentId).then((next) => { if (live && next.kind === "ready") setRead({ id: documentId, versions: next.versions }); });
+    void readTimeMachineVersions(request.documentId).then((next) => { if (live && next.kind === "ready") setRead({ request, marks: sentMarks(next.versions) }); });
     return () => { live = false; };
-  }, [documentId, wanted]);
-  return read?.id === documentId ? sentMarks(read.versions) : NONE;
+  }, [request]);
+  return read?.request === request ? read.marks : NONE;
 }

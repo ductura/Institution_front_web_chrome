@@ -11,7 +11,7 @@ import { rowsOf, type ActionLogEntry } from "./model";
 import { readActionLog } from "./read";
 import { actionLogText as t } from "./messages.hr";
 import look from "../look/look.module.css";
-import { RuledTable } from "../study/RuledTable";
+import { RuledTable } from "../../shared/ruled-table/RuledTable";
 import css from "../works-blocks.module.css";
 
 type State =

@@ -24,6 +24,7 @@ export type ShownRecord = {
 /** Whether what is said about the step is said about the change before it as well; what a mark of its own names stays apart. */
 const saysNoMore = (step: ReplayPlayerChange, lead: ReplayPlayerChange): boolean =>
   step.restore === undefined && step.resolution === undefined && step.pasteExternal === undefined
+  && step.late?.received === lead.late?.received && step.late?.recorded === lead.late?.recorded
   && (step.studio === undefined || lead.studio !== undefined)
   && (step.suggestion === undefined || (step.suggestion.beforeRevision === lead.suggestion?.beforeRevision && step.suggestion.authorRole === lead.suggestion.authorRole));
 

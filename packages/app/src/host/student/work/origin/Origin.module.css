@@ -16,6 +16,10 @@
 
 .desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 44px;align-items:start;margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}
 .main{display:grid;gap:24px}
+/* The sections under the paper: a heading and its rows, no card around them. */
+.main>section{display:grid;gap:10px}
+.main>section+section{padding-top:22px;border-top:1px solid var(--line)}
+.main>section>h2{font:500 19px/1.25 var(--head);letter-spacing:-.01em}
 .evidence>div{display:grid;gap:26px}
 .evidence section{display:grid;gap:10px}
 .text{display:grid;gap:6px}

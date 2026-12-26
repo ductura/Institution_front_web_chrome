@@ -11,6 +11,7 @@ import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
 import { useDetails, wordsLine } from "./details";
 import { rowClock, shortDate, shortDateTime } from "./format";
+import { goalOn, type ProposedDay } from "./WeekProposal";
 import { homeText as t } from "./messages.hr";
 import { rowRoute, type TaskRow } from "./model";
 import { MAX_STEP_LENGTH, type Step } from "./plan";
@@ -31,6 +32,8 @@ export type WeekDesk = {
   readonly today: string;
   readonly now: number;
   readonly base: Base;
+  /** The days proposed for writing, not in the plan yet. */
+  readonly proposed?: ReadonlyMap<string, ProposedDay>;
   readonly toggle: (taskId: string, stepId: string, done: boolean) => void;
 };
 
@@ -135,7 +138,8 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
   const { day, deadlines, steps } = items;
   const today = day === desk.today;
   const headingId = `mt-${day}`;
-  const empty = deadlines.length === 0 && steps.length === 0;
+  const proposed = desk.proposed?.get(day);
+  const empty = deadlines.length === 0 && steps.length === 0 && proposed === undefined;
   const [adding, setAdding] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
   const close = () => { setAdding(false); requestAnimationFrame(() => add.current?.focus()); };
@@ -169,6 +173,9 @@ export function DayCard({ items, desk }: { items: DayItems; desk: WeekDesk }) {
               </li>
             ))}
           </ul>
+        )}
+        {proposed === undefined ? null : (
+          <p className={styles.proposed} data-slot={desk.slots.get(proposed.row.course)}><small>{w.propose.onDay}</small>{goalOn(proposed.words)}<span>{proposed.row.title}</span></p>
         )}
         {adding ? <SessionForm day={day} desk={desk} onClose={close} /> : null}
       </div>
