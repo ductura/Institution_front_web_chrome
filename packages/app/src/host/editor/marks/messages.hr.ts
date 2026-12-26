@@ -66,6 +66,7 @@ export const marksHr = {
   // ED-45 (P2-17): what the popover of one mark offers (INVENTAR §2.6: holeNext, "Provjereno, ukloni").
   actions: {
     next: "Sljedeće mjesto ›",
+    nextSource: "Sljedeći navod bez izvora ›",
     checked: "Provjereno, ukloni oznaku",
     link: "Poveži u Literaturi",
     // ED-104 (prototype text2.js holePop): a mark that asks for a source ([izvor], [citat], [stranica]).

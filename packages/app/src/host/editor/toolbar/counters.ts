@@ -7,19 +7,20 @@ import type { MarkKind, Place } from "../marks/marks-model";
 import { toolbarBehaviourHr as hr } from "./messages.hr";
 
 export type CounterId = "cntHole" | "cntCmt" | "cntSrc";
-export type Counts = Readonly<Record<CounterId, number>>;
+/** `typed`: the citations typed as text, which "Za provjeru" does not count already ("[izvor]" is in both). */
+export type Counts = Readonly<Record<CounterId, number>> & { readonly typed?: number };
 
 /** The mark kind each counter jumps to (prototype railNext hole, cmt, plain). */
 export const COUNTER_KIND: Readonly<Record<CounterId, MarkKind>> = { cntHole: "hole", cntCmt: "cmt", cntSrc: "plain" };
 const ORDER: readonly CounterId[] = ["cntHole", "cntCmt", "cntSrc"];
 
-export function countsOf(places: readonly Place[]): Counts {
+export function countsOf(places: readonly Place[], unsourced: (p: Place) => boolean = (p) => p.kind === "plain"): Counts {
   const n = (kind: MarkKind) => places.filter((p) => p.kind === kind).length;
-  return { cntHole: n("hole"), cntCmt: n("cmt"), cntSrc: n("plain") };
+  return { cntHole: n("hole"), cntCmt: n("cmt"), cntSrc: places.filter(unsourced).length, typed: n("plain") };
 }
 
 /** What "Pošalji mentoru" carries on the bar: everything that waits. */
-export const waiting = (c: Counts): number => c.cntHole + c.cntCmt + c.cntSrc;
+export const waiting = (c: Counts): number => c.cntHole + c.cntCmt + (c.typed ?? c.cntSrc);
 
 /** The counters shown on the bar: a counter at zero is left out, as the prototype's `data-zero`. */
 export function counterButtons(c: Counts): { id: CounterId; count: number; label: string; tip: string }[] {

@@ -9,7 +9,7 @@ import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import verdictStyles from "../../student/evidence/ReceiptLogCheck.module.css";
 import type { Verify } from "./model";
-import { checkPortableRecord, compareWithInstitution, MAX_RECORD_ZIP_BYTES, type InstitutionAnswer, type RecordCheck, type RecordFacts } from "./record-check";
+import { checkPortableRecord, compareWithInstitution, MAX_RECORD_ZIP_BYTES, readPublishedKeys, type InstitutionAnswer, type RecordCheck, type RecordFacts } from "./record-check";
 import { recordCheckText as t } from "./record-messages.hr";
 import styles from "./RecordFileCheck.module.css";
 
@@ -66,8 +66,42 @@ function Institution({ facts, verify }: { facts: RecordFacts; verify: Verify }) 
   );
 }
 
-export default function RecordFileCheck({ verify, check = checkPortableRecord }: { verify: Verify; check?: (bytes: Uint8Array) => Promise<RecordCheck> }) {
+type Check = (bytes: Uint8Array, publishedKeys?: readonly string[]) => Promise<RecordCheck>;
+type Published = () => ReturnType<typeof readPublishedKeys>;
+
+/** The list is signed with another key than the receipt: the record is checked again with the keys the institution publishes. */
+function PublishedKeys({ bytes, check, published, onResult }: { bytes: Uint8Array; check: Check; published: Published; onResult: (result: RecordCheck) => void }) {
+  const [state, setState] = useState<"idle" | "pending" | "unknown" | "signedOut" | "unavailable">("idle");
+  async function compare() {
+    setState("pending");
+    const keys = await published();
+    if (typeof keys === "string") return setState(keys);
+    const result = await check(bytes, keys);
+    if (result.kind === "problem" && result.part === "listKey") return setState("unknown");
+    onResult(result);
+  }
+  return (
+    <div className={styles.compare}>
+      {state !== "unknown" && (
+        <>
+          <p className="note">{t.listKeyNext}</p>
+          <StepActions>
+            <Button tone="secondary" busy={state === "pending"} onClick={() => { void compare(); }}>{t.compareKeys}</Button>
+          </StepActions>
+        </>
+      )}
+      <div role="status">
+        {state === "pending" && <p className="note">{t.comparingKeys}</p>}
+        {state === "unknown" && <><Verdict ok={false}>{t.listKeyUnknown}</Verdict><p className="note">{t.problemNext}</p></>}
+        {(state === "signedOut" || state === "unavailable") && <p className="note">{t[state]}</p>}
+      </div>
+    </div>
+  );
+}
+
+export default function RecordFileCheck({ verify, check = checkPortableRecord, published = readPublishedKeys }: { verify: Verify; check?: Check; published?: Published }) {
   const [busy, setBusy] = useState(false);
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [result, setResult] = useState<Shown | null>(null);
   // Only the last file picked may answer.
   const turn = useRef(0);
@@ -81,7 +115,9 @@ export default function RecordFileCheck({ verify, check = checkPortableRecord }:
       answer = { kind: "tooLarge" };
     } else {
       try {
-        answer = await check(new Uint8Array(await file.arrayBuffer()));
+        const read = new Uint8Array(await file.arrayBuffer());
+        answer = await check(read);
+        if (mine === turn.current) setBytes(read);
       } catch {
         answer = { kind: "unreadable" };
       }
@@ -103,13 +139,21 @@ export default function RecordFileCheck({ verify, check = checkPortableRecord }:
         {result?.kind === "verified" && (
           <>
             <Verdict ok>{t.verified}</Verdict>
-            <p className="note">{t.scope}</p>
+            <p className="note">{result.list === "unsigned" ? t.scope : t.scopeSigned}</p>
+            {result.list === "unsigned" && <p className="note">{t.listUnsigned}</p>}
+            {result.list === "publishedKey" && <p className="note">{t.listPublished}</p>}
             {result.dailyRoot && <p className="note">{t.dailyRoot}</p>}
           </>
         )}
-        {result?.kind === "problem" && <><Verdict ok={false}>{t[result.part]}</Verdict><p className="note">{t.problemNext}</p></>}
+        {result?.kind === "problem" && <><Verdict ok={false}>{t[result.part]}</Verdict>{result.part !== "listKey" && <p className="note">{t.problemNext}</p>}</>}
         {result !== null && result.kind !== "verified" && result.kind !== "problem" && <p className="note">{t[result.kind]}</p>}
       </div>
+      {result?.kind === "problem" && result.part === "listKey" && bytes !== null && (
+        <PublishedKeys bytes={bytes} check={check} published={published} onResult={(next) => {
+          // An answer for an earlier file is dropped with its own `result`.
+          setResult((shown) => (shown === result ? next : shown));
+        }} />
+      )}
       {result?.kind === "verified" && <><Facts facts={result} /><Institution facts={result} verify={verify} /></>}
     </section>
   );

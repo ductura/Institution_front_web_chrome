@@ -144,7 +144,7 @@ export const TOOL_ABOUT: Readonly<Record<string, readonly [about: string, action
   "bar:block": ["Odlomak postaje tekst, naslov, popis ili citat.", "Otvori izbornik"],
   "bar:row:counter:cntHole": ["Sljedeće mjesto u radu koje ste ostavili za kasnije.", "Prikaži sljedeće"],
   "bar:row:counter:cntCmt": ["Sljedeći otvoreni komentar u radu.", "Prikaži sljedeći"],
-  "bar:row:counter:cntSrc": ["Sljedeći navod koji je upisan kao tekst i nije povezan s izvorom.", "Prikaži sljedeći"],
+  "bar:row:counter:cntSrc": ["Sljedeći navod bez izvora, redom kroz rad.", "Prikaži sljedeći"],
   "bar:row:marks": ["Sva mjesta koja ste označili u ovom radu.", "Prikaži oznake"],
   "bar:row:insert": ["Sve što se može umetnuti u rad, u jednom izborniku.", "Otvori izbornik"],
   "bar:row:convert": ["Pomicanje rečenica i odlomaka, odlaganje i pretvaranje teksta.", "Otvori izbornik"],

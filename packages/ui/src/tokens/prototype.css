@@ -426,12 +426,15 @@ html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:
     block-size: 0;
     overflow: clip;
     overflow-clip-margin: 6px;
-    transition: block-size var(--motion-press) cubic-bezier(0.4, 0, 1, 1), content-visibility var(--motion-press) allow-discrete;
+    transition: block-size var(--motion-press) cubic-bezier(0.4, 0, 1, 1), content-visibility var(--motion-press) allow-discrete, overflow 0s allow-discrete;
   }
 
   :root:not([data-editor-look], [data-animation="less"], [data-animation="off"], [data-display-motion="reduce"], [data-look="Focus"]) details[open]::details-content {
     block-size: auto;
-    transition-duration: var(--motion-feedback);
+    /* A fold that lets its content out (overflow: visible) does so only once it is unfolded. Until then the
+       rows below would slide over the content, and a press would land on the wrong one. */
+    transition-delay: 0s, 0s, var(--motion-feedback);
+    transition-duration: var(--motion-feedback), var(--motion-feedback), 0s;
     transition-timing-function: var(--motion-ease);
   }
 }

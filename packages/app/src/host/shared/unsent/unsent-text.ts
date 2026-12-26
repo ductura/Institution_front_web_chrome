@@ -1,4 +1,4 @@
-// What a teacher typed and did not send, kept when the session of the page ends. The copy stays in this browser under
+// What a teacher or a student typed and did not send, kept when the session of the page ends. The copy stays in this browser under
 // the person's opaque scope, like the editor's exit copies, and is read only under that scope.
 import { TEACHER_COPY_KEY_PREFIX } from "@/client/device-forget";
 
@@ -92,8 +92,10 @@ const alike = (label: string) => [...document.querySelectorAll<Field>("textarea,
 /** Remembers what is typed on the page until `take` reads it. */
 export function watchTyping() {
   const typed = new Map<Field, { label: string; text: string; only: boolean }>();
+  const barred = new Set<Field>();
   const note = ({ target }: Event) => {
     if (!writable(target)) return;
+    if (target.closest("[data-not-kept]") !== null) { barred.add(target); return; }
     const label = labelOf(target);
     typed.set(target, { label, text: target.value, only: label !== "" && alike(label).length === 1 });
   };
@@ -111,7 +113,9 @@ export function watchTyping() {
       // A form that closed and opened again is one text, not two.
       return fields.filter((one, i) => fields.findIndex((other) => other.label === one.label && other.text === one.text) === i);
     },
-    close: () => { document.removeEventListener("input", note, true); typed.clear(); },
+    /** Whether the page still shows a typed text it promised never to store (`data-not-kept`). */
+    barred: () => [...barred].some((field) => field.isConnected && field.value.trim() !== ""),
+    close: () => { document.removeEventListener("input", note, true); typed.clear(); barred.clear(); },
   };
 }
 

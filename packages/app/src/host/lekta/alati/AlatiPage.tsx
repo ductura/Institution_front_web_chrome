@@ -307,7 +307,7 @@ export default function AlatiPage({ title = t.title, sourcesHref, reportHref, re
           ))}
         </nav>
       )}
-      <section className={styles.tools} aria-label={t.writingHeading}>
+      <section className={styles.tools} data-not-kept aria-label={t.writingHeading}>
         <PanelTabs label={t.tabsLabel} tabs={[
           { id: "citation", label: t.tabs.citation, content: <CitationTool /> },
           { id: "bibliography", label: t.tabs.bibliography, content: <BibliographyTool /> },

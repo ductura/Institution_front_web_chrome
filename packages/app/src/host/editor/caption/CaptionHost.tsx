@@ -41,7 +41,7 @@ export function CaptionHost({ editor }: { editor: Editor | null }) {
     const show = (pos: number, field: CaptionField | undefined, left: number | null, at: { x: number; y: number } | null = null) => {
       const node = editor.isEditable && !holds.current ? editor.state.doc.nodeAt(pos) : null;
       if (!node || !isCaptionKind(node.type.name)) return;
-      // A table's title and source are written on the sheet; the window is for the rest (where the text mentions it).
+      // A drawn title or source is written on the sheet; the window is for the rest (a description, the mentions).
       if (field && isInlineField(node, field) && writeCaptionInPlace(editor, pos, field, at, (refused, where, table) => { holds.current = true; setOpen({ pos: where, node: table, field, left, refused }); })) return;
       setOpen({ pos, node, field: field ?? captionFields(node)[0]!, left });
     };

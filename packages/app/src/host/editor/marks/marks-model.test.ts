@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Schema } from "@tiptap/pm/model";
 
-import { allPlaces, gutterDots, hasNext, holeRemoval, nextPlace, placesAt, showGutter } from "./marks-model";
+import { allPlaces, gutterDots, hasNext, holeRemoval, isUnsourced, nextPlace, placeFrom, placesAt, showGutter } from "./marks-model";
 
 const schema = new Schema({
   nodes: {
@@ -46,8 +46,19 @@ describe("marks model (WEB-2129)", () => {
   });
   it("stacks gutter dots at one height by 11 px and skips marks without a place", () => {
     const dots = gutterDots(allPlaces(doc, [{ from: 9, to: 12 }]), (pos) => (pos === 2 ? null : 40));
-    expect(dots.map((d) => [d.kind, d.offset])).toEqual([["hole", 0], ["cmt", 11]]);
+    expect(dots.map((d) => [d.kind, d.offset])).toEqual([["hole", 0], ["cmt", 11], ["source", 22]]);
     expect(dots.every((d) => d.y === 40)).toBe(true);
+  });
+  // IDE-V3, IDE-R3: a citation typed as text and a mark that asks for a source; "[?]" and "[stranica]" ask for something else.
+  it("knows the citations without a source and walks them in the order of the text", () => {
+    const d = schema.node("doc", null, [p(schema.text("A [izvor] b (Ogledni, 2020) c [citat: uvod] d [?] e [stranica] f."))]);
+    const all = allPlaces(d, []);
+    const open = all.filter((x) => isUnsourced(d, x));
+    expect(open.map((x) => d.textBetween(x.from, x.to, "", ""))).toEqual(["[izvor]", "(Ogledni, 2020)", "[citat: uvod]"]);
+    expect(gutterDots(all, () => 0, (x) => isUnsourced(d, x)).map((x) => x.kind)).toEqual(["source", "source", "source", "hole", "hole"]);
+    expect(placeFrom(open, open[0]!.to)).toBe(open[1]);
+    expect(placeFrom(open, open[2]!.to)).toBe(open[0]);
+    expect(placeFrom([], 0)).toBeNull();
   });
   // ED-45: "Provjereno, ukloni" leaves the sentence as it would read without the mark.
   it("takes the hole out with one space, never leaving two or eating punctuation", () => {
