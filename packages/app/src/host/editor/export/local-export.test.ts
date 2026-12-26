@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
 import { validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/numbering.ts";
 import { sha256Hex } from "../attachments/model";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
+import { buildTex } from "../stem/latex";
 import { texCitationsOf } from "../stem/latex-export-menu";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
 import { readZip } from "./local-lekta.mjs";
@@ -297,4 +299,46 @@ describe("LM-E1-WEB print page", () => {
     expect(out.html).toContain("li ol,li ul{padding-left:0.635cm}");
     expect(out.html).toContain("}li ol{list-style-type:letters}");
   });
+});
+
+it("preserves the shared v5 fixture and actual table appearance in local DOCX and print", async () => {
+  const doc = JSON.parse(readFileSync(new URL("../../../../../editor-core/src/document/document/v5-release-document.json", import.meta.url), "utf8")) as CanonicalDocumentV5;
+  expect(validateDocumentV5(doc)).toMatchObject({ ok: true });
+  const { body } = await docxOf(doc.nodes, { doc });
+  const table = body.slice(body.indexOf("<w:tbl>"), body.indexOf("</w:tbl>"));
+  const grid = [...table.matchAll(/<w:gridCol w:w="(\d+)"\/>/gu)].map(([, width]) => Number(width));
+  expect(grid).toHaveLength(2);
+  expect(grid[1]! / grid[0]!).toBeCloseTo(4, 2);
+  expect(table).toContain('<w:jc w:val="center"/>');
+  expect(table).toContain('<w:trHeight w:val="480" w:hRule="atLeast"/>');
+  expect(table).toContain('<w:jc w:val="right"/>');
+  const plain = { ...doc, nodes: doc.nodes.map((node) => {
+    if (node.type !== "table") return node;
+    const { widthPercent: _width, align: _align, rowHeights: _heights, columnAligns: _aligns, ...rest } = node;
+    return rest;
+  }) };
+  const full = (await docxOf(plain.nodes, { doc: plain })).body;
+  const width = (xml: string) => Number(/<w:tblW w:w="(\d+)"/u.exec(xml)?.[1]);
+  expect(width(table)).toBeCloseTo(width(full) * 0.6, 0);
+
+  const print = await exportLocalPrint(await requestOf(doc.nodes, { doc }));
+  if (!print.ok) throw new Error(print.reason);
+  expect(print.html).toContain('style="width:60%;margin:0 auto;table-layout:fixed"');
+  expect(print.html).toContain('<col style="width:20%"><col style="width:80%">');
+  expect(print.html).toContain('<tr style="height:24pt">');
+  expect(print.html).toContain('style="text-align:right"');
+  const tokens = [
+    ...Array.from({ length: 4 }, (_, n) => `V5PARAGRAPH${n}END`),
+    ...Array.from({ length: 18 }, (_, n) => `V5LIST${Math.floor(n / 9)}LEVEL${n % 9}END`),
+    "V5CELLHEADER", "V5COLUMNHEADER", "V5CELLVALUE", "V5COLUMNVALUE",
+  ];
+  // The documented LaTeX limitation is layout/list depth, not loss of document text.
+  const tex = buildTex(doc as unknown as CanonicalDocumentV4, {
+    title: "Ogledni rad", citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, doc.sources),
+  });
+  for (const token of tokens) {
+    expect(body).toContain(token);
+    expect(print.html).toContain(token);
+    expect(tex).toContain(token);
+  }
 });

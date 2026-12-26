@@ -115,15 +115,23 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
       }
       case "pageBreak": return '<div class="break"></div>';
       case "table": {
-        const rows = node.rows.map((row, r) => `<tr>${row.map((cell, c) => {
+        const rows = node.rows.map((row, r) => `<tr${(node.rowHeights?.[r] ?? 0) > 0 ? ` style="height:${node.rowHeights![r]}pt"` : ""}>${row.map((cell, c) => {
           const merge = node.merges?.find((m) => r >= m.row && r < m.row + m.rowSpan && c >= m.column && c < m.column + m.columnSpan);
           if (merge && (merge.row !== r || merge.column !== c) && cell === "") return "";
           const fill = node.cellFills?.find((f) => f.row === r && f.column === c)?.color ?? (node.header && r === 0 ? node.headerFill : undefined);
           const tag = node.header && r === 0 ? "th" : "td";
           const span = merge && merge.row === r && merge.column === c ? ` rowspan="${merge.rowSpan}" colspan="${merge.columnSpan}"` : "";
-          return `<${tag}${span}${fill ? ` style="background:${esc(fill)}"` : ""}>${esc(cell)}</${tag}>`;
+          const align = node.columnAligns?.[merge?.column ?? c];
+          const styles = [fill ? `background:${esc(fill)}` : "", align && align !== "left" ? `text-align:${align}` : ""].filter(Boolean).join(";");
+          return `<${tag}${span}${styles ? ` style="${styles}"` : ""}>${esc(cell)}</${tag}>`;
         }).join("")}</tr>`).join("");
-        const title = captionOf(t.table, node.id, node.title), grid = `<table>${rows}</table>`;
+        const margin = node.align === "center" ? "0 auto" : node.align === "right" ? "0 0 0 auto" : "0 auto 0 0";
+        const style = node.widthPercent !== undefined ? ` style="width:${percent(node.widthPercent)};margin:${margin};table-layout:fixed"`
+          : node.columnWidths ? ' style="table-layout:fixed"' : "";
+        const widths = node.columnWidths;
+        const total = widths?.reduce((sum, width) => sum + width, 0);
+        const cols = widths && total ? `<colgroup>${widths.map((width) => `<col style="width:${percent(width / total * 100)}">`).join("")}</colgroup>` : "";
+        const title = captionOf(t.table, node.id, node.title), grid = `<table${style}>${cols}${rows}</table>`;
         return `${captions.table === "below" ? grid + title : title + grid}${sourceOf(node.source)}`;
       }
       case "image": {
