@@ -22,7 +22,7 @@ export const marksHr = {
     intro: "Uvod: predmet i problem rada → cilj i istraživačko pitanje → izvori i metoda → kratak pregled poglavlja",
     conclusion: "Zaključak: odgovor na pitanje iz uvoda → glavni nalazi → ograničenja rada → što ostaje otvoreno",
     chapter: (title: string) => `Pitanja za početak (nestaju kad počnete pisati):\n– Što čitatelj mora znati na kraju poglavlja „${title}”?\n– Koji izvor ovdje najviše koristite i zašto?\n– Tvrdnja → dokaz s navodom (@) → objašnjenje → veza sa sljedećim odlomkom`,
-    chapterLine: (title: string) => `Što čitatelj mora znati na kraju poglavlja „${title}”?`,
+    chapterLine: "Što čitatelj mora znati na kraju poglavlja?",
   },
   open: "otvori",
   close: "Zatvori",

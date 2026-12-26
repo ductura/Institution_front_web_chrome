@@ -18,7 +18,7 @@ export function ghostText(title: string, oneLine = false): string {
   if (name === "") return t.ghost.start;
   if (/uvod/i.test(name)) return t.ghost.intro;
   if (/zaklju/i.test(name)) return t.ghost.conclusion;
-  return oneLine ? t.ghost.chapterLine(name) : t.ghost.chapter(name);
+  return oneLine ? t.ghost.chapterLine : t.ghost.chapter(name);
 }
 
 /** Where the ghost stands now and what it says, or null: the cursor alone in an empty top-level paragraph. */

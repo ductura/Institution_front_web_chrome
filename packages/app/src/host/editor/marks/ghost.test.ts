@@ -60,8 +60,7 @@ describe("ghost text (ED-45)", () => {
     for (const below of [[p("Tekst.")], [hd("Drugo poglavlje")], [p(), schema.node("blockquote", null, [p()])]]) {
       const ghost = ghostIn(...below);
       expect(ghost?.oneLine).toBe(true);
-      expect(ghost?.text).toContain("„Javne politike u gradu”");
-      expect(ghost?.text).not.toContain("\n");
+      expect(ghost?.text).toBe("Što čitatelj mora znati na kraju poglavlja?");
     }
   });
 
