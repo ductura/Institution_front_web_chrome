@@ -9,6 +9,7 @@ import { createEditorExtensionsV2 } from "@/editor";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { promptFor } from "../assistant-chat/defense-prompts";
 import { OglViewsHost } from "./OglViewsHost";
+import { storageKey } from "../left/left-model";
 import { StashDialog } from "./StashDialog";
 import { TextViewsDialog } from "./TextViewsDialog";
 
@@ -64,6 +65,18 @@ describe("Osobni isječak", () => {
     return { before, host, button, closed: () => closed, kept: () => Object.values({ ...localStorage }).join() };
   };
   afterEach(() => localStorage.clear());
+
+  it("keeps a snippet written in another tab while the dialog was open", () => {
+    const { button, closed } = snippet();
+    const key = storageKey("stash", "stash-w");
+    const previous = { id: "other", text: "Drugi isječak", at: "t" };
+    localStorage.setItem(key, JSON.stringify([previous]));
+    act(() => button("Potvrdi").click());
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual([
+      expect.objectContaining({ text: "Ogledna rečenica." }), previous,
+    ]);
+    expect(closed()).toBe(1);
+  });
 
   it("keeps the paragraph at the cursor among the work's snippets and leaves the text in the work", () => {
     const { before, host, button, closed, kept } = snippet();

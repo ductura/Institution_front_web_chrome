@@ -12,6 +12,7 @@
 // keeps every one of these pastes as before.
 import { Button } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { useEffect, useRef, useState } from "react";
 
 import { useEscLayer } from "@/components/editor/esc-layers";
@@ -56,6 +57,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const [note, setNote] = useState<Note | null>(null);
   // The work told about in this visit, for a browser that keeps nothing.
   const told = useRef<string | null>(null);
+  const generation = useRef(0);
   // Esc leaves the text as pasted; from the list of sources it goes one step back first.
   useEscLayer(offer !== null, () => setOffer(null), { background: true });
   useEscLayer(offer !== null && sources !== null, () => setSources(null), { background: true });
@@ -68,6 +70,10 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
 
   useEffect(() => {
     let live = true;
+    setOffer(null);
+    setSources(null);
+    setBusy(false);
+    setNote(null);
     const dom = editor.view.dom;
     const onPaste = (event: ClipboardEvent) => {
       const pasted = event.clipboardData?.getData("text/plain") ?? "";
@@ -77,11 +83,17 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
       if (claim?.kind === "ductura-document" && claim.refId === documentId) return;
       const { doc } = editor.state;
       const before = editor.state.selection.from;
+      // Capture the paste transaction's selection. Before the deferred prompt another
+      // change can move the caret or add text that was never part of the paste.
+      let applied: EditorState | null = null;
+      const capture = ({ transaction }: { transaction: Transaction }) => {
+        if (transaction.before === doc && transaction.getMeta("paste") && transaction.docChanged) applied = editor.state;
+      };
+      editor.on("update", capture);
       afterPaste(() => {
-        if (!live || editor.isDestroyed) return;
-        // A paste the editor refused changed nothing, so there is nothing to say.
-        if (editor.state.doc === doc) return;
-        const range = wordCount(pasted) < MIN_PASTE_WORDS ? null : pastedRange(editor.state, before);
+        editor.off("update", capture);
+        if (!live || editor.isDestroyed || !applied || editor.state.doc !== applied.doc) return;
+        const range = wordCount(pasted) < MIN_PASTE_WORDS ? null : pastedRange(applied, before);
         setSources(null);
         const first = told.current !== workId && !readJson(storage(), toldKey(workId), (raw) => raw === true, false);
         told.current = workId;
@@ -105,6 +117,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
     editor.on("update", onUpdate);
     return () => {
       live = false;
+      generation.current++;
       dom.removeEventListener("paste", onPaste, true);
       editor.off("update", onUpdate);
     };
@@ -129,7 +142,7 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const stash = () => {
     const o = current();
     if (o === null) return;
-    const result = keepStashRange(editor, workId, o.range);
+    const result = keepStashRange(editor, workId, o.range, o.text);
     if (result !== "kept") return finish(result === "full" ? "stashFull" : result === "embedded" ? "embedded" : "stashFailed");
     editor.view.dispatch(removePasted(editor.state, o.range));
     editor.commands.focus();
@@ -144,8 +157,10 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const noteTo = async (sourceId: string) => {
     const o = current();
     if (o === null || busy) return;
+    const started = generation.current;
     setBusy(true);
     const saved = await create(documentId, sourceId, { quote: o.text }).catch(() => null);
+    if (generation.current !== started) return;
     setBusy(false);
     if (saved?.kind !== "ok") return setNote("failed");
     // The note is saved either way; the text leaves the work only if it is still the pasted one.

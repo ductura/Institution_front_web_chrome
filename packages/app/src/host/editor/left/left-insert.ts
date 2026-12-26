@@ -26,5 +26,8 @@ export function insertSkeleton(editor: Editor, skeleton: Skeleton): boolean {
 
 /** "Vrati": puts a stashed text at the caret. Deliberately without a kind: it comes back from the device's storage. */
 export function restoreStashed(editor: Editor, text: string): boolean {
-  return editor.chain().insertContent(text).focus().run();
+  // A snippet such as "<p>" is literal text, never HTML.
+  const before = editor.state.doc;
+  // A transaction filter can refuse the insertion even when the command succeeds.
+  return editor.chain().insertContent({ type: "text", text }).focus().run() && editor.state.doc !== before;
 }

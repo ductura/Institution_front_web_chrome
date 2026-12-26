@@ -10,8 +10,9 @@ import { useRef, useState } from "react";
 import { OglButton, OglField, OglFoot, OglIcon, OglModal } from "@/components/editor/ogl-modal/OglModal";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
-import { parseStash, stashAdd, type StashItem } from "../left/left-model";
-import { useDeviceValue } from "../left/use-left";
+import { leftHr } from "../left/messages.hr";
+import { MAX_STASH_TEXT } from "../left/left-model";
+import { keepStashText } from "../left/use-left";
 
 const t = {
   title: "Osobni isječak",
@@ -23,9 +24,6 @@ const t = {
   notKept: "Isječak nije spremljen jer ga ovaj preglednik ne može spremiti.",
 } as const;
 
-const NONE: StashItem[] = [];
-const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-
 /** The selected text, else the text of the paragraph at the cursor. */
 function startingText(editor: Editor): string {
   const { from, to, empty, $from } = editor.state.selection;
@@ -33,14 +31,15 @@ function startingText(editor: Editor): string {
 }
 
 export function StashDialog({ editor, workId, onClose }: { editor: Editor; workId: string; onClose: () => void }) {
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE);
   const [text, setText] = useState(() => startingText(editor));
   const [error, setError] = useState<string | undefined>();
   const field = useRef<HTMLTextAreaElement>(null);
   const toast = useStudentToast();
   const keep = () => {
     if (text.trim() === "") return setError(t.empty);
-    if (!setStash(stashAdd(stash, text.trim(), newId(), new Date().toISOString()))) return setError(t.notKept);
+    if (text.trim().length > MAX_STASH_TEXT) return setError(leftHr.stash.tooLong);
+    const result = keepStashText(workId, text.trim());
+    if (result !== "kept") return setError(result === "full" ? leftHr.stash.full : t.notKept);
     toast(t.kept);
     onClose();
   };
