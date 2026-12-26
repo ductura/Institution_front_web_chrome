@@ -102,6 +102,13 @@ describe("how much of the text written in a chapter stands", () => {
     expect(rows[0]!.kept).toBeNull();
   });
 
+  it("does not choose a chapter for identical cuts that could have come from either one", () => {
+    const { rows } = rowsOf([[["a", "", "aaxx"], ["b", "", "bbxx"]],
+      [["a", "aaxx", "aa"], ["b", "bbxx", "bb"], ["c", "", "xx"], ["d", "", "xx"]], [["a", "aa", ""]]],
+      nodes(UVOD, paragraph("a", ""), paragraph("c", "xx"), KRAJ, paragraph("b", "bb"), paragraph("d", "xx")));
+    expect(rows.map(r => r.kept)).toEqual([null, null]);
+  });
+
   it("counts what was cut out of a paragraph and what went with a deleted one where it was written", () => {
     const was = nodes(UVOD, paragraph("a", "12345"), paragraph("x", "12345"), KRAJ, paragraph("b", "1234567890"));
     const { rows, read } = rowsOf([[["a", "", "1234567890"]], [["a", "1234567890", "12345"]], [["x", "", "12345"]], [["b", "", "1234567890"]], [["x", "12345", ""]]],

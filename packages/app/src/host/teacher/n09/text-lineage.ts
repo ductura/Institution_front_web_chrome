@@ -49,19 +49,32 @@ function differenceOf(before: string, after: string) {
 
 type Edit = { id: string; entry: Change; after: string; start: number; gone: string; goneWriters: Writers; came: string };
 
-/** Text that left one paragraph and came into another in the same change was moved (a split, a join), so it keeps its writers. */
-function moved(edit: Edit, edits: readonly Edit[], own: Writers): boolean {
-  for (const from of edits) {
-    if (from === edit || from.gone === "" || edit.came === "") continue;
+/** Preserve the split/join trace, but withhold percentages if more than one
+ * source fits, or if two destinations claim overlapping units of one source. */
+function traceMove(edit: Edit, sources: readonly Edit[], own: Writers, used: Map<Edit, [number, number][]>): boolean {
+  if (!edit.came) return true;
+  let certain = true, matched = false;
+  for (const from of sources) {
+    if (from === edit) continue;
     const size = Math.min(from.gone.length, edit.came.length);
-    const [gone, came] = [from.gone.length - size, edit.came.length - size];
-    // The end first: a split and a join both move the end of a paragraph.
-    const [g, c] = from.gone.slice(gone) === edit.came.slice(came) ? [gone, came] : from.gone.slice(0, size) === edit.came.slice(0, size) ? [0, 0] : [-1, -1];
-    if (g < 0) continue;
+    const gone = from.gone.length - size, came = edit.came.length - size;
+    const suffix = from.gone.slice(gone) === edit.came.slice(came);
+    const prefix = from.gone.slice(0, size) === edit.came.slice(0, size);
+    if (!prefix && !suffix) continue;
+    if (matched) return false;
+    const g = suffix ? gone : 0, c = suffix ? came : 0;
+    const ranges = used.get(from) ?? [];
+    if (ranges.some(([a, b]) => a < g + size && g < b)) {
+      certain = false;
+      continue;
+    }
+    if (prefix && suffix && (gone !== 0 || came !== 0)) certain = false;
     for (let i = 0; i < size; i++) own[c + i] = from.goneWriters[g + i]!;
-    return true;
+    ranges.push([g, g + size]);
+    used.set(from, ranges);
+    matched = true;
   }
-  return false;
+  return certain;
 }
 
 /** Undo, redo and the restore of a version bring back text the paragraph had; anything else that looks the same was written anew. */
@@ -103,6 +116,8 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       const { start, removed, inserted } = differenceOf(before, after);
       return { id, entry, after, start, gone: before.slice(start, start + removed), goneWriters: now.writers.slice(start, start + removed), came: after.slice(start, start + inserted) };
     });
+    const sources = edits.filter(edit => edit.gone.length > 0);
+    const used = new Map<Edit, [number, number][]>();
     for (const edit of edits) {
       const now = texts.get(edit.id)!;
       const earlier = edit.came !== "" && mayReturn(edit.entry) ? states.get(edit.id)?.get(edit.after) : undefined;
@@ -124,7 +139,7 @@ export function lineageOf(histories: Histories, at: number): TextLineage {
       } else {
         const freshOrigin = { writer: index, block: edit.id };
         const own = new Array<Origin>(edit.came.length).fill(freshOrigin);
-        moved(edit, edits, own);
+        if (!traceMove(edit, sources, own, used)) continuous = false;
         const fresh = own.reduce<number>((sum, writer) => sum + Number(writer === freshOrigin), 0);
         if (fresh > 0) brought.set(index, (brought.get(index) ?? new Map<string, number>()).set(edit.id, fresh));
         now.writers.splice(edit.start, edit.gone.length, ...own);
