@@ -54,7 +54,15 @@ import { isForeign } from "./foreign-change";
  */
 const citationForms = new WeakSet<Transaction>();
 const findReplaces = new WeakSet<Transaction>();
+const ordinaryImports = new WeakSet<Transaction>();
 const studioImports = new WeakMap<Transaction, StudioImportBinding>();
+
+/** R-48: an ordinary import needs its own event. This marks only the boundary,
+ * never the source or a receipt. A Studio import uses its own binding below. */
+export function asOrdinaryImport<T extends Transaction>(tr: T): T {
+  ordinaryImports.add(tr);
+  return tr;
+}
 
 // The user-confirmed transaction carries the receipt into the canonical v4
 // event. Do not copy any package bytes, block history or mutable references.
@@ -700,7 +708,8 @@ export function changeOrigin(transactions: readonly Transaction[], observation: 
   // The form's text and a find and replace are never one event with typing before or after them.
   const aiTransfer = aiTransferOf(transactions);
   const studioImport = studioImportOf(transactions);
-  const alone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions) || studioImport !== undefined || aiTransfer !== undefined;
+  const alone = isStandalone(source) || source === "citation-form" || isFindReplace(transactions)
+    || studioImport !== undefined || aiTransfer !== undefined || transactions.some(tr => ordinaryImports.has(tr));
   const paste = source === "paste" ? observation.pasted : undefined;
   return { source, at, alone, ...(studioImport ? { studioImport } : aiTransfer ? { aiTransfer } : paste ? { paste } : {}) };
 }

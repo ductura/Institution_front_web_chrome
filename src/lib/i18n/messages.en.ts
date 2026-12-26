@@ -2078,7 +2078,7 @@ const en = {
   // rule 5, §7). Thresholds stand next to the numbers they decide (rule 12).
   summary: {
     title: "Process summary",
-    sameForEveryone: "The student and the teacher see the same summary.",
+    sameForEveryone: "Both views use the loaded summary.",
     timeNote: "Times are in Zagreb time, rounded to the minute.",
     evidenceKind: "Kind of evidence",
     evidenceKinds: { observed: "observed", imported: "imported", declared: "declared" },

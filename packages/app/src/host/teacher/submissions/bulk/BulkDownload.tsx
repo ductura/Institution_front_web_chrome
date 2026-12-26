@@ -112,7 +112,7 @@ export default function BulkDownload(
         <SegmentedControl slide label={t.formatLegend} value={format} onChange={(value) => choose(value as BulkFormat)}
           options={BULK_FORMATS.map((value) => ({ value, label: FORMAT_LABEL[value], disabled: busy }))} />
         {view?.kind !== "ready" && (
-          <Button ref={buttonRef} onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
+          <Button ref={buttonRef} tone="quiet" onClick={() => void request()} disabled={busy}>{view?.kind === "expired" ? t.requestAgain : t.action}</Button>
         )}
       </div>
       <p role="status" className={styles.live}>{status}</p>

@@ -63,6 +63,9 @@ describe("N13Extensions requests inbox", () => {
     expect(row.querySelector("[role=group]")?.hasAttribute("hidden")).toBe(true);
     await click(row, t.review);
     expect(row.querySelector("[role=group]")?.hasAttribute("hidden")).toBe(false);
+    // Only the request and the two decisions until one is chosen.
+    expect(row.querySelector("select, textarea")).toBeNull();
+    await click(row, q.decline);
     await set(row.querySelector("textarea")!, "Provjera nacrta");
     await click(row, t.hide);
     expect(row.querySelector("[role=group]")?.hasAttribute("hidden")).toBe(true);
@@ -110,9 +113,9 @@ describe("N13Extensions requests inbox", () => {
     expect(host.querySelector("[data-testid='n13-requests-count']")?.textContent).toBe(`${q.open}: 2`);
     const [first, second] = rows(host);
     expect(first!.textContent).toContain("Ana Horvat");
-    expect(first!.textContent).toContain(`${q.proposed} 20. 11. 2026. u 23:59`);
+    expect(first!.textContent).toContain(`${q.until} 20. 11. 2026. u 23:59`);
     expect(first!.textContent).toContain("Ogledni razlog r-1.");
-    expect(second!.textContent).toContain(q.kindLate);
+    expect(second!.textContent).toContain(q.rowLate);
     expect(rows(host)).toHaveLength(2);
     // PRODUCT §5: no figure per student on the page.
     expect(host.textContent).not.toMatch(/zahtjeva (od|po|studenta)/);
@@ -130,9 +133,12 @@ describe("N13Extensions requests inbox", () => {
     expect(late!.textContent).toContain(q.proposedHintLate);
     await click(late!, t.review);
     await click(late!, q.approve);
+    await click(late!, q.confirmApprove);
     expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "approve", reasonId: "technical", response: "" });
-    await set(late!.querySelector("textarea")!, "Ogledni razlog.");
     await click(late!, q.decline);
+    expect(late!.querySelector("select")).toBeNull();
+    await set(late!.querySelector("textarea")!, "Ogledni razlog.");
+    await click(late!, q.confirmDecline);
     expect(decideRequest).toHaveBeenLastCalledWith("a-1", { id: "r-3", kind: "late_exception" }, { decision: "decline", response: "Ogledni razlog." });
   });
 
@@ -146,7 +152,12 @@ describe("N13Extensions requests inbox", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const decline = [...row.querySelectorAll("button")].find((b) => b.textContent === q.decline)!;
     expect(decline.className).toBe(toggle.className);
-    expect(decline.hasAttribute("data-opens")).toBe(false);
+    // Each decision opens its field, so it has the arrow until it is chosen.
+    expect(decline.hasAttribute("data-opens")).toBe(true);
+    await click(row, q.decline);
+    // The arrow stays on the chosen one too; the underline says which is chosen.
+    expect(decline.hasAttribute("data-opens")).toBe(true);
+    expect(decline.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("says a failed read with a button and never 'no open requests'", async () => {
@@ -173,9 +184,12 @@ describe("N13Extensions requests inbox", () => {
     const { host } = await mount({ readRequests, decideRequest, port });
     const [row] = rows(host);
     await click(row!, t.review);
-    await set(row!.querySelector("select")!, "technical");
-    await set(row!.querySelector("textarea")!, " U redu, dogovoreno. ");
     await click(row!, q.approve);
+    expect(row!.querySelector("textarea")).toBeNull();
+    await set(row!.querySelector("select")!, "technical");
+    await click(row!, q.addNote);
+    await set(row!.querySelector("textarea")!, " U redu, dogovoreno. ");
+    await click(row!, q.confirmApprove);
     expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "approve", reasonId: "technical", response: " U redu, dogovoreno. " });
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.approved);
     expect(reads.mock.calls.length).toBe(2);
@@ -187,9 +201,10 @@ describe("N13Extensions requests inbox", () => {
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1", { reasonId: "agreement" })] })), decideRequest });
     const [row] = rows(host);
     await click(row!, t.review);
+    await click(row!, q.approve);
     expect(row!.querySelector("select")!.value).toBe("agreement");
     expect(row!.textContent).toContain(`${q.reasonOf}: ${t.reasons.agreement}. Ogledni razlog r-1.`);
-    await click(row!, q.approve);
+    await click(row!, q.confirmApprove);
     expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "approve", reasonId: "agreement", response: "" });
   });
 
@@ -198,6 +213,7 @@ describe("N13Extensions requests inbox", () => {
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })), decideRequest });
     await click(rows(host)[0]!, t.review);
     await click(rows(host)[0]!, q.approve);
+    await click(rows(host)[0]!, q.confirmApprove);
     expect(rows(host)[0]!.querySelector("[role=alert]")?.textContent).toBe(q.needReason);
     expect(decideRequest).not.toHaveBeenCalled();
   });
@@ -208,10 +224,11 @@ describe("N13Extensions requests inbox", () => {
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })), decideRequest });
     await click(rows(host)[0]!, t.review);
     await click(rows(host)[0]!, q.decline);
+    await click(rows(host)[0]!, q.confirmDecline);
     expect(rows(host)[0]!.querySelector("[role=alert]")?.textContent).toBe(q.needResponse);
     expect(decideRequest).not.toHaveBeenCalled();
     await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog odbijanja.");
-    await click(rows(host)[0]!, q.decline);
+    await click(rows(host)[0]!, q.confirmDecline);
     expect(decideRequest).toHaveBeenCalledWith("a-1", { id: "r-1", kind: "extension" }, { decision: "decline", response: "Ogledni razlog odbijanja." });
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.declined);
   });
@@ -222,8 +239,9 @@ describe("N13Extensions requests inbox", () => {
       decideRequest: vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "nepoznato" })),
     });
     await click(rows(host)[0]!, t.review);
-    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
     await click(rows(host)[0]!, q.decline);
+    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
+    await click(rows(host)[0]!, q.confirmDecline);
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.unknown);
     expect(rows(host)).toHaveLength(1);
     expect(readRequests).toHaveBeenCalledTimes(1);
@@ -235,8 +253,9 @@ describe("N13Extensions requests inbox", () => {
       decideRequest: vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "greska", code: "invalid" })),
     });
     await click(rows(host)[0]!, t.review);
-    await set(rows(host)[0]!.querySelector("select")!, "justified");
     await click(rows(host)[0]!, q.approve);
+    await set(rows(host)[0]!.querySelector("select")!, "justified");
+    await click(rows(host)[0]!, q.confirmApprove);
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.refusedRest);
     expect(rows(host)).toHaveLength(1);
   });
@@ -245,8 +264,9 @@ describe("N13Extensions requests inbox", () => {
     const readRequests = vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] }));
     const { host } = await mount({ readRequests, decideRequest: vi.fn(async (): Promise<DecisionOutcome> => ({ kind: "greska", code: "already_decided" })) });
     await click(rows(host)[0]!, t.review);
-    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
     await click(rows(host)[0]!, q.decline);
+    await set(rows(host)[0]!.querySelector("textarea")!, "Ogledni razlog.");
+    await click(rows(host)[0]!, q.confirmDecline);
     expect(host.querySelector("[data-testid='n13-request-note']")?.textContent).toContain(q.alreadyDecided);
     expect(readRequests.mock.calls.length).toBe(2);
   });

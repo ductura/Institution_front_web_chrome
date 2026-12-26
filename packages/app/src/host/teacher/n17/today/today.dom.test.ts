@@ -70,8 +70,20 @@ describe("Što danas", () => {
     await settle();
     const links = [...host.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(links).toEqual([`/aplikacija/nastavnik/rad/${D2}`, `/aplikacija/nastavnik/rad/${D1}`]);
-    expect(host.textContent).toContain(t.lateCount(1));
+    expect(host.textContent).toContain(`Ogledni zadatak, ${t.late}`);
     expect(host.textContent).not.toContain("Cvita");
+  });
+
+  it("says in the headline how many things wait, and no number when a part is missing", async () => {
+    const read = { kind: "ready" as const, partial: false, works: [], requests: [], mentorships: [], upcoming: [], courses: [],
+      questions: [{ id: id(9), title: "Ogledni razgovor", unread: 1 }] };
+    const host = await mount({ read: async () => read });
+    await settle();
+    expect(host.querySelector("h2")?.textContent).toBe(t.headline(1));
+    act(() => root?.unmount());
+    const part = await mount({ read: async () => ({ ...read, partial: true }) });
+    await settle();
+    expect(part.querySelector("h2")?.textContent).toBe(t.title);
   });
 
   it("says nothing waits only when every read answered", async () => {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-UPITNIK-ISPUNJAVANJE: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +91,7 @@ describe("QuestionnairePage in the browser", () => {
 
   it("an error is not an empty list, and an empty list says so", async () => {
     await render(apiOf({ "student.questionnaires.get": () => fail(503, "unavailable") }).call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noQuestionnaires.title);
     await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }) }).call);
     expect(text()).toContain(t.noQuestionnaires.title);
