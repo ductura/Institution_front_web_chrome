@@ -130,6 +130,11 @@
   color: var(--ink-2);
 }
 
+/* The question on its own line, the answers side by side below it. */
+.choice > span {
+  flex-basis: 100%;
+}
+
 .foot {
   display: flex;
   align-items: center;
