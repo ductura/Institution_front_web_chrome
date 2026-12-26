@@ -38,8 +38,10 @@ for (const width of [360, 1440]) {
 
       if (mobile) await page.locator('[data-student-dock=""] [data-dock="contents"]').tap();
       const rail = page.locator(mobile ? 'dialog[data-drawer-side="left"]' : 'aside[aria-label="Struktura rada"]');
-      const group = rail.locator('details[data-rail-group="history"]');
-      await group.locator("> summary").click();
+      // Layout C in the mobile drawer opens a subpage. Desktop layout A expands a group.
+      if (mobile) await rail.getByRole("button", { name: "Povijest rada", exact: true }).tap();
+      else await rail.locator('details[data-rail-group="history"] > summary').click();
+      const group = rail.locator(mobile ? '[data-rail-subpage="history"]' : 'details[data-rail-group="history"]');
       await group.locator('details[data-rail-section="history"] > summary', { hasText: "Povijest dokumenta" }).click();
       const history = group.locator("[data-version-history]");
       await expect(history.locator("[data-older-versions]")).toBeVisible();
