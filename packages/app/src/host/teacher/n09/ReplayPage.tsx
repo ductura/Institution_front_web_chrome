@@ -1269,7 +1269,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
       )}
       {linkHref !== null && <LinkDialog href={linkHref} onClose={closeDialog} />}
       {paragraphId !== null && (
-        <ParagraphDialog ordinal={ordinal(paragraphId)} changes={paragraphChanges}
+        <ParagraphDialog key={paragraphId} ordinal={peeking ? ordinalIn(priorNodes, paragraphId) : ordinal(paragraphId)} changes={paragraphChanges}
+          links={{ nodes: comparedNodes, id: paragraphId, complete: player.end === "complete" && gaps.length === 0, onOpen: openParagraph }}
           trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
           without={lineage !== null && !peeking && <WithoutChoice lineage={lineage} id={paragraphId} onPick={(index) => { closeDialog(); setWithout({ change: index, paragraph: paragraphId }); }} />}
           isScoped={scoped === paragraphId} narrowed={scoped !== null}
