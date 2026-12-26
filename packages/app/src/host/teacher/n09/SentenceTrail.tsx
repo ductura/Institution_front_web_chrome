@@ -8,8 +8,10 @@ import { displayMessages as d } from "./display.messages.hr";
 import { sentenceRanges, sentenceTrail } from "./sentence-history";
 import styles from "./SentenceTrail.module.css";
 
-export function SentenceTrail({ text, history, at, onJump }: {
+export function SentenceTrail({ text, history, at, levelOf, onJump }: {
   text: string; history: readonly ParagraphHistoryEntry[]; at: number; onJump: (index: number) => void;
+  /** R-61: how the shown change is known; null where the record does not say. */
+  levelOf?: (event: Extract<ParagraphHistoryEntry, { entry: "change" }>) => string | null;
 }) {
   const ranges = useMemo(() => sentenceRanges(text), [text]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -18,6 +20,7 @@ export function SentenceTrail({ text, history, at, onJump }: {
   const trail = useMemo(() => range && sentenceTrail(history, at, text, range), [history, at, text, range]);
   const position = cursor ?? (trail?.steps.length ?? 0) - 1;
   const step = trail?.steps[position];
+  const level = step && levelOf?.(step.entry);
   if (!ranges.length) return null;
   return (
     <div className={styles.trail}>
@@ -39,6 +42,7 @@ export function SentenceTrail({ text, history, at, onJump }: {
                 {annotationLabel(step.entry) && <b>{annotationLabel(step.entry)}</b>}
                 {step.before && <p><b>{d.sentenceBefore}</b> {step.before}</p>}
                 <p><b>{d.sentenceAfter}</b> {step.after}</p>
+                {level && <p>{level}</p>}
               </div>
               <button type="button" onClick={() => onJump(step.entry.index)}>{d.sentenceJump(step.entry.index)}</button>
             </>

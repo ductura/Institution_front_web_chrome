@@ -21,7 +21,7 @@ describe("roster export (NTE-KLG-1)", () => {
     const rows = csv.slice(1).split("\r\n");
     expect(rows[0]).toBe('Ime i prezime,Grupa,Predano,"Esej, prvi",Seminar');
     expect(rows[1]).toBe("Ana Ogledna,A,Predano 1 od 2,Predano,U pisanju");
-    expect(rows[2]).toBe("Ime nije dostupno,,Predano 0 od 1,,Nije predano");
+    expect(rows[2]).toBe("Ime nije dostupno,,Predano 0 od 1,,Nije započelo");
     expect(rows[3]).toBe("");
   });
 

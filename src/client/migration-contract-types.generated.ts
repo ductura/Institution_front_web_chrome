@@ -135,6 +135,7 @@
 // student.qual-code.patch, student.qual-codes.get, student.qual-codes.post from Institution_server a5277869 (API 1.471.0): optional parentId in requests and answers (Institution_server 6d08746b, API 1.473.0).
 // OC-50: teacher.work-rubric-passages-for-version.put from Institution_server 50fca7e1 (API 1.471.0).
 // work.page-shape.get from Institution_server 389b5ab3 (API 1.459.0).
+// student.questionnaire-results.get and .list.get from Institution_server abdb287d (API 1.474.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -2746,6 +2747,20 @@ export type MigrationOperations = {
     body: { "answers": ({ "questionId": string; "value": string | number | (string)[] })[] };
     success: { status: 204; body: undefined; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "conflict" | "unavailable";
+  };
+  "student.questionnaire-results.get": {
+    params: { "id": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "id": string; "courseId": string; "title": string; "publishedOn": string; "responseCount": number; "questions": ({ "id": string; "order": number; "kind": "single" | "multiple" | "scale" | "number" | "text"; "text": string; "answerCount": number | null; "options": ({ "code": string; "label": string; "count": 0 | number })[] | null; "steps": ({ "value": number; "count": 0 | number })[] | null; "mean": number | null })[] }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.questionnaire-results.list.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "questionnaires": ({ "id": string; "courseId": string; "title": string; "publishedOn": string })[] }; headers: {  } };
+    errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
   "student.questionnaire.get": {
     params: { "id": string };

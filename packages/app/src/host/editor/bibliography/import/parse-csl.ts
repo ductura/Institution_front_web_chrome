@@ -30,7 +30,7 @@ export function parseCslJson(text: string, strict = false): RefRecord[] | null {
       type: article ? "article" : chapter ? "chapter" : kind === "webpage" ? "web" : strict && kind !== "book" ? "unsupported" : "book",
       authors: people("author"), editors: people("editor"), year, title: str("title"),
       ...(chapter ? { bookTitle: str("container-title") } : { journal: str("container-title") }), volume: str("volume"), issue: str("issue"), pages: str("page"),
-      publisher: str("publisher"), place: str("publisher-place"), url: str("URL"),
+      publisher: str("publisher"), place: str("publisher-place"), url: str("URL"), doi: str("DOI"),
     });
   }
   return out;

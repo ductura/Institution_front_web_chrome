@@ -401,10 +401,9 @@ test.describe("in a table cell", () => {
 
   test("letters copied in the table window name this work", async ({ page }) => {
     const { editor, seen } = await openTable(page);
-    await editor.locator("p").first().click();
-    await clickBarTool(page, "insert", /^Umetni\b/u);
-    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
-    const title = page.getByRole("dialog", { name: "Tablica", exact: true }).getByLabel("Naslov tablice");
+    await page.getByRole("button", { name: "Naslov i izvor" }).click();
+    const title = page.getByRole("dialog", { name: "Natpis tablice" }).getByLabel("Naslov tablice");
+    await title.fill("");
     await title.click();
     await page.keyboard.type("Ogledni mlinovi");
     await page.keyboard.press("Control+A");

@@ -35,10 +35,16 @@ const choose = (index: number, value: string) => act(() => {
 });
 const apply = () => act(() => host.querySelector("button")!.click());
 
-it("keeps older works free of v5 commands", () => {
+it("keeps older works free of v5 commands and says why", () => {
   mount(4);
   expect(host.querySelector("select")).toBeNull();
+  expect(host.querySelector("[data-layout-older]")?.textContent).toContain("ne sprema poravnanje ni uvlaku");
   expect(editor.view.dom.querySelector("p[data-align]")).toBeNull();
+});
+
+it("says nothing about older works in a v5 work", () => {
+  mount();
+  expect(host.querySelector("[data-layout-older]")).toBeNull();
 });
 
 it("applies both fields in one undo step and omits defaults in the saved document", () => {
