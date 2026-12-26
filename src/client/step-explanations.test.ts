@@ -101,3 +101,23 @@ describe("explanations of a raw replay step", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+it("keeps revision labels independent from prose on the same step, including corrections and withdrawal", async () => {
+  const eventId = key.replace("step-note/", "revision-type/");
+  const original = { ...row(2, undefined, eventId), text: "Sitna dorada" };
+  const changed = { ...row(3, 2, eventId), text: "Promjena smisla cijelog rada" };
+  const { notes } = port(200, { explanations: [row(1), original, changed].map(wire) });
+  expect(await notes.list("rad")).toEqual({ kind: "ok", rows: [row(1)] });
+  const result = await notes.list("rad", "withRevisionTypes");
+  if (result.kind !== "ok") throw new Error(result.kind);
+  expect(stepTrail(result.rows, reference, "revision-type")).toEqual({ head: changed, earlier: [original] });
+  expect(stepInput(result.rows, reference, "Bez oznake", "revision-type")).toEqual({
+    eventId, supersedes: changed.id, context: "other", text: "Bez oznake",
+  });
+  expect(stepInput(result.rows, reference, "Tekst")?.supersedes).toBe(id(1));
+  expect(stepInput([], reference, "Bez oznake", "revision-type")).toBeNull();
+  expect(stepInput([], reference, "Tekst", "revision-type")).toBeNull();
+  expect(await notes.send("rad", { ...first, eventId })).toEqual({ kind: "invalid" });
+  const crossed = port(200, { explanations: [wire(row(1)), wire({ ...changed, supersedes: id(1) })] });
+  expect(await crossed.notes.list("rad", "withRevisionTypes")).toEqual({ kind: "unavailable" });
+});

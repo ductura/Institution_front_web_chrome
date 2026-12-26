@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { test, expect } from "./fixtures/test";
-import { annotatedReplay, serveReplay } from "./fixtures/replay-annotations";
+import { annotatedReplay, interruptedReplay, serveReplay } from "./fixtures/replay-annotations";
 
 test.use({ hasTouch: true });
 
@@ -90,6 +90,77 @@ test("short quick review ends on the last verified change without modifying norm
 });
 
 for (const role of ["student", "teacher"] as const) {
+  test(role + " plays and pauses captioned review without motion and announces each caption", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.clock.install();
+    const { path } = await serveReplay(page, role, interruptedReplay("KRAJ "));
+    await page.goto(path);
+    await page.locator("[data-session-panel]").getByRole("button", { name: "Istraži promjene" }).click();
+    const details = page.locator("#rp-details > details");
+    await details.locator(":scope > summary").click();
+    await details.locator("summary").filter({ hasText: "Kontrole i napomene" }).click();
+    await details.getByRole("button", { name: "Pregled s titlovima (3 min)", exact: true }).click();
+
+    const player = page.locator("[data-rp-window]");
+    const play = player.locator("[data-play]");
+    const slider = player.getByLabel("Položaj u zapisu");
+    const caption = player.locator("[data-review-caption]");
+    const status = player.getByRole("status").filter({ hasText: /Promjena \d+ od 3/ });
+    await expect(caption).toHaveAttribute("aria-hidden", "true");
+    await expect(status).toHaveAttribute("aria-live", "polite");
+    const expectFrame = async (step: number, words: string | RegExp) => {
+      await expect(slider).toHaveValue(String(step));
+      await expect(caption).toBeVisible();
+      await expect(caption).toContainText(words);
+      await expect(status).toHaveText(`Promjena ${step} od 3 ${await caption.textContent()}`);
+      expect(await player.evaluate(element =>
+        element.getAnimations({ subtree: true }).some(animation => animation.playState === "running"))).toBe(false);
+    };
+
+    // The verified record begins late, then has a second break before step 2.
+    await expectFrame(1, "praznina u zapisu");
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await play.click();
+    await expect(play).toHaveAttribute("aria-pressed", "true");
+    await page.clock.fastForward(4000);
+    await expectFrame(2, "praznina u zapisu");
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await page.clock.fastForward(8000);
+    await expectFrame(2, "praznina u zapisu");
+
+    await play.click();
+    await page.clock.fastForward(4000);
+    await expectFrame(3, "Sesija 2");
+    await expect(caption).not.toContainText("praznina u zapisu");
+    await page.clock.fastForward(4000);
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await expectFrame(3, "Sesija 2");
+
+    // The script-driven glide only runs on the inline lane. Check for its
+    // transient clipping while the same recorded session plays in that view.
+    await player.getByRole("button", { name: "Natrag na reprodukciju rada", exact: true }).click();
+    await expect(player).toBeHidden();
+    const playSession = details.getByRole("button", { name: "Reproduciraj samo sesiju 2", exact: true });
+    await playSession.click();
+    const lane = details.locator('[data-lane][data-first="2"]');
+    await expect(lane).toHaveAttribute("data-step", "2");
+    const glide = await lane.locator("[data-written]").evaluateHandle(written => {
+      const state = { seen: false, stop: () => observer.disconnect() };
+      const observer = new MutationObserver(records => {
+        state.seen ||= records.some(record => record.oldValue?.includes("clip-path: inset")) ||
+          (written.getAttribute("style")?.includes("clip-path: inset") ?? false);
+      });
+      observer.observe(written, { attributes: true, attributeFilter: ["style"], attributeOldValue: true });
+      return state;
+    });
+    await playSession.click();
+    await page.clock.fastForward(500);
+    await expect(lane).toHaveAttribute("data-step", "3");
+    expect(await glide.evaluate(state => { state.stop(); return state.seen; })).toBe(false);
+    await glide.dispose();
+  });
+
   test(role + " steps through changes by keyboard without animation and receives a live announcement", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize(role === "student" ? { width: 390, height: 844 } : { width: 1440, height: 900 });

@@ -56,10 +56,11 @@ describe("a step that only writes an identifier", () => {
   });
 
   it("keeps a different device minute visible even for changes received in the same minute", () => {
-    const late = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z" };
-    const next = { ...late, recorded: "2026-10-12T08:03:00.000Z" };
-    const record = standIn([{ late }, { late: next, segment: 1 }]);
-    expect(changesOf(shownRecord(record, []).player).map(change => change.late)).toEqual([late, next]);
+    const arrival = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z", late: false };
+    const marks = [arrival, { ...arrival, received: "2026-10-12T14:31:00.000Z" }, arrival,
+      { ...arrival, late: true }, { ...arrival, late: true, recorded: "2026-10-12T08:03:00.000Z" }];
+    const record = standIn(marks.map((mark, segment) => ({ arrival: mark, segment })));
+    expect(changesOf(shownRecord(record, []).player).map(change => change.arrival)).toEqual(marks);
   });
 
   it("is shown with the change before it, and the numbers after it follow on", async () => {

@@ -1,8 +1,11 @@
-import type { ReplayPlayerEntry } from "@/client/replay-record/replay-player";
+import type { ReplayPlayerChange, ReplayPlayerEntry } from "@/client/replay-record/replay-player";
 import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import type { SubmissionEvent, Submissions } from "../submissions";
 
-type Moment = { kind: "text" | "import" | "suggestion" | "first" | "submission"; index: number };
+// A submission may share an index with a change, but never its source.
+type Moment =
+  | { kind: "text" | "import" | "suggestion"; index: number; evidence: ReplayPlayerChange["evidenceKind"] }
+  | { kind: "first" | "submission"; index: number; evidence?: never };
 
 // V4 extends the older source union still declared by ReplayPlayerChange.
 const imported = (source: EvidenceSourceV4) => source === "import";
@@ -15,17 +18,17 @@ export function milestones(
   let firstPossible = emptyStart, sawImport = false, sawSuggestion = false;
   for (const entry of entries) {
     if (entry.entry === "gap") { firstPossible = false; continue; }
-    const { index, source, studio, suggestion } = entry.change;
+    const { index, source, studio, suggestion, evidenceKind: evidence } = entry.change;
     if (firstPossible && texts.get(index)?.inserted.trim()) {
-      events.push({ kind: "text", index });
+      events.push({ kind: "text", index, evidence });
       firstPossible = false;
     }
     if (!sawImport && imported(source) && !studio) {
-      events.push({ kind: "import", index });
+      events.push({ kind: "import", index, evidence });
       sawImport = true;
     }
     if (!sawSuggestion && suggestion?.authorRole === "teacher") {
-      events.push({ kind: "suggestion", index });
+      events.push({ kind: "suggestion", index, evidence });
       sawSuggestion = true;
     }
   }

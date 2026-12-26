@@ -17,13 +17,13 @@ export function QuickReview({ start, compact = false }: { /** Beside the main bu
   </div>;
 }
 
-export function ReviewStatus({ seconds, count, total, onFull }: {
-  seconds: number; count: number; total: number; onFull: () => void;
+export function ReviewStatus({ seconds, count, total, caption, onFull }: {
+  seconds: number; count: number; total: number; caption?: string | undefined; onFull: () => void;
 }) {
   return <div className={css.status}>
-    <span><strong>{m.title}</strong> <span>{m.duration(seconds)}</span>
+    {caption ? <span data-review-caption="" aria-hidden="true">{caption}</span> : <span><strong>{m.title}</strong> <span>{m.duration(seconds)}</span>
       <small>{m.selection(count, total)}</small>
-    </span>
+    </span>}
     <button type="button" onClick={onFull}>{m.full}</button>
   </div>;
 }
