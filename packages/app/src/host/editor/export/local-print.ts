@@ -71,7 +71,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const footnotes: string[] = [];
   let failed: "image" | "unsupported" | null = null;
 
-  const inline = (children: readonly InlineNodeV4[]): string => children.map((c) => {
+  const inline = (children: readonly InlineNodeV4[]): string => { const cites = cite.inBlock(children); return children.map((c) => {
     switch (c.type) {
       case "text": return marked(c.text, c.marks);
       case "inlineFormula": notes.add("formula-as-tex"); return `<code>${esc(c.tex)}</code>`;
@@ -82,13 +82,13 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return esc(text ?? t.brokenReference);
       }
       case "citation": {
-        const text = cite.inText(c.sourceId, c.locator);
+        const text = cites.get(c) ?? null;
         if (text === null) notes.add("broken-citation");
         return esc(text ?? t.brokenCitation);
       }
       default: failed = "unsupported"; return "";
     }
-  }).join("");
+  }).join(""); };
 
   const captionOf = (name: string, id: string, text?: string): string =>
     `<p class="caption">${name} ${labels.numbers.get(id)}.${text ? ` ${esc(text)}` : ""}</p>`;

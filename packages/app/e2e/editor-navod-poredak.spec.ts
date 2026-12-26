@@ -4,10 +4,13 @@ import { createHash } from "node:crypto";
 import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
+import { replayEvidenceSegmentsV2 } from "../../editor-core/src/document/forensics/evidence-replay-v2";
+import { createBrowserAcademicReplayer } from "../../editor-core/src/document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { axe, setTheme } from "./a11y/check";
 import { SCREENS } from "./a11y/screens";
+import type { CommitRequest } from "./fixtures/signed-commits";
 import { skipGuide } from "./fixtures/guide";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
@@ -28,6 +31,23 @@ const jcs = canonicalizeJcs({
     { type: "paragraph", id: uid(9), children: [text("Ovdje dolazi nova tvrdnja o vrtu.")] },
   ],
 } as unknown as Parameters<typeof canonicalizeJcs>[0]);
+type Segments = Parameters<typeof replayEvidenceSegmentsV2>[1];
+
+/** What the real server checks before it signs: the recorded steps, from the opened document, give the document that was sent. */
+async function replayed(commits: readonly CommitRequest[]) {
+  const segments = commits.flatMap((c) => c.segments.map((s) => JSON.parse(Buffer.from(s, "base64").toString("utf8")))) as unknown as Segments;
+  return replayEvidenceSegmentsV2(JSON.parse(jcs), segments, createBrowserAcademicReplayer(4));
+}
+/** Where the record stands after `commits`, for the next opening of the work. */
+function head(commits: readonly CommitRequest[]) {
+  const last = commits.at(-1);
+  if (!last) return {};
+  const { events } = JSON.parse(Buffer.from(last.segments.at(-1)!, "base64").toString("utf8")) as { events: { sequence: number }[] };
+  return { currentRevision: last.baseRevision + 1, headSegmentHash: last.clientTransactionId.replace(/^seg-/u, ""), lastSequenceTo: events.at(-1)!.sequence };
+}
+/** The citations of the paragraph about the garden, in the order the document keeps them; "" stands for a space between. */
+const orderOf = (document: string) => (JSON.parse(document) as { nodes: { id: string; children: { type: string; sourceId?: string; text?: string }[] }[] })
+  .nodes.find(({ id }) => id === uid(8))!.children.slice(1, -1).map((c) => c.sourceId?.at(-1) ?? "").join(",");
 const NOTES = [
   { id: uid(1), quote: null, page: "14", note: "Uzet zbog podataka o vlazi, za raspravu u drugom poglavlju." },
   { id: uid(2), quote: "Ogledni navod iz članka.", page: "15", note: null },
@@ -38,23 +58,34 @@ if (SHOTS) test.use({ deviceScaleFactor: 2 });
 for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(`${width}px`, () => {
   // The phone's dock ("Umetni navod") is there only for a touch screen.
   test.use({ viewport: { width, height }, ...(width === 390 ? { isMobile: true, hasTouch: true } : {}) });
-  test(`a citation starts from the chapter and its notes, and neighbours are put in order at ${width}px`, async ({ page }, info) => {
-    test.setTimeout(60_000);
+  test(`a citation starts from the chapter and its notes, and neighbours are put in order at ${width}px`, async ({ page, browser }, info) => {
+    test.setTimeout(90_000);
     const fake = generatedServer("puno");
-    await page.route("**/api/v1/**", (route) => {
+    const commits: CommitRequest[] = [];
+    // Every commit is replayed before it is signed, and the work opens again as it was last saved.
+    let stored: string = jcs;
+    const serve = (target: Page) => target.route("**/api/v1/**", async (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
       if (request.method() === "GET" && /\/sources\/[^/]+\/notes$/u.test(pathname)) return route.fulfill({ json: { notes: pathname.includes(uid(2)) ? NOTES : [] } });
+      if (/\/evidence\/commit(?:\/paste)?$/u.test(pathname)) {
+        const sent = request.postDataJSON() as CommitRequest;
+        if (!commits.some((c) => c.clientTransactionId === sent.clientTransactionId)) commits.push(sent);
+        const replay = await replayed(commits);
+        if (!replay.ok) return route.fulfill({ status: 422, json: { status: "invalid" } });
+        stored = replay.canonicalDocument;
+      }
       const response = fake.answer("student", request.method(), pathname, request.postData());
       if (response === "hang") return;
       if (pathname !== "/api/v1/evidence/open") return route.fulfill(response);
       const result = JSON.parse(response.body ?? "{}");
       delete result.schemaVersion;
       return route.fulfill({ json: {
-        ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
-        documentHash: createHash("sha256").update(jcs).digest("hex"), document: Buffer.from(jcs).toString("base64"),
+        ...result, ...head(commits), workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
+        documentHash: createHash("sha256").update(stored).digest("hex"), document: Buffer.from(stored).toString("base64"),
       } });
     });
+    await serve(page);
     const look = async (name: string) => {
       for (const theme of ["dark", "light"] as const) {
         await setTheme(page, theme);
@@ -84,6 +115,14 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
+    /** The step reached the server, its record replays, and the bar says so. */
+    const saved = async (order: string) => {
+      await expect.poll(() => orderOf(stored), { timeout: 20_000 }).toBe(order);
+      await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first()).toContainText("Spremljeno", { timeout: 20_000 });
+      await expect(page.getByText("Greška", { exact: true }).filter({ visible: true })).toHaveCount(0);
+    };
+    /** No line of the text starts with the semicolon, and none stands before it: it is drawn inside the citation before. */
+    const semicolons = () => cites.evaluateAll((all) => all.map((node) => node.getAttribute("data-cite-label")!.replace(/[^;() ]+/gu, "x")));
     const cites = sheet.locator("p", { hasText: "O vrtu se piše" }).locator("[data-cite-label]");
     const labels = () => cites.evaluateAll((all) => all.map((node) => node.getAttribute("data-cite-label")).join(""));
     await cites.first().click();
@@ -92,12 +131,26 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) test.describe(
     await look("zaredom");
     await run.getByRole("button", { name: "Spoji u jednu zagradu" }).press("Enter");
     await expect.poll(labels).toBe("(Uzorković, 2012; Primjerić, 2019; Čempresić, 2021)");
+    expect(await semicolons()).toEqual(["(x x; ", "x x; ", "x x)"]);
+    await saved("3,1,2");
     await cites.first().click();
     await expect(run.getByRole("button")).toHaveText(["Složi abecedno"]);
     await run.getByRole("button", { name: "Složi abecedno" }).press("Enter");
     await expect.poll(labels).toBe("(Čempresić, 2021; Primjerić, 2019; Uzorković, 2012)");
+    await saved("2,1,3");
     await look("slozeno");
     await page.keyboard.press("Control+z");
     await expect.poll(labels).toBe("(Uzorković, 2012; Primjerić, 2019; Čempresić, 2021)");
+    await saved("3,1,2");
+
+    // A browser without a local copy opens what the server holds.
+    const fresh = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width, height } });
+    const next = await fresh.newPage();
+    await serve(next);
+    await next.goto(`/aplikacija${work.path}`);
+    await expect.poll(() => next.locator('.ProseMirror[contenteditable="true"] p', { hasText: "O vrtu se piše" }).first().locator("[data-cite-label]")
+      .evaluateAll((all) => all.map((node) => node.getAttribute("data-cite-label")).join("")), { timeout: 20_000 })
+      .toBe("(Uzorković, 2012; Primjerić, 2019; Čempresić, 2021)");
+    await fresh.close();
   });
 });

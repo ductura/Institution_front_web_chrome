@@ -9,7 +9,7 @@ import type {
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { DEFAULT_REFERENCE_STYLE, type ReferenceStyle } from "../work-style";
-import { joinedCitations, withVia } from "../../../editor/sources-mention/citation-text";
+import { blockCitations, MISSING_SOURCE, withVia } from "../../../editor/sources-mention/citation-text";
 
 export type References = {
   /** The in-text form of each citation atom (identity of the node in the document). */
@@ -40,15 +40,11 @@ export function citationTexts<T extends { readonly type: string }>(
   children: readonly T[], bibliography: Bibliography, style: CitationStyle,
 ): Map<T, string> {
   type Citation = T & CitationNodeV3;
-  const isCitation = (node: T | undefined): node is Citation => node?.type === "citation";
-  const cited = children.filter(isCitation);
-  const lines = cited.map((node) => {
+  const texts = blockCitations(children, (node): node is Citation => node.type === "citation", (node) => {
     const line = formatCitation(node, bibliography, style);
     return line === undefined ? null : withVia(line, node.via);
   });
-  const touches = children.flatMap((node, i) => isCitation(node) ? [isCitation(children[i - 1])] : []);
-  const texts = joinedCitations(lines, touches);
-  return new Map(cited.map((node, i) => [node, texts[i]!]));
+  return new Map([...texts].map(([node, text]) => [node, text ?? MISSING_SOURCE]));
 }
 
 /**
