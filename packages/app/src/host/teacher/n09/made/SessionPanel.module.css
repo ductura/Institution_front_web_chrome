@@ -8,14 +8,31 @@
 .head button svg, .launch svg { flex: none; }
 
 /* The shared tabs, without the ground and the margins they have in the editor's side panel. */
-.card :global(.panel-tabs__list) { padding-inline: 0; background: none; }
+.card :global(.panel-tabs__list) { padding: 0; background: none; }
+.card :global(.panel-tabs__list) > span[aria-hidden] { display: none; }
+.card :global(.panel-tabs__tab) { border-radius: 0; }
+.card :global(.panel-tabs__tab)[aria-selected="true"] { background: transparent; box-shadow: inset 0 -2px 0 var(--accent); }
 .card :global(.panel-tabs__panel) { padding: 0; }
 
-.frame { max-height: min(62vh, 620px); overflow: auto; margin-top: 14px; border-radius: 6px; overscroll-behavior: contain; }
+.frame { max-height: 178px; overflow: auto; margin-top: 14px; border-radius: 6px; overscroll-behavior: contain; }
+/* The inline preview follows the panel width. The full player keeps the editor's page geometry. */
+.card[data-session-panel] .frame [data-work-scroll] > :global(.sheet) {
+  width: 100%; max-width: none; min-height: 0; padding: 18px 26px; margin: 0; zoom: 1;
+}
+.card .frame [data-work-scroll] [role="document"] { padding-top: 0; }
+.card .frame [data-work-scroll] [role="document"] > div:has([data-node-id]) {
+  font-size: calc(17px * var(--tz, 1)); line-height: 1.55;
+}
+.card .frame [data-work-scroll] :global(.sheet) [role="document"] :is(h1, h2, h3, h4)[data-node-id] {
+  margin: 0 0 6px; font: 500 14px/1.45 var(--ff-ui); text-align: left; color: var(--work-muted);
+}
+.card .frame [data-work-scroll] [role="document"] p[data-node-id]:last-child { margin-bottom: 0; }
 .frame:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .none { margin: 0; padding: 28px 0; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
 
 .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 14px; margin-top: 12px; }
+.bar .launch { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+.bar .launch span { display: none; }
 .bar .play { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .strip { min-width: 0; position: relative; display: grid; align-items: center; min-height: 44px; }
 .strip > span { display: flex; height: 12px; border-radius: 3px; overflow: hidden; }
@@ -50,11 +67,13 @@
   .head { grid-template-columns: minmax(0, 1fr) auto; }
   .head p { grid-column: 1 / -1; grid-row: 2; }
   .head div { grid-column: 2; grid-row: 1; }
-  .head button, .bar .launch { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
-  .head button span, .bar .launch span { display: none; }
+  .head button { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+  .head button span { display: none; }
 }
 @media (max-width: 720px) {
   .card { padding: 16px; }
+  .frame { max-height: min(54vh, 340px); }
+  .card[data-session-panel] .frame [data-work-scroll] > :global(.sheet) { padding: 14px; }
   .head { column-gap: 6px; }
   .head div { gap: 4px; }
   .head p { font-size: 13px; gap: 2px 10px; }

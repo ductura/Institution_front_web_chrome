@@ -1072,3 +1072,75 @@
 .folds .fold[aria-labelledby="rp-timeline"] > details[open]::details-content {
   overflow: visible;
 }
+
+/* The overview has a single reading width for its heading, chart and session sheet. */
+.navigation { display: none; }
+:global([data-page="true"]):has(.video[data-overview]) {
+  max-width: 1228px;
+  padding-top: 30px;
+}
+:global([data-page="true"]) div:has(> .video[data-overview]) {
+  max-inline-size: 1180px;
+  gap: 14px;
+}
+:global([data-page="true"]) div:has(> .video[data-overview]) > header h1 {
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 400;
+  letter-spacing: -.02em;
+}
+:global([data-page="true"]) div:has(> .video[data-overview]) > header p {
+  margin-block-start: 0;
+  font-size: 14px;
+}
+.video[data-overview] {
+  width: 100%; margin-inline: 0; gap: 18px; grid-template-columns: minmax(0, 1fr);
+}
+.video[data-overview] > .head { margin: 0; }
+.video[data-overview] > .head p { font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
+.video[data-overview] > :is([data-made], [data-session-panel], ol) {
+  margin: 0;
+  border-radius: 12px;
+  border: 1px solid var(--rule-2);
+  background: var(--card);
+  box-shadow: none;
+}
+.video[data-overview] > :is([hidden], :global(.rp-izvan):empty) { display: none; }
+.video[data-overview] > :global(.visually-hidden) { position: absolute; }
+.video[data-overview] .folds > details {
+  border: 0; border-top: 1px solid var(--rule-2); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.video[data-overview] .folds > details > summary {
+  padding-inline: 0; min-height: 48px; font: 550 14px/1.5 var(--ff-ui);
+  justify-content: space-between;
+}
+.video[data-overview] .folds > details > summary::after { content: "+"; font-size: 18px; font-weight: 400; }
+.video[data-overview] .folds > details[open] > summary::after { content: "−"; }
+@media (min-width: 1100px) {
+  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) > :is(aside, [role="separator"]) { display: none; }
+  :global([data-shell][data-mode="desktop"]) .video[data-overview] .navigation {
+    display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 6px;
+    background: transparent; color: var(--ink-2); padding: 8px 12px; font: 500 13px/1.35 var(--ff-ui); cursor: pointer;
+  }
+  .navigation:hover { color: var(--ink); text-decoration: underline; }
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview]) {
+  background: #141414;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel], ol) {
+  --card: #1b1b1b;
+  --accent: #e8c589;
+  --rule-2: #393937;
+  color: #f3f1ec;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel]) :global(.btn):not(:global(.secondary)) {
+  background: #e8c589; color: #231d13;
+}
+@media (max-width: 720px) {
+  .video[data-overview] { gap: 14px; }
+  :global([data-page="true"]):has(.video[data-overview]) { padding-top: 16px; }
+}

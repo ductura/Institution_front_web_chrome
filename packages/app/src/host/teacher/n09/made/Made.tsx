@@ -7,6 +7,11 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { calendarWeeks, groupSessions } from "../../../shared/session-groups/groups";
 import { duration } from "../../n10/model";
 import type { DocumentNodeV3 } from "@/domain/document";
+import type { Column } from "../../work-overview/columns";
+import { EventIcon } from "../../work-overview/EventIcon";
+import palette from "../../work-overview/kinds.module.css";
+import { overviewMessages as overview } from "../../work-overview/messages.hr";
+import { MIX_KINDS } from "../../work-overview/session-mix";
 import PeriodWindow from "../../work-overview/PeriodWindow";
 import SessionColumns from "../../work-overview/SessionColumns";
 import { useMostColumns } from "../../work-overview/useMostColumns";
@@ -17,6 +22,24 @@ import { ChapterGrid, type ChapterActions } from "./ChapterGrid";
 import { chartColumns, gridRows, sessionColumns, type MadeInput } from "./grid";
 import { madeMessages as m } from "./messages.hr";
 import styles from "./Made.module.css";
+
+/** The key describes the whole chart, even while one session is selected. */
+function ChartLegend({ columns }: { columns: readonly Column[] }) {
+  const icons = { type: "type", replace: "replace", suggestion: "suggestion", paste: "paste", other: "add" } as const;
+  const kinds = MIX_KINDS.filter((kind) => columns.some((c) => c.parts?.some((part) => part.kind === kind)));
+  const removed = columns.some((c) => c.removed > 0);
+  const events = [...new Set(columns.flatMap((c) => c.events))].filter((kind) => kind !== "paste" || !kinds.includes("paste"));
+  if (!kinds.length && !removed && !events.length) return null;
+  return (
+    <ul className={`${styles.legend} ${palette.kinds}`}>
+      {kinds.map((kind) => <li key={kind} data-kind={kind} title={kind === "other" ? overview.otherTitle : undefined}>
+        <KindIcon name={icons[kind]} size={16} />{overview.kind[kind]}
+      </li>)}
+      {removed && <li data-kind="removed"><KindIcon name="delete" size={16} />{overview.removed}</li>}
+      {events.map((kind) => <li key={kind} data-kind={kind}><EventIcon kind={kind} />{overview.events[kind]}</li>)}
+    </ul>
+  );
+}
 
 export type MadeProps = MadeInput & ChapterActions & {
   /** The finished work, and the work around a change, for the chapters. */
@@ -90,11 +113,14 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
         </div>
         {toolbar}
       </div>
-      <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
-        {...(rows.length === 0 ? {} : { under: (
-          <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
-            kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
-        ) })} />
+      <div className={styles.chart}>
+        <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
+          {...(rows.length === 0 ? {} : { under: (
+            <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
+              kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
+          ) })} />
+      </div>
+      <ChartLegend columns={columns} />
       {period !== null && !bySession && periods.groups[period] && (
         <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
       )}

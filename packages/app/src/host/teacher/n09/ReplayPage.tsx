@@ -1101,6 +1101,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const pageFormat = format === undefined ? {} : { format };
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   // The session the panel shows: the one the page stands in, or the first before any is chosen.
+  const [navigation, setNavigation] = useState(false);
   const panelPlace = Math.max(0, positioned ? spans.findIndex((s) => s.number === shownLane) : 0);
   const chooseSession = (place: number) => { setPlaying(false); seekOnPage(spans[place]!.first); };
   const keysBlock = (
@@ -1304,12 +1305,15 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     </section>
   );
   return (
-    <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} onKeyDown={onKeyDown}>
+    <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-overview={spans.length ? (navigation ? "navigation" : "wide") : undefined} onKeyDown={onKeyDown}>
       {/* A dialog asked for by a key on the page, with the window closed, stands outside the window. */}
       {!popOpen && <div className="rp-izvan">{dialogs}</div>}
       <div className={styles.head}>
         {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
         {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
+        {spans.length > 0 && <button className={styles.navigation} type="button" aria-expanded={navigation} onClick={() => setNavigation(!navigation)}>
+          {navigation ? "Sakrij izbornik" : "Prikaži izbornik"}
+        </button>}
       </div>
       {spans.length === 0 ? opening : (
         <Made changes={allChanges} spans={spans} kinds={kinds} histories={histories} sent={sent} nodes={finalNodes} blocksBefore={blocksBefore} blocksAt={blocksAt} total={player.total}
