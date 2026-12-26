@@ -6,6 +6,7 @@ import type {
 } from "../../../../../editor-core/src/document/document/index.ts";
 
 import { sourceLine } from "../../../../../editor-core/src/document/source-line.ts";
+import { isSubNumbered } from "../formula/align.ts";
 import { citationKeys } from "../bibliography/student/export-refs.ts";
 import { normalizeUnits, isMultiline } from "../formula/units.ts";
 import { blockCitations, withVia } from "../sources-mention/citation-text";
@@ -173,6 +174,8 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
 function formulaBlock(id: string, tex: string): string {
   const body = normalizeUnits(tex);
   const label = `\\label{${labelOf("formula", id)}}`;
+  // Rows (3a), (3b): the label of the whole formula stands outside the rows, so \ref gives (3).
+  if (isSubNumbered(body)) return `\\begin{subequations}${label}\n${body.trim()}\n\\end{subequations}`;
   if (!isMultiline(body)) return `\\begin{equation}${label}\n${body}\n\\end{equation}`;
   const lastTag = body.lastIndexOf("\\tag{");
   const close = lastTag === -1 ? -1 : body.indexOf("}", lastTag);
