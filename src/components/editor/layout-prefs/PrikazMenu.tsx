@@ -44,7 +44,9 @@ export function PrikazMenu({ layout, onLayout, settings, onPicked }: {
     </button>)}
     <hr className={styles.rule} />
     {reading && <button type="button" role="menuitem" className={styles.item} data-rail-reading=""
-      onClick={() => { onPicked?.(); requestDialog("reading"); }}>{t.reading}</button>}
+      onClick={() => { onPicked?.(); requestDialog("reading"); }}>
+      <OglIcon name="Eye" size={17} /><span>{t.reading}</span>
+    </button>}
     {settings}
   </div>;
 }
