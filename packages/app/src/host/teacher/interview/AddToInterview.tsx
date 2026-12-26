@@ -33,16 +33,17 @@ export function AddToInterview({ documentId, paragraph, interviewHref, port = in
     setResult({ added: false, text: out.kind === "unavailable" ? interviewMessages.unconfirmed : failureMessage(out) });
   };
 
+  // A form, not a div: the aside of the work draws every div and section of its own as a box.
   return (
-    <div data-add-to-interview="">
+    <form data-add-to-interview="" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {open ? <>
         <p className="note">{t.place(paragraph)}</p>
         <TextArea label={t.question} rows={3} value={question} error={error} onChange={(event) => setQuestion(event.target.value)} />
-        <Button type="button" onClick={() => void save()}>{t.save}</Button>{" "}
+        <Button type="submit">{t.save}</Button>{" "}
         <Button type="button" tone="quiet" onClick={() => { setOpen(false); setError(undefined); }}>{t.cancel}</Button>
       </> : <Button type="button" tone="secondary" onClick={() => { setOpen(true); setResult(null); }}>{t.add}</Button>}
       <p role="status" aria-live="polite">{result?.text}</p>
       {result?.added && <p><a href={interviewHref}>{t.open}<LinkArrow /></a></p>}
-    </div>
+    </form>
   );
 }
