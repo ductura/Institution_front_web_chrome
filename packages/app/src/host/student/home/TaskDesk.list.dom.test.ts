@@ -11,6 +11,8 @@ vi.mock("./details", async (original) => ({ ...await original<object>(), useDeta
 vi.mock("../read/paper", () => ({ paperReader: () => ({ text: async () => null, cover: async () => null }) }));
 vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
 vi.mock("./Guide", () => ({ Guide: () => null }));
+import { installFakePlanServer, settlePlans } from "./plan-fake.test-support";
+import { setPlanClient } from "./plan-store";
 import { button, clean, field, groupsOf, key, mountDesk, panelOf, press, rowOf, rowsOf, tabOn, tabsOf, task, titles, type, uuid } from "./task-desk.test-support";
 
 beforeEach(() => { window.localStorage.clear(); push.mockReset(); });
@@ -226,5 +228,20 @@ describe("on a phone", () => {
     await key(rowOf(host, "Drugi"), "ArrowUp");
     expect(document.activeElement).toBe(rowOf(host, "Prvi"));
     expect(panelOf(host)).toBeNull();
+  });
+});
+
+describe("the step planned for today", () => {
+  it("stands in the row of its task, and only while it is open", async () => {
+    const server = installFakePlanServer();
+    try {
+      const at = (id: string, day: string, done = false) => ({ id, text: `Probni korak ${id}`, done, day });
+      server.seed(uuid(1), [at("a", "2099-03-01"), at("b", "2099-03-02"), at("c", "2099-03-03")]);
+      server.seed(uuid(2), [at("d", "2099-03-02", true)]);
+      const { host } = await mountDesk([task(1, "zadatak", 5, "Ogledni esej"), task(2, "zadatak", 6, "Ogledni sažetak")]);
+      await act(settlePlans);
+      expect(rowOf(host, "Ogledni esej")?.textContent).toContain("Danas: Probni korak b");
+      expect(rowOf(host, "Ogledni sažetak")?.textContent).not.toContain("Danas:");
+    } finally { setPlanClient(null); }
   });
 });

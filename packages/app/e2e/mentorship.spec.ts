@@ -39,7 +39,7 @@ test("the student picks a teacher, sends a request, sees a declined one as decli
   });
   await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
   await expect(page.getByRole("heading", { name: s.title })).toBeVisible();
-  await expect(page.getByText(s.unavailable)).toHaveCount(0);
+  await expect(page.getByText(s.unavailable.replace(/ Pokušajte ponovno\.$/, ""))).toHaveCount(0);
   await expect(page.getByText(s.status.declined, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: s.send }).click();
   await expect(page.getByText(s.fieldTeacherRequired)).toBeVisible();
@@ -59,7 +59,7 @@ test("when the routes fail the page says unavailable, never an empty list", asyn
   await page.route("**/api/v1/student/**", (route) => route.fulfill({ status: 503, json: { code: "internal" } }));
   await page.route("**/api/v1/mentorship-requests/**", (route) => route.fulfill({ status: 503, json: { code: "internal" } }));
   await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
-  await expect(page.getByText(s.unavailable)).toBeVisible();
+  await expect(page.getByText(s.unavailable.replace(/ Pokušajte ponovno\.$/, ""))).toBeVisible();
   await expect(page.getByText(s.empty)).toHaveCount(0);
 });
 

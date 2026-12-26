@@ -44,11 +44,6 @@ type Outcome = ReplayOutcome | { kind: "loading"; beginning?: ReplayBeginning; c
 
 /** The replay of `documentId` while mounted; nothing more is read once the session ends here. */
 export function useReplay(documentId: string, session: SessionMark | null, submitted?: ReceiptScope & { revision: number }) {
-  // The last answer and the reading it answers; any other reading is still loading.
-  const [read, setRead] = useState<{ key: string; outcome: ReplayOutcome } | null>(null);
-  // Kept apart from the answer, so the first part of a record can never stand for the checked whole.
-  const [early, setEarly] = useState<{ key: string; beginning: ReplayBeginning } | null>(null);
-  const [checked, setChecked] = useState<{ key: string; checking: ReplayChecking } | null>(null);
   const [ended, setEnded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const watchRef = useRef<SessionWatch | null>(null);
@@ -66,7 +61,14 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
   const current = useCallback(() => !(watchRef.current?.ended() ?? false), []);
   const revision = submitted?.revision;
   const studentAssignment = submitted?.role === "student" ? submitted.assignmentId : null;
-  const key = JSON.stringify([documentId, attempt, revision, studentAssignment]);
+  // A return to the same session and work is a new read, even if the intervening read never finished.
+  const key = useMemo(() => ({ documentId, tag, attempt, revision, studentAssignment }),
+    [documentId, tag, attempt, revision, studentAssignment]);
+  // The last answer and the reading it answers; any other reading is still loading.
+  const [read, setRead] = useState<{ key: typeof key; outcome: ReplayOutcome } | null>(null);
+  // Kept apart from the answer, so the first part of a record can never stand for the checked whole.
+  const [early, setEarly] = useState<{ key: typeof key; beginning: ReplayBeginning } | null>(null);
+  const [checked, setChecked] = useState<{ key: typeof key; checking: ReplayChecking } | null>(null);
   useEffect(() => {
     if (ended) return;
     let live = true;
@@ -80,7 +82,7 @@ export function useReplay(documentId: string, session: SessionMark | null, submi
       const checking = checkingOf(done, total);
       setChecked((last) => (last?.key === key && last.checking.percent === checking.percent ? last : { key, checking }));
     };
-    const request = revision === undefined ? loadReplay(documentId, current, undefined, showBeginning, progress)
+    const request = revision === undefined ? loadReplay(documentId, () => live && current(), undefined, showBeginning, progress)
       : import("./receipt-read").then(({ readReceiptReplay }) => readReceiptReplay(documentId, revision,
         studentAssignment === null ? { role: "teacher" } : { role: "student", assignmentId: studentAssignment },
         () => live && current(), showBeginning, progress));

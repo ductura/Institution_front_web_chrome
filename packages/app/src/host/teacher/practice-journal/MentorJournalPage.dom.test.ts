@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // WEB-V19-DNEVNIK-MENTOR: the mentor's journal page mounted in jsdom with test doubles for the client.
 // Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +80,7 @@ describe("MentorJournalPage in the browser", () => {
     const d = apiOf({ "practice.placements.get": () => fail(503, "unavailable") });
     await render(d.call);
     const alert = host.querySelector("[role=alert]");
-    expect(alert?.textContent).toContain(t.placementsUnavailable);
+    expect(alert?.textContent).toContain(besideRetry(t.placementsUnavailable));
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
   });
 
@@ -147,18 +148,18 @@ describe("MentorJournalPage in the browser", () => {
   it("says loading failure, no mentorships, and no practice as different things", async () => {
     let d = apiOf({ "practice.placements.get": () => fail(503, "unavailable") });
     await render(d.call);
-    expect(text()).toContain(t.placementsUnavailable);
+    expect(text()).toContain(besideRetry(t.placementsUnavailable));
     expect(text()).not.toContain(t.noPlacements);
     d = apiOf({ "practice.placements.get": () => ok({ placements: [] }) });
     await render(d.call);
     expect(text()).toContain(t.noPlacements);
-    expect(text()).not.toContain(t.placementsUnavailable);
+    expect(text()).not.toContain(besideRetry(t.placementsUnavailable));
     await render(d.call, worksOk([]));
     expect(text()).toContain(t.noMentorships.body);
     expect(host.querySelector('a[href$="/radovi-uz-mentora#zahtjevi"]')?.textContent).toBe(t.requests);
     expect(forms()).toHaveLength(0);
     await render(d.call, (() => (async () => fail(503, "unavailable")) as never) as never);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noMentorships.body);
   });
 
@@ -166,7 +167,7 @@ describe("MentorJournalPage in the browser", () => {
     let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => fail(503, "unavailable") });
     await render(d.call);
     await openFirst();
-    expect(text()).toContain(t.entriesUnavailable);
+    expect(text()).toContain(besideRetry(t.entriesUnavailable));
     expect(text()).not.toContain(t.noEntries);
     expect(text()).not.toContain(t.signSubmit);
     d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => fail(404, "not_found") });

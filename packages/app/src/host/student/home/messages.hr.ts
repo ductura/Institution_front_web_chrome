@@ -19,6 +19,8 @@ export const homeText = {
     sameWeek: "u istom tjednu",
     twoDays: "u dva dana",
     markDue: "{title}, rok {date}",
+    /** How much of a started work is written, after its deadline. */
+    markWords: "napisano {n} od {goal} riječi",
     markSent: "{title}, predano, rok {date}",
     tabs: { open: "Za predaju", sent: "Predano", draft: "Skice" },
     tabsLabel: "Prikaz zadataka",
@@ -33,6 +35,7 @@ export const homeText = {
     draftCourse: "Skica bez zadatka",
     endLate: "rok je prošao",
     endToday: "danas",
+    planToday: "Danas: {step}",
     endTomorrow: "sutra",
     endDays: "za {n}",
     onRevision: "Na doradi",
@@ -100,6 +103,26 @@ export const homeText = {
     // STE-ZAD-2: the mark of a task not shown before, the line for the hidden submitted works and the own order.
     doneForms: ["gotov", "gotova", "gotovih"] as readonly [string, string, string],
     moved: "{title} je sada na mjestu {n} od {total}.",
+    // STE-ZAD-1: the filter of the open tasks and the window of the instructions.
+    filterLabel: "Koji zadaci",
+    thisWeek: "Samo ovaj tjedan",
+    every: "Sve",
+    noneThisWeek: "Ovaj tjedan nema roka koji čeka.",
+    showEvery: "Prikaži sve",
+    openInstructions: "Otvori upute", moreAbout: "Više o zadatku", lessAbout: "Manje o zadatku",
+    instructionsFor: "Upute: {title}",
+    // STE-ZAD-2: "Novo", the hidden submitted works and the own order.
+    fresh: "Novo",
+    hideDone: "Sakrij gotove",
+    showDone: "Prikaži",
+    arrange: "Poredaj",
+    arranged: "Gotovo",
+    arrangeHint: "Povuci za ručku ili koristi strelice. Redoslijed ostaje na ovom uređaju.",
+    ownOrder: "Tvoj redoslijed",
+    byDue: "Vrati po roku",
+    handle: "Premjesti: {title}",
+    moveUp: "Pomakni gore: {title}",
+    moveDown: "Pomakni dolje: {title}",
     showMatches: "Prikaži rezultate ({count})",
     deadlineForms: ["rok", "roka", "rokova"] as readonly [string, string, string],
     // DIZ-ZADACI-STATUS: above the list while the work states are not known.
@@ -208,6 +231,38 @@ export const homeText = {
       cancel: "Odustani",
       close: "Zatvori",
       note: "Termin ne mijenja rok.",
+    },
+    // Days for writing that the server works out from the deadline and the word goal.
+    propose: {
+      heading: "Prijedlog dana za pisanje",
+      left: "{title}: još {left} do {goal}, rok {due}",
+      start: "{title}: cilj je {goal}, rok {due}",
+      day: "do {words}",
+      onDay: "Prijedlog",
+      add: "Dodaj u plan",
+      later: "Ne sada",
+      added: "Dani su dodani u plan zadatka. Plan ne mijenja rok.",
+    },
+    // STE-TJE-2: moving a step to another day, and the week on paper.
+    move: {
+      handle: "Premjesti korak na drugi dan: {text}",
+      open: "Prebaci",
+      openFor: "Prebaci korak: {text}",
+      tomorrow: "Na sutra",
+      spread: "Rasporedi do roka",
+      moved: "Korak „{text}” je prebačen: {day}. Rok se ne mijenja.",
+      spreadDone: "Koraci zadatka „{title}” raspoređeni su do roka. Rok se ne mijenja.",
+      print: "Ispiši tjedan",
+    },
+    // Unfinished steps of the plan whose day has passed.
+    leftover: {
+      heading: "Koraci s prošlih dana",
+      body: "Označite što je gotovo, a ostalo prebacite na dane do roka.",
+      of: "{title}, {day}",
+      more: "i još {count}",
+      stepForms: ["korak", "koraka", "koraka"],
+      move: "Prebaci na sljedeće dane",
+      moved: "Koraci su prebačeni na sljedeće dane. Plan ne mijenja rok.",
     },
     weekOf: "Tjedan {title}",
     // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.

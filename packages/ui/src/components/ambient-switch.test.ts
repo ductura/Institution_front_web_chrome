@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-// VIZ-STAKLO 5/5: the light fields lie on the ground behind every screen (Figma
-// ambient 228:260-262 on the ground 6:158), and every choice of a few is the glass
+// Look A (Daniel 26. 12. 2026.): every screen stands on the editor's one calm ground, with no
+// light fields on it (they came with VIZ-STAKLO 5/5), and every choice of a few is the glass
 // switch (Figma Prekidač 229:105287, `.segmented`): a faint pill, the open choice a
 // brighter pill in full ink.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -12,6 +12,8 @@ const GLOBALS = read("../tokens/globals.css");
 const SEG = read("./segmented/SegmentedControl.module.css");
 const BUTTON = read("./Button.module.css");
 const SIDE = read("./side-shell/SideShell.module.css");
+const APPEARANCE = read("../../../app/src/host/settings/display/appearance-settings.css");
+const EDITOR = read("../../../app/src/host/editor/shell/prototype-look.css");
 const STEP = read("../submission-step/submission-step.module.css");
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -44,13 +46,36 @@ function contrast(a: number[], b: number[]): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-describe("the light fields lie on the ground (VIZ-STAKLO 5/5)", () => {
+describe("one calm ground on every screen (look A)", () => {
   it("keeps the editor's frame on the prototype's flat ground (ED-CIJELI: editor.css body)", () => {
     const editor = decls(read("../../../../src/components/editor/layout/Layout.module.css"), ".app");
     expect(value(editor, "background")).toBe("var(--ground)");
   });
 
-  it("paints the body and the side shell with the ambient over the ground, fixed", () => {
+  it("is the editor's ground in the dark theme", () => {
+    const editor = value(decls(EDITOR, ':root[data-editor-look]:not([data-theme="light"])'), "--ground");
+    expect(value(decls(APPEARANCE, 'html:root:not([data-theme="light"])'), "--ground")).toBe(editor);
+  });
+
+  it("lays no light fields and no sheet over it, in either theme", () => {
+    for (const theme of [":root", ':root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),\n:root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))'])
+      expect(value(decls(LAYER, theme), "--ambient")).toBe("linear-gradient(transparent, transparent)");
+    expect(value(decls(APPEARANCE, "html:root, html:root body, html:root [data-shell-role]"), "--ambient")).toBe("none");
+    for (const shell of ['html:root:not([data-theme="light"]) [data-shell-role][data-ready]::before',
+      'html:root[data-theme="light"] :is([data-shell-role="student"], [data-shell-role="teacher"])[data-ready]::before'])
+      expect(value(decls(APPEARANCE, shell), "content")).toBe("none");
+  });
+
+  it("keeps the ground the rail and the phone header were drawn on under them, and only there", () => {
+    const dark = 'html:root:not([data-theme="light"], [data-editor-look]) [data-shell-role]';
+    expect(value(decls(APPEARANCE, dark), "background"))
+      .toBe("linear-gradient(#202020, #202020) 0 0 / var(--rail-w) 100% no-repeat fixed, var(--ground)");
+    const backing = decls(APPEARANCE, `${dark}::after`);
+    expect(value(backing, "background")).toBe("#202020");
+    expect(value(backing, "grid-area")).toBe(value(decls(APPEARANCE, `${dark} > aside`), "grid-area"));
+  });
+
+  it("paints the body and the side shell with that ground, fixed", () => {
     const body = decls(LAYER, "body:not(:has(#prijava-kartica, #pocetna-naslov))");
     expect(value(body, "background")).toBe("var(--ambient), var(--ground)");
     expect(value(body, "background-attachment")).toBe("fixed");
@@ -59,7 +84,7 @@ describe("the light fields lie on the ground (VIZ-STAKLO 5/5)", () => {
     expect(value(shell, "background-attachment")).toBe("fixed");
   });
 
-  it("turns the light fields off with reduced transparency", () => {
+  it("keeps the ground plain with reduced transparency", () => {
     const at = LAYER.indexOf("@media (prefers-reduced-transparency: reduce)");
     expect(LAYER.slice(at, LAYER.indexOf("\n}\n", at))).toContain("--ambient: linear-gradient(transparent, transparent);");
   });
@@ -119,5 +144,21 @@ describe("every choice of a few is the glass switch (VIZ-STAKLO 5/5)", () => {
     const pressed = over(ink, 0.08, pill);
     expect(contrast(rgb(value(root, "--ink-3")), pill)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(ink, pressed)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("the page of look A in the dark theme", () => {
+  const ground = value(decls(APPEARANCE, 'html:root:not([data-theme="light"])'), "--ground");
+  const page = decls(APPEARANCE, ':where(html:root:not([data-theme="light"], [data-editor-look], [data-display-contrast="more"])\n  :is([data-shell-role="student"], [data-shell-role="teacher"]) [data-page="true"]:not(:has([data-overview])))');
+  const surfaces = [ground, ...["--card", "--chrome", "--raised", "--hover", "--selected", "--well", "--field"].map((name) => value(page, name))];
+
+  it("reads on every one of its surfaces (WCAG AA), the gold as text too", () => {
+    for (const name of ["--ink", "--ink-2", "--ink-3", "--ink-muted", "--accent", "--accent-hover"])
+      for (const surface of surfaces) expect(contrast(rgb(value(page, name)), rgb(surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgb(value(page, "--accent-ink")), rgb(value(page, "--accent")))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("shows the edge of a field at 3:1", () => {
+    for (const surface of surfaces) expect(contrast(rgb(value(page, "--field-rule")), rgb(surface)), surface).toBeGreaterThanOrEqual(3);
   });
 });

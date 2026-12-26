@@ -46,7 +46,12 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await expect(origin.getByRole("link")).toHaveCount(6);
     await expect(origin.getByRole("link", { name: /^2\. Teorijski okvir 485 riječi, Zalijepljeno u 1 odlomku$/ })).toHaveAttribute("href", /iz=summary&odlomak=44444444-/);
     const talk = page.getByRole("region", { name: "Za razgovor" });
-    await expect(talk.getByRole("listitem")).toHaveText(["Uvezena datotekaSesija 3, 24. 10.", "Zalijepljeno 900 znakovaSesija 4, 2. 11.", "Tekst iz AI pomoćnikaSesija 6, 9. 11.", "Zalijepljeno 900 znakovaSesija 9, 22. 11.", /U uvodu su bilješke s predavanja\.”26\. 11\.$/]);
+    await expect(talk.getByRole("listitem")).toHaveText([
+      "Uvezena datotekaPotraži sesijuSesija 3, 24. 10.",
+      "Zalijepljeno 1170 znakovaPrikaži promjenuSesija 4, 2. 11.",
+      "Tekst iz AI pomoćnikaPotraži sesijuSesija 6, 9. 11.",
+      "Zalijepljeno 900 znakovaPotraži sesijuSesija 9, 22. 11.",
+      /U uvodu su bilješke s predavanja\.”26\. 11\.$/]);
     await expect(page.getByRole("list", { name: "Pokazatelji rada" }).getByRole("listitem")).toHaveText([/^2\.030riječi, traži se 1\.500 do 2\.500$/, /^12 h 45 minpisanja, 11 sesija$/, /^12 od 14/, /oblik rada, Lekta$/, /^Cjelovit/]);
     await page.getByText("Svi podaci", { exact: true }).click();
     await page.getByText("Udio rada", { exact: true }).first().click();
@@ -59,6 +64,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const paste = await lines.nth(1).getAttribute("href");
     expect(paste).toMatch(/reprodukcija\?iz=summary&promjena=[1-9]\d*$/);
     await expect(lines.first()).toHaveAttribute("href", /&mjesto=2026-10-24T/);
+    await expect(lines.nth(3)).toHaveAttribute("href", /&mjesto=2026-11-22T/);
     const link = await region.getByRole("link", { name: "Pokreni ovu sesiju" }).getAttribute("href");
     await page.goto(link!);
     await expect(page.locator("[data-rp-window]").getByLabel("Položaj u zapisu")).toHaveValue(/promjena=(\d+)/.exec(link!)![1]!);

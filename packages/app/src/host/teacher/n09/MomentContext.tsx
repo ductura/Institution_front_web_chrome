@@ -1,18 +1,18 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { momentMessages as m } from "./moment.messages.hr";
 import { momentWindow, recordGaps, WINDOW_SIZES, type MomentRow } from "./moment-window";
 import { excerpt, type ChangeGroup } from "./panel-model";
 import { panelMessages as pm } from "./panel.messages.hr";
-import type { Histories } from "./video";
 import css from "./Explore.module.css";
 
 /** The changes around the chosen one, from the whole record: the filters of the list never narrow them. */
-export function MomentContext({ groups, histories, step, title, onPick }: {
-  groups: readonly ChangeGroup[]; histories: Histories; step: number;
+export function MomentContext({ groups, boundaries, step, title, evidence, onPick }: {
+  groups: readonly ChangeGroup[]; boundaries: readonly { beforeIndex: number }[]; step: number;
+  evidence: (group: ChangeGroup) => ReactNode;
   title: (group: ChangeGroup) => string; onPick: (index: number) => void;
 }) {
   const [level, setLevel] = useState(0);
-  const gaps = useMemo(() => recordGaps(histories), [histories]);
+  const gaps = useMemo(() => recordGaps(boundaries), [boundaries]);
   const around = useMemo(() => momentWindow(groups, gaps, step, WINDOW_SIZES[level]!), [groups, gaps, step, level]);
   // The chosen row becomes the moment itself, so the focus goes there instead of getting lost with its button.
   const moment = useRef<HTMLLIElement>(null);
@@ -30,6 +30,7 @@ export function MomentContext({ groups, histories, step, title, onPick }: {
     : <li key={item.group.first}><button type="button" onClick={() => { picked.current = true; onPick(item.group.last); }}>
       <span>{item.group.session !== null && pm.session(item.group.session)} <small>{pm.range(item.group.first, item.group.last)}</small></span>
       <strong>{title(item.group)}</strong> <span>{excerpt(item.group.inserted || item.group.removed, 74)}</span>
+      {evidence(item.group)}
     </button></li>;
   return <Fragment>
     <h4 className={css.aroundTitle} id="rp-around-title">{m.title}</h4>

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RevisionRequest } from "../../../../../../src/client/revision-requests";
 import type { WorkMessage } from "../../../../../../src/client/work-messages";
+import { mentorHelpHr } from "./mentor-help-messages.hr";
 import { MentorMount } from "./MentorMount";
 import { abstractWords, consentOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workStateOf } from "./mentor-mount";
 
@@ -105,6 +106,15 @@ describe("abstractWords", () => {
 });
 
 describe("MentorMount", () => {
+  it("offers a help preview only with both the assignment and work, without exposing a question on mount", () => {
+    const html = (assignmentId: string, documentId: string) =>
+      renderToStaticMarkup(createElement(MentorMount, { assignmentId, documentId, submitted: false, editor: null }));
+    expect(html("task", "work")).toContain(mentorHelpHr.title);
+    expect(html("task", "work")).not.toContain(mentorHelpHr.question);
+    expect(html("", "work")).not.toContain(mentorHelpHr.title);
+    expect(html("task", "")).not.toContain(mentorHelpHr.title);
+  });
+
   it("draws the whole card while reading, with the consultations inside", () => {
     const html = renderToStaticMarkup(createElement(MentorMount, { documentId: "izmisljeni-dokument-1", submitted: false, editor: null }));
     expect(html).toContain("data-mentor-card");

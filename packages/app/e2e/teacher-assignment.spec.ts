@@ -93,7 +93,7 @@ test("course read failure is visible and retry loads the course list", async ({ 
     return route.fulfill({ status: 503, json: { code: "unavailable" } });
   });
   await page.goto(newPath);
-  await expect(page.getByRole("alert").filter({ hasText: existingCourse.unavailable })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: existingCourse.unavailable.replace(/ Pokušajte ponovno\.$/, "") })).toBeVisible();
   await page.getByRole("button", { name: messagesHr.teacherCourses.retry }).click();
   const picker = page.getByRole("combobox", { name: wizard.choose });
   await expect(picker).toBeVisible();
@@ -186,7 +186,7 @@ for (const { name, path, api, unavailable } of [
     await teacherSession(page);
     await page.route(api, (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
     await page.goto(path);
-    await expect(page.getByRole("alert").filter({ hasText: unavailable })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: unavailable.replace(/ Pokušajte ponovno\.$/, "") })).toBeVisible();
     await expect(page.getByRole("button", { name: messagesHr.teacherCourses.retry })).toBeVisible();
   });
 }

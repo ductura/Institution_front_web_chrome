@@ -9,8 +9,8 @@ const touch = "(max-width: 640px), (pointer: coarse)";
 const look = parseCss(readFileSync(new URL("../look/look.module.css", import.meta.url), "utf8"));
 const phone = "(max-width:640.98px)";
 
-it("marks the pressed view of the works by its ink and a line under it, not by a colour alone", () => {
-  expect(computed(look, ".tabs button[aria-pressed=true]")).toMatchObject({ color: "var(--ink)", "border-color": "var(--ink)", "font-weight": "600" });
+it("marks the pressed view of the works by its ink and a gold line under it (look A), not by a colour alone", () => {
+  expect(computed(look, ".tabs button[aria-pressed=true]")).toMatchObject({ color: "var(--ink)", "border-color": "var(--accent)", "font-weight": "600" });
 });
 
 it("gives the display choices of the works a finger's height on a phone", () => {

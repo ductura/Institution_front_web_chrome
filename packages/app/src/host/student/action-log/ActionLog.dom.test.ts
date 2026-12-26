@@ -53,7 +53,7 @@ describe("ActionLog", () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { entries: [entry(2, { action: "sessions_viewed" })], next: null } });
     await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === t.more)!.click());
     expect(call.mock.calls[1]![1].query.after).toBe("5");
-    expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(host.querySelectorAll("li")).toHaveLength(2);
     expect(host.textContent).toContain("Pregledane vaše sesije pisanja");
   });
   it("a signed-out answer sends the student to sign in", async () => {

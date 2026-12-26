@@ -24,6 +24,8 @@ import look from "../look/look.module.css";
 import { AnnouncementList } from "./AnnouncementList";
 import { hoursLabel, numberHr, readCourseLiterature, readCoursePage, type CourseAssignment, type CourseHeader, type CoursePageRead, type LiteratureItem } from "./courseRead";
 import { factsLine, type Returns } from "./course-tasks";
+import { CourseMarks } from "./CourseMarks";
+import { CourseMentors } from "./CourseMentors";
 import { CourseRules } from "./CourseRules";
 import { CourseTasks } from "./CourseTasks";
 import { coursesText, coursePageText as t } from "./messages.hr";
@@ -31,6 +33,7 @@ import { yearLabel } from "./model";
 import { syllabusText } from "./syllabus/messages.hr";
 import { Syllabus } from "./syllabus/Syllabus";
 import { usePendingReturns } from "./useCourseRevisions";
+import { useStudyMarks } from "./study-marks";
 import { weeklyPlanText } from "./weekly-plan/messages.hr";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
 import styles from "./CourseSections.module.css";
@@ -130,6 +133,15 @@ function Index({ name, sections }: { name: string; sections: readonly Section[] 
   );
 }
 
+/** One line for all that the teacher has not published yet, in place of an empty section for each. */
+function NotYet({ parts }: { parts: readonly (string | false)[] }) {
+  const missing = parts.filter((part) => part !== false);
+  if (missing.length === 0) return null;
+  const last = missing.at(-1)!;
+  const list = missing.length === 1 ? last : `${missing.slice(0, -1).join(", ")} ${t.notYet.nor} ${last}`;
+  return <p className={`${styles.line} ${look.quiet}`} data-testid="jos-nije-objavljeno">{t.notYet.text.replace("{list}", list)}</p>;
+}
+
 type LinkKey = keyof CourseHeader["links"];
 
 function Links({ links }: { links: CourseHeader["links"] }) {
@@ -166,12 +178,15 @@ function CourseDetail({ courseId }: { courseId: string }) {
   const [hasPlan, setHasPlan] = useState(false);
   const [hasMaterials, setHasMaterials] = useState(false);
   const [hasSyllabus, setHasSyllabus] = useState(false);
+  const [noPlan, setNoPlan] = useState(false);
+  const [noSyllabus, setNoSyllabus] = useState(false);
   const [read, retry] = useCoursePage(courseId);
   const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
   const now = useHomeClock() ?? Date.now();
-  const slot = ready === null ? 0 : courseSlot(ready.course.name);
+  const marks = useStudyMarks();
+  const slot = ready === null ? 0 : marks.colors[courseId] ?? courseSlot(ready.course.name);
   const assignments = ready?.assignments;
   const returned = assignments?.some((a) => a.workState === "returned") === true;
   const answer = usePendingReturns(returned && assignments ? assignments : null);
@@ -190,13 +205,14 @@ function CourseDetail({ courseId }: { courseId: string }) {
     hasPlan && { id: "kolegij-tjedni-plan", label: weeklyPlanText.title },
     hasMaterials && { id: "kolegij-materijali", label: weeklyPlanText.materials },
     hasSyllabus && { id: "kolegij-silabus", label: syllabusText.title },
-    { id: "kolegij-polaganje", label: t.passing },
+    { id: "kolegij-nastavnici", label: t.teachers },
+    ready.passingRules !== null && { id: "kolegij-polaganje", label: t.passing },
     literature.length > 0 && { id: "kolegij-literatura", label: t.literature },
     Object.values(ready.course.links).some((link) => link !== null) && { id: LINKS, label: t.more },
   ].filter((one) => one !== false);
   if (read?.kind === "denied") return <div className="page"><StudentDenied base={base} here={here} /></div>;
   return (
-    <LookPage title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/student/moji-kolegiji"), label: t.back }}
+    <LookPage title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/student/moji-kolegiji"), label: t.back, inBar: true }}
       sub={ready === null ? undefined : factsLine([ready.course.semester === null ? null : t.semester[ready.course.semester], yearLabel(ready.course.academicYear)])}>
       {ready !== null ? null : (
         <div className={look.state}>
@@ -212,7 +228,8 @@ function CourseDetail({ courseId }: { courseId: string }) {
         </div>
       )}
       {ready === null ? null : (
-        <div className={styles.course}>
+        <div className={styles.course} data-slot={slot}>
+          <CourseMarks courseId={courseId} own={courseSlot(ready.course.name)} />
           <CourseTasks courseId={courseId} assignments={ready.assignments} returns={returns} settled={!returned || answer !== null} slot={slot} now={now} base={base}>
             <AnnouncementList role="student" courseId={courseId} />
           </CourseTasks>
@@ -224,10 +241,12 @@ function CourseDetail({ courseId }: { courseId: string }) {
             </div>
           </aside>
           <div className={styles.rest}>
-            <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} now={now} />
-            <Syllabus courseId={courseId} onPublished={setHasSyllabus} />
-            <CourseRules rules={ready.passingRules} slot={slot} />
+            <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onEmpty={setNoPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} now={now} />
+            <Syllabus courseId={courseId} onPublished={setHasSyllabus} onEmpty={setNoSyllabus} />
+            <CourseMentors holder={ready.course.holder} assignments={ready.assignments} />
+            {ready.passingRules === null ? null : <CourseRules rules={ready.passingRules} slot={slot} />}
             {literature.length === 0 ? null : <Literature items={literature} />}
+            <NotYet parts={[noPlan && t.notYet.plan, noSyllabus && t.notYet.syllabus, ready.passingRules === null && t.notYet.passing]} />
           </div>
         </div>
       )}

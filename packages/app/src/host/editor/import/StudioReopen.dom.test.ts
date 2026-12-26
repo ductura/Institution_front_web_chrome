@@ -15,6 +15,10 @@ import codec from "./studio-codec.js";
 import { captureStudioTarget } from "./studio-insert";
 import { loadStudioResume, saveStudioResume, studioResumeKey } from "./studio-resume";
 
+// R-139: the naming of the earlier state has its own tests; here only the Studio requests are counted.
+vi.mock("../../../../../../src/client/time-machine.ts", () => ({ postTimeMachineCheckpoint: async () => ({ kind: "saved", revision: 1 }) }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalUnconfirmed: () => ({ unconfirmed: false, now: () => false, edits: () => 0 }) }));
+
 const documentId = "33333333-3333-4333-8333-333333333333";
 const assignmentId = "44444444-4444-4444-8444-444444444444";
 const studentId = "55555555-5555-4555-8555-555555555555";

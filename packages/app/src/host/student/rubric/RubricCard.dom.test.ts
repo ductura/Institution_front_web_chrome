@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V17-RUBRIC-STUDENT: the card mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +39,7 @@ describe("RubricCard", () => {
   it("loading, unavailable (with a retry that reads again), empty and not found are different states", async () => {
     api.mockResolvedValueOnce({ ok: false, status: 503, code: "unavailable" });
     await mount();
-    expect(host.querySelector("[data-testid=rubric-state] [role=alert]")?.textContent).toBe(t.unavailable);
+    expect(host.querySelector("[data-testid=rubric-state] [role=alert]")?.textContent).toBe(besideRetry(t.unavailable));
     expect(host.querySelector("[data-testid=rubric-state] button")?.textContent).toBe(t.retry);
     api.mockResolvedValueOnce({ ok: true, status: 200, body: BODY });
     await act(async () => { (host.querySelector("button") as HTMLButtonElement).click(); });

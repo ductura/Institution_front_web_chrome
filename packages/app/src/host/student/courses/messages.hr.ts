@@ -108,6 +108,26 @@ export const coursePageText = {
   sourceTeacherNoDate: "Osnovni podaci od nastavnika.",
   // DIZ-KOLEGIJ-STRANICA: nothing imported yet, so the header says so instead of standing empty.
   factsEmpty: "Osnovni podaci kolegija (ECTS, status, nositelj i nastava) još nisu stigli iz ISVU-a.",
+  // STE-KOL-2: kept in this browser only.
+  marks: "Moje oznake kolegija",
+  star: "Označi zvjezdicom",
+  starred: "Označen zvjezdicom",
+  color: "Boja kolegija",
+  colorChosen: "Boja: {name}",
+  colorDefault: "Zadana boja",
+  colors: ["Ljubičasta", "Zelena", "Oker", "Plava", "Ružičasta", "Maslinasta"] as readonly string[],
+  marksNote: "Vidite ih samo Vi. Ostaju spremljene na uređaju, u ovom pregledniku.",
+  // STE-KOL-1.
+  teachers: "Nastavnici i konzultacije",
+  teachersNoHolder: "Nositelj kolegija još nije upisan.",
+  teachersLoading: "Učitavanje radova za konzultacije",
+  teachersError: "Radovi za konzultacije trenutačno nisu dostupni.",
+  teachersEmpty: "Konzultacije se rezerviraju uz započet rad. U ovom kolegiju još nema započetog rada.",
+  book: "Rezerviraj",
+  slots: "Termini",
+  bookNamed: "{action}: {title}",
+  consultTitle: "Konzultacije: {title}",
+  consultLoading: "Učitavanje termina",
   tasks: "Moji zadaci",
   tasksDone: "Predano {n} od {total}",
   noTasks: "U ovom kolegiju zasad nema zadatka.",
@@ -122,6 +142,8 @@ export const coursePageText = {
   // DIZ-KOLEGIJ-STRANICA: the same name as the teacher's „Elementi provjere”.
   elements: "Elementi provjere",
   passingEmpty: "Nositelj kolegija još nije upisao kako se kolegij polaže. Kad ga upiše, ovdje ćete vidjeti elemente provjere, uvjete i ljestvicu ocjena.",
+  // Daniel 26. 12.: one line for the parts the teacher has not published yet.
+  notYet: { text: "Nastavnik još nije objavio {list}.", nor: "ni", plan: "tjedni plan nastave", syllabus: "silabus", passing: "način polaganja" },
   element: "Element",
   noThreshold: "nema",
   total: "Ukupno",

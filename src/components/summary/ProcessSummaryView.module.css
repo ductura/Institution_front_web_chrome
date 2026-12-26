@@ -31,10 +31,6 @@
   font-weight: 600;
 }
 
-.head .note {
-  margin-left: auto;
-}
-
 .note {
   margin: 0;
   font-size: 12px;
@@ -99,3 +95,25 @@
     font-size: 13px;
   }
 }
+
+.perspective {
+  display: flex;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.perspective > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.perspective button {
+  cursor: pointer;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+.perspective button[aria-pressed="true"] { border-color: currentColor; text-decoration: underline; text-underline-offset: 3px; }
+.perspective p { flex: 1 1 240px; margin: 0; }

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight } from "./Calm";
+import { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, RowAction } from "./Calm";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +42,48 @@ describe("CalmFilters", () => {
     expect(num.style.getPropertyValue("--calm-n")).toBe("4");
     act(() => buttons[0]?.click());
     expect(onChange).toHaveBeenCalledWith("all");
+  });
+
+  it("puts the sort at the end of the line, outside the group of views", () => {
+    const el = mount(<CalmFilters label="Prikaz" value="all" onChange={() => undefined} end="Po roku" filters={[{ value: "all", label: "Sve", count: 4 }]} />);
+    expect(el.querySelector('[role="group"]')?.textContent).not.toContain("Po roku");
+    expect(el.firstElementChild?.lastElementChild?.textContent).toBe("Po roku");
+  });
+});
+
+describe("CalmFilters without a count", () => {
+  it("shows the word alone while the count is not known, with no zero and no dash", () => {
+    const el = mount(<CalmFilters label="Prikaz" value="all" onChange={() => undefined} filters={[{ value: "all", label: "Sve" }, { value: "late", label: "Kasni", count: 0 }]} />);
+    expect([...el.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sve", "Kasni, 0"]);
+  });
+});
+
+describe("RowAction", () => {
+  it("is a link where it leads somewhere and a button where it does something, with a decorative arrow", () => {
+    const onClick = vi.fn();
+    const el = mount(<><RowAction href="/rad" label="Otvori rad Esej">Otvori</RowAction><RowAction onClick={onClick}>Pokušaj ponovno</RowAction></>);
+    const link = el.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/rad");
+    expect(link?.getAttribute("aria-label")).toBe("Otvori rad Esej");
+    expect(link?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    const button = el.querySelector("button");
+    expect(button?.type).toBe("button");
+    expect(button?.textContent).toBe("Pokušaj ponovno");
+    act(() => button?.click());
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while it is busy but keeps the focus, and is no link when disabled", () => {
+    const onClick = vi.fn();
+    const el = mount(<><RowAction busy onClick={onClick}>Pokušaj ponovno</RowAction><RowAction disabled href="/rad">Otvori</RowAction></>);
+    const [busy, disabled] = [...el.querySelectorAll("button")];
+    busy?.focus();
+    act(() => busy?.click());
+    expect(onClick).not.toHaveBeenCalled();
+    expect(busy?.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(busy);
+    expect(disabled?.disabled).toBe(true);
+    expect(el.querySelector("a")).toBeNull();
   });
 });
 
@@ -89,6 +131,13 @@ describe("CalmRows and CalmRow", () => {
     expect(full?.hasAttribute("data-trail")).toBe(true);
     expect(full?.querySelector("a")?.textContent).toBe("Nastavi");
     expect(full?.textContent).toContain("Upute");
+  });
+});
+
+describe("CalmRows in look A", () => {
+  it("marks the list, and only when asked", () => {
+    const el = mount(<><CalmRows line><CalmRow title="Esej" /></CalmRows><CalmRows><CalmRow title="Esej" /></CalmRows></>);
+    expect([...el.querySelectorAll("ul")].map((list) => list.hasAttribute("data-line"))).toEqual([true, false]);
   });
 });
 
