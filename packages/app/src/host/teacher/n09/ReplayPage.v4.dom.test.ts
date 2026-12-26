@@ -236,6 +236,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(right()).toContain("AB");
     expect(right()).not.toContain("ABC");
     expect(second!.value).toBe(resumed ? "" : "1");
+    expect(controls.textContent?.includes(cm.explanation)).toBe(!resumed);
     if (resumed) expect(second!.selectedOptions[0]!.textContent).toBe("Prije promjene 2");
     else expect(controls.textContent).toContain(cm.same);
     expect(controls.textContent?.includes(cm.gap)).toBe(resumed);
