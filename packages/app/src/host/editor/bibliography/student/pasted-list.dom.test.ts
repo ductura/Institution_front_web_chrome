@@ -435,3 +435,52 @@ it("keeps grouped, nested, formatted and bibliography matches for manual review 
   }
   expect(editor.state.doc).toBe(original);
 });
+
+it("does not offer a link when a duplicate title hides a different author with the same surname", async () => {
+  const { host, editor, click, paste } = await mount();
+  const other = book.replace("A.", "B.").replace("Nakladnik", "Drugi");
+  await paste([book, other].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.duplicate);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).not.toContain(t.inspectLink);
+  expect(host.textContent).not.toContain(t.showPossible);
+  expect(editor.state.doc.textContent).toBe(text);
+});
+
+it("keeps a unique citation linkable when the same entry is pasted twice", () => {
+  const rows = previewList([book, book].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ matches: 1, ambiguous: false });
+  expect(rows[1]).toMatchObject({ problem: "duplicate" });
+});
+
+it("counts the byline of a skipped title against other entries even when the title already exists", () => {
+  const existing = { year: 2022, title: "Ogledna knjiga", authors: [{ kind: "person", family: "Drugi", given: "Ivo" }] };
+  const rows = previewList([book, article].join("\n"), [existing], text, uuid)!;
+  expect(rows[0]).toMatchObject({ problem: "duplicate" });
+  expect(rows[1]).toMatchObject({ matches: 1, ambiguous: true });
+});
+
+it("keeps nested matches after an inline citation for navigation only, then allows a standalone match", async () => {
+  const id = uuid();
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [{
+    id, type: "book", year: 2020, title: "Ogled", authors: [{ kind: "organization", name: "Institut" }],
+    place: "Grad", publisher: "Naklada",
+  }] }, content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [
+    { type: "text", text: "(usp. " }, { type: "citation", attrs: { sourceId: id } },
+    { type: "text", text: " i (Primjer, 2022)). Zatim (Primjer, 2022: 3)." },
+  ] }] });
+  editor.registerPlugin(citationLabelPlugin(() => citationStyleOf(DEFAULT_STYLE_ID)!));
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022)");
+  expect(host.textContent).toContain(t.showPossible);
+  expect(host.textContent).not.toContain(t.inspectLink);
+  await click(t.nextPossible);
+  expect(host.querySelector("mark")?.textContent).toBe("(Primjer, 2022: 3)");
+  await click(t.inspectLink);
+  await click(t.linkConfirm);
+  expect(editor.state.doc.firstChild!.child(2).text).toBe(" i (Primjer, 2022)). Zatim ");
+  expect(editor.state.doc.firstChild!.child(3).attrs.locator).toBe("3");
+});

@@ -103,18 +103,13 @@ function citationPositions(work: string | Node) {
   work.descendants((node, pos, parent, index) => {
     const canLink = parent === work && node.type.name === "paragraph" && (references < 0 || index < references);
     if (!node.isTextblock) return;
-    let run = "";
-    let start = 0;
-    node.forEach((child, offset) => {
-      if (child.isText) {
-        if (!run) start = pos + 1 + offset;
-        run += child.text;
-      } else {
-        scan(run, start, canLink);
-        run = "";
-      }
+    // Keep parenthesis depth across inline objects. A placeholder cannot match
+    // a citation member, and its width preserves the original ProseMirror offsets.
+    let text = "";
+    node.forEach((child) => {
+      text += child.isText ? child.text! : "\uFFFC".repeat(child.nodeSize);
     });
-    scan(run, start, canLink);
+    scan(text, pos + 1, canLink);
     return false;
   });
   return positions;
@@ -129,7 +124,7 @@ export function previewList(text: string, existing: readonly Source[], work: str
   }
   const seen = new Set(existing.map(titleKey));
   const positions = citationPositions(work);
-  const authors = new Map<string, number>();
+  const authors = new Map<string, Set<string>>();
   function sourceKey(entry: Source) {
     if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
     const names = entry.authors.map((person) => person?.family ?? person?.name);
@@ -140,7 +135,13 @@ export function previewList(text: string, existing: readonly Source[], work: str
   }
   function countAuthor(entry: Source) {
     const key = sourceKey(entry);
-    authors.set(key, (authors.get(key) ?? 0) + 1);
+    if (!key || !Array.isArray(entry.authors)) return;
+    // The title check may skip a distinct byline. Count it for ambiguity,
+    // but do not count a repeated paste of the same title and authors twice.
+    const works = authors.get(key) ?? new Set<string>();
+    const byline = entry.authors.map((p) => [p.family, p.given, p.name]);
+    works.add(normalize(JSON.stringify([titleKey(entry), byline])));
+    authors.set(key, works);
   }
   existing.forEach(countAuthor);
   const rows: ListRow[] = lines.map((line) => {
@@ -149,14 +150,14 @@ export function previewList(text: string, existing: readonly Source[], work: str
     const source = toDocumentSource(record, newId(), "");
     if (!source) return { line, problem: "invalid" };
     const title = titleKey(source);
+    countAuthor(source);
     if (seen.has(title)) return { line, problem: "duplicate" };
     seen.add(title);
-    countAuthor(source);
     const hits = positions.get(sourceKey(source)) ?? [];
     return { line, source, matches: hits.length, positions: hits, ambiguous: false };
   });
   for (const row of rows) {
-    if ("source" in row) row.ambiguous = (authors.get(sourceKey(row.source)) ?? 0) > 1;
+    if ("source" in row) row.ambiguous = (authors.get(sourceKey(row.source))?.size ?? 0) > 1;
   }
   return rows;
 }
