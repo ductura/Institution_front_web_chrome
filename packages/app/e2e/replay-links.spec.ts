@@ -11,13 +11,13 @@ for (const role of ["student", "teacher"] as const) {
           { level: 1, nodeId: V4_SECOND_NODE_ID }, s.schema.text("Ogledni rezultati"))),
         s => s.tr.insert(s.doc.firstChild!.nodeSize - 1, s.schema.nodes.crossReference!.create({ targetId: V4_SECOND_NODE_ID })),
       ]]);
-      const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 3,
+      const { path } = await serveReplay(page, role, { workId: V4_DOCUMENT_ID, total: 4,
         record: { startDocument: V4_START_JCS, segments, head, resumeDocuments: {} } });
       await page.setViewportSize({ width, height: width === 360 ? 800 : 900 });
-      await page.goto(path + "?promjena=3");
+      await page.goto(path + "?promjena=4");
       const player = page.locator("[data-rp-window]");
       const slider = player.getByLabel("Položaj u zapisu");
-      await expect(slider).toHaveValue("3");
+      await expect(slider).toHaveValue("4");
       await player.locator("[data-open-paragraph]").first().click();
       const dialog = player.locator("#rp-paragraph");
       const outgoing = dialog.getByRole("heading", { name: "Kamo se upućuje odavde" });
@@ -28,7 +28,7 @@ for (const role of ["student", "teacher"] as const) {
       await expect(outgoing).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(slider).toHaveValue("3");
+      await expect(slider).toHaveValue("4");
     });
   }
 }
