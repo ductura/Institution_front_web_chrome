@@ -408,6 +408,15 @@ it("preserves the shared v5 fixture and actual table appearance in local DOCX an
   const full = (await docxOf(plain.nodes, { doc: plain })).body;
   const width = (xml: string) => Number(/<w:tblW w:w="(\d+)"/u.exec(xml)?.[1]);
   expect(width(table)).toBeCloseTo(width(full) * 0.6, 0);
+  const fixed = '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>';
+  expect(table).toContain(fixed);
+  expect(full).toContain(fixed);
+  const loose = { ...plain, nodes: plain.nodes.map((node) => {
+    if (node.type !== "table") return node;
+    const { columnWidths: _columns, ...rest } = node;
+    return rest;
+  }) };
+  expect((await docxOf(loose.nodes, { doc: loose })).body).not.toContain("<w:tblLayout");
 
   const print = await exportLocalPrint(await requestOf(doc.nodes, { doc }));
   if (!print.ok) throw new Error(print.reason);

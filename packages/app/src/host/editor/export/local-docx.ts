@@ -189,9 +189,11 @@ function table(node: TableNode, ctx: Ctx): string {
   }).join("");
   const borders = (three ? ["top", "bottom"] : ["top", "left", "bottom", "right", "insideH", "insideV"]).map(line).join("");
   const grid = gridWidths.map((width) => `<w:gridCol w:w="${width}"/>`).join("");
+  // Widths the student set stay as set, as on the printed page; without this Word refits the columns to their text.
+  const fixed = node.columnWidths || node.widthPercent !== undefined ? '<w:tblLayout w:type="fixed"/>' : "";
   const below = ctx.captions.table === "below";
   const title = caption(t.table, ctx.labels.numbers.get(node.id)!, node.title, !below);
-  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
+  return `${below ? "" : title}<w:tbl><w:tblPr><w:tblW w:w="${gridWidth(0, columns)}" w:type="dxa"/>${node.align ? `<w:jc w:val="${node.align}"/>` : ""}<w:tblBorders>${borders}</w:tblBorders>${fixed}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>${below ? title : ""}${sourceOf(node.source)}`;
 }
 
 function image(node: ImageNode, ctx: Ctx): string {
