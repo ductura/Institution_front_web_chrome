@@ -17,16 +17,15 @@ type Api = ReturnType<typeof createApi>;
 export const day = (iso: string) => { const [y, m, d] = iso.split("-"); return `${Number(d)}. ${Number(m)}. ${y}.`; };
 const number = (value: number) => value.toLocaleString("hr-HR", { maximumFractionDigits: 2 });
 
-/** The number is the result; the line under it only shows its size beside the largest one. */
-function Counts({ rows }: { rows: readonly { readonly key: string; readonly label: string; readonly count: number }[] }) {
-  const most = Math.max(1, ...rows.map((row) => row.count));
+/** The number is the result; the line under it only shows its share of `of`, the answers to the question. */
+function Counts({ rows, of }: { rows: readonly { readonly key: string; readonly label: string; readonly count: number }[]; of: number | null }) {
   return (
     <dl className={styles.counts}>
       {rows.map((row) => (
         <div key={row.key}>
           <dt>{row.label}</dt>
           {/* Set on the element, as the page's policy takes no style attribute. */}
-          <dd>{row.count}<i aria-hidden="true" ref={(line) => { line?.style.setProperty("width", `${(row.count / most) * 100}%`); }} /></dd>
+          <dd>{row.count}<i aria-hidden="true" ref={(line) => { line?.style.setProperty("width", `${of ? (row.count / of) * 100 : 0}%`); }} /></dd>
         </div>
       ))}
     </dl>
@@ -37,11 +36,11 @@ function Question({ q }: { q: Totals }) {
   const line = (text: string) => <p className={styles.hint}>{text}</p>;
   let body: ReactNode = null;
   if (q.kind === "single" || q.kind === "multiple") {
-    body = q.options === null ? line(t.countsHidden) : <Counts rows={q.options.map((o) => ({ key: o.code, label: o.label, count: o.count }))} />;
+    body = q.options === null ? line(t.countsHidden) : <Counts of={q.answerCount} rows={q.options.map((o) => ({ key: o.code, label: o.label, count: o.count }))} />;
   } else if (q.kind === "scale") {
     body = (
       <>
-        {q.steps === null ? line(t.countsHidden) : <Counts rows={q.steps.map((s) => ({ key: String(s.value), label: String(s.value), count: s.count }))} />}
+        {q.steps === null ? line(t.countsHidden) : <Counts of={q.answerCount} rows={q.steps.map((s) => ({ key: String(s.value), label: String(s.value), count: s.count }))} />}
         {line(q.mean === null ? t.meanHidden : t.mean.replace("{value}", number(q.mean)))}
       </>
     );

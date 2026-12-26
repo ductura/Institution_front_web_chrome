@@ -139,7 +139,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                       ? <div className={`${look.row} ${styles.row}`} title={t.filledHint}>{words}<span className={`${look.end} ${styles.does}`}>{ICONS.tick}{t.filled}</span></div>
                       : (
                         <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={current?.id === row.id} onClick={() => select(row)}>
-                          {words}<span className={styles.does}>{ICONS.arrow}</span>
+                          {words}<span className={`${styles.does} ${styles.pick}`}>{ICONS.arrow}</span>
                         </button>
                       )}
                   </li>
@@ -156,7 +156,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                         <li key={row.id} className={styles.item} data-testid="published">
                           <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={shown?.id === row.id} onClick={() => show(row)}>
                             <span><strong>{row.title}</strong><span className={look.quiet}>{t.results.published.replace("{date}", day(row.publishedOn))}</span></span>
-                            <span className={styles.does}>{t.results.open}{ICONS.arrow}</span>
+                            <span className={styles.does}><span className={styles.word}>{t.results.open}</span>{ICONS.arrow}</span>
                           </button>
                         </li>
                       ))}

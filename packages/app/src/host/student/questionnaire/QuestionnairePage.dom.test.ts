@@ -273,7 +273,7 @@ describe("QuestionnairePage in the browser", () => {
     // The notice is about filling in, so it does not stand above results.
     expect(host.querySelector("[role=note]")).toBeNull();
     expect(text()).toContain("Ispunilo: 12");
-    expect([...host.querySelectorAll<HTMLElement>("[data-testid=total] i")].slice(0, 2).map((e) => Math.round(parseFloat(e.style.width)))).toEqual([100, 71]);
+    expect([...host.querySelectorAll<HTMLElement>("[data-testid=total] i")].slice(0, 2).map((e) => Math.round(parseFloat(e.style.width)))).toEqual([58, 42]);
     const [single, open, scale, number, shown] = totals();
     expect(single).toContain("Da7Ne5");
     expect(open).toContain(t.results.textHidden);
