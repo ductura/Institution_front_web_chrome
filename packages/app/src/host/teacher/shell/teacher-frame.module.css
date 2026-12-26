@@ -6,3 +6,30 @@
 @media (max-width: 640.98px) {
   :global(html[data-look] [data-page="true"]) .compact header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
 }
+/* Calm actions: the gold button stays the main one; every other action is text with a gold arrow. No plates and no boxes.
+   The class is doubled to stand above the button's own tones. */
+.calm.calm button:is([data-tone="secondary"], [data-tone="quiet"]) {
+  min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink);
+}
+.calm.calm button:is([data-tone="secondary"], [data-tone="quiet"]):hover:enabled { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.calm.calm button:is([data-tone="secondary"], [data-tone="quiet"]):disabled { color: var(--ink-2); }
+.calm.calm button:is([data-tone="secondary"], [data-tone="quiet"])::after {
+  content: ""; display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-start: 6px; background: var(--accent);
+  clip-path: polygon(14% 45.3%, 70% 45.3%, 53% 28.3%, 59.6% 21.7%, 88% 50%, 59.6% 78.3%, 53% 71.7%, 70% 54.7%, 14% 54.7%);
+}
+.calm.calm button { box-shadow: none; }
+.calm.calm :is(details, summary) { border: 0; padding-inline: 0; background: none; box-shadow: none; }
+/* Buttons that stand side by side in a slot keep apart. */
+.calm li > button + button { margin-inline-start: var(--space-4); }
+/* A table is lines on the page, with no frame and no plate of its own, neither around it nor on its rows. */
+.calm.calm div:has(> table) { border: 0; border-radius: 0; background: none; }
+.calm.calm.calm table { border-collapse: collapse; }
+.calm.calm table :is(thead th, tbody, tbody tr) { background: none; box-shadow: none; }
+.calm.calm.calm table tbody tr > :nth-child(n) { background: none; border-width: 0 0 1px; border-style: solid; border-color: var(--rule-2); border-radius: 0; }
+@media (max-width: 640px) {
+  .calm.calm table tbody tr { padding-inline: 0; border-width: 0 0 1px; border-radius: 0; }
+  .calm.calm.calm table tbody tr > :nth-child(n) { border-width: 0; }
+}
+/* The link that opens a record is text with its arrow, like the other actions. */
+.calm.calm a[data-tone="secondary"] { padding-inline: 0; border-color: transparent; background: none; box-shadow: none; color: var(--ink); }
+.calm.calm a[data-tone="secondary"]:hover { text-decoration: underline; text-underline-offset: 3px; }

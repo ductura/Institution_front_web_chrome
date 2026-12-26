@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { NotFoundState } from "../../states/States";
+import frameStyles from "../shell/teacher-frame.module.css";
 import stack from "../work/card-stack.module.css";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
@@ -79,7 +80,9 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
   };
 
   const frame = (body?: ReactNode) => (
-    <PageFrame title={text.title} lede={text.notice} back={{ href: workHref, label: text.backToWork }}>{body}</PageFrame>
+    <div className={`${frameStyles.compact} ${frameStyles.calm}`}>
+      <PageFrame title={text.title} lede={text.notice} back={{ href: workHref, label: text.backToWork }}>{body}</PageFrame>
+    </div>
   );
 
   // 401: the shell leads to the AAI@EduHr sign-in, so the page says nothing. 404: "Stranica ne postoji".
@@ -199,7 +202,7 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             <div className={stack.stack}>
               <TextField label={text.heldLabel} type="date" value={heldDay} onChange={(e) => setHeldDay(e.target.value)} />
               <div className={stack.acts}>
-                <Button disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
+                <Button tone="secondary" disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
               </div>
             </div>
           )}
