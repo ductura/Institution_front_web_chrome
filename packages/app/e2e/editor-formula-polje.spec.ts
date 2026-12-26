@@ -86,6 +86,16 @@ for (const width of [1440, 390] as const) {
         await input.fill("\\frac{a+b}{2");
         await expect(field).toContainText("Nedostaje zatvorena vitičasta zagrada }.");
         await shot("poslije-pogreska");
+        // The drawing of a mistake reads on the field's ground (WCAG contrast of at least 4.5 : 1).
+        const contrast = await field.locator(".katex-error").evaluate((error) => {
+          const light = (colour: string) => (colour.match(/[\d.]+/gu)!.slice(0, 3).map(Number)
+            .map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)))
+            .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0.05);
+          const ground = getComputedStyle(error.closest("[data-formula-field]")!).backgroundColor;
+          const [a, b] = [light(getComputedStyle(error).color), light(ground)];
+          return Math.max(a, b) / Math.min(a, b);
+        });
+        expect(contrast).toBeGreaterThanOrEqual(4.5);
         await input.fill("\\frac{a+b}{2}");
         await expect(field.locator("math")).toBeVisible();
         await shot("poslije-polje");
