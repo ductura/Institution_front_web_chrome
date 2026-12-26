@@ -615,12 +615,33 @@ export function shownVersionsApi(
   return createApi({ ...options, fetchImpl });
 }
 
+/** Only the confirmation of one ordinary DOCX preview can request this binding. */
+type ImportHint = { baseRevision: number; receive: (value: string | null) => void };
+function importConfirmationOptions({ baseRevision, receive }: ImportHint, options: ApiOptions): ApiOptions {
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("ductus-import-base", String(baseRevision));
+    const response = await (options.fetchImpl ?? browserTransport)(input, { ...init, headers });
+    receive(response.headers.get("ductus-import-evidence"));
+    return response;
+  };
+  return { ...options, fetchImpl };
+}
+
 export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const outer: typeof fetch = options.fetchImpl ?? browserTransport;
   // Reads that wait for the second factor, by what they ask: a page that asks on a timer sends one, not one per tick.
   const waiting = new Map<string, Promise<unknown>>();
-  return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+  type Confirmation = "work.imports.confirm.post";
+  const client: typeof api & {
+    confirmOrdinaryImport?: (input: Input<Confirmation>, hint: ImportHint) => Promise<ApiResult<Confirmation>>;
+  } = api;
+  client.confirmOrdinaryImport = (input, hint) =>
+    createApi(importConfirmationOptions(hint, options))("work.imports.confirm.post", input);
+  return client;
+
+  async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     const held = heldUntil(id);
     if (held === null) return ask(id, input);
     if (!id.endsWith(".get")) return afterHold(held, id, input);
@@ -631,7 +652,7 @@ export function createApi(options: ApiOptions = {}) {
     waiting.set(same, answer);
     void held.then(() => waiting.delete(same));
     return answer;
-  };
+  }
   async function afterHold<Id extends ApiOperationId>(held: Promise<boolean>, id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     if (await held) return ask(id, input);
     throw new DroppedRequestError();

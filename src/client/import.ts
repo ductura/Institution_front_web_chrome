@@ -24,6 +24,9 @@ type DocxReviewBody = MigrationOperations["work.imports.preview.post"]["success"
 /** The read-only review has its own manifest, which must never be confirmed. */
 export type DocxReview = Pick<DocxReviewBody, "content" | "omitted">;
 
+type ImportBody = MigrationOperations["work.imports.post"]["success"]["body"];
+export type ConfirmedImport = Pick<ImportBody, "importId" | "manifestSha256" | "baseRevision" | "content"> & { documentId: string };
+
 export type ImportPreview = {
   importId: string;
   manifestSha256: string;
@@ -33,6 +36,8 @@ export type ImportPreview = {
   words: number;
   expiresAt: string;
   docxReview?: DocxReview;
+  /** Unfiltered keyed response, including node IDs and blank blocks. Never taken from the display review. */
+  ordinary?: ConfirmedImport;
 };
 export type ImportRefusalReason = "type" | "tooLarge" | "empty" | "unreadable" | "noTextLayer";
 
@@ -42,7 +47,7 @@ export type PreviewResult =
   | { kind: "notAllowed" | "signedOut" | "unavailable" };
 
 export type ConfirmResult =
-  | { kind: "confirmed"; eventId: string }
+  | { kind: "confirmed"; eventId: string; confirmedImport?: ConfirmedImport }
   | { kind: "notAllowed" | "signedOut" | "expired" | "changed" | "unavailable" };
 
 type Api = ReturnType<typeof createApi>;
@@ -69,6 +74,11 @@ export async function fileBase64(file: Blob): Promise<string> {
   let binary = "";
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   return btoa(binary);
+}
+
+function eligible({ content, baseRevision }: Pick<ConfirmedImport, "content" | "baseRevision">) {
+  return Number.isSafeInteger(baseRevision) && baseRevision >= 0 && content.schemaVersion === 2
+    && content.sources?.length === 0 && content.nodes.length > 0;
 }
 
 export async function previewImport(documentId: string, file: File, api: Api = createApi()): Promise<PreviewResult> {
@@ -98,10 +108,13 @@ export async function previewImport(documentId: string, file: File, api: Api = c
       return node.type === "heading" ? { type: "heading", level: node.level, children } : { type: node.type, children };
     }).filter((block) => blockText(block).trim() !== "");
     if (blocks.length === 0) return { kind: "refused", reason: "empty" };
+    const { importId, manifestSha256, baseRevision } = body;
     return {
       kind: "preview",
       preview: {
-        importId: body.importId, manifestSha256: body.manifestSha256, format, fileName: body.fileName,
+        importId, manifestSha256, format, fileName: body.fileName,
+        ...(format === "docx" && eligible(body)
+          ? { ordinary: { documentId, importId, manifestSha256, baseRevision, content: body.content } } : {}),
         blocks, words: countWords(blocks), expiresAt: body.expiresAt,
       },
     };
@@ -126,12 +139,20 @@ export async function reviewDocxImport(documentId: string, file: File, api: Api 
 }
 
 /** Idempotent on the server: confirming the same preview again returns the same event. */
-export async function confirmImport(documentId: string, preview: ImportPreview, api: Api = createApi()): Promise<ConfirmResult> {
+export async function confirmImport(documentId: string, preview: ImportPreview, client: Api = createApi()): Promise<ConfirmResult> {
   try {
-    const result = await api("work.imports.confirm.post", {
-      params: { documentId, importId: preview.importId }, query: undefined,
-      body: { importId: preview.importId, manifestSha256: preview.manifestSha256 },
-    });
+    const { ordinary, importId, manifestSha256 } = preview;
+    const candidate = preview.format === "docx" && ordinary?.documentId === documentId
+      && ordinary.importId === importId && ordinary.manifestSha256 === manifestSha256 && eligible(ordinary)
+      ? ordinary : undefined;
+    const input = {
+      params: { documentId, importId }, query: undefined,
+      body: { importId, manifestSha256 },
+    };
+    let evidence: string | null = null;
+    const result = candidate && client.confirmOrdinaryImport
+      ? await client.confirmOrdinaryImport(input, { baseRevision: candidate.baseRevision, receive: value => { evidence = value; } })
+      : await client("work.imports.confirm.post", input);
     if (!result.ok) {
       if (result.status === 401) return { kind: "signedOut" };
       if (result.code === "import_not_allowed") return { kind: "notAllowed" };
@@ -139,8 +160,11 @@ export async function confirmImport(documentId: string, preview: ImportPreview, 
       if (result.code === "import_revision_changed") return { kind: "changed" };
       return { kind: "unavailable" };
     }
-    if (result.body.importId !== preview.importId) return { kind: "unavailable" };
-    return { kind: "confirmed", eventId: result.body.eventId };
+    if (result.body.importId !== importId) return { kind: "unavailable" };
+    return {
+      kind: "confirmed", eventId: result.body.eventId,
+      ...(candidate && evidence === `m8-v1:${manifestSha256}` ? { confirmedImport: candidate } : {}),
+    };
   } catch {
     return { kind: "unavailable" };
   }
