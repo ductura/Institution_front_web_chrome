@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatCellRef, type Sheet, type SheetCell } from "../../../../../editor-core/src/sheet/index.ts";
 import { importCsvText, isRefusal } from "../sheet-import/model";
 import { readColumns, toDataset, type Column } from "./columns";
-import { chiSquareUpperTail, studentTTwoTailed } from "./distributions";
+import { chiSquareUpperTail, logGamma, studentTTwoTailed } from "./distributions";
 import { formatP, reportChiSquare, reportT } from "./report";
 import { chiSquareTest, independentTTest, pairedTTest } from "./significance";
 
@@ -122,5 +122,18 @@ describe("p notation", () => {
   it("never rounds a value onto the 0,05 line with two decimals", () => {
     expect([0.0000001, 0.004, 0.046, 0.054, 0.04, 0.5, 1].map(formatP))
       .toEqual(["p<0,001", "p=0,004", "p=0,046", "p=0,054", "p=0,04", "p=0,50", "p=1,00"]);
+  });
+});
+
+describe("log gamma", () => {
+  it.each([
+    [0.5, Math.log(Math.sqrt(Math.PI))],
+    [1, 0],
+    [1.5, Math.log(Math.sqrt(Math.PI) / 2)],
+    [5, Math.log(24)],
+    [10.5, Math.log(1133278.3889487855)],
+    [100, 359.1342053695754],
+  ])("matches the known value at %s", (x, expected) => {
+    expect(Math.abs(logGamma(x) - expected)).toBeLessThan(1e-12);
   });
 });
