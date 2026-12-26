@@ -21,10 +21,22 @@ export function useSheetEsc(editor: Editor | null, reading: boolean, leaveReadin
     if (!editor || editor.isDestroyed) return undefined;
     const key = new PluginKey("sheetEsc");
     // Registered after the editor's own plugins, so it hears only the Esc none of them used.
-    editor.registerPlugin(new Plugin({ key, props: { handleKeyDown: (_view, event) => {
-      if (event.key === "Escape") passEscFromSheet(event);
-      return false;
-    } } }));
+    editor.registerPlugin(new Plugin({ key, props: {
+      handleDOMEvents: {
+        // ProseMirror skips handleKeyDown while composing. Keep Escape out of
+        // the page's bubbling shortcuts without cancelling the IME's default.
+        keydown(view, event) {
+          if (event.target !== view.dom || event.key !== "Escape" ||
+              !(view.composing || event.isComposing || event.keyCode === 229)) return false;
+          event.stopPropagation();
+          return true;
+        },
+      },
+      handleKeyDown(_view, event) {
+        if (event.key === "Escape") passEscFromSheet(event);
+        return false;
+      },
+    } }));
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
   }, [editor]);
 

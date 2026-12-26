@@ -272,6 +272,30 @@ describe("the end of the chain in the sheet", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("leaves Escape to the composing sheet even when the key itself has no IME flag", () => {
+    const editor = sheet();
+    render(<Shell editor={editor} />);
+    const dom = editor.view.dom;
+    cleanups.push(enableBlockEscape(dom));
+    act(() => { editor.view.focus(); });
+    esc(); // leave focus mode
+    act(() => { dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
+    expect(editor.view.composing).toBe(true);
+    const before = editor.state.selection;
+    const during = esc();
+    expect(document.activeElement).toBe(dom);
+    expect(during.defaultPrevented).toBe(false);
+    act(() => { dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })); });
+    expect(editor.view.composing).toBe(false);
+    expect(esc(dom, { isComposing: true }).defaultPrevented).toBe(false);
+    expect(esc(dom, { keyCode: 229 }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(dom);
+    expect(editor.state.selection.eq(before)).toBe(true);
+    esc();
+    expect(editor.state.selection).toMatchObject({ from: 1, to: 1 + TEXT.length });
+    expect(editor.getText()).toBe(TEXT);
+  });
+
   it("keeps an existing selection and removes the block shortcut on teardown", () => {
     const editor = sheet();
     render(<Shell editor={editor} />);
