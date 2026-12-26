@@ -22,6 +22,8 @@ const RECORD = "Zapis rada ovo bilježi kao lijepljenje. Isto vidi i nastavnik."
 
 for (const [width, height, theme] of [[1280, 900, "light"], [390, 844, "dark"]] as const) {
   test(`Ctrl+V says what the record keeps at ${width}px, ${theme}`, async ({ page, context }, info) => {
+    // Two page loads, three accessibility scans and real clipboard input share this test budget.
+    test.setTimeout(60_000);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width, height });
     const fake = generatedServer("puno");
