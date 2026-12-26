@@ -13,7 +13,7 @@ import look from "../look/look.module.css";
 import study from "../study/study.module.css";
 import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
-import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, type Fields } from "./model";
+import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, shownAnswer, type Fields, type Value } from "./model";
 import { readForm, readList, sendSheet, type Form, type FormRead, type ListRead, type Row } from "./read";
 
 type Api = ReturnType<typeof createApi>;
@@ -252,6 +252,8 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
   const setBusy = (value: boolean) => { setBusyState(value); onBusy(value); };
   const questions = [...form.questions].sort((a, b) => a.order - b.order);
   const set = (qid: string, value: string | readonly string[]) => setFields((f) => ({ ...f, [qid]: value }));
+  // The answers as they would be sent, shown for one more look; null while the student is still filling in.
+  const [review, setReview] = useState<ReadonlyMap<string, Value> | null>(null);
   const errorOf = (qid: string) => (error?.questionId === qid ? error.text : undefined);
 
   async function send(event: FormEvent) {
@@ -264,13 +266,14 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
       return;
     }
     setError(null);
+    if (review === null) { setReview(new Map(built.answers.map((a) => [a.questionId, a.value]))); return; }
     setBusy(true);
     const outcome = await sendSheet(call(), form.id, { answers: built.answers });
     if (outcome.kind === "signedOut") { setBusy(false); goToSignIn(here); return; }
     if (outcome.kind === "saved") { await onFinished("saved"); setBusy(false); return; }
     if (outcome.kind === "conflict") { await onFinished("conflict"); setBusy(false); return; }
     if (outcome.kind === "notFound") { await onFinished("gone"); setBusy(false); return; }
-    if (outcome.kind === "invalid") { setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
+    if (outcome.kind === "invalid") { setReview(null); setError({ questionId: null, text: t.invalid }); setBusy(false); return; }
     // Unknown: the page asks the server whether the sheet was kept before it lets the student send again.
     const kept = await onUnknown();
     if (!kept) { setError({ questionId: null, text: t.unknown }); setBusy(false); }
@@ -278,28 +281,50 @@ function Sheet({ form, title, call, here, onClose, onBusy, onFinished, onUnknown
 
   // The form opens where the cover stood, so the focus follows it.
   const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { head.current?.focus(); }, []);
+  const reviewing = review !== null;
+  useEffect(() => { head.current?.focus(); }, [reviewing]);
   const total = questions.length;
   const done = questions.filter((q) => answered(fields[q.id])).length;
   const bar = useRef<HTMLElement>(null);
-  useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total]);
+  useEffect(() => { bar.current?.style.setProperty("width", `${total === 0 ? 0 : (done / total) * 100}%`); }, [done, total, reviewing]);
   return (
     <form onSubmit={(event) => void send(event)} noValidate>
       <div className={`${study.sheet} ${styles.sheet}`}>
         <h2 ref={head} tabIndex={-1} className={styles.title} aria-label={t.formTitle.replace("{title}", title)}>{title}</h2>
-        <p className={styles.lead}>{t.optionalNote}</p>
-        {questions.map((q) => (
-          <Field key={q.id} q={q} value={fields[q.id] ?? emptyField(q)} error={errorOf(q.id)} busy={busy} onChange={(value) => set(q.id, value)} />
-        ))}
+        {review === null ? (
+          <>
+            <p className={styles.lead}>{t.optionalNote}</p>
+            {questions.map((q) => (
+              <Field key={q.id} q={q} value={fields[q.id] ?? emptyField(q)} error={errorOf(q.id)} busy={busy} onChange={(value) => set(q.id, value)} />
+            ))}
+          </>
+        ) : (
+          <>
+            <h3 className={styles.ask}>{t.reviewTitle}</h3>
+            <p className={styles.lead}>{t.reviewNote}</p>
+            <dl className={styles.review}>
+              {questions.map((q) => {
+                const value = review.get(q.id);
+                return (
+                  <div key={q.id}>
+                    <dt>{q.order}. {q.text}</dt>
+                    <dd data-empty={value === undefined || undefined}>{value === undefined ? t.noAnswer : shownAnswer(q, value)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </>
+        )}
       </div>
       {error !== null && error.questionId === null && <div className={styles.note}><LoadAlert body={error.text} /></div>}
       <div className={look.act}>
         <div>
           <p>{t.answered.replace("{n}", String(done)).replace("{total}", String(total))}</p>
           <div className={look.bar} aria-hidden="true"><i ref={bar} /></div>
+          {review === null ? null : <button type="button" className={look.link} disabled={busy} onClick={() => { setReview(null); setError(null); }}>{t.edit}</button>}
           <button type="button" className={look.link} disabled={busy} onClick={onClose}>{t.close}</button>
         </div>
-        <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : t.submit}</button>
+        <button type="submit" className={`${look.btn} ${look.main}`} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{busy ? t.submitting : review === null ? t.review : t.submit}</button>
       </div>
     </form>
   );
