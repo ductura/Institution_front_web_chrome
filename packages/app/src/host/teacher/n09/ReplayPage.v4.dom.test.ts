@@ -15,6 +15,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { overviewHr } from "@/components/summary/ProcessSummaryView.messages.hr";
+import { ProcessSummaryView, type ProcessSummaryV1 } from "@/components/summary/ProcessSummaryView";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
@@ -99,6 +101,65 @@ async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
 }
 
 describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
+  function viewButton(host: HTMLElement, view: "teacher" | "student") {
+    return [...host.querySelectorAll<HTMLButtonElement>(`[aria-label="${overviewHr.perspective}"] button`)]
+      .find(button => button.textContent === overviewHr[view])!;
+  }
+  function chooseView(host: HTMLElement, view: "teacher" | "student") {
+    const button = viewButton(host, view);
+    act(() => button.click());
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton(host, view === "teacher" ? "student" : "teacher").getAttribute("aria-pressed")).toBe("false");
+  }
+
+  it.each(["teacher", "student"] as const)("%s: switching perspective preserves the process, position and access", async (role) => {
+    const reads = serveV4(SESSIONS);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    await act(async () => { await Promise.resolve(); });
+    expect(viewButton(host, role).getAttribute("aria-pressed")).toBe("true");
+    const caption = viewButton(host, role).parentElement!.nextElementSibling!;
+    const slider = host.querySelector<HTMLInputElement>("#rp-r")!;
+    const position = slider.value;
+    const process = host.querySelector("[data-made]")!.outerHTML;
+    const route = location.href;
+    const requests = vi.mocked(fetch).mock.calls.length;
+    for (const view of [role === "teacher" ? "student" : "teacher", role] as const) {
+      chooseView(host, view);
+      expect(caption.textContent).toContain(view === "teacher" ? m.introSessions : messagesHr.replay.purpose);
+      expect(caption.textContent?.includes(overviewHr.scope)).toBe(view !== role);
+      expect(host.querySelector("[data-made]")!.outerHTML).toBe(process);
+      expect(host.querySelector("[data-replay-boundary]")!.textContent).toBe(m.checkedThrough(3));
+      expect(host.querySelector("#rp-r")).toBe(slider);
+      expect(slider.value).toBe(position);
+      expect(location.href).toBe(route);
+    }
+    expect(fetch).toHaveBeenCalledTimes(requests);
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    expect(reads).toEqual([0, 1]);
+  });
+
+  it("keeps every summary field and every disclosure when changing the reading perspective", async () => {
+    const summary: ProcessSummaryV1 = {
+      summaryFormat: "ductus-process-summary-v1",
+      sessions: { evidenceKind: "observed", count: 1, breakAboveMinutes: 30,
+        items: [{ from: "2026-10-10T10:00:00.000Z", to: "2026-10-10T10:05:00.000Z" }] },
+      pastes: { evidenceKind: "observed", listedAboveCharacters: 150, listed: [], smallerCount: 2 },
+      gaps: { evidenceKind: "observed", items: [] },
+      recordState: "complete",
+    };
+    const host = await mount(h(ProcessSummaryView, { summary }));
+    host.querySelector("details")!.open = true;
+    const facts = () => [...host.querySelectorAll("[data-part], [data-record-state]")].map(node => node.outerHTML);
+    const before = facts();
+    expect(before.length).toBeGreaterThan(4);
+    for (const view of ["student", "teacher"] as const) {
+      chooseView(host, view);
+      expect(host.textContent).toContain(overviewHr.summaryCaptions[view]);
+      expect(host.textContent).toContain(overviewHr.scope);
+      expect(facts()).toEqual(before);
+    }
+  });
+
   it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
     const record = await buildRecordV4([
       [typeAtV4(1, "Prva rečenica.")],

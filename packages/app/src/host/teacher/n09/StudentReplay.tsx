@@ -39,7 +39,7 @@ export default function StudentReplay({ documentId, title = null, session, targe
       ? <EmptyReplay format={format} />
       : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
-            <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />
+            <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} perspective="student" />
           </SessionContext>;
   } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
