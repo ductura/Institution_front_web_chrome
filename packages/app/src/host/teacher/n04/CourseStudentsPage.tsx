@@ -23,5 +23,5 @@ export default function CourseStudentsPage({ courseId }: { courseId: string }) {
     [base, courseId],
   );
   return <CourseStudents courseId={courseId} port={port} assistant={assistant} skupno={skupno} announcements={(courseName, group) =>
-    <CourseAnnouncements courseId={courseId} courseName={courseName} {...(group ? { groupName: group } : {})} />} />;
+    <CourseAnnouncements openerElsewhere courseId={courseId} courseName={courseName} {...(group ? { groupName: group } : {})} />} />;
 }
