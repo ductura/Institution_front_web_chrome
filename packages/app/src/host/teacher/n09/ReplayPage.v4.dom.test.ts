@@ -24,6 +24,7 @@ import { n09Messages as m, panelMessages as pm } from "./messages.hr";
 import { barSpeed, closeSettings, openMore, openSettings, rowButton, switchOf } from "./settings.fixture";
 import { DISPLAY_KEY } from "./display";
 import { compareMessages as cm } from "./compare.messages.hr";
+import { eventMessages as em } from "./event.messages.hr";
 import { railMessages as rail } from "./rail.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -142,6 +143,46 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     act(() => first.click());
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("prijedlog");
     expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
+  });
+
+  it("labels the current source, paragraph history and dialog by the exact change, including an unclassified restore", async () => {
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    onTestFinished(() => { delete (Element.prototype as { scrollTo?: unknown }).scrollTo; });
+    const append = (value: string): V4Edit => state => state.tr.insertText(value, state.doc.content.size - 1);
+    const built = await buildRecordV4([
+      [{ source: "unattributed", edit: append("Uvezena rečenica."),
+        studioImport: { importId: "00000000-0000-4000-8000-0000000000a1", importManifestSha256: "e".repeat(64) } }],
+      [append(" Dodana rečenica.")],
+      [{ source: "unattributed", edit: state => state.tr.delete(1 + "Uvezena rečenica.".length, state.doc.content.size - 1) }],
+    ]);
+    serveV4([{ number: 1, firstIndex: 0, lastIndex: 2, startedAt: "2026-12-09T10:00:00.000Z", endedAt: "2026-12-09T10:02:00.000Z" }], built, {
+      restores: { [built.hashes[2]!]: { kind: "restore", revision: 3, restoredFromRevision: 1 } },
+    });
+    const host = await mount(h(StudentReplay, { documentId: DOC, session: null, target: { kind: "step", index: 1 } }));
+    const next = () => act(() => host.querySelector<HTMLButtonElement>(`[data-rp-window] button[aria-label="${m.stepForward}"]`)!.click());
+    const status = () => host.querySelector("[data-rp-window] [role=status] b")!.parentElement!.textContent;
+    expect(status()).toContain(em.level("imported"));
+    next();
+    expect(status()).toContain(em.level("observed"));
+    next();
+    const restored = "Vraćena verzija 1 kao verzija 3";
+    expect(status()).toContain(restored);
+    expect(status()).not.toContain(messagesHr.summary.evidenceKind);
+    const history = [...host.querySelectorAll('ol[aria-labelledby="replay-history"] > li')];
+    expect(history).toHaveLength(3);
+    expect(history[0]!.textContent).toContain(restored);
+    expect(history[0]!.textContent).not.toContain(messagesHr.summary.evidenceKind);
+    expect(history[1]!.textContent).toContain(em.level("observed"));
+    expect(history[2]!.textContent).toContain(em.level("imported"));
+
+    act(() => host.querySelector<HTMLElement>("[data-rp-window] [data-open-paragraph]")!.click());
+    const changes = [...host.querySelectorAll("#rp-paragraph [data-changes] > li")];
+    expect(changes).toHaveLength(3);
+    const description = changes[0]!.querySelector("button")!.getAttribute("aria-describedby");
+    expect(changes[0]!.querySelector(`#${description}`)?.textContent).toBe(em.level("imported"));
+    expect(changes[1]!.textContent).toContain(em.level("observed"));
+    expect(changes[2]!.textContent).toContain(restored);
+    expect(changes[2]!.textContent).not.toContain(messagesHr.summary.evidenceKind);
   });
 
   it.each(["teacher", "student"] as const)("%s: a work of document v5 plays with its struck text, alignment and list levels", async (role) => {
