@@ -24,6 +24,38 @@ describe("readMyNumbers", () => {
     expect(r).toMatchObject({ kind: "ready", items: [{ versions: { count: 2, more: false }, days: { count: 2 }, daysLeft: 3, milestones: { done: 1, total: 2 } }] });
     expect((call as unknown as ReturnType<typeof vi.fn>).mock.calls.some(([op, i]) => op === "work.versions.get" && i.params.documentId === "a")).toBe(true);
   });
+  it("counts a submitted checkpoint once per work across courses, without a personal total for shared work", async () => {
+    // student-work.works.get gives no team flag, even for this third, shared document.
+    const works = [
+      { ...WORK("first", "submitted"), courseName: "Botanika" },
+      { ...WORK("second", "submitted"), courseName: "Kemija" },
+      { ...WORK("shared"), courseName: "Kemija" },
+    ];
+    const submitted = { kind: "submission", revision: 2, savedMinute: "2026-11-03T09:00:00.000Z", afterDeadline: false };
+    const call = api({
+      "student-work.works.get": () => ok({ works }),
+      "work.versions.get": ({ params }) => {
+        if (params?.documentId === "first") return ok({ versions: [submitted, ...VERSIONS.versions], nextBeforeRevision: null });
+        if (params?.documentId === "second") return ok({ versions: [submitted, VERSIONS.versions[0]], nextBeforeRevision: 2 });
+        return ok(VERSIONS);
+      },
+      "work.milestone-states.get": () => ok({ milestones: [] }),
+    });
+    const result = await readMyNumbers(call, NOW);
+    expect(result).toMatchObject({ kind: "ready", items: [
+      { work: { workId: "first" }, versions: { count: 2, more: false }, days: { count: 3 } },
+      { work: { workId: "second" }, versions: { count: 1, more: true } },
+      { work: { workId: "shared" }, versions: { count: 2, more: false } },
+    ] });
+    expect(Object.keys(result).sort()).toEqual(["items", "kind"]);
+    const calls = (call as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls).toHaveLength(1 + 2 * works.length);
+    expect(calls.map(([op, input]) => [op, input.params?.documentId])).toEqual(expect.arrayContaining([
+      ["student-work.works.get", undefined],
+      ...works.map(w => ["work.versions.get", w.workId]),
+      ...works.map(w => ["work.milestone-states.get", w.workId]),
+    ]));
+  });
   it("no works is empty, not zeros", async () => {
     expect(await readMyNumbers(api({ "student-work.works.get": () => ok({ works: [] }) }), NOW)).toEqual({ kind: "empty" });
   });

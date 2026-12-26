@@ -2233,7 +2233,7 @@ export const hr = {
   // rule 5, §7). Thresholds stand next to the numbers they decide (rule 12).
   summary: {
     title: "Sažetak procesa",
-    sameForEveryone: "Isti sažetak vide student i nastavnik.",
+    sameForEveryone: "Oba pogleda koriste učitani sažetak.",
     timeNote: "Vremena su po zagrebačkom vremenu, zaokružena na minutu.",
     evidenceKind: "Vrsta dokaza",
     evidenceKinds: { observed: "opaženo", imported: "uvezeno", declared: "izjavljeno" },
@@ -2735,8 +2735,8 @@ export const hr = {
     gapStoppedStart: "Zapis je prekinut prije prve zabilježene promjene. Nije poznato zašto ni što se dalje događalo.",
     gapStoppedNote: "Ostatak zapisa se ne reproducira: nema provjerenog teksta od kojeg bi se nastavilo.",
     resolutionTitle: "Riješen sukob verzija",
-    resolutionText: "Ovom promjenom zadržan je tekst s uređaja koji je pisao na starijoj verziji rada.",
-    resolutionNote: "Promjene s drugog uređaja ostaju u zapisu prije ove promjene; ništa nije obrisano.",
+    resolutionText: "Zadržan je tekst iz sesije u kojoj se radilo na starijoj verziji rada.",
+    resolutionNote: "Ranije potvrđene promjene iz druge sesije ostaju u zapisu.",
     goTo: "Idi na promjenu {n}",
     historyTitle: "Povijest odlomka {k}",
     historyTitleDeleted: "Povijest obrisanog odlomka",

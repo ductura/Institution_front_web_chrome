@@ -61128,6 +61128,17 @@
                   "minimum": 1,
                   "maximum": 200,
                   "type": "integer"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -61224,6 +61235,17 @@
                         "minimum": 1,
                         "maximum": 200,
                         "type": "integer"
+                      },
+                      "parentId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -61301,6 +61323,17 @@
                   "minimum": 1,
                   "maximum": 200,
                   "type": "integer"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -104759,6 +104792,101 @@
       ],
       "404": [
         "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.calendar-feed-courses.post": {
+    "path": "/api/v1/student/calendar-feed/courses",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "courseIds"
+      ],
+      "properties": {
+        "courseIds": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "pattern": "^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the new link, shown once",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "active",
+                "createdAt",
+                "path"
+              ],
+              "properties": {
+                "active": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "path": {
+                  "pattern": "^/api/v1/public/calendar/[A-Za-z0-9_-]{43}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"
@@ -152318,6 +152446,169 @@
       ],
       "415": [
         "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.page-shape.get": {
+    "path": "/api/v1/works/{documentId}/page-shape",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "versionId": {
+          "pattern": "^[1-9][0-9]{0,15}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the shape of the page, or null",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "page"
+              ],
+              "properties": {
+                "page": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "font",
+                        "size",
+                        "spacing",
+                        "margins",
+                        "numberStart",
+                        "numberPosition",
+                        "romanFront"
+                      ],
+                      "properties": {
+                        "font": {
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "size": {
+                          "minimum": 8,
+                          "maximum": 24,
+                          "type": "number"
+                        },
+                        "spacing": {
+                          "minimum": 1,
+                          "maximum": 3,
+                          "type": "number"
+                        },
+                        "margins": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "top",
+                            "right",
+                            "bottom",
+                            "left"
+                          ],
+                          "properties": {
+                            "top": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "right": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "bottom": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            },
+                            "left": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "numberStart": {
+                          "anyOf": [
+                            {
+                              "const": "intro",
+                              "type": "string"
+                            },
+                            {
+                              "const": "all",
+                              "type": "string"
+                            },
+                            {
+                              "const": "body",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "numberPosition": {
+                          "anyOf": [
+                            {
+                              "const": "center",
+                              "type": "string"
+                            },
+                            {
+                              "const": "right",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "romanFront": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
       ],
       "422": [
         "invalid_input"
