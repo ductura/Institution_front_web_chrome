@@ -21,6 +21,8 @@ import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
 import { AccessLogDays, AccessLogUnavailable, lastOpening } from "../access-log/AccessLogView.tsx";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
+import { sessionTagOf } from "../../../../../../src/components/editor/EditorPage.scope.ts";
+import { watchSessionEnd, type SessionWatch } from "../../../../../../src/client/session-end.ts";
 import type { SessionMark } from "../../../../../../src/client/session-marks.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { StudentDenied } from "../read/denied";
@@ -175,42 +177,66 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   );
 }
 
-/** The session the replay is read under: profile.me.get's tag, at this render. */
-function useSessionMark(): SessionMark | null | undefined {
-  const [mark, setMark] = useState<SessionMark | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    const at = Date.now();
-    void createApi()("profile.me.get", NONE)
-      .then((me) => (me.ok ? { tag: me.body.sessionTag, at } : null))
-      .catch(() => null)
-      .then((value) => {
-        if (live) setMark(value);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return mark;
-}
-
-/** S-34: the student's replay of their own work, the teacher's player (PRODUCT §5 rule 5). */
+/** Keep a failed or superseded profile read away from the work, including its receipt. */
 export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   const { base } = useHost();
-  const work = useWorkDocument(raw, "reprodukcija");
-  const session = useSessionMark();
   const id = assignmentIdOf(raw);
-  const entry = useReplayEntry(id === null ? "" : appHref(base, workPath(id)), "student");
+  const [attempt, setAttempt] = useState(0);
+  if (id === null) return <Page title={t.replay.titleStudent} back={null}>
+    <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>
+  </Page>;
+  const here = appHref(base, workPagePath(id, "reprodukcija"));
+  return <ReplayAccess key={JSON.stringify([here, attempt])} id={id} here={here} retry={() => setAttempt(n => n + 1)} />;
+}
+
+function ReplayAccess({ id, here, retry }: { id: string; here: string; retry: () => void }) {
+  const { base } = useHost();
+  const entry = useReplayEntry(appHref(base, workPath(id)), "student");
+  const [access, setAccess] = useState<SessionMark | "loading" | "signingIn" | "ended" | "unavailable">("loading");
+  useEffect(() => {
+    let live = true;
+    let watch: SessionWatch | undefined;
+    const at = Date.now();
+    void createApi()("profile.me.get", NONE).then(me => {
+      if (!live) return;
+      if (!me.ok && me.status === 401) {
+        setAccess("signingIn");
+        return goToSignIn(here);
+      }
+      const tag = me.ok ? sessionTagOf(me.body) : null;
+      if (tag === null) return setAccess("unavailable");
+      const mark = { tag, at };
+      // The player has its own watch, but the document and receipt are read before it mounts.
+      watch = watchSessionEnd(mark, () => setAccess("ended"));
+      if (!watch.ended()) setAccess(mark);
+    }).catch(() => { if (live) setAccess("unavailable"); });
+    return () => { live = false; watch?.close(); };
+  }, [here]);
+
+  if (typeof access !== "string") return <ReadyReplay id={id} session={access} entry={entry} />;
+  return <Page title={t.replay.titleStudent} back={{ href: entry.backHref, label: entry.label ?? t.replay.backToWork }}>
+    <Card level={2} title={t.replay.cardTitle}>
+      {access === "unavailable" ? <>
+        <p role="alert">{hostText.sessionUnavailableTitle}</p>
+        <button type="button" className="btn secondary" onClick={retry}>{t.replay.retry}</button>
+      </> : <p role="status">{access === "ended" ? t.replay.ended : access === "signingIn" ? hostText.signingIn : hostText.loading}</p>}
+    </Card>
+  </Page>;
+}
+
+function ReadyReplay({ id, session, entry }: { id: string; session: SessionMark; entry: ReturnType<typeof useReplayEntry> }) {
+  const { base } = useHost();
+  const work = useWorkDocument(id, "reprodukcija");
   const readSubmissions = useCallback(async () => {
-    const read = id === null ? null : await readStudentHistory(createApi(), id);
+    const read = await readStudentHistory(createApi(), id);
     return read?.kind === "ready" ? read.history.events : [];
   }, [id]);
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
-  const back = id === null ? null : { href: entry.backHref, label: entry.label ?? t.replay.backToWork };
+  const back = { href: entry.backHref, label: entry.label ?? t.replay.backToWork };
 
   let body: ReactNode;
-  if (work === null || (work.kind === "document" && session === undefined)) {
+  if (work === null) {
     body = <Card level={2} title={t.replay.cardTitle}><p role="status">{hostText.loading}</p></Card>;
   } else if (work.kind === "invalid") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>;

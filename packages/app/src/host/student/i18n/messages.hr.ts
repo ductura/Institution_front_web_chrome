@@ -140,6 +140,8 @@ export const studentHostHr = {
   },
   replay: {
     titleStudent: "Reprodukcija rada",
+    ended: "Prijava je završila. Za prikaz rada ponovno se prijavite.",
+    retry: "Pokušaj ponovno",
     cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
