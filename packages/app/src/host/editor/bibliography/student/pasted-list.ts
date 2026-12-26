@@ -1,10 +1,12 @@
+import type { Node } from "@tiptap/pm/model";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { toDocumentSource, type Author, type RefRecord } from "./import-refs";
 
+export type CitationPosition = { from: number; to: number };
 type Source = Record<string, unknown>;
 export type ListRow = { line: string } & (
   | { problem: "unrecognized" | "duplicate" | "invalid" }
-  | { source: Source; matches: number; ambiguous: boolean }
+  | { source: Source; matches: number; positions: CitationPosition[]; ambiguous: boolean }
 );
 
 const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("hr").replace(/\s+/gu, " ").trim();
@@ -51,7 +53,40 @@ function parseLine(line: string): RefRecord | null {
   return book ? { ...base, type: "book", place: book[1], publisher: book[2] } : null;
 }
 
-export function previewList(text: string, existing: readonly Source[], work: string, newId: () => string) {
+// Resolve offsets in each textblock. Mark changes do not break a citation,
+// but an inline atom or a paragraph boundary must never be crossed.
+function citationPositions(work: string | Node) {
+  const positions = new Map<string, CitationPosition[]>();
+  function scan(text: string, start: number) {
+    for (const match of text.matchAll(/\(([\p{L}\p{M}’' \u00a0&-]+\.?),[ \t\u00a0]*(\d{4})\)/gu)) {
+      const key = authorKey(match[1]!.replace(/\s&\s/u, " i "), match[2]);
+      const hits = positions.get(key) ?? [];
+      const from = start + match.index;
+      hits.push({ from, to: from + match[0].length });
+      positions.set(key, hits);
+    }
+  }
+  if (typeof work === "string") scan(work, 0);
+  else work.descendants((node, pos) => {
+    if (!node.isTextblock) return;
+    let run = "";
+    let start = 0;
+    node.forEach((child, offset) => {
+      if (child.isText) {
+        if (!run) start = pos + 1 + offset;
+        run += child.text;
+      } else {
+        scan(run, start);
+        run = "";
+      }
+    });
+    scan(run, start);
+    return false;
+  });
+  return positions;
+}
+
+export function previewList(text: string, existing: readonly Source[], work: string | Node, newId: () => string) {
   const lines: string[] = [];
   for (const [line] of text.matchAll(/[^\r\n\u2028\u2029]+/gu)) {
     if (!line.trim()) continue;
@@ -59,12 +94,8 @@ export function previewList(text: string, existing: readonly Source[], work: str
     lines.push(line.trim());
   }
   const seen = new Set(existing.map(titleKey));
-  const counts = new Map<string, number>();
+  const positions = citationPositions(work);
   const authors = new Map<string, number>();
-  for (const match of work.matchAll(/\(([\p{L}\p{M}’' \u00a0&-]+\.?),[ \t\u00a0]*(\d{4})\)/gu)) {
-    const key = authorKey(match[1]!.replace(/\s&\s/u, " i "), match[2]);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
   function sourceKey(entry: Source) {
     if (!Array.isArray(entry.authors) || !entry.authors.length) return "";
     const names = entry.authors.map((person) => person?.family ?? person?.name);
@@ -87,7 +118,8 @@ export function previewList(text: string, existing: readonly Source[], work: str
     if (seen.has(title)) return { line, problem: "duplicate" };
     seen.add(title);
     countAuthor(source);
-    return { line, source, matches: counts.get(sourceKey(source)) ?? 0, ambiguous: false };
+    const hits = positions.get(sourceKey(source)) ?? [];
+    return { line, source, matches: hits.length, positions: hits, ambiguous: false };
   });
   for (const row of rows) {
     if ("source" in row) row.ambiguous = (authors.get(sourceKey(row.source)) ?? 0) > 1;

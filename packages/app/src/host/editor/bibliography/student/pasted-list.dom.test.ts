@@ -30,10 +30,10 @@ it("checks numbered lines, skips duplicate and malformed entries, flags ambiguou
 let dispose = () => {};
 afterEach(() => dispose());
 
-async function mount() {
-  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: { type: "doc", attrs: { sources: [] },
+async function mount(content?: Editor["options"]["content"]) {
+  const editor = new Editor({ extensions: createEditorExtensionsV2(), content: content ?? { type: "doc", attrs: { sources: [] },
     content: [{ type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text }] }] } });
-  const host = document.createElement("div");
+  const host = document.createElement("dialog");
   document.body.append(host);
   const root = createRoot(host);
   dispose = () => { act(() => root.unmount()); editor.destroy(); host.remove(); };
@@ -131,4 +131,60 @@ it("preserves all coauthors in order after the student confirms a pasted article
     { family: "Primjer", given: "A." }, { family: "Uzorak", given: "B." }, { family: "Ogled", given: "C." },
   ] }]);
   expect(editor.getJSON().content).toEqual(content);
+});
+
+it("previews only confirmed sources and selects the requested citation across marks without rewriting text", async () => {
+  const { host, editor, click } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "Prvo (Primjer, 2022). Drugo (Primjer, 2021)." }] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "Treće 📖 (Pri" }, { type: "text", marks: [{ type: "bold" }], text: "mjer" }, { type: "text", text: ", 2022)." },
+    ] },
+  ] });
+  expect(host.querySelector("mark")).toBeNull();
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).toContain(t.possibleCitation(1, 2));
+  const doc = editor.state.doc;
+  await click(t.nextPossible);
+  expect(host.textContent).toContain(t.possibleCitation(2, 2));
+  expect(host.querySelector("mark")?.parentElement?.textContent).toContain("Treće 📖");
+  let closed = false;
+  host.addEventListener("cancel", () => { closed = true; });
+  await click(t.showPossible);
+  expect(closed).toBe(true);
+  expect(editor.state.doc).toBe(doc);
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to)).toBe("(Primjer, 2022)");
+  expect(doc.resolve(from).parent.textContent).toContain("Treće");
+});
+
+it("refuses a stale jump after the work changes", async () => {
+  const { host, editor, click } = await mount();
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  editor.commands.insertContent("Izmjena.");
+  const state = editor.state;
+  await click(t.showPossible);
+  expect(host.textContent).toContain(t.outdatedPossible);
+  expect(editor.state).toBe(state);
+  expect(host.querySelector("mark")).toBeNull();
+});
+
+it("does not offer a jump for ambiguous author and year matches", async () => {
+  const { host, click, paste } = await mount();
+  await paste([book, article].join("\n"));
+  await click(t.checkList);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(host.textContent).not.toContain(t.showPossible);
+});
+
+it("never joins citation fragments across inline nodes or paragraph boundaries", async () => {
+  const { host } = await mount({ type: "doc", attrs: { sources: [] }, content: [
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [
+      { type: "text", text: "(Pri" }, { type: "hardBreak" }, { type: "text", text: "mjer, 2022). (Primjer, " },
+    ] },
+    { type: "paragraph", attrs: { nodeId: uuid() }, content: [{ type: "text", text: "2022)." }] },
+  ] });
+  expect(host.textContent).toContain(t.listHint(true, 0, false));
 });
