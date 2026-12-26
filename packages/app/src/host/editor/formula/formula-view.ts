@@ -12,6 +12,7 @@ import type { ToolKey } from "../rules/profiles.ts";
 import type { FormulaKind } from "./limits.ts";
 import { formulaHostHr as t } from "./messages.hr.ts";
 import { paintFormula } from "./paint.ts";
+import { isSubNumbered } from "./align.ts";
 import { renderTex } from "./render.ts";
 
 export type FormulaAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -70,24 +71,30 @@ export function openFormulaOf(view: EditorView, pos: number): (() => void) | nul
 /** Whether the formula can be edited; with `run` the host also opens it. */
 type FormulaViewSpec = { readonly openFormula?: (target: FormulaTarget, run: boolean) => boolean };
 
-function drawFormula(node: PmNode, kind: FormulaKind): NodeView {
+/** The number the decorations give a block formula. */
+const numberOf = (decorations: readonly Decoration[]): string | undefined =>
+  decorations.map((d) => (d as unknown as { type: { attrs?: Record<string, string> } }).type.attrs?.["data-number"]).find((n) => n !== undefined);
+
+function drawFormula(node: PmNode, kind: FormulaKind, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement(kind === "block" ? "div" : "span");
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
-  const paint = (tex: string) => {
-    const shown = renderTex(tex, kind === "block");
+  const paint = (tex: string, number: string | undefined) => {
+    const shown = renderTex(tex, kind === "block", number);
+    // The rows carry the number themselves, so it is not drawn a second time beside the formula.
+    dom.toggleAttribute("data-subnumbered", kind === "block" && isSubNumbered(tex));
     if (shown.html) paintFormula(dom, shown.html); // KaTeX output only; trust is off in renderTex
     else dom.textContent = tex; // refused or empty: show the source, never a blank
     dom.setAttribute("data-tex", tex);
   };
-  paint(String(node.attrs.tex));
+  paint(String(node.attrs.tex), numberOf(decorations));
   return {
     dom,
-    update: (next) => {
+    update: (next, around) => {
       if (next.type !== node.type) return false;
       node = next;
-      paint(String(next.attrs.tex));
+      paint(String(next.attrs.tex), numberOf(around));
       return true;
     },
     ignoreMutation: () => true,
@@ -118,8 +125,8 @@ export function formulaViewPlugin(onOpen: (target: FormulaTarget) => void, canEd
     props: {
       decorations: (state) => formulaNumbers(state.doc),
       nodeViews: {
-        [FORMULA_NODE.block]: (node) => drawFormula(node, "block"),
-        [FORMULA_NODE.inline]: (node) => drawFormula(node, "inline"),
+        [FORMULA_NODE.block]: (node, _view, _pos, decorations) => drawFormula(node, "block", decorations),
+        [FORMULA_NODE.inline]: (node, _view, _pos, decorations) => drawFormula(node, "inline", decorations),
       },
       handleDoubleClickOn: (view, _pos, node, nodePos) => {
         if (!canEdit() || !view.editable) return false;

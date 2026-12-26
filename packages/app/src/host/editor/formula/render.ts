@@ -11,12 +11,14 @@
 import katex from "katex";
 // ED-128: \ce{...} and \pu{...} of mhchem (prototype acad.js "Kemijske formule"); a macro set of the same package.
 import "katex/contrib/mhchem";
+import { subNumbered } from "./align.ts";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { normalizeUnits } from "./units.ts";
 
 export type RenderedTex = { html: string; ok: boolean };
 
-export function renderTex(tex: string, display: boolean): RenderedTex {
+/** `number`: the formula's own number, which the letters of an aligned formula's rows follow. */
+export function renderTex(tex: string, display: boolean, number?: string): RenderedTex {
   const source = tex.trim();
   if (source === "") return { html: "", ok: false };
   const kind: FormulaKind = display ? "block" : "inline";
@@ -29,12 +31,13 @@ export function renderTex(tex: string, display: boolean): RenderedTex {
     displayMode: display, trust: () => { refused = true; return false; },
     strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
   } as const;
+  const drawn = normalizeUnits(display ? subNumbered(source, number) : source);
   try {
-    const html = katex.renderToString(normalizeUnits(source), { ...options, throwOnError: true });
+    const html = katex.renderToString(drawn, { ...options, throwOnError: true });
     return { html, ok: !refused };
   } catch {
     try {
-      return { html: katex.renderToString(normalizeUnits(source), { ...options, throwOnError: false }), ok: false };
+      return { html: katex.renderToString(drawn, { ...options, throwOnError: false }), ok: false };
     } catch {
       return { html: "", ok: false };
     }
