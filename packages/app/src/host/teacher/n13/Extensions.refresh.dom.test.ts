@@ -58,12 +58,13 @@ describe("N13Extensions when the read after an action fails", () => {
     expect(before).toBeGreaterThan(0);
     const row = host.querySelector("[data-testid='n13-request']")!;
     await click(row, t.review);
+    await click(row, t.requests.approve);
     const reason = row.querySelector("select")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(reason, "technical");
       reason.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await click(row, t.requests.approve);
+    await click(row, t.requests.confirmApprove);
 
     const note = () => host.querySelector("[data-testid='n13-request-note']")?.textContent;
     expect(note()).toContain(t.requests.approved);

@@ -1,30 +1,53 @@
-/* The bar over the selection: what is chosen on the first line, what can be done with it on the second. */
-.bars > section { gap: var(--space-2); }
-.bars > section > p[data-testid="skupno-count"] { flex: 1 1 calc(100% - 220px); margin: 0; }
+/* Over the list: "select all". With somebody chosen, the count and the actions are one bar at the bottom of the screen. */
+.bars > section { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); }
 .bars section section { display: contents; }
+.dock { display: contents; }
+.dock > p { margin: 0; }
+.dock[data-active] {
+  position: fixed; z-index: 5; inset-inline: 10px; inset-block-end: 10px; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100% - 20px);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-3); padding: 4px var(--space-3); font-size: var(--fs-ui);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 12px; background: var(--ground); box-shadow: 0 18px 44px rgb(0 0 0 / .35);
+}
+/* Room under the page, so the bar covers no last row. */
+.page:has(.dock[data-active]) { padding-block-end: 140px; }
+/* The bar's actions are words; publishing stays the one gold button (the dialogs keep theirs). The class is doubled
+   to stand above the shell's tones. */
+.dock.dock > button:not([data-tone="primary"]) {
+  flex: 0 0 auto; inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink);
+}
+.dock.dock > button:hover:enabled:not([data-tone="primary"]) { text-decoration: underline; text-underline-offset: 3px; }
+.dock.dock > button:disabled { color: var(--ink-2); }
+:global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(36px * var(--appearance-zoom, 1)); }
+/* The way back is in the phone's header already. There the bar is as tight as two rows of words allow. */
+@media (max-width: 640px) {
+  .page [data-page-back] { display: none; }
+  :global(html[data-look] [data-page="true"]) .page header h1 { font-size: calc(29px * var(--appearance-zoom, 1)); }
+  .dock[data-active] { inline-size: calc(100% - 20px); justify-content: space-between; }
+  .dock.dock.dock > button[data-tone="primary"] { flex: 0 0 auto; inline-size: auto; min-inline-size: 0; min-block-size: 44px; padding-inline: var(--space-3); font-size: var(--fs-ui); }
+}
 
 /* The card around the list draws the closing rule, so the last row's own line (--rule-2) has no colour here and takes no
    height: a border stays one device pixel when the page is zoomed, so the margin is divided by the page scale. */
 .list li:last-child { --rule-2: transparent; margin-block-end: calc(-1px / var(--page-scale, 1)); padding-block-end: 0; }
 @container (min-width: 640.01px) { .list { margin-block-start: calc(-1 * var(--space-3)); } }
 .list [data-submission-row] a { border-radius: var(--radius-control); }
-
-/* One row: the choice, the student and the submission, then the actions on one line. */
-.list [data-submission-row] {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: var(--space-1) var(--space-3);
+/* A row's actions are text; the way to the work keeps its gold arrow. */
+.list.list [data-submission-row] > span > :is(a, button) {
+  min-block-size: 44px; padding-inline: 0; border: 0; background: none; box-shadow: none; color: var(--ink); text-decoration: none;
 }
+.list.list [data-submission-row] > span > :is(a, button):hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.list.list [data-submission-row] > span > a svg { color: var(--accent); }
+
+/* One row: the choice, the student and the submission, then the one action and "⋯". */
+.list [data-submission-row] { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; }
 .list [data-submission-row] > div:first-child { grid-column: 2; grid-row: 1; }
 .list [data-submission-row] > span:has(label) { display: contents; }
 .list [data-submission-row] > span > :has(> label) { grid-column: 1; grid-row: 1; }
-.list [data-submission-row] > span:has(label) > button { grid-column: 3; grid-row: 1; }
 .list [data-submission-row] > span:last-child:not(:has(label)) {
-  grid-column: 4;
-  grid-row: 1;
-  display: flex;
-  inline-size: auto;
-  gap: var(--space-2);
+  grid-column: 3; grid-row: 1; display: flex; align-items: center; inline-size: auto; gap: var(--space-2);
 }
+/* Time, revision and tag run on as one line of facts. */
+.list [data-submission-row] > div:first-child > span:last-child { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
 /* The box alone is 18 px wide: the label reaches 26 px towards the name, so the target is 44 px and nothing moves.
    It does not reach left, where the phone's back swipe strip ends at the box. */
 .list [data-submission-row] label { padding-inline-end: 26px; margin-inline-end: -26px; }
@@ -44,22 +67,65 @@
 .status > div > div { display: flex; flex-wrap: wrap; }
 .status > div > p { flex: 1 1 280px; }
 
-/* Narrow: the choice stays beside the student, the actions share the line under them. */
-@container (max-width: 640px) {
-  .list [data-submission-row] {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-  .list [data-submission-row] > span:last-child:not(:has(label)) {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .list [data-submission-row] > span:last-child:not(:has(label)) > :is(a, button) {
-    flex: 1 1 130px;
-    justify-content: center;
-    min-block-size: 44px;
-    max-inline-size: 100%;
-    white-space: normal;
-  }
+/* As in the sample: compact rows, the name no larger than the list's text, and no visible heading over the list. */
+/* The card's title still names the region for a screen reader. */
+.main.main section > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.list.list [data-submission-row] { min-block-size: 56px; padding-block: var(--space-2); }
+/* The rule that closes the list sits as close under the last row as the rules between rows. */
+.main.main section { padding-block-end: 0; }
+.list.list [data-submission-row] > div:first-child > span:first-child { font-size: var(--fs-md); font-weight: 550; }
+.list.list [data-submission-row] > div:first-child > span:last-child { font-size: var(--fs-sm); }
+/* Beside the side column there is still room for the name and the time on one line. */
+@container (min-width: 480.01px) {
+  .list.list [data-submission-row] > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: center; }
 }
+/* Narrow: the facts take the whole width under the name. */
+@container (max-width: 480px) {
+  .list [data-submission-row] { row-gap: 0; overflow-wrap: anywhere; }
+  .list [data-submission-row] > div:first-child { display: contents; }
+  .list [data-submission-row] > div:first-child > span:first-child { grid-column: 2; grid-row: 1; align-self: center; }
+  .list [data-submission-row] > div:first-child > span:last-child { grid-column: 2; grid-row: 2; }
+  /* The action stands beside both lines, so the name and the time stay together. */
+  .list.list [data-submission-row] > span:last-child:not(:has(label)),
+  .list.list [data-submission-row] > span > :has(> label) { grid-row: 1 / span 2; }
+  .list.list [data-submission-row] > div:first-child > span:first-child { align-self: end; }
+}
+/* The list first; settings and exports stand beside it, and under it on a narrow screen. */
+.page.page > div { max-inline-size: 1120px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.main, .aside { display: grid; align-content: start; gap: var(--space-4); min-inline-size: 0; }
+@media (min-width: 1200px) {
+  .columns { grid-template-columns: minmax(0, 1fr) 288px; }
+  .main { border-inline-end: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-inline-end: var(--space-6); }
+}
+.aside { font-size: var(--fs-sm); }
+.aside :is(section, article) { padding: 0; border: 0; background: none; box-shadow: none; }
+.aside > :not(:first-child) { border-block-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); padding-block-start: var(--space-4); }
+.page.page .aside.aside :is(h2, h3) { font-family: var(--ff-ui); font-size: var(--fs-ui); font-weight: 600; }
+/* Its actions are words with the arrow. */
+.aside.aside button:not([aria-pressed], [role="radio"], [role="tab"]) {
+  inline-size: auto; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); justify-self: start; text-align: start;
+}
+
+/* "Nobody is chosen" is read out, not drawn. */
+.dock:not([data-active]) > p { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.more { position: relative; }
+.more > summary { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; list-style: none; cursor: pointer; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > div {
+  position: absolute; z-index: 4; inset-inline-end: 0; display: grid; justify-items: start; min-inline-size: max-content; padding: 4px var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 12px; background: var(--ground); box-shadow: 0 18px 44px rgb(0 0 0 / .35);
+}
+.more.more > div > button { min-block-size: 44px; padding-inline: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
+/* CSV and Excel are text with an arrow like the other actions of the side column, not buttons. */
+.aside.aside a:global(.btn) { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
+.aside.aside button:not([aria-pressed], [role="radio"], [role="tab"])::after,
+.aside.aside a:global(.btn)::after {
+  content: ""; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.125em; background: var(--accent);
+  clip-path: polygon(14% 45.3%, 70% 45.3%, 53% 28.3%, 59.6% 21.7%, 88% 50%, 59.6% 78.3%, 53% 71.7%, 70% 54.7%, 14% 54.7%);
+}
+/* One rule between the parts of the column: the cards inside draw no closing rule of their own. */
+:global(html[data-look] [data-page="true"]) .aside.aside section { border-bottom: 0; }
+/* Each row is its own layer while it fades in: the one with the open menu goes above the rows after it. */
+.list.list [data-submission-row]:has(details[open]) { position: relative; z-index: 2; }
