@@ -8,6 +8,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
+import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
+import { canonicalizeJcs } from "@/domain/forensics/jcs";
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import type { ReplayRecord } from "@/client/replay-record/replay-player";
 import { REVISION_ZERO_NODE_ID, REVISION_ZERO_V5_JCS } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
@@ -15,6 +18,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
 import { recordLimitsMessages } from "../../shared/record-limits/messages.hr";
+import { momentMessages } from "./moment.messages.hr";
 import { storyMessages } from "./story.messages.hr";
 import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
@@ -163,6 +167,25 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect([block().style.textAlign, block().dataset.level]).toEqual(["right", undefined]);
     press(m.stepBack);
     expect([block().style.cssText, block().querySelector("s")!.textContent]).toEqual(["", "Ogledni"]);
+  });
+
+  it.each(["teacher", "student"] as const)("%s: shows a gap beside a document-level change with no paragraph history", async (role) => {
+    // The only readable step changes the bibliography. The next segment starts from a missing checkpoint.
+    const record = await buildRecordV4([
+      [(state) => state.tr.setDocAttribute("sources", [V3_SOURCE])],
+      [typeAtV4(1, "X")],
+      [typeAtV4(2, "Y")],
+    ]);
+    const last = canonicalizeJcs({ ...JSON.parse(record.segments[2]!), predecessorSegmentHash: record.hashes[0] });
+    const segmentHash = await sha256WebCrypto(last);
+    serveV4(SESSIONS, { ...record, segments: [record.segments[0]!, last], hashes: [record.hashes[0]!, segmentHash], head: { segmentCount: 2, segmentHash } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    expect(host.querySelector("#replay-gaps")).not.toBeNull();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls="rp-details"]')!.click());
+    const around = host.querySelectorAll('ol[aria-labelledby="rp-around-title"] > li');
+    expect([...around].map(row => row.textContent)).toEqual([
+      momentMessages.start, `${momentMessages.current}, 1`, momentMessages.gap(1), momentMessages.end,
+    ]);
   });
 
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {

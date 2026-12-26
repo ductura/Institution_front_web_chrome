@@ -18,6 +18,7 @@ import css from "./Explore.module.css";
 type Props = {
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
+  gaps: readonly { beforeIndex: number }[];
   spans: readonly SessionSpan[];
   bookmarks: Bookmarks;
   initial: number;
@@ -46,7 +47,7 @@ function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, afte
   return <>{text.slice(0, start)}{after ? <ins>{delta}</ins> : <del>{delta}</del>}{text.slice(start + delta.length)}</>;
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
   const [query, setQuery] = useState("");
@@ -201,7 +202,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
           }} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
+        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
