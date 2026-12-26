@@ -43,7 +43,17 @@ const MOBILE_ENV = [
   "BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}",
   "BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}",
 ];
+const PREVIEWS = ".github/workflows/mobile-previews.yml";
+const PREVIEW_ENV = [
+  "        env:",
+  "          GH_TOKEN: ${{ github.token }}",
+  "          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}",
+  "          TEAM: ${{ secrets.VERCEL_ORG_ID }}",
+  "          PROJECT: ${{ secrets.VERCEL_PROJECT_ID }}",
+  "        shell: bash",
+].join("\n");
 function withoutStagingAddress(file: string, text: string): string {
+  if (file === PREVIEWS) return text.replace(PREVIEW_ENV, "");
   if (file === MOBILE) return MOBILE_ENV.reduce((rest, line) => rest.replace(line, ""), text);
   if (file === DEPLOY_STAGING) return DEPLOY_STAGING_ENV.reduce((rest, line) => rest.replaceAll(line, ""), text);
   return file === STAGING_SMOKE || file === STAGING_KEEP_WARM ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
@@ -158,6 +168,15 @@ describe("registry configuration", () => {
     expect(withToken[0]).toMatch(/run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts\n/);
     expect(withToken[0]).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}$/);
     for (const file of WORKFLOWS.filter((f) => f !== ".github/workflows/ci.yml")) expect(withoutStagingAddress(file, read(file))).not.toMatch(TOKEN_USE);
+  });
+
+  it("passes only the four preview credentials once, with no checkout or package installation", () => {
+    const text = read(PREVIEWS);
+    expect(text.split(PREVIEW_ENV)).toHaveLength(2);
+    expect(text.replace(PREVIEW_ENV, "")).not.toMatch(TOKEN_USE);
+    expect(text).not.toMatch(/^\s*-?\s*uses:|(?:pnpm|npm|pip) install|git checkout/m);
+    expect(text).toContain("    environment: staging");
+    expect(text).toContain("github.ref == 'refs/heads/main'");
   });
 
   it("the staging deploy's token and secrets sit only in its two steps' env, each line counted", () => {
