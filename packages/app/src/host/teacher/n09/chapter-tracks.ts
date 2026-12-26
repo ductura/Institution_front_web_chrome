@@ -128,19 +128,14 @@ export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): r
   }
 
   // Text is counted where it stands now, so moving it to another chapter loses none; what is gone is counted where it was written.
-  const standing = new Map<string, number>(), written = new Map<number, number>();
+  const standing = new Map<string, number>();
   const add = <K,>(map: Map<K, number>, key: K, n: number) => map.set(key, (map.get(key) ?? 0) + n);
   for (const [id, writers] of lineage?.writers ?? []) for (const writer of writers) {
     if (writer === 0) continue;
     add(standing, rowOf.get(id) ?? GONE, 1);
-    add(written, writer, 1);
   }
   const gone = new Map<string, number>();
-  for (const [index, perBlock] of lineage?.brought ?? []) {
-    const all = [...perBlock.values()].reduce((sum, n) => sum + n, 0);
-    const missing = Math.max(0, all - (written.get(index) ?? 0));
-    if (missing > 0) for (const [id, n] of perBlock) add(gone, rowOf.get(id) ?? GONE, (missing * n) / all);
-  }
+  for (const [id, n] of lineage?.missing ?? []) add(gone, rowOf.get(id) ?? GONE, n);
 
   const order: { kind: ChapterRowKind; value: string; label: string | null }[] = [
     { kind: "before", value: BEFORE, label: null },
@@ -158,7 +153,7 @@ export function chapterRows(input: ChapterInput, homes = chapterHomes(input)): r
     return [{
       kind, value, label, heading: kind === "chapter" ? value.slice(2) : null, steps: own,
       sessions: [...new Set(own.flatMap((step) => sessionAt(spans, step)?.number ?? []))],
-      stretches: stretchesOf(own, kinds, spans), kept: total === 0 ? null : stands / total, begunBefore: later?.label ?? null,
+      stretches: stretchesOf(own, kinds, spans), kept: lineage?.missing == null || total === 0 ? null : stands / total, begunBefore: later?.label ?? null,
     }];
   });
 }

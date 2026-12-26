@@ -48,3 +48,22 @@ for (const id of GOLDEN_IDS) {
     }
   });
 }
+
+// A device can produce the same record for speech, an on-screen keyboard or another input aid.
+test("both readers see the observed source of keyless input without an inferred device or paste", async ({ page }) => {
+  const { record, sessions } = await goldenRecord("dictated");
+  const { documentId, sequenceTo } = JSON.parse(record.segments.at(-1)!) as { documentId: string; sequenceTo: number };
+  const fixture = { workId: documentId, record, total: sequenceTo, sessions: sessions.map(s => s.lastIndex - s.firstIndex + 1) };
+  for (const role of ["student", "teacher"] as const) {
+    const { path } = await serveReplay(page, role, fixture);
+    await page.goto(path + "?promjena=1");
+    const player = page.locator("[data-rp-window]");
+    const status = player.getByRole("status").first();
+    for (const step of [1, 2]) {
+      if (step === 2) await player.getByLabel("Položaj u zapisu").press("End");
+      await expect(status).toContainText(`Promjena ${step} od 2, izvor ove promjene: unos bez pritiska tipke`);
+      await expect(status).not.toContainText(/diktir|asistiv|lijepljen|zalijepljen|tipkano/i);
+      await expect(player.locator('[data-origin="pasted"]')).toHaveCount(0);
+    }
+  }
+});
