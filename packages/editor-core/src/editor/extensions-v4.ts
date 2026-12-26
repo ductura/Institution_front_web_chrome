@@ -50,6 +50,7 @@ import {
 } from "../document/document";
 import { writeBetweenBlocks } from "./block-gap";
 import { markerInk } from "./marker-ink";
+import { stepParts } from "./step-parts";
 import { createTableView } from "./table-view";
 import { pastedTables } from "./paste-tables";
 import { wordPaste } from "./word-paste";
@@ -719,7 +720,7 @@ const provenanceKey = new PluginKey<null>("provenanceGuard");
 export function createProvenanceGuard(): Plugin {
   return new Plugin({
     key: provenanceKey,
-    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => movesProvenanceMark(step, tr.docs[i]!)),
+    filterTransaction: (tr: Transaction) => !tr.steps.some((step, i) => stepParts(step).some((part) => movesProvenanceMark(part, tr.docs[i]!))),
   });
 }
 
