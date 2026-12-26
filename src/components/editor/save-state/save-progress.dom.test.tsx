@@ -106,3 +106,17 @@ it("updates and unmounts only the owning status bar during a workspace switch", 
   expect(show(null, true)).toBe("server/server");
   expect(show(null, false)).toBe("/");
 });
+
+it.each(["EDITING", "SAVING_LOCAL"] as const)("announces a disconnect during the first %s without claiming a completed write", (state) => {
+  const show = (next: SaveStateName, online: boolean) => {
+    read.state = next;
+    act(() => root.render(<StatusBarLive evidence online={online} />));
+    return host.querySelector('[role="status"]')!.textContent;
+  };
+  expect(show(state, true)).toBe("");
+  const offline = "Izvan mreže. Tekst se sprema na uređaju.";
+  expect(show("SYNCING", false)).toBe(offline);
+  expect(show("EDITING", false)).toBe(offline);
+  expect(show("SAVING_LOCAL", true)).toBe("");
+  expect(show("LOCAL_DURABLE", false)).toBe(offline);
+});
