@@ -467,3 +467,12 @@ it("preserves the shared v5 fixture and actual table appearance in local DOCX an
     expect(tex).toContain(token);
   }
 });
+
+describe("soft and non-breaking hyphens", () => {
+  it("go to Word as its own elements", async () => {
+    const { body: xml } = await docxOf([{ type: "paragraph", id: id(1), children: [text("ras\u00adtava i pdf\u2011a")] }]);
+    expect(xml).toContain("<w:softHyphen/>");
+    expect(xml).toContain("<w:noBreakHyphen/>");
+    expect(xml).not.toMatch(/[\u00ad\u2011]/);
+  });
+});

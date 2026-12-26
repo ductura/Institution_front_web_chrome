@@ -25,6 +25,8 @@ export const textFixesMessagesHr = {
     quotes: "Ravni navodnici",
     sentence: "Nedostaje razmak nakon rečenice",
     percent: "Znak % može prijeći u novi red",
+    unit: "Jedinica može prijeći u novi red",
+    page: "Broj stranice može prijeći u novi red",
   },
   fixedSpace: "čvrsti razmak",
   notes: {

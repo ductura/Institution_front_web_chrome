@@ -152,3 +152,28 @@ test("ED-POB-110: a book and article with the same author, year and title leave 
   await expect(block.locator("[data-citation]")).toHaveCount(0);
   expect(await block.textContent()).toEqual(before);
 });
+
+test("ED-POB-110: a numbered citation is suggested from the list's own number and linked on confirmation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  const editor = await openInEditor(page, (await longWork()).document);
+  const block = editor.locator("p").filter({ hasText: "Završni ogledni odlomak." }).first();
+  await block.click({ position: { x: 30, y: 8 } });
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Vidi rad [1]. ");
+  await expect(block).toContainText("[1]");
+  const before = await block.textContent();
+
+  await page.locator('[role="tab"][data-group="sources"]').click();
+  await page.getByRole("button", { name: "Uvezi izvore", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Uvezi izvore" });
+  await dialog.getByRole("button", { name: "Zalijepljeni popis literature" }).click();
+  await dialog.getByRole("textbox").fill("[1] Primjer, A. (2022). Ogledna knjiga. Grad: Nakladnik.");
+  await dialog.getByRole("button", { name: "Provjeri popis" }).click();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Uvezi označeno (1)" }).click();
+  await expect(dialog.locator("mark")).toHaveText("[1]");
+  await dialog.getByRole("button", { name: "Pregledaj povezivanje" }).click();
+  expect(await block.textContent()).toEqual(before);
+  await dialog.getByRole("button", { name: "Zamijeni označeni tekst navodom" }).click();
+  await expect(block.locator("[data-citation]")).toHaveCount(1);
+});

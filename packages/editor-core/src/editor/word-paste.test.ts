@@ -11,7 +11,7 @@ import { EvidenceRecorder, changeOf } from "./capture";
 import { replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
-import { wordPaste } from "./word-paste";
+import { wordPaste, type WordPictures } from "./word-paste";
 import { orderedListNumbers } from "../lists/numbering";
 
 const html = `<html><body><!--StartFragment--><div class="WordSection1">
@@ -128,6 +128,18 @@ describe("pasting from Word", () => {
     const fragment = '<p class="MsoNormal"><img alt="&lt;b&gt;" data-atom="image"><svg><title>Čaj</title></svg><v:imagedata /></p>';
     const output = wordPaste(fragment, false);
     expect(output).toBe("<p class=\"MsoNormal\">[Slika nije umetnuta – &lt;b&gt;][Slika nije umetnuta – Čaj][Slika nije umetnuta]</p>");
+  });
+
+  it("tells of the pictures it takes out, and keeps none of their bytes", () => {
+    const read = (html: string) => { const seen: WordPictures[] = []; return [wordPaste(html, false, (page) => seen.push(page)), seen] as const; };
+    const bytes = "data:image/png;base64,AA==";
+    expect(read(`<title>Rad</title><p class="MsoNormal"><img src="${bytes}" alt="Graf"></p>`))
+      .toEqual(['<p class="MsoNormal">[Slika nije umetnuta – Graf]</p>', [{ pictures: [{ label: "Graf", src: bytes, inTable: false }], alone: true }]]);
+    const [output, seen] = read(`<p class="MsoNormal">A src="${bytes}"<img src='${bytes}'></p><table><tbody><tr><td><img src="file:///b.png"></td></tr></tbody></table>`);
+    expect(output).toBe('<p class="MsoNormal">A src=""[Slika nije umetnuta]</p><table><tbody><tr><td>[Slika nije umetnuta]</td></tr></tbody></table>');
+    expect(seen).toEqual([{ pictures: [{ label: "", src: bytes, inTable: false }, { label: "", src: "file:///b.png", inTable: true }], alone: false }]);
+    expect(read('<p class="MsoNormal">Bez slike</p>')[1]).toEqual([]);
+    expect(read(`<p>Nije iz Worda<img src="${bytes}"></p>`)).toEqual([`<p>Nije iz Worda<img src="${bytes}"></p>`, []]);
   });
 
   it("keeps the surrounding sentence intact and never takes Word ids or provenance", () => {
