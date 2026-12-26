@@ -1,4 +1,5 @@
 export const pdfReaderHr = {
+  attachedTitle: "Čitaj priloženi PDF",
   title: "Čitač PDF-a",
   intro: "PDF ostaje na Vašem uređaju. Označite tekst na stranici pa ga spremite kao citat sa stranicom.",
   pickFile: "Odaberite PDF izvora",
