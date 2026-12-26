@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { webcrypto } from "node:crypto";
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
+import { buildReplayPlayer, type ReplayPlayer } from "@/client/replay-record/replay-player";
+import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import { createBrowserReplayStepsV4 } from "@/client/replay-record/replay-steps";
+import { ENDED_KEY } from "@/client/session-marks";
+import { readReceiptReplay } from "@/components/replay/receipt-read";
+import { N09Player } from "./ReplayPage";
+import StudentReplay from "./StudentReplay";
+import { n09Messages as m, panelMessages as pm } from "./messages.hr";
+import { practiceMessages as t } from "./practice.messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("@/components/replay/receipt-read", () => ({ readReceiptReplay: vi.fn() }));
+vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
+vi.mock("../../editor/page-format/use-page-shape", () => ({ usePageShape: () => undefined }));
+
+let player: Extract<ReplayPlayer, { ok: true }>;
+let root: Root;
+let host: HTMLElement;
+const session = { tag: "practice", at: 1 };
+const target = { kind: "step", index: 1 } as const;
+const action = () => [...host.querySelectorAll("button")].find(b => b.textContent === t.open);
+const field = () => host.querySelector<HTMLTextAreaElement>("#rp-practice textarea")!;
+const open = () => act(() => action()!.click());
+
+beforeAll(async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const built = await buildRecordV4([[typeAtV4(1, "Prvi")], [typeAtV4(5, " drugi")]]);
+  const read = await buildReplayPlayer({ startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {} }, createBrowserReplayStepsV4());
+  if (!read.ok) throw new Error(read.reason);
+  player = read;
+});
+
+beforeEach(() => {
+  vi.stubGlobal("crypto", webcrypto);
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
+
+const props = { target, perspective: "student", submitted: 2, practiceCurrent: () => true } as const;
+it("pauses and edits only the displayed change, discards on Escape and on leaving the page", () => {
+  const original = JSON.stringify(player.documentAt(2));
+  act(() => root.render(h(N09Player, { ...props, player })));
+  const play = host.querySelector<HTMLButtonElement>("[data-rp-window] [data-play]")!;
+  act(() => play.click());
+  expect(play.getAttribute("aria-pressed")).toBe("true");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  open();
+  expect(play.getAttribute("aria-pressed")).toBe("false");
+  expect(document.activeElement).toBe(field());
+  expect(field().value).toBe("Prvi");
+  expect(host.querySelector("#rp-practice")!.textContent).toContain(t.note);
+  field().value = "Vježba";
+  field().dispatchEvent(new Event("input", { bubbles: true }));
+  act(() => root.render(h(N09Player, { ...props, player, work: "Naslov" })));
+  expect(field().value).toBe("Vježba");
+  act(() => { field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(field()).toBeNull();
+  open();
+  expect(field().value).toBe("Prvi");
+  field().value = "Druga vježba";
+  act(() => { window.dispatchEvent(new Event("pagehide")); });
+  expect(field()).toBeNull();
+  expect(JSON.stringify(player.documentAt(2))).toBe(original);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("does not offer practice in another role, a live or interrupted record, a gap, comparison or before view", () => {
+  const render = (over: Partial<Parameters<typeof N09Player>[0]>) => act(() => root.render(h(N09Player, { ...props, player, ...over })));
+  render({ perspective: "teacher" });
+  expect(action()).toBeUndefined();
+  render({ practiceCurrent: undefined });
+  expect(action()).toBeUndefined();
+  render({ submitted: null });
+  expect(action()).toBeUndefined();
+  render({ player: { ...player, end: "stopped" } });
+  expect(action()).toBeUndefined();
+  render({ player: { ...player, entries: [{ entry: "gap", gap: "starts_later", beforeIndex: 1 }, ...player.entries] } });
+  expect(action()).toBeUndefined();
+  render({});
+  expect(action()).toBeDefined();
+  const compare = host.querySelector<HTMLButtonElement>(`[aria-label="${m.barCompareLabel}"]`)!;
+  act(() => compare.click());
+  expect(action()).toBeUndefined();
+  act(() => compare.click());
+  expect(action()).toBeDefined();
+  act(() => host.querySelector<HTMLButtonElement>(`[data-rp-drawer] li button[aria-label="${pm.beforeLabel}"]`)!.click());
+  expect(action()).toBeUndefined();
+});
+
+it("keeps the caption preview separate from practice", () => {
+  act(() => root.render(h(N09Player, { ...props, player, target: null })));
+  act(() => host.querySelector<HTMLButtonElement>('[aria-describedby="rp-caption-hint"]')!.click());
+  expect(host.querySelector("[data-review-caption]")).not.toBeNull();
+  expect(action()).toBeUndefined();
+});
+
+it("clears the student's copy on another work and on sign-out in another tab", async () => {
+  vi.mocked(readReceiptReplay).mockResolvedValue({ kind: "ok", player, sessions: [] });
+  const show = async (documentId: string) => {
+    await act(async () => {
+      root.render(h(StudentReplay, { documentId, session, target, submitted: { assignmentId: "assignment", revision: 2 } }));
+      await vi.dynamicImportSettled();
+    });
+    await vi.waitFor(() => expect(action()).toBeDefined());
+  };
+  await show("one");
+  open();
+  const previous = field();
+  previous.value = "Privremeno";
+  await show("two");
+  expect(previous.value).toBe("");
+  expect(field()).toBeNull();
+  open();
+  const next = field();
+  expect(next.value).toBe("Prvi");
+  next.value = "Privremeno";
+  localStorage.setItem(ENDED_KEY, JSON.stringify([session.tag]));
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: ENDED_KEY })); });
+  expect(next.value).toBe("");
+  expect(action()).toBeUndefined();
+  expect(field()).toBeNull();
+});

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { fateScopes } from "./fates";
 import { fateMessages as t } from "./fates.messages.hr";
 import { n09Messages as m, trackMessages as tm } from "./messages.hr";
 import { N09Player } from "./ReplayPage";
@@ -58,4 +59,22 @@ it("replays only the changes whose text stayed, or only those that left nothing"
 
 it("offers neither when nothing was discarded", async () => {
   expect((await mount([append(" Prva."), append(" Druga.")]).then(choices)).join()).not.toContain(t.discarded);
+});
+
+it("replays the discarded insertion even when none of the added text remains", async () => {
+  const text = " Odbačeno.";
+  const pop = await mount([append(text), takeBack(text.length)]);
+  const options = choices(pop);
+  expect(options).toContain(`${t.discarded}${t.count(1)}`);
+  expect(options.join()).not.toContain(t.kept);
+  press([...pop.querySelectorAll<HTMLButtonElement>("#rp-scope li button")].find((b) => b.textContent === `${t.discarded}${t.count(1)}`)!);
+  expect(track(pop).max).toBe("1");
+  expect(pop.querySelector('[role="document"]')!.textContent).toContain(text.trim());
+  pickScope(pop, m.scopeChipWhole);
+  expect(track(pop).max).toBe("2");
+});
+
+it("offers no scopes for absent histories or gaps alone", () => {
+  expect(fateScopes(new Map(), 0)).toEqual([]);
+  expect(fateScopes(new Map([["a", [{ entry: "gap", gap: "not_resumed", beforeIndex: 1 }]]]), 0)).toEqual([]);
 });

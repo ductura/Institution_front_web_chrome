@@ -15,10 +15,6 @@ export function openRequests(requests: readonly DeadlineRequest[]): readonly Dea
   return requests.filter((r) => r.state === "pending");
 }
 
-export function kindText(request: Pick<DeadlineRequest, "kind">): string {
-  return request.kind === "extension" ? text.kindExtension : text.kindLate;
-}
-
 /** What the page says after a decision: a success only from the server's answer (B-6). */
 export function decisionNote(outcome: DecisionOutcome): Note | null {
   switch (outcome.kind) {

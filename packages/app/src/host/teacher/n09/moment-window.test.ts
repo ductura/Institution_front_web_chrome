@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { momentWindow, recordGaps } from "./moment-window";
 import type { ChangeGroup } from "./panel-model";
-import type { Histories } from "./video";
 
 const group = (first: number, last = first): ChangeGroup =>
   ({ first, last, kind: "type", blockId: "a", session: 1, removed: "", inserted: `t${first}` });
@@ -42,9 +41,8 @@ describe("momentWindow", () => {
     expect(groups).toEqual(copy);
   });
 
-  it("reads the gaps once although every paragraph carries them", () => {
-    const gap = { entry: "gap", gap: "resumed", beforeIndex: 6 } as const;
-    expect(recordGaps(new Map([["a", [gap]], ["b", [gap]]]) as Histories)).toEqual([5]);
-    expect(recordGaps(new Map())).toEqual([]);
+  it("shows each boundary once, after the preceding shown change", () => {
+    expect(recordGaps([{ beforeIndex: 1 }, { beforeIndex: 6 }, { beforeIndex: 6 }])).toEqual([0, 5]);
+    expect(recordGaps([])).toEqual([]);
   });
 });

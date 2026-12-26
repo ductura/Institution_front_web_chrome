@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import N13Extensions from "./Extensions";
 import { FAKE_DATA, fakeN13Port } from "./fake-port";
+import { besideRetry } from "@ductura/ui";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -192,11 +193,11 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
     expect(li.textContent).toContain("20. 11. 2026. u 23:59");
   });
   it("says so when the read fails, and says none when there are none", async () => {
-    expect((await mount(async () => ({ kind: "nepoznato" }))).textContent).toContain(t.lateUnavailable);
+    expect((await mount(async () => ({ kind: "nepoznato" }))).textContent).toContain(besideRetry(t.lateUnavailable));
     act(() => root?.unmount()); document.body.innerHTML = "";
     const host = await mount(async () => ({ kind: "ready", exceptions: [] }));
     expect(host.textContent).toContain(t.lateEmpty);
-    expect(host.textContent).not.toContain(t.lateUnavailable);
+    expect(host.textContent).not.toContain(besideRetry(t.lateUnavailable));
   });
 });
 

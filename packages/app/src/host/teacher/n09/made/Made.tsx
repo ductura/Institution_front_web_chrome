@@ -47,7 +47,7 @@ function ChartLegend({ columns }: { columns: readonly Column[] }) {
 export type MadeProps = MadeInput & ChapterActions & {
   /** The finished work, and the work around a change, for the chapters. */
   nodes: readonly DocumentNodeV3[]; blocksBefore: ChapterInput["blocksBefore"]; blocksAt: ChapterInput["blocksAt"];
-  total: number; sourceCounts: readonly number[];
+  total: number; sourceCounts: readonly ReadonlySet<string>[]; sourceHistory: ReactNode;
   /** The place of the session the page stands at, or null before one is chosen. */
   chosen: number | null; onChoose: (place: number) => void;
   onPlaySession: (from: HTMLElement, place: number) => void;
@@ -56,7 +56,7 @@ export type MadeProps = MadeInput & ChapterActions & {
   toolbar?: ReactNode;
 };
 
-export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
+export function Made({ sourceCounts, sourceHistory, changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
   const threads = useThreads();
   const most = useMostColumns();
   const grouping = useId();
@@ -84,7 +84,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
 
   const mentorCounts = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum +
     (threads instanceof Map ? threads.get(spans[i]!.number)?.filter(t => t.comments[0]?.role === "teacher").length ?? 0 : 0), 0)), [periods, threads, spans]);
-  const addedSources = useMemo(() => periods.groups.map(group => group.sessions.reduce((sum, i) => sum + (sourceCounts[i] ?? 0), 0)), [periods, sourceCounts]);
+  const addedSources = useMemo(() => periods.groups.map(group => new Set(group.sessions.flatMap(i => [...(sourceCounts[i] ?? [])])).size), [periods, sourceCounts]);
   const deliveries = chart.some((c) => c.events.some((event) => DELIVERY_KINDS.has(event)));
   const countRows = ([["Komentari mentora", mentorCounts], ["Dodani izvori", addedSources]] as const).filter(([, counts]) => counts.some(Boolean));
   const under = rows.length > 0 || deliveries || countRows.length > 0;
@@ -161,6 +161,7 @@ export function Made({ sourceCounts, changes, spans, kinds, histories, sent, nod
           ) } : {})} />
       </div>
       <ChartLegend columns={columns} />
+      {sourceHistory}
       {period !== null && !bySession && periods.groups[period] && (
         <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
       )}

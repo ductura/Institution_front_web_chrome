@@ -57,10 +57,12 @@ export type WorkPanelProps = {
   /** The figures of the saved versions, and the stages of the work. */
   readonly figures: ReactNode;
   readonly stages: ReactNode;
+  /** STE-RAD-1: the student's own tags of this work. */
+  readonly tags: ReactNode;
 };
 
 /** The chosen work: its sheet, the one main action, its figures, what is known of its deadline and submission, its stages. */
-export function WorkPanel({ work, slot, now, base, reader, last, figures, stages }: WorkPanelProps) {
+export function WorkPanel({ work, slot, now, base, reader, last, figures, stages, tags }: WorkPanelProps) {
   const { row, item } = work;
   const href = appHref(base, rowRoute(row));
   const action = actionOf(row);
@@ -102,6 +104,7 @@ export function WorkPanel({ work, slot, now, base, reader, last, figures, stages
           {stages === null ? null : <div className={look.wide}>{stages}</div>}
         </div>
       )}
+      {tags}
       <div className={look.under}>
         {row.revision && row.submitted ? (
           <a className={look.link} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={named(homeText.previousReceipt, row.title)}>{homeText.previousReceipt}, {shortDate(row.submitted.submittedAt)}</a>

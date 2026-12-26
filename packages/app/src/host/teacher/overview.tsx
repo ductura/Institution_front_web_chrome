@@ -8,7 +8,7 @@
 // such, never shown as an empty list.
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
-import { LinkArrow } from "@ductura/ui";
+import { RowAction } from "@ductura/ui";
 
 import { appHref, readTeacherCourses } from "../../../../../src/components/index.ts";
 import { createApi } from "../../../../../src/client/api.ts";
@@ -25,6 +25,8 @@ import { followUp } from "./assignment-facts/read";
 import { readTeam } from "./teaching-team/team-read";
 
 import N17Overview from "./n17/Overview";
+import Today from "./n17/today/Today";
+import { todayPort } from "./n17/today/port";
 import { joinRows, type N17Port, type N17Read, type RowJoin } from "./n17/model";
 import N13Extensions from "./n13/Extensions";
 import type { N13Port, N13Read } from "./n13/model";
@@ -129,11 +131,12 @@ export function AssignmentOverviewPage() {
   const course = query.get("kolegij");
   const task = query.get("zadatak");
   const port = useMemo(() => overviewPort({ course, task, deferMarks: true }), [course, task]);
+  const today = useMemo(() => todayPort({ course, task }, () => createApi()), [course, task]);
   const { base } = useHost();
   return (
     <>
-      <N17Overview port={port} initialView="table" />
-      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}<LinkArrow /></a></p>
+      <N17Overview port={port} initialView="table" today={<Today port={today} />} />
+      <p><RowAction href={appHref(base, BANK_PATH)} marks={{ "data-testid": "poveznica-banka" }}>{bankPageMessages.linkFromHome}</RowAction></p>
     </>
   );
 }

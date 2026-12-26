@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // WEB-V18-KODIRANJE-OZNAKE: the page mounted in jsdom with a test double for the client. Invented texts only.
+import { besideRetry } from "@ductura/ui";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,12 +70,12 @@ describe("QualCodingPage in the browser", () => {
 
   it("says loading, error, empty and not found as different things", async () => {
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => fail(503, "unavailable") }).call);
-    expect(text()).toContain(t.unavailable);
+    expect(text()).toContain(besideRetry(t.unavailable));
     expect(text()).not.toContain(t.noCodes.title);
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => ok({ codes: [] }), "student.qual-segments.get": () => ok({ segments: [] }) }).call);
     expect(text()).toContain(t.noCodes.title);
     expect(text()).toContain(t.noSegments);
-    expect(text()).not.toContain(t.unavailable);
+    expect(text()).not.toContain(besideRetry(t.unavailable));
     await render(apiOf({ ...BASE, "student.qual-material.get": () => fail(404, "not_found"), "student.qual-segments.get": () => fail(404, "not_found") }).call);
     expect(text()).toContain(t.gone.title);
     expect(host.querySelector("[data-testid=material-text]")).toBeNull();

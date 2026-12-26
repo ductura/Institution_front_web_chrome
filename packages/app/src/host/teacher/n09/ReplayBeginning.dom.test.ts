@@ -5,6 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ENDED_KEY } from "@/client/session-marks";
 import type { ReplayOutcome, ShowBeginning } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
@@ -55,6 +56,16 @@ const early = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-repl
 const reading = () => readings.at(-1)!;
 
 describe("how much of the record is checked (REPRO-BRZINA-WEB, PR C)", () => {
+  it("shows a blank sheet before work starts without asking for a record", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(StudentReplay, { beforeStart: "Rad još nije započet." })));
+    expect(host.querySelector("[data-empty-replay] [role=status]")?.textContent).toBe("Rad još nije započet.");
+    expect(host.querySelector("[data-work-scroll]")).not.toBeNull();
+    expect(host.querySelector("[data-record-limits], input[type=range]")).toBeNull();
+    expect(readings).toHaveLength(0);
+  });
+
   const bar = (host: HTMLElement) => host.querySelector("progress");
 
   it("shows the share in words and as a named bar, never announced, beside the first part", async () => {
@@ -164,4 +175,29 @@ describe("the first part of a record while the rest is read", () => {
     expect(early(host)).toBeNull();
     expect(host.querySelector("[data-replay-beginning]")).toBeNull();
   });
+});
+
+it("removes the student's replay and openings together when another tab ends the session", async () => {
+  const player = await playerOf();
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  const session = { tag: "student-replay", at: 1 };
+  const Openings = () => h("p", { "data-openings": "" }, "Otvaranja rada");
+  act(() => root!.render(h(StudentReplay, {
+    documentId: "00000000-0000-4000-8000-000000000001", session, Openings, target: { kind: "step", index: 1 },
+  })));
+  await act(async () => { reading().answer({ kind: "ok", player, sessions: [] }); });
+  expect(host.querySelector("[data-rp-window]")?.textContent).toContain("Prva.");
+  expect(host.querySelector("[data-openings]")).not.toBeNull();
+  const newValue = JSON.stringify([session.tag]);
+  localStorage.setItem(ENDED_KEY, newValue);
+  try {
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: ENDED_KEY, newValue })); });
+    expect(host.textContent).toContain(messagesHr.replay.signedOut);
+    expect(host.querySelector("[data-rp-window]")).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.querySelector("[data-openings]")).toBeNull();
+  } finally {
+    localStorage.removeItem(ENDED_KEY);
+  }
 });

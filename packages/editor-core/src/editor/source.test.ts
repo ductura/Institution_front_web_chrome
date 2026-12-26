@@ -14,7 +14,7 @@ import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-ste
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
 import { tiptapToCanonical } from "./interop";
 import { createEditorExtensions } from "./schema";
-import { asCitationForm, asDictation, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
+import { asCitationForm, asDictation, asOrdinaryImport, changeOrigin, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
  * F-8 step 3d-1c (Q1, DAN-287; contract #476 issuecomment-6385376486 with
@@ -453,6 +453,16 @@ describe("citation-form", () => {
     expect(sourceOfChange([forged], NO_OBSERVATION)).toBe("unattributed");
     expect(sourceOfChange([asCitationForm(t.editor.state.tr.insertText("a", 9))], NO_OBSERVATION)).toBe("citation-form");
   });
+});
+
+it("an ordinary import marks only its own transaction boundary, never a source or a Studio receipt", () => {
+  const { editor } = setup();
+  const insert = () => editor.state.tr.insertText("a", 9);
+  const marked = asOrdinaryImport(insert());
+  const plain = { source: "unattributed", at: 1, alone: false };
+  expect(changeOrigin([marked], NO_OBSERVATION, 1)).toEqual({ ...plain, alone: true });
+  expect(changeOrigin([insert().setMeta("ordinaryImport$", true)], NO_OBSERVATION, 1)).toEqual(plain);
+  expect(changeOrigin([insert()], NO_OBSERVATION, 1)).toEqual(plain);
 });
 
 describe("a dictated phrase (DIKTAT-GOVOR-WEB-LOGIKA)", () => {

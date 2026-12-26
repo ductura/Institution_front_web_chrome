@@ -27,10 +27,11 @@ export const alatiMessages = {
     types: { knjiga: "Knjiga", poglavlje: "Poglavlje u knjizi", clanak: "Članak", mrezni: "Mrežni izvor", zavrsni: "Završni ili diplomski rad", propis: "Propis" },
     fields: {
       authors: "Autori", title: "Naslov", container: "Časopis ili zbornik", editor: "Urednik", year: "Godina", publisher: "Nakladnik",
-      place: "Mjesto", volume: "Volumen", issue: "Broj", pages: "Stranice", url: "Mrežna adresa", doi: "DOI", accessed: "Datum pristupa", institution: "Ustanova",
+      place: "Mjesto", volume: "Volumen", issue: "Broj", pages: "Stranice", url: "Mrežna adresa", doi: "DOI", accessed: "Datum pristupa", institution: "Ustanova", workKind: "Vrsta rada",
     },
     authorsHint: "Jedan autor po retku ili odvojeni točkom sa zarezom, npr. Ivić, Ivan; Horvat, Ana.",
     lookupHeading: "Dohvat iz DOI-ja",
+    lookupOpen: "Popuni iz DOI-ja",
     lookupLabel: "DOI",
     lookupAction: "Dohvati podatke",
     lookupBusy: "Dohvaćam…",

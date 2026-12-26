@@ -1,3 +1,4 @@
+.jump { min-inline-size: 44px; min-block-size: 44px; padding: 0; color: inherit; background: none; border: 0; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .days { display: grid; gap: 8px; }
 .prose { overflow-wrap: anywhere; }
 .prose p + p { margin-block-start: 1em; }

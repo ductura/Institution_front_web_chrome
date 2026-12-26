@@ -54,7 +54,7 @@ export const studentHostHr = {
       errors: {
         malformed: "Kod ima od 8 do 32 slova i brojke. Provjerite ga i upišite ponovno.",
         tooManyAttempts: "Previše pokušaja. Pokušajte ponovno kasnije.",
-        forbidden: "Ovaj račun ne može upisati kolegij.",
+        forbidden: "AAI@EduHr za ovaj račun ne navodi studentski status, pa se kolegij ne može upisati. Javite se službi za podršku svoje matične ustanove.",
         invalid: "Upis nije prihvaćen. Ponovno učitajte stranicu.",
         unavailable: "Upis trenutačno nije moguć. Pokušajte ponovno.",
         offline: "Nema veze s poslužiteljem. Provjerite mrežu i pokušajte ponovno.",
@@ -140,6 +140,8 @@ export const studentHostHr = {
   },
   replay: {
     titleStudent: "Reprodukcija rada",
+    ended: "Prijava je završila. Za prikaz rada ponovno se prijavite.",
+    retry: "Pokušaj ponovno",
     cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
@@ -148,9 +150,12 @@ export const studentHostHr = {
     backToWork: "Natrag na rad",
   },
   accessLog: {
+    alongside: "Otvaranja rada i sesije pisanja po danima",
+    scope: "Otvaranja se odnose na cijeli rad. Za isti dan prikazani su i počeci sesija iz ove reprodukcije. Zapis ne otkriva koju je verziju netko gledao.",
+    start: "Sesija {n}",
     title: "Tko je otvorio Vaš rad",
     backToWork: "Natrag na rad",
-    note: "Ovdje vidite tko je i kada otvorio Vaš rad i što je otvoreno. Vrijeme je zaokruženo na 5 minuta.",
+    note: "Vrijeme je zaokruženo na 5 minuta.",
     /** The first line of the log: the newest opening, never a count or a duration. */
     last: "Posljednje otvaranje: {who}, {date} u {time}.",
     loading: "Učitavam dnevnik pristupa.",
@@ -167,14 +172,13 @@ export const studentHostHr = {
     filterTeacher: "Samo nastavnik",
     filterNote: "Nastavnik kolegija i nastavnik seminarske grupe, bez mentora. Odnosi se na dane prikazane na ovoj stranici.",
     noTeacher: "Na ovoj stranici nema otvaranja nastavnika.",
-    explain: "Što to znači?",
     explanations: {
-      live_view: "Otvoren je prikaz rada dok ga pišete.",
-      submitted_text: "Otvoren je tekst rada koji ste predali.",
-      process_summary: "Otvoren je sažetak tijeka pisanja rada.",
-      fast_path: "Rad je otvoren u pregledu kojim nastavnik prolazi radove redom.",
-      replay: "Otvorena je reprodukcija, prikaz nastanka teksta korak po korak.",
-      unknown: "Rad je otvoren u prikazu koji ova stranica ne poznaje.",
+      live_view: "Prikaz rada dok ga pišete.",
+      submitted_text: "Tekst rada koji ste predali.",
+      process_summary: "Sažetak tijeka pisanja.",
+      fast_path: "Pregled radova redom.",
+      replay: "Nastanak teksta korak po korak.",
+      unknown: "Prikaz koji ova stranica ne poznaje.",
     },
     weekdays: ["Nedjelja", "Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota"],
     roles: {
