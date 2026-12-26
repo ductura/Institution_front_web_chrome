@@ -46,7 +46,7 @@ const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
   vi.fn<typeof fetch>().mockResolvedValue(Response.json(pageOf(value))));
 const play = (value: ReplayRecord) => buildReplayPlayer(value, createBrowserReplayStepsV4());
 
-describe("a late change keeps both its times (R-132, R-169)", () => {
+describe("changes keep the minutes of their own segment (R-132, R-169)", () => {
   const RECEIVED = "2026-12-24T18:30:00.000Z";
   const changesOf = (player: Awaited<ReturnType<typeof play>>) => {
     if (!player.ok) throw new Error(player.reason);
@@ -54,16 +54,16 @@ describe("a late change keeps both its times (R-132, R-169)", () => {
   };
   const arrivals = () => Object.fromEntries(built.hashes.map((hash, i) => [hash, { receivedAt: RECEIVED, late: i === 1 }]));
 
-  it("marks every change of the late segment and no other, and changes nothing else", async () => {
+  it("keeps event order and distinct late flags even when all receipt minutes coincide", async () => {
     const outcome = await load({ ...record, arrivals: arrivals() });
     if (outcome.kind !== "ok") throw new Error(outcome.kind);
     const changes = changesOf(outcome.player);
-    const recorded = (JSON.parse(built.segments[1]!) as { observedEndedAt: string }).observedEndedAt;
-    expect(changes.filter(change => change.late)).toEqual(changes.filter(change => change.segment === 1));
-    expect(changes.filter(change => change.segment === 1).length).toBeGreaterThan(0);
-    for (const change of changes.filter(c => c.late)) expect(change.late).toEqual({ recorded, received: RECEIVED });
-    // The order and everything said of the changes are those of the record without the times.
-    expect(changes.map(({ late: _late, ...rest }) => rest)).toEqual(changesOf(await play(record)));
+    const ends = built.segments.map(text => (JSON.parse(text) as { observedEndedAt: string }).observedEndedAt);
+    expect(changes.map(c => c.sequence)).toEqual([1, 2, 3, 4, 5, 5]);
+    expect(changes.map(c => c.arrival)).toEqual([0, 1, 1, 2, 2, 2].map(segment => ({
+      recorded: ends[segment], received: RECEIVED, late: segment === 1,
+    })));
+    expect(changes.map(({ arrival: _arrival, ...rest }) => rest)).toEqual(changesOf(await play(record)));
   });
 
   it("collects the marks over the pages and leaves out those past an earlier head", async () => {

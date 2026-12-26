@@ -31,10 +31,11 @@ it("replays the archived v1 chain through every step with the original sources",
   });
   const [first, second] = frames[0]!;
   const sources = ["editor", "paste", "paste", "composition", "keyless-input", "unattributed"];
+  const sequences = [1, 2, 2, 3, 4, 5]; // Both paste steps belong to event 2.
   const changes = sources.map((source, i) => ({
     entry: "change",
     change: {
-      index: i + 1, kind: "insert", source, segment: i < 3 ? 0 : 1,
+      index: i + 1, sequence: sequences[i], kind: "insert", source, segment: i < 3 ? 0 : 1,
       blockIds: [i < 3 ? first!.id : second!.id],
       ...(source !== "unattributed" && { evidenceKind: "observed" }),
     },

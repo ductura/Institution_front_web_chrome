@@ -3,7 +3,7 @@
 // WEB-V14-SHEET-SUBMIT: the sheet block of step 3 ("Prije predaje") and of the receipt. It shows the kind and the
 // number of sheets, filled cells and formulas of the work the server holds. Nothing is shown for a text or slides
 // work; loading and a failed read are their own lines, never "empty".
-import { Button, StepSection } from "@ductura/ui";
+import { StepSection } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
@@ -34,7 +34,7 @@ export default function SheetSummary({ assignmentId, revision, read = readSheetW
   return (
     <StepSection label={t.title}>
       {state === "loading" ? <span role="status">{t.loading}</span>
-        : state.kind === "unavailable" ? <><LoadAlert body={t.unavailable} /><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>
+        : state.kind === "unavailable" ? <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />
         : state.kind !== "sheet" ? <span>{t.empty}</span>
         : <>
           <span>{t.kind}</span>

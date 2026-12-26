@@ -1,5 +1,8 @@
 export const filtersMessages = {
   group: "Filtri predaja",
+  progress: (submitted: number, of: number, deadline: string) => `Predalo ${submitted} od ${of}. ${deadline}`,
+  deadlinePast: (when: string) => `Rok je bio ${when}.`,
+  deadlineAhead: (when: string) => `Rok je ${when}.`,
   show: "Prikaži",
   order: "Poredak",
   submitted: "Predano",

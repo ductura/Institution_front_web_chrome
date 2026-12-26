@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { nodeText, replayBlocks } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
 import { EventIcon } from "../../work-overview/EventIcon";
+import { eventMessages } from "../event.messages.hr";
 import { KindIcon } from "../KindIcon";
 import { sessionAt, sessionDate, sessionDay, type SessionSpan } from "../model";
 import type { SubmissionEvent, Submissions } from "../submissions";
@@ -32,14 +34,15 @@ export function Milestones({ player, spans, texts, sent, submissions, onOpen }: 
   if (!items.length) return null;
   return (
     <ol className={styles.strip} aria-label="Ključni trenuci rada">
-      {items.map(({ kind, index }) => {
+      {items.map(({ kind, index, evidence }) => {
         const [icon, label] = labels[kind];
         const span = sessionAt(spans, index);
+        const level = evidence && eventMessages.level(evidence);
         return (
           <li key={kind}>
-            <button type="button" data-moment={kind} onClick={(event) => onOpen(event.currentTarget, index)}>
+            <button type="button" data-moment={kind} aria-description={level} onClick={(event) => onOpen(event.currentTarget, index)}>
               {kind === "import" ? <EventIcon kind="import" /> : <KindIcon name={icon} />}
-              <strong>{label}</strong>
+              <strong>{label}{evidence && <span title={level}> ({messagesHr.summary.evidenceKinds[evidence]})</span>}</strong>
               <span title={span ? sessionDate(span.startedAt) : undefined}>{span ? `${sessionDay(span.startedAt)}, ${madeMessages.session(span.number).toLowerCase()}` : `Promjena ${index}`}</span>
             </button>
           </li>

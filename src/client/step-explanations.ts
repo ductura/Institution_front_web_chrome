@@ -4,6 +4,12 @@ import { createApi } from "./api";
 import type { ReplayStepReference } from "./replay-record/replay-player";
 import { noteText, type NoteSendOutcome } from "./session-notes";
 
+// R-126. Stable, human-readable values in the export. Never inferred from the diff.
+export const REVISION_TYPES = ["Sitna dorada", "Preformulacija", "Promjena smisla dijela rada", "Promjena smisla cijelog rada"] as const;
+export const NO_REVISION_TYPE = "Bez oznake";
+export type StepField = "step-note" | "revision-type";
+export const isRevisionType = (text: string | null) => text === NO_REVISION_TYPE || REVISION_TYPES.some(type => type === text);
+
 const contexts = ["own_notes", "dictated", "own_earlier_text", "moved_within_work", "other"] as const;
 export type StepNote = {
   readonly id: string;
@@ -23,19 +29,19 @@ type Trail = { readonly head: StepNote; readonly earlier: readonly StepNote[] };
 type Outcome = { readonly kind: "ok"; readonly rows: readonly StepNote[] }
   | { readonly kind: "signedOut" | "forbidden" | "unavailable" };
 export interface StepNotesPort {
-  list(documentId: string): Promise<Outcome>;
+  list(documentId: string, include?: "withRevisionTypes"): Promise<Outcome>;
   send(documentId: string, input: StepNoteInput): Promise<NoteSendOutcome>;
 }
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
-function keyOf({ segmentHash, sequence, step }: ReplayStepReference): string | null {
+function keyOf({ segmentHash, sequence, step }: ReplayStepReference, field: StepField): string | null {
   if (typeof segmentHash !== "string" || !/^[a-f0-9]{64}$/.test(segmentHash) || !positive(sequence) || !positive(step)) return null;
-  return `step-note/${segmentHash}/${sequence}/${step}`;
+  return `${field}/${segmentHash}/${sequence}/${step}`;
 }
 
 function stepKey(key: string) {
   if (typeof key !== "string") return false;
-  const match = /^step-note\/([a-f0-9]{64})\/([1-9]\d{0,15})\/([1-9]\d{0,15})$/.exec(key);
+  const match = /^(?:step-note|revision-type)\/([a-f0-9]{64})\/([1-9]\d{0,15})\/([1-9]\d{0,15})$/.exec(key);
   return match !== null && positive(Number(match[2])) && positive(Number(match[3]));
 }
 
@@ -62,22 +68,24 @@ function chain(rows: readonly StepNote[]): Trail | null {
   return byId.size === 1 ? { head, earlier } : null;
 }
 
-export function stepTrail(rows: readonly StepNote[], reference: ReplayStepReference): Trail | null {
-  const eventId = keyOf(reference);
+export function stepTrail(rows: readonly StepNote[], reference: ReplayStepReference, field: StepField = "step-note"): Trail | null {
+  const eventId = keyOf(reference, field);
   return eventId === null ? null : chain(rows.filter(row => row.eventId === eventId));
 }
 
 function validInput(body: StepNoteInput) {
   return stepKey(body.eventId) && body.context === "other" && validText(body.text)
+    && (!body.eventId.startsWith("revision-type/") || (isRevisionType(body.text)
+      && (body.text !== NO_REVISION_TYPE || body.supersedes !== null)))
     && (body.supersedes === null || (typeof body.supersedes === "string" && uuid.test(body.supersedes)))
     && new TextEncoder().encode(JSON.stringify(body)).length <= 4096;
 }
 
-export function stepInput(rows: readonly StepNote[], reference: ReplayStepReference, typed: string): StepNoteInput | null {
-  const eventId = keyOf(reference);
+export function stepInput(rows: readonly StepNote[], reference: ReplayStepReference, typed: string, field: StepField = "step-note"): StepNoteInput | null {
+  const eventId = keyOf(reference, field);
   const text = noteText(typed);
   if (!eventId || !text || forbidden.test(typed.replace(/\r\n?/g, "\n"))) return null;
-  const trail = stepTrail(rows, reference);
+  const trail = stepTrail(rows, reference, field);
   if (!trail && rows.some(row => row.eventId === eventId)) return null;
   const input: StepNoteInput = { eventId, context: "other", text, supersedes: trail?.head.id ?? null };
   return validInput(input) ? input : null;
@@ -87,7 +95,7 @@ const failure = (status: number) => status === 401 ? "signedOut" : status === 40
 
 export function createStepNotes(call: ReturnType<typeof createApi>): StepNotesPort {
   return {
-    async list(documentId) {
+    async list(documentId, include) {
       try {
         const result = await call("work.event-explanations.get", { params: { documentId }, query: undefined, body: undefined });
         if (!result.ok) return { kind: failure(result.status) };
@@ -97,7 +105,7 @@ export function createStepNotes(call: ReturnType<typeof createApi>): StepNotesPo
         for (const { explanationId: id, eventId, context, text, supersedes, createdAt: at } of result.body.explanations) {
           if (ids.has(id)) return { kind: "unavailable" };
           ids.add(id);
-          if (!stepKey(eventId)) continue;
+          if (!stepKey(eventId) || (!include && eventId.startsWith("revision-type/"))) continue;
           if (!contexts.includes(context) || (text === null ? context === "other" : !validText(text))
             || new Date(at).toISOString() !== at) return { kind: "unavailable" };
           const row = { id, eventId, context, text, supersedes, at };
@@ -129,6 +137,6 @@ export function createStepNotes(call: ReturnType<typeof createApi>): StepNotesPo
 }
 
 export const stepNotes: StepNotesPort = {
-  list: documentId => createStepNotes(createApi()).list(documentId),
+  list: (documentId, include) => createStepNotes(createApi()).list(documentId, include),
   send: (documentId, input) => createStepNotes(createApi()).send(documentId, input),
 };
