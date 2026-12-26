@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readJournalScope } from "../EditorPage.scope";
 import type { TourClose } from "./SpotlightTour";
 import { trackTourProgress } from "./tour-progress";
 import { TOUR_STEPS } from "./tour-steps";
@@ -46,59 +45,56 @@ export function opensByItself(active: Element | null, body: Element | null): boo
 
 const store = () => window.localStorage;
 
-export function useEditorTour() {
+// The work already resolved its journal scope. Do not ask again or assign early
+// actions to a person identified later. Without a scope only manual Help works.
+export function useEditorTour(scope: string | null) {
   const [steps, setSteps] = useState<typeof TOUR_STEPS | null>(null);
   const tracking = useRef<ReturnType<typeof trackTourProgress> | null>(null);
   const fromHelp = useRef(false);
-  const key = useRef<string | null>(null);
+  const key = scope ? tourKey(scope) : null;
 
   useEffect(() => {
-    let active = true;
+    if (!key || tourSeen(key, store)) return;
+    const tracker = trackTourProgress(key);
+    tracking.current = tracker;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let booted: MutationObserver | undefined;
-    void readJournalScope().then((read) => {
-      if (!active || read.kind !== "scope") return;
-      const own = tourKey(read.scope);
-      key.current = own;
-      if (tourSeen(own, store)) return;
-      const tracker = trackTourProgress(own);
-      tracking.current = tracker;
-      const start = () => {
-        timer = setTimeout(() => {
-          if (active && !fromHelp.current && !tourSeen(own, store) && opensByItself(document.activeElement, document.body)) {
-            const remaining = tracker.remaining();
-            if (remaining.length) setSteps(remaining);
-          }
-        }, TOUR_DELAY_MS);
-      };
-      if (document.querySelector(EDITOR_SHEET) !== null) return start();
+    const start = () => {
+      timer = setTimeout(() => {
+        if (!fromHelp.current && !tourSeen(key, store) && opensByItself(document.activeElement, document.body)) {
+          const remaining = tracker.remaining();
+          if (remaining.length) setSteps(remaining);
+        }
+      }, TOUR_DELAY_MS);
+    };
+    if (document.querySelector(EDITOR_SHEET) !== null) start();
+    else {
       booted = new MutationObserver(() => {
         if (document.querySelector(EDITOR_SHEET) === null) return;
         booted?.disconnect();
         start();
       });
       booted.observe(document.body, { childList: true, subtree: true });
-    }).catch(() => { /* The tour remains available from Pomoć. */ });
+    }
     return () => {
-      active = false;
-      tracking.current?.stop();
+      tracker.stop();
       tracking.current = null;
       booted?.disconnect();
       clearTimeout(timer);
     };
-  }, []);
+  }, [key]);
 
   const start = useCallback(() => {
     fromHelp.current = true;
     setSteps(TOUR_STEPS);
   }, []);
   const close = useCallback((how: TourClose) => {
-    if (how !== "dismiss" && key.current !== null) {
+    if (how !== "dismiss" && key) {
       tracking.current?.stop();
       tracking.current = null;
-      markTourSeen(key.current, store);
+      markTourSeen(key, store);
     }
     setSteps(null);
-  }, []);
+  }, [key]);
   return { open: steps !== null, steps: steps ?? [], start, close };
 }

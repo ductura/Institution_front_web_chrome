@@ -4,14 +4,16 @@ const targets = TOUR_STEPS.map((step) => step.target).join(", ");
 
 // IDE-R15: only remember which parts were used, never a field value or document content.
 export function trackTourProgress(key: string) {
-  const progressKey = key + ":used";
+  // Independent keys prevent two open works from overwriting one another.
+  // Read when the tour opens so even a tab started earlier sees the other tab's actions.
+  const progressKey = (title: string) => key + ":used:" + title;
   const used = new Set<string>();
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(progressKey) ?? "[]");
-    if (Array.isArray(saved)) {
-      for (const step of TOUR_STEPS) if (saved.includes(step.title)) used.add(step.title);
-    }
-  } catch { /* Continue with this visit only. */ }
+  function known(title: string) {
+    if (used.has(title)) return true;
+    try {
+      return localStorage.getItem(progressKey(title)) === "1";
+    } catch { return false; }
+  }
 
   let wrote = false;
   function record(event: Event) {
@@ -30,14 +32,14 @@ export function trackTourProgress(key: string) {
     if (used.has(step.title)) return;
     used.add(step.title);
     try {
-      localStorage.setItem(progressKey, JSON.stringify([...used]));
+      localStorage.setItem(progressKey(step.title), "1");
     } catch { /* The in-memory set still shortens this visit. */ }
   }
 
   const events = ["click", "input", "change"];
   for (const name of events) document.addEventListener(name, record, true);
   return {
-    remaining: () => TOUR_STEPS.filter((step) => !used.has(step.title)),
+    remaining: () => TOUR_STEPS.filter((step) => !known(step.title)),
     stop() {
       for (const name of events) document.removeEventListener(name, record, true);
     },

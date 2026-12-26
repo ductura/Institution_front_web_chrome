@@ -10,10 +10,6 @@ import { opensByItself, TOUR_DELAY_MS, tourKey, tourSeen, useEditorTour } from "
 
 const SCOPE = "c".repeat(64);
 
-vi.mock("../EditorPage.scope", () => ({
-  readJournalScope: () => Promise.resolve({ kind: "scope", scope: SCOPE, session: { tag: "izmisljena-oznaka-prijave-0009" } }),
-}));
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("opensByItself", () => {
@@ -39,8 +35,8 @@ describe("useEditorTour by itself", () => {
   let seen: boolean[] = [];
 
   let guide: ReturnType<typeof useEditorTour>;
-  function Probe() {
-    guide = useEditorTour();
+  function Probe({ scope }: { scope: string | null }) {
+    guide = useEditorTour(scope);
     seen.push(guide.open);
     return null;
   }
@@ -63,9 +59,9 @@ describe("useEditorTour by itself", () => {
     vi.useRealTimers();
   });
 
-  async function mount() {
+  async function mount(scope: string | null = SCOPE) {
     root = createRoot(document.createElement("div"));
-    await act(async () => { root!.render(<Probe />); });
+    await act(async () => { root!.render(<Probe scope={scope} />); });
     await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
   }
 
@@ -109,7 +105,8 @@ describe("useEditorTour by itself", () => {
     sheet.dispatchEvent(new Event("input", { bubbles: true }));
     tracker.stop();
     expect(tracker.remaining()).toEqual(TOUR_STEPS.filter((step) => step.title !== "Pisanje"));
-    expect(localStorage.getItem(tourKey(SCOPE) + ":used")).toBe('["Pisanje"]');
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(tourKey(SCOPE) + ":used:Pisanje")).toBe("1");
     const other = trackTourProgress(tourKey("d".repeat(64)));
     expect(other.remaining()).toEqual(TOUR_STEPS);
     other.stop();
@@ -129,6 +126,53 @@ describe("useEditorTour by itself", () => {
     } finally {
       tracker.stop();
     }
+  });
+
+  it.each(["text", "blocks"])("counts formatting actions from the %s toolbar group", async (group) => {
+    await mount();
+    document.body.insertAdjacentHTML("beforeend",
+      `<div data-student-tools><div data-toolbar-group="${group}"><button><span>Alat</span></button></div></div>`);
+    document.querySelector("span")!.click();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS.filter(step => step.title !== "Stil odlomka i oblikovanje"));
+  });
+
+  it("keeps actions from another work even when its tab wrote after this one opened", async () => {
+    await mount();
+    const prefix = tourKey(SCOPE) + ":used:";
+    localStorage.setItem(prefix + "Izvori", "1");
+    document.querySelector(".ProseMirror")!.dispatchEvent(new Event("input", { bubbles: true }));
+    localStorage.setItem(prefix + "Mentor", "1");
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS.filter(step => !["Izvori", "Pisanje", "Mentor"].includes(step.title)));
+    expect(localStorage.getItem(prefix + "Izvori")).toBe("1");
+    expect(localStorage.getItem(prefix + "Pisanje")).toBe("1");
+  });
+
+  it("remembers a skip from Help before the first automatic opening, only for the confirmed work owner", async () => {
+    const owner = "e".repeat(64);
+    await mount(owner);
+    act(() => guide.start());
+    act(() => guide.close("skip"));
+    expect(localStorage.getItem(tourKey(owner))).toBe("1");
+    act(() => root!.unmount());
+    await mount(owner);
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.open).toBe(false);
+    act(() => guide.start());
+    expect(guide.steps).toEqual(TOUR_STEPS);
+  });
+
+  it("never carries anonymous actions or a skip over to the next signed-in work", async () => {
+    await mount(null);
+    document.querySelector(".ProseMirror")!.dispatchEvent(new Event("input", { bubbles: true }));
+    act(() => guide.start());
+    act(() => guide.close("skip"));
+    expect(localStorage.length).toBe(0);
+    act(() => root!.unmount());
+    await mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(TOUR_DELAY_MS); });
+    expect(guide.steps).toEqual(TOUR_STEPS);
   });
 
   it("shortens the automatic guide even with storage blocked", async () => {

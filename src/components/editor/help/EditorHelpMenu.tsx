@@ -28,12 +28,12 @@ export function requestEditorGuide() {
   document.querySelector("[data-student-tools]")?.dispatchEvent(new Event(OPEN_GUIDE));
 }
 
-export function EditorHelpMenu({ editor, onSelect }: { editor: Editor | null; onSelect: (view: EditorHelpView) => void }) {
+export function EditorHelpMenu({ editor, onSelect, scope = null }: { editor: Editor | null; scope?: string | null; onSelect: (view: EditorHelpView) => void }) {
   const [open, setOpen] = useState(false);
   // ED-DIZ: folded into Više, the box is hidden, so its own list cannot show; the same items open at Više instead.
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const guide = useEditorTour();
+  const guide = useEditorTour(scope);
   useEscLayer(moreAt !== null, () => setMoreAt(null));
   useEffect(() => {
     const toolbar = menu.current?.closest("[data-student-tools]");
