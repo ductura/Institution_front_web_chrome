@@ -24,6 +24,7 @@ import EventLogSection from "../../review/event-log/EventLogSection";
 import { eventLogReader, type EventLogCall } from "../../review/event-log/read";
 import ProcessOverview from "./ProcessOverview";
 import { realExtras, type ReviewExtras } from "./extras";
+import { RecordLimits } from "../../../shared/record-limits/RecordLimits";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
 import { exportMessages as x } from "./export-messages.hr";
 import { Composition, Given, Notes, Places } from "./PgSections";
@@ -227,6 +228,9 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
             grade={header.grade} deps={exportDeps} beginPdf={beginPdf} interrupted={pendingPdf === documentId} withheld={header.withheld === true} />
           <PanelTabs revealActive label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
+          <div data-print-hide><RecordLimits /></div>
+          {/* On paper nothing can be opened, so the limits stand there whole. */}
+          {printedAt !== null && <div className={styles.printOnly} data-print-limits><RecordLimits open /></div>}
         </PageFrame>
       </div>
     </MobileReview>

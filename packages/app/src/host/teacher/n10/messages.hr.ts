@@ -13,6 +13,8 @@ export const n10Messages = {
   retry: "Pokušaj ponovno",
   empty: "Rad još nije započet, pa sažetka procesa nema.",
   observed: "opaženo",
+  derived: "izvedeno",
+  declared: "izjavljeno",
   periodTitle: "Razdoblje rada",
   periodFirst: "Prvi zabilježeni događaj",
   periodLast: "Posljednji zabilježeni događaj",
