@@ -160,7 +160,7 @@ type HostNoticeProps = {
   /** Goes to the work after a fresh confirmation (R-19, E-7); the link is the way for a returning student. */
   onOpenWork: () => void;
   /** The way back above the title, as on every student page (PageFrame). */
-  back?: { href: string; label: string };
+  back?: { href: string; label: string; inBar?: true };
   /** "Ukratko", beside the sheet. */
   summary?: ReactNode;
   /** The ways into the team, Word and peer review. */
@@ -210,7 +210,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   if (timing === "notOpen") {
     return page(`${noticeText.heroBefore} ${noticeText.heroAccent}`, noticeText.lede, (
       <>
-        <article className={sheet.sheet}>{lead}</article>
+        <article className={sheet.plain}>{lead}</article>
         <p className={`${sheet.side} ${sheet.warn}`} role="status">{s.notOpen.replace("{time}", time(view.opensAt))}</p>
       </>
     ));
@@ -229,7 +229,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
     return page(`${s.confirmedHeadingBefore} ${s.confirmedHeadingAccent}`, s.confirmedEyebrow, (
       <>
         <div className={`${sheet.side} ${own.first}`}>{note}{summary}</div>
-        <article className={sheet.sheet}>
+        <article className={sheet.plain}>
           <section className={own.lead} aria-label={view.title}>
             {courseName ? <p className={sheet.over}>{courseName}</p> : null}
             <h2 className={sheet.title}>{view.title}</h2>
@@ -253,7 +253,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   return page(`${noticeText.heroBefore} ${noticeText.heroAccent}`, noticeText.lede, (
     <>
       <div className={`${sheet.side} ${own.first}`}>{note}{summary}</div>
-      <article className={sheet.sheet}>
+      <article className={sheet.plain}>
         {lead}
         {error === "stale" ? <p className={own.level} role="status">{s.staleTag.replace("{version}", String(view.versionNo))}</p> : null}
         {view.previousVersion ? <NoticeChanges previous={view.previousVersion} current={view} time={time} template={view.templateVersion} /> : null}

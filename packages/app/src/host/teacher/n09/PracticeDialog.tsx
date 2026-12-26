@@ -40,7 +40,7 @@ export function PracticeDialog({ step, text, moments, readStep, onClose }: {
   }, [current, chosen, onClose]);
 
   return (
-    <ReplayDialog id="rp-practice" title={t.title(chosen)} onClose={onClose} initialFocus={field} sheet>
+    <ReplayDialog id="rp-practice" title={t.title(chosen)} onClose={onClose} initialFocus={field} unsaved={edited} sheet>
       <div className={styles.body}>
         <p id={note}>{t.note}</p>
         <details><summary>{t.omits}</summary><p>{t.omitted}</p></details>

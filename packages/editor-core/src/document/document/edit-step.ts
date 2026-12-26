@@ -903,6 +903,11 @@ function newBlocksHaveNoId(parsed: Slice, path: string, replacesAtom = false): v
     if (!isInline(item) && blockNodeId(item) !== null && !continues && !continuesAtom) {
       reject("new_block_has_id", `${path}.content[${i}]${isAtomBlock(item) ? "" : ".attrs"}.nodeId`);
     }
+    // v4: a slice is open at most one block deep here, so the paragraphs of a box it brings are always new.
+    const inside = isInline(item) || isAtomBlock(item) ? [] : ((item as { content?: (Inline | Block)[] }).content ?? []);
+    inside.forEach((child, k) => {
+      if (!isInline(child) && blockNodeId(child) !== null) reject("new_block_has_id", `${path}.content[${i}].content[${k}].attrs.nodeId`);
+    });
   });
   const [first, end] = [parsed.content[0] as Inline | Block, parsed.content[last] as Inline | Block];
   if (

@@ -66,6 +66,11 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
         const change = dialog.locator("[data-current-comparison]");
         await expect(change).toContainText(/Dodano \d+ odlom/);
         await expect(change.locator("ins").first()).toBeVisible();
+        // The marks and the quiet ink belong to the paper under them: dark marks on black paper, light ones on white.
+        const dark = theme === "dark";
+        await expect(change.locator("ins").first()).toHaveCSS("background-color", dark ? "rgb(51, 69, 42)" : "rgb(220, 235, 207)");
+        const quiet = await change.locator("[data-chapter-number]").first().evaluate((el) => getComputedStyle(el, "::before").color);
+        expect(Number(/\d+/u.exec(quiet)![0]) > 150, quiet).toBe(dark);
         await expect(dialog.getByText("ništa se ne briše")).toHaveCount(1);
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
         // The two answers stay in view under a long text, apart, and do not look alike.

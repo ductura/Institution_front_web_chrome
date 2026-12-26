@@ -15,7 +15,7 @@
 :global([data-editor-look][data-theme="dark"] [data-ogl]), :global([data-theme="dark"] [data-editor-look] [data-ogl]) {
   --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: #e4c185; --btn: #e8c88e;
   --btn-text: #282218; --btn-hover: #f2d6a2; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
-  --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: #2d2e2c; --etched: #d4b270;
+  --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: var(--work-paper-dark); --etched: #d4b270;
 }
 
 /* .primary, .soft, .quiet and .icon (editor.css) */

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readArchive } from "../../../../../../../src/client/student-archive";
+import { SubmissionRule } from "./SubmissionRule";
 import { dayText } from "../../portfolio/archive-model";
 import { submitText } from "./messages.hr";
 
@@ -30,12 +31,19 @@ function ArchiveDate({ assignmentId, documentId }: Work) {
   return <p role="status">{line}</p>;
 }
 
-export function RetentionNotice({ assignmentId, documentId }: Work) {
+export function RetentionNotice(work: Work) {
+  return <WorkNotice key={JSON.stringify([work.assignmentId, work.documentId])} {...work} />;
+}
+
+function WorkNotice({ assignmentId, documentId }: Work) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>{t.title}</summary>
-      {open && <ArchiveDate key={JSON.stringify([assignmentId, documentId])} assignmentId={assignmentId} documentId={documentId} />}
+      {open && <>
+        <SubmissionRule documentId={documentId} view="submission" />
+        <ArchiveDate assignmentId={assignmentId} documentId={documentId} />
+      </>}
       <p>{t.versions}</p>
       <p>{t.partial}</p>
     </details>

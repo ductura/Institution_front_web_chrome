@@ -26,11 +26,12 @@
      the sheet) is the same ground. */
   --raised: var(--menu-ground);
   --chrome: var(--menu-ground);
-  --card: #292a29;
-  --hover: #343532;
+  /* UREDIVAC-CRNO: no grey fill anywhere; a card, a well and a field are the ground with a thin line, hover is a breath of gold (editor-black.css). */
+  --card: var(--menu-ground);
+  --hover: color-mix(in srgb, var(--accent) 9%, var(--menu-ground));
   --selected: #3a352c;
-  --well: #262726;
-  --field: #1f201f;
+  --well: var(--menu-ground);
+  --field: var(--menu-ground);
   --ink: #f6f5f0;
   --ink-2: #c4c5c0;
   --ink-3: #a9aaa5;

@@ -473,7 +473,11 @@ describe("ED-POB-81: undo and redo bring text back with the kinds it had", () =>
       expect(s.kinds(), target).toEqual(parts);
     }
     s.select(3);
-    expect(() => to(s, "table")).toThrow("separator");
+    const before = s.e.state.doc;
+    const conversion = planConversion(s.e.state, "table", (from, end) => s.tracker.originIn(before, from, end));
+    expect(conversion).toEqual({ blocked: "origin" });
+    expect(s.e.state.doc).toBe(before);
+    expect(s.kinds()).toEqual(parts);
     const t = sheet({ [A]: "", [B]: "Kraj." });
     t.put(1, "Grad | Broj", "typed");
     t.select(2);

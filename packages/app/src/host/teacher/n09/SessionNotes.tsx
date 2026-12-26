@@ -9,7 +9,7 @@ import {
 } from "@/client/session-notes";
 
 import { sessionDate } from "./model";
-import { Choice, ReplayDialog } from "./ReplayDialog";
+import { Choice, CloseButton, ReplayDialog } from "./ReplayDialog";
 import { sessionNotesMessages as t } from "./session-notes.messages.hr";
 import panel from "./Panel.module.css";
 
@@ -121,14 +121,14 @@ function NoteDialog({ notes, part, onClose }: { notes: Value; part: ReplaySessio
     else setError(t.failed[failed]);
   };
   return (
-    <ReplayDialog title={t.title(part.number)} onClose={onClose} initialFocus={field}>
+    <ReplayDialog title={t.title(part.number)} onClose={onClose} initialFocus={field} unsaved={typed !== had || phase !== hadPhase}>
       <div className={panel.noteForm}>
         <label htmlFor={id}>{t.field}</label>
         <textarea ref={field} id={id} rows={4} value={typed} readOnly={busy} aria-invalid={error !== null} aria-describedby={error === null ? `${id}-hint` : `${id}-error ${id}-hint`} onChange={(e) => setTyped(e.currentTarget.value)} />
         <p id={`${id}-error`} role="alert">{error}</p>
         <Choice label={t.phase} value={phase ?? "none"} options={[["none", t.noPhase], ...PHASES.map((p) => [p, t.phases[p]] as const)]} onPick={(p) => { if (!busy) setPhase(p === "none" ? null : p); }} />
         <p id={`${id}-hint`}>{t.hint}</p>
-        <div className="izb"><button type="button" data-save="" aria-disabled={busy} onClick={() => { if (!busy) void save(); }}>{busy ? t.saving : t.save}</button><button type="button" onClick={onClose}>{t.cancel}</button></div>
+        <div className="izb"><button type="button" data-save="" aria-disabled={busy} onClick={() => { if (!busy) void save(); }}>{busy ? t.saving : t.save}</button><CloseButton>{t.cancel}</CloseButton></div>
       </div>
     </ReplayDialog>
   );

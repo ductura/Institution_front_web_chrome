@@ -400,7 +400,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}
       </div></EditorCommands>}
-      status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
+      status={<StatusBarLive evidence lastSignedAt={lastSignedAt} length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
         zoom={statusZoom} profile={statusProfile}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}

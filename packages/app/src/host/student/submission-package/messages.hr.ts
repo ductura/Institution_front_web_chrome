@@ -16,6 +16,6 @@ export const submissionPackageText = {
 export const portablePackageText = {
   ...submissionPackageText,
   title: "Prenosivi zapis",
-  lead: "Paket se preuzima kao jedna ZIP datoteka.",
+  lead: "Paket se preuzima kao jedna ZIP datoteka. Možete ga provjeriti bez prijave, na javnoj stranici Provjera.",
   start: "Preuzmi provjerljivi paket",
 } as const;
