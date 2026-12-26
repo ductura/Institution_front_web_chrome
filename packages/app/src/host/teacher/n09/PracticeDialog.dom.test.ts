@@ -146,7 +146,7 @@ it("changes the example only on request, protects edits and forgets the checklis
   const close = () => root.render(null);
   const show = (late = false) => act(() => root.render(h(PracticeDialog, {
     step: 3, text: "Treći", readStep: n => n === 1 ? "Prvi" : null, onClose: close,
-    moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }],
+    moments: () => late ? [] : [{ id: "first", step: 1, kind: "session" }, { id: "paste", step: 2, kind: "paste" }] as const,
   })));
   show();
   const select = () => host.querySelector("select")!;
