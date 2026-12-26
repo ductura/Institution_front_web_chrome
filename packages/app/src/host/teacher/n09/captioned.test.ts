@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { captionOf, captionReview } from "./captioned";
+import { schedule } from "./quick-timing";
+
+const step = (index: number): ReplayPlayerChange =>
+  ({ index, source: "editor", kind: "insert", blockIds: ["a"], segment: 0 });
+
+it("fits the real highlights and mandatory pauses into a dense selection at normal speed", () => {
+  const changes = Array.from({ length: 1000 }, (_, i) => step(i + 1));
+  changes[201]!.restore = { revision: 3, restoredFromRevision: 1 };
+  changes[297]!.suggestion = { beforeRevision: 4, authorRole: "teacher" };
+  const review = captionReview(changes, [{ index: 121, citation: {} }, { index: 71 }],
+    new Map([[805, 2]]), [{ beforeIndex: 152 }], false);
+  const frames = schedule(1000, review, changes.map(({ index }) => ({ index, weight: 5 })), [500, 1000], new Set([152, 306]));
+  expect(frames).toHaveLength(45);
+  expect(frames.every(({ ms, index }, i) => ms === 4000 && index > (frames[i - 1]?.index ?? 0))).toBe(true);
+  expect(frames.map(f => f.index)).toEqual(expect.arrayContaining([1, 71, 121, 152, 202, 298, 306, 500, 805, 1000]));
+  expect(frames.find(f => f.index === 152)).toMatchObject({ pause: true });
+  const title = (n: number) => captionOf(review, changes[n - 1]!, "type", 2, false);
+  expect(title(121)).toBe("Sesija 2 · Promjena broja navoda u dijelu rada");
+  expect(title(71)).toContain("Promjena popisa izvora");
+  expect(title(202)).toContain("Vraćena verzija 1 kao verzija 3");
+  expect(title(298)).toContain("Prihvaćen prijedlog nastavnika");
+  expect(title(805)).toContain("Predaja rada");
+  expect(title(806)).not.toContain("Predaja");
+});
+
+it("never guesses a submission at a broken end or a session without a span", () => {
+  const review = captionReview([step(1)], [], new Map([[1, 3]]), [], true);
+  expect(captionOf(review, step(1), "type", undefined, true)).toBe("praznina u zapisu · Upisano u Ducturi");
+  expect(schedule(1, review, [], [], new Set())).toMatchObject([{ index: 1, ms: 4000 }]);
+});
