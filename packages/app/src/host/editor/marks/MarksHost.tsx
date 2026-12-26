@@ -33,6 +33,7 @@ import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
 import { canKeepHoleNote, clearHoleNote, hasHoleNotes, holeContext, holeMoves, isOpenableLink, moveHoleNotes, readHoleNote, saveHoleNote, type HoleNote } from "./hole-note";
+import { citationRun, joinRun, orderRun, outOfOrder } from "../sources-mention/citation-run";
 import { readRecent } from "../sources-mention/recent-sources";
 import { requestNewSource } from "../sources-mention/new-source-request";
 import { MarkPreview } from "./MarkPreview";
@@ -193,7 +194,7 @@ function CitePageField({ initial, onSave }: { initial: string; onSave: (page: st
   );
 }
 
-export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, recent, onNewSource, holeNote, via, cite }: {
+export function MarkActions({ place, more, editable, onNext, onRemove, onLink, sources, onSource, onAskSource, entry, onShowSource, onGoOn, plainOffer, chapter, recent, onNewSource, holeNote, via, cite }: {
   place: Place; more: boolean; editable: boolean; onNext: () => void; onRemove: () => void; onLink: () => void;
   /** ED-104: set when the hole asks for a source; the work's sources to choose from. */
   sources?: readonly { id: string; label: string }[];
@@ -207,6 +208,8 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   plainOffer?: PlainSources;
   /** ED-CIJELI (r.525): the sources of the group "Zadnje korišteni" of a hole that asks for a source; `sources` then lists the rest. */
   recent?: readonly { id: string; label: string }[];
+  /** IDE-R2: the sources already cited in the chapter of the hole, before `recent`. */
+  chapter?: readonly { id: string; label: string }[];
   /** ED-CIJELI (r.524): "Dodaj novi izvor…" opens the new source dialog (with the typed author and year); without it the Literatura group opens. */
   onNewSource?: () => void;
   /** ED-CIJELI (r.525): the note fields of a "Za provjeru" mark. */
@@ -216,7 +219,9 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
   /** Prototype app.js 716: the source's author and year, its title, and the page field with "Ukloni navod" (only where the text can be written). */
   cite?: { label: string; title: string; page: string; onSavePage?: (page: string) => boolean; onRemove?: () => void;
     /** ED-POB-96: the other sources of the work, to point the citation to one of them. */
-    others?: readonly { id: string; label: string }[]; onSource?: (id: string) => void };
+    others?: readonly { id: string; label: string }[]; onSource?: (id: string) => void;
+    /** IDE-R4: the citations that stand one after another here; an action is absent where it would change nothing. */
+    run?: { size: number; onJoin?: () => void; onByName?: () => void; onByYear?: () => void } };
 }) {
   const hole = place.kind === "hole";
   const plain = place.kind === "plain";
@@ -229,6 +234,12 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
           <button type="button" className={styles.lnk} onClick={onShowSource}>{t.actions.showSource}</button>
           {editable && cite?.onRemove && <button type="button" className={styles.lnk} onClick={cite.onRemove}>{t.actions.removeCite}</button>}
         </div>
+        {editable && cite?.run && <div className={styles.actions} role="group" aria-label={t.actions.run(cite.run.size)}>
+          <span className={styles.caption}>{t.actions.run(cite.run.size)}</span>
+          {cite.run.onJoin && <button type="button" className={styles.lnk} onClick={cite.run.onJoin}>{t.actions.runJoin}</button>}
+          {cite.run.onByName && <button type="button" className={styles.lnk} onClick={cite.run.onByName}>{t.actions.runByName}</button>}
+          {cite.run.onByYear && <button type="button" className={styles.lnk} onClick={cite.run.onByYear}>{t.actions.runByYear}</button>}
+        </div>}
         {editable && cite?.onSource && cite.others && cite.others.length > 0 && <details key={place.from}><summary>{t.actions.changeSource}</summary>
           <div className={styles.others}>
             {cite.page !== "" && <p className={styles.caption}>{t.actions.changeSourcePage}</p>}
@@ -246,9 +257,11 @@ export function MarkActions({ place, more, editable, onNext, onRemove, onLink, s
       <>
         <p><b>{t.actions.sourceTitle}</b></p>
         <p>{t.actions.sourceIntro}</p>
+        {chapter && chapter.length > 0 && <><p>{t.actions.chapterSources}</p><ul>{chapter.map((s) => (
+          <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></>}
         {recent && recent.length > 0 && <><p>{t.actions.recentSources}</p><ul>{recent.map((s) => (
           <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></>}
-        {sources.length > 0 && (recent && recent.length > 0
+        {sources.length > 0 && ((recent?.length ?? 0) + (chapter?.length ?? 0) > 0
           ? <details><summary>{t.actions.allSources(sources.length)}</summary><ul>{sources.map((s) => (
             <li key={s.id}><Button tone="quiet" onClick={() => onSource(s.id)}>{s.label}</Button></li>))}</ul></details>
           : <><p>{t.actions.allSources(sources.length)}</p><ul>{sources.map((s) => (
@@ -482,6 +495,12 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     },
   };
 
+  const groups = pick && holeNeedsSource(editor.state.doc, pick.at[0]!)
+    ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []) : undefined;
+  // IDE-R4: joining and ordering keep the text focused, so Ctrl+Z takes them back at once.
+  const run = pick?.cite && editor.isEditable ? citationRun(editor.state, pick.cite.place.from) : null;
+  const change = (make: () => Transaction) => () => { const tr = make(); setPick(null); editor.view.dispatch(tr); editor.view.focus(); };
+
   // ED-60 (Ductus#2058 c.7187555639): no counter bar under the editor, as in the prototype, whose
   // counts are in the review; the jump to the next mark of a kind is the popover's "Sljedeće mjesto ›".
   return (
@@ -516,8 +535,9 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                 onLink={() => { setPick(null); requestPanel("sources"); }}
                 onNewSource={() => { const p = pick.at[0]!; const offer = p.kind === "plain" ? plainSources(editor.state.doc, p) : undefined; newSource(p, offer ? { author: offer.author, ...(offer.year ? { year: offer.year } : {}) } : undefined); }}
                 plainOffer={pick.at[0]!.kind === "plain" && editor.isEditable ? plainSources(editor.state.doc, pick.at[0]!) : undefined}
-                sources={holeNeedsSource(editor.state.doc, pick.at[0]!) ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []).rest : undefined}
-                recent={holeNeedsSource(editor.state.doc, pick.at[0]!) ? holeSourceGroups(editor.state.doc, pick.at[0]!, workId ? readRecent(deviceStore(), workId) : []).recent : undefined}
+                sources={groups?.rest}
+                chapter={groups?.chapter}
+                recent={groups?.recent}
                 holeNote={pick.at[0]!.kind === "hole" && workId ? {
                   initial: readHoleNote(deviceStore(), workId, holeContext(editor.state.doc, pick.at[0]!)), keepable: canKeepHoleNote(deviceStore()),
                   onSave: (n) => saveHoleNote(deviceStore(), workId, holeContext(editor.state.doc, pick.at[0]!), n) } : undefined}
@@ -528,6 +548,12 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
                   label: pick.cite.label, title: pick.cite.title, page: pick.cite.locator,
                   ...(editor.isEditable ? {
                     onSavePage: (page: string) => { const tr = setCitationPage(editor.state, pick.cite!.place.from, page); if (!tr) return false; editor.view.dispatch(tr); setPick(null); return true; },
+                    ...(run && (run.apart || outOfOrder(run, "name") || outOfOrder(run, "year")) ? { run: {
+                      size: run.members.length,
+                      ...(run.apart ? { onJoin: change(() => joinRun(editor.state, run)) } : {}),
+                      ...(outOfOrder(run, "name") ? { onByName: change(() => orderRun(editor.state, run, "name")) } : {}),
+                      ...(outOfOrder(run, "year") ? { onByYear: change(() => orderRun(editor.state, run, "year")) } : {}),
+                    } } : {}),
                     others: listedSources(editor.state.doc.toJSON()).filter((s) => s.id !== pick.cite!.sourceId).map((s) => ({ id: s.id, label: s.entry })),
                     onSource: (id: string) => {
                       const { from } = pick.cite!.place;

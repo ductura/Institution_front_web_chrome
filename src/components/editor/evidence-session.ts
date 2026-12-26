@@ -36,6 +36,7 @@ import { restoreSyncState } from "@/domain/sync/restore";
 import type { SyncState } from "@/domain/sync/states";
 import { CaptureError, EvidenceRecorder, type BuiltSegment, NO_OBSERVATION, recordWithSource, type SourceObservation } from "@/editor";
 import { computeInThread, type EvidenceCompute } from "../../../packages/editor-core/src/editor/evidence-compute";
+import { rewriteQueuedSegments } from "../../../packages/editor-core/src/editor/rewrite-queued";
 import type { MainThreadPause } from "../../../packages/editor-core/src/editor/main-thread-pause";
 import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 import { verifyWorkOpening, type VerifiedWorkOpening } from "@/domain/serverSync/work-opening";
@@ -50,6 +51,8 @@ import type { EditBoundary } from "./isolated-edit";
 export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered">
   /** PIL-K-V3-OPORAVAK: the way out of a sticky state and its kept copies; without them `adoptServer` and `salvage` do nothing. */
   & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage">>
+  /** Queued rows the server refuses for good, in a form it takes; without it they stay as they are. */
+  & Partial<Pick<AtomicDexieJournal, "replaceQueuedSegments">>
   /** PIL-K-V3-BEZ-MREZE: the stored verified opening; without it a v3 work opens only with the server's answer. */
   & Partial<Pick<AtomicDexieJournal, "readVerifiedWork" | "readRestoreIntents" | "completeRestoreIntent">>;
 
@@ -158,6 +161,8 @@ export type EvidenceSnapshot = SaverSnapshot & {
    * shown state is SYNCED. The status bar reads this, never the state alone.
    */
   receiptVerified: boolean;
+  /** R-51: the server's minute in the last receipt verified in this page session, also while newer changes wait. Display only. */
+  confirmedAt?: string;
   /** A send went unanswered and the current text is still in the local journal. Display only. */
   awaitingReply?: true;
   /**
@@ -212,6 +217,7 @@ export class EvidenceSession {
   /** The journal's meta state as last read or written; SYNCED is shown only with `syncedHere`. */
   private stored: SyncState | null = null;
   private syncedHere = false;
+  private confirmedAt: string | null = null;
   /** Rows owed as last read or written; SYNCING is shown only while a step runs for them (P2). */
   private owed = 0;
   private syncing = false;
@@ -302,7 +308,8 @@ export class EvidenceSession {
     const state = this.state();
     const waiting = state === "ERROR" && this.waitingSeq === this.seq && this.loaded && !this.ended && !this.halted &&
       !this.saving && !this.unsaved && !failure && !refused && !stopped && !submitted && this.owed > 0;
-    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED", failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
+    return { ...(waiting ? { awaitingReply: true as const } : {}), state, receiptVerified: this.syncedHere && state === "SYNCED",
+      ...(this.confirmedAt === null ? {} : { confirmedAt: this.confirmedAt }), failure, capacity: "ok", closedBy: this.closedBy, refused, submitted, stopped, unconfirmed: this.unconfirmed() };
   }
 
   /** Read only; see `EvidenceSnapshot.unconfirmed`. */
@@ -362,6 +369,12 @@ export class EvidenceSession {
         } catch (error) {
           // A journal ahead of a late answer keeps its own chain.
           if (!contents.meta?.evidenceHead) return this.haltLoad(failureOf(error));
+        }
+      } else if (await this.recoverQueued(contents, opened.work, this.verified)) {
+        try {
+          contents = await this.readJournal();
+        } catch (error) {
+          return this.haltLoad(failureOf(error));
         }
       }
     }
@@ -849,6 +862,7 @@ export class EvidenceSession {
       if (result.kind !== "waiting") this.unansweredId = result.kind === "sent" ? result.unansweredId : undefined;
       this.manualOnly = result.kind === "needs_retry";
       if (result.kind === "sent" && result.state === "SYNCED") this.syncedHere = true;
+      if (result.kind === "sent" && result.acceptedAt !== undefined) this.confirmedAt = result.acceptedAt;
       const contents = await this.refresh();
       if (result.kind === "sent" && result.ackedRevision !== null && contents) {
         const segmentHash = contents.meta?.evidenceHead?.segmentHash;
@@ -933,6 +947,8 @@ export class EvidenceSession {
         return;
       }
       this.profile = opened.work.evidenceProfileId;
+      if (fresh) await this.recoverOpened(opened.work, fresh);
+      if (this.closed) return;
       this.runner = fresh ? this.deps.createRunner(opened.work, fresh) : this.deps.createRunner(opened.work);
       this.startWrites();
       this.kick();
@@ -950,6 +966,50 @@ export class EvidenceSession {
       return await this.deps.open();
     } catch {
       return { status: "unavailable" };
+    }
+  }
+
+  /**
+   * Rows an older editor queued in a form the server refuses for good (`rewriteQueuedSegments`), written in the form it
+   * takes, before any of them is sent again. Only rows behind the head `opened` names, so none the server accepted, and
+   * nothing for a submitted or sticky record. True when the journal changed; otherwise every row is as it was.
+   */
+  private async recoverQueued(contents: Contents, opened: OpenedWork, work: VerifiedWorkOpening | null): Promise<boolean> {
+    const { journal } = this.deps;
+    const { meta, pending } = contents;
+    if (!journal.replaceQueuedSegments || !meta || opened.submitted || STICKY.has(meta.state) ||
+        (work?.schemaVersion !== 4 && work?.schemaVersion !== 5) || work.documentKind !== undefined) return false;
+    const from = pending.findIndex((_, i) => (i === 0 ? meta.evidenceHead?.segmentHash : pending[i - 1]!.tx.segmentHash) === opened.headSegmentHash);
+    if (from < 0) return false;
+    const rewritten = await rewriteQueuedSegments(
+      pending.slice(from).map(({ tx }) => tx), work.document as unknown as JcsJsonValue, work.schemaVersion, this.deps.pause,
+    );
+    if (!rewritten || this.closed) return false;
+    try {
+      this.seq = (await journal.replaceQueuedSegments(this.id, rewritten, meta.localSeq, work)).localSeq;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * `recoverQueued` for a work opened after it was loaded without a network. No save runs meanwhile; a text proposed
+   * then is saved right after. Not over a segment whose save failed (it is chained to the old rows) and not when
+   * another tab wrote: this session's sheet is then not the journal's text.
+   */
+  private async recoverOpened(opened: OpenedWork, work: VerifiedWorkOpening): Promise<void> {
+    if (this.adopting) return;
+    this.adopting = true;
+    try {
+      while (this.flight) await this.flight;
+      if (this.closed || this.halted || this.unsaved) return;
+      const contents = await this.readJournal();
+      if (contents.meta?.localSeq === this.seq && await this.recoverQueued(contents, opened, work)) await this.refresh();
+    } catch {
+      // Unread: the rows stay as they are, and the next step says what the journal holds.
+    } finally {
+      this.adopting = false;
     }
   }
 

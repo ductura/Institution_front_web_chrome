@@ -35279,6 +35279,53 @@
                       }
                     }
                   }
+                },
+                "rules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "current",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis",
+                        "changedSince"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "submission",
+                          "type": "string"
+                        },
+                        "changedSince": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -135961,6 +136008,53 @@
                       }
                     }
                   }
+                },
+                "rules": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "current",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis",
+                        "changedSince"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "submission",
+                          "type": "string"
+                        },
+                        "changedSince": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "basis"
+                      ],
+                      "properties": {
+                        "basis": {
+                          "const": "unknown",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

@@ -12,7 +12,7 @@ import { ConflictDialog } from "../ConflictDialog";
 import { SaveChipMirror } from "../save-chip";
 import { SaveStateDialog } from "./SaveStateDialog";
 import { CONFLICT_DIALOG_EVENT, requestConflictDialog, SaveStateMirror } from "./save-state-store";
-import { saveStateBox, saveStateHr, saveStateRows } from "./save-state-view";
+import { confirmedText, saveStateBox, saveStateHr, saveStateRows } from "./save-state-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const proto = HTMLDialogElement.prototype as { showModal?: () => void; close?: () => void };
@@ -38,6 +38,12 @@ describe("saveStateBox", () => {
         expect(text).not.toContain("ostaje u ovoj kartici");
       }
     }
+  });
+
+  it("says no time of confirmation in a tab that only reads, whose saves it does not see", () => {
+    expect(confirmedText("2026-11-20T09:41:00.000Z", false)).toContain("20. studenoga 2026.");
+    expect(confirmedText("2026-11-20T09:41:00.000Z", true)).toBeNull();
+    expect(confirmedText(undefined, false)).toBeNull();
   });
 
   it("keeps the sample's row order and drops rows without a target", () => {

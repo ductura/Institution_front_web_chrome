@@ -10,6 +10,7 @@
  *   - Enter: commit and move down; Escape: drop the edit of this cell.
  *   - Ctrl+Alt+Arrow down / right: add a row / column after the current cell.
  *   - Shift+Arrow, a mouse drag or Shift+click: several cells (`table-range.ts`); Delete or Backspace empties them.
+ *   - Ctrl+A: the text of the cell, never the whole work.
  *   - Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): the work's own undo and redo, as everywhere else in the text.
  *   - Ctrl+Alt+Backspace: delete the row; Ctrl+Alt+Shift+Backspace: delete the column.
  * Row and column edits are not done here: the view only announces them (`TABLE_ACTION_EVENT`), because the shared
@@ -23,11 +24,20 @@ import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import { asRangeEmptied, registerTable } from "./cell-source";
 import { createTableRange, type TableRect } from "./table-range";
+import { sourceLine } from "../document/source-line";
 
 export const TABLE_ACTION_EVENT = "ductura-table-action";
 export const TABLE_REFUSED_EVENT = "ductura-table-refused";
 /** Several cells were emptied with one key; `detail` is their number. */
 export const TABLE_EMPTIED_EVENT = "ductura-table-emptied";
+
+/** Ctrl+A in a cell or a caption takes its own text: the browser would take the whole work, and the next letter replace it. */
+export function chooseText(el: HTMLElement): void {
+  el.ownerDocument.getSelection()?.selectAllChildren(el);
+}
+
+/** Marks the words of a title or a source while they are written on the sheet (the host puts the field in). */
+export const CAPTION_EDIT = "data-caption-edit";
 
 export type TableViewAction = "rowAdd" | "rowDelete" | "columnAdd" | "columnDelete";
 export type TableActionDetail = { action: TableViewAction; row: number; column: number };
@@ -53,9 +63,9 @@ const gridOf = (el: HTMLElement) => ({ row: Number(el.getAttribute("data-row")),
 const cellFrom = (target: EventTarget | null): HTMLElement | null =>
   (target instanceof Text ? target.parentElement : target instanceof Element ? target : null)?.closest<HTMLElement>("td[data-row], th[data-row]") ?? null;
 
-/** Everything of the drawn table except the cell texts: when it changes the grid is drawn again. */
+/** Everything of the drawn table except its texts (cells, title, source): when it changes the grid is drawn again. */
 function shapeKey(fields: Record<string, unknown>): string {
-  const { rows, ...rest } = fields;
+  const { rows, title: _title, source: _source, ...rest } = fields;
   const rowList = Array.isArray(rows) ? (rows as string[][]) : [];
   return JSON.stringify({ rest, size: [rowList.length, rowList[0]?.length ?? 0] });
 }
@@ -91,6 +101,21 @@ export function createTableView(deps: TableViewDeps) {
       source.tabIndex = -1;
       source.setAttribute("data-table-source", "");
       table.after(source);
+    }
+
+    /** A new title or source goes into its own line, so that the rest of the table (and a click on it) stays as it is. */
+    function writeCaptions(): void {
+      const { title, source } = fields();
+      const write = (place: Element | null, text: unknown, shown: (text: string) => string, label: string) => {
+        // A line that is being written in is written again by whoever put the field in.
+        if (!place || place.querySelector(`[${CAPTION_EDIT}]`)) return;
+        const filled = typeof text === "string" && text !== "";
+        place.textContent = filled ? shown(text) : "";
+        if (filled) place.removeAttribute("data-empty-caption"); else place.setAttribute("data-empty-caption", label);
+      };
+      write(dom.querySelector("caption"), title, (text) => text, EMPTY_TITLE);
+      write(dom.querySelector("[data-table-source]"), source, sourceLine, EMPTY_SOURCE);
+      dom.querySelector("table")?.setAttribute("aria-label", typeof title === "string" && title !== "" ? title : GRID_LABEL);
     }
 
     function decorate(): void {
@@ -129,6 +154,10 @@ export function createTableView(deps: TableViewDeps) {
 
     // The browser reports the focused cell as left when it is taken out: its old text must not be written into the new grid.
     let drawing = false;
+    // Nor may a title or source written in place go into the work in the middle of the redraw; its writer sees the line gone once the change is done.
+    dom.addEventListener("focusout", (event) => {
+      if (drawing && event.target instanceof Element && event.target.closest(`[${CAPTION_EDIT}]`)) event.stopPropagation();
+    }, true);
     function draw(): void {
       drawing = true;
       try { drawGrid(); } finally { drawing = false; }
@@ -256,6 +285,7 @@ export function createTableView(deps: TableViewDeps) {
       if (!cell || !editable()) return;
       // The browser would undo only the letters of this one cell, not what was done to several cells or with the bar.
       const letter = (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing ? event.key.toLowerCase() : "";
+      if (letter === "a" && !event.shiftKey) { event.preventDefault(); chooseText(cell); return; }
       if (letter === "z" || (letter === "y" && !event.shiftKey)) {
         event.preventDefault();
         // Text the document has not taken (it refused it) goes first: undo must not reach past it to an older change.
@@ -372,9 +402,12 @@ export function createTableView(deps: TableViewDeps) {
       dom,
       update(next: PmNode): boolean {
         if (next.type !== node.type) return false;
-        const before = { shape: shapeKey(fields()), rows: rows() };
+        const captions = () => { const { title, source } = fields(); return JSON.stringify([title, source]); };
+        const before = { shape: shapeKey(fields()), rows: rows(), captions: captions() };
         node = next;
-        if (before.shape !== shapeKey(fields())) {
+        const retitled = before.captions !== captions();
+        // A read-only table has no line for a title or a source it does not have.
+        if (before.shape !== shapeKey(fields()) || (retitled && !editable())) {
           // The grid changed shape (row or column added or removed, merge, header): drawn again, focus kept on the
           // same grid position (or the nearest one that still exists).
           const active = cellFrom(dom.ownerDocument.activeElement);
@@ -388,6 +421,7 @@ export function createTableView(deps: TableViewDeps) {
           return true;
         }
         dom.setAttribute("data-fields", JSON.stringify(fields()));
+        if (retitled) writeCaptions();
         const active = cellFrom(dom.ownerDocument.activeElement);
         for (const cell of cellsOf(dom)) {
           const { row, column } = gridOf(cell);
@@ -399,7 +433,7 @@ export function createTableView(deps: TableViewDeps) {
         return true;
       },
       stopEvent(event: Event): boolean {
-        return editable() && cellFrom(event.target) !== null;
+        return editable() && (cellFrom(event.target) !== null || (event.target instanceof Node && (event.target instanceof Element ? event.target : event.target.parentElement)?.closest(`[${CAPTION_EDIT}]`) != null));
       },
       ignoreMutation(): boolean {
         return true;
