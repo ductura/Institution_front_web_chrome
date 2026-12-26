@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "./fixtures/test";
 import { axe, settle } from "./a11y/check";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { signedCommits } from "./fixtures/signed-commits";
 import { generatedServer } from "./viz/server";
 
 async function student(page: Page) {
@@ -14,6 +15,25 @@ async function student(page: Page) {
     const result = server.answer("student", req.method(), new URL(req.url()).pathname);
     return result === "hang" ? undefined : route.fulfill(result);
   });
+
+  // Static VIZ receipts belong to a different segment. Save the typed text first,
+  // then allow a named point only on the latest revision signed for this work.
+  const result = server.answer("student", "POST", "/api/v1/evidence/open");
+  if (result === "hang" || !result.body) throw new Error("Missing work in puno");
+  const work = JSON.parse(result.body) as { documentId: string; currentRevision: number };
+  let revision = work.currentRevision;
+  const points: number[] = [];
+  await signedCommits(page, work, (saved) => { revision = saved; });
+  await page.route("**/api/v1/works/*/checkpoints", (route) => {
+    const request = route.request();
+    expect(request.method()).toBe("POST");
+    expect(new URL(request.url()).pathname).toBe(`/api/v1/works/${work.documentId}/checkpoints`);
+    expect(request.postDataJSON()).toEqual({ name: "Prije ispravka", expectedRevision: revision });
+    expect(revision).toBeGreaterThan(points.at(-1) ?? work.currentRevision);
+    points.push(revision);
+    return route.fulfill({ json: { outcome: "saved", revision } });
+  });
+  return points;
 }
 
 async function skipGuide(page: Page) {
@@ -34,7 +54,7 @@ async function openChecks(page: Page) {
 test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes the fix back", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await student(page);
+  const points = await student(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
@@ -61,6 +81,7 @@ test("ED-41: Sitnice lists a slip with Prije i poslije, fixes it and Vrati takes
   await expect(fixes.getByRole("status").filter({ hasText: "Popravljeno." })).toBeVisible();
   await expect(sheet).toContainText("Probni odlomak, za");
   await expect(item).toHaveCount(0);
+  expect(points).toHaveLength(1);
 
   await fixes.getByRole("button", { name: "Vrati" }).click();
   await expect(fixes.getByRole("status").filter({ hasText: "Vraćeno kako je bilo." })).toBeVisible();
@@ -72,7 +93,7 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
   test(`NOVO-1: Sitnice offers the space after a sentence and %, and leads to what the student decides at ${width}px`, async ({ page }, info) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
-    await student(page);
+    const points = await student(page);
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(page);
     const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -97,6 +118,7 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await percent.getByRole("button", { name: "Popravi" }).click();
     await items.filter({ hasText: "Nedostaje razmak nakon rečenice" }).filter({ hasText: "Probni kraj" }).getByRole("button", { name: "Popravi" }).click();
     await expect.poll(() => sheet.evaluate((el) => el.textContent)).toContain("Probni kraj. Novi udio je 5\u00a0% ( probno).");
+    expect(points).toHaveLength(2);
     await note.getByRole("button", { name: "Pokaži u tekstu" }).click();
     await expect(page.getByRole("dialog", { name: "Svi alati pregleda" })).toHaveCount(0);
     await expect(sheet).toBeFocused();
