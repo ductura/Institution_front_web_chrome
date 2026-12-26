@@ -6,7 +6,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { CalendarFeedSettings } from "./CalendarFeedSettings";
 import type { CalendarFeedPort, FeedRead, FeedState } from "./port";
 
-vi.mock("../region/use-region", () => ({ useRegion: () => ({ dateTime: (at: string) => at }) }));
+vi.mock("../region/use-region", () => ({ useRegion: () => ({ region: { timeZone: "Europe/Zagreb" } }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const AT = "2026-12-01T10:00:00.000Z";
@@ -127,35 +127,43 @@ it.each(["signedOut", "denied"] as const)("shows %s without a way to make a link
 });
 
 const boxes = (host: Element) => Array.from(host.querySelectorAll<HTMLInputElement>("input[type=checkbox]"));
+const names = (host: Element) => boxes(host).map((box) => box.parentElement!.textContent);
 
-it("makes a link for the chosen courses only after saying the old one stops working", async () => {
+it("starts with all courses and writes the date in words", async () => {
   const port = fake([{ kind: "ready", state: live }]);
   const host = await mount(port);
-  expect(port.courses).not.toHaveBeenCalled();
-  await press(host, "Samo neki kolegiji");
-  expect(host.textContent).toContain("mentorskih radova");
+  expect(host.textContent).toContain("1. prosinca 2026.");
+  expect(names(host)).toEqual(["Svi kolegiji", "Metode", "Sustavi"]);
+  expect(boxes(host).map((box) => box.checked)).toEqual([true, false, false]);
+  expect(host.textContent).toContain("Stara adresa odmah prestaje vrijediti.");
+  expect(host.textContent).not.toContain("mentorskih radova");
+  await press(host, "Stvori novu vezu");
+  await press(host.querySelector("dialog")!, "Stvori novu vezu");
+  expect(port.create).toHaveBeenCalled();
+  expect(port.createForCourses).not.toHaveBeenCalled();
+});
+
+it("makes a link for the picked courses only after saying the old one stops working", async () => {
+  const port = fake([{ kind: "ready", state: live }]);
+  const host = await mount(port);
   await act(async () => boxes(host)[1]!.click());
-  await press(host, "Stvori vezu za odabrane");
+  expect(boxes(host)[0]!.checked).toBe(false);
+  expect(host.textContent).toContain("mentorskih radova");
+  await press(host, "Stvori novu vezu");
   expect(port.createForCourses).not.toHaveBeenCalled();
   const dialog = host.querySelector("dialog")!;
-  expect(dialog.textContent).toContain("Stara adresa prestat će raditi.");
   expect(dialog.textContent).toContain("samo ove kolegije: Metode.");
   await press(dialog, "Stvori novu vezu");
   expect(port.createForCourses).toHaveBeenCalledWith(["k1"]);
   expect(port.create).not.toHaveBeenCalled();
   expect(address(host)).toBe(URL_1);
-  expect(boxes(host)).toHaveLength(0);
 });
 
-it("needs at least one course and keeps the old link when a course is no longer the student's", async () => {
+it("keeps the old link when a course is no longer the student's and reads the list again", async () => {
   const port = fake([{ kind: "ready", state: none }], { createForCourses: vi.fn(async () => ({ kind: "notYours" as const })) });
   const host = await mount(port);
-  await press(host, "Samo neki kolegiji");
-  for (const box of boxes(host)) await act(async () => box.click());
-  expect(host.textContent).toContain("Odaberite barem jedan kolegij.");
-  expect(button(host, "Stvori vezu za odabrane")!.disabled).toBe(true);
-  await act(async () => boxes(host)[0]!.click());
-  await press(host, "Stvori vezu za odabrane");
+  await act(async () => boxes(host)[2]!.click());
+  await press(host, "Stvori vezu");
   expect(host.textContent).toContain("Veza nije promijenjena.");
   expect(port.courses).toHaveBeenCalledTimes(2);
   expect(address(host)).toBeUndefined();
@@ -167,7 +175,6 @@ it("covers loading, a failed read with a retry and no courses", async () => {
     .mockImplementationOnce(() => new Promise((done) => { answer = done; }))
     .mockResolvedValueOnce({ kind: "ready", courses: [] });
   const host = await mount(fake([{ kind: "ready", state: none }], { courses }));
-  await press(host, "Samo neki kolegiji");
   expect(host.textContent).toContain("Učitavam kolegije…");
   await act(async () => answer({ kind: "unavailable" }));
   expect(host.textContent).toContain("Kolegije trenutačno nije moguće pročitati.");

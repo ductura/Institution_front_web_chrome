@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -16,6 +17,7 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LookPage } from "../look/Look";
 import look from "../look/look.module.css";
 import { DeadlinesExport } from "./DeadlinesExport";
+import styles from "./DeadlinesExport.module.css";
 import { deadlinesCalendarText as t } from "./messages.hr";
 
 /**
@@ -53,14 +55,18 @@ export default function DeadlinesCalendarPage() {
   } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
 
   return (
-    <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}
-      actions={read?.kind === "ready" ? (
-        <>
-          <a className={look.btn} href={appHref(base, "/profil#postavke-kalendar")}>{t.subscribe}</a>
-          <a className={look.btn} href={appHref(base, "/student/moj-tjedan")}>{t.week}</a>
-        </>
-      ) : null}>
-      {read?.kind === "ready" ? body : <div className={look.state}>{body}</div>}
-    </LookPage>
+    <div className={styles.page}>
+      <LookPage title={t.title} sub={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}
+        actions={read?.kind === "ready" ? (
+          <>
+            <span className={styles.ways}>
+              <a className={styles.way} href={appHref(base, "/profil#postavke-kalendar")}>{t.subscribe}<LinkArrow /></a>
+              <a className={styles.way} href={appHref(base, "/student/moj-tjedan")}>{t.week}<LinkArrow /></a>
+            </span>
+          </>
+        ) : null}>
+        {read?.kind === "ready" ? body : <div className={look.state}>{body}</div>}
+      </LookPage>
+    </div>
   );
 }
