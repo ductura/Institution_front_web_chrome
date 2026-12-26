@@ -83,12 +83,16 @@
   .page > div > div > a:first-child { display: none; }
   .pointer { display: none; }
   .fold { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; border-block: 1px solid var(--line); background: none; color: var(--ink); font: 14.5px var(--ff-ui); cursor: pointer; }
-  .fold strong { font-weight: 700; overflow-wrap: anywhere; }
+  .fold strong { min-width: 0; margin-left: auto; font-weight: 700; overflow-wrap: anywhere; }
+  .fold::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 3px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  .fold[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
   .book:not([data-open]) .body { display: none; }
   .head { justify-content: flex-end; }
   .head h3 { display: none; }
-  .segments li { grid-template-columns: minmax(0, 1fr); }
+  .segments li { grid-template-columns: minmax(0, 1fr) auto; }
   .segments li > * { margin: 0; }
   .segments ul > li { padding: 12px 0; }
-  .segments li > button { justify-self: start; }
+  .segments li > div:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .segments li > button { align-self: center; margin-top: 0; }
+  .segments li > div:not(:first-child) { align-self: center; }
 }
