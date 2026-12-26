@@ -7,6 +7,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import type { ReplayOutcome } from "@/client/replay";
 import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import { noReplayWords } from "@/components/replay/replay-view";
 import { positionScope } from "../n09/useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { usePasteThreshold } from "../n09/usePasteThreshold";
@@ -44,7 +45,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     const access = await readTeacherWorkAccess();
     if (run !== request.current) return;
     if (access.kind !== "ready") {
-      setOutcome({ kind: access.kind === "signedOut" ? "signedOut" : "unavailable" });
+      setOutcome(access.kind === "signedOut" ? { kind: "signedOut" } : { kind: "unavailable", cause: "later" });
       return;
     }
     setSession(access.value);
@@ -72,7 +73,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     </Suspense></div>;
   }
   return <>
-    {outcome !== null && <p role="alert">{text.replayUnavailable}</p>}
+    {outcome !== null && <p role="alert">{outcome.kind === "notFound" ? text.replayUnavailable : noReplayWords(outcome, text.replayUnavailable)}</p>}
     <button type="button" className={replay.play} onClick={() => void open().catch(() => setOutcome({ kind: "unavailable" }))}>
       <Icon name="play" />{outcome === null ? text.replay : text.retry}
     </button>

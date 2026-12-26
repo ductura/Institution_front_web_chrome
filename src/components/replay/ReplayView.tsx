@@ -27,6 +27,7 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
+  noReplayWords,
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
   changeSourceLabel, paragraphEdits, replayBlocks, replaySources, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
@@ -302,9 +303,9 @@ export default function ReplayView({ documentId, session, student }: ReplayViewP
     body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
       ? h("p", { className: styles.state }, t.empty)
       : h(ReplayPlayerView, { key: documentId, player });
-  } else if (outcome.kind === "unavailable") {
+  } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
     body = h("div", { className: styles.card, role: "alert" },
-      h("p", null, t.unavailable), student ? h("p", { className: styles.meta }, t.unavailableStudent) : null,
+      h("p", null, noReplayWords(outcome, t.unavailable)), student ? h("p", { className: styles.meta }, t.unavailableStudent) : null,
       h("p", null, h("button", { type: "button", className: `btn ${styles.secondary}`, onClick: retry }, t.retry)));
   } else {
     body = h("p", { className: styles.state, role: "alert" }, outcome.kind === "notFound" ? t.notFound : t.signedOut);

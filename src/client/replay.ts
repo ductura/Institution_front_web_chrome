@@ -178,11 +178,16 @@ async function marksOnPage(page: ReplayPage): Promise<boolean> {
   return keys.every((key) => hashes.has(key));
 }
 
+/** R-203: `offline` when no answer came, `later` when the server says it cannot give the record now. Neither says a word of the record. */
+export type ReplayUnavailable = { kind: "unavailable"; cause?: "offline" | "later" };
+
 export type ReplayRecordOutcome =
   | { kind: "ok"; record: ReplayRecord; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
-type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" | "unavailable" };
+type PageRead = { kind: "page"; page: ReplayPage } | { kind: "changed" } | { kind: "signedOut" | "notFound" } | ReplayUnavailable;
 
 async function readPage(
   documentId: string,
@@ -193,8 +198,11 @@ async function readPage(
   // The page is read only from the bytes of a 200, exactly as the route wrote them.
   let bytes: Uint8Array | null = null;
   let status = 0;
+  let answered = true;
   const transport: Transport = async (input, init) => {
+    answered = false;
     const response = await fetcher(input, { ...init, credentials: "same-origin", cache: "no-store" });
+    answered = true;
     status = response.status;
     bytes = response.status === 200 ? new Uint8Array(await response.clone().arrayBuffer()) : null;
     return response;
@@ -206,11 +214,12 @@ async function readPage(
       body: pin === null ? { documentId, from: 0 } : { documentId, from, head: pin },
     });
   } catch {
-    return { kind: "unavailable" };
+    return answered ? { kind: "unavailable" } : { kind: "unavailable", cause: "offline" };
   }
   if (status === 401) return { kind: "signedOut" };
   if (status === 404) return { kind: "notFound" };
   if (status === 409) return { kind: "changed" };
+  if (status >= 500 || status === 429) return { kind: "unavailable", cause: "later" };
   if (status !== 200 || bytes === null) return { kind: "unavailable" };
   let value: unknown;
   try {
@@ -291,6 +300,7 @@ export async function fetchReplayRecord(
         showBeginning?.(null);
         break;
       }
+      if (read.kind === "unavailable") { shown = -1; return read; }
       if (read.kind !== "page") return refuse(read.kind);
       const { page } = read;
       if (pin === null) {
@@ -391,14 +401,24 @@ export function replayStepsFor(record: Pick<ReplayRecord, "segments">): ReplaySt
   return typeof format === "string" && Object.hasOwn(STEP_REPLAYERS, format) ? STEP_REPLAYERS[format]!() : null;
 }
 
+/**
+ * R-73: the record was read whole, but it does not agree with itself or with the submitted text. `part` is the place of the
+ * first segment that does not (from 1, of `parts`), null when the disagreement has no place of its own. It says something of
+ * the record and nothing of its writer, and is never a lost connection.
+ */
+export type ReplayDamage = { kind: "damaged"; part: number | null; parts: number };
+
 export type ReplayOutcome =
+  | ReplayDamage
   | { kind: "ok"; player: Extract<ReplayPlayer, { ok: true }>; sessions: ReplaySession[] }
-  | { kind: "signedOut" | "notFound" | "unavailable" };
+  | { kind: "signedOut" }
+  | { kind: "notFound" }
+  | ReplayUnavailable;
 
 /**
  * The one entry both views call: the record read and verified, then replayed.
  * There is no input about who looks; a record that fails any check is
- * `unavailable`, never shown in part. While a record of more than one page is
+ * `damaged`, never shown in part. While a record of more than one page is
  * still on its way, `showBeginning` is given its first page's text (ARH-R1).
  */
 export async function loadReplay(
@@ -412,5 +432,11 @@ export async function loadReplay(
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);
-  return player.ok ? { kind: "ok", player, sessions: read.sessions } : { kind: "unavailable" };
+  return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
+}
+
+/** What a refused record is called. A format this version does not read is no damage: a newer version may read it. */
+export function refusalOf(player: Extract<ReplayPlayer, { ok: false }>, record: Pick<ReplayRecord, "segments">): ReplayDamage | { kind: "unavailable" } {
+  if (player.reason === "unsupported_format") return { kind: "unavailable" };
+  return { kind: "damaged", part: player.segment === undefined ? null : player.segment + 1, parts: record.segments.length };
 }

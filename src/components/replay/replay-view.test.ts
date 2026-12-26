@@ -12,6 +12,8 @@ import {
   changeSourceLabel,
   runEditOf,
   characters,
+  damageWords,
+  noReplayWords,
   describeChange,
   fill,
   gapWords,
@@ -98,6 +100,25 @@ describe("replay words (DAN-537)", () => {
       }
       // The text after a resumed gap is the verified document; it is never put down to a recorded change.
       expect(replay.gapResumed).toContain(verified);
+    }
+  });
+
+  // R-203: no answer and an answer "not now" are two texts, and neither calls the record damaged or offers another way to submit.
+  it("tells a lost connection from a server that cannot answer now, and both from a damaged record", () => {
+    expect(noReplayWords({ kind: "unavailable", cause: "offline" }, "drugo")).toBe(t.offline);
+    expect(noReplayWords({ kind: "unavailable", cause: "later" }, "drugo")).toBe(t.unavailable);
+    expect(noReplayWords({ kind: "unavailable" }, "drugo")).toBe("drugo");
+    expect(noReplayWords({ kind: "damaged", part: null, parts: 1 }, "drugo")).toBe(t.damaged);
+    for (const text of [t.offline, t.unavailable]) expect(text).not.toMatch(/ne slaže|provjer(om|a )|pokvaren|ošteć|zamjensk|pred(aj|at)/i);
+  });
+
+  // R-73: a record that does not agree is neither a lost connection nor a sign about the writer.
+  it("names the first disagreeing part only when it is known, and says nothing about the writer", () => {
+    expect(damageWords({ kind: "damaged", part: 2, parts: 5 })).toBe(`${t.damaged} Prvo neslaganje je u dijelu 2 od 5.`);
+    expect(damageWords({ kind: "damaged", part: null, parts: 5 })).toBe(t.damaged);
+    expect(damageWords({ kind: "damaged", part: 1, parts: 1 })).toBe(t.damaged);
+    for (const text of [t.damaged, messagesEn.replay.damaged]) {
+      expect(text).not.toMatch(/mrež|vez[aeu]\b|krivotvor|promijenio|sumnj|network|connection|forg|suspic/i);
     }
   });
 

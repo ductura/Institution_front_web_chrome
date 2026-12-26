@@ -10,7 +10,7 @@ import {
   type ReplayEvidenceKind,
   type ReplayResolution,
   type ReplayStepReplayer,
-  type ReplayTimelineFailure,
+  type ReplayTimelineRefusal,
   revisionZeroHashOf,
 } from "./replay-timeline";
 
@@ -98,7 +98,7 @@ export type ReplayPlayer =
       /** The changes that touched one paragraph, in order, with every gap of the record at its place. */
       paragraphHistory(blockId: string): readonly ParagraphHistoryEntry[];
     }
-  | { ok: false; reason: ReplayTimelineFailure };
+  | ReplayTimelineRefusal;
 
 /** The whole record as the replay pages gave it; no time, no reader. */
 export type ReplayRecord = {

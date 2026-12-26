@@ -10,6 +10,9 @@ import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
+import { damageWords } from "@/components/replay/replay-view";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
 import { n09Messages as m } from "./messages.hr";
 import StudentReplay from "./StudentReplay";
 
@@ -82,6 +85,30 @@ describe("the first part of a record while the rest is read", () => {
     act(() => reading().show({ document: player.documentAt(1) }));
     expect(early(host)).toBeNull();
     expect(host.textContent).not.toContain("Prva.");
+  });
+
+  it("gives way to the place of the disagreement when the record does not agree (R-73)", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().show({ document: player.documentAt(1) }));
+    await act(async () => { reading().answer({ kind: "damaged", part: 2, parts: 2 }); });
+    expect(early(host)).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain(damageWords({ kind: "damaged", part: 2, parts: 2 }));
+    expect(host.textContent).not.toContain(messagesHr.replay.unavailable);
+    expect(host.querySelector("button[data-play]")).toBeNull();
+  });
+
+  it("gives way to a lost connection, named as one, with the work still open to its student (R-203)", async () => {
+    const player = await playerOf();
+    const host = mount();
+    act(() => reading().show({ document: player.documentAt(1) }));
+    await act(async () => { reading().answer({ kind: "unavailable", cause: "offline" }); });
+    expect(early(host)).toBeNull();
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.textContent).toContain(`${messagesHr.replay.offline} ${messagesHr.replay.unavailableStudent}`);
+    expect(host.textContent).not.toContain(messagesHr.replay.damaged);
+    expect(host.querySelector("button[data-play]")).toBeNull();
   });
 
   it("is withdrawn when the record changes while it is read", async () => {
