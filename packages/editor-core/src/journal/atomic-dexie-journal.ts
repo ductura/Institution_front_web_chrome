@@ -506,10 +506,11 @@ type StoredCopy = Omit<SalvageCopy<VersionedDocument>, "id"> & { id?: number };
 
 /**
  * The text the author kept that is not in the work yet: the take's own sequence is still the last one, so nothing was
- * written after it. Every later write moves the sequence, which settles the choice without a second record.
+ * written after it. Every later write moves the sequence, which settles the choice without a second record. An owed row
+ * is such a write, and a record that starts its sequence again leaves no choice behind (`discardAfterSubmission`).
  */
-function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined): KeptText<VersionedDocument> | null {
-  if (meta === undefined || sticky(meta.state)) return null;
+function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined, pending: number): KeptText<VersionedDocument> | null {
+  if (meta === undefined || pending !== 0 || sticky(meta.state)) return null;
   return copies.find((copy) => copy.localSeq + 1 === meta.localSeq)?.keep ?? null;
 }
 
@@ -520,7 +521,7 @@ function owedKeep(copies: readonly StoredCopy[], meta: SyncMeta | undefined): Ke
  * back into the work (`owedKeep`).
  */
 function documentHolds(pending: number, snapshot: boolean, meta: SyncMeta | undefined, copies: readonly StoredCopy[]): boolean {
-  if (pending !== 0 || owedKeep(copies, meta)) return true;
+  if (pending !== 0 || owedKeep(copies, meta, pending)) return true;
   if (meta === undefined) return snapshot;
   return !snapshot || !settledForLogout(meta);
 }
@@ -1447,11 +1448,12 @@ export class AtomicDexieJournal {
    */
   async readKept(documentId: string, work?: VerifiedWorkOpening): Promise<KeptText<VersionedDocument> | null> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
-    return this.whileUsable(() => this.db.transaction("r", this.db.salvage, this.db.meta, async () => {
-      const [copies, meta] = await Promise.all([
+    return this.whileUsable(() => this.db.transaction("r", this.db.salvage, this.db.meta, this.db.pending, async () => {
+      const [copies, meta, pending] = await Promise.all([
         this.db.salvage.where("documentId").equals(documentId).toArray(), this.db.meta.get(documentId),
+        this.db.pending.where("documentId").equals(documentId).count(),
       ]);
-      const keep = owedKeep(copies, meta);
+      const keep = owedKeep(copies, meta, pending);
       assertWorkSchema(documentId, keep?.document, work);
       return keep;
     }));
@@ -1468,8 +1470,8 @@ export class AtomicDexieJournal {
       "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage],
       async () => {
         const { prior, rows } = await this.readForAnswer(documentId);
-        const keep = owedKeep(await this.db.salvage.where("documentId").equals(documentId).toArray(), prior);
-        if (!keep || rows.length > 0) throw new JournalError("not_queued");
+        const keep = owedKeep(await this.db.salvage.where("documentId").equals(documentId).toArray(), prior, rows.length);
+        if (!keep) throw new JournalError("not_queued");
         assertWorkSchema(documentId, keep.document, work);
         if (currentRevision <= keep.revision) throw new JournalError("invalid_input");
         if (prior.localSeq === Number.MAX_SAFE_INTEGER) throw new JournalError("sequence_exhausted");
@@ -1513,14 +1515,17 @@ export class AtomicDexieJournal {
    * step times, in one transaction. Only on the author's explicit second click,
    * and only for a document whose submission the server confirmed in this page
    * session (the caller's rule); sign-out itself never calls it (D-118).
-   * Copies kept outside the work and every other document stay as they are.
+   * Copies kept outside the work and every other document stay as they are;
+   * a copy only loses its settled choice (`keep`), because the sequence that
+   * settled it starts again when the work goes on (ED-POB-16).
    */
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents],
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents, this.db.salvage],
       async () => {
         if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
+        await this.db.salvage.where("documentId").equals(documentId).modify((copy) => { delete copy.keep; });
         await this.db.pending.where("documentId").equals(documentId).delete();
         await this.db.restoreIntents.where("documentId").equals(documentId).delete();
         await this.db.works.delete(documentId);

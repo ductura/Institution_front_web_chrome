@@ -344,6 +344,39 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
       next.close();
     });
 
+    // The sequence starts again after the deletion, so it reaches the take's number a second time.
+    it.each([["with", true], ["without", false]] as const)("a settled choice does not come back after the deletion that follows a submission (%s owed rows)", async (_, owed) => {
+      const { journal, serverWork } = await taken();
+      await typed(sessionFor(journal, version, [opened(serverWork)]).session, version, "Zadržano ");
+      const [copy] = await raw(journal).table("salvage").toArray();
+      const later = opened({ ...serverWork, currentRevision: 5 });
+      await journal.discardAfterSubmission(DOC);
+      const seq = async () => (await raw(journal).table("meta").get(DOC))?.localSeq ?? 0;
+      let text: SheetDocument | null = null;
+      while (await seq() < copy.localSeq + 1) {
+        const { session } = sessionFor(journal, version, [later]);
+        text = await typed(session, version, "Dorada ");
+        session.close();
+      }
+      expect(await seq()).toBe(copy.localSeq + 1);
+      if (!owed) {
+        // As after the receipts: nothing is owed and the last text is the server's revision 5.
+        await raw(journal).table("pending").clear();
+        await raw(journal).table("snapshots").update(DOC, { revision: 5 });
+        await raw(journal).table("meta").update(DOC, { state: "SYNCED" });
+      }
+      for (let load = 0; load < 2; load += 1) {
+        const { session } = sessionFor(journal, version, [later]);
+        const result = await session.load();
+        expect(result.kind).toBe("ready");
+        if (owed) expect(result).toMatchObject({ document: text });
+        expect(session.keptText()).toBeNull();
+        session.close();
+      }
+      // The copy itself stays on the device.
+      expect(await raw(journal).table("salvage").count()).toBe(1);
+    });
+
     it("taking the server's version keeps nothing over it", async () => {
       const { journal, serverWork } = await inConflict(version);
       const { session } = sessionFor(journal, version, [opened(serverWork)]);
