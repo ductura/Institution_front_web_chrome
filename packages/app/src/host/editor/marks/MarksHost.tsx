@@ -35,6 +35,7 @@ import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, 
 import { canKeepHoleNote, clearHoleNote, hasHoleNotes, holeContext, holeMoves, isOpenableLink, moveHoleNotes, readHoleNote, saveHoleNote, type HoleNote } from "./hole-note";
 import { readRecent } from "../sources-mention/recent-sources";
 import { requestNewSource } from "../sources-mention/new-source-request";
+import { MarkPreview } from "./MarkPreview";
 import { citationAtCursor, citeInner, linkedCiteAt, removeCitation, setCitationPage, setCitationSource, setCitationVia, showInLiterature, type CitePick } from "./cite-source";
 import { listedSources } from "../sources-mention/mention-model";
 import { fitsBesideText } from "./beside-text";
@@ -485,6 +486,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // counts are in the review; the jump to the next mark of a kind is the popover's "Sljedeće mjesto ›".
   return (
     <>
+      <MarkPreview editor={editor} />
       {host && layer && dots.length + pageMarks.length > 0 ? createPortal(
         <div className={styles.gutter} aria-hidden="true" data-gutter="" aria-label={t.gutter}>
           {pageMarks.map((p) => (
