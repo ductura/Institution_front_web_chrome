@@ -243,6 +243,17 @@ export const homeText = {
       later: "Ne sada",
       added: "Dani su dodani u plan zadatka. Plan ne mijenja rok.",
     },
+    // STE-TJE-2: moving a step to another day, and the week on paper.
+    move: {
+      handle: "Premjesti korak na drugi dan: {text}",
+      open: "Prebaci",
+      openFor: "Prebaci korak: {text}",
+      tomorrow: "Na sutra",
+      spread: "Rasporedi do roka",
+      moved: "Korak „{text}” je prebačen: {day}. Rok se ne mijenja.",
+      spreadDone: "Koraci zadatka „{title}” raspoređeni su do roka. Rok se ne mijenja.",
+      print: "Ispiši tjedan",
+    },
     // Unfinished steps of the plan whose day has passed.
     leftover: {
       heading: "Koraci s prošlih dana",

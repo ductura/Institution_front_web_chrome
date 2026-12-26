@@ -125,3 +125,11 @@
   :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .sheet { transition: transform var(--motion-feedback) var(--motion-ease); }
   :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .day { transition: flex-grow var(--motion-feedback) var(--motion-ease); }
 }
+
+/* STE-TJE-2: under a step its handle and "Prebaci"; the day a step is dragged over is lit. */
+.move { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding-left: 0; }
+.grip { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: grab; touch-action: none; }
+.grip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.day[data-over] { background: var(--picked); }
+.tools { flex-wrap: wrap; }
+@media (max-width: 640px) { .grip { width: 44px; height: 44px; } }
