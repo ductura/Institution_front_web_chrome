@@ -11,9 +11,11 @@ export type FateScope = ScopeChoice & { steps: readonly number[] };
 export function fateScopes(histories: Histories, total: number): readonly FateScope[] {
   const lineage = lineageOf(histories, total);
   const [kept, discarded] = [changesWith(lineage, "kept"), changesWith(lineage, "discarded")];
-  if (kept.length === 0 || discarded.length === 0) return [];
+  if (discarded.length === 0) return [];
+  const removed: FateScope = { value: "f:discarded", label: t.discarded, note: t.count(discarded.length), icon: "delete", steps: discarded };
+  if (kept.length === 0) return [removed];
   return [
     { value: "f:kept", label: t.kept, note: t.count(kept.length), icon: "add", steps: kept },
-    { value: "f:discarded", label: t.discarded, note: t.count(discarded.length), icon: "delete", steps: discarded },
+    removed,
   ];
 }
