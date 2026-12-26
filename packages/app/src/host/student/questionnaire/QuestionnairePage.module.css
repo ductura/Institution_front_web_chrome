@@ -49,3 +49,9 @@ input.answer { height: 44px; max-width: 180px; border-bottom: 1px solid var(--fi
 .review dd{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .review dd[data-empty]{font-style:italic}
 .edit{margin-right:20px}
+/* The published totals: an answer on the left, its count on the right, a thin line between. */
+.counts{margin:6px 0 0}
+.counts>div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
+.counts dt{overflow-wrap:anywhere}
+.counts dd{margin:0;font-variant-numeric:lining-nums tabular-nums}
+.published{margin-top:22px}

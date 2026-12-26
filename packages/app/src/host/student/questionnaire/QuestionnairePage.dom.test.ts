@@ -36,7 +36,9 @@ function apiOf(routes: Record<string, (n: number) => Answer>) {
   const fn = vi.fn(async (id: string, input: { body?: unknown }) => {
     calls.push({ id, input });
     counts[id] = (counts[id] ?? 0) + 1;
-    return routes[id]!(counts[id]!);
+    // A test that says nothing about published results gets none.
+    const route = routes[id] ?? (id === "student.questionnaire-results.list.get" ? () => ok({ questionnaires: [] }) : undefined);
+    return route!(counts[id]!);
   });
   return { calls, call: () => fn as never };
 }
@@ -78,7 +80,7 @@ describe("QuestionnairePage in the browser", () => {
       history.replaceState(null, "", "#upitnik-" + COURSE);
       await act(async () => { window.dispatchEvent(new Event("hashchange")); });
       expect(text()).toContain(t.noLongerOpen);
-      expect(api.calls.map(c => c.id)).toEqual(["student.questionnaires.get"]);
+      expect(api.calls.map(c => c.id)).toEqual(["student.questionnaires.get", "student.questionnaire-results.list.get"]);
     } finally { history.replaceState(null, "", original); }
   });
 
@@ -223,6 +225,81 @@ describe("QuestionnairePage in the browser", () => {
     expect((host.querySelector('input[type=radio][value="da"]') as HTMLInputElement).checked).toBe(true);
   });
 
+  const DONE = { id: B, courseId: COURSE, title: "Navike recikliranja", publishedOn: "2026-12-05" };
+  const RESULTS = {
+    ...DONE, responseCount: 12,
+    questions: [
+      { id: "q2", order: 2, kind: "text", text: "Komentar", answerCount: 9, options: null, steps: null, mean: null },
+      { id: "q1", order: 1, kind: "single", text: "Kompostirate li?", answerCount: 12, options: [{ code: "da", label: "Da", count: 7 }, { code: "ne", label: "Ne", count: 5 }], steps: null, mean: null },
+      { id: "q3", order: 3, kind: "scale", text: "Koliko često?", answerCount: 11, options: null, steps: null, mean: null },
+      { id: "q4", order: 4, kind: "number", text: "Koliko kanti imate?", answerCount: null, options: null, steps: null, mean: null },
+      { id: "q5", order: 5, kind: "scale", text: "Koliko je teško?", answerCount: 12, options: null, steps: [{ value: 1, count: 0 }, { value: 2, count: 12 - 5 }, { value: 3, count: 5 }], mean: 2.4166 },
+    ],
+  };
+  const LIST = "student.questionnaire-results.list.get";
+  const ONE = "student.questionnaire-results.get";
+  const published = () => [...host.querySelectorAll<HTMLButtonElement>("[data-testid=published] button")];
+  const totals = () => [...host.querySelectorAll("[data-testid=total]")].map((e) => e.textContent ?? "");
+
+  it("shows published totals in the author's order and says what is not shown, without a reason", async () => {
+    await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }), [LIST]: () => ok({ questionnaires: [DONE] }), [ONE]: () => ok(RESULTS) }).call);
+    expect(published()[0]!.textContent).toContain(t.results.published.replace("{date}", "5. 12. 2026."));
+    await click(published()[0]!);
+    expect(text()).toContain(t.results.sheets.replace("{n}", "12"));
+    const [single, open, scale, number, shown] = totals();
+    expect(single).toContain("Da7Ne5");
+    expect(open).toContain(t.results.textHidden);
+    expect(open).toContain(t.results.answers.replace("{n}", "9"));
+    expect(scale).toContain(t.results.countsHidden);
+    expect(scale).toContain(t.results.meanHidden);
+    expect(number).toContain(t.results.answersHidden);
+    expect(number).toContain(t.results.meanHidden);
+    expect(shown).toContain("102735");
+    expect(shown).toContain(t.results.mean.replace("{value}", "2,42"));
+    await click(button(t.results.close));
+    expect(totals()).toEqual([]);
+  });
+
+  it("keeps the open questionnaires when the results list fails, and asks again", async () => {
+    await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), [LIST]: (n) => (n === 1 ? fail(503, "unavailable") : ok({ questionnaires: [] })) }).call);
+    expect(text()).toContain(besideRetry(t.results.unavailable));
+    expect(text()).not.toContain(t.results.none);
+    expect(rowOf(ROW_A.title)).toBeDefined();
+    await click(button(t.retry));
+    expect(text()).toContain(t.results.none);
+  });
+
+  it("says the results are loading, then that one result failed, and reads it again on request", async () => {
+    let release: (a: Answer) => void = () => {};
+    const api = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [] }), [LIST]: () => ok({ questionnaires: [DONE] }), [ONE]: (n) => (n === 1 ? new Promise<Answer>((r) => { release = r; }) : ok(RESULTS)) as Answer });
+    await render(api.call);
+    await click(published()[0]!);
+    expect(text()).toContain(t.results.loading);
+    await act(async () => { release(fail(503, "unavailable")); });
+    expect(text()).toContain(besideRetry(t.results.unavailable));
+    await click(button(t.retry));
+    expect(totals()).toHaveLength(5);
+  });
+
+  it("drops results the server no longer gives and reads the list again", async () => {
+    const api = apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), [LIST]: (n) => ok({ questionnaires: n === 1 ? [DONE] : [] }), [ONE]: () => fail(404, "not_found") });
+    await render(api.call);
+    await click(published()[0]!);
+    expect(text()).toContain(t.results.gone);
+    expect(published()).toEqual([]);
+    expect(text()).toContain(t.results.none);
+  });
+
+  it("says before the first question that a teacher can download single answers without names", async () => {
+    await render(apiOf({ "student.questionnaires.get": () => ok({ questionnaires: [ROW_A] }), "student.questionnaire.get": () => ok(FORM) }).call);
+    await click(rowOf(ROW_A.title));
+    const note = host.querySelector("[role=note]")!;
+    expect(note.textContent).toContain("Kad ima najmanje pet odgovora, nastavnik može preuzeti pojedinačne odgovore bez imena.");
+    expect(note.textContent).toContain("U maloj skupini po odgovorima se ipak može naslutiti čiji su.");
+    expect(note.compareDocumentPosition(host.querySelector("[data-testid=question]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Last: its two submits overlap in act(), which leaves React's queue unusable for a test after it.
   it("locks the fill buttons while a sheet is on the way", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
@@ -231,6 +308,7 @@ describe("QuestionnairePage in the browser", () => {
       calls.push(id);
       if (id === "student.questionnaires.get") return ok({ questionnaires: [ROW_A, { ...ROW_A, id: B, title: "Drugi upitnik" }] });
       if (id === "student.questionnaire.get") return ok(FORM);
+      if (id === "student.questionnaire-results.list.get") return ok({ questionnaires: [] });
       await gate;
       return ok(undefined, 204);
     });

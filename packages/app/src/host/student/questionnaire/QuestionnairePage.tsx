@@ -13,7 +13,8 @@ import look from "../look/look.module.css";
 import styles from "./QuestionnairePage.module.css";
 import { questionnaireText as t } from "./messages.hr";
 import { answered, buildSheet, emptyField, MAX_TEXT, scaleValues, shownAnswer, type Fields, type Value } from "./model";
-import { readForm, readList, sendSheet, type Form, type FormRead, type ListRead, type Row } from "./read";
+import { readForm, readList, readPublished, sendSheet, type Form, type FormRead, type ListRead, type Published, type PublishedRead, type Row } from "./read";
+import { day, ResultsView } from "./Results";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -23,6 +24,7 @@ type Note = { tone: "status" | "alert"; text: string };
  * Student: "Upitnici" (WEB-V18-UPITNIK-ISPUNJAVANJE). The open questionnaires of the student's courses, the form of
  * one, and one sheet of answers. The notice that answers are not linked to the student's name is always on the
  * page. A note of success follows only the server's answer; loading, error and empty are three different states.
+ * Published results (totals only) are a list of their own below the open ones and fail on their own.
  * `call` is for tests.
  */
 export default function QuestionnairePage({ call = defaultCall }: { call?: () => Api }) {
@@ -45,6 +47,21 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     // `call` and `here` are stable per visit; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
+
+  const [published, setPublished] = useState<PublishedRead | null>(null);
+  const [again, setAgain] = useState(0);
+  const [shown, setShown] = useState<Published | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readPublished(call()).then((result) => {
+      if (!live) return;
+      if (result.kind === "signedOut") goToSignIn(here);
+      setPublished(result);
+    });
+    return () => { live = false; };
+    // As above: the attempt is what asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [again]);
 
   // Focus only rows from the signed-in student's current list. Leave any open answers intact.
   const [target, setTarget] = useState<string | null>(null);
@@ -85,17 +102,21 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   const rows = list.questionnaires;
   const next = rows.find((row) => !row.participated);
   const opened = rows.find((row) => row.id === openId && !row.participated);
-  const open = (row: Row) => { setNote(null); setOpenId(row.id); };
+  const open = (row: Row) => { setNote(null); setShown(null); setOpenId(row.id); };
+  const show = (row: Published) => { setNote(null); setOpenId(null); setShown(row); };
+  const results = published?.kind === "ok" ? published.questionnaires : [];
+  const nothing = rows.length === 0 && published?.kind === "ok" && results.length === 0;
   return frame(
     <>
       {target && !rows.some(row => row.id.toLowerCase() === target) && note === null && <p role="status" className={look.told}>{t.noLongerOpen}</p>}
       {note !== null && <div ref={told} tabIndex={-1} className={styles.note}>{note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>}</div>}
-      {rows.length === 0 ? (
+      {nothing ? (
         <div className={look.state}><p><strong>{t.noQuestionnaires.title}</strong></p><p className={look.quiet}>{t.noQuestionnaires.body}</p></div>
       ) : (
         <div className={look.desk}>
           <section className={look.items} aria-label={t.listTitle}>
             <h2>{t.listTitle}</h2>
+            {rows.length === 0 ? <p className={look.none}>{t.noQuestionnaires.title}</p> : null}
             <ul>
               {rows.map((row) => {
                 const from = target === row.id.toLowerCase();
@@ -113,9 +134,31 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                 );
               })}
             </ul>
+            <h2 className={styles.published}>{t.results.title}</h2>
+            {published === null || published.kind === "signedOut" ? <ListSkeleton label={t.results.loading} />
+              : published.kind === "unavailable" ? <LoadAlert body={t.results.unavailable} retry={{ label: t.retry, onRetry: () => { setPublished(null); setAgain((n) => n + 1); } }} />
+                : results.length === 0 ? <p className={look.none}>{t.results.none}</p>
+                  : (
+                    <ul>
+                      {results.map((row) => (
+                        <li key={row.id} className={styles.item} data-testid="published">
+                          <button type="button" className={`${look.row} ${styles.row}`} disabled={sending} aria-expanded={shown?.id === row.id} onClick={() => show(row)}>
+                            <span><strong>{row.title}</strong><span className={look.quiet}>{t.results.published.replace("{date}", day(row.publishedOn))}</span></span>
+                            <span className={styles.does}>{t.results.open}{ICONS.arrow}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
           </section>
           <section className={look.panel}>
-            {opened !== undefined ? (
+            {shown !== null ? (
+              <ResultsView
+                key={shown.id} id={shown.id} title={shown.title} call={call} here={here}
+                onClose={() => setShown(null)}
+                onGone={() => { setShown(null); setNote({ tone: "alert", text: t.results.gone }); setAgain((n) => n + 1); }}
+              />
+            ) : opened !== undefined ? (
               <FormCard
                 key={opened.id} id={opened.id} title={opened.title} call={call} here={here}
                 onClose={() => setOpenId(null)} onBusy={setSending}
@@ -133,7 +176,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
                   return kept;
                 }}
               />
-            ) : (
+            ) : rows.length === 0 ? null : (
               <div className={styles.cover}>
                 <p className={styles.title}>{next?.title ?? t.allFilled}</p>
                 <p>{next === undefined ? t.filledHint : t.optionalNote}</p>
