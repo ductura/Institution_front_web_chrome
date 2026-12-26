@@ -7,7 +7,11 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => null,
+  useLocalEditorIfAny: () => null,
+  useLocalIsolatedEditIfAny: () => null,
+}));
 
 import { createEditorReading } from "../read-aloud/ReadAloudHost";
 import type { ReadAloudHost } from "../read-aloud/support";
