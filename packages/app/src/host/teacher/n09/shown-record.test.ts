@@ -46,6 +46,15 @@ function standIn(steps: readonly Partial<ReplayPlayerChange>[], gaps: readonly n
 const changesOf = (player: Player) => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []));
 
 describe("a step that only writes an identifier", () => {
+  it("does not extend the first step's evidence label to a mixed group or restore it on the next join", () => {
+    const record = standIn([{}, { evidenceKind: "imported" }, {}]);
+    const shown = shownRecord(record, []);
+    expect(shown.player.total).toBe(1);
+    expect(changesOf(shown.player)[0]).not.toHaveProperty("evidenceKind");
+    expect(changesOf(record).map(c => c.evidenceKind)).toEqual(["observed", "imported", "observed"]);
+    expect(changesOf(shownRecord(standIn([{}, {}]), []).player)[0]?.evidenceKind).toBe("observed");
+  });
+
   it("keeps a different device minute visible even for changes received in the same minute", () => {
     const arrival = { recorded: "2026-10-12T08:02:00.000Z", received: "2026-10-12T14:30:00.000Z", late: false };
     const marks = [arrival, { ...arrival, received: "2026-10-12T14:31:00.000Z" }, arrival,
