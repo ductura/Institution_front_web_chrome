@@ -60,7 +60,9 @@ for (let part = 0; part < PARTS; part += 1) test(`every window of the editor is 
     if (index % PARTS !== part) continue;
     const tools = page.getByRole("dialog", { name: "Svi alati" });
     if (!(await tools.isVisible().catch(() => false))) await openTools(page);
-    await tools.getByRole("option").filter({ has: page.locator("b").getByText(name, { exact: true }) }).first().click({ timeout: 5_000 });
+    // "Pošalji mentoru" gets a number once an earlier tool left something to finish in the text.
+    const named = new RegExp(`^${name.replace(/: \d+$/u, "").replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(: \\d+)?$`, "u");
+    await tools.getByRole("option").filter({ has: page.locator("b").filter({ hasText: named }) }).first().click({ timeout: 5_000 });
     await page.waitForTimeout(350);
     await page.waitForLoadState();
     await measure(name);

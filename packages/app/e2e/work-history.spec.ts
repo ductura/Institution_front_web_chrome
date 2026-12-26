@@ -3,7 +3,7 @@
 // reading, and the way to "Usporedba predaja", a window of its own (ED-OGL-26, submission-compare.spec.ts). The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme, settle } from "./a11y/check";
-import { allTools } from "./fixtures/bar-tool";
+import { allTools, enterTool } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -81,13 +81,13 @@ async function openHistory(page: Page) {
     await page.getByRole("toolbar").first().getByRole("button", { name: "Svi alati i naredbe", exact: true }).press("Enter");
     const palette = allTools(page);
     await expect(palette.dialog).toBeVisible();
-    // The group's name narrows the list to Pogled, where the bar's Prikaz stands after the sample's own commands.
+    // The group's name narrows the list to what is about the view.
     await palette.search.fill("Prikaz pogled");
     await expect(palette.list.getByRole("option", { selected: true })).toHaveCount(1);
     const prikaz = palette.list.getByRole("option", { name: "Prikaz", exact: true });
     for (let i = 0; i < 20 && (await prikaz.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowDown");
     await expect(prikaz).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("Enter");
+    await enterTool(page);
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }

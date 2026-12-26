@@ -15,7 +15,8 @@ import {
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
-import { planImport } from "./import-refs";
+import { PastedList } from "./PastedList";
+import { localReferences, planImport } from "./import-refs";
 import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
 import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
@@ -381,6 +382,17 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
   const [result, setResult] = useState("");
   const ids = useId();
   const [scan, setScan] = useState<ScanResult | "busy" | null>(null);
+  const reading = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [listMode, setListMode] = useState(false);
+  const [fileRows, setFileRows] = useState<ReturnType<typeof localReferences> | null>(null);
+  const clearFile = () => {
+    reading.current++;
+    if (input.current) input.current.value = "";
+    setFileRows(null);
+    setText("");
+    setResult("");
+  };
   const supported = !editor.isDestroyed && Array.isArray(editor.state.doc.attrs.sources);
 
   const run = () => {
@@ -391,13 +403,28 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
       const all = [...(editor.state.doc.attrs.sources as unknown[]), ...plan.added];
       editor.view.dispatch(editor.state.tr.setDocAttribute("sources", all));
     }
+    if (plan.added.length > 0) clearFile();
     setResult(t.imported(plan.added.length, plan.skippedDuplicates) + (plan.incomplete ? t.importedIncomplete(plan.incomplete) : ""));
-    if (plan.added.length > 0) setText("");
   };
   const readFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file) return clearFile();
+    const mine = ++reading.current;
+    setText("");
+    setFileRows(null);
+    setResult("");
     if (file.size > MAX_FILE) return setResult(t.importTooLarge);
-    try { setText(await file.text()); setResult(""); } catch { setResult(t.importFileFailed); }
+    try {
+      const raw = await file.text();
+      if (mine !== reading.current) return;
+      // BibTeX and RIS stay editable in the original text box.
+      if (!["<", "{", "["].includes(raw.trimStart().charAt(0))) return setText(raw);
+      const records = localReferences(raw);
+      if (!records.length) return setResult(t.importNone);
+      setFileRows(records);
+      setText(raw);
+    } catch {
+      if (mine === reading.current) setResult(t.importFileFailed);
+    }
   };
   const scanFile = async (file: File | undefined) => {
     if (!file) return;
@@ -409,11 +436,33 @@ export function ImportRefs({ editor, sources, editable }: { editor: Editor; sour
 
   return <>
     {!supported ? <p>{t.importUnavailable}</p> : !editable ? <p>{t.importReadOnly}</p> : <div className={styles.content}>
-      <p>{t.importIntro}</p>
-      <TextArea label={t.importText} value={text} rows={6} onChange={(e) => { setText(e.currentTarget.value); setResult(""); }} />
+      {!fileRows && <Button tone="quiet" onClick={() => {
+        reading.current++;
+        if (input.current) input.current.value = "";
+        setListMode(!listMode);
+        setResult("");
+      }}>{listMode ? t.backToFile : t.plainList}</Button>}
+      <p>{listMode ? t.listHelp : t.importIntro}</p>
+      {!fileRows && <TextArea label={t.importText} value={text} rows={4} onChange={(e) => {
+        reading.current++;
+        if (input.current) input.current.value = "";
+        setText(e.currentTarget.value);
+        setResult("");
+      }} />}
+      {listMode ? <PastedList editor={editor} text={text} limit={MAX_FILE} /> : <>
       <div className={styles.file}><label htmlFor={`${ids}-list`}>{t.importFile}</label>
-        <FileInput id={`${ids}-list`} accept=".bib,.ris,.txt" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
+        <FileInput ref={input} id={`${ids}-list`} accept=".bib,.ris,.txt,.xml,.json" onChange={(e) => void readFile(e.currentTarget.files?.[0])} /></div>
+      {fileRows && <div className={styles.fileSummary}>
+        <strong role="status">{t.importCount(fileRows.length)}</strong>
+        <ol>{fileRows.slice(0, 5).map((record, i) => <li key={i}>
+          <span>{record.title || literatureIoHr.noTitle}</span>
+          <small>{record.authors.map((a) => a.kind === "person" ? [a.given, a.family].filter(Boolean).join(" ") : a.name).join("; ") || literatureIoHr.noAuthor}, {record.year ?? literatureIoHr.noYear}</small>
+        </li>)}</ol>
+        {fileRows.length > 5 && <small>{t.importMore(fileRows.length - 5)}</small>}
+        <Button tone="ghost" onClick={clearFile}>{t.importClear}</Button>
+      </div>}
       <Button disabled={text.trim() === ""} onClick={run}>{t.importRun}</Button>
+      </>}
       <p role="status">{result}</p>
       <div className={styles.file}><label htmlFor={`${ids}-scan`}>{t.scan}</label>
         <FileInput id={`${ids}-scan`} accept="image/*" capture="environment" onChange={(e) => void scanFile(e.currentTarget.files?.[0])} /></div>

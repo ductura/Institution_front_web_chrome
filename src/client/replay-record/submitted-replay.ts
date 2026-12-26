@@ -2,11 +2,12 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import type { EvidenceSegmentV2 } from "@/domain/forensics/evidence-segment-v2";
 import { browserTransport } from "../api";
-import { fetchReplayRecord, replayStepsFor, type ReplayOutcome, type ShowBeginning } from "../replay";
+import { fetchReplayRecord, refusalOf, type ReplayOutcome, type ShowBeginning } from "../replay";
 import type { SubmissionReceipt } from "../submission";
 import { readTeacherWorkReceipt } from "../teacher-work";
 import { readEarlierReceipt, type HistoryScope } from "./earlier-receipt";
-import { buildReplayPlayer } from "./replay-player";
+import { runReplay } from "./replay-run";
+import type { ReplayProgress } from "./replay-timeline";
 
 export type SubmittedReplayTarget = {
   assignmentId: string;
@@ -38,20 +39,20 @@ export async function loadSubmittedReplay(
 export async function loadTeacherReceiptReplay(
   documentId: string, revision: number, current: () => boolean,
   fetchImpl: typeof browserTransport = browserTransport, opened?: SubmittedReplayTarget,
-  showBeginning?: ShowBeginning,
+  showBeginning?: ShowBeginning, progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
     const work = await readTeacherWorkReceipt(documentId, current, { fetchImpl });
     if (!current()) return ended;
-    if (work.kind !== "ready") return { kind: work.kind };
+    if (work.kind !== "ready") return work.kind === "unavailable" ? { kind: "unavailable", cause: "later" } : { kind: work.kind };
     if ((work.state !== "predano" && work.state !== "nakon_roka") || work.submission.kind !== "potvrdeno") return unavailable;
     const receipt = work.submission.receipt;
     if (receipt.payload.assignmentId !== work.assignmentId) return unavailable;
     if (opened && (work.assignmentId !== opened.assignmentId || work.studentId !== opened.studentId)) return unavailable;
     return await loadSubmittedVersion(documentId, revision, receipt,
       { role: "teacher", assignmentId: work.assignmentId, studentId: work.studentId },
-      current, fetchImpl, showBeginning, opened?.document);
+      current, fetchImpl, showBeginning, opened?.document, progress);
   } catch {
     return unavailable;
   }
@@ -64,7 +65,7 @@ export async function loadTeacherReceiptReplay(
  */
 export async function loadSubmittedVersion(
   documentId: string, revision: number, receipt: SubmissionReceipt, scope: HistoryScope, current: () => boolean,
-  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string,
+  fetchImpl: typeof browserTransport = browserTransport, showBeginning?: ShowBeginning, openedDocument?: string, progress?: ReplayProgress,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -78,7 +79,7 @@ export async function loadSubmittedVersion(
       chosen = read.receipt;
     }
     if (openedDocument !== undefined && await sha256WebCrypto(openedDocument) !== chosen.payload.artifactSha256) return unavailable;
-    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier);
+    return await loadReceiptReplay(documentId, revision, chosen, current, fetchImpl, showBeginning, earlier, progress);
   } catch {
     return unavailable;
   }
@@ -88,7 +89,7 @@ export async function loadSubmittedVersion(
  * `earlier` says that the record may go on after that head; what follows it is left out. */
 async function loadReceiptReplay(
   documentId: string, revision: number, receipt: SubmissionReceipt, current: () => boolean,
-  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean,
+  fetchImpl: typeof browserTransport, showBeginning: ShowBeginning | undefined, earlier: boolean, progress: ReplayProgress | undefined,
 ): Promise<ReplayOutcome> {
   try {
     if (!current()) return ended;
@@ -101,16 +102,18 @@ async function loadReceiptReplay(
     if (!current()) return ended;
     if (read.kind !== "ok") return read;
     const { record, sessions } = read;
-    const steps = replayStepsFor(record);
-    if (steps === null || record.head?.segmentHash !== head) return unavailable;
-    const player = await buildReplayPlayer(record, steps);
+    if (record.head?.segmentHash !== head) return unavailable;
+    const player = await runReplay(record, progress);
     if (!current()) return ended;
-    if (!player.ok || player.end !== "complete") return unavailable;
+    if (!player.ok) return refusalOf(player, record);
+    if (player.end !== "complete") return unavailable;
     // The verified segment hashes refer to canonical documents. player.documentAt is editor JSON.
     const last = record.segments.at(-1);
     if (last === undefined) return unavailable;
     const final = JSON.parse(last) as EvidenceSegmentV2;
-    if (final.documentId !== documentId || final.finalDocumentHash !== payload.artifactSha256) return unavailable;
+    if (final.documentId !== documentId) return unavailable;
+    // The record is whole, but it does not end at the submitted text.
+    if (final.finalDocumentHash !== payload.artifactSha256) return { kind: "damaged", part: record.segments.length, parts: record.segments.length };
     return { kind: "ok", player, sessions };
   } catch {
     return unavailable;

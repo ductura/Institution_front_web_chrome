@@ -60,6 +60,18 @@
   --rp-d-text: var(--rp-paper-ink);
 }
 
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .palette.palette {
+  --rp-bg: #000;
+  --bg: var(--rp-bg);
+  --panel: var(--rp-surface);
+  --line: var(--rp-border);
+  --rp-bar: #141414;
+  --rp-surface: #141414;
+  --rp-field: #101010;
+  --rp-border: #41413f;
+  --rp-weak: #353535;
+}
+
 :global(html[data-theme="light"]) .palette.palette {
   color-scheme: light;
   --rp-bg: #eeede8;

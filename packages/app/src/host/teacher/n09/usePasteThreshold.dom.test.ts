@@ -65,6 +65,14 @@ describe("shared paste threshold", () => {
     expect(host.textContent).toBe("none");
   });
 
+  it("takes the threshold away while the record cannot be read again (R-203)", async () => {
+    summaryRead.fetch.mockResolvedValue(ok(250));
+    render(); await settle();
+    expect(host.textContent).toBe("250");
+    render("work-a", false);
+    expect(host.textContent).toBe("none");
+  });
+
   it("keeps the replay usable when the summary fails and permits a retry", async () => {
     summaryRead.fetch.mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValue(ok(250));
     render(); await settle();

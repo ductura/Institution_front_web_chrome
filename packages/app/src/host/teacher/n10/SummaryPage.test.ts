@@ -56,12 +56,13 @@ describe("N-10 SummaryPage", () => {
   it("draws every section of the prototype, in order", async () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
-    expect(titles).toEqual(["Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
+    expect(host.querySelector("h1")?.textContent).toBe("Sažetak procesa");
+    expect(titles).toEqual(["Sažetak procesa", "Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
       "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
     // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
     const state = host.querySelector("[data-record-state] section")!;
     expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
-    expect(state.compareDocumentPosition(host.querySelector("h2")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.compareDocumentPosition(host.querySelectorAll("h2")[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -98,7 +99,9 @@ describe("N-10 SummaryPage", () => {
     const top = host.querySelector("#gore")!;
     const panel = host.querySelector('section[aria-labelledby="sm-h"]')!;
     expect(top.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(top.parentElement!.parentElement).toBe(panel.parentElement);
+    expect(top.closest("details")).toBeNull();
+    expect(panel.closest("details")!.querySelector("summary")!.textContent).toContain("Svi podaci");
+    expect(panel.closest("details")!.contains(host.querySelector("#dolje"))).toBe(true);
     const map = host.querySelector("#karta")!;
     expect(map.parentElement).toBe(host.querySelector("#dolje")!.parentElement);
     expect(map.nextElementSibling?.id).toBe("dolje");

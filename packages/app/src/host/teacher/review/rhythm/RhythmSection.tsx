@@ -19,7 +19,7 @@ import styles from "./RhythmSection.module.css";
  */
 export default function RhythmSection({ documentId, call = readRhythm, plain = false }: {
   documentId: string; call?: RhythmCall;
-  /** Inside a window: no card of its own. */
+  /** Inside a window: no card of its own, and one line until it is opened. */
   plain?: boolean;
 }) {
   const [state, setState] = useState<RhythmState>({ kind: "loading" });
@@ -68,6 +68,9 @@ export function RhythmView({ state, onRetry, plain = false }: { state: RhythmSta
       </div>
   );
   return plain
-    ? <section aria-labelledby="rhythm-h" aria-busy={state.kind === "loading"}><h2 id="rhythm-h" className={styles.title}>{t.title}</h2>{body}</section>
+    ? <section aria-labelledby="rhythm-h" aria-busy={state.kind === "loading"}><details className={styles.fold}>
+        <summary><h2 id="rhythm-h">{t.title}</h2><span>{t.lead}</span></summary>
+        {body}
+      </details></section>
     : <WorkPanel id="rhythm-h" title={t.title} level={2} busy={state.kind === "loading"}>{body}</WorkPanel>;
 }

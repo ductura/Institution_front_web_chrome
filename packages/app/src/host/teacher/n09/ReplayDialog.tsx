@@ -8,10 +8,11 @@ import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, typ
 import { KindIcon } from "./KindIcon";
 import { trackMessages as tm } from "./messages.hr";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])";
 
-export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
-  id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;
+export function ReplayDialog({ id, title, onClose, initialFocus, sheet = false, children }: {
+  /** It shows a sheet of paper, so it is as wide as one. */
+  sheet?: boolean; id?: string; title: string; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; children: ReactNode;
 }) {
   const name = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -44,7 +45,7 @@ export function ReplayDialog({ id, title, onClose, initialFocus, children }: {
     }
   };
   return (
-    <dialog ref={ref} id={id} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
+    <dialog ref={ref} id={id} className={sheet ? "s-listom" : undefined} data-rp-dialog="" aria-labelledby={name} onKeyDown={onKeyDown}
       onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dh">
         <h2 id={name}>{title}</h2>

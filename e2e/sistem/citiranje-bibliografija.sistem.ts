@@ -184,9 +184,9 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
   // Import: a BibTeX record of another invented book joins the sources once; a second import skips it.
   await openPart(page, 'Izvori');
   const importOnce = async (expected: string) => {
-    await page.getByRole('button', { name: 'Uvezi BibTeX ili RIS', exact: true }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Uvezi BibTeX ili RIS' });
-    await dialog.getByLabel('BibTeX ili RIS zapis').fill(BIBTEX('kovacic2019'));
+    await page.getByRole('button', { name: 'Uvezi izvore', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Uvezi izvore' });
+    await dialog.getByLabel('Zapisi izvora').fill(BIBTEX('kovacic2019'));
     await dialog.getByRole('button', { name: 'Uvezi', exact: true }).click();
     await expect(dialog.getByText(expected)).toBeVisible();
     await dialog.getByRole('button', { name: 'Zatvori', exact: true }).click();

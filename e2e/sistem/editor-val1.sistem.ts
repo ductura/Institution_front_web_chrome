@@ -264,6 +264,8 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
         await expect(tool(page, name)).toBeHidden();
         await more.click();
         await menu.getByRole('option', { name, exact: true }).first().click();
+        // On a phone the choice opens a second step, whose one gold button runs the tool.
+        await page.getByRole('dialog', { name: 'Svi alati', exact: true }).locator('[data-pick-run]').click();
       };
       await toggleFromMore();
       await expect(block).toHaveCount(1);

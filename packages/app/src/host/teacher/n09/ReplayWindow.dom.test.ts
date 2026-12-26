@@ -229,7 +229,7 @@ describe("N09Player: the replay's own window", () => {
 
     // A key of the page: Home goes to the first change.
     host = await mount();
-    act(() => { host.querySelector("#rp-pop-open")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
+    act(() => { host.querySelector("#rp-made")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
     expect(win(host).hidden).toBe(false);
     expect(said(host)).toBe(m.sliderValue(1, 2));
   });

@@ -37,7 +37,11 @@ async function mount(node: ReactNode) {
   return host;
 }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const ask = async () => { await act(async () => { requestWorkHistory(); }); await settle(); };
+const ask = async () => {
+  await act(async () => { requestWorkHistory(); });
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await settle();
+};
 /** The newest copy, "Verzija 3" of the fake port. */
 const copyButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-labelledby="work-history-copies"] li button');
 const noComparison = (async () => ({ ok: true, body: { versions: [], nextBeforeRevision: null } })) as unknown as ComparisonApi;
@@ -90,6 +94,7 @@ describe("WorkHistoryHost", () => {
       .toEqual([[t.listTitle, 1], [t.copiesTitle, 2]]);
     expect(el.querySelector("[data-work-history] select")).toBeNull();
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await settle();
     // The comparison is a window of its own and takes the place of the history.
     expect(el.querySelector("[data-work-history]")).toBeNull();
@@ -101,6 +106,20 @@ describe("WorkHistoryHost", () => {
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.title)!.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
+  });
+
+  it("loads the history on a direct link without another request", async () => {
+    const previous = location.href;
+    try {
+      history.replaceState(null, "", "?povijest=1");
+      const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client: noComparison }));
+      await act(async () => { await vi.dynamicImportSettled(); });
+      await settle();
+      expect(el.querySelector("dialog[open] h2")?.textContent).toBe(t.title);
+      expect(el.querySelector("[data-work-history]")?.textContent).toContain(t.listTitle);
+    } finally {
+      history.replaceState(null, "", previous);
+    }
   });
 
   it("shows one version only for reading and goes back to the list", async () => {
@@ -318,6 +337,7 @@ describe("WorkHistoryHost", () => {
     }) as unknown as ComparisonApi;
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client }));
     await act(async () => { expect(requestWorkCompare()).toBe(true); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     const selects = [...el.querySelectorAll("select")];
     expect(selects).toHaveLength(2);

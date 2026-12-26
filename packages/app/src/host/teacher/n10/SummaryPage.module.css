@@ -1,8 +1,11 @@
 /* Daniel 8. 12.: the summary breathes; each section stands apart, and its text sits clear of its cards. */
 section.roomy { gap: 8px; padding-block: 16px 4px; }
 section.roomy:first-of-type { padding-block-start: 12px; }
-/* Daniel 9. 12.: "Kako je rad nastao" across the whole page above the summary; the map and the record's limits in one column. */
-.span { grid-column: 1 / -1; min-width: 0; }
+/* Daniel 24. 12.: everything else behind one line at the foot of the page: the summary, the map and the record's limits in two columns. */
+.all > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; width: fit-content; min-height: 44px; padding: 10px 0; font-size: 14px; line-height: 1.5; color: var(--ink-3); cursor: pointer; }
+.all > summary b { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.two { display: grid; gap: 20px; align-items: start; min-width: 0; }
+@media (min-width: 1051px) { .two { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); } }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
 /* DIZ-MIRNO-SAZETAK: the state of the record, the page's one highlighted surface, sits clear above the sections. */
 .state { margin-block: 4px 8px; }

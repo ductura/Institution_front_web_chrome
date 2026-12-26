@@ -136,7 +136,10 @@ for (const role of ["student", "teacher"] as const) {
     test(role + ": " + mode + " record never renders a partial replay", async ({ page }) => {
       const served = await serveReplay(page, role, await annotatedReplay(), mode);
       await page.goto(served.path + "?promjena=2");
-      await expect(page.getByRole("main").getByRole("alert").filter({ hasText: role === "student" ? /Reprodukcija/ : /Promjene rada/ })).toBeVisible();
+      const warning = mode === "tampered"
+        ? /Zapis promjena ne slaže se s provjerom, pa reprodukcija nije prikazana/
+        : role === "student" ? /Reprodukcija/ : /Promjene rada/;
+      await expect(page.getByRole("main").getByRole("alert").filter({ hasText: warning })).toBeVisible();
       await expect(player(page)).toHaveCount(0);
       await expect(page.getByText(OWN_TEXT, { exact: false })).toHaveCount(0);
       expect(served.seen.pages).toEqual(mode === "tampered" ? [0, 2] : [0]);

@@ -2,12 +2,12 @@
 // the order of the dialogs are the sample's (tools.js styleMenu and ordering, app.js facts and visibility).
 export const sampleAHr = {
   hint: {
-    needsServer: "Treba novo polje na poslužitelju",
-    noHost: "Otvara se na stranici rada",
-    noLink: "Nije dostupno na ovoj stranici",
-    cursor: "Postavi kursor u rad",
-    modeRead: "Čitanje daje ljuska rada",
-    panels: "Otvara se na stranici rada",
+    needsServer: "još nije dostupno",
+    noHost: "otvara se na stranici rada",
+    noLink: "nije dostupno na ovoj stranici",
+    cursor: "postavi kursor u rad",
+    modeRead: "otvara se na stranici rada",
+    panels: "otvara se na stranici rada",
   },
   style: {
     title: "Stil odlomka",

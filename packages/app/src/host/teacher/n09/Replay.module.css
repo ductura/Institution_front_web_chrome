@@ -691,30 +691,8 @@
 }
 
 /* The legend starts under the rail: past the play button (48 px) and the gap (18 px). */
-/* The work's totals, first in the row under the rail: each figure in the display face, its name after it. */
-.barTotals {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  margin: 0;
-  padding-right: 10px;
-  white-space: nowrap;
-}
 
-.barTotals > span:not(:global(.visually-hidden)) {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
 
-.barTotals b {
-  color: var(--ink);
-  font-family: var(--rp-display);
-  font-size: calc(19px * var(--tz, 1));
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
 
 .keyPaste,
 .keyDelete,
@@ -741,7 +719,6 @@
 /* Where the key no longer fits beside the totals, the totals and the pause setting share the first row and the key
    takes the row under them, so the bar stays two rows high. */
 @media (max-width: 1340px) {
-  .barTotals { padding-right: 0; }
   .keys { order: 1; flex-basis: 100%; }
 }
 
@@ -764,9 +741,6 @@
 
   /* The bar stays in view while the page scrolls, so on a phone it is kept low: the totals and the pause setting share
      one row, the key takes the rows under them in a smaller size. */
-  .barTotals {
-    padding-right: 0;
-  }
 
   .keys {
     order: 1;
@@ -894,6 +868,10 @@
 
 /* The entry to the replay (REPRODUKCIJA-IZGLED-2): a heading and flat rows with a thin line between them, no card. */
 
+/* The same way in, inside the head of the card of the sessions. */
+.popIn > div:empty { display: none; }
+.popIn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+@media (max-width: 720px) { .popIn { flex: 1 1 100%; } .popIn > * { flex: 1 1 100%; }  .popIn > button { justify-content: center; } }
 .popCard {
   display: flex;
   flex-wrap: wrap;
@@ -936,9 +914,6 @@
   -webkit-box-decoration-break: clone;
 }
 
-/* The totals over the timeline. */
-.pop .barTotals b { color: var(--rp-ink); font: 600 0.875rem/1.2 var(--rp-ui); }
-
 @media (max-width: 1180px) {
   .pop {
     --rp-aside: 310px;
@@ -972,7 +947,7 @@
   white-space: nowrap;
 }
 
-.popCard .resumePosition {
+:is(.popCard, .popIn) .resumePosition {
   display: block;
   min-height: 44px;
   padding: 6px 0;
@@ -1089,10 +1064,124 @@
 /* In comparison mode removals live on the earlier sheet. */
 .pop[data-compare="on"] .gone { display: none; }
 .pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
-/* The two pages use the washes of the kinds, as the single page does; plain added and removed are the paper's (Paper.module.css). */
-.pop[data-compare="on"] [data-diff="added"][data-by="replace"] { background: var(--rp-replace); color: var(--rp-replace-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="paste"] { background: var(--rp-paste); color: var(--rp-paste-ink); }
-.pop[data-compare="on"] [data-diff="added"][data-by="suggestion"] { background: var(--rp-suggest); color: var(--rp-suggest-ink); }
 
 /* The line at the head of a page of the comparison, as the prototype's .kad. */
 .pop .caption { margin-bottom: 22px; padding-bottom: 8px; border-bottom: 1px solid var(--work-hairline); color: var(--work-muted); font: 500 13px var(--rp-ui); }
+
+/* The rail's mark picker opens above the track, past the animated fold's top edge. */
+.folds .fold[aria-labelledby="rp-timeline"] > details[open]::details-content {
+  overflow: visible;
+}
+
+/* The overview has a single reading width for its heading, chart and session sheet. */
+.navigation { display: none; }
+:global([data-page="true"]):has(.video[data-overview]) {
+  max-width: 1224px;
+  padding-top: 30px;
+}
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) {
+  max-inline-size: 1176px;
+  gap: 14px;
+}
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header h1 {
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 400;
+  letter-spacing: -.02em;
+}
+:global(html[data-look] [data-page="true"]) div:has(> .video[data-overview]) > header p {
+  margin-block-start: 0;
+  font-size: 14px;
+}
+.video[data-overview] {
+  display: grid;
+  width: 100%; margin-inline: 0; gap: 20px; grid-template-columns: minmax(0, 1fr);
+}
+.video[data-overview] > .head { margin: 0; }
+.video[data-overview] > .head p { font: 400 14px/1.5 var(--ff-ui); color: var(--ink-2); }
+.video[data-overview] > :is([data-made], [data-session-panel], ol) {
+  margin: 0;
+  border-radius: 12px;
+  border: 1px solid var(--rule-2);
+  background: var(--card);
+  box-shadow: none;
+}
+.video[data-overview] > :is([hidden], :global(.rp-izvan):empty) { display: none; }
+.video[data-overview] > :global(.visually-hidden) { position: absolute; }
+.video[data-overview] .folds > details {
+  border: 0; border-top: 1px solid var(--rule-2); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.video[data-overview] .folds > details > summary {
+  padding-inline: 0; min-height: 48px; font: 550 14px/1.5 var(--ff-ui);
+  justify-content: space-between;
+}
+.video[data-overview] .folds > details > summary::after { content: "+"; font-size: 18px; font-weight: 400; }
+.video[data-overview] .folds > details[open] > summary::after { content: "−"; }
+@media (min-width: 1100px) {
+  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global([data-shell][data-mode="desktop"]):has(.video[data-overview="wide"]) > :is(aside, [role="separator"]) { display: none; }
+  :global([data-shell][data-mode="desktop"]) .video[data-overview] .navigation {
+    display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 6px;
+    background: transparent; color: var(--ink-2); padding: 8px 12px; font: 500 13px/1.35 var(--ff-ui); cursor: pointer;
+  }
+  .navigation:hover { color: var(--ink); text-decoration: underline; }
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])):has(.video[data-overview]),
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) :is(body, [data-shell], [data-page="true"]):has(.video[data-overview]) {
+  background: #000;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"]) [data-shell]):has(.video[data-overview])::before { background: none; }
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel], ol) {
+  --card: #141414;
+  --accent: #e8c589;
+  --rule-2: #41413f;
+  color: #f3f1ec;
+}
+:global(html[data-theme="dark"]:not([data-display-contrast="more"])) .video[data-overview] > :is([data-made], [data-session-panel]) :global(.btn):not(:global(.secondary)) {
+  background: #e8c589; color: #231d13;
+}
+@media (max-width: 720px) {
+  .video[data-overview] { gap: 14px; }
+  :global([data-page="true"]):has(.video[data-overview]) { padding-top: 16px; }
+}
+
+.overviewPage { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: auto; width: 100%; }
+.overviewPage > header h1 { margin: 0; font: 400 42px/1.16 var(--ff-display); color: var(--ink); }
+.views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 4px 2px; }
+.views a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 19px; border: 1px solid var(--rule-2); border-radius: 7px; color: var(--ink-2); text-decoration: none; font: 400 14px/1.4 var(--ff-ui); }
+.views a[aria-current], .views a:hover { color: var(--ink); border-color: var(--accent); }
+.views .returnWork { margin-inline-start: auto; border-color: transparent; padding-inline: 4px; }
+.overviewPage > header + .video[data-overview] { margin-top: -2px; }
+.overviewPage .video[data-overview] > .head { align-items: baseline; }
+.overviewPage .video[data-overview] > .head .navigation { padding: 2px 6px; border: none; }
+@media (max-width: 720px) {
+  .views a { padding-inline: 9px; font-size: 13px; }
+  .views .returnWork { margin-inline-start: 0; }
+}
+
+/* The page heading and its navigation share a single hover and focus area. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .overviewPage:has(.video[data-overview="wide"]) :is(.returnWork, .navigation) { opacity: 0; }
+  .overviewPage:has(.video[data-overview="wide"]):has(:is(.views, header, .head):is(:hover, :focus-within)) :is(.returnWork, .navigation) { opacity: 1; }
+  .overviewPage .returnWork:focus-visible, .overviewPage .navigation:focus-visible { opacity: 1; }
+}
+.video[data-overview] .folds > details[data-replay-story][open]::details-content { overflow: visible; }
+.overviewPage > :global(.meta) { margin-top: 0; font-size: 13px; }
+
+.emptyChart {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 168px;
+  padding: 20px;
+  border-block: 1px solid var(--rule-2);
+  text-align: center;
+}
+.emptyChart p { margin: 0; max-width: 46ch; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+
+@media (min-width: 641px) {
+  :global(body:has(.skip-link:focus)) .views { padding-inline-end: clamp(210px, 20vw, 300px); flex-wrap: wrap; }
+}

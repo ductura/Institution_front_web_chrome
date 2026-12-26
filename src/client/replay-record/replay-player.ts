@@ -10,7 +10,9 @@ import {
   type ReplayEvidenceKind,
   type ReplayResolution,
   type ReplayStepReplayer,
-  type ReplayTimelineFailure,
+  type ReplayTimelineRefusal,
+  type ReplayPace,
+  type ReplayTimeline,
   revisionZeroHashOf,
 } from "./replay-timeline";
 
@@ -98,7 +100,7 @@ export type ReplayPlayer =
       /** The changes that touched one paragraph, in order, with every gap of the record at its place. */
       paragraphHistory(blockId: string): readonly ParagraphHistoryEntry[];
     }
-  | { ok: false; reason: ReplayTimelineFailure };
+  | ReplayTimelineRefusal;
 
 /** The whole record as the replay pages gave it; no time, no reader. */
 export type ReplayRecord = {
@@ -133,14 +135,19 @@ function interleave<T>(items: readonly { index: number; item: T }[], gaps: reado
 export async function buildReplayPlayer<TDocument>(
   record: ReplayRecord,
   replayer: ReplayStepReplayer<TDocument>,
+  pace: ReplayPace = {},
 ): Promise<ReplayPlayer> {
   const timeline = await buildReplayTimeline(
     // No session break: the time between segments is never compared (D-239).
     { ...record, sessionBreakAboveMinutes: Number.POSITIVE_INFINITY },
     replayer,
+    pace,
   );
-  if (!timeline.ok) return timeline;
+  return timeline.ok ? playerOf(record, timeline) : timeline;
+}
 
+/** The player over the verified timeline of `record`, wherever the timeline was built. */
+export function playerOf(record: ReplayRecord, timeline: Extract<ReplayTimeline, { ok: true }>): Extract<ReplayPlayer, { ok: true }> {
   // The timeline puts the "starts later" gap first, before any break; it is
   // recognised here from the verified first segment, not from its index.
   let startsLater = false;

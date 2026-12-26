@@ -7,11 +7,15 @@ import type { ReactNode } from "react";
 
 import { positionScope } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
+import { SessionContext } from "./made/SessionContext";
 import { useReplay } from "@/components/replay/ReplayView";
+import { noReplayWords } from "@/components/replay/replay-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
+import { RecordLimits } from "../../shared/record-limits/RecordLimits";
 import { ReplayLoading } from "./ReplayBeginning";
+import { EmptyReplay } from "./EmptyReplay";
 import { N09Player } from "./ReplayPage";
 import { useWorkPageFormat } from "../../editor/page-format/use-work-page-format";
 import { useSubmissions, type ReadSubmissions } from "./submissions";
@@ -26,21 +30,25 @@ export default function StudentReplay({ documentId, title = null, session, targe
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   const { format } = useWorkPageFormat(submitted?.assignmentId ?? assignmentId, null);
+  const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
-  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} format={format} />;
+  if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} format={format} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
-    body = player.total === 0 && !player.entries.some((e) => e.entry === "gap")
-      ? <PageState kind="empty" text={t.empty} />
-      : <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />;
-  } else if (outcome.kind === "unavailable") {
-    body = <PageState kind="error" text={`${t.unavailable} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
+    body = !hasPlayer
+      ? <EmptyReplay format={format} />
+      : <SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={true} current={current}
+            later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
+            <N09Player key={JSON.stringify([documentId, target, scope, player.total])} positionKey={scope} positionSession={session} target={target} player={player} sessions={sessions} pasteAbove={pasteAbove} submitted={submitted?.revision ?? null} submissions={submissions} format={format} work={title} exit={exit} intro={`${t.intro} ${t.purpose} ${t.sameView}`} />
+          </SessionContext>;
+  } else if (outcome.kind === "unavailable" || outcome.kind === "damaged") {
+    body = <PageState kind="error" text={`${noReplayWords(outcome, t.unavailable)} ${t.unavailableStudent}`} retryLabel={t.retry} onRetry={retry} />;
   } else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
   return (
     <>
       {body}
-      <p className="meta">{t.note}</p>
       <p className="meta">{t.foot}</p>
+      {outcome.kind !== "ok" && <RecordLimits />}
     </>
   );
 }

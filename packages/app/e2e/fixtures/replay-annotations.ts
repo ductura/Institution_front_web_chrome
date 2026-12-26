@@ -4,6 +4,7 @@ import { Transform } from "@tiptap/pm/transform";
 import type { ReplayRecord } from "../../../../src/client/replay-record/replay-player";
 import { buildRecordV4, splitAtV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Start } from "../../../../src/client/replay-record/replay-record-v4.fixture";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, startNode } from "../../../../src/client/replay-record/replay-record.fixture";
+import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import { expect, type Page } from "./test";
 
 export type ReplayRole = "student" | "teacher";
@@ -30,7 +31,7 @@ const baseProfile = vector("profile.me.get", "teacher-without-name");
 export const SESSION_TAG = baseProfile.sessionTag;
 if (typeof SESSION_TAG !== "string") throw new Error("Missing session tag in contract fixture");
 
-export type ReplayFixture = { workId: string; record: ReplayRecord; total: number };
+export type ReplayFixture = { workId: string; record: ReplayRecord; total: number; /** The segments of each session; one each when not given. */ sessions?: readonly number[] };
 const append = (text: string): V4Edit => state => state.tr.insertText(text, state.doc.content.size - 1);
 
 /** Source is chosen before recording; canonical bytes and hashes are never rewritten. */
@@ -81,11 +82,11 @@ export function interruptedReplay(): ReplayFixture {
     record: { startDocument: jcsOf(startNode), segments: built.segments, head: built.head, resumeDocuments: { [hash]: jcsOf(resumed) } } };
 }
 
-export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = []) {
+export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayFixture, mode: ReplayMode = "valid", /** The submitted revisions, in order. */ submitted: readonly number[] = [], comments: readonly object[] = []) {
   const { workId, record } = fixture;
   const seen = { pages: [] as number[], summaries: 0 };
   let restarted = false;
-  const profile = { ...baseProfile, roles: [role], displayName: "Ogledni student" };
+  const profile = { ...baseProfile, roles: [role], displayName: role === "teacher" ? "Ogledni nastavnik" : "Ogledni student" };
   await page.route("**/api/v1/me", r => r.fulfill({ json: profile }));
   await page.route("**/api/v1/student/assignments", r => r.fulfill({ json: {
     courses: [{ id: COURSE_ID, name: COURSE, assignments: [{ id: ASSIGNMENT_ID, title: TITLE, dueAt: DUE, noticeFirst: false }] }],
@@ -109,14 +110,17 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     assignments: [{ id: ASSIGNMENT_ID, title: TITLE, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: DUE, currentVersion: 1, enrolledStudents: 1 }],
   }] } }));
-  const sessions = record.segments.map((text, i) => {
-    const segment = JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string };
-    return { number: i + 1, firstIndex: i, lastIndex: i, startedAt: segment.observedStartedAt, endedAt: segment.observedEndedAt };
+  const spans = record.segments.map(text => JSON.parse(text) as { observedStartedAt: string; observedEndedAt: string });
+  let firstIndex = 0;
+  const sessions = (fixture.sessions ?? spans.map(() => 1)).map((size, i) => {
+    const session = { number: i + 1, firstIndex, lastIndex: firstIndex + size - 1, startedAt: spans[firstIndex]!.observedStartedAt, endedAt: spans[firstIndex + size - 1]!.observedEndedAt };
+    firstIndex += size;
+    return session;
   });
   // The history of submissions, by the ids and the times of this record.
   const events = submitted.map((revision, i) => {
     const id = `00000000-0000-4000-8000-0000000000b${i + 1}`;
-    return { kind: "submission", id, attempt: i + 1, submissionId: id, revision, at: sessions[revision - 1]!.endedAt, afterDeadline: false, receipt: null };
+    return { kind: "submission", id, attempt: i + 1, submissionId: id, revision, at: sessions.find(s => s.firstIndex < revision && s.lastIndex >= revision - 1)!.endedAt, afterDeadline: false, receipt: null };
   });
   await page.route("**/api/v1/student/assignments/" + ASSIGNMENT_ID + "/submission/history", r => r.fulfill({ json: { withdrawalAllowed: true, dueAt: DUE, events } }));
   await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT_ID + "/students/*/submission-history", r => r.fulfill({ json: { events } }));
@@ -126,12 +130,21 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
     const first = sessions[0]!, last = sessions.at(-1)!;
     return r.fulfill({ json: {
       summaryFormat: "ductus-process-summary-v1",
-      sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 1, items: [{ from: first.startedAt, to: last.endedAt }] },
+      sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: sessions.length ? 1 : 0, items: sessions.length ? [{ from: first.startedAt, to: last.endedAt }] : [] },
       pastes: { evidenceKind: "observed", listedAboveCharacters: PASTE_THRESHOLD, smallerCount: 0,
         listed: fixture.total === 5 ? [{ at: { from: last.startedAt, to: last.endedAt }, characters: PASTE_TEXT.length, origin: "not_observed" }] : [] },
       gaps: { evidenceKind: "observed", items: fixture.total === 2 ? [{ previousEndedAt: first.endedAt, nextStartedAt: last.startedAt }] : [] },
       recordState: fixture.total === 2 ? "has_gaps" : "complete",
     } });
+  });
+  const hashes = await Promise.all(record.segments.map(text => sha256WebCrypto(text)));
+  await page.route("**/api/v1/comments/list", r => r.fulfill({ json: { comments } }));
+  const explanations: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/works/" + workId + "/event-explanations", r => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { explanations } });
+    const added = { explanationId: `00000000-0000-4000-8000-0000000000e${explanations.length}`, createdAt: "2026-10-20T09:00:00.000Z" };
+    explanations.push({ text: null, supersedes: null, ...(r.request().postDataJSON() as object), ...added });
+    return r.fulfill({ status: 201, json: added });
   });
   await page.route("**/api/v1/evidence/replay", r => {
     const body = r.request().postDataJSON() as { documentId: string; from: number; head?: unknown };
@@ -143,19 +156,19 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
       return r.fulfill({ status: 409, json: { status: "record_changed" } });
     }
     const end = Math.min(body.from + 2, record.segments.length);
-    const marked = body.from === 0 && !restarted;
     const segments = record.segments.slice(body.from, end);
     if (mode === "tampered" && body.from === 0) segments[0] += " ";
+    // As the server does it, a mark comes with the page that holds its segment.
+    const own = <T,>(marks: Record<string, T> = {}) => Object.fromEntries(Object.entries(restarted ? {} : marks).filter(([hash]) => hashes.slice(body.from, end).includes(hash)));
     return r.fulfill({ json: {
       replayFormat: "ductus-evidence-replay-v1", segmentCount: record.segments.length, head: record.head,
       from: body.from, next: end < record.segments.length ? end : null, startDocument: body.from === 0 ? record.startDocument : null,
       segments, resumeDocuments: body.from === 0 ? record.resumeDocuments : {},
       ...(body.from === 0 ? { sessions } : {}),
-      restores: marked ? record.restores ?? {} : {}, resolutions: marked ? record.resolutions ?? {} : {},
-      suggestions: marked && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] }
-        : marked ? record.suggestions ?? {} : {},
+      restores: own(record.restores), resolutions: own(record.resolutions),
+      suggestions: body.from === 0 && mode === "foreign" ? { [record.head!.segmentHash]: Object.values(record.suggestions!)[0] } : own(record.suggestions),
     } });
   });
   const path = "/aplikacija/" + (role === "student" ? "student/radni-prostor/" + ASSIGNMENT_ID : "nastavnik/rad/" + workId) + "/reprodukcija";
-  return { seen, path };
+  return { seen, path, sessions };
 }

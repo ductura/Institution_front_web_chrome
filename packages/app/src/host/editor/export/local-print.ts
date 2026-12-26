@@ -1,6 +1,8 @@
 // LM-E1-WEB: the same work as a page the browser prints, which is how it becomes a PDF without a server ("Spremi
 // kao PDF" in the print dialog). A pure function; it holds no script and loads nothing from anywhere.
 import type { DocumentNodeV4, ImageNode, InlineNodeV4, MarkV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import { LIST_LEVELS } from "../../../../../editor-core/src/document/document/schema.ts";
+import { INDENT_STEP_CM } from "../../../../../editor-core/src/lists/indent-step.ts";
 import { sourceLine } from "../../../../../editor-core/src/document/source-line";
 import { USUAL_CAPTIONS } from "../page-format/caption-places";
 import type { DocxInput, ExportNote, LocalImage } from "./local-docx";
@@ -32,6 +34,10 @@ function marked(text: string, marks: readonly MarkV4[]): string {
     return out;
   }, esc(text));
 }
+
+/** Lists stand and are marked as on the sheet: each level one step further in, "1." then "a)" then "i." and again. */
+const LIST_CSS = `@counter-style letters{system:extends lower-alpha;suffix:") "}ol,ul{padding-left:1cm}li ol,li ul{padding-left:${INDENT_STEP_CM}cm}`
+  + LIST_LEVELS.map((level) => `${"li ".repeat(level)}ol{list-style-type:${["decimal", "letters", "lower-roman"][level % 3]}}${"li ".repeat(level)}ul{list-style-type:${["disc", "circle", "square"][level % 3]}}`).join("");
 
 const percent = (n: number): string => `${Number(n.toFixed(4))}%`;
 
@@ -95,7 +101,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return `<h${node.level}>${number ? `${number}. ` : ""}${inline(node.children)}</h${node.level}>`;
       }
       case "paragraph": {
-        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * 1.25}cm`].filter(Boolean).join(";");
+        const style = [node.align && `text-align:${node.align}`, node.indent && `margin-left:${node.indent * INDENT_STEP_CM}cm`].filter(Boolean).join(";");
         return `<p${style ? ` style="${style}"` : ""}>${inline(node.children)}</p>`;
       }
       case "quote": return `<blockquote>${inline(node.children)}</blockquote>`;
@@ -174,7 +180,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
   const list = literature.length ? `${titled ? "" : `<h1>${t.bibliography}</h1>`}${literature.map((e) => `<p class="literature">${esc(e)}</p>`).join("")}` : "";
   const page = `margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm`;
   // Fills and highlights are part of the work, so they print without the reader asking for backgrounds.
-  const css = `@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
+  const css = `${LIST_CSS}@page{size:A4;${page}}@page wide{size:A4 landscape;${page}}.wide{page:wide}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`
     + 'body{font:12pt/1.5 "Times New Roman",serif}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}.caption{font-size:10pt;line-height:1.2;margin:4pt 0}'
     + "table{border-collapse:collapse;width:100%;border:solid #000;border-width:1px 0}th,td{padding:2pt 4pt;text-align:left;vertical-align:" + CELL_ALIGN + "}th{border-bottom:1px solid #000}.box{border:1px solid #000;padding:0 8pt}"
     + ".title,.break{break-after:page}.title{display:flex;flex-direction:column;justify-content:space-between;min-height:90vh}.literature{margin-left:1.25cm;text-indent:-1.25cm}";

@@ -1,15 +1,12 @@
 import { useMemo } from "react";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
-import { messagesHr } from "@/lib/i18n/messages.hr";
 import { changedCharacters, placesOf, sourceUses, type FinishedWork } from "./event-facts";
 import { eventMessages as em } from "./event.messages.hr";
 import type { Histories } from "./video";
 import css from "./EventFacts.module.css";
 
 const shown = 5;
-/** The words of the process summary: one name for one kind of evidence everywhere. */
-const evidenceKinds = messagesHr.summary.evidenceKinds;
 
 type Props = {
   change: ReplayPlayerChange;
@@ -43,7 +40,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
           {!ids.length && <p>{em.noPlace}</p>}
         </dd></div>
         <div><dt>{em.why}</dt><dd>{em.noReason}</dd></div>
-        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(evidenceKinds[change.evidenceKind])}</p>}</dd></div>
+        <div><dt>{em.how}</dt><dd><p>{em.sentence(changeSourceLabel(change))}</p>{change.evidenceKind && <p>{em.level(change.evidenceKind)}</p>}</dd></div>
         {cited.length > 0 && <div><dt>{em.cited}</dt><dd>
           {cited.map((use) => <p key={use.sourceId}>{use.label}</p>)}
           <p>{em.citedNote}</p>

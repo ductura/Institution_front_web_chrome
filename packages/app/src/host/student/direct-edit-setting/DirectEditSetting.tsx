@@ -27,7 +27,7 @@ export function DirectEditView(
   return (
     <div role="group" aria-label={text.title}>
       {submitted
-        ? <WorkRow icon="PenLine" title={text.title} meta={<>{mark} {text.submittedLocked}</>} disabled />
+        ? <WorkRow icon="PenLine" title={text.title} meta={<>{mark}. {text.submittedLocked}</>} disabled />
         : <WorkRow icon="PenLine" title={enabled ? text.revoke : text.enable} meta={mark} disabled={busy} onClick={() => onChange(!enabled)} />}
       <p role="status" aria-live="polite" className={rowStyles.status}>{note}</p>
     </div>

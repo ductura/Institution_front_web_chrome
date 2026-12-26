@@ -1,24 +1,23 @@
 # ductura/Institution_front_web_chrome: pravila za AI agente
 
-Ovaj dokument je tanki adapter. Ne uvodi nova pravila: pravila rada su ista kao u repozitoriju Ductus, a razlikuju se samo putanje (tablica niže). U sukobu vrijedi izvorni dokument u Ductusu, a ovaj se ispravlja.
+Ovaj dokument je tanki adapter. Ne uvodi nova pravila: pravila rada su [pravila Ducture](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md), a ovdje je samo ono što vrijedi za ovaj repozitorij i putanje (tablica niže). U sukobu vrijede pravila Ducture, a ovaj se dokument ispravlja.
 
 ## Izvori pravila
 
 | Što | Izvor |
 | --- | --- |
-| Tvrda pravila, izvori istine, vanjski botovi, preuzimanje posla, jezik | Ductus [CLAUDE.md](https://github.com/danielrisavi77-create/Ductus/blob/main/CLAUDE.md) |
-| Gate: uloge, risk razine, review, QA, invalidacija, critical PR | Ductus [docs/ENGINEERING_SYSTEM.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/ENGINEERING_SYSTEM.md); prvo [sažetak](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/ENGINEERING_SYSTEM-SAZETAK.md), puni dokument samo u sekcijama koje zadatak traži |
-| Načini rada (worker, review, qa ...) i oblik nalaza | Ductus [AGENTS.md](https://github.com/danielrisavi77-create/Ductus/blob/main/AGENTS.md) |
-| Kartice uloga (pisac, reviewer, QA) | Ductus [.claude/uloge/README.md](https://github.com/danielrisavi77-create/Ductus/blob/main/.claude/uloge/README.md); pisac u oblaku i [pisac-oblak.md](https://github.com/danielrisavi77-create/Ductus/blob/main/.claude/uloge/pisac-oblak.md) |
+| Tvrda pravila, zabrane, put zadatka, kanal, modeli | [docs/pravila/CLAUDE.md](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md) |
+| Spajanje: što je kritično i tko pregledava | [docs/pravila/CLAUDE.md](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md) §4: zelen `ci-ok` na točnom headu, a za kritično i neovisno ODOBRENO; zaseban QA se ne traži |
+| Uloge | [docs/pravila/uloge/](https://github.com/ductura/.github/tree/main/docs/pravila/uloge); čitaj samo svoju |
 | Rječnik zabranjenih izraza i pravila koja proizvod nikad ne krši | Ductus [docs/PRODUCT.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/PRODUCT.md) §5; vrijedi i ovdje |
-| Predaja posla i rotacija sesije | Ductus [docs/MULTI-ACCOUNT.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/MULTI-ACCOUNT.md) |
+| Predaja posla i nova sesija | [docs/pravila/CLAUDE.md](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md) §12; PREDAJA ide na [Ductus#2083](https://github.com/danielrisavi77-create/Ductus/issues/2083) |
 | Vizualni smjer „papir i grafit” | Ductus [docs/design/DESIGN-SYSTEM.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/design/DESIGN-SYSTEM.md) |
 
 Zadatak (identitet, prioritet, nositelj, status) je u Linearu (`DAN-xxx`); posao dodjeljuje orkestrator (`claude:b:orchestrator`).
 
 ## Tvrda pravila (preslika)
 
-Izvor: Ductus [CLAUDE.md](https://github.com/danielrisavi77-create/Ductus/blob/main/CLAUDE.md), „Tvrda pravila”, i [docs/PRODUCT.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/PRODUCT.md) §3.
+Izvor: [docs/pravila/CLAUDE.md](https://github.com/ductura/.github/blob/main/docs/pravila/CLAUDE.md) i Ductus [docs/PRODUCT.md](https://github.com/danielrisavi77-create/Ductus/blob/main/docs/PRODUCT.md) §3.
 
 - Prijava studenata isključivo AAI@EduHr (D-09). Nikad ne dodaj drugi način prijave, ni privremeno, osim lažnog OIDC pružatelja koji radi samo lokalno i u CI-ju.
 - Pravila iz Ductus `docs/PRODUCT.md` §5 nikad se ne krše. Riječi iz rječnika zabranjenih izraza ne smiju se pojaviti u sučelju.

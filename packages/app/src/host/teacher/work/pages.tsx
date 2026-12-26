@@ -47,7 +47,8 @@ import type { WorkAccessLost } from "../n06/read";
 import WorkFrame from "../n06/WorkFrame";
 import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
-import ProcessTimeline from "../n06/ProcessTimeline";
+import type { ChangeAt } from "../work-overview/change-at";
+import WorkOverview from "../work-overview/WorkOverview";
 import ParagraphOrigin from "../../shared/paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import { replayLink } from "../../shared/replay-entry/entry";
@@ -65,6 +66,14 @@ import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
 import WorkDigest from "../work-digest/WorkDigest";
 import { workDigestPort } from "../work-digest/port";
+import WorkShare from "../n06/WorkShare";
+import TextOrigin from "../work-origin/TextOrigin";
+import Talk from "../work-origin/Talk";
+import { momentsOf, unlistedOf } from "../work-origin/moments";
+import originStyles from "../work-origin/origin.module.css";
+import { readMarkedText } from "../../shared/provenance/text-read";
+import { readOnce } from "../../shared/provenance/text-once";
+import ProvenanceMap from "../../shared/provenance/ProvenanceMap";
 import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
@@ -199,12 +208,20 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
+  const [changeAt, setChangeAt] = useState<ChangeAt | null>(null);
   const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  // The chapters and the map in "Svi podaci" draw the same text: one read for both.
+  const text = useMemo(() => readOnce(readMarkedText), []);
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
-    after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
+    header={<WorkOverview onRecord={setChangeAt} documentId={documentId} summary={summary.outcome} replayHref={replayHref} brief />}
+    below={(read) => <div className={originStyles.pair}>
+      <TextOrigin documentId={documentId} call={text} replayHref={replayHref} />
+      <Talk changeAt={changeAt} unlisted={unlistedOf(read.summary, read.details, read.notes)} moments={momentsOf(read.summary, read.details, read.notes)} replayHref={replayHref} />
+    </div>}
+    map={<ProvenanceMap documentId={documentId} textCall={text} />}
+    after={<><WorkShare documentId={documentId} folded /><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */

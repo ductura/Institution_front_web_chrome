@@ -125,6 +125,26 @@ export function digestOf(input: DigestInput): readonly Indicator[] {
   return [wordsRow(document, range), timeRow(summary, details), sourcesRow(document), lektaRow(document, range), recordRow(summary, receipt)];
 }
 
+/** What the small pictures are drawn from; a part that was not read is null and has no picture. */
+export type Glance = {
+  readonly words: { readonly count: number; readonly min: number | null; readonly max: number | null } | null;
+  /** The length of each session in minutes, in order. */
+  readonly sessions: readonly number[];
+  readonly sources: SourceCount | null;
+  readonly deviations: number | null;
+  readonly gaps: number;
+};
+
+export function glanceOf({ document, summary, range }: DigestInput): Glance {
+  return {
+    words: document === null ? null : { count: bodyWords(coreDocOfLive(document)), min: range?.wordMin ?? null, max: range?.wordMax ?? null },
+    sessions: summary.sessions.items.map((s) => Math.max(1, Math.round((Date.parse(s.to) - Date.parse(s.from)) / 60_000))),
+    sources: document === null ? null : sourcesOf(document),
+    deviations: document === null ? null : lektaOf(document, range).deviations,
+    gaps: summary.gaps.items.length,
+  };
+}
+
 /** The plain text of the page, for "Stavi sažetak u međuspremnik": the same rows and explanations as on the screen. */
 export function digestText(rows: readonly Indicator[]): string {
   return rows.map((r) => [`${t.title[r.id]}: ${r.value ?? t.unavailable}`, r.detail, r.explain].filter(Boolean).join("\n")).join("\n\n");

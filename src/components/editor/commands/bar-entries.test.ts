@@ -12,7 +12,7 @@ import { sampleTitle } from "./command-glyphs";
 import { offerDialog } from "./dialog-request";
 import { editorCommandsHr } from "./messages.hr";
 import { paletteActions } from "./palette";
-import { PALETTE_GROUPS } from "./palette-groups";
+import { TOOL_SHELVES } from "./tool-tabs";
 
 const write = () => new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: true, content: {
   type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2" }, content: [{ type: "text", text: "Probni tekst." }] }] } });
@@ -32,11 +32,11 @@ beforeEach(() => { ran = []; vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("Svi alati with the tool row's entries", () => {
-  it("has the sample's groups only: no Alatna traka and no Naredbe", () => {
+  it("stands under the headings of the tabs only: no Alatna traka and no Naredbe", () => {
     const offs = (["findReplace", "reading"] as const).map((name) => offerDialog(name));
     try {
-      const titles = toolSections(titled(), "", [], "Nedavno").map((section) => section.title);
-      expect(titles.filter((title) => !(PALETTE_GROUPS as readonly string[]).includes(title))).toEqual([]);
+      const titles = toolSections(titled(), { query: "", recentTitle: "", bestTitle: "" }).map((section) => section.title);
+      expect(titles.filter((title) => !TOOL_SHELVES.some((shelf) => shelf.title === title))).toEqual([]);
     } finally { offs.forEach((off) => off()); }
   });
 
@@ -101,7 +101,7 @@ describe("Svi alati with the tool row's entries", () => {
       const twin = SAME[id]!;
       const actions = withBarEntries([{ id: twin, label: "Druga riječ", group: "Rad", run: () => {} }], [{ id, label: name, run: () => {} }], "Naredbe");
       expect(actions.map((action) => [action.id, action.label]), id).toEqual([[twin, "Druga riječ"]]);
-      const found = toolSections(actions, name, [], "Nedavno").flatMap((section) => section.items);
+      const found = toolSections(actions, { query: name, recentTitle: "", bestTitle: "" }).flatMap((section) => section.items);
       expect(found.map((command) => command.id), `${name} (${id})`).toEqual([twin]);
     }
   });
@@ -109,7 +109,7 @@ describe("Svi alati with the tool row's entries", () => {
   it("finds the renamed commands by the row's words in the real list", () => {
     const renamed: [string, string][] = [["Traži", "Pronađi"], ["Za provjeru", "Mjesto za dopunu"], ["Komentar", "Komentiraj"], ["Izvezi", "Izvoz rada"]];
     for (const [query, title] of renamed) {
-      const found = toolSections(titled(), query, [], "Nedavno").flatMap((section) => section.items);
+      const found = toolSections(titled(), { query, recentTitle: "", bestTitle: "" }).flatMap((section) => section.items);
       expect(found.map((command) => command.label), query).toContain(title);
     }
   });

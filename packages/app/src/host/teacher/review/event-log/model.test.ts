@@ -6,6 +6,7 @@ import {
   BLOCK_A as A, BLOCK_D as D, buildRecord, RECORD_DOCUMENT_ID as DOC, recordSchema as schema, serverReplayer as server, startNode as start,
   type BuiltRecord, type RecordEdit,
 } from "@/client/replay-record/replay-record.fixture";
+import { buildRecordV4, typeAtV4 } from "@/client/replay-record/replay-record-v4.fixture";
 import { describe, expect, it } from "vitest";
 
 import { bytesToHex } from "../../../student/evidence/log-crypto";
@@ -119,6 +120,14 @@ describe("checkEventLog: a broken or unreadable chain is said plainly", () => {
     expect(log.chain).toEqual({ kind: "head" });
     expect(log.rows).toHaveLength(3);
     expect(log.signature).toBeNull();
+  });
+
+  it("a record of a v5 work is read like one of a v4 work", async () => {
+    for (const version of [4, 5] as const) {
+      const r = await buildRecordV4([[typeAtV4(1, "Ogledni")], [typeAtV4(8, " tekst.")]], { documentId: DOC, version });
+      const log = await checkEventLog(DOC, { kind: "ready", segments: r.segments, head: r.head, receipt: { kind: "none" } });
+      expect([log.chain, log.rows.length]).toEqual([{ kind: "intact" }, 2]);
+    }
   });
 
   it("an unknown step format or an unreadable head is unavailable, never broken", async () => {
