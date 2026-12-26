@@ -196,9 +196,11 @@ function Priorities({ courses }: Courses) {
     {failed && <div>
       <LoadAlert body="Neke obveze nisu dostupne." retry={{ label: "Pokušaj ponovno",
         onRetry: () => { if (!busy && !checking) retry(n => n + 1); } }} />
-      {review?.incomplete && <p><RowAction href={appHref(base, "/nastavnik/brz-put")}>Otvori Brzi put</RowAction></p>}
-      {requests === null && <p><RowAction href={inbox}>Otvori zahtjeve za mentorstvo</RowAction></p>}
-      {journals?.incomplete && <p><RowAction href={journalHref}>Otvori dnevnike prakse</RowAction></p>}
+      <div className={ui.links}>
+        {review?.incomplete && <RowAction href={appHref(base, "/nastavnik/brz-put")}>Otvori Brzi put</RowAction>}
+        {requests === null && <RowAction href={inbox}>Otvori zahtjeve za mentorstvo</RowAction>}
+        {journals?.incomplete && <RowAction href={journalHref}>Otvori dnevnike prakse</RowAction>}
+      </div>
     </div>}
   </DashboardSection>;
 }

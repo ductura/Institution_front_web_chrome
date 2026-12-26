@@ -5,7 +5,7 @@
 // before sending. The list changes only after the server confirmed the post (B-6). A signed-out answer keeps the
 // text and offers AAI@EduHr sign-in; an answer that does not prove the post says so and does not resend by itself.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, RowAction, Select, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { AnnouncementList, type AnnouncementsReader } from "../../../student/courses/AnnouncementList";
@@ -89,7 +89,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     shownIds.current = new Set([...(shownIds.current ?? []), ...announcements.map((a) => a.announcementId)]);
     settleLost();
   }, [settleLost]);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLSpanElement>(null);
   const id = useId();
   const surface = useRef<HTMLElement>(null);
   const previewTitle = useRef<HTMLHeadingElement>(null);
@@ -117,7 +117,7 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     const view = !open ? "closed" : previewing ? "preview" : "edit";
     if (lastView.current === view) return;
     lastView.current = view;
-    if (view === "closed") opener.current?.focus();
+    if (view === "closed") opener.current?.querySelector("button")?.focus();
     else if (previewing) previewTitle.current?.focus();
     else titleField.current?.focus();
   }, [groupName, open, previewing]);
@@ -153,6 +153,8 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
     setProblem(null);
     closeComposer?.();
   };
+
+  const openComposer = () => { setOpen(true); setNote(null); };
 
   const toPreview = () => {
     const found = groupPageBlocked || missingTarget ? "needGroup" : problemOf(effective, groupName !== undefined);
@@ -243,9 +245,13 @@ export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, co
       {!open && <div className={ui.heading}>
         {!closeComposer && groupName === undefined && <h2>{t.communication}</h2>}
         {groupOverview && <h2>{t.groupHeading}</h2>}
-        <Button ref={opener} tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
-          aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked}
-          onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>
+        {/* One filled button on a screen: beside a page title the opener above it is the filled one. */}
+        <span ref={opener}>
+          {groupOverview || closeComposer
+            ? <Button tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
+                aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked} onClick={openComposer}>{t.open}</Button>
+            : <RowAction disabled={groupPageBlocked} onClick={openComposer}>{t.open}</RowAction>}
+        </span>
       </div>}
       {groupPageBlocked && <p ref={groupWarning} tabIndex={-1} className="note" role="status">{groups === undefined ? t.groupsLoading : t.groupUnavailable}</p>}
       {!open && feedback}
