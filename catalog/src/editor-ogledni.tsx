@@ -5,8 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createEditorExtensionsV2 } from "@/editor";
 
 import {
-  AllTools, CaseDialog, FindReplaceDialog, OglModal, PrikazMenu, SaveStateDialog, SideBySide, SpotlightTour, WorkHead, WorkWindows,
-  type TourStep, type WorkWindow,
+  AllTools, CaseDialog, EditHoldNotice, FindReplaceDialog, OglModal, PrikazMenu, SaveStateDialog, SideBySide, SpotlightTour, WorkHead,
+  WorkWindows, type TourStep, type WorkWindow,
 } from "../../src/components/index.ts";
 import { PRIKAZ_ITEM } from "../../src/components/editor/layout-prefs/PrikazMenu.tsx";
 import { LAYOUTS } from "../../src/components/editor/layout-prefs/preferences.ts";
@@ -119,6 +119,17 @@ function OglModalExample({ variant }: { variant: CatalogState }) {
 const saveState = (shown: SaveStateShown, text: string, disabled = false) => note(text,
   <Opener label="Stanje spremanja" disabled={disabled}>{(close) => <SaveStateDialog shown={shown} onClose={close} />}</Opener>);
 
+// EditHoldNotice -----------------------------------------------------------------------------------------------------------
+// It stands over the page while the sheet is held, so each state shows it with its own button. The empty state gives the
+// sheet back: there the page has the notice's region and no sentence.
+function HoldExample({ text, held = true, disabled = false }: { text: string; held?: boolean; disabled?: boolean }) {
+  const [on, setOn] = useState(false);
+  return note(text, <>
+    <Button aria-pressed={on} disabled={disabled} onClick={() => setOn(!on)}>Zaključan list</Button>
+    {on ? <EditHoldNotice held={held} /> : null}
+  </>);
+}
+
 // SpotlightTour ------------------------------------------------------------------------------------------------------------
 const PART_STEPS: TourStep[] = [
   { section: "Gornja traka", title: "Stanje spremanja", text: "Ovdje se vidi je li tekst spremljen.", target: "[data-catalog-part=\"save\"]" },
@@ -206,6 +217,13 @@ export const editorOglEntries = {
     greška: () => saveState({ level: "error", blocked: false }, "Spremanje nije dostupno."),
     puno: () => saveState({ level: "server", blocked: false }, "Poslužitelj je potvrdio primitak."),
     onemogućeno: () => saveState({ level: "device", blocked: true }, "Rad je otvoren u drugoj kartici.", false),
+  },
+  EditHoldNotice: {
+    prazno: () => <HoldExample text="List je otključan: obavijesti nema." held={false} />,
+    učitavanje: () => <HoldExample text="Izmjena čeka poslužitelj." />,
+    greška: () => <HoldExample text="Poslužitelj ne odgovara; list se vraća nakon isteka roka." />,
+    puno: () => <HoldExample text="Obavijest se može zatvoriti, a list ostaje zaključan." />,
+    onemogućeno: () => <HoldExample text="U radu samo za čitanje nema zaključavanja." disabled />,
   },
   WorkHead: {
     prazno: () => <WorkHead assignmentId="ogledni-zadatak" title="" />,

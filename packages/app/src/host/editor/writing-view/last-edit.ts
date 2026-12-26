@@ -4,7 +4,7 @@ import { Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { cssZoomOf } from "@ductura/ui";
 import { useEffect, useRef } from "react";
 
-import { DEVICE_OWNER_KEY } from "@/client/device-forget";
+import { deviceOwner } from "@/client/device-forget";
 
 type Place = { block: string; offset: number };
 const valid = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(id);
@@ -33,11 +33,6 @@ export function locateEdit(doc: PmNode, raw: unknown): number | null {
 }
 
 const parsePlace = (raw: string | null) => JSON.parse(raw ?? "null") as Place | null;
-
-/** Whose notes this device holds now; null after a sign-out. */
-const deviceOwner = (): string | null => {
-  try { return window.localStorage.getItem(DEVICE_OWNER_KEY); } catch { return null; }
-};
 
 const watched = new Map<string, string | null>();
 /**

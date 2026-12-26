@@ -38,7 +38,8 @@ function nextDecisionDeadline() {
   let expire: (() => void) | null = null;
   const clock = vi.spyOn(globalThis, "setTimeout").mockImplementation((callback, ms, ...args) => {
     const timer = schedule(callback, ms, ...args);
-    if (ms === 20_000 && expire === null) expire = () => { clearTimeout(timer); callback(...args); };
+    // What is left of the one limit of the whole hold.
+    if (ms !== undefined && ms > 15_000 && ms <= 20_000 && expire === null) expire = () => { clearTimeout(timer); callback(...args); };
     return timer;
   });
   return async () => {
@@ -48,7 +49,8 @@ function nextDecisionDeadline() {
   };
 }
 
-async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: number, revision: number) => Promise<RestoreLabelAnswer>) {
+async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: number, revision: number) => Promise<RestoreLabelAnswer>,
+  onHold?: (held: boolean) => void) {
   const journal = openJournal();
   const work: OpenedWork = {
     documentId: DOC, evidenceProfileId: PROFILE, currentRevision: 0, documentHash: REVISION_ZERO_V4_SHA256,
@@ -104,7 +106,7 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
     },
     flush,
     project: (tr) => sheetCandidate({ state: { doc: tr.doc }, getJSON: () => tr.doc.toJSON() }, 4)?.doc ?? null,
-    withinMs, pollMs: 1,
+    withinMs, pollMs: 1, onHold,
   });
   const type = (text: string) => editor.view.dispatch(editor.state.tr.insertText(text, editor.state.doc.content.size - 1));
   const replace = (text: string) => {
@@ -558,6 +560,44 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
     expect((await first).kind).toBe("confirmed");
     expect(s.editor.state.doc.textContent).toBe("Jedna promjena");
     expect(s.net.calls).toHaveLength(1);
+  });
+
+  it("holds the sheet for one limit in all, however many slow answers it waits for, and keeps what was typed", async () => {
+    const LIMIT = 600;
+    const slow = () => new Promise<void>((resolve) => setTimeout(resolve, LIMIT * 0.7));
+    const holds: [boolean, number][] = [];
+    const s = await setup(server(0, async (body, accept) => { await slow(); return accept(body); },
+      async (body, accept) => { await slow(); return accept(body); }), LIMIT, undefined, (held) => holds.push([held, performance.now()]));
+    s.type("Otipkano prije");
+    // The boundary takes most of the limit, the decision would take as much again.
+    const result = await s.isolated.run(async (context) => { await slow(); return context.apply(s.replace("Zakašnjelo")); });
+    expect(result).toEqual({ kind: "unavailable", applied: false });
+    expect(holds.map(([held]) => held)).toEqual([true, false]);
+    expect(holds[1]![1] - holds[0]![1]).toBeLessThan(LIMIT * 1.35);
+    expect(s.editor.isEditable).toBe(true);
+    s.type(" i poslije"); await s.flush(); await s.evidence.settled();
+    expect(s.editor.state.doc.textContent).toBe("Otipkano prije i poslije");
+    expect(JSON.stringify((await s.evidence.boundary())!.document)).toContain("Otipkano prije i poslije");
+  });
+
+  it("gives the sheet back at once when the edit is no longer wanted, and its late answer changes nothing", async () => {
+    const s = await setup(undefined, 20_000);
+    let wanted = true;
+    let answer!: () => void;
+    let late: boolean | null = null;
+    const running = s.isolated.run(async (context) => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      late = context.apply(s.replace("Zakašnjelo"));
+    }, { wanted: () => wanted });
+    await expect.poll(() => answer !== undefined).toBe(true);
+    expect(s.editor.isEditable).toBe(false);
+    wanted = false;
+    expect(await running).toEqual({ kind: "unavailable", applied: false });
+    expect(s.editor.isEditable).toBe(true);
+    s.type("Nastavak"); await s.flush(); await s.evidence.settled();
+    answer();
+    await expect.poll(() => late).toBe(false);
+    expect(s.editor.state.doc.textContent).toBe("Nastavak");
   });
 
   it("waits for the exact live document before asking for a suggestion", async () => {

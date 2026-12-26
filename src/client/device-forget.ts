@@ -158,6 +158,18 @@ export function forgetStore(store: ListStore | null, keep: (key: string) => bool
   }
 }
 
+/**
+ * Whose notes this device holds now; null without a mark. A part of a page that writes later than it opened asks again
+ * before it writes, and writes only while the answer is the one from its opening.
+ */
+export function deviceOwner(store: Pick<Storage, "getItem"> | null = localStore()): string | null {
+  try {
+    return store?.getItem(DEVICE_OWNER_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** The owner mark of `store`, or null when there is none or it is not an opaque scope. */
 function ownerOf(store: NoteStore): string | null {
   const owner = store.getItem(DEVICE_OWNER_KEY);
