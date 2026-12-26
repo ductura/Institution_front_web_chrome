@@ -34,7 +34,7 @@ function parseAuthors(byline: string): Author[] | null {
 }
 
 // An unrecognized row stays visible and can be corrected in the original text.
-function parseLine(line: string): RefRecord | null {
+function parseHeader(line: string) {
   if (line.length > 2000) return null;
   const text = line.replace(/^(?:\[\d+\]|\d+[.)]|[•-])\s*/u, "").replace(/\s+/gu, " ").trim();
   const match = /^([^()]+) \((\d{4})\)\.? (.+)$/u.exec(text);
@@ -42,11 +42,15 @@ function parseLine(line: string): RefRecord | null {
   const [, byline, year, rest] = match;
   const authors = parseAuthors(byline!);
   if (!authors) return null;
-  const parts = rest!.replace(/\.$/, "").split(". ");
+  return { authors, year: Number(year), rest: rest! };
+}
+
+function parsePublication({ authors, year, rest }: NonNullable<ReturnType<typeof parseHeader>>): RefRecord | null {
+  const parts = rest.replace(/\.$/, "").split(". ");
   if (parts.length !== 2) return null;
   const base = {
     authors,
-    year: Number(year), title: parts[0]!.trim(),
+    year, title: parts[0]!.trim(),
   };
   const publication = parts[1]!;
   const article = /^([^,]+), (\d+)(?:\((\d+)\))?, (\d+\s*[-–]\s*\d+)$/u.exec(publication);
@@ -147,11 +151,22 @@ export function previewList(text: string, existing: readonly Source[], work: str
     authors.set(key, works);
   }
   existing.forEach(countAuthor);
+  // An unsupported edition can still match the citation. Never infer that
+  // the remaining book is the only one with that byline and year.
+  const unresolved = new Set<string>();
   const rows: ListRow[] = lines.map((line) => {
-    const record = parseLine(line);
-    if (!record) return { line, problem: "unrecognized" };
+    const header = parseHeader(line);
+    if (!header) return { line, problem: "unrecognized" };
+    const record = parsePublication(header);
+    if (!record) {
+      unresolved.add(sourceKey(header));
+      return { line, problem: "unrecognized" };
+    }
     const source = toDocumentSource(record, newId(), "");
-    if (!source) return { line, problem: "invalid" };
+    if (!source) {
+      unresolved.add(sourceKey(header));
+      return { line, problem: "invalid" };
+    }
     const title = titleKey(source);
     countAuthor(source);
     if (seen.has(title)) return { line, problem: "duplicate" };
@@ -160,7 +175,9 @@ export function previewList(text: string, existing: readonly Source[], work: str
     return { line, source, matches: hits.length, positions: hits, ambiguous: false };
   });
   for (const row of rows) {
-    if ("source" in row) row.ambiguous = (authors.get(sourceKey(row.source))?.size ?? 0) > 1;
+    if (!("source" in row)) continue;
+    const key = sourceKey(row.source);
+    row.ambiguous = unresolved.has(key) || (authors.get(key)?.size ?? 0) > 1;
   }
   return rows;
 }

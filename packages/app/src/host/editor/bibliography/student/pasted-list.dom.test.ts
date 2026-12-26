@@ -177,6 +177,27 @@ it("refuses a stale jump after the work changes", async () => {
   expect(host.querySelector("mark")).toBeNull();
 });
 
+it("keeps a readable byline in the ambiguity check even if the edition cannot be imported", async () => {
+  const edition = "[2] Primjer, Ivo (2022). Druga knjiga. 2. izd. Grad: Nakladnik.";
+  const rows = previewList([edition, book].join("\n"), [], text, uuid)!;
+  expect(rows[0]).toMatchObject({ problem: "unrecognized" });
+  expect(rows[1]).toMatchObject({ matches: 1, ambiguous: true });
+  for (const other of [edition.replace("Primjer", "Drugi"), edition.replace("2022", "2021")]) {
+    expect(previewList([book, other].join("\n"), [], text, uuid)![0]).toMatchObject({ ambiguous: false });
+  }
+  const { host, click, paste, editor } = await mount();
+  const original = editor.state.doc.content;
+  await paste([book, edition].join("\n"));
+  await click(t.checkList);
+  expect(host.textContent).toContain(t.listProblem.unrecognized);
+  await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await click(t.addSelected(1));
+  expect(editor.state.doc.attrs.sources).toHaveLength(1);
+  expect(editor.state.doc.content.eq(original)).toBe(true);
+  expect(host.textContent).not.toContain(t.inspectLink);
+  expect(host.textContent).not.toContain(t.showPossible);
+});
+
 it("does not offer a jump for ambiguous author and year matches", async () => {
   const { host, click, paste } = await mount();
   await paste([book, article].join("\n"));
