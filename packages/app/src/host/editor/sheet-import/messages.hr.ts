@@ -29,7 +29,7 @@ export const sheetImportHr = {
   merged: (n: number) => `Spojene ćelije (${n}) razdvojene su: vrijednost je ostala u prvoj ćeliji, ostale su prazne.`,
   formulasKept: (n: number) => `Formule (${n}) su uvezene i računaju se u tablici.`,
   formulasAsValues: (n: number) => `Formule koje uređivač ne može jednako izračunati (${n}) uvezene su kao zadnja izračunata vrijednost.`,
-  formulasLost: (n: number) => `Formule koje uređivač ne podržava, a nemaju spremljenu vrijednost (${n}), ostale su prazne ćelije.`,
+  formulasLost: (n: number) => `Formule koje uređivač ne podržava, a u datoteci nemaju izračunatu vrijednost (${n}), ostale su prazne ćelije.`,
   dates: (n: number) => `Datumi (${n}) su uvezeni kao tekst u obliku d.m.gggg.`,
   errors: (n: number) => `Pogrešaka u ćelijama (${n}) uvezeno je kao tekst.`,
   formulaLike: (n: number) => `Tekst koji počinje znakom = (${n}) ostao je tekst, a ne formula.`,
