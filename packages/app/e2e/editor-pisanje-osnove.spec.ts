@@ -357,37 +357,56 @@ for (const way of ["Uredi", "desni klik", "naredbe"] as const) {
 // The browser can report a moved caret only after the next key. A work of 200 or more blocks is also drawn in parts.
 for (const [size, paragraphs] of [["short", 24], ["long", 260]] as const) for (const width of [390, 1440]) {
   test(`what is typed right after Ctrl+End, Ctrl+Home or a click lands there, in a ${size} work at ${width}px`, async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 844 });
     const texts = Array.from({ length: paragraphs }, (_, n) => filler(30, n + 1));
     const nodes = texts.map((text, n) => ({ type: "paragraph", id: `eeeeeeee-eeee-4eee-8eee-${String(n + 1).padStart(12, "0")}`, children: [{ type: "text", text, marks: [] }] }));
     const editor = await openInEditor(page, Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [], nodes })));
-    const starting = (text: string) => editor.locator("p", { hasText: new RegExp(`^${text}`) });
+    // Read from the work itself: in a long one a paragraph far from the caret is an empty box on the sheet.
+    const written = () => editor.evaluate((el) => {
+      const all: string[] = [];
+      (el as unknown as { editor: { state: { doc: { forEach: (f: (node: { textContent: string }) => void) => void } } } }).editor.state.doc.forEach((node) => { all.push(node.textContent); });
+      return all;
+    });
+    let expected = await written();
+    expect(expected).toEqual(texts);
+    // In the middle of a paragraph there may be the gap between two pages, and a press there leaves the caret where it was.
+    const firstLine = { x: 100, y: 8 };
     // The late report comes only now and then, so every move is made several times.
     for (let i = 1; i <= 4; i++) {
       // Enter splits the paragraph the caret is in, so the two halves show where it was.
       const at = paragraphs / 2 + i;
       const paragraph = editor.locator("p, .long-chapter-placeholder").nth(at + 2 * (i - 1));
-      await paragraph.click();
-      const whole = (await paragraph.textContent())!;
+      await paragraph.click({ position: firstLine });
+      // By its place in the work: the sheet draws page numbers inside the paragraph a page ends in.
+      const place = await paragraph.evaluate((el) => {
+        const { state, view } = (el.closest(".ProseMirror") as unknown as { editor: { state: { doc: { resolve: (pos: number) => { index: (depth: number) => number } } }; view: { posAtDOM: (node: Node, offset: number) => number } } }).editor;
+        return state.doc.resolve(view.posAtDOM(el, 0)).index(0);
+      });
+      expect(place).toBeGreaterThan(0);
+      const whole = expected[place]!;
       await page.keyboard.press("Control+End");
       await page.keyboard.press("Enter");
       await page.keyboard.insertText(`Kraj ${i}.`);
+      expected = [...expected, `Kraj ${i}.`];
+      await expect.poll(written).toEqual(expected);
       await expect(editor.locator("p").last()).toHaveText(`Kraj ${i}.`);
-      await expect(starting(whole)).toHaveCount(1);
 
-      await paragraph.click();
+      await paragraph.click({ position: firstLine });
       await page.keyboard.press("Enter");
       await page.keyboard.insertText(`Klik ${i}.`);
-      await expect(starting(`Klik ${i}\\.`)).toHaveCount(1);
-      const [head, tail] = [(await paragraph.textContent())!, (await starting(`Klik ${i}\\.`).textContent())!];
+      await expect(editor.locator("p", { hasText: new RegExp(`^Klik ${i}\\.`) })).toHaveCount(1);
+      const [head, tail] = (await written()).slice(place, place + 2) as [string, string];
       expect(head + tail.replace(`Klik ${i}.`, "")).toBe(whole);
+      expected = [...expected.slice(0, place), head, tail, ...expected.slice(place + 1)];
+      expect(await written()).toEqual(expected);
 
       await page.keyboard.press("Control+Home");
       await page.keyboard.press("Enter");
       await page.keyboard.insertText(`Početak ${i}.`);
-      await expect(starting(`Početak ${i}\\.`)).toHaveCount(1);
+      expected = ["", `Početak ${i}.${expected[0]}`, ...expected.slice(1)];
+      await expect.poll(written).toEqual(expected);
       await expect(editor.locator("p").nth(1)).toHaveText(new RegExp(`^Početak ${i}\\.`));
-      await expect(starting(`Klik ${i}\\.`)).toHaveText(tail);
     }
   });
 }

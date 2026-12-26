@@ -439,6 +439,16 @@ export const LongChapterWindow = Extension.create<Options>({
           },
         },
         props: {
+          handleDOMEvents: {
+            // A click (or an arrow) moves the browser's caret at once, but the next key can arrive before the editor hears
+            // of it, and Enter then split the paragraph the caret had left. So the caret is read before each key is handled.
+            // A key of an input method (229) is left alone, as ProseMirror itself leaves it. This runs before
+            // `keepArrowedBlock` lets go of a selected block, so a caret that strayed from it is still not believed.
+            keydown(view, event) {
+              if (!event.isComposing && event.keyCode !== 229) readSelection(view);
+              return false;
+            },
+          },
           handleKeyDown(view, event) {
             // A native selectionchange may arrive after the next key, in a short work
             // too, and what is typed then lands at the old caret. Move the model caret

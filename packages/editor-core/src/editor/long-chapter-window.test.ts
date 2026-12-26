@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
+import { ArrowCollapse } from "./arrow-collapse";
 import { createEditorExtensions } from "./schema";
 import {
   LONG_CHAPTER_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_NEAR, LONG_CHAPTER_NEAR_CLASS, LongChapterWindow, isRealized, longChapterKey, selectedBlock,
@@ -76,6 +77,31 @@ describe("LongChapterWindow", () => {
     editor.view.dispatch(editor.state.tr.insertText("Zadnji"));
     expect(editor.state.doc.firstChild!.textContent).toBe("PrviOgledni odlomak 0.");
     expect(editor.state.doc.lastChild!.textContent).toBe(`Ogledni odlomak ${blocks - 1}.Zadnji`);
+  });
+
+  it("reads the browser's caret before a key is handled, except a key of an input method", () => {
+    const editor = editorOf(3);
+    let read = 0;
+    const press = (init: Partial<KeyboardEvent>, composing = false) => {
+      const keydown = longChapterKey.get(editor.state)!.props.handleDOMEvents!.keydown!;
+      const view = { composing, domObserver: { flush: () => { read += 1; } } } as unknown as typeof editor.view;
+      expect(keydown.call(longChapterKey.get(editor.state)!, view, { key: "Enter", keyCode: 13, isComposing: false, ...init } as KeyboardEvent)).toBe(false);
+      return read;
+    };
+    expect(press({})).toBe(1);
+    expect(press({ key: "a", keyCode: 65 })).toBe(2);
+    expect(press({ key: "Process", keyCode: 229 })).toBe(2);
+    expect(press({ isComposing: true })).toBe(2);
+    expect(press({}, true)).toBe(2);
+  });
+
+  it("reads the caret before a selected block is let go, in the order the sheet loads its extensions", () => {
+    const editor = new Editor({ element: null, extensions: [...createEditorExtensions(), ArrowCollapse, LongChapterWindow], content: { type: "doc", content: [{ type: "paragraph" }] } });
+    const { plugins } = editor.extensionManager;
+    const reads = plugins.findIndex((plugin) => plugin.spec.key === longChapterKey);
+    const guard = plugins.findIndex((plugin) => plugin.props.handleDOMEvents?.keydown && plugin.props.createSelectionBetween);
+    expect(reads).toBeGreaterThanOrEqual(0);
+    expect(guard).toBeGreaterThan(reads);
   });
 
   for (const modifier of ["ctrlKey", "metaKey"] as const) {
