@@ -10,7 +10,8 @@ import { useRef, useState } from "react";
 import { OglButton, OglField, OglFoot, OglIcon, OglModal } from "@/components/editor/ogl-modal/OglModal";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
-import { parseStash, stashAdd, type StashItem } from "../left/left-model";
+import { leftHr } from "../left/messages.hr";
+import { MAX_STASH, MAX_STASH_TEXT, parseStash, stashAdd, type StashItem } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
 
 const t = {
@@ -33,13 +34,15 @@ function startingText(editor: Editor): string {
 }
 
 export function StashDialog({ editor, workId, onClose }: { editor: Editor; workId: string; onClose: () => void }) {
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE);
+  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE, "discard");
   const [text, setText] = useState(() => startingText(editor));
   const [error, setError] = useState<string | undefined>();
   const field = useRef<HTMLTextAreaElement>(null);
   const toast = useStudentToast();
   const keep = () => {
     if (text.trim() === "") return setError(t.empty);
+    if (stash.length >= MAX_STASH) return setError(leftHr.stash.full);
+    if (text.trim().length > MAX_STASH_TEXT) return setError(leftHr.stash.tooLong);
     if (!setStash(stashAdd(stash, text.trim(), newId(), new Date().toISOString()))) return setError(t.notKept);
     toast(t.kept);
     onClose();

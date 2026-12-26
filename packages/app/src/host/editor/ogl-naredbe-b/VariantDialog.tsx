@@ -12,7 +12,8 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
-import { parseStash, stashAdd, type StashItem } from "../left/left-model";
+import { leftHr } from "../left/messages.hr";
+import { MAX_STASH, MAX_STASH_TEXT, parseStash, stashAdd, type StashItem } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
 import { rewordParagraph, variantParagraph } from "./paragraph-variant";
 
@@ -42,7 +43,7 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.r
 
 export function VariantDialog({ editor, workId, onClose }: { editor: Editor; workId: string; onClose: () => void }) {
   const [paragraph] = useState(() => variantParagraph(editor));
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE);
+  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, NONE, "discard");
   const [text, setText] = useState(paragraph?.text ?? "");
   const [error, setError] = useState<string | undefined>();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -56,6 +57,8 @@ export function VariantDialog({ editor, workId, onClose }: { editor: Editor; wor
     const tr = rewordParagraph(editor.state.tr, paragraph, text.replace(/\s*\n\s*/gu, " "));
     if (typeof tr === "string") return setError(t[tr]);
     // The earlier wording is kept first: without it the paragraph is not replaced.
+    if (stash.length >= MAX_STASH) return setError(leftHr.stash.full);
+    if (paragraph.text.length > MAX_STASH_TEXT) return setError(leftHr.stash.tooLong);
     if (!setStash(stashAdd(stash, paragraph.text, newId(), new Date().toISOString()))) return setError(t.notKept);
     editor.view.dispatch(tr.scrollIntoView());
     toast(t.done);

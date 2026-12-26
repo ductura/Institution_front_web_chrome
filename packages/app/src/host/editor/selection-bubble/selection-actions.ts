@@ -19,7 +19,9 @@ import { useStudentToast } from "../../student/toast/StudentToasts";
 import { askComment } from "../comments/ask-comment";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { askToConvert } from "../convert/ask-to-convert";
-import { parseStash, stashAdd } from "../left/left-model";
+import { leftHr } from "../left/messages.hr";
+import { readStashSelection } from "../left/stash-selection";
+import { MAX_STASH, parseStash, stashAdd } from "../left/left-model";
 import { useDeviceValue } from "../left/use-left";
 import { tableInUse } from "../table/table-edit";
 import { selectionBubbleHr as t } from "./messages.hr";
@@ -41,7 +43,7 @@ export function selectionFacts(editor: Editor, version: number | undefined): Sel
 
 /** Runs one action by its id (the bubble's and the right-click menu's ids); unknown ids do nothing. */
 export function useSelectionActions(editor: Editor | null, workId: string, version: number | undefined): (id: string) => void {
-  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, []);
+  const [stash, setStash] = useDeviceValue("stash", workId, parseStash, [], "discard");
   const toast = useStudentToast();
 
   return useCallback((id: string) => {
@@ -84,11 +86,15 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         const done = selectionToFootnote(editor, version);
         return done === "done" ? toast(t.footnoteDone) : toast(selectionToFootnoteHr[done], "error");
       }
-      case "stash":
-        if (text.trim() === "") return;
-        if (!setStash(stashAdd(stash, text, newId(), new Date().toISOString()))) return toast(t.stashFailed, "error");
+      case "stash": {
+        const part = readStashSelection(editor);
+        if (part.kind === "empty") return;
+        if (part.kind !== "ready") return toast(leftHr.stash[part.kind], "error");
+        if (stash.length >= MAX_STASH) return toast(leftHr.stash.full, "error");
+        if (!setStash(stashAdd(stash, part.text, newId(), new Date().toISOString()))) return toast(t.stashFailed, "error");
         editor.chain().deleteSelection().focus().run();
         return toast(t.stashed);
+      }
       case "hole":
         if (!insertHole(editor)) toast(t.failed, "error");
         return;

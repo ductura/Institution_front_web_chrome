@@ -140,6 +140,17 @@ describe("SelectionBubble", () => {
     expect(JSON.stringify(Object.values({ ...localStorage }))).toContain("rečenica");
   });
 
+  it("leaves formatted text intact when the stash cannot preserve its marks", async () => {
+    await mount(4);
+    await select();
+    await act(async () => { editor!.commands.setBold(); });
+    await select();
+    const before = editor!.getJSON();
+    await act(async () => { button("Odloži").click(); });
+    expect(editor!.getJSON()).toEqual(before);
+    expect(JSON.stringify({ ...localStorage })).not.toContain("rečenica");
+  });
+
   it("makes the selection bold and italic from the bubble (ED-OGL-3)", async () => {
     await mount(4);
     await select();

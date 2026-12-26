@@ -9,7 +9,7 @@ import type { createSourceNote } from "@/client/source-notebook";
 
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import { DUCTURA_CLIPBOARD_TYPE } from "../../../../../editor-core/src/editor/paste-claim.ts";
-import { parseStash, storageKey } from "../left/left-model";
+import { MAX_STASH, parseStash, storageKey } from "../left/left-model";
 import { pasteWhatHr as t } from "./messages.hr";
 import { PasteWhat, RECORDED_MS } from "./PasteWhatHost";
 
@@ -175,6 +175,19 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     const items = parseStash(JSON.parse(localStorage.getItem(storageKey("stash", "rad-1")) ?? "[]"));
     expect(items.map((i) => i.text)).toEqual([PASTE]);
     expect(document.body.textContent).toContain(t.stashed);
+  });
+
+  it("preserves both the paste and the oldest saved item when the stash is full", async () => {
+    const key = storageKey("stash", "rad-1");
+    const full = JSON.stringify(Array.from({ length: MAX_STASH }, (_, i) => ({ id: String(i), text: "Ulomak " + i, at: "t" })));
+    localStorage.setItem(key, full);
+    await mount();
+    await paste(PASTE);
+    const before = editor!.state.doc;
+    await click(t.stash);
+    expect(editor!.state.doc).toBe(before);
+    expect(localStorage.getItem(key)).toBe(full);
+    expect(document.body.textContent).toContain(t.stashFailed);
   });
 
   it("saves the paste as a note to the chosen source and takes it out of the work", async () => {

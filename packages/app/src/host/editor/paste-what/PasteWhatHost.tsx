@@ -21,6 +21,7 @@ import { createSourceNote } from "@/client/source-notebook";
 
 import { announceDeviceChange } from "../left/use-left";
 import { pasteClaimOf } from "../../../../../editor-core/src/editor/paste-claim.ts";
+import { readStashRange } from "../left/stash-selection";
 import { readJson, storageKey, writeJson } from "../left/left-model";
 import { afterPaste } from "../paste-offers/after-paste";
 import { pasteWhatHr as t } from "./messages.hr";
@@ -130,6 +131,8 @@ export function PasteWhat({ editor, documentId, workId, create = createSourceNot
   const stash = () => {
     const o = current();
     if (o === null) return;
+    const part = readStashRange(editor.state.doc, o.range.from, o.range.to);
+    if (part.kind !== "ready" || part.text !== o.text) return finish("stashFailed");
     if (stashText(storage(), workId, o.text, newId(), new Date().toISOString()) === null) return finish("stashFailed");
     announceDeviceChange(storageKey("stash", workId));
     editor.view.dispatch(removePasted(editor.state, o.range));
