@@ -83,11 +83,12 @@ test("typing goes on under a page break and a table, not in the title", async ({
   await page.keyboard.press("Enter");
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
-  await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByText("Ćelije i izvor", { exact: true }).click();
-  await dialog.locator("[data-table-cells]").fill("A");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // The writing starts in the first cell; the empty line under the table takes the text that follows it.
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]').first()).toBeFocused();
+  await page.keyboard.type("Cijena");
+  await page.locator('.ProseMirror [data-atom="table"] + p').first().click();
   await page.keyboard.type("Ispod tablice");
   await expect(page.locator('.ProseMirror [data-atom="table"] + p').first()).toHaveText("Ispod tablice");
   await expect(title(page)).toHaveText("Kućno kompostiranje");
@@ -182,9 +183,10 @@ test("a table is moved, duplicated and deleted from Uredi, and Ctrl+Z brings it 
   await page.keyboard.press("Enter");
   await command(page, "tablica");
   const dialog = page.getByRole("dialog", { name: "Tablica" });
-  await dialog.getByLabel("Naslov tablice").fill("Ogledne cijene");
-  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
+  await dialog.getByRole("button", { name: "Umetni", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.ProseMirror [data-atom="table"] [data-row="0"][data-col="0"]:focus')).toHaveCount(1);
+  await page.keyboard.type("Ogledne cijene");
   const mine = page.locator('.ProseMirror [data-atom="table"]', { hasText: "Ogledne cijene" });
   const act = async (name: RegExp) => {
     await mine.last().locator("td, th").first().click();

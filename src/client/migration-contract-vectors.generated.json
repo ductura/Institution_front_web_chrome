@@ -273006,7 +273006,11 @@
             "measuredPercent": 25,
             "thresholdPercent": 20
           }
-        ]
+        ],
+        "rules": {
+          "basis": "submission",
+          "changedSince": true
+        }
       }
     }
   },
@@ -313918,6 +313922,439 @@
         "messageKey": "errors.forbidden",
         "status": 403,
         "requestId": "00000000-0000-4000-8000-0000009f308a",
+        "reason": "second_factor_required",
+        "reasonKey": "adminSettings.secondFactorRequired"
+      }
+    }
+  },
+  {
+    "route": "student.questionnaire-results.list.get",
+    "name": "published",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rezultati-000000000000000000"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "questionnaires": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000b1",
+            "courseId": "00000000-0000-4000-8000-0000000000c1",
+            "title": "Ogledno istraživanje: navike kompostiranja",
+            "publishedOn": "2026-12-26"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "student.questionnaire-results.list.get",
+    "name": "no-session",
+    "request": {},
+    "response": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "unauthorized",
+        "code": "unauthorized",
+        "messageKey": "errors.unauthorized",
+        "status": 401,
+        "requestId": "00000000-0000-4000-8000-000000000abc"
+      }
+    }
+  },
+  {
+    "route": "student.questionnaire-results.get",
+    "name": "totals",
+    "request": {
+      "params": {
+        "id": "00000000-0000-4000-8000-0000000000b1"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rezultati-000000000000000000"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "id": "00000000-0000-4000-8000-0000000000b1",
+        "courseId": "00000000-0000-4000-8000-0000000000c1",
+        "title": "Ogledno istraživanje: navike kompostiranja",
+        "publishedOn": "2026-12-26",
+        "responseCount": 12,
+        "questions": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000e1",
+            "order": 1,
+            "kind": "single",
+            "text": "Kompostirate li?",
+            "answerCount": 12,
+            "options": [
+              {
+                "code": "da",
+                "label": "Da",
+                "count": 7
+              },
+              {
+                "code": "ne",
+                "label": "Ne",
+                "count": 5
+              }
+            ],
+            "steps": null,
+            "mean": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-0000000000e2",
+            "order": 2,
+            "kind": "text",
+            "text": "Komentar",
+            "answerCount": null,
+            "options": null,
+            "steps": null,
+            "mean": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "student.questionnaire-results.get",
+    "name": "not-found",
+    "request": {
+      "params": {
+        "id": "00000000-0000-4000-8000-0000000000b1"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rezultati-000000000000000000"
+      }
+    },
+    "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "not_found",
+        "code": "not_found",
+        "messageKey": "errors.not_found",
+        "status": 404,
+        "requestId": "00000000-0000-4000-8000-000000000abc"
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "not-submitted",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-0"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "not_submitted"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "not-set",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-1"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "not_set"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "permanent",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-2"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": null,
+          "kind": "permanent"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "until-graduation",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-3"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": "8.1",
+          "kind": "until_graduation"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "until-academic-year-end",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-4"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": "8.1",
+          "kind": "until_academic_year_end"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "created",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-5"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": "8.1",
+          "kind": "years",
+          "years": 5,
+          "starts": "created"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "closed",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-6"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": "8.1",
+          "kind": "years",
+          "years": 5,
+          "starts": "closed"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "not-stated",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rok-7"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "deletionByRule": false,
+        "retention": {
+          "state": "bound",
+          "listName": "Ogledni popis",
+          "listMark": "8.1",
+          "kind": "years",
+          "years": 5,
+          "starts": "not_stated"
+        }
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "unauthorized",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      }
+    },
+    "response": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "unauthorized",
+        "code": "unauthorized",
+        "messageKey": "errors.unauthorized",
+        "status": 401,
+        "requestId": "00000000-0000-4000-8000-001740000001"
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "not-found",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-nema"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "not_found",
+        "code": "not_found",
+        "messageKey": "errors.notFound",
+        "status": 404,
+        "requestId": "00000000-0000-4000-8000-001740000002"
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "unavailable",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 503,
+      "contentType": "application/json",
+      "body": {
+        "error": "unavailable",
+        "code": "unavailable",
+        "messageKey": "errors.unavailable",
+        "status": 503,
+        "requestId": "00000000-0000-4000-8000-001740000003"
+      }
+    }
+  },
+  {
+    "route": "work.retention.get",
+    "name": "second-factor-required",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000002"
+      }
+    },
+    "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "body": {
+        "error": "forbidden",
+        "code": "forbidden",
+        "messageKey": "errors.forbidden",
+        "status": 403,
+        "requestId": "00000000-0000-4000-8000-0000009f3049",
         "reason": "second_factor_required",
         "reasonKey": "adminSettings.secondFactorRequired"
       }

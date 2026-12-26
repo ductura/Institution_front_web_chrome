@@ -8,7 +8,8 @@ describe("N-10 messages", () => {
     expect(m.intro).toBe("Isti sažetak vide student i nastavnik. Vremena su po zagrebačkom vremenu, zaokružena na minutu.");
     expect(m.loading).toBe("Učitavam sažetak procesa…");
     expect(m.error).toBe("Sažetak procesa trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.");
-    expect(m.empty).toBe("Rad još nije započet, pa sažetka procesa nema.");
+    expect(m.empty).toBe("Nedovoljno zapisa za sažetak procesa.");
+    expect(m.emptyReason).toContain("nije primio promjene");
     expect(m.sessionsMeta("30 minuta", true)).toBe(
       "Sesija je niz promjena bez prekida duljeg od 30 minuta (postavka fakulteta). Raspon praznine nije uračunat.");
     expect(m.activeLabel("6 sesija")).toBe("Zbroj trajanja 6 sesija");

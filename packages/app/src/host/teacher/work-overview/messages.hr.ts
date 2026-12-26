@@ -6,6 +6,8 @@ export const overviewMessages = {
   kind: { type: "Upisano", replace: "Izmijenjeno", suggestion: "Prihvaćen prijedlog", paste: "Zalijepljeno", other: "Drugi unos" } satisfies Record<MixKind, string>,
   otherTitle: "Uvoz, AI pomoćnik, vraćena verzija ili unos bez tipkanja",
   removed: "Obrisano",
+  /** R-27: observed are the changes and their times; everything counted from them is derived. */
+  derived: (rhythm: boolean): string => (rhythm ? "Trajanje, brzina i stanke izvedeni su" : "Trajanje je izvedeno") + " iz vremena zabilježenih promjena.",
   events: { paste: "Zalijepljeno", import: "Uvezeno", assistant: "AI pomoćnik", restore: "Vraćena verzija", review: "Na pregled", submitted: "Predano" },
   chart: "Sesije pisanja",
   /** How a chart of periods is read; the unit is always said (B, 25. 12. 2026.). */

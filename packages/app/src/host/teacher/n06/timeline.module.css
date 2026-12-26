@@ -36,6 +36,7 @@
 .legend i { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
 
 .note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+.head + .note { margin: 0 0 10px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .stats div { animation: lift 0.45s ease-out both; }

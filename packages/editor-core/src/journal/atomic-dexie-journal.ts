@@ -1230,6 +1230,68 @@ export class AtomicDexieJournal {
   }
 
   /**
+   * Puts `rewritten` (`rewriteQueuedSegments`) in the place of the last rows of the queue, in ONE transaction: the same
+   * rows in the same order, whose old form the server refuses for good. The text on the device is not touched: a row
+   * keeps its document, base, event numbers, resolution and time, and only its segment, hash and key are new. The rows
+   * must be exactly those the caller read (`expectedLocalSeq`, the old hashes), each chained to the one before. A hold
+   * or a restore label moves off the old key; `localSeq` moves on, so a stale tab's write fails.
+   * The caller knows from the server's open answer that none of these rows was accepted.
+   */
+  async replaceQueuedSegments(
+    documentId: string, rewritten: readonly { was: string; bytes: Uint8Array; sha256: string; origins: readonly (readonly number[])[] }[],
+    expectedLocalSeq: number, work: VerifiedWorkOpening,
+  ): Promise<SyncMeta> {
+    if (!validDocumentId(documentId) || !validSeq(expectedLocalSeq) || rewritten.length === 0) throw new JournalError("invalid_input");
+    // Verified before the transaction (I6), over the stored document and times; the transaction checks they still stand.
+    const queue = (await this.readEvidence(documentId, work)).pending.slice(-rewritten.length);
+    if (queue.length !== rewritten.length) throw new JournalError("not_queued");
+    const timings = await this.whileUsable(() => this.db.timings.bulkGet(rewritten.map(({ was }) => was)));
+    const verified = await Promise.all(rewritten.map(async ({ was, bytes, sha256, origins }, index) => {
+      const { tx } = queue[index]!;
+      const timing = timings[index];
+      if (tx.segmentHash !== was || timing?.documentId !== documentId || timing.events.length !== origins.length) throw new JournalError("not_queued");
+      const next = await verifySegment(documentId, {
+        bytes, sha256, document: tx.document,
+        timing: {
+          segmentHash: sha256, sequenceFrom: timing.sequenceFrom,
+          events: timing.events.map(({ sequence, stepOffsetsMs }, event) => (
+            { sequence, stepOffsetsMs: origins[event]!.map((step) => stepOffsetsMs[step]!) })),
+        },
+      }, tx.createdAt, work);
+      if (next.tx.sequenceFrom !== tx.sequenceFrom || next.tx.sequenceTo !== tx.sequenceTo) throw new JournalError("chain_broken");
+      return next;
+    }));
+    return this.whileUsable(() => this.db.transaction(
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings, this.db.restoreIntents],
+      async () => {
+        const { prior, rows, localSeq } = await this.readForWrite(documentId, expectedLocalSeq, null, true);
+        const from = rows.length - verified.length;
+        let head = from > 0 ? (rows[from - 1]!.tx as EvidenceSegmentTransaction).segmentHash : prior!.evidenceHead!.segmentHash;
+        const meta: SyncMeta = { ...prior!, localSeq, state: "LOCAL_DURABLE" };
+        delete meta.refusedLocalSeq;
+        for (const [index, next] of verified.entries()) {
+          const row = rows[from + index] as PendingTransaction<EvidenceSegmentTransaction> | undefined;
+          if (row?.tx.segmentHash !== rewritten[index]!.was) throw new JournalError("not_queued");
+          if (next.predecessor !== head) throw new JournalError("chain_broken");
+          head = next.tx.segmentHash;
+          if (meta.awaitingReceipt && sameRow(meta.awaitingReceipt, row)) delete meta.awaitingReceipt;
+          const intent = await this.db.restoreIntents.get([documentId, row.tx.segmentHash]);
+          if (intent !== undefined) {
+            if (!wellFormedRestore(documentId, intent) || intent.confirmedRevision !== null) throw new JournalError("incomplete_store");
+            await this.db.restoreIntents.delete([documentId, row.tx.segmentHash]);
+            await this.db.restoreIntents.add({ ...intent, segmentHash: head });
+          }
+          await this.db.pending.put({ ...row, tx: { ...row.tx, ...next.tx } });
+          await this.db.timings.delete(row.tx.segmentHash);
+          await this.db.timings.put(next.timing);
+        }
+        await this.db.meta.put(meta);
+        return meta;
+      },
+    ));
+  }
+
+  /**
    * F-8 3d-2b: the one way out for a document with evidence that is in
    * CONFLICT or RECOVERY_REQUIRED, or whose recorder stopped once every
    * queued row has drained or was refused (ERROR). In CONFLICT the server's

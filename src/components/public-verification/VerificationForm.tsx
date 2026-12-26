@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Button, Card, PageFrame, TextField } from "@ductura/ui";
 
 import { formatDateTimeHr } from "../../lib/i18n/hr";
@@ -55,9 +57,11 @@ type VerificationFormProps = {
   state: VerificationState;
   onChange?: (code: VerificationCode) => void;
   onVerify?: () => void;
+  /** What the page adds under the form, in the same column. */
+  children?: ReactNode;
 };
 
-export function VerificationForm({ code = emptyCode, state, onChange, onVerify }: VerificationFormProps) {
+export function VerificationForm({ code = emptyCode, state, onChange, onVerify, children }: VerificationFormProps) {
   const pending = state.kind === "pending";
   return (
     <PageFrame title={t.title} lede={t.intro}>
@@ -83,6 +87,7 @@ export function VerificationForm({ code = emptyCode, state, onChange, onVerify }
       </form>
       <VerificationFeedback state={state} />
     </Card>
+    {children}
     </PageFrame>
   );
 }

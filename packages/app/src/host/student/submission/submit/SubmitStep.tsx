@@ -40,17 +40,24 @@ import { LATE_WHY_ID, useSubmit, WHY_ID } from "./use-submit";
 
 /** A click on the backdrop (outside the dialog's box) closes it (R-30), unless a submission is on its way. */
 function useBackdropClose(root: React.RefObject<HTMLDivElement | null>, active: boolean, onClose: () => void) {
+  const pressedInside = useRef(false);
   useEffect(() => {
     const dialog = root.current?.querySelector("dialog");
     if (!active || !dialog) return;
-    const click = (event: MouseEvent) => {
-      if (event.target !== dialog) return;
+    const beside = (event: MouseEvent) => {
+      if (event.target !== dialog) return false;
       const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (!inside) onClose();
+      return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
     };
+    // A text selection begun in the dialog and let go outside clicks the backdrop too; the press must begin there.
+    const press = (event: MouseEvent) => { pressedInside.current = !beside(event); };
+    const click = (event: MouseEvent) => { if (!pressedInside.current && beside(event)) onClose(); };
+    dialog.addEventListener("pointerdown", press);
     dialog.addEventListener("click", click);
-    return () => dialog.removeEventListener("click", click);
+    return () => {
+      dialog.removeEventListener("pointerdown", press);
+      dialog.removeEventListener("click", click);
+    };
   });
 }
 
