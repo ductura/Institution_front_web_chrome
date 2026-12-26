@@ -211,3 +211,87 @@ test("Umetni, Slika uploads the picture and puts an image into the text", async 
   expect(posts[0]!.path).toMatch(/^\/api\/v1\/student\/assignments\/[^/]+\/attachments$/u);
   expect(posts[0]!.bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
 });
+
+/** ED-POB-92: a clipboard as Word leaves it: the page names its pictures by a path on the disk, the RTF holds the bytes of those it can. */
+async function pasteWord(page: Page, editor: ReturnType<Page["locator"]>, body: string, pictures: readonly Buffer[]) {
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  const rtf = `{\\rtf1\\ansi ${pictures.map((bytes) =>
+    `{\\*\\shppict{\\pict{\\*\\picprop}\\picw26\\pich26\\pngblip\\bliptag1{\\*\\blipuid 0a}${bytes.toString("hex")}}}{\\nonshppict{\\pict\\wmetafile8 0102}}`).join("\\par ")}}`;
+  await editor.evaluate((el, [html, rich]) => {
+    const data = new DataTransfer();
+    data.setData("text/html", html!);
+    data.setData("text/plain", "Tekst iz Worda");
+    data.setData("text/rtf", rich!);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [body, rtf]);
+}
+const wordPicture = (alt = "") => `<p class="MsoNormal"><img src="file:///C:/Temp/clip_image001.png"${alt ? ` alt="${alt}"` : ""}></p>`;
+
+/** Answers an upload as the server does, while `state.online`. */
+async function serveUploads(page: Page, state: { online: boolean; posts: number }) {
+  let stored = PNG;
+  await page.route("**/api/v1/student/assignments/*/attachments", (route) => {
+    if (!state.online) return route.abort("internetdisconnected");
+    state.posts += 1;
+    stored = Buffer.from((route.request().postDataJSON() as { imageBase64: string }).imageBase64, "base64");
+    return route.fulfill({ json: {
+      attachmentId: ATTACHMENT, attachmentSha256: createHash("sha256").update(stored).digest("hex"),
+      mediaType: "image/png", byteSize: stored.length, pixelWidth: 1, pixelHeight: 1, created: true,
+    } });
+  });
+  await page.route("**/api/v1/work-attachments/*", (route) => route.fulfill({ json: {
+    attachmentId: ATTACHMENT, attachmentSha256: createHash("sha256").update(stored).digest("hex"),
+    imageBase64: stored.toString("base64"), mediaType: "image/png", byteSize: stored.length, pixelWidth: 1, pixelHeight: 1,
+  } }));
+}
+
+test("a picture that comes with a paste from Word takes its place, without a network too, and is undone by itself", async ({ page }) => {
+  const editor = await openWork(page);
+  const state = { online: false, posts: 0 };
+  await serveUploads(page, state);
+  const figures = editor.locator("figure[data-image]");
+  const before = await figures.count();
+  await pasteWord(page, editor, `<p class="MsoNormal">Ogledni uvod u graf.</p>${wordPicture("Ogledni graf")}<p class="MsoNormal">Ogledni nastavak.</p>`, [PNG]);
+
+  const offer = page.locator("[data-paste-images]");
+  await expect(offer).toContainText("Slika „Ogledni graf” nije stigla iz Worda.");
+  await expect(page.getByText("Slika se nije mogla učitati. Pokušajte ponovno.")).toBeVisible();
+  await expect(editor).toContainText("[Slika nije umetnuta – Ogledni graf]");
+  await expect(editor).toContainText("Ogledni nastavak.");
+
+  state.online = true;
+  await offer.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await expect(figures).toHaveCount(before + 1);
+  await expect(editor).not.toContainText("[Slika nije umetnuta");
+  await expect(offer).toHaveCount(0);
+  await expect(editor.locator('p:has-text("Ogledni uvod u graf.") + figure[data-image], p:has-text("Ogledni uvod u graf.") + * figure[data-image]')).toHaveCount(1);
+  expect(state.posts).toBe(1);
+
+  await editor.focus();
+  await page.keyboard.press("Control+z");
+  await expect(figures).toHaveCount(before);
+  await expect(editor).toContainText("[Slika nije umetnuta – Ogledni graf]");
+  await expect(editor).toContainText("Ogledni nastavak.");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(figures).toHaveCount(before + 1);
+});
+
+test("a picture Word keeps to itself is asked for by its caption and put in its place", async ({ page }) => {
+  const editor = await openWork(page);
+  await serveUploads(page, { online: true, posts: 0 });
+  const figures = editor.locator("figure[data-image]");
+  const before = await figures.count();
+  await pasteWord(page, editor, `<p class="MsoNormal">Ogledni uvod u graf.</p>${wordPicture()}<p class="MsoCaption">Slika 1. Ogledno kretanje cijena</p>`, []);
+  const offer = page.locator("[data-paste-images]");
+  await expect(offer).toContainText("„Slika 1. Ogledno kretanje cijena” nije stigla iz Worda.");
+  const chooser = page.waitForEvent("filechooser");
+  await offer.getByRole("button", { name: "Odaberi sliku…" }).click();
+  await (await chooser).setFiles({ name: "izmisljena-slika.png", mimeType: "image/png", buffer: PNG });
+  await page.getByRole("dialog", { name: "Umetni sliku", exact: true }).getByRole("button", { name: "Umetni", exact: true }).click();
+  await expect(figures).toHaveCount(before + 1);
+  await expect(page.getByText("Slika je umetnuta na svoje mjesto.")).toBeVisible();
+  await expect(editor).not.toContainText("[Slika nije umetnuta");
+  await expect(editor).toContainText("Slika 1. Ogledno kretanje cijena");
+});

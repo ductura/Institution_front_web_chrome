@@ -621,3 +621,42 @@ test("a pasted entry linked to typed text without the network survives a reload,
     await fresh.close();
   }
 });
+
+// ED-POB-92: the picture that replaced its mark is part of the saved work, not only of the page it was pasted into.
+test("a picture from a paste from Word is there after a reload, without its mark", async ({ page, context }) => {
+  const server = newServer();
+  await serve(page, server);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const attachmentId = "33333333-3333-4333-8333-333333333333";
+  await page.route("**/api/v1/student/assignments/*/attachments", (route) => {
+    const bytes = Buffer.from((route.request().postDataJSON() as { imageBase64: string }).imageBase64, "base64");
+    return route.fulfill({ json: { attachmentId, attachmentSha256: createHash("sha256").update(bytes).digest("hex"), mediaType: "image/png", byteSize: bytes.length, pixelWidth: 1, pixelHeight: 1, created: true } });
+  });
+  const editor = await open(page);
+  const figures = editor.locator("figure[data-image]");
+  const before = await figures.count();
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await editor.evaluate((el, hex) => {
+    const data = new DataTransfer();
+    data.setData("text/html", '<p class="MsoNormal">Ogledni uvod u graf.</p><p class="MsoNormal"><img src="file:///C:/Temp/a.png" alt="Graf"></p><p class="MsoNormal">Ogledni nastavak.</p>');
+    data.setData("text/plain", "Ogledni uvod u graf.");
+    data.setData("text/rtf", `{\\rtf1{\\*\\shppict{\\pict\\pngblip ${hex}}}}`);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, png.toString("hex"));
+  await expect(figures).toHaveCount(before + 1);
+  await expect.poll(received(server, attachmentId, "Ogledni nastavak."), { timeout: 30_000 }).toBe(true);
+
+  await page.reload();
+  await expect(figures).toHaveCount(before + 1, { timeout: 20_000 });
+  await expect(editor).toContainText("Ogledni nastavak.");
+  await expect(editor).not.toContainText("[Slika nije umetnuta");
+  // Another browser holds only what the server took.
+  const { fresh, page: again } = await freshBrowser(context, server);
+  try {
+    await expect((await open(again)).locator("figure[data-image]")).toHaveCount(before + 1);
+  } finally {
+    await fresh.close();
+  }
+});

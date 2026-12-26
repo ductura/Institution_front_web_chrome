@@ -1,0 +1,143 @@
+// ED-POB-92: which pictures a paste from Word left out, where their marks stand in the text, and the change that puts
+// a picture in the place of its mark. Nothing here reads the network or the screen.
+import { closeHistory } from "@tiptap/pm/history";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
+
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
+import { ACCEPTED_TYPES } from "@/components/editor/rich/table-image/attachment";
+
+import { validBlockAtom } from "../../../../../editor-core/src/editor/extensions-v4";
+import { blockAtomToAttrs } from "../../../../../editor-core/src/editor/interop-v4";
+import { missingPicture, wordPictures } from "../../../../../editor-core/src/editor/word-paste";
+import { rtfPictures } from "./rtf-pictures";
+
+/** A picture a paste left out: the name to look for it by, and its bytes when the browser handed them over. */
+export type LeftOut = { readonly label: string; readonly inTable: boolean; readonly file: File | null };
+/** The same picture once the paste is in the text: `[from, to)` is its mark. */
+export type Missing = { readonly id: number; readonly mark: string; readonly name: string; readonly from: number; readonly to: number; readonly file: File | null };
+
+type Clipboard = { getData: (type: string) => string; readonly files?: ArrayLike<File> };
+const accepted = (type: string) => (ACCEPTED_TYPES as readonly string[]).includes(type);
+
+function dataFile(src: string): File | null {
+  const head = /^data:(image\/[a-z]+);base64,/iu.exec(src);
+  const type = head?.[1]!.toLowerCase();
+  if (!head || !type || !accepted(type)) return null;
+  try {
+    const raw = atob(src.slice(head[0].length));
+    return new File([Uint8Array.from(raw, (c) => c.charCodeAt(0))], "slika", { type });
+  } catch {
+    return null;
+  }
+}
+
+/** The pictures of a paste from Word, in the order of their marks. */
+export function leftOut(clipboard: Clipboard): LeftOut[] {
+  const { pictures, alone } = wordPictures(clipboard.getData("text/html"));
+  if (pictures.length === 0) return [];
+  const files = pictures.map(({ src }) => dataFile(src));
+  if (files.includes(null)) {
+    // The RTF is asked only here: it can be very long. Unless both name the same number of pictures, which is which is a guess.
+    const rtf = rtfPictures(clipboard.getData("text/rtf"));
+    if (rtf.length === pictures.length) rtf.forEach((p, i) => { files[i] ??= p && new File([p.bytes], "slika", { type: p.type }); });
+    // A file beside a longer passage can be a picture of the whole passage.
+    const only = alone && clipboard.files?.length === 1 ? clipboard.files[0]! : null;
+    if (only && accepted(only.type)) files[0] ??= only;
+  }
+  return pictures.map(({ label, inTable }, i) => ({ label, inTable, file: files[i] ?? null }));
+}
+
+/** The text of a block with one character per position. */
+function textOf(block: PmNode): string {
+  let text = "";
+  block.forEach((child) => { text += child.isText ? child.text! : "\ufffc".repeat(child.nodeSize); });
+  return text;
+}
+
+const NAME_LENGTH = 60;
+const CAPTION = /^(?:slika|grafikon|graf|shema|karta|fotografija|figure)\s*\d/iu;
+/** As much of the text as names a picture, without what is not text (a formula, a citation). */
+function short(text: string): string {
+  const plain = text.replace(/\ufffc+/gu, " ").replace(/\s+/gu, " ").trim();
+  return plain.length > NAME_LENGTH ? `${plain.slice(0, NAME_LENGTH - 1).trimEnd()}…` : plain;
+}
+
+let nextId = 1;
+
+/** Where the marks stand after the paste. A picture in a table stays a mark: a cell holds no picture. */
+export function findMissing(doc: PmNode, from: number, to: number, pictures: readonly LeftOut[]): Missing[] {
+  const found: Missing[] = [];
+  const waiting = pictures.filter((p) => !p.inTable);
+  const blocks: { text: string; start: number }[] = [];
+  doc.nodesBetween(0, doc.content.size, (node, pos) => {
+    if (!node.isTextblock) return true;
+    blocks.push({ text: textOf(node), start: pos + 1 });
+    return false;
+  });
+  blocks.forEach(({ text, start }, index) => {
+    let at = Math.max(0, from - start);
+    while (waiting.length > 0) {
+      const { label, file } = waiting[0]!;
+      const mark = missingPicture(label);
+      const hit = text.indexOf(mark, at);
+      if (hit < 0 || start + hit + mark.length > to) return;
+      at = hit + mark.length;
+      waiting.shift();
+      // Word seldom describes a picture; the caption under it does.
+      const below = (text.slice(at).trim() || blocks[index + 1]?.text || "").trim();
+      found.push({ id: nextId++, mark, name: short(label || (CAPTION.test(below) ? below : "")), from: start + hit, to: start + at, file });
+    }
+  });
+  return found;
+}
+
+/** The marks moved through a change; one the change touched is no longer followed. */
+export function follow(missing: readonly Missing[], tr: Transaction): Missing[] {
+  return missing.flatMap((m) => {
+    const from = tr.mapping.map(m.from, 1);
+    const to = tr.mapping.map(m.to, -1);
+    return to - from === m.mark.length && standsAt(tr.doc, m.mark, from) ? [{ ...m, from, to }] : [];
+  });
+}
+
+function standsAt(doc: PmNode, mark: string, from: number): boolean {
+  if (from + mark.length > doc.content.size) return false;
+  const $from = doc.resolve(from);
+  return $from.parent.isTextblock && textOf($from.parent).startsWith(mark, $from.parentOffset);
+}
+
+/**
+ * The picture in the place of its mark, as an undo step of its own: Poništi brings the mark back and keeps the pasted
+ * text. Null when the mark is gone or its place takes no picture; the text then stays as it is.
+ */
+export function placePicture(state: EditorState, at: Pick<Missing, "mark" | "from" | "to">, picture: { attachmentId: string; attachmentSha256: string; title?: string }): Transaction | null {
+  if (!standsAt(state.doc, at.mark, at.from)) return null;
+  const { image, paragraph } = state.schema.nodes;
+  const fields = validBlockAtom("image", { widthPercent: 100, align: "center", landscape: false, ...picture });
+  const $from = state.doc.resolve(at.from);
+  const { depth } = $from;
+  if (!image || !paragraph || !fields || depth === 0) return null;
+  const holder = $from.node(depth - 1);
+  const index = $from.index(depth - 1);
+  if (!holder.canReplaceWith(index, index, image)) return null;
+  const node = image.create(blockAtomToAttrs(fields));
+  const text = textOf($from.parent);
+  const before = text.slice(0, $from.parentOffset).trim() !== "";
+  const after = text.slice($from.parentOffset + at.mark.length).trim() !== "";
+  const end = $from.after();
+  const next = state.doc.resolve(end).nodeAfter;
+  // After the last text of a block there is always a line to write on.
+  const last = next?.isTextblock && !next.type.spec.code ? [node] : [node, paragraph.create()];
+  const tr = closeHistory(state.tr);
+  if (before && after) tr.replaceWith(at.from, at.to, node);
+  else if (after) tr.delete(at.from, at.to).insert($from.before(), node);
+  else if (!before) tr.replaceWith($from.before(), end, last);
+  else {
+    const place = end - at.mark.length;
+    tr.delete(at.from, at.to).insert(place, last);
+    // Whoever writes on right after the paste writes under the picture, as they did behind its mark.
+    if (state.selection.empty && state.selection.head === at.to) tr.setSelection(Selection.near(tr.doc.resolve(place + node.nodeSize), 1));
+  }
+  return asAppChange(tr);
+}

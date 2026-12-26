@@ -42,25 +42,59 @@ function paragraph(p: HTMLElement) {
   }
 }
 
-/** Normalise Word's clipboard dialect before the normal schema, id and source
- * checks. Never dispatch a second edit or interpret Office objects as work ids. */
-export function wordPaste(html: string, emptyParagraph: boolean): string {
-  if (html.length > 2_000_000 || !/(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html)) return html;
+/** The bytes of a picture written into the page itself. They are never read here and must not count as its length. */
+const PICTURE_BYTES = /(\ssrc\s*=\s*)(?:"data:image\/[^"]*"|'data:image\/[^']*')/giu;
+
+/** Word's page, parsed and without what never comes into the work; null for a page that is not Word's. */
+function wordPage(html: string): HTMLTemplateElement | null {
+  if (html.length > 2_000_000 || !/(?:\bclass\s*=\s*["']?(?:Mso|WordSection)|mso-list\s*:|urn:schemas-microsoft-com:office:word)/iu.test(html)) return null;
   // Template contents are inert. Only the resulting string goes to ProseMirror.
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
+  if (root.querySelector("[data-pm-slice], pre") || !Array.from(root.querySelectorAll("p, h1, h2, h3")).some((el) => !el.closest("table"))) return null;
+  root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
+  return template;
+}
+
+const pictures = (root: DocumentFragment) => Array.from(root.querySelectorAll("img, svg, v\\:imagedata"));
+const pictureLabel = (image: Element) =>
+  (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "").replace(/\s+/gu, " ").trim();
+
+/** What stands in the text in place of a picture from Word, until the student adds it. */
+export const missingPicture = (label: string): string => (label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
+
+/** A picture of a pasted Word page: its description, where the page says its bytes are, and whether it stands in a table. */
+export type WordPicture = { readonly label: string; readonly src: string; readonly inTable: boolean };
+
+/** The pictures of a pasted Word page in their order, which is the order of the marks `wordPaste` leaves. `alone`: the page holds nothing else. */
+export function wordPictures(html: string): { readonly pictures: readonly WordPicture[]; readonly alone: boolean } {
+  const sources: string[] = [];
+  // The bytes stay out of the parsed page as they do in `wordPaste`, so both read the same page.
+  const light = html.replace(PICTURE_BYTES, (all, name: string) => `${name}"data:${sources.push(all.slice(name.length + 1, -1)) - 1}"`);
+  const root = wordPage(light)?.content;
+  if (!root) return { pictures: [], alone: false };
+  const found = pictures(root).map((image) => {
+    const src = image.getAttribute("src") ?? "";
+    const kept = /^data:(\d+)$/u.exec(src);
+    return { label: pictureLabel(image), src: kept ? sources[Number(kept[1])] ?? "" : src, inTable: image.closest("table") !== null };
+  });
+  pictures(root).forEach((image) => image.remove());
+  root.querySelectorAll("title").forEach((el) => el.remove());
+  return { pictures: found, alone: found.length === 1 && !(root.textContent ?? "").trim() };
+}
+
+/** Normalise Word's clipboard dialect before the normal schema, id and source
+ * checks. Never dispatch a second edit or interpret Office objects as work ids. */
+export function wordPaste(html: string, emptyParagraph: boolean): string {
+  const template = wordPage(html.replace(PICTURE_BYTES, '$1"data:"'));
+  if (!template) return html;
+  const root = template.content;
   // A table is read cell by cell afterwards (paste-tables.ts), so what stands in it keeps its markup here.
   const outside = <T extends Element>(selector: string) => Array.from(root.querySelectorAll<T & HTMLElement>(selector)).filter((el) => !el.closest("table"));
-  if (root.querySelector("[data-pm-slice], pre") || !outside("p, h1, h2, h3").length) return html;
-  root.querySelectorAll("style, script, meta, link, xml, iframe, object, embed").forEach((el) => el.remove());
   // Raw Word images have no verified attachment. Leave an explicit text
   // marker at the original position, in the same paste and undo step.
-  for (const image of root.querySelectorAll("img, svg, v\\:imagedata")) {
-    const label = (image.getAttribute("alt") || image.getAttribute("aria-label") || image.querySelector("title")?.textContent || "")
-      .replace(/\s+/gu, " ").trim();
-    image.replaceWith(label ? `[Slika nije umetnuta – ${label}]` : "[Slika nije umetnuta]");
-  }
+  for (const image of pictures(root)) image.replaceWith(missingPicture(pictureLabel(image)));
   root.querySelectorAll("title").forEach((el) => el.remove());
   for (const el of root.querySelectorAll<HTMLElement>("table [data-atom]")) el.removeAttribute("data-atom");
   for (const el of outside("*")) {
