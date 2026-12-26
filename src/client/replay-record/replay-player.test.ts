@@ -8,7 +8,7 @@ import { createBrowserReplayStepsV1 } from "./replay-steps";
 import { REVISION_ZERO_JCS } from "@/domain/document/revision-zero";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 
-import { buildReplayPlayer, type ReplayRecord } from "./replay-player";
+import { buildReplayPlayer, replayStepReferences, type ReplayRecord } from "./replay-player";
 import {
   BLOCK_A as A,
   BLOCK_B as B,
@@ -230,5 +230,51 @@ describe("buildReplayPlayer carries no time (D-143, D-239)", () => {
       }),
       { numRuns: 40 },
     );
+  });
+});
+
+describe("references to verified original steps", () => {
+  it("keeps the assignment of an empty paragraph id distinct even when displayed with the split", async () => {
+    const r = buildRecord(start, [
+      { at: "10:00", events: [{ edit: tr => tr.split(17, 1, [{ type: schema.nodes.paragraph!, attrs: { nodeId: null } }])
+        .setNodeAttribute(18, "nodeId", D) }, typeAt(19, "X")] },
+      { at: "10:02", events: [typeAt(1, "Y")] },
+    ]);
+    const player = await play(r);
+    if (!player.ok) throw new Error(player.reason);
+    const refs = replayStepReferences(player)!;
+    const segmentHash = r.hashes[0]!;
+    expect(refs.at(1)).toEqual({ segmentHash, sequence: 1, step: 1 });
+    expect(refs.at(2)).toEqual({ segmentHash, sequence: 1, step: 2 });
+    expect(refs.at(3)).toEqual({ segmentHash, sequence: 2, step: 1 });
+    expect(refs.at(4)).toEqual({ segmentHash: r.hashes[1], sequence: 3, step: 1 });
+    for (const index of [1, 2, 3, 4]) expect(refs.indexOf(refs.at(index)!)).toBe(index);
+    for (const index of [-1, 0, 1.5, 5]) expect(refs.at(index)).toBeNull();
+    expect(refs.indexOf({ segmentHash, sequence: 1, step: 3 })).toBeNull();
+    // Renumbered copies are presentation only. The caller must pass the original and its raw step.
+    expect(replayStepReferences({ ...player, total: 3 })).toBeNull();
+    const prefix = replayStepReferences(await play(r, {
+      segments: r.segments.slice(0, 1), head: { segmentCount: 1, segmentHash },
+    }))!;
+    expect(prefix.indexOf(refs.at(3)!)).toBe(3);
+    expect(prefix.indexOf(refs.at(4)!)).toBeNull();
+    expect(replayStepReferences(await play(r, { head: null }))).toBeNull();
+  });
+
+  it("resolves only the replayed side of a break, even if a sequence repeats after it", async () => {
+    const r = buildRecord(start, [
+      { at: "10:00", events: [typeAt(1, "X")] },
+      { at: "10:01", from: elsewhere, events: [typeAt(1, "Y")] },
+    ]);
+    const second = r.segments[1]!.replace('"sequence":2', '"sequence":1')
+      .replace('"sequenceFrom":2', '"sequenceFrom":1').replace('"sequenceTo":2', '"sequenceTo":1');
+    const over = { segments: [r.segments[0]!, second], head: { segmentHash: sha(second), segmentCount: 2 } };
+    const resumed = replayStepReferences(await play(r, { ...over, resumeDocuments: checkpoint }))!;
+    const stopped = replayStepReferences(await play(r, over))!;
+    expect(resumed.at(2)).toEqual({ segmentHash: sha(second), sequence: 1, step: 1 });
+    expect(resumed.indexOf(resumed.at(2)!)).toBe(2);
+    expect(stopped.at(1)).toEqual(resumed.at(1));
+    expect(stopped.at(2)).toBeNull();
+    expect(stopped.indexOf(resumed.at(2)!)).toBeNull();
   });
 });

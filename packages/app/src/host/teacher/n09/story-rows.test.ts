@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
 import type { ParagraphHistoryEntry, ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -9,10 +10,10 @@ import { STORY_TEXT, storyOf } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
-type Step = { block?: string | null; source?: ReplayPlayerChange["source"]; removed?: string; inserted?: string; segment?: number } & Pick<ReplayPlayerChange, "restore">;
+type Step = { block?: string | null; source?: EvidenceSourceV4; removed?: string; inserted?: string; segment?: number } & Pick<ReplayPlayerChange, "restore" | "evidenceKind">;
 
 function player(steps: readonly Step[], gaps: readonly { gap: "starts_later" | "resumed" | "not_resumed"; beforeIndex: number }[] = []): Player {
-  const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: "observed", blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, ...(s.restore && { restore: s.restore }) });
+  const change = (s: Step, i: number) => ({ index: i + 1, kind: "insert", source: s.source ?? "editor", evidenceKind: s.evidenceKind, blockIds: s.block === null ? [] : [s.block ?? "a"], segment: s.segment ?? 0, ...(s.restore && { restore: s.restore }) });
   const entries = steps.flatMap((s, i) => [...gaps.filter((g) => g.beforeIndex === i + 1).map((g) => ({ entry: "gap", ...g })), { entry: "change", change: change(s, i) }]);
   entries.push(...gaps.filter((g) => g.beforeIndex > steps.length).map((g) => ({ entry: "gap" as const, ...g })));
   const history = (id: string) => steps.flatMap((s, i) => ((s.block ?? "a") === id ? [{ entry: "change", index: i + 1, kind: "insert", source: s.source ?? "editor", before: "", after: "", removed: s.removed ?? "", inserted: s.inserted ?? "" }] : [])) as ParagraphHistoryEntry[];
@@ -33,6 +34,28 @@ describe("storyOf", () => {
       { first: 1, last: 2, kind: "type", inserted: "Ogled" }, { first: 3, last: 3, kind: "paste" }, { first: 4, last: 4, kind: "delete", removed: "umetak" },
     ]);
     expect(days[1]!.rows).toMatchObject([{ kind: "restore", annotation: "Vraćena verzija 1 kao verzija 3" }]);
+  });
+
+  it("shows only the recorded evidence for each range and never labels the gap", () => {
+    const [day] = storyOf(player([
+      { inserted: "A", evidenceKind: "observed" }, { inserted: "B", evidenceKind: "observed" },
+      { inserted: "C" }, { source: "import", inserted: "D", evidenceKind: "imported" },
+      { source: "unattributed", inserted: "E" }, { source: "ai-transfer", inserted: "F" },
+    ], [{ gap: "resumed", beforeIndex: 4 }]), []);
+    expect(day?.rows.map(r => [r.id, "evidence" in r ? r.evidence : "gap"])).toEqual([
+      ["c1", "observed"], ["c3", null], ["g0", "gap"], ["c4", "imported"], ["c5", null], ["c6", null],
+    ]);
+  });
+
+  it("checks a joined identifier step too and keeps the following row aligned", () => {
+    const record = player([{ evidenceKind: "observed" }, { source: "import", evidenceKind: "imported" }, { source: "paste", evidenceKind: "observed" }]);
+    const document = (i: number) => ({ type: "doc", content: [{ type: "paragraph", attrs: { nodeId: `block-${i}` } }] });
+    const joined: Player = {
+      ...record, documentAt: document, documentBefore: i => document(i - 1),
+      entries: record.entries.map(e => e.entry === "change" && e.change.index === 2 ? { ...e, change: { ...e.change, kind: "structure" } } : e),
+      paragraphHistory: id => record.paragraphHistory(id).map(e => e.entry === "change" ? { ...e, before: null, after: "" } : e),
+    };
+    expect(storyOf(joined, [])[0]?.rows).toMatchObject([{ first: 1, evidence: null }, { first: 2, evidence: "observed" }]);
   });
 
   it("covers every change once and in order, with each break of the record at its place", () => {

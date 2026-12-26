@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { openFactOf, OpenReading } from "../../shared/open-reading/OpenReading";
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import { changeSourceLabel } from "@/components/replay/replay-view";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
@@ -21,6 +22,7 @@ type Props = {
 
 /** R-79: one change in five questions, and the way each source runs through paragraphs into the last verified state. */
 export function EventFacts({ change, edits, histories, onPick, session, what, work }: Props) {
+  const fact = openFactOf(change, edits);
   const places = useMemo(() => placesOf(work.nodes), [work]);
   const uses = useMemo(() => sourceUses(work, histories), [work, histories]);
   const { added, removed } = changedCharacters(edits);
@@ -51,6 +53,7 @@ export function EventFacts({ change, edits, histories, onPick, session, what, wo
         </dd></div>}
       </dl>
     </details>
+    {fact && <OpenReading key={change.index} fact={fact} className={css.facts} />}
     <details className={css.facts}>
       <summary>{em.sourcesTitle}</summary>
       <p>{!readable ? em.sourcesUnavailable : uses.length ? em.sourcesLead : em.sourcesNone} {em.sourcesLimit}</p>

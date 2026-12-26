@@ -8,6 +8,7 @@ import type { ReplaySession } from "@/client/replay";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { eventMessages } from "./event.messages.hr";
 import { kindTitle } from "./kinds";
 import { storyOf, type StoryDay } from "./story-rows";
 import { storyMessages as t } from "./story.messages.hr";
@@ -31,6 +32,7 @@ function DayRows({ day, prose, onOpen }: DayProps) {
     ? <p key={row.id}>{row.text} {row.note}</p>
     : <p key={row.id}>
       <strong><ChangeLink first={row.first} last={row.last} prose onOpen={onOpen} /></strong> {row.annotation ?? kindTitle(row.kind)}. {t.place(row)}.
+      {row.evidence && <> {eventMessages.level(row.evidence)}</>}
       {row.removed !== "" && <> {t.removed} <q>{row.removed}</q></>}
       {row.inserted !== "" && <> {t.inserted} <q>{row.inserted}</q></>}
     </p>)}</div>;
@@ -44,7 +46,7 @@ function DayTable({ day, onOpen }: Omit<DayProps, "prose">) {
       ? <tr key={row.id} role="row"><td role="cell" colSpan={4}>{row.text}{row.note !== null && <> {row.note}</>}</td></tr>
       : <tr key={row.id} role="row">
         <th role="rowheader" scope="row"><ChangeLink first={row.first} last={row.last} prose={false} onOpen={onOpen} /></th>
-        <td role="cell">{row.annotation ?? kindTitle(row.kind)}</td>
+        <td role="cell">{row.annotation ?? kindTitle(row.kind)}{row.evidence && <> <small>{eventMessages.level(row.evidence)}</small></>}</td>
         <td role="cell">{t.place(row)}</td>
         <td role="cell">
           {row.removed !== "" && <p>{t.removed} <del>{row.removed}</del></p>}

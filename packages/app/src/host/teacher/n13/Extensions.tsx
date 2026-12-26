@@ -200,7 +200,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
       {data !== null && (
         <>
           {context && deadlinePassed(context, Date.now()) && (
-            <div className="banner" role="status">
+            <div className={styles.passed} role="status">
               <p><b>{text.passedTitle}</b> {text.passedBody}</p>
               <p className="note">{text.exceptionNote}</p>
             </div>

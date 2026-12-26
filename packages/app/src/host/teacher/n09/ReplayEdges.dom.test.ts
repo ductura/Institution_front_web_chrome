@@ -303,7 +303,7 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(document.activeElement).toBe(close);
   });
 
-  it("shows a resumed checkpoint even at 128x and continues to the end without stopping", async () => {
+  it("pauses at a resumed checkpoint even at 128x and continues once on request", async () => {
     const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća."), append(" Kraj.")]]);
     const host = show({ ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 3 }] }, SESSIONS);
     vi.useFakeTimers();
@@ -316,8 +316,108 @@ describe("N09Player: the edges of the replay's window", () => {
     act(() => { vi.advanceTimersByTime(16); });
     expect(shown(host)).toBe(m.sliderValue(3, 4));
     expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
+    const play = win(host).querySelector<HTMLButtonElement>("button[data-play]")!;
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(shown(host)).toBe(m.sliderValue(3, 4));
+    act(() => play.click());
     act(() => { vi.advanceTimersByTime(16); });
     expect(shown(host)).toBe(m.sliderValue(4, 4));
+  });
+
+  it("pauses a quick review once per position, including consecutive checked continuations", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća."), append(" Kraj.")]]);
+    const gaps = [1, 2, 3].map(beforeIndex => ({ entry: "gap" as const, gap: "resumed" as const, beforeIndex }));
+    const host = show({ ...built, entries: [...built.entries, ...gaps] }, SESSIONS);
+    vi.useFakeTimers();
+    act(() => byText(host, "30 s").click());
+    const play = win(host).querySelector<HTMLButtonElement>("button[data-play]")!;
+    for (const index of [1, 2, 3]) {
+      expect(shown(host)).toBe(m.sliderValue(index, 4));
+      expect(play.getAttribute("aria-pressed")).toBe("false");
+      expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapResumed);
+      act(() => play.click());
+      act(() => { vi.advanceTimersByTime(5000); });
+    }
+    expect(shown(host)).toBe(m.sliderValue(4, 4));
+    act(() => { vi.advanceTimersByTime(5000); });
+    act(() => play.click());
+    expect(shown(host)).toBe(m.sliderValue(1, 4));
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    act(() => play.click());
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(shown(host)).toBe(m.sliderValue(2, 4));
+    act(() => { win(host).dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true })); });
+    expect(shown(host)).toBe(m.sliderValue(1, 4));
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("stops when a repeated session begins at a gap, also on automatic return", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća."), append(" Kraj.")]]);
+    const host = show({ ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 3 }] }, SESSIONS);
+    vi.useFakeTimers();
+    act(() => byText(host, m.popOpen).click());
+    const player = win(host);
+    const play = player.querySelector<HTMLButtonElement>("button[data-play]")!;
+    act(() => player.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+    act(() => player.querySelector<HTMLButtonElement>(`button[aria-label="${tm.repeatTitle}"]`)!.click());
+    act(() => byText(player.querySelector("#rp-repeat")!, tm.repeatSession(2)).click());
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(shown(host)).toBe(m.sliderValue(3, 4));
+      expect(play.getAttribute("aria-pressed")).toBe("false");
+      act(() => play.click());
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(shown(host)).toBe(m.sliderValue(4, 4));
+      act(() => { vi.advanceTimersByTime(900); });
+    }
+  });
+
+  it("waits at a verified continuation before playing the next edit", async () => {
+    const resume = startNode.type.create(startNode.attrs, startNode.content.replaceChild(0,
+      recordSchema.nodes.paragraph!.create({ nodeId: startNode.firstChild!.attrs.nodeId }, recordSchema.text("Drugi tekst."))));
+    const record = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: tr => { tr.insert(1, recordSchema.text("X")); } }] },
+      { at: "10:05", from: resume, events: [
+        { edit: tr => { tr.insert(1, recordSchema.text("Y")); } },
+        { edit: tr => { tr.insert(1, recordSchema.text("Z")); } },
+      ] },
+    ]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head,
+      resumeDocuments: { [sha(jcsOf(resume))]: jcsOf(resume) } }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const host = show(player);
+    vi.useFakeTimers();
+    act(() => byText(host, m.popOpen).click());
+    const play = win(host).querySelector<HTMLButtonElement>("button[data-play]")!;
+    const sheet = () => win(host).querySelector("[role=document]")!.textContent;
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    expect(sheet()).toContain("XOdlomak A");
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapStartsLater);
+    act(() => play.click());
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    expect(sheet()).toContain("YDrugi tekst.");
+    expect(sheet()).not.toContain("ZYDrugi");
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapResumed);
+    act(() => play.click());
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(sheet()).toContain("ZYDrugi tekst.");
+    const selection = window.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(win(host).querySelector("[role=document] [data-node-id]")!);
+    act(() => {
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    act(() => byText(win(host), "Reproduciraj odabir").click());
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    expect(sheet()).toContain("YDrugi tekst.");
+    expect(sheet()).not.toContain("ZYDrugi");
+    act(() => play.click());
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(sheet()).toContain("ZYDrugi tekst.");
   });
 
   it("shows a broken chain of the record as a break of the record, with the changes before it all kept", async () => {
@@ -345,6 +445,7 @@ describe("N09Player: the edges of the replay's window", () => {
     const host = show({ ...built, entries: [...built.entries, { entry: "gap" as const, gap: "resumed" as const, beforeIndex: 3 }] }, SESSIONS);
     act(() => lane(host, 2).click());
     expect(win(host).hidden).toBe(true);
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("false");
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
   });

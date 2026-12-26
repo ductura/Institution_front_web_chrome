@@ -35,7 +35,9 @@ function opened(record: ReplayRecord, answer: unknown): ReplayPlayer | null {
     return { ok: false, reason, segment };
   }
   const timeline = openTimeline(answer);
-  return timeline === null ? null : playerOf(record, timeline);
+  if (timeline === null || timeline.segmentHashes.length !== record.segments.length ||
+      timeline.segmentHashes.at(-1) !== record.head?.segmentHash) return null;
+  return playerOf(record, timeline);
 }
 
 /** The player from a worker, or `null` when the page has to do the work itself. */

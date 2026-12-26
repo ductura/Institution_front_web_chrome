@@ -166,18 +166,13 @@
   row-gap: 16px;
 }
 :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-  font-size: calc(clamp(2rem,4.2vw,4.1rem) * var(--appearance-zoom,1));
+  font-size: calc(36px * var(--appearance-zoom,1));
 }
 .desk:has([data-task-step]) > div > header { margin-top: 6px; }
 .desk:has([data-task-step]) > div > p > a { text-decoration: none; }
-:global(html[data-theme="dark"] main[data-page]):has(> .desk [data-task-step]) { background-color: #141513; }
-:global(html[data-theme="dark"]) .desk:has([data-task-step]) {
-  --field: #242623;
-  --field-rule: #41433f;
-}
 @media (max-width:680px) {
   :global(html[data-look] main[data-page]) .desk:has([data-task-step]) > div > header h1 {
-    font-size: calc(clamp(2rem,10vw,2.7rem) * var(--appearance-zoom,1));
+    font-size: calc(29px * var(--appearance-zoom,1));
   }
   .desk:has([data-task-step]) > div > header { margin-top: 0; }
 }

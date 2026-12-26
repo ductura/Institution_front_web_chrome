@@ -5,7 +5,7 @@ import { Button, SegmentedControl, Select } from "@ductura/ui";
 
 import type { SubmittedRow, TeacherSubmissionsPort } from "../../../../../../../src/client/teacher-submissions";
 import { filtersMessages as text } from "./messages.hr";
-import type { FilterFacts, ReadFacts } from "./port";
+import type { FilterFacts, ReadFacts, Task } from "./port";
 import styles from "./filters.module.css";
 
 export type Filter = "submitted" | "late" | "missing" | "graded";
@@ -21,9 +21,18 @@ export function filterRows(rows: readonly SubmittedRow[], filter: Filter, order:
       : sign * a.requestedMinute.localeCompare(b.requestedMinute));
 }
 
+function deadlineLine(dueAt: string): string {
+  const due = new Date(dueAt);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", ...options }).format(due);
+  const when = `${part({ day: "numeric", month: "long" })} u ${part({ hour: "2-digit", minute: "2-digit" })}`;
+  return due.getTime() < Date.now() ? text.deadlinePast(when) : text.deadlineAhead(when);
+}
+
 /** NTE-PRD-1: the filters and the order above the list of submissions, which gets a port that already answers with them. */
-export default function FilteredSubmissions({ port, assignmentId, names, readFacts, children }: {
+export default function FilteredSubmissions({ port, assignmentId, names, readFacts, onTask, children }: {
   port: TeacherSubmissionsPort; assignmentId: string; names: Readonly<Record<string, string>>; readFacts: ReadFacts;
+  /** Told the assignment once it is read, for the page's heading. */
+  onTask?: (task: Task) => void;
   children: (port: TeacherSubmissionsPort, key: string) => ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("submitted");
@@ -35,10 +44,12 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     let live = true;
     setFacts(null);
     void Promise.all([port.list(assignmentId).catch(() => null), readFacts(assignmentId)]).then(([list, read]) => {
-      if (live) setFacts({ ...read, rows: list?.kind === "ready" ? list.rows : null });
+      if (!live) return;
+      setFacts({ ...read, rows: list?.kind === "ready" ? list.rows : null });
+      if (read.task) onTask?.(read.task);
     });
     return () => { live = false; };
-  }, [port, assignmentId, readFacts, attempt]);
+  }, [port, assignmentId, readFacts, onTask, attempt]);
 
   const graded = facts?.graded ?? null;
   const filtered = useMemo<TeacherSubmissionsPort>(() => ({
@@ -66,21 +77,35 @@ export default function FilteredSubmissions({ port, assignmentId, names, readFac
     body = <><p className="note" role="alert">{text.unavailable}</p>{retry}</>;
   } else if (filter === "missing") {
     body = facts.missing!.length === 0 ? <p className="note">{text.emptyMissing}</p> : (
-      <ul aria-label={text.missing}>{facts.missing!.map((id, i) => <li key={id}>{names[id] ?? text.unnamed(i + 1)}</li>)}</ul>
+      <ul className={styles.missing} aria-label={text.missing}>{facts.missing!.map((id, i) => <li key={id}><strong>{names[id] ?? text.unnamed(i + 1)}</strong><span>{text.missing}</span></li>)}</ul>
     );
   } else if (filter === "late" && counts.late === null) body = <p className="note">{text.hiddenLate}</p>;
   else if (counts[filter] === 0) body = <p className="note">{filter === "late" ? text.emptyLate : text.emptyGraded}</p>;
   else body = children(filtered, `${filter}-${order}`);
 
+  const task = facts?.task;
+  const handedIn = rows?.length, late = counts.late, missing = counts.missing;
   return (
     <>
-      <div role="group" aria-label={text.group} data-testid="predaje-filtri">
+      {task && handedIn !== undefined && missing !== null && handedIn + missing > 0 && (
+        <div className={styles.progress}>
+          <span aria-hidden="true">
+            {handedIn - (late ?? 0) > 0 && <i style={{ flex: handedIn - (late ?? 0) }} data-kind="submitted" />}
+            {(late ?? 0) > 0 && <i style={{ flex: late! }} data-kind="late" />}
+            {missing > 0 && <i style={{ flex: missing }} data-kind="missing" />}
+          </span>
+          <p className="note">{text.progress(handedIn, handedIn + missing, deadlineLine(task.dueAt))}</p>
+        </div>
+      )}
+      <div role="group" aria-label={text.group} data-testid="predaje-filtri" className={styles.line}>
         <div className={styles.bar}>
           <SegmentedControl label={text.show} value={filter} onChange={(value) => setFilter(value as Filter)}
             options={(["submitted", "late", "missing", "graded"] as const).map((value) => ({ value, label: label(value) }))} />
         </div>
-        <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
-          options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
+        <div className={styles.order}>
+          <Select label={text.order} value={order} onChange={(e) => setOrder(e.target.value as Order)}
+            options={[{ value: "oldest", label: text.oldest }, { value: "newest", label: text.newest }]} />
+        </div>
       </div>
       {body}
     </>

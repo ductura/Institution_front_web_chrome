@@ -61,7 +61,7 @@ describe("Predaje filters", () => {
     await choose(host, t.graded);
     expect(listed(host)).toBe("b");
     await choose(host, t.missing);
-    expect([...host.querySelectorAll("li")].map((li) => li.textContent)).toEqual([NAMES.c]);
+    expect([...host.querySelectorAll("li")].map((li) => li.textContent)).toEqual([`${NAMES.c}${t.missing}`]);
   });
 
   it("has its own empty, error and loading states", async () => {
