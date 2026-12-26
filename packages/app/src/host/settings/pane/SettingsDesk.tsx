@@ -36,20 +36,33 @@ export function SettingsDesk({ label, all, sections }: { label: string; all: str
 
   useEffect(() => {
     setChosen(sectionAt(window.location.hash, desk.current));
+    let frame: number | null = null;
+    const cancelFocus = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+    };
     const follow = () => {
-      const id = sectionAt(window.location.hash, desk.current);
+      cancelFocus();
+      const hash = window.location.hash;
+      const id = sectionAt(hash, desk.current);
       // An address outside the settings, such as "Preskoči na sadržaj", is not theirs: it changes nothing here.
-      if (id === null && window.location.hash !== INDEX && window.location.hash !== "") return;
+      if (id === null && hash !== INDEX && hash !== "") return;
       setChosen(id);
       // The opened section takes the focus once it is shown, as an ordinary link to a part of the page would give it.
-      requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        // A skip link may already have moved focus before its hashchange event arrives.
+        if (window.location.hash !== hash) return;
         const target = id === null ? desk.current?.querySelector<HTMLElement>("nav a") : document.getElementById(id);
         target?.focus({ preventScroll: true });
         if (window.matchMedia?.("(max-width: 899.98px)").matches) desk.current?.scrollIntoView();
       });
     };
     window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
+    return () => {
+      cancelFocus();
+      window.removeEventListener("hashchange", follow);
+    };
   }, []);
 
   const offered = sections.filter((section) => section.empty !== true);
