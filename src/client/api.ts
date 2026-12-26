@@ -1198,11 +1198,11 @@ export function startWorkCall(transport: typeof fetch = browserTransport): Start
 }
 
 /**
- * WEB-1304 (plan M7.10): the student's portable record, student.portable-record.get. The answer is a
+ * WEB-1304 (plan M7.10): the student's portable record, student.portable-record-second.get. The answer is a
  * file, not JSON, so createApi does not read it; the path and the id's shape come from the contract
  * and the caller (client/portable-record.ts) reads the answer. The id is a path segment, encoded.
  */
-const PORTABLE_RECORD = migrationContracts["student.portable-record.get"];
+const PORTABLE_RECORD = migrationContracts["student.portable-record-second.get"];
 
 export type PortableRecordTransport = (submissionId: string) => Promise<Response>;
 

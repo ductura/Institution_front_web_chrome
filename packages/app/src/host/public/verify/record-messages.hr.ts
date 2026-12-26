@@ -6,7 +6,7 @@ export const recordCheckText = {
   verified: "Zapis je cjelovit. Potpis potvrde je valjan, a tekst rada u datoteci je onaj na koji se potvrda odnosi.",
   scope: "Potpis obuhvaća potvrdu i otisak teksta rada. PDF potvrde uspoređen je samo s popisom u datoteci. Provjera ne utvrđuje autorstvo.",
   scopeSigned: "Potpisani su potvrda, otisak teksta rada i popis svih datoteka, pa se i promjena PDF-a potvrde vidi. Provjera ne utvrđuje autorstvo.",
-  listUnsigned: "Ovaj zapis je starijeg oblika i njegov popis datoteka nije potpisan. Promjena PDF-a zajedno s popisom ovdje se ne bi vidjela.",
+  listUnsigned: "Ovaj zapis je starijeg oblika i njegov popis datoteka nije potpisan. Promjena PDF-a zajedno s popisom ovdje se ne bi vidjela. Kad se zapis preuzme ponovno, popis je potpisan.",
   listPublished: "Popis datoteka potpisan je drugim ključem nego potvrda. Taj je ključ među objavljenim ključevima ustanove.",
   dailyRoot: "Zapis sadrži i dnevni korijen. Njega ova stranica ne provjerava.",
   submissionId: "Broj potvrde",
