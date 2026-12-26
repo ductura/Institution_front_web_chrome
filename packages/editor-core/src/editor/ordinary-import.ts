@@ -59,7 +59,7 @@ export function matchesOrdinaryImport({ before, steps, content }: Input): boolea
     for (const [index, node] of nodes.entries()) {
       if (node.type !== "paragraph" || node.children.length !== 1) return false;
       const run = node.children[0];
-      if (run.type !== "text" || run.marks.length || !run.text.trim()) return false;
+      if (!run || run.type !== "text" || run.marks.length || !run.text.trim()) return false;
       const assign = steps[index + offset];
       if (typeof assign !== "object" || assign === null || !("value" in assign) ||
           !isNodeId(assign.value) || ids.has(assign.value.toLowerCase())) return false;
