@@ -11,6 +11,7 @@ export const rubricFormHr = {
   level: (n: number) => `Razina ${n}`,
   label: "Oznaka razine",
   descriptor: "Opis razine",
+  addDescriptor: "Dodaj opis",
   required: "Obavezno polje.",
   tooLong: (max: number) => `Najviše ${max} znakova.`,
   summary: "Kriteriji nisu potpuni: ispunite označena polja.",

@@ -255,12 +255,14 @@ function ReadyReplay({ id, session, entry }: { id: string; session: SessionMark;
   } else if (work.kind === "invalid") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>;
   } else if (work.kind === "notStarted") {
-    body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.notStarted}</p></Card>;
+    body = entry.submittedRevision === undefined
+      ? <StudentReplay beforeStart={t.replay.notStarted} />
+      : <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p></Card>;
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
     body = <>
-      <StudentReplay Openings={ReplayOpenings} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
+      <StudentReplay assignmentId={work.assignmentId} Openings={ReplayOpenings} documentId={work.documentId} title={work.title} session={session ?? null} target={entry.target} readSubmissions={readSubmissions} {...(back === null ? {} : { exit: back })}
         submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />
       <p className="meta"><a href={appHref(base, workPagePath(work.assignmentId, "dnevnik-pristupa"))}>{t.accessLog.title}</a></p>
     </>;

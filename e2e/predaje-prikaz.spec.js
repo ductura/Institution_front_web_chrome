@@ -94,6 +94,8 @@ if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKA
       await expect(page.getByRole('link')).toHaveCount(1);
       await expect(page.getByRole('link', { name: `Otvori rad: ${NAME_A}` })).toHaveAttribute('href', `/nastavnik/rad/${WORK}`);
       await axe(page);
+      // The row shows one action, the work; the submitted version is under its menu.
+      await page.getByLabel(`Više radnji: ${NAME_A}`).click();
       await page.getByRole('button', { name: `Otvori verziju: ${NAME_A}` }).click();
       const version = page.getByRole('region', { name: /Predana verzija/ });
       await expect(version).toContainText('Oglednić');

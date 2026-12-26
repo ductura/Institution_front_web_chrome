@@ -53,7 +53,7 @@ for (const id of GOLDEN_IDS) {
 test("both readers see the observed source of keyless input without an inferred device or paste", async ({ page }) => {
   const { record, sessions } = await goldenRecord("dictated");
   const { documentId, sequenceTo } = JSON.parse(record.segments.at(-1)!) as { documentId: string; sequenceTo: number };
-  const fixture = { workId: documentId, record, total: sequenceTo, sessions: sessions.map(s => s.lastIndex - s.firstIndex + 1) };
+  const fixture = { workId: documentId, record, total: sequenceTo, projection: { sessions, summary: goldenSummary("dictated") } };
   for (const role of ["student", "teacher"] as const) {
     const { path } = await serveReplay(page, role, fixture);
     await page.goto(path + "?promjena=1");

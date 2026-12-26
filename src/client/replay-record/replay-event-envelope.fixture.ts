@@ -1,0 +1,14 @@
+// Synthetic chain frozen with EvidenceRecorder at 863d1d6c. Paste from the web, then remove " i med".
+// The editor keeps step format v4 while the evidence schema goes from v4 to v2.
+export const webPasteRecord = {
+  "startDocument": "{\"nodes\":[{\"children\":[],\"id\":\"00000000-0000-4000-8000-000000000000\",\"type\":\"paragraph\"}],\"schemaVersion\":4,\"sources\":[]}",
+  "segments": [
+    "{\"canonicalization\":\"RFC8785-JCS\",\"captureContext\":{\"editorModel\":\"prosemirror\",\"transactionFormat\":\"ductus-edit-steps-v4\"},\"documentId\":\"ogledni-primjer\",\"events\":[{\"afterDocumentHash\":\"7b865049c8a80338d938032178409194db579e27bb4dddf296a84c490a599f7f\",\"beforeDocumentHash\":\"52da86d9b1344b46cf3028d3cf891bbc78a70a860b4c4e481c792a77b66557d5\",\"pasteExternal\":\"web\",\"sequence\":1,\"source\":\"paste\",\"steps\":[{\"from\":1,\"slice\":{\"content\":[{\"text\":\"Čaj i med.\",\"type\":\"text\"}]},\"stepType\":\"replace\",\"to\":1}]}],\"evidenceProfileId\":\"standard-v1\",\"evidenceSchema\":\"ductus-evidence-segment-v4\",\"finalDocumentHash\":\"7b865049c8a80338d938032178409194db579e27bb4dddf296a84c490a599f7f\",\"hashAlgorithm\":\"sha256\",\"initialDocumentHash\":\"52da86d9b1344b46cf3028d3cf891bbc78a70a860b4c4e481c792a77b66557d5\",\"observedEndedAt\":\"2026-12-09T10:00:00.000Z\",\"observedStartedAt\":\"2026-12-09T10:00:00.000Z\",\"predecessorSegmentHash\":null,\"segmentId\":\"segment-ogledni-1\",\"sequenceFrom\":1,\"sequenceTo\":1,\"sessionId\":\"sesija-ogledna\"}",
+    "{\"canonicalization\":\"RFC8785-JCS\",\"captureContext\":{\"editorModel\":\"prosemirror\",\"transactionFormat\":\"ductus-edit-steps-v4\"},\"documentId\":\"ogledni-primjer\",\"events\":[{\"afterDocumentHash\":\"32781fb97f25a0795bc126a9cc75048de7b6251711ae87533faa7e9a4f21228f\",\"beforeDocumentHash\":\"7b865049c8a80338d938032178409194db579e27bb4dddf296a84c490a599f7f\",\"sequence\":2,\"source\":\"editor\",\"steps\":[{\"from\":4,\"removedSha256\":\"0b6eacbba2b1c2a6dc98021146af486d1dce5cc3f4b8eb8f629afc9f87b7bcca\",\"stepType\":\"replace\",\"to\":10}]}],\"evidenceProfileId\":\"standard-v1\",\"evidenceSchema\":\"ductus-evidence-segment-v2\",\"finalDocumentHash\":\"32781fb97f25a0795bc126a9cc75048de7b6251711ae87533faa7e9a4f21228f\",\"hashAlgorithm\":\"sha256\",\"initialDocumentHash\":\"7b865049c8a80338d938032178409194db579e27bb4dddf296a84c490a599f7f\",\"observedEndedAt\":\"2026-12-09T10:01:00.000Z\",\"observedStartedAt\":\"2026-12-09T10:01:00.000Z\",\"predecessorSegmentHash\":\"04bf6cc73849d19f1a8fe89fc3fb36238f1ebddc6669d7aac6943830cbc21e4a\",\"segmentId\":\"segment-ogledni-2\",\"sequenceFrom\":2,\"sequenceTo\":2,\"sessionId\":\"sesija-ogledna\"}"
+  ],
+  "head": {
+    "segmentCount": 2,
+    "segmentHash": "173c8c491be6cf316e2dd0de9f943c1d1c6590281dbb6db2c920f431a9c33db1"
+  },
+  "resumeDocuments": {}
+} as const;

@@ -288,6 +288,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     const decision = (page: Page) => page.getByRole('region', { name: 'Odluka o radu' });
     const openHistory = async () => {
       await teacher.goto(submissions);
+      await teacher.getByLabel(/^Više radnji:/).click();
       await teacher.getByRole('button', { name: /^Povijest predaja:/ }).click();
     };
     await student.setViewportSize({ width: 390, height: 844 });
@@ -350,6 +351,20 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       // R-104: compare both rendered documents with the accepted text, independently of the replay API.
       const checkLastPage = async (page: Page, workPath: string) => {
         await page.goto(workPath + '/reprodukcija');
+        await expect(page.getByText('Samo bitno', { exact: true })).toBeHidden();
+        await page.setViewportSize({ width: 360, height: 800 });
+        const summary = page.getByText('Samo bitno', { exact: true });
+        await expect(summary).toBeVisible();
+        await summary.focus();
+        await page.keyboard.press('Enter');
+        const panel = page.locator('details').filter({ has: summary });
+        await expect(panel.getByRole('button', { name: /Prva zabilježena promjena/ })).toBeVisible();
+        await expect(panel.locator('[data-moment="first"]')).toBeVisible();
+        await panel.getByRole('button', { name: 'Prikaži izjavu' }).click();
+        await expect(panel.getByRole('status')).toHaveText('U izjavi je navedeno da umjetna inteligencija nije korištena.');
+        expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= innerHeight)).toBe(true);
+        await summary.click();
+        await page.setViewportSize({ width: 1440, height: 900 });
         await page.getByRole('button', { name: replayText.popOpen, exact: true }).click();
         const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
         await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });

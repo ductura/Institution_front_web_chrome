@@ -68,9 +68,9 @@ describe("buildReplayPlayer (DAN-537, rb 261)", () => {
     // Revision 0 is not where this record starts: one gap first, then the changes.
     expect(player.entries).toStrictEqual([
       { entry: "gap", gap: "starts_later", beforeIndex: 1 },
-      { entry: "change", change: { index: 1, kind: "insert", source: "editor", evidenceKind: "observed", blockIds: [A], segment: 0 } },
-      { entry: "change", change: { index: 2, kind: "insert", source: "paste", evidenceKind: "observed", blockIds: [A], segment: 0 } },
-      { entry: "change", change: { index: 3, kind: "delete", source: "editor", evidenceKind: "observed", blockIds: [B], segment: 1 } },
+      { entry: "change", change: { index: 1, sequence: 1, kind: "insert", source: "editor", evidenceKind: "observed", blockIds: [A], segment: 0 } },
+      { entry: "change", change: { index: 2, sequence: 2, kind: "insert", source: "paste", evidenceKind: "observed", blockIds: [A], segment: 0 } },
+      { entry: "change", change: { index: 3, sequence: 3, kind: "delete", source: "editor", evidenceKind: "observed", blockIds: [B], segment: 1 } },
     ]);
     expect(player.documentAt(0)).toStrictEqual(start.toJSON());
     expect(player.documentAt(3)).toStrictEqual(r.ends[1].toJSON());
@@ -269,7 +269,10 @@ describe("references to verified original steps", () => {
     const second = r.segments[1]!.replace('"sequence":2', '"sequence":1')
       .replace('"sequenceFrom":2', '"sequenceFrom":1').replace('"sequenceTo":2', '"sequenceTo":1');
     const over = { segments: [r.segments[0]!, second], head: { segmentHash: sha(second), segmentCount: 2 } };
-    const resumed = replayStepReferences(await play(r, { ...over, resumeDocuments: checkpoint }))!;
+    const player = await play(r, { ...over, resumeDocuments: checkpoint });
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.entries.flatMap(e => e.entry === "change" ? [[e.change.segment, e.change.sequence]] : [])).toEqual([[0, 1], [1, 1]]);
+    const resumed = replayStepReferences(player)!;
     const stopped = replayStepReferences(await play(r, over))!;
     expect(resumed.at(2)).toEqual({ segmentHash: sha(second), sequence: 1, step: 1 });
     expect(resumed.indexOf(resumed.at(2)!)).toBe(2);

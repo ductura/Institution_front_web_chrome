@@ -68,7 +68,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
     <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}<LinkArrow /></a></p>
   ) : null;
   return (
-    <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
+    <TeacherPage align="start" title={text.title} lead={today ? "" : text.lead} loading={text.loading} read={teacherRead} retry={retry}
       unavailable={text.unavailable} retryLabel={text.retry} notice={today ? <>{scope}{today}</> : scope}
       ready={(cards) => cards.length === 0 ? (
         <section className={step.start} aria-labelledby="n17-prazno">
@@ -78,6 +78,8 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
         </section>
       ) : (
         <>
+          {/* With "Što danas" above, the description of the table belongs to the table. */}
+          {today ? <p className="note">{text.lead}</p> : null}
           <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
             <SegmentedControl className={styles.view} slide label="Način prikaza" value={view} onChange={setView}
               options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
