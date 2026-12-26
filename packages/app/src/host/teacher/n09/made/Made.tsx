@@ -2,9 +2,9 @@
 
 // The page of the replay opens with how the work was made (Daniel 25. 12. 2026.): the columns of "Kako je rad nastao", under them
 // the chapters each session worked on, and the way into the replay. The student and the teacher mount this same component.
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 
-import { groupSessions } from "../../../shared/session-groups/groups";
+import { calendarWeeks, groupSessions } from "../../../shared/session-groups/groups";
 import { duration } from "../../n10/model";
 import type { DocumentNodeV3 } from "@/domain/document";
 import PeriodWindow from "../../work-overview/PeriodWindow";
@@ -27,12 +27,16 @@ export type MadeProps = MadeInput & ChapterActions & {
   onPlaySession: (from: HTMLElement, place: number) => void;
   /** The way into the whole replay. */
   actions: ReactNode;
+  toolbar?: ReactNode;
 };
 
-export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, ...chapter }: MadeProps) {
+export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefore, blocksAt, total, chosen, onChoose, onPlaySession, actions, toolbar, ...chapter }: MadeProps) {
   const most = useMostColumns();
-  const periods = useMemo(() => groupSessions(spans.map((s) => s.startedAt), most.sessions, most.periods), [spans, most]);
-  const days = useMemo(() => groupSessions(spans.map((s) => s.startedAt), Infinity).groups, [spans]);
+  const grouping = useId();
+  const [weekly, setWeekly] = useState(false);
+  const starts = useMemo(() => spans.map((s) => s.startedAt), [spans]);
+  const periods = useMemo(() => weekly ? calendarWeeks(starts) : groupSessions(starts, most.sessions, most.periods), [starts, weekly, most]);
+  const days = useMemo(() => groupSessions(starts, Infinity).groups, [starts]);
   const input = useMemo(() => ({ changes, spans, kinds, histories, sent }), [changes, spans, kinds, histories, sent]);
   const columns = useMemo(() => sessionColumns(input, days), [input, days]);
   const chart = useMemo(() => chartColumns(columns, periods), [columns, periods]);
@@ -74,12 +78,24 @@ export function Made({ changes, spans, kinds, histories, sent, nodes, blocksBefo
         </ul>
         {actions}
       </header>
+      <div className={styles.tools}>
+        <div className={styles.switcher} role="group" aria-label="Prikaz zapisa">
+          {["Sesije", "Tjedni"].map((label, index) => (
+            <label key={label}>
+              <input type="radio" name={grouping} checked={weekly === (index === 1)}
+                onChange={() => { setPeriod(null); setWeekly(index === 1); }} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        {toolbar}
+      </div>
       <SessionColumns columns={chart} by="words" unit={periods.unit} chosen={bySession ? chosen : null} onChoose={bySession ? (place) => { if (place !== null) onChoose(place); } : setPeriod} length={duration}
         {...(rows.length === 0 ? {} : { under: (
           <ChapterGrid rows={rows} columns={chart} session={bySession} chosen={column} open={open} onToggle={(value) => setOpen(value === open ? null : value)}
             kept={standing.find((row) => row.value === open)?.kept ?? null} {...chapter} />
         ) })} />
-      {period !== null && !bySession && (
+      {period !== null && !bySession && periods.groups[period] && (
         <PeriodWindow groups={periods.groups} columns={columns} by="words" period={period} onPeriod={setPeriod} chosen={chosen} onChoose={(place) => { if (place !== null) onChoose(place); }} onClose={() => setPeriod(null)}>{figures}</PeriodWindow>
       )}
     </section>

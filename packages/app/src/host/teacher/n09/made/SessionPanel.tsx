@@ -3,6 +3,7 @@
 // One session of the work, opened from its column: what it did, on the paper of the editor, replayed in place word by word, and
 // its changes, deletions and insertions as lists. The whole record is one click further, in the full window. Facts only (D-317).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { zagrebLocalMinute } from "@/lib/i18n/zagreb";
 import { PanelTabs } from "@ductura/ui";
 
 import manuscript from "@/components/editor/layout-prefs/StudentManuscript.module.css";
@@ -42,17 +43,43 @@ export type SessionPanelProps = {
   exploring: boolean; onExplore: () => void;
 };
 
+// Match the chart's Zagreb day even if a session crosses midnight in the reader's zone.
+function SessionTime({ span }: { span: SessionSpan }) {
+  const start = sessionDate(span.startedAt), end = sessionDate(span.endedAt);
+  const clock = (iso: string) => zagrebLocalMinute(iso).slice(11, 16);
+  const from = clock(span.startedAt), to = clock(span.endedAt);
+  const minutes = sessionMinutes(span);
+  return (
+    <p>
+      <span>{start}</span>
+      <span>
+        <time dateTime={span.startedAt}>{from}</time>
+        {(start !== end || from !== to) && <>{" – "}<time dateTime={span.endedAt}>{start === end ? to : `${end} ${to}`}</time></>}
+      </span>
+      {minutes !== null && <span>{duration(minutes)}</span>}
+      <span>{m.changes(span.last - span.first + 1)}</span>
+    </p>
+  );
+}
+
 export function SessionPanel(props: SessionPanelProps) {
   const span = props.spans[props.place]!;
   return (
     <section className={`panel ${styles.card}`} aria-labelledby="rp-session" data-session-panel="">
       <header className={styles.head}>
         <h2 id="rp-session">{m.session(span.number)}</h2>
-        <p>{[sessionDate(span.startedAt), ...((sessionMinutes(span) ?? 0) > 0 ? [duration(sessionMinutes(span)!)] : []), m.changes(span.last - span.first + 1)].map((text) => <span key={text}>{text}</span>)}</p>
+        <SessionTime span={span} />
         <div>
-          <button type="button" className="btn secondary" disabled={props.place === 0} aria-label={m.previous} onClick={() => props.onChoose(props.place - 1)}>{m.previousShort}</button>
-          <button type="button" className="btn secondary" disabled={props.place === props.spans.length - 1} aria-label={m.next} onClick={() => props.onChoose(props.place + 1)}>{m.nextShort}</button>
-          <button type="button" className="btn secondary" aria-controls="rp-details" aria-expanded={props.exploring} onClick={props.onExplore}>{props.exploring ? m.hideChanges : m.explore}</button>
+          <button type="button" className="btn secondary" aria-controls="rp-details" aria-expanded={props.exploring} onClick={props.onExplore}
+            aria-label={props.exploring ? m.hideChanges : m.explore} title={props.exploring ? m.hideChanges : m.explore}>
+            <KindIcon name={props.exploring ? "close" : "search"} size={16} /><span>{props.exploring ? m.hideChanges : m.explore}</span>
+          </button>
+          <button type="button" className="btn secondary" disabled={props.place === 0} aria-label={m.previous} title={m.previous} onClick={() => props.onChoose(props.place - 1)}>
+            <KindIcon name="back" size={16} /><span>{m.previousShort}</span>
+          </button>
+          <button type="button" className="btn secondary" disabled={props.place === props.spans.length - 1} aria-label={m.next} title={m.next} onClick={() => props.onChoose(props.place + 1)}>
+            <span>{m.nextShort}</span><KindIcon name="forward" size={16} />
+          </button>
         </div>
       </header>
       <Session key={span.number} {...props} span={span} />
@@ -111,6 +138,7 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
     if (!playing) { onLocalPlay(); if (at >= stops.length) setAt(0); }
     setPlaying(!playing);
   };
+  const openLabel = at === 0 || at === stops.length ? m.playSession : m.openHere;
   const list = (rows: readonly ChangeGroup[], none: string, part: "both" | "removed") => (
     <Rows rows={rows} none={none} part={part} kinds={kinds} paragraphs={paragraphs} chapterOf={chapterOf}
       onPick={(g) => { go(placeOf(g.last)); setTab("text"); }} onOpen={onOpen} />
@@ -140,8 +168,8 @@ function Session({ player, changes, place, current, blocked, groups: all, kinds,
             <select aria-label={m.speed} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
               {SPEEDS.map((v) => <option key={v} value={v}>{`${String(v).replace(".", ",")}×`}</option>)}
             </select>
-            <button type="button" className="btn secondary" onClick={(event) => (at === 0 || at === stops.length ? onPlaySession(event.currentTarget, place) : onOpen(event.currentTarget, stop!))}>
-              {at === 0 || at === stops.length ? m.playSession : m.openHere}
+            <button type="button" className={`btn secondary ${styles.launch}`} aria-label={openLabel} title={openLabel} onClick={(event) => (at === 0 || at === stops.length ? onPlaySession(event.currentTarget, place) : onOpen(event.currentTarget, stop!))}>
+              <KindIcon name="work" size={17} /><span>{openLabel}</span>
             </button>
           </div>
         </>

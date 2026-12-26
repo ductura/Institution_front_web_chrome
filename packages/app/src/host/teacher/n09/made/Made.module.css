@@ -40,3 +40,15 @@
   .session div { flex: 1 1 100%; margin: 0; }
 }
 @media (forced-colors: active) { .cell i { forced-color-adjust: none; } }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.switcher { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; padding: 2px; }
+.switcher label { position: relative; cursor: pointer; }
+.switcher input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.switcher span { display: block; padding: 6px 14px; border-radius: 6px; color: var(--ink-2); font: 500 14px/20px var(--ff-ui); }
+.switcher label:hover span { color: var(--ink); }
+.switcher input:checked + span { background: var(--ink); color: var(--card); }
+.switcher input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.card ul:has(> li[data-kind]) { gap: 6px 16px; }
+.card li[data-kind] { gap: 6px; font-size: 13px; }
+@media (forced-colors: active) { .switcher input:checked + span { outline: 2px solid Highlight; } }

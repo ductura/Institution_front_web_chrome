@@ -58,7 +58,17 @@ function periods(days: readonly number[], unit: Period, most: number): readonly 
 export function groupSessions(from: readonly string[], mostSessions = MOST_SESSIONS, mostPeriods = MOST_PERIODS): SessionGroups {
   const days = from.map(dayOf);
   if (from.length <= mostSessions) return { unit: "session", groups: days.map((day, i) => ({ label: dayMonth(day), short: dayMonth(day), sessions: [i] })) };
-  for (const unit of ["day", "week", "month"] as const) {
+  return makeGroups(days, ["day", "week", "month"], mostPeriods);
+}
+
+/** Fixed weeks for the replay, including weeks without recorded sessions. */
+export function calendarWeeks(from: readonly string[]): SessionGroups {
+  if (!from.length) return { unit: "week", groups: [] };
+  return makeGroups(from.map(dayOf), ["week"], Infinity);
+}
+
+function makeGroups(days: readonly number[], units: readonly Period[], mostPeriods: number): SessionGroups {
+  for (const unit of units) {
     const starts = periods(days, unit, mostPeriods);
     if (starts === null) continue;
     const place = new Map(starts.map((start, i) => [start, i]));

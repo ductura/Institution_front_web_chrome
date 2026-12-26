@@ -26,6 +26,8 @@ import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
 import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
+import { RecordTools } from "./made/RecordTools";
+import { Milestones } from "./made/Milestones";
 import { SessionPanel } from "./made/SessionPanel";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
@@ -684,6 +686,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
     if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
   }, [popOpen]);
 
+  const [initialQuery, setInitialQuery] = useState("");
   const searchFrom = useRef<HTMLElement | null>(null);
   const theme = useSheetTheme();
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
@@ -756,7 +759,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
   // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
-  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => { setPlaying(false); searchFrom.current = from; setDialog("search"); };
+  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null, query = "") => { setInitialQuery(query); setPlaying(false); searchFrom.current = from; setDialog("search"); };
   const openHelp = () => { setPlaying(false); setDialog("help"); };
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
@@ -1224,7 +1227,7 @@ export function N09Player({ player: record, positionKey = null, positionSession 
   const fromMore = (to: number) => { closeDialog(); seek(to); };
   const dialogs = (
     <>
-      {dialog === "search" && <Search index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
+      {dialog === "search" && <Search initialQuery={initialQuery} index={searchIndex} kinds={kinds} placeOf={placeOf} onJump={jumpFromSearch} onClose={closeDialog} />}
       {dialog === "help" && <Help onClose={closeDialog} />}
       {dialog === "legend" && <Legend onClose={closeDialog} />}
       {dialog === "scope" && <ScopeDialog value={scopeValue} choices={scopeChoices} onPick={pickScope} onClose={closeDialog} />}
@@ -1273,6 +1276,16 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           seek(saved);
         }}>{m.resumePosition(saved)}</button>}
       </div>
+      {player.total > 0 && <QuickReview compact={spans.length > 0} start={(seconds, from) => {
+        showPop(from);
+        setScoped(null);
+        setOnly(null);
+        seek(null);
+        setQuickSpeed(1);
+        setQuick(seconds);
+        setN(1);
+        setPlaying(true);
+      }} />}
       {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
       <button ref={openRef} type="button" className="btn"
         onClick={() => {
@@ -1286,18 +1299,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           setN(0);
           setPlaying(wholeSteps.length > 0);
         }}>
-        {m.popOpen}
+        {spans.length > 0 && <KindIcon name="play" size={14} />}{m.popOpen}
       </button>
-      {player.total > 0 && <QuickReview compact={spans.length > 0} start={(seconds, from) => {
-        showPop(from);
-        setScoped(null);
-        setOnly(null);
-        seek(null);
-        setQuickSpeed(1);
-        setQuick(seconds);
-        setN(1);
-        setPlaying(true);
-      }} />}
     </section>
   );
   return (
@@ -1315,6 +1318,13 @@ export function N09Player({ player: record, positionKey = null, positionSession 
           onPlay={(from, row, label) => { showPop(from); beginPortion(row.value, label, [...row.steps]); }}
           onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
           onText={(from, heading) => { showPop(from); setScoped(null); setOnly(null); seek(player.total); headingAt.current = heading; }}
+          toolbar={<RecordTools search={openSearch} compare={spans.length < 2 ? null : (from) => {
+            const right = Math.max(1, panelPlace);
+            showPop(from);
+            setCompare(true);
+            compareTo(spans[right]!);
+            compareFrom(spans[right - 1]!);
+          }} />}
           actions={opening} />
       )}
       {/* Focusable from a click only: after a click on the paper's margin the keys of the replay still work. */}
@@ -1451,6 +1461,8 @@ export function N09Player({ player: record, positionKey = null, positionSession 
         onPlaySession={(from, place) => { showPop(from); playSession(spans[place]!.number); }}
         onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }}
         onParagraph={(from, id, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); openParagraph(id); }} />}
+      {spans.length > 0 && <Milestones player={player} spans={spans} texts={texts} sent={sent} submissions={submissions}
+        onOpen={(from, change) => { showPop(from); setScoped(null); setOnly(null); seek(change); }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} work={finishedWork} onSelection={followSelection}
         onClose={() => {

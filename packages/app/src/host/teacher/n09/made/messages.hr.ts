@@ -2,6 +2,7 @@ import { countHr } from "@/lib/i18n/hr";
 
 /** The words of the columns and the chapters on the page of the replay; the kinds and the marks have theirs in the overview. */
 export const madeMessages = {
+  compareTwo: "Usporedi dvije", find: "Nađi riječ u zapisu", search: "Pretraži zapis",
   title: "Kako je rad nastao",
   days: (n: number): string => countHr(n, "dan", "dana", "dana"),
   sessions: (n: number): string => countHr(n, "sesija", "sesije", "sesija"),

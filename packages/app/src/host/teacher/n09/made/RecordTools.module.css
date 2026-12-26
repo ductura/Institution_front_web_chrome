@@ -1,0 +1,7 @@
+.search { display: flex; align-items: center; flex: 0 1 270px; min-width: 0; border: 1px solid var(--rule-2); border-radius: 6px; }
+.search input { background: transparent; color: var(--ink); min-width: 0; flex: 1; padding: 8px 0 8px 12px; font: 400 14px/1.4 var(--ff-ui); border: none; }
+.search input::placeholder { color: var(--ink-2); }
+.search button { display: grid; place-items: center; min-width: 38px; min-height: 38px; background: transparent; color: var(--ink-2); border: none; cursor: pointer; }
+.search button:hover { color: var(--ink); }
+.search :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (max-width: 720px) { .search { flex: 1 1 100%; } }
