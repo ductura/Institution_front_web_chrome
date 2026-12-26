@@ -353,6 +353,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
         await expect(page.getByText('Samo bitno', { exact: true })).toBeHidden();
         await page.setViewportSize({ width: 360, height: 800 });
         const summary = page.getByText('Samo bitno', { exact: true });
+        await expect(summary).toBeVisible();
         await summary.focus();
         await page.keyboard.press('Enter');
         const panel = page.locator('details').filter({ has: summary });

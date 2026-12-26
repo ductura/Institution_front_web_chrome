@@ -1,6 +1,7 @@
 .brief { display: none; }
 @media screen and (max-width: 640px) {
   .brief {
+    display: block;
     min-width: 0;
     color: var(--ink);
     font: 400 14px/1.45 var(--ff-ui);
