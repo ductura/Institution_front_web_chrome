@@ -11,6 +11,7 @@ import { PlanWindow } from "./mentor-windows/PlanWindow";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import { requestCommentMore } from "../comments/comment-more";
+import { PanelRow } from "./PanelRow";
 import { StudentPanelIcon } from "./StudentPanelIcon";
 import "./right-panel.css";
 
@@ -76,9 +77,7 @@ export function MentorTab({ children, onOpenPlan, canAsk = true }: { children: R
     <div className="mentor-tab__threads">{children}</div>
     <div className="mentor-tab__group" role="group" aria-label={w.withMentor}>
       <p className="mentor-tab__title">{w.withMentor}</p>
-      {onOpenPlan && <button type="button" className="mentor-tab__row mentor-tab__plan" aria-haspopup="dialog" onClick={() => setPlanOpen(true)} title={m.planOpen}>
-        <StudentPanelIcon name="plan" /><span>{m.plan}</span>{!counts.failed && <b>{counts.open}</b>}<StudentPanelIcon name="go" size={16} />
-      </button>}
+      {onOpenPlan && <PanelRow icon="plan" name={m.plan} count={counts.failed ? undefined : counts.open} title={m.planOpen} onClick={() => setPlanOpen(true)} />}
       <button type="button" className="mentor-tab__row mentor-tab__consult" onClick={() => consult("slots")}>
         <StudentPanelIcon name="people" /><span>{w.consult.title}</span><StudentPanelIcon name="go" size={16} />
       </button>

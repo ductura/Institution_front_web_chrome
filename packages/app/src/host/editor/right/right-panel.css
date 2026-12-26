@@ -75,7 +75,7 @@
 :is(.mentor-tab__row, [data-mentor-rows] > button) > svg { flex: none; color: var(--ink-3); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
 :is(.mentor-tab__row, [data-mentor-rows] > button):hover > svg:last-child { transform: translateX(3px); }
 :is(.mentor-tab__row, [data-mentor-rows] > button) > span { flex: 1; min-inline-size: 0; }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__row b,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
   min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 .775rem var(--ff-ui);
   background: color-mix(in srgb, currentColor 8%, transparent);

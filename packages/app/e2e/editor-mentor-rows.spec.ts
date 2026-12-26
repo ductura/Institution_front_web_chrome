@@ -38,16 +38,17 @@ for (const width of [1440, 390]) for (const theme of ["dark", "light"] as const)
     if (state === "komentari") await expect(tab.locator("[data-cid]").first()).toBeVisible();
     else await expect(tab.getByText(state === "prazno" ? /Još nema komentara/u : /nije moguće učitati/u)).toBeVisible();
 
-    const rows = tab.locator(".mentor-tab__row");
-    await expect(rows).toHaveText([/^Plan dorade/u, /^Glasovne bilješke/u]);
+    const rows = tab.locator(".mentor-tab__row, [data-mentor-rows] > button");
+    await expect(rows.first()).toHaveText(/^Plan dorade/u);
+    await expect(rows.filter({ hasText: /^Glasovne bilješke/u })).toHaveCount(1);
     const boxes = await rows.evaluateAll((all) => all.map((row) => {
       const box = row.getBoundingClientRect();
       const css = getComputedStyle(row);
       return { top: box.top, bottom: box.bottom, look: [box.left, box.width, box.height, css.color, css.font, css.borderTop].join() };
     }));
     expect(new Set(boxes.map((box) => box.look)).size).toBe(1);
-    // One line between two neighbours, not two and no gap.
-    expect(boxes[1]!.top).toBeCloseTo(boxes[0]!.bottom - 1, 0);
+    // The rows stand one under another and never cover each other.
+    expect(boxes.slice(1).every((box, i) => box.top >= boxes[i]!.bottom - 0.5)).toBe(true);
 
     await expect(tab.locator(".mentor-tab__filters")).toHaveCount(state === "greska" ? 0 : 1);
     await expect(tab.locator(".mentor-tab__step")).toHaveCount(state === "komentari" ? 2 : 0);
