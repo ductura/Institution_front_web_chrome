@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { FAKE_VERSIONS, fakeTimeMachinePort } from "./fake-port";
-import type { TimeMachinePort } from "./model";
+import type { TimeMachinePort, VersionRead, VersionsRead } from "./model";
 import { timeMachineMessages as text } from "./messages.hr";
 import VersionHistory from "./VersionHistory";
 
@@ -34,7 +34,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     expect(buttons[1]!.getAttribute("aria-current")).toBe("true");
     expect(buttons[1]!.hasAttribute("aria-pressed")).toBe(false);
     expect(buttons[0]!.hasAttribute("aria-current")).toBe(false);
-    expect(el.querySelectorAll("input, textarea, select, [contenteditable]")).toHaveLength(0);
+    expect(article.querySelectorAll("input, textarea, select, [contenteditable]")).toHaveLength(0);
   });
 
   it("says so when the work has no saved version", async () => {
@@ -138,5 +138,97 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     const el = await mount(withVersion(async (_id, revision) => ({ kind: "ready" as const, revision, document })));
     await click(el, 0);
     expect([...el.querySelectorAll("article h4, article h5, article h6")].map((h) => `${h.tagName}:${h.textContent}`)).toEqual(["H4:Prvi", "H5:Drugi", "H6:Treći"]);
+  });
+});
+
+describe("older versions and local days", () => {
+  const versions = async () => ({ kind: "ready" as const, versions: [{ ...FAKE_VERSIONS[0]!, savedMinute: "2026-11-21T09:00:00.000Z" }], more: true });
+  const button = (el: HTMLElement) => [...el.querySelectorAll("button")].find(b => b.textContent === text.historyLoadOlder)!;
+  const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("li button")];
+  const click = async (control: HTMLButtonElement) => act(async () => { control.click(); });
+  const chooseDay = async (el: HTMLElement, value: string) => act(async () => {
+    const select = el.querySelector("select")!;
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const doc = (revision: number, label: string) => ({
+    kind: "ready" as const, revision, document: JSON.stringify({ nodes: [{ type: "paragraph", children: [{ type: "text", text: label }] }] }),
+  });
+
+  it("uses the last loaded revision even when filtered and keeps both kinds across Zagreb midnight", async () => {
+    const cursors: number[] = [];
+    const el = await mount({ ...fakeTimeMachinePort(), versions, older: async (_id, before) => {
+      cursors.push(before);
+      return before === 3 ? { kind: "ready", more: true, versions: [
+        { revision: 2, kind: "submission", savedMinute: "2026-11-19T23:00:00.000Z" },
+        { revision: 2, kind: "checkpoint", savedMinute: "2026-11-19T22:59:00.000Z" },
+      ] } : { kind: "ready", versions: FAKE_VERSIONS.slice(2) };
+    } });
+    await click(button(el));
+    expect(rows(el)).toHaveLength(3);
+    await click(rows(el)[2]!);
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toContain("Verzija 2");
+    expect(el.querySelectorAll("[aria-current=true]")).toHaveLength(1);
+    await chooseDay(el, "20.11.2026.");
+    expect(el.querySelector("article")).toBeNull();
+    expect(rows(el).map(row => row.textContent)).toEqual([expect.stringContaining("Predaja 2")]);
+    await chooseDay(el, "21.11.2026.");
+    expect(rows(el).map(row => row.textContent)).toEqual([expect.stringContaining("Verzija 3")]);
+    expect(el.textContent).toContain(text.historyOlder);
+    await click(button(el));
+    expect(cursors).toEqual([3, 2]);
+    expect(el.textContent).not.toContain(text.historyOlder);
+    expect(el.querySelector("select")?.value).toBe("21.11.2026.");
+    await chooseDay(el, "18.11.2026.");
+    expect(rows(el)).toHaveLength(1);
+    expect(rows(el)[0]?.textContent).toContain("Verzija 1");
+  });
+
+  it("keeps the selection on failure and clears it on a signed-out retry", async () => {
+    let calls = 0;
+    const el = await mount({ ...fakeTimeMachinePort(), versions, older: async () => {
+      if (++calls === 1) throw new Error("offline");
+      return { kind: "signedOut" };
+    } });
+    await click(rows(el)[0]!);
+    await click(button(el));
+    expect(el.textContent).toContain(text.historyOlderFailed);
+    expect(el.querySelector("article")).not.toBeNull();
+    await click(button(el));
+    expect(el.textContent).toBe(text.signedOut);
+  });
+
+  it("ignores an older page that arrives after a version read ended the session", async () => {
+    let finish!: (value: VersionsRead) => void;
+    const el = await mount({ ...fakeTimeMachinePort(), versions, older: () => new Promise(resolve => { finish = resolve; }),
+      version: async () => ({ kind: "signedOut" }) });
+    await click(button(el));
+    await click(rows(el)[0]!);
+    await act(async () => finish({ kind: "ready", versions: FAKE_VERSIONS.slice(1) }));
+    expect(el.textContent).toBe(text.signedOut);
+  });
+
+  it("ignores responses after switching documents or choosing the same revision again", async () => {
+    const pending: ((value: VersionRead) => void)[] = [];
+    let finish!: (value: VersionsRead) => void;
+    const port: TimeMachinePort = { ...fakeTimeMachinePort(), versions, older: () => new Promise(resolve => { finish = resolve; }),
+      version: () => new Promise(resolve => pending.push(resolve)) };
+    const el = document.createElement("div");
+    const root = createRoot(el);
+    const show = (documentId: string) => act(async () => { root.render(createElement(VersionHistory, { documentId, port })); });
+    await show("A");
+    await click(rows(el)[0]!);
+    await click(button(el));
+    await show("B");
+    await click(rows(el)[0]!);
+    await click(rows(el)[0]!);
+    await act(async () => pending[2]!(doc(3, "Odabrani tekst")));
+    await act(async () => {
+      pending[1]!(doc(3, "Stari odgovor"));
+      pending[0]!(doc(3, "Drugi rad"));
+      finish({ kind: "signedOut" });
+    });
+    expect(el.querySelector("article")?.textContent).toContain("Odabrani tekst");
+    act(() => root.unmount());
   });
 });
