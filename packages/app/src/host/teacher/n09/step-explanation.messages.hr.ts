@@ -1,0 +1,23 @@
+export const stepExplanationHr = {
+  title: (n: number) => "Objašnjenje uz promjenu " + n,
+  field: "Vaše objašnjenje",
+  save: "Spremi objašnjenje",
+  change: "Dopuni objašnjenje",
+  cancel: "Odustani",
+  earlier: "Ranija objašnjenja",
+  notice: "Objašnjenje je dobrovoljno. Čitaju ga nastavnici s pristupom radu. Nakon dopune raniji tekst ostaje u zapisu.",
+  when: "Ovo je studentovo objašnjenje ove promjene. Može biti dodano i nakon predaje.",
+  saved: "Objašnjenje je spremljeno na poslužitelju.",
+  loading: "Učitavam objašnjenja…",
+  unavailable: "Nije moguće pročitati objašnjenja.",
+  refresh: "Ponovno učitaj objašnjenja",
+  conflict: "Objašnjenje se promijenilo u drugoj kartici. Usporedite svoj unos s novim tekstom prije spremanja.",
+  invalid: "Unesite od 1 do 1000 znakova.",
+  failed: "Spremanje nije potvrđeno. Provjerite zapis prije ponovnog slanja.",
+  denied: "Nemate pristup objašnjenjima ovog rada.",
+  ended: "Prijava je završila.",
+  context: {
+    own_notes: "Vlastite bilješke", dictated: "Diktiranje", own_earlier_text: "Vlastiti raniji tekst",
+    moved_within_work: "Premještanje unutar rada", other: "Drugo",
+  },
+} as const;
