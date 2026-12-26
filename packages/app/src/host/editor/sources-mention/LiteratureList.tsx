@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
+import { Button, Checkbox, Chip, Dialog, SearchableList, SourceForm, type SourceDraft } from "@ductura/ui";
 import type { Transaction } from "@tiptap/pm/state";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -22,6 +22,8 @@ import { announceSource, EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST, SYNC_SOURC
 import { sourcesMentionHr as t } from "./messages.hr";
 import { readLocally } from "../quick-citation/read-entry";
 import { bibSources } from "../bibliography/student/bibliography-model";
+import { AttachedPdfReader } from "../pdf-reader/PdfReaderHost";
+import { useSourcePdfs } from "./use-source-pdfs";
 import { PdfSourcePreview } from "../bibliography/import/PdfSourcePreview";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
@@ -36,7 +38,7 @@ import { listsStartWholeWork } from "@/components/editor/layout-prefs/preference
 import { firstField } from "@/components/editor/ogl-modal/first-field";
 
 type Doc = NonNullable<ReturnType<typeof useLocalEditor>>["state"]["doc"];
-type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new"; pdfQuery?: string } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
+type Open = { kind: "link" | "add"; pos: number } | { kind: "cite"; id: string } | { kind: "new"; pdf?: { query: string; file: File; attach: boolean } } | { kind: "import" } | { kind: "sync" } | { kind: "edit"; id: string; draft: SourceDraft } | null;
 type Notice = { alert: boolean; text: string } | null;
 
 /** The document, read again once typing pauses: the list walks and serialises the whole work (Daniel 7. 12.: letters lagged). */
@@ -68,6 +70,9 @@ export function LiteratureList({ assignmentId, sync }: {
   const doc = useDoc();
   const anchor = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Open>(null);
+  const pdfs = useSourcePdfs(editor, signedOut);
+  // A file chosen for one work must not follow the next editor or sign-in.
+  useEffect(() => { setOpen(null); }, [editor, signedOut]);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
@@ -130,6 +135,8 @@ export function LiteratureList({ assignmentId, sync }: {
   };
 
   const edited = open?.kind === "edit" ? items.find((item) => item.id === open.id) : undefined;
+  const attachment = edited && pdfs.get(edited.id);
+  const attachedSource = attachment && choices.find((source) => source.id === edited?.id);
   // A cited source asks once more before it goes; the first click leaves the window open.
   const removeButton = (item: { readonly id: string; readonly entry: string }, done: () => void) => {
     const count = citationCount(doc, item.id);
@@ -194,7 +201,7 @@ export function LiteratureList({ assignmentId, sync }: {
     <p role={notice?.alert ? "alert" : "status"}>{notice?.text ?? ""}</p>
     {/* Uredjivac-paneli: the work on the whole list, under it. A work that is only read keeps "Uskladi literaturu": its window
         also shows the state of the list. */}
-    {editable && <PdfSourcePreview choose={(pdfQuery) => setOpen({ kind: "new", pdfQuery })} />}
+    {editable && <PdfSourcePreview choose={(query, file) => setOpen({ kind: "new", pdf: { query, file, attach: true } })} />}
     {(editable || sync) && <div data-ogl=""><Group title={t.manage}>
       {sync && <Entry icon="Library" title={t.syncSources} onClick={() => setOpen({ kind: "sync" })} />}
       {editable && <Entry icon="FileUp" title={t.importSources} onClick={() => setOpen({ kind: "import" })} />}
@@ -212,10 +219,25 @@ export function LiteratureList({ assignmentId, sync }: {
       }} />}
     </Dialog>
     <Dialog sheet wide initialFocus={firstField} open={open?.kind === "new"} title={t.quickTitle} onClose={close}>
-      {open?.kind === "new" && <QuickSource auto={!open.pdfQuery} initialIdentifier={open.pdfQuery} readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
+      {open?.kind === "new" && <QuickSource auto={!open.pdf} initialIdentifier={open.pdf?.query}
+        attachment={open.pdf && <Checkbox label={t.attachPdf(open.pdf.file.name)} hint={t.localPdf}
+          checked={open.pdf.attach} disabled={!editable} onChange={(event) => {
+            if (open.pdf) setOpen({ ...open, pdf: { ...open.pdf, attach: event.currentTarget.checked } });
+          }} />}
+        readLocally={readLocally} disabled={!editable} lookup={lookup} search={search} onClose={close} onSubmit={(draft) => {
         close();
         const id = crypto.randomUUID();
-        if (apply(() => addSourceTransaction(editor.state, draft, id), t.added)) announceSource(id);
+        if (!apply(() => addSourceTransaction(editor.state, draft, id), t.added)) return;
+        // A transaction filter may have rejected the source after dispatch.
+        if (!documentSources({ attrs: { sources: editor.state.doc.attrs.sources } }).some((s) => s.id === id)) {
+          setNotice({ alert: true, text: t.addFailed });
+          return;
+        }
+        if (open.pdf?.attach) {
+          pdfs.attach(id, open.pdf.file);
+          setNotice({ alert: false, text: t.pdfAdded });
+        }
+        announceSource(id);
       }} />}
     </Dialog>
     <Dialog sheet open={open?.kind === "import"} title={t.importSources} onClose={close}>
@@ -254,6 +276,13 @@ export function LiteratureList({ assignmentId, sync }: {
           apply(() => editSourceTransaction(editor.state, open.id, draft), t.saved);
         }} />}
       {edited && <div className={styles.under}>
+        {attachment && attachedSource && <>
+          <AttachedPdfReader file={attachment} source={attachedSource} />
+          <Button tone="quiet" onClick={() => {
+            pdfs.detach(edited.id);
+            setNotice({ alert: false, text: t.pdfDetached });
+          }}>{t.detachPdf}</Button>
+        </>}
         {extras.row?.(edited.id)}
         {confirm === edited.id && <p role="status">{t.removeConfirm(citationCount(doc, edited.id))}</p>}
         {editable && removeButton(edited, close)}

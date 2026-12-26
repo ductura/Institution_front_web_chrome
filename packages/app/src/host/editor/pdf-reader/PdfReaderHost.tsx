@@ -46,7 +46,26 @@ export function PdfReaderHost({ supported, ...props }: Props & { supported: bool
   </Details>;
 }
 
-function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, asked }: Props & { asked: PdfOpenRequest | null }) {
+type AttachedProps = { file: File; source: ProofSource; open?: Opener };
+
+export function AttachedPdfReader(props: AttachedProps) {
+  const [opened, setOpened] = useState<{ file: File; sourceId: string } | null>(null);
+  const expanded = opened?.file === props.file && opened.sourceId === props.source.id;
+  if (opened && !expanded) setOpened(null);
+  return <Details summary={t.attachedTitle} open={expanded}
+    onToggle={(event) => setOpened(event.currentTarget.open ? { file: props.file, sourceId: props.source.id } : null)}>
+    {expanded && <Reader {...props} onClose={() => setOpened(null)} />}
+  </Details>;
+}
+
+type ReaderProps = (Props & { asked: PdfOpenRequest | null }) | (AttachedProps & { onClose: () => void });
+
+function Reader(props: ReaderProps) {
+  const { open = openWithPdfJs } = props;
+  const attached = "file" in props;
+  const file = attached ? props.file : null;
+  const asked = attached ? null : props.asked;
+  const sources = attached ? [props.source] : props.sources;
   const [pdf, setPdf] = useState<PdfPages | null>(null);
   const [state, setState] = useState<"idle" | "opening" | "failed" | "notPdf" | "tooBig">("idle");
   const [n, setN] = useState(1);
@@ -112,7 +131,9 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, 
     setState("opening");
     setMessage(null);
     try {
-      const next = await open(await file.arrayBuffer());
+      const bytes = await file.arrayBuffer();
+      if (attached && mine !== request.current) return;
+      const next = await open(bytes);
       // A later pick, a closed PDF or an unmounted reader made this result stale: close it, keep the current one.
       if (mine !== request.current) { void next.close(); return; }
       await pdfRef.current?.close();
@@ -141,18 +162,20 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, 
     setMessage(null);
   };
   useEffect(() => {
+    if (file) { void load(file, 1, null); return; }
     if (!asked) return;
     content.current?.scrollIntoView?.({ block: "nearest" });
     content.current?.focus({ preventScroll: true });
     if (pdfRef.current && openKey.current === asked.key) go(asked.page);
     else void load(asked.file, asked.page, asked.key);
     // Only a new request moves the reader; `go` and `load` change with every render.
-  }, [asked]);
+  }, [asked, file]);
 
   const close = () => { request.current += 1; openKey.current = null; setState("idle"); void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
 
   const save = async (insert: boolean) => {
-    if (busy || !current) return;
+    if (attached || busy || !current) return;
+    const { documentId, editor, canInsert } = props;
     const sel = window.getSelection();
     const box = layer.current;
     // Every selected range must lie wholly inside the text layer of the page that is shown.
@@ -187,17 +210,19 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, 
   const noPage = checkPage(citePage).kind === "missing";
 
   return <div ref={content} tabIndex={-1} className={styles.content}>
-    <p>{t.intro}</p>
-    <label className={styles.file}>
-      <span>{t.pickFile}</span>
-      <input type="file" accept="application/pdf,.pdf" onChange={(e) => void choose(e)} />
-    </label>
+    {attached ? <p>{props.source.label}</p> : <>
+      <p>{t.intro}</p>
+      <label className={styles.file}>
+        <span>{t.pickFile}</span>
+        <input type="file" accept="application/pdf,.pdf" onChange={(e) => void choose(e)} />
+      </label>
+    </>}
     {state === "opening" && <p role="status">{t.opening}</p>}
     {(state === "failed" || state === "notPdf" || state === "tooBig") && <p role="alert">{t[state === "failed" ? "openFailed" : state]}</p>}
     {pdf && <>
-      <Select label={t.source} placeholder={t.sourcePlaceholder} value={sourceId} busy={busy}
+      {!attached && <Select label={t.source} placeholder={t.sourcePlaceholder} value={sourceId} busy={busy}
         options={sources.map((s) => ({ value: s.id, label: s.label }))}
-        onChange={(event) => { setSourceId(event.currentTarget.value); setMessage(null); }} />
+        onChange={(event) => { setSourceId(event.currentTarget.value); setMessage(null); }} />}
       <div className={styles.nav}>
         <Button tone="quiet" disabled={n <= 1} onClick={() => go(n - 1)} aria-label={t.prev}>‹</Button>
         <TextField label={t.pdfPage} value={String(n)} inputMode="numeric"
@@ -220,17 +245,19 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs, 
         </div>
       </div></div>}
       {shown && !hasText && <p role="status">{t.scanPage}</p>}
-      <TextField label={t.citePage} value={citePage} maxLength={80} onChange={(e) => { setCitePage(e.currentTarget.value); setMessage(null); }} />
-      <small>{t.citePageHint}</small>
-      {noPage && <div>
-        <p role="status">{t.noPage}</p>
-        <Button tone="quiet" onClick={() => requestPanel("review")}>{t.openChecks}</Button>
-      </div>}
-      <div className={styles.actions}>
-        <Button disabled={busy || !current} onClick={() => void save(false)}>{t.saveNote}</Button>
-        <Button disabled={busy || !current || !canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
-        <Button tone="quiet" onClick={close}>{t.close}</Button>
-      </div>
+      {attached ? <Button tone="quiet" onClick={props.onClose}>{t.close}</Button> : <>
+        <TextField label={t.citePage} value={citePage} maxLength={80} onChange={(e) => { setCitePage(e.currentTarget.value); setMessage(null); }} />
+        <small>{t.citePageHint}</small>
+        {noPage && <div>
+          <p role="status">{t.noPage}</p>
+          <Button tone="quiet" onClick={() => requestPanel("review")}>{t.openChecks}</Button>
+        </div>}
+        <div className={styles.actions}>
+          <Button disabled={busy || !current} onClick={() => void save(false)}>{t.saveNote}</Button>
+          <Button disabled={busy || !current || !props.canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
+          <Button tone="quiet" onClick={close}>{t.close}</Button>
+        </div>
+      </>}
     </>}
     {message && <p role={message === "saved" || message === "inserted" ? "status" : "alert"}>{t[message]}</p>}
   </div>;

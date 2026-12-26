@@ -12,10 +12,10 @@ async function open(bytes: ArrayBuffer, signal: AbortSignal) {
   return openPdf(bytes);
 }
 
-export function PdfSourcePreview({ choose }: { choose: (value: string) => void }) {
+export function PdfSourcePreview({ choose }: { choose: (value: string, file: File) => void }) {
   const id = useId();
   const active = useRef<AbortController | null>(null);
-  const [choices, setChoices] = useState<PdfChoice[]>([]);
+  const [preview, setPreview] = useState<{ file: File; choices: PdfChoice[] } | null>(null);
   const [picker, setPicker] = useState(0);
   const [message, setMessage] = useState("");
   useEffect(() => () => active.current?.abort(), []);
@@ -24,22 +24,24 @@ export function PdfSourcePreview({ choose }: { choose: (value: string) => void }
     if (resetPicker) setPicker((n) => n + 1);
     active.current?.abort();
     active.current = null;
-    setChoices([]);
+    setPreview(null);
     setMessage("");
   }
 
   async function read(files: FileList, drop = false) {
     clear(drop);
     if (files.length !== 1) return setMessage(t.pdfOne);
+    // The drop store and picker may be cleared while the reader is loading.
+    const file = files[0]!;
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
     setMessage(reader.opening);
     try {
-      const result = await inspectPdf(files[0]!, (bytes) => open(bytes, signal), signal);
+      const result = await inspectPdf(file, (bytes) => open(bytes, signal), signal);
       if (signal.aborted) return;
       if (typeof result === "string") return setMessage(reader[result]);
-      setChoices(result);
+      if (result.length) setPreview({ file, choices: result });
       setMessage(result.length ? t.pdfCheck : t.pdfMissing);
     } catch {
       if (!signal.aborted) setMessage(reader.openFailed);
@@ -65,10 +67,10 @@ export function PdfSourcePreview({ choose }: { choose: (value: string) => void }
         event.currentTarget.value = "";
       }} />
       <p role="status">{message}</p>
-      {choices.map(({ kind, value }) => <div key={kind + value}>
+      {preview?.choices.map(({ kind, value }) => <div key={kind + value}>
         <p>{value}</p>
         <Button tone="quiet" aria-label={kind === "doi" ? `${t.pdfUseDoi} ${value}` : undefined}
-          onClick={() => { clear(); choose(value); }}>
+          onClick={() => { clear(); choose(value, preview.file); }}>
           {kind === "title" ? t.pdfUseTitle : t.pdfUseDoi}
         </Button>
       </div>)}

@@ -128,3 +128,56 @@ it("closes a reader that finishes opening after unmount without extracting any d
     host.remove();
   }
 });
+
+it.each([
+  { action: t.pdfUseTitle, expected: "Novi naslov", drop: false },
+  { action: t.pdfUseDoi, expected: "10.1234/novi", drop: true },
+])("passes the exact local file only when choosing $action", async ({ action, expected, drop }) => {
+  const host = document.body.appendChild(document.createElement("section"));
+  const root = createRoot(host);
+  const choose = vi.fn();
+  const makeFile = (name: string) => {
+    const bytes = new TextEncoder().encode("%PDF-1.6 " + name).buffer;
+    const file = new File([bytes], "primjer.pdf", { type: "application/pdf" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => bytes });
+    return file;
+  };
+  const old = makeFile("stari");
+  const latest = makeFile("novi");
+  const pdf = { title: async () => "Novi naslov", text: async () => [{ str: "10.1234/novi" }], close: vi.fn() };
+  openPdf.mockReset().mockResolvedValueOnce({ ...pdf, title: async () => "Stari naslov" }).mockResolvedValueOnce(pdf);
+  try {
+    await act(async () => root.render(createElement(PdfSourcePreview, { choose })));
+    const details = host.querySelector("details")!;
+    const pick = (file: File, byDrop: boolean) => act(async () => {
+      const files = [file];
+      if (byDrop) {
+        const event = new Event("drop", { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "dataTransfer", { value: { files } });
+        details.dispatchEvent(event);
+      } else {
+        const input = details.querySelector("input")!;
+        Object.defineProperty(input, "files", { value: files });
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      // The drop store or picker can be emptied as soon as the event returns.
+      files.length = 0;
+    });
+    const button = (label: string) => [...details.querySelectorAll("button")].find((item) => item.textContent === label);
+    await pick(old, true);
+    expect(details.textContent).toContain("Stari naslov");
+    await act(async () => button(t.pdfClear)!.click());
+    expect(button(action)).toBeUndefined();
+    await pick(latest, drop);
+    expect(choose).not.toHaveBeenCalled();
+    await act(async () => button(action)!.click());
+    expect(choose).toHaveBeenCalledOnce();
+    expect(choose.mock.calls[0]![0]).toBe(expected);
+    expect(choose.mock.calls[0]![1]).toBe(latest);
+    expect(button(action)).toBeUndefined();
+    expect(details.textContent).not.toContain("Novi naslov");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

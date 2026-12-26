@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, SourceForm, TextField, type SourceDraft, type SourceFormAction } from "@ductura/ui";
 
 import { scanBarcode } from "./barcode";
@@ -12,6 +12,7 @@ import styles from "./QuickSource.module.css";
 export type QuickSourceProps = {
   onClose: () => void;
   onSubmit: (source: SourceDraft, action: SourceFormAction) => void;
+  attachment?: ReactNode;
   allowCite?: boolean;
   disabled?: boolean;
   lookup?: SourceLookup;
@@ -41,7 +42,7 @@ const lookupError = { limited: t.limited, invalid: t.invalid, not_found: t.notFo
 const scanError = { unsupported: t.scanUnsupported, none: t.scanNone, failed: t.scanFailed };
 
 /** Quick source (E§3.3): fill the same bibliography form by hand, by lookup or from a book's ISBN barcode. */
-export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, search, initialIdentifier = "", onIdentifierChange, prefill, readLocally, auto = false }: QuickSourceProps) {
+export function QuickSource({ attachment, onClose, onSubmit, allowCite, disabled, lookup, search, initialIdentifier = "", onIdentifierChange, prefill, readLocally, auto = false }: QuickSourceProps) {
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [operation, setOperation] = useState<"scan" | "lookup" | null>(null);
   const [result, setResult] = useState<{ text: string; error: boolean } | null>(null);
@@ -169,6 +170,7 @@ export function QuickSource({ onClose, onSubmit, allowCite, disabled, lookup, se
           </ul>
         )}
       </form>
+      {attachment}
       <div onInput={() => { byHand.current = true; stopWaiting(); }}>
         <SourceForm key={draft?.key ?? "manual"} open embedded initial={draft?.source}
           allowCite={allowCite} disabled={disabled} onClose={onClose} onSubmit={onSubmit} />
