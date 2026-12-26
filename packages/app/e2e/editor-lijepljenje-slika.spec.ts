@@ -102,6 +102,9 @@ test("a paste from Word keeps its paragraphs and bold and drops the Word junk", 
   expect(markup).not.toMatch(/mso-|o:p|font-family:Calibri|line-height:107%/u);
   // The paste crosses two blocks, so "Zalijepljeno. Što je ovo?" is not offered (it asks only about one block).
   await expect(page.locator("[data-paste-what]")).toHaveCount(0);
+  // Writing goes on behind the pasted text, not at the start of the next paragraph.
+  await page.keyboard.type(" Nastavak");
+  await expect(editor.locator("p", { hasText: "Drugi ogledni odlomak o brašnu." })).toContainText(/brašnu\.\s*Nastavak$/u);
 });
 
 // ED-LIJEPLJENJE-TABLICA-GUBI-TEKST: only the first table of such a paste arrived and the rest was lost without a word.
