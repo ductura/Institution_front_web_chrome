@@ -90,8 +90,6 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // Validate the submission selected in the return dialog with the extract until the package supports it.
   "work.return-for-revision.post",
-  // STE-KOD-2: the package's code bodies name no `parentId` (SRV #2053); the extract's routes take it.
-  "student.qual-codes.post", "student.qual-code.patch",
   // The published comment bank predates category. The server extract checks both names and explicit null.
   "teacher.comment-bank.post", "teacher.comment-bank-entry.put",
   // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
