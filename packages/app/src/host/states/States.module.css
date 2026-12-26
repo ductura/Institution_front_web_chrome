@@ -3,47 +3,37 @@
  * could not read, may not be shown or does not exist. Colours and radius come from the tokens.
  */
 
-/* A2: "nije dostupno / nije moguće učitati": an edge in the error colour, no fill. */
+/* A2: one calm row in the text: the sentence, and beside it (on a narrow screen under it) the action. No frame, no fill. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  font-family: var(--ff-ui);
+}
+
+.says {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+/* Without an action: a form or a save that failed. */
 .alert {
-  border: 1px solid var(--color-error);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  background: none;
+  overflow-wrap: anywhere;
   color: var(--color-error);
   font-family: var(--ff-ui);
 }
 
-.alert > * {
+.alert > p,
+.says > p {
+  display: inline;
   margin: 0;
 }
 
-.alert > * + * {
-  margin-top: 4px;
-}
-
 .title {
+  margin-inline-end: 0.35em;
   font-weight: 600;
-}
-
-/* "Pokušaj ponovno" under the frame: an underlined accent link, not an outlined button. */
-.retry {
-  margin: 8px 0 0;
-}
-
-.link {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  font: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 /* A3: 403 and 404 are not a read error: a heading and the way back, no error colour. */

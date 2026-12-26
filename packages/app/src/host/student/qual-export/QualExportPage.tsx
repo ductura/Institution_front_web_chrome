@@ -11,7 +11,7 @@ import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { LookPage } from "../look/Look";
 import look from "../look/look.module.css";
-import { RuledTable } from "../study/RuledTable";
+import { RuledTable } from "../../shared/ruled-table/RuledTable";
 import study from "../study/study.module.css";
 import styles from "./QualExportPage.module.css";
 import { qualExportText as t } from "./messages.hr";

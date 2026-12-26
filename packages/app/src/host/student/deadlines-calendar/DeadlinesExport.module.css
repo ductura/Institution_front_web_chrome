@@ -27,3 +27,11 @@
   .sheet { padding: 24px 20px 28px; }
   .choice > button { width: 100%; }
 }
+/* The two ways on from this page are text with an arrow; on a phone the header's way back is the only one. */
+.ways { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.way { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--ink); font: 550 14.5px/1.4 var(--ff-ui); text-decoration: none; }
+.way:hover { text-decoration: underline; text-underline-offset: .25em; }
+.way svg { color: var(--accent); font-size: 16px; }
+@media (max-width: 640.98px) {
+  .page > div > div > a:first-child { display: none; }
+}

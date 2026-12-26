@@ -2,9 +2,13 @@
 // "imported_file", never `unknown_input`. The three ways in (a file, the notebook, pasted text) share this one call.
 import type { Content, Editor } from "@tiptap/core";
 
-import { appChange } from "@/components/editor/origin/origin-tracker";
+import { asOrdinaryImport } from "@/editor";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 
 /** Puts `content` at the end of the work as imported text; false when the editor refuses it. */
 export function insertImported(editor: Editor, content: Content): boolean {
-  return editor.chain().command(appChange("imported_file")).focus("end").insertContent(content).run();
+  return editor.chain().focus("end").insertContent(content).command(({ tr }) => {
+    if (tr.docChanged) asAppChange(asOrdinaryImport(tr), "imported_file");
+    return true;
+  }).run();
 }

@@ -11,13 +11,17 @@ import { panelMessages as pm } from "./panel.messages.hr";
 import type { SessionSpan } from "./model";
 import type { Histories } from "./video";
 import type { FinishedWork } from "./event-facts";
+import { rowEvidence } from "./made/session-panel";
+import { eventMessages } from "./event.messages.hr";
 import { EventFacts } from "./EventFacts";
+import { StepExplanation } from "./StepExplanation";
 import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
 import css from "./Explore.module.css";
 
 type Props = {
   changes: readonly ReplayPlayerChange[];
   histories: Histories;
+  gaps: readonly { beforeIndex: number }[];
   spans: readonly SessionSpan[];
   bookmarks: Bookmarks;
   initial: number;
@@ -46,14 +50,47 @@ function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, afte
   return <>{text.slice(0, start)}{after ? <ins>{delta}</ins> : <del>{delta}</del>}{text.slice(start + delta.length)}</>;
 }
 
-export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
+type View = {
+  query: string;
+  session: string;
+  kind: string;
+  marked: boolean;
+  chosen: number;
+  external: number | null;
+};
+type Edit = "typing" | "sliding";
+const filtersOff = { query: "", session: "", kind: "", marked: false, external: null };
+
+// R-185. ReplayPage keys the player by document and scope. Closing Explore or
+// switching work discards this history, including any text entered in search.
+function useViewHistory(initial: number) {
+  const [history, setHistory] = useState<{ views: View[]; at: number; edit?: Edit }>({
+    views: [{ ...filtersOff, chosen: initial }], at: 0,
+  });
+  const { views, at } = history;
+  const visit = (patch: Partial<View>, mode?: Edit | "follow") => {
+    setHistory(previous => {
+      const current = previous.views[previous.at]!;
+      const next = { ...current, ...patch };
+      if (current.query === next.query && current.kind === next.kind && current.session === next.session &&
+          current.marked === next.marked && current.chosen === next.chosen && current.external === next.external) return previous;
+      // The player can move on its own. Follow it without adding entries or losing the way forward.
+      if (mode === "follow") return { views: previous.views.map((v, i) => i === previous.at ? next : v), at: previous.at };
+      const merge = mode !== undefined && mode === previous.edit;
+      const recent = previous.views.slice(0, previous.at + (merge ? 0 : 1)).slice(-49);
+      return { views: [...recent, next], at: recent.length, edit: mode };
+    });
+  };
+  const endEdit = () => setHistory(h => h.edit ? { views: h.views, at: h.at } : h);
+  const move = (delta: number) => setHistory(h => h.views[h.at + delta] ? { views: h.views, at: h.at + delta } : h);
+  return { view: views[at]!, visit, endEdit, move, back: at > 0, forward: at < views.length - 1 };
+}
+
+export function Explore({ changes, histories, gaps, spans, bookmarks, initial, cursor, searchIndex, work, onSelection, onClose, onOpen }: Props) {
   const texts = useMemo(() => changeTexts(histories), [histories]);
   const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
-  const [query, setQuery] = useState("");
-  const [session, setSession] = useState("");
-  const [kind, setKind] = useState("");
-  const [marked, setMarked] = useState(false);
-  const [chosen, setChosen] = useState(initial);
+  const { view, visit, endEdit, move, back, forward } = useViewHistory(initial);
+  const { query, session, kind, marked, chosen, external } = view;
   const needle = normalizeQuery(query);
   const matches = useMemo(() => {
     const byStep = new Map<number, SearchHit>();
@@ -97,19 +134,16 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
       : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
     return source.filter(g => conditions.every(c => c.keeps(g, g.first)));
   }, [groups, conditions, needle, marked, bookmarks.items, texts, matches]);
-  const [external, setExternal] = useState<number | null>(null);
   const seen = useRef(cursor);
+  const viewAtChange = (index: number) => groupIndexAt(filtered, index) < 0
+    ? { external: index } : { chosen: index, external: null };
   useLayoutEffect(() => {
     if (!cursor || cursor === seen.current) return;
     seen.current = cursor;
-    if (groupIndexAt(filtered, cursor.index) >= 0) {
-      setChosen(cursor.index);
-      setExternal(null);
-    } else setExternal(cursor.index);
-  }, [cursor, filtered]);
-  const pick = (index: number) => { setExternal(null); setChosen(index); };
-  /** A change the filters leave out is still shown, with the note that says so. */
-  const go = (index: number) => { if (groupIndexAt(filtered, index) < 0) setExternal(index); else pick(index); };
+    visit(viewAtChange(cursor.index), "follow");
+  });
+  const pick = (index: number) => visit({ chosen: index, external: null });
+  const go = (index: number) => visit(viewAtChange(index));
   const outside = external === null ? undefined : groups[groupIndexAt(groups, external)];
   const position = groupIndexAt(filtered, chosen);
   const current = outside ?? filtered[Math.max(0, position)];
@@ -135,20 +169,28 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     const target = box.querySelector("ins, del");
     box.scrollTop = target ? target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 : 0;
   }, [step, current]);
-  const reset = () => { setExternal(null); setQuery(""); setSession(""); setKind(""); setMarked(false); };
+  const filter = (patch: Partial<View>, edit?: Edit) => visit({ chosen: step || chosen, external: null, ...patch }, edit);
+  const evidence = (group: ChangeGroup) => {
+    const kind = rowEvidence(changes, group);
+    return kind && <span className={css.evidence} data-evidence={kind}>{eventMessages.level(kind)}</span>;
+  };
   return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
     <div className={css.heading}>
       <h2 id="rp-explore-title" tabIndex={-1}>Pregled promjena</h2>
-      <div className={css.actions}><button type="button" aria-pressed={marked} onClick={() => { setExternal(null); setMarked(!marked); }}>{pm.tabBookmarks} ({bookmarks.items.length})</button>
+      <div className={css.actions}><button type="button" aria-pressed={marked} onClick={() => visit({ external: null, marked: !marked })}>{pm.tabBookmarks} ({bookmarks.items.length})</button>
         <button type="button" onClick={onClose}>Zatvori pregled</button></div>
     </div>
-    <div className={css.filters} onChange={() => { if (step > 0) pick(step); else setExternal(null); }}>
-      <input type="search" aria-label="Pretraži promjene" placeholder="Pretraži uneseni ili obrisani tekst" value={query} onChange={e => setQuery(e.target.value)} />
-      <select aria-label="Filtriraj po sesiji" value={session} onChange={e => setSession(e.target.value)}>
+    {(back || forward) && <div className={css.actions} role="group" aria-label="Povijest pogleda">
+      <button type="button" aria-disabled={!back} onClick={() => move(-1)}>Prethodni pogled</button>
+      <button type="button" aria-disabled={!forward} onClick={() => move(1)}>Sljedeći pogled</button>
+    </div>}
+    <div className={css.filters}>
+      <input type="search" aria-label="Pretraži promjene" placeholder="Pretraži uneseni ili obrisani tekst" value={query} onBlur={endEdit} onChange={e => filter({ query: e.target.value }, "typing")} />
+      <select aria-label="Filtriraj po sesiji" value={session} onChange={e => filter({ session: e.target.value })}>
         <option value="">Sve sesije</option>
         {spans.map(s => <option value={s.number} key={s.number}>{pm.session(s.number)}</option>)}
       </select>
-      <select aria-label="Vrsta promjene" value={kind} onChange={e => setKind(e.target.value)}>
+      <select aria-label="Vrsta promjene" value={kind} onChange={e => filter({ kind: e.target.value })}>
         <option value="">Sve promjene</option>
         {/* The filter holds typed and other added text together, so its name claims neither. */}
         {kinds.map(k => <option value={k} key={k}>{k === "type" ? pm.kindAdded : groupTitle({ kind: k })}</option>)}
@@ -156,10 +198,10 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
     </div>
     <HiddenCount result={hidden} />
     {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
-      <button type="button" onClick={() => setExternal(null)}><u>Vrati rezultate</u></button></p>}
+      <button type="button" onClick={() => visit({ external: null })}><u>Vrati rezultate</u></button></p>}
     {!current ? <div className={css.empty} role="status">
       <p>{marked && !bookmarks.items.length ? pm.bookmarksEmpty : "Nema promjena za odabrane uvjete."}</p>
-      <button type="button" onClick={reset}>Prikaži sve promjene</button>
+      <button type="button" onClick={() => visit(filtersOff)}>Prikaži sve promjene</button>
     </div> : <div className={css.columns}>
       <div className={css.index}>
         <div className={css.list} role="group" aria-label="Rezultati pretrage">
@@ -168,6 +210,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
             <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
             <strong>{groupTitle(g)}</strong>
             <span>{preview(g)}</span>
+            {evidence(g)}
           </button>)}
         </div>
         {filtered.length > batch && <div className={css.pages}>
@@ -194,16 +237,14 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
         </div>
         {current.last > current.first && <div className={css.range}>
           <span>{current.first}</span>
-          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step} onChange={e => {
-            const index = Number(e.target.value);
-            if (outside) go(index);
-            else pick(index);
-          }} />
+          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step}
+            onBlur={endEdit} onPointerUp={endEdit} onChange={e => visit(viewAtChange(Number(e.target.value)), "sliding")} />
           <span>{current.last}</span>
         </div>}
-        <MomentContext groups={groups} histories={histories} step={step} title={groupTitle} onPick={go} />
+        <MomentContext groups={groups} boundaries={gaps} step={step} title={groupTitle} evidence={evidence} onPick={go} />
         {change && <EventFacts change={change} edits={edits} histories={histories} what={groupTitle(current)} work={work}
           session={current.session === null ? null : pm.session(current.session)} onPick={go} />}
+        {change && <StepExplanation step={step} />}
         <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
       </div>
     </div>}

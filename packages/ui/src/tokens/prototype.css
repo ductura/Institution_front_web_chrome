@@ -136,11 +136,8 @@
   --dialog-fill: linear-gradient(165deg, #ffffff14, #ffffff03 38%, #ffffff00);
   --dialog-rim: #ffffff24;
   --dialog-sheen: inset 0 1px 0 #ffffff3d, inset 0 0 40px #ffffff08;
-  /* The light fields behind everything, in the logo's gold and blue. */
-  --ambient:
-    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e38, transparent 70%),
-    radial-gradient(42vw 42vw at 100% 30%, #8fb0e02e, transparent 70%),
-    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
+  /* Nothing lies on the ground: one calm colour on every screen, as in the editor (Daniel 26. 12. 2026., look A). */
+  --ambient: linear-gradient(transparent, transparent);
 }
 
 /* TEMA-1: the sign-in and public home page take the light frame too (globals.css). */
@@ -150,7 +147,7 @@
   --p-ai: #a8642a;
   --p-match: #8a7420;
   --p-imp: #6d55a3;
-  /* Glass on paper: a white fill, a graphite rim and a softer float and ambient. */
+  /* Glass on paper: a white fill, a graphite rim and a softer float. */
   --glass-fill: linear-gradient(180deg, #ffffff66, #ffffff26);
   --glass-rim: #2424221c;
   --glass-sheen: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #2424220a;
@@ -160,10 +157,7 @@
   --dialog-fill: var(--glass-fill);
   --dialog-rim: var(--glass-rim);
   --dialog-sheen: var(--glass-sheen);
-  --ambient:
-    radial-gradient(48vw 48vw at 8% -6%, #c8aa6e24, transparent 70%),
-    radial-gradient(42vw 42vw at 100% 30%, #8fb0e01f, transparent 70%),
-    radial-gradient(38vw 38vw at 45% 110%, #c8aa6e12, transparent 70%);
+  --ambient: linear-gradient(transparent, transparent);
 }
 
 /*
@@ -1252,11 +1246,9 @@ fieldset.plain > legend {
 }
 
 /*
- * Glass for the whole app, VIZ-STAKLO 5/5 (owner decision 25 Nov 2026; Figma
- * ambient 228:260-262 on the ground 6:158). The light fields lie on the ground behind everything (fixed, so
- * they stay put while a page scrolls); the sign-in screen and the public
- * home page keep their own ground. Shells that paint the ground over the
- * body (SideShell, the editor's frame) paint the same fields.
+ * One calm ground for the whole app (Daniel 26. 12. 2026., look A; it replaces the light fields of VIZ-STAKLO 5/5);
+ * the sign-in screen and the public home page keep their own. Shells that paint the ground over the body
+ * (SideShell, the editor's frame) paint the same one.
  */
 body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   background: var(--ambient), var(--ground);

@@ -1,24 +1,73 @@
-/* The invitation to a talk about the work: the questions with their answers, the time and the notes beside them. */
-.lead.lead{margin-top:14px;max-width:70ch;font-size:14.5px;line-height:1.55}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:28px 52px;align-items:start;margin-top:26px}
-.main,.notes{display:grid;gap:12px;overflow-wrap:anywhere}
-.main{gap:0}
-.main>section+section{margin-top:26px}
-.aside{position:sticky;top:18px;display:grid;gap:24px}
-.main .questions{counter-reset:question;margin-top:6px}
-.questions>li{position:relative;padding:18px 0 24px 52px;border-top:1px solid var(--line);counter-increment:question;list-style:none}
-.questions>li:first-child{border-top:0}
-.questions>li::before{content:counter(question);position:absolute;top:16px;left:0;font:500 34px/1 var(--serif);font-variant-numeric:lining-nums}
-.main .question{margin:2px 0 12px;font:500 19px/1.4 var(--head);letter-spacing:-.01em}
-.answer{display:grid;gap:10px;margin-top:12px}
-.answer>button{justify-self:start}
-.main .given{margin:0 0 12px;padding:18px 24px;white-space:pre-wrap}
+/* The talk about the work in the look "A: grafit": the time on top, questions as rows, what was agreed beside them.
+   Colours are the app's tokens; the ground and the shared row belong to the look's base. */
+.page{display:grid;grid-template-columns:minmax(0,1fr);margin-top:18px;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
+.page>p:empty:empty{margin:0}
+.page p{margin:0}
+.slot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:16px 0;border-block:1px solid var(--line)}
+.number{font:400 42px/1 var(--serif);color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
+.slot>div{flex:1;min-width:0}
+.when{font-weight:600}
+.sub{color:var(--ink-3);font-size:13.5px}
+.done{flex:none;color:var(--ink-2);font-size:13.5px;white-space:nowrap}
+
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:56px;align-items:start;margin-top:30px}
+.main{grid-column:1;grid-row:1;min-width:0}
+.side{grid-column:2;grid-row:1;display:grid;gap:30px;padding-left:32px;border-left:1px solid var(--line)}
+.head,.page .head{margin:0 0 4px;color:var(--ink-3);font:600 13px/1.3 var(--ff-ui);letter-spacing:0}
+.empty{padding:14px 0;border-bottom:1px solid var(--line);color:var(--ink-3)}
+
+.questions{counter-reset:question}
+.questions>li{position:relative;padding:8px 0 8px 34px;border-bottom:1px solid var(--line);counter-increment:question;list-style:none}
+.questions>li::before{content:counter(question);position:absolute;top:13px;left:0;color:var(--ink-3);font:400 24px/1 var(--serif)}
+.general{padding:8px 0 8px 34px;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:16px;min-height:44px}
+.row>div{flex:1;min-width:0}
+.page .question{font:500 19px/1.3 var(--serif)}
+.page .given{color:var(--ink-3);font-size:13.5px;white-space:pre-wrap}
+.page .short{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.answer{display:grid;gap:12px;margin:10px 0 8px}
+.answer>button{justify-self:end;box-shadow:none}
+.page .answer textarea:focus-visible{outline:2px solid var(--focus-ring);outline-offset:0;border-color:transparent;box-shadow:none}
+.answer textarea{width:100%;min-height:92px}
+.page .excerpt{margin:0;padding:14px 20px;white-space:pre-wrap;font:400 16px/1.55 var(--serif)}
+
+.item{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:9px 0;border-bottom:1px solid var(--line)}
+.item>div{flex:1;min-width:0}
+.side>p{font-size:13.5px}
+.side strong{font-weight:500}
+
+/* A row's action: text with the desk's gold arrow, no frame. */
+.act{--gold:#dec18a;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:14px;color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer;flex:none}
+:global(:root[data-theme="light"]) .act{--gold:#76551e}
+.act:hover{text-decoration:underline;text-underline-offset:3px}
+.act:disabled{color:var(--ink-3);cursor:default;text-decoration:none}
+.act[data-opens]::after{content:"";flex:none;width:16px;height:16px;background:var(--gold);clip-path:polygon(2px 7.2px,11.8px 7.2px,8.2px 3.6px,9.4px 2.4px,15px 8px,9.4px 13.6px,8.2px 12.4px,11.8px 8.8px,2px 8.8px)}
+.attach input:focus-visible+label{outline:var(--focus-width) solid var(--accent);outline-offset:3px;border-radius:4px}
+.attach input:disabled+label{color:var(--ink-3);cursor:default}
+
+.agreed>ul{list-style:none}
+.agreed>ul>li{padding:6px 0 0;list-style:none}
+.agreed ul ul{list-style:none}
+.step{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:6px 0;border-bottom:1px solid var(--line);list-style:none}
+
+.main .agreed{margin:26px 0 30px}
+.main>p:empty+p:empty+.agreed{margin-top:6px}
+.agreed>ul{list-style:none}
+.agreed>ul>li{padding:14px 0;border-top:1px solid var(--line)}
+.agreed>ul>li:first-child{border-top:0}
+.step{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:5px 0;list-style:none}
 
 @media(max-width:899.98px){
-.desk{grid-template-columns:minmax(0,1fr)}
-.aside{position:static;order:-1}
+.cols{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px}
+.main,.side{grid-column:1;grid-row:auto}
+.side{padding:0;border:0}
 }
 @media(max-width:640.98px){
-.questions>li{padding-left:38px}
-.questions>li::before{font-size:28px}
+.number{font-size:36px}
+.page .question{font-size:18px}
+.questions>li{padding-left:24px}
+.general{padding-left:24px}
+.answer{margin-left:-24px}
 }
+/* On a phone the header already leads back, so the page does not repeat it. */
+@media(max-width:640.98px){div:has(>.page)>a:first-child{display:none}}

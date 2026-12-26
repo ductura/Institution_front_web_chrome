@@ -1,7 +1,8 @@
 // WEB-2113: the student host's own copy of src/components/student/AccessLogView.tsx, on the host catalogue.
+import { useState } from "react";
+
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
 import { LoadAlert } from "../../states/States";
-import { ICONS } from "../look/Look";
 import look from "../look/look.module.css";
 import sheet from "../sheet/sheet.module.css";
 import type { AccessLogDay, AccessLogRow } from "./days";
@@ -13,7 +14,8 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
  * log as the server read it. Each stored opening is one row of five minutes
  * under its Zagreb day, the newest first; nothing is summed, counted or timed
  * (D-274 MQ10, PRODUCT §5 rule 17). A reader without a name pair is shown by
- * role alone. No state of its own: the caller gives it the days of one page (readAccessLogPage).
+ * role alone. The caller gives it the days of one page (readAccessLogPage); the only state is
+ * STE-RP-2's filter, which narrows that page and never the server's log.
  */
 
 const a = t.accessLog;
@@ -45,9 +47,14 @@ export function lastOpening(days: readonly AccessLogDay[]): string | null {
 function Row({ row }: { row: AccessLogRow }) {
   return (
     <li>
+      <div>
+        {readerLabel(row)}
+        <div className={styles.what}>
+          <span>{a.surfaces[row.surface]}</span>
+          <small>{a.explanations[row.surface]}</small>
+        </div>
+      </div>
       <time dateTime={new Date(row.at).toISOString()}>{`${row.from}–${row.to}`}</time>
-      {readerLabel(row)}
-      <span>{a.surfaces[row.surface]}</span>
     </li>
   );
 }
@@ -57,19 +64,37 @@ function Row({ row }: { row: AccessLogRow }) {
  * a continuation, which leads back to the newest days and, when empty, says no
  * older openings exist rather than that the log is empty.
  */
+/** "Samo nastavnik": the course teacher and the seminar group's teacher, not a mentor or another role. */
+export function teacherDays(days: readonly AccessLogDay[]): AccessLogDay[] {
+  return days.map((day) => ({ ...day, entries: day.entries.filter((row) => row.role === "teacher" || row.role === "seminar_teacher") }))
+    .filter((day) => day.entries.length > 0);
+}
+
 export function AccessLogDays({ days, olderHref, newestHref = null }: { days: AccessLogDay[]; olderHref: string | null; newestHref?: string | null }) {
-  const newest = newestHref === null ? null : <a className={look.btn} href={newestHref}>{a.newest}</a>;
+  const [teacherOnly, setTeacherOnly] = useState(false);
+  const newest = newestHref === null ? null : <a className={styles.act} data-opens href={newestHref}>{a.newest}</a>;
   if (days.length === 0) {
     return newest === null ? <p className={look.state}>{a.empty}</p> : <><p className={look.state}>{a.noOlder}</p><p className={sheet.gap}>{newest}</p></>;
   }
+  const shown = teacherOnly ? teacherDays(days) : days;
   return (
     <>
-      {days.map((day) => (
+      <div role="group" aria-label={a.filter} className={`${look.tabs} ${styles.filter}`}>
+        {[false, true].map((only) => (
+          <button key={String(only)} type="button" aria-pressed={teacherOnly === only} onClick={() => setTeacherOnly(only)}>
+            {only ? a.filterTeacher : a.filterAll}
+          </button>
+        ))}
+      </div>
+      {teacherOnly && <p className={`${look.quiet} ${styles.note}`}>{a.filterNote}</p>}
+      {teacherOnly && shown.length === 0 && <p role="status" className={look.state}>{a.noTeacher}</p>}
+      {shown.map((day) => (
         <section key={day.key} className={styles.day}>
-          <h2>
-            <span className={look.sr}>{dayHeading(day)}</span>
-            <span className={sheet.big} aria-hidden="true"><b>{day.day}</b><span><strong>{MONTHS_GENITIVE_HR[day.month - 1]} {day.year}.</strong>{a.weekdays[day.weekday]}</span></span>
-          </h2>
+          <h2 className={look.sr}>{dayHeading(day)}</h2>
+          <p className={styles.date} aria-hidden="true">
+            <b>{day.day}</b>
+            <span>{MONTHS_GENITIVE_HR[day.month - 1]}</span>
+          </p>
           <ul>
             {day.entries.map((row) => <Row key={row.id} row={row} />)}
           </ul>
@@ -78,7 +103,7 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
       {/* Plain links read on the server; the older one carries the cursor of the oldest row shown. */}
       {(olderHref !== null || newest !== null) && (
         <p className={`${sheet.wrap} ${styles.more}`}>
-          {olderHref !== null && <a className={look.btn} href={olderHref}>{a.older}{ICONS.arrow}</a>}
+          {olderHref !== null && <a className={styles.act} data-opens href={olderHref}>{a.older}</a>}
           {newest}
         </p>
       )}
@@ -86,7 +111,7 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
   );
 }
 
-/** S-42: the frame in the error colour with "Pokušaj ponovno" under it (the shared LoadAlert). */
+/** S-42: the frame in the error colour with "Pokušaj ponovno" as a text action in it (the shared LoadAlert). */
 export function AccessLogUnavailable({ onRetry }: { onRetry: () => void }) {
-  return <LoadAlert body={a.unavailable} retry={{ label: a.retry, onRetry }} />;
+  return <LoadAlert body={<>{a.unavailable} <button type="button" className={styles.act} onClick={onRetry}>{a.retry}</button></>} />;
 }
