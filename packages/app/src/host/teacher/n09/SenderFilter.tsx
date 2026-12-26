@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import type { ReplayPlayer, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { ReplaySender, ReplaySenders } from "@/client/replay-senders";
 import replay from "@/components/replay/ReplayView.module.css";
@@ -10,12 +10,13 @@ import { senderFilterMessages as m } from "./sender-filter.messages.hr";
 type Name = ReplaySender["name"];
 type Props = {
   player: Extract<ReplayPlayer, { ok: true }>;
-  senders: ReplaySenders | null | undefined;
+  senders: (ReplaySenders & { names(): readonly Name[] }) | null | undefined;
+  empty?: ReactNode;
   shownOf: (rawIndex: number) => number;
   onOpen: (button: HTMLButtonElement, shownIndex: number) => void;
 };
 type Hit = { at: number; description: string };
-type Person = { label: string; surname: string; hits: Hit[] };
+type Person = { label: string; hits: Hit[] };
 
 function describe(change: ReplayPlayerChange): string {
   return change.suggestion ? m.suggestion : change.restore ? m.restore
@@ -23,12 +24,10 @@ function describe(change: ReplayPlayerChange): string {
 }
 
 // Only the verified player's steps can introduce names. A sender's name object
-// is shared across their sessions. Two objects with the same label are ambiguous.
+// is shared across their sessions. Keep that identity through grouping.
 function choices(player: Props["player"], senders: Props["senders"], shownOf: Props["shownOf"]) {
   if (!senders || player.end !== "complete") return null;
-  const people = new Map<Name, Person>();
-  const seen = new Set<string>();
-  const ambiguous = new Set<string>();
+  const hits = new Map<Name, Hit[]>();
   const groups = new Map<number, { name: Name | null; change: ReplayPlayerChange }>();
   const key = (label: string) => label.normalize("NFKC").toLocaleLowerCase("hr");
   for (const entry of player.entries) {
@@ -37,14 +36,6 @@ function choices(player: Props["player"], senders: Props["senders"], shownOf: Pr
     const sender = senders.senderAt(change.segment);
     if (!sender) return null;
     const { name } = sender;
-    if (!people.has(name)) {
-      const surname = name.familyName?.trim() ?? "";
-      const given = name.givenName?.trim() ?? "";
-      const label = given && surname ? (given + " " + surname).replace(/\s+/gu, " ") : "";
-      if (seen.has(key(label)) || /\p{Cf}/u.test(label)) ambiguous.add(key(label));
-      seen.add(key(label));
-      people.set(name, { label, surname, hits: [] });
-    }
     const at = shownOf(change.index);
     const group = groups.get(at);
     if (!group) groups.set(at, { name, change });
@@ -52,20 +43,47 @@ function choices(player: Props["player"], senders: Props["senders"], shownOf: Pr
   }
   let limited = false;
   for (const [at, group] of groups) {
-    const person = group.name && people.get(group.name);
-    if (!person?.label || ambiguous.has(key(person.label))) { limited = true; continue; }
-    person.hits.push({ at, description: describe(group.change) });
+    if (!group.name) { limited = true; continue; }
+    const items = hits.get(group.name) ?? [];
+    items.push({ at, description: describe(group.change) });
+    hits.set(group.name, items);
   }
-  const options = [...people.values()].filter(p => p.hits.length)
-    .sort((a, b) => a.surname.localeCompare(b.surname, "hr") || a.label.localeCompare(b.label, "hr"));
-  return options.length > 1 ? { options, limited } : null;
+
+  // The server breaks alphabetical ties with a record-local label. Keep its
+  // order, never the order or number of changes, and never expose that label.
+  const options: Person[] = [];
+  const matches = new Map<string, Person[]>();
+  for (const name of senders.names()) {
+    const items = hits.get(name);
+    if (!items) continue;
+    hits.delete(name);
+    const surname = name.familyName?.trim();
+    const given = name.givenName?.trim();
+    const label = given && surname ? (given + " " + surname).replace(/\s+/gu, " ") : "";
+    if (!label || /\p{Cf}/u.test(label)) { limited = true; continue; }
+    const person = { label, hits: items };
+    const same = matches.get(key(label)) ?? [];
+    same.push(person);
+    matches.set(key(label), same);
+    options.push(person);
+  }
+  if (hits.size || options.length < 2) return null;
+  let numbered = false;
+  for (const same of matches.values()) {
+    if (same.length < 2) continue;
+    numbered = true;
+    same.forEach((person, i) => { person.label = m.distinguish(person.label, i + 1); });
+  }
+  // An account's literal name could itself look like a numbered option.
+  if (new Set(options.map(p => key(p.label))).size !== options.length) return null;
+  return { options, limited, numbered };
 }
 
-export function SenderFilter({ player, senders, shownOf, onOpen }: Props) {
+export function SenderFilter({ player, senders, shownOf, onOpen, empty }: Props) {
   const menu = useMemo(() => choices(player, senders, shownOf), [player, senders, shownOf]);
   const [picked, setPicked] = useState<{ person: Person; position: number } | null>(null);
   const id = useId();
-  if (!menu) return null;
+  if (!menu) return empty ?? null;
   // A fresh player or mapping always owns fresh options, even for the same names.
   const current = picked && menu.options.includes(picked.person) ? picked : null;
   const position = current?.position ?? -1;
@@ -78,7 +96,7 @@ export function SenderFilter({ player, senders, shownOf, onOpen }: Props) {
   };
   return <div className={styles.ctl} role="group" aria-labelledby={id}>
     <strong id={id}>{m.title}</strong>
-    <p id={id + "-note"} className={replay.meta}>{m.notice}{menu.limited && " " + m.limited}</p>
+    <p id={id + "-note"} className={replay.meta}>{m.notice}{menu.numbered && " " + m.numbered}{menu.limited && " " + m.limited}</p>
     <label htmlFor={id + "-person"} className="lbl">{m.label}</label>
     <select id={id + "-person"} className={replay.select} aria-describedby={id + "-note"}
       value={current?.person.label ?? ""} onChange={event => {

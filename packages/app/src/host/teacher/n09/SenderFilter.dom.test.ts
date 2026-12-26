@@ -16,9 +16,11 @@ const ana = { givenName: "Ana", familyName: "Žutić" };
 const iva = { givenName: "Iva", familyName: "Anić" };
 const unknown = { givenName: null, familyName: null };
 const minute = "2026-01-03T08:13:00.000Z";
-function mapping(...names: ReplaySender["name"][]): ReplaySenders {
+type Mapping = ReplaySenders & { names(): readonly ReplaySender["name"][] };
+function mapping(...names: ReplaySender["name"][]): Mapping {
   const senders = names.map((name, i) => ({ name, session: i + 1, startedAt: minute, endedAt: minute }));
-  return { notice: "not_authorship_evidence", senderAt: segment => senders[segment] ?? null };
+  const ordered = [...new Set(names)].sort((a, b) => (a.familyName ?? "").localeCompare(b.familyName ?? "", "hr"));
+  return { notice: "not_authorship_evidence", names: () => ordered, senderAt: segment => senders[segment] ?? null };
 }
 
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -80,16 +82,36 @@ it("omits a mixed group, collapses one person's steps and navigates to shown ind
   expect(onOpen.mock.calls.map(call => call[1])).toEqual([2, 3]);
 });
 
-it("never guesses between namesakes or labels an unnamed account", () => {
-  const other = { givenName: "Maja", familyName: "Marić" };
-  const names = [ana, { givenName: " ANA ", familyName: "Žutić" }, unknown, iva, other];
-  act(() => root.render(h(SenderFilter, { player: record(0, 1, 2, 3, 4), senders: mapping(...names), shownOf: shown, onOpen: vi.fn() })));
-  expect(labels()).toEqual([m.choose, "Iva Anić", "Maja Marić"]);
-  expect(document.body.textContent).not.toContain("Žutić");
+it("numbers namesakes in the response order, independently of first change, sessions or amount", () => {
+  const other = { ...ana };
+  const onOpen = vi.fn();
+  const senders = {
+    ...mapping(ana, iva, other, ana, unknown),
+    names: () => [iva, other, ana, unknown],
+  };
+  act(() => root.render(h(SenderFilter, { player: record(0, 1, 2, 3, 4), senders, shownOf: shown, onOpen })));
+  expect(labels()).toEqual([m.choose, "Iva Anić", "Ana Žutić (1)", "Ana Žutić (2)"]);
+  expect(document.body.textContent).toContain(m.numbered);
+  expect(document.body.textContent).toContain(m.limited);
+  pick("Ana Žutić (1)");
+  click(m.first);
+  pick("Ana Žutić (2)");
+  click(m.first);
+  click(m.next);
+  expect(onOpen.mock.calls.map(call => call[1])).toEqual([3, 1, 4]);
+});
+
+it("numbers only visible names and renders the supplied fallback without two choices", () => {
+  const props = { player: record(0, 1), shownOf: shown, onOpen: vi.fn(), empty: h("p", null, "Nema izbora") };
+  act(() => root.render(h(SenderFilter, { ...props, senders: mapping(ana, iva, { ...ana }) })));
+  expect(labels()).toEqual([m.choose, "Iva Anić", "Ana Žutić"]);
+  expect(document.body.textContent).not.toContain(m.numbered);
+  act(() => root.render(h(SenderFilter, { ...props, senders: mapping(ana, unknown) })));
+  expect(document.body.textContent).toBe("Nema izbora");
 });
 
 it("resets on a fresh player or mapping and hides incomplete, missing and single-person readings", () => {
-  const render = (player: Player, senders: ReplaySenders | null) =>
+  const render = (player: Player, senders: Mapping | null) =>
     act(() => root.render(h(SenderFilter, { player, senders, shownOf: shown, onOpen: vi.fn() })));
   const player = record(0, 1);
   const senders = mapping(ana, iva);

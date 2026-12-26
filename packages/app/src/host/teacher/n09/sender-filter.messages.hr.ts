@@ -3,6 +3,8 @@ export const senderFilterMessages = {
   label: "Pošiljatelj",
   choose: "Odaberite osobu",
   notice: "Zapis pokazuje s čijeg je računa promjena poslana. To nije dokaz autorstva.",
+  distinguish: (label: string, n: number) => `${label} (${n})`,
+  numbered: "Brojevi uz ista imena razlikuju osobe samo u ovom pregledu.",
   limited: "Preskočene su promjene bez jednoznačnog imena ili s više pošiljatelja.",
   previous: "Prethodna poslana promjena",
   next: "Sljedeća poslana promjena",
