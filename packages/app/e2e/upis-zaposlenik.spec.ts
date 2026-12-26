@@ -21,7 +21,10 @@ async function asTeacher(page: Page, post: { status: number; body: unknown }) {
       student = post.status === 200;
       return route.fulfill({ status: post.status, contentType: "application/json", body: JSON.stringify(post.body) });
     }
-    const acting = page.url().includes("/student/") ? "student" : "teacher";
+    // No picture, so the profile shows initials; the generated answer is not a drawable image.
+    if (pathname === "/api/v1/me/profile-photo") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ photo: null }) });
+    // The person stays the same on both sides, so their name does too.
+    const acting = pathname !== "/api/v1/me" && page.url().includes("/student/") ? "student" : "teacher";
     const result = server.answer(acting, request.method(), pathname, request.postData());
     if (result === "hang") return undefined;
     if (pathname === "/api/v1/me" && result.status === 200 && typeof result.body === "string") {
@@ -29,6 +32,24 @@ async function asTeacher(page: Page, post: { status: number; body: unknown }) {
     }
     return route.fulfill(result);
   });
+}
+
+/** The loading splash and the entrance animations are over, and nothing is hovered. */
+async function settle(page: Page) {
+  await page.mouse.move(0, 0);
+  await expect(page.getByText("100 %")).toBeHidden();
+  await page.waitForTimeout(2000);
+}
+
+/** The title and the code field start to the right of the side bar. */
+async function besideTheRail(page: Page, state: string) {
+  const edge = async () => {
+    const bar = (await rail(page).boundingBox())!;
+    return bar.x + bar.width;
+  };
+  for (const part of [page.getByRole("heading", { level: 1 }), page.getByRole("textbox")]) {
+    await expect.poll(async () => (await part.boundingBox())!.x - await edge(), { message: state }).toBeGreaterThanOrEqual(0);
+  }
 }
 
 const rail = (page: Page) => page.getByRole("complementary", { name: "Bočna navigacija" });
@@ -42,20 +63,35 @@ test("a teacher enrols from the profile and gets a second, separate space", asyn
   await expect(rail(page).getByRole("link", { name: "Upis u kolegij" })).toHaveCount(0);
   const entry = page.getByRole("link", { name: "Upis u kolegij kao student" });
   await expect(entry).toBeVisible();
-  // The loading splash lies over the page for a moment after it reaches 100 %.
-  await expect(page.getByText("100 %")).toBeHidden();
-  await page.waitForTimeout(1500);
+  await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-profil-1440.png` });
   // On a phone the profile shows its index first; the entry is in the section about the person.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Vaš profil" }).click();
   await expect(entry).toBeVisible();
+  await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-profil-390.png` });
 
   await entry.click();
   await expect(page.getByRole("heading", { level: 1, name: "Upis u kolegij kao student" })).toBeVisible();
+  await settle(page);
   await page.screenshot({ path: `${SHOTS}/poslije-upis-390.png` });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    await settle(page);
+    const toggle = rail(page).getByRole("button", { name: /^(Sažmi|Proširi) traku$/ });
+    const title = page.getByRole("heading", { level: 1 });
+    await besideTheRail(page, `${width}, the bar as it opens`);
+    const x = (await title.boundingBox())!.x;
+    await toggle.click();
+    await settle(page);
+    // At 1440 the page makes room for either state; at 1024 the widened bar lies over every page, so nothing moves.
+    if (width === 1440) await besideTheRail(page, `${width}, the bar toggled`);
+    else expect((await title.boundingBox())!.x).toBe(x);
+    await toggle.click();
+    await settle(page);
+  }
   await page.screenshot({ path: `${SHOTS}/poslije-upis-1440.png` });
 
   await page.getByRole("textbox").fill("ABCD1234");
