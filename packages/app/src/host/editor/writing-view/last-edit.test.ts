@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { claimDevice, DEVICE_OWNER_KEY, forgetPersonOnDevice } from "@/client/device-forget";
 import { editPlace, locateEdit, useLastEdit } from "./last-edit";
 
 const schema = new Schema({ nodes: {
@@ -113,6 +114,7 @@ it("ED-POB-10: a closed browser finds the place again, and a sign-out leaves not
     flushSync(() => root.render(createElement(Fixture)));
     return root;
   };
+  claimDevice("a".repeat(64));
   let root = open();
   try {
     update();
@@ -137,6 +139,148 @@ it("ED-POB-10: a closed browser finds the place again, and a sign-out leaves not
   } finally {
     flushSync(() => root.unmount());
     dom.remove();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
+
+/** A tab with the work open, and what another tab of this browser does: the storage of this tab is not in its reach. */
+function openTab() {
+  const key = "ductura.editor.edit-place.example";
+  const dom = document.createElement("div");
+  document.body.append(dom);
+  let update = () => {};
+  const editor = {
+    state: EditorState.create({ doc, selection: TextSelection.create(doc, 5) }),
+    view: { dom }, isEditable: true, isFocused: true,
+    on: (_name: string, fn: () => void) => { update = fn; },
+    off: () => {},
+  };
+  function Fixture({ writable }: { writable: boolean }) {
+    useLastEdit(editor as unknown as Editor, "example", writable);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  const draw = (writable: boolean) => flushSync(() => root.render(createElement(Fixture, { writable })));
+  draw(true);
+  return {
+    key, draw, write: () => update(),
+    leave: () => window.dispatchEvent(new Event("pagehide")),
+    close: () => { flushSync(() => root.unmount()); dom.remove(); },
+  };
+}
+const ANA = "a".repeat(64);
+const BOR = "b".repeat(64);
+const elsewhere = { length: 0, key: () => null, removeItem: () => {} };
+const open = () => Object.keys(localStorage).filter((key) => key.startsWith("ductura.editor.edit-place."));
+
+it.each([true, false])("a sign-out in another tab leaves no place for the next person (heard at once: %s)", (heard) => {
+  sessionStorage.clear();
+  localStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  try {
+    tab.write();
+    expect(open()).toEqual([tab.key]);
+    forgetPersonOnDevice(localStorage, elsewhere);
+    expect(sessionStorage.getItem(tab.key)).not.toBeNull();
+    if (heard) {
+      window.dispatchEvent(new StorageEvent("storage"));
+      expect(sessionStorage.getItem(tab.key)).toBeNull();
+    }
+    tab.write();
+    tab.leave();
+    tab.draw(false);
+    expect(open()).toEqual([]);
+    expect(sessionStorage.getItem(tab.key)).toBeNull();
+
+    claimDevice(BOR);
+    // The old tab turns editable again under the next person: it stays the first person's.
+    tab.draw(true);
+    tab.write();
+    tab.leave();
+    tab.close();
+    expect(open()).toEqual([]);
+    expect(sessionStorage.length).toBe(0);
+    forgetPersonOnDevice(localStorage, elsewhere);
+    expect(Object.keys(localStorage).filter((key) => key.includes(BOR))).toEqual([]);
+
+    // The first person's place waits for them, and only for them.
+    claimDevice(ANA);
+    expect(open()).toEqual([tab.key]);
+  } finally {
+    tab.close();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
+
+it("a page closed before it sees the other tab's change to the storage writes nothing back", () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  try {
+    tab.write();
+    tab.write();
+    forgetPersonOnDevice(localStorage, elsewhere);
+    // The message about the sign-out is faster than the storage: this page still reads the old mark.
+    localStorage.setItem(DEVICE_OWNER_KEY, ANA);
+    tab.close();
+    tab.leave();
+    expect(open()).toEqual([]);
+    localStorage.removeItem(DEVICE_OWNER_KEY);
+    window.dispatchEvent(new StorageEvent("storage"));
+    expect(sessionStorage.length).toBe(0);
+  } finally {
+    tab.close();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
+
+it("inside one block the device gets the place a second after the last letter", () => {
+  vi.useFakeTimers();
+  sessionStorage.clear();
+  localStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  try {
+    tab.write();
+    localStorage.removeItem(tab.key);
+    tab.write();
+    vi.advanceTimersByTime(900);
+    tab.write();
+    vi.advanceTimersByTime(900);
+    expect(open()).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(open()).toEqual([tab.key]);
+  } finally {
+    tab.close();
+    vi.useRealTimers();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});
+
+it("another person signing in without a sign-out ends it the same way, and an unmarked device gets nothing", () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  const unmarked = openTab();
+  unmarked.write();
+  unmarked.close();
+  expect(open()).toEqual([]);
+  sessionStorage.clear();
+  claimDevice(ANA);
+  const tab = openTab();
+  try {
+    tab.write();
+    claimDevice(BOR);
+    tab.close();
+    window.dispatchEvent(new StorageEvent("storage"));
+    expect(open()).toEqual([]);
+    expect(sessionStorage.length).toBe(0);
+  } finally {
     sessionStorage.clear();
     localStorage.clear();
   }

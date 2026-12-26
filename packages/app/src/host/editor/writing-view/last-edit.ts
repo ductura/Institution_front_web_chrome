@@ -4,6 +4,8 @@ import { Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { cssZoomOf } from "@ductura/ui";
 import { useEffect, useRef } from "react";
 
+import { DEVICE_OWNER_KEY } from "@/client/device-forget";
+
 type Place = { block: string; offset: number };
 const valid = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(id);
 
@@ -31,6 +33,39 @@ export function locateEdit(doc: PmNode, raw: unknown): number | null {
 }
 
 const parsePlace = (raw: string | null) => JSON.parse(raw ?? "null") as Place | null;
+
+/** Whose notes this device holds now; null after a sign-out. */
+const deviceOwner = (): string | null => {
+  try { return window.localStorage.getItem(DEVICE_OWNER_KEY); } catch { return null; }
+};
+
+const watched = new Map<string, string | null>();
+/**
+ * Empties this tab's copy under `key` once the device is no longer `owner`'s. It outlives the editor on purpose: the
+ * page hears of a sign-out in another tab, and closes the sheet, before it sees what that tab did to the storage.
+ */
+function forgetWithOwner(key: string, owner: string | null): void {
+  const drop = () => { try { window.sessionStorage.removeItem(key); } catch { /* nothing kept there */ } };
+  if (watched.has(key)) {
+    // The work was opened in this tab before, by someone else.
+    if (watched.get(key) !== owner) drop();
+    watched.set(key, owner);
+    return;
+  }
+  watched.set(key, owner);
+  const check = () => {
+    if (deviceOwner() === watched.get(key)) return;
+    drop();
+    watched.delete(key);
+    window.removeEventListener("storage", check);
+    window.removeEventListener("pageshow", check);
+  };
+  window.addEventListener("storage", check);
+  window.addEventListener("pageshow", check);
+}
+
+/** How long after the last letter the place inside one block goes to the device. */
+const DEVICE_MS = 1000;
 
 /** The cursor where nobody has put it yet: at the start of a new work, at the end of one read from the device. */
 const untouched = ({ selection, doc }: EditorState) =>
@@ -72,25 +107,44 @@ function followPlace(editor: Editor, stage: HTMLElement, placeOf: () => number |
 
 /**
  * ED-POB-10: the place of the last edit in one work. Store only an opaque block id and an offset, never draft text.
- * The tab keeps it at every letter; the device gets it when the writing moves to another block and when the page is
- * hidden or left, so a closed browser opens the work at the same place. Sign-out empties the tab's copy first, and only
- * that copy is ever put on the device, so nothing comes back after it.
+ * The tab keeps it at every letter; the device gets it when the writing moves to another block, a second after the
+ * last letter and when the page is hidden or left before that, so a closed browser opens the work at the same place.
+ * The place belongs to the person the device was marked with when the work opened: once that mark is gone or another's,
+ * also through another tab, nothing more is written and this tab's copy goes. Only the person's own writing is ever a
+ * reason to write, never the end of the page.
  */
 export function useLastEdit(editor: Editor | null, documentId: string | undefined, writable: boolean) {
   const last = useRef<Place | null>(null);
   const started = useRef<Editor | null>(null);
+  const opened = useRef<{ editor: Editor; owner: string | null } | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed || !writable || !documentId) return;
     const key = "ductura.editor.edit-place." + documentId;
+    // Read once per opened work: this effect may run again after the person has signed out elsewhere.
+    if (opened.current?.editor !== editor) opened.current = { editor, owner: deviceOwner() };
+    const { owner } = opened.current;
+    /** False once the device is no longer this person's; the tab then forgets the place too. */
+    const stillOwn = () => {
+      if (deviceOwner() === owner) return true;
+      last.current = null;
+      try { window.sessionStorage.removeItem(key); } catch { /* nothing kept there */ }
+      return false;
+    };
+    forgetWithOwner(key, owner);
+    let waiting: ReturnType<typeof setTimeout> | undefined;
     const toDevice = () => {
+      clearTimeout(waiting);
+      waiting = undefined;
+      if (!stillOwn() || owner === null) return;
       try {
         const kept = window.sessionStorage.getItem(key);
         if (kept) window.localStorage.setItem(key, kept);
       } catch { /* this tab only */ }
     };
-    const onHide = () => { if (document.visibilityState === "hidden") toDevice(); };
+    const onLeave = () => { if (waiting !== undefined) toDevice(); };
+    const onHide = () => { if (document.visibilityState === "hidden") onLeave(); };
     const remember = () => {
-      if (!editor.isEditable) return;
+      if (!editor.isEditable || !stillOwn()) return;
       // Table cells own the DOM focus. The editor selection can still point at an earlier paragraph.
       const root = editor.view.dom;
       const active = root.ownerDocument.activeElement;
@@ -99,7 +153,6 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       const next = inCell ? null : editPlace(editor.state);
       const moved = next?.block !== last.current?.block;
       last.current = next;
-      // Never let a delayed write recreate the key after sign-out.
       try {
         if (next) window.sessionStorage.setItem(key, JSON.stringify(next));
         else {
@@ -107,10 +160,15 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
           window.localStorage.removeItem(key);
         }
       } catch { /* memory only */ }
+      clearTimeout(waiting);
+      waiting = undefined;
       if (moved) toDevice();
+      else if (next) waiting = setTimeout(toDevice, DEVICE_MS);
     };
-    try { last.current = parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(window.localStorage.getItem(key)); }
-    catch { last.current = null; }
+    try {
+      last.current = stillOwn()
+        ? parsePlace(window.sessionStorage.getItem(key)) ?? parsePlace(window.localStorage.getItem(key)) : null;
+    } catch { last.current = null; }
     const initial = editor.state;
     const auto = started.current !== editor && last.current && !location.hash && !location.search;
     let unfollow = () => {};
@@ -133,14 +191,14 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     });
     editor.on("update", remember);
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", toDevice);
+    window.addEventListener("pagehide", onLeave);
     return () => {
       cancelAnimationFrame(frame);
       unfollow();
       editor.off("update", remember);
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", toDevice);
-      toDevice();
+      window.removeEventListener("pagehide", onLeave);
+      clearTimeout(waiting);
       last.current = null;
     };
   }, [editor, documentId, writable]);
