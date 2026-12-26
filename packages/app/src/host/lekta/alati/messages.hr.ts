@@ -2,7 +2,7 @@
 export const alatiMessages = {
   title: "Lektini alati",
   lead: "Alati za pisanje rada: citati, literatura, naslovnica, izjava o izvornosti rada i brojač kartica.",
-  privacy: "Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite.",
+  privacy: "Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite. Zadnji odabir stila, vrste i fakulteta pamti se samo u ovom pregledniku, do odjave.",
   entriesLabel: "Alati za cijeli rad",
   entries: {
     report: "Ocjena usklađenosti i svaki nalaz prema pravilima fakulteta.",

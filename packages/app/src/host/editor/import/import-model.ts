@@ -11,7 +11,7 @@ export type ImportState =
   | { step: "reading" }
   | { step: "preview"; preview: ImportPreview; error?: string }
   | { step: "confirming"; preview: ImportPreview }
-  | { step: "notebook"; fileName: string; blocks: IpynbBlock[]; discarded: number; error?: string }
+  | { step: "notebook"; fileName: string; blocks: IpynbBlock[]; discarded: number; error?: string; busy?: true }
   | { step: "done"; words: number };
 
 export const START: ImportState = { step: "choose" };
